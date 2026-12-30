@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/demo_file.hpp"
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "rtcw_watched.hpp"
@@ -25,6 +26,7 @@
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_live.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
+#include "shooters_edge/net/tv_pages.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -76,6 +78,40 @@ struct Reader {
     note(places, match);
   }
 };
+
+// A level nobody has named yet and one snapshot of nothing in it, as a recording's first messages.
+std::vector<uint8_t> empty_match() {
+  namespace g3 = ge::gen3;
+  std::vector<uint8_t> file;
+  for (const bool level : {true, false}) {
+    std::vector<uint8_t> room(1024);
+    g3::BitWriter w{room};
+    w.write_long(0);
+    const gc::RtcwPlayerState nobody = {};
+    if (level)
+      g3::write_game_state(w, g3::GameState<cn::RtcwMpRecords>{});
+    else
+      g3::write_snapshot<cn::RtcwMpRecords>(w, {.server_time = 900, .areas = {}, .player = &nobody, .entities = {}}, nullptr, 0,
+                                            {});
+    w.write_byte(g3::kSvcEnd);
+    g3::demo_append(file, level ? 1 : 2, std::span(room).first(w.size()));
+  }
+  return file;
+}
+
+struct Played {
+  int frames = 0;
+  std::string map, error;  // the first frame's level
+};
+
+Played played(const std::vector<uint8_t>& bytes) {
+  Played out;
+  cl::Demo demo;
+  if (!cl::open_demo(bytes, demo, out.error, cl::client_module("rtcw"))) return out;
+  while (cl::next_frame(demo, out.error) == cl::DemoRead::frame)
+    if (out.frames++ == 0) out.map = demo.state.map;
+  return out;
+}
 
 }  // namespace
 
@@ -149,6 +185,14 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
   CHECK(cn::rtcw_demo_convert(rec.bytes, "dm_60", 3, none, said, error) == -1);
   CHECK_MSG(error.ends_with("the match holds players 6 7"), error);
   CHECK(cn::rtcw_demo_convert({}, "dm_60", 0, none, said, error) == 0);
+
+  // A hub that watches as a spectator is shown an empty match while the server lets it in: the
+  // recording opens as the multiplayer game's still, and nothing is drawn before its first level.
+  std::vector<uint8_t> late = empty_match();
+  late.insert(late.end(), pieces[1].bytes.begin(), pieces[1].bytes.end());
+  const Played plain = played(pieces[1].bytes), after = played(late);
+  CHECK_MSG(after.error.empty(), after.error);
+  CHECK(plain.frames > 40 && after.frames == plain.frames && after.map == plain.map);
 }
 
 // The board says more than scores, so it is told again when any of it moves.
@@ -271,4 +315,82 @@ TEST(a_live_match_reaches_the_games_own_program_and_our_window_through_the_node)
   };
   CHECK_MSG(viewer_eyes[kFritz] > 40 && viewer_eyes[kJoe] > 40, count(viewer_eyes));
   CHECK_MSG(window_eyes[kFritz] > 40 && window_eyes[kJoe] > 40, count(window_eyes));
+}
+
+// The hub's page: the node has no port for the game's own program, holds the match back itself and
+// says whose it is; the page draws whom it was told to follow, where the server had him.
+TEST(a_page_is_shown_a_match_through_the_node_and_told_whose_it_is) {
+  Watched w("ge_rtcw_tv_pages");
+  if (!w.open) return;
+  two_bots(w);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport tv_port, up_port, no_face, page_port;
+  gn::open_sim_transport(tv_port, net, gn::sim_address(1, 27970));
+  gn::open_sim_transport(up_port, net, gn::sim_address(2, 27971));
+  gn::open_sim_transport(page_port, net, gn::sim_address(4, 27900));
+  auto pages = std::make_unique<cn::TvPages>();
+  gn::open_sim_transport(pages->port, net, gn::sim_address(2, 27962));
+  cn::TvPagesConfig shown;
+  shown.source = "192.0.2.9:27960";
+  shown.delay_s = 2;
+  cn::tv_pages_start(*pages, shown);
+  gs::Recording rec;
+  rec.keyframe_seconds = 2;
+  gs::ServerTv tv;
+  std::string error;
+  CHECK_MSG(gs::record_begin(rec, w.server, error), error);
+  gs::server_tv_open(tv, w.server, tv_port);
+  auto relay = std::make_unique<cn::RtcwTvRelay>();
+  cn::Gen3TvRelayConfig how;
+  how.delay_s = 0;
+  cn::gen3_tv_relay_open(*relay, up_port, no_face, tv_port.local, how, w.server.now_us);
+  cn::gen3_tv_relay_serve_pages(*relay, *pages);
+  ge::tv::TvClient page;
+  ge::tv::tv_client_init(page, page_port, pages->port.local, "page", false, 5, w.server.now_us);
+  cl::TvLive live;
+  cl::Timedemo watched;
+  watched.demo.track = kJoe;
+  Reader reader;
+  std::vector<uint8_t> key;
+  Places places;
+  w.server.game->tv_keyframe(w.server.state, key);
+  reader.read(key, places);
+  int seen = 0, wrong = 0;
+  std::string failed;
+  const int64_t end_us = w.server.now_us + 12'000'000;
+  while (w.server.now_us < end_us) {
+    gs::server_frame(w.server);
+    const int64_t now_us = w.server.now_us;
+    gn::sim_advance(net, now_us);
+    gs::record_frame(rec, w.server);
+    reader.read(w.server.tv_frame_bytes, places);
+    CHECK(gs::server_tv_frame(tv, gs::record_fresh(rec), now_us));
+    cn::gen3_tv_relay_update(*relay, now_us);
+    ge::tv::tv_client_update(page, now_us);
+    std::string line;
+    if (cl::tv_live_take(live, page.watch, watched, line, error) == cl::TvLiveTake::failed)
+      failed.assign(line).append(" ").append(error);
+    if (!live.open) continue;
+    watched.demo.track = kJoe;
+    while (cl::next_frame(watched.demo, error) == cl::DemoRead::frame) {
+      const cl::RtcwDemoView* v = cl::rtcw_demo_view(watched.demo.state);
+      if (v == nullptr || v->player.client != kJoe) continue;
+      ++seen;
+      const float* o = v->player.origin;
+      cl::Gen3EyeAt stands;
+      CHECK(cl::RtcwDemoEyes::where(watched.demo, stands));
+      wrong += places[{stands.level, v->time_ms}][kJoe] == std::array{o[0], o[1], o[2]} ? 0 : 1;
+    }
+  }
+  CHECK_MSG(failed.empty() && relay->error.empty(), failed + relay->error);
+  CHECK_MSG(seen > 60 && wrong == 0, std::to_string(wrong) + " of " + std::to_string(seen));
+  const gn::Status said = ge::tv::tv_host_status(pages->host);
+  CHECK(said.phase == gn::StatusPhase::playing && said.map == "mp_near");
+  CHECK_MSG(std::ranges::any_of(said.keys,
+                                [&](const auto& kv) {
+                                  return kv.first == ge::tv::kSourceKey &&
+                                         kv.second == shown.source;
+                                }),
+            "whose match it is");
+  cn::tv_pages_close(*pages, w.server.now_us);
 }

@@ -721,25 +721,38 @@ std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std
     return DemoRead::end;
   }
   std::vector<std::string>& strings = r.stream.game.strings;
-  if (r.news.game_state) new_level(d, p, strings, r.stream.game.baselines, r.stream.game.client);
+  // A hub's seat is shown an empty match while its server still lets it in: no level yet.
+  const bool in_level = !strings[size_t(kTextServer)].empty();
+  if (r.news.game_state && in_level)
+    new_level(d, p, strings, r.stream.game.baselines, r.stream.game.client);
   for (int32_t n = r.news.first_command; n <= r.news.last_command; ++n)
     take_command(d, p, strings, r.stream.command(n));
-  const bool drawn = r.news.snapshot_valid && d.state.levels > 0 &&
+  const bool drawn = r.news.snapshot_valid && in_level && d.state.levels > 0 &&
                      (r.stream.newest.flags & g3::kSnapNotActive) == 0;
   if (!drawn) return std::nullopt;
   read_shot(d.state, p, shot_of(r.stream));
   return DemoRead::frame;
 }
 
+// Whether `bytes` are a recording of `release`: the first level that names its protocol says so. One
+// that names none (a level not told yet) is the release whose messages after it read.
 template <class R>
 bool opens_as(std::span<const uint8_t> bytes, gc::RtcwRelease release) {
   RtcwDemoReader<R> r;
   r.file = bytes;
   std::string why;
-  if (rtcw_demo_next(r, why) != RtcwDemoRead::message || !r.news.game_state) return false;
-  const std::string named =
-      g3::packet_info_value(r.stream.game.strings[size_t(kTextServer)], "protocol");
-  return named.empty() || g3::packet_number(named) == gc::rtcw_protocol(release);
+  bool levels = false;
+  for (;;) {
+    const RtcwDemoRead got = rtcw_demo_next(r, why);
+    if (got == RtcwDemoRead::end) return levels;
+    if (got == RtcwDemoRead::error) return false;
+    levels = levels || r.news.game_state;
+    if (!levels) return false;
+    if (!r.news.game_state) continue;
+    const std::string named =
+        g3::packet_info_value(r.stream.game.strings[size_t(kTextServer)], "protocol");
+    if (!named.empty()) return g3::packet_number(named) == gc::rtcw_protocol(release);
+  }
 }
 
 std::optional<gc::RtcwRelease> release_of(std::span<const uint8_t> bytes) {

@@ -39,10 +39,7 @@ RtcwBoardRow row_of(const RtcwTvState& match, size_t slot) {
   return row;
 }
 
-const bool g_handed_over = client::RtcwDemoEyes::hand_over(
-    &client::gen3_replay_eye<RtcwTvEye>, [](std::span<const uint8_t> stream) {
-      return client::gen3_live_eye<RtcwTvEye>(stream, "rtcw");
-    });
+const bool g_handed_over = client::RtcwDemoEyes::hand_over(&rtcw_replay_eye, &rtcw_live_eye);
 
 std::string counted(const g3::TvDemoNotes& n) {
   return std::to_string(n.snapshots) + " snapshots, " + std::to_string(n.lines) + " lines and " +
@@ -52,6 +49,15 @@ std::string counted(const g3::TvDemoNotes& n) {
 }  // namespace
 
 const ge::server::ServerGame& RtcwTvEye::program() { return rtcw_server_game(); }
+
+int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                    std::string& error) {
+  return client::gen3_replay_eye<RtcwTvEye>(replay, player, out, error);
+}
+
+std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream) {
+  return client::gen3_live_eye<RtcwTvEye>(stream, "rtcw");
+}
 
 std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
   Told board;
@@ -86,8 +92,7 @@ int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int 
                       std::vector<uint8_t>& out, std::string& said, std::string& error) {
   g3::TvDemoNotes notes;
   if (to_ext == "dm_60") {
-    const int made =
-        ge::replay::is_stream(in) ? client::gen3_replay_eye<RtcwTvEye>(in, pov, out, error) : 0;
+    const int made = ge::replay::is_stream(in) ? rtcw_replay_eye(in, pov, out, error) : 0;
     if (made > 0) said = "one player's view of the match written as a recording";
     return made;
   }

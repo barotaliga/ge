@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -26,6 +27,10 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
+
+namespace shooters_edge::client {
+struct LiveEye;
+}  // namespace shooters_edge::client
 
 namespace shooters_edge::net {
 
@@ -49,6 +54,11 @@ struct RtcwTvEye {
   };
   static std::string scores_line(Told& told, const RtcwTvState& match);
 };
+
+// The two makers of an eye, as the demo reader asks for them (client/gen3_demo_eyes.hpp).
+int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                    std::string& error);
+std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream);
 
 // The module row's calls (net_module.hpp's `demo_convert` and `demo_export`).
 int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
