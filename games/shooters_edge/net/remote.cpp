@@ -558,6 +558,24 @@ void remote_rcon_step(Remote& r, double now_s, std::vector<std::string>& said) {
   a.opened = false;
 }
 
+bool follow_due(Remote& r, bool free, int players) {
+  constexpr int64_t kAskUs = 2'000'000;
+  constexpr int kMostAsks = 3;
+  Remote::FirstFollow& f = r.first_follow;
+  if (!f.on) return false;
+  const sh::MoveCmd& h = r.hands;
+  if (!free || r.taps != 0 || h.buttons != 0 || h.forward != 0 || h.side != 0 || h.up != 0) {
+    f.on = false;
+    return false;
+  }
+  if (players != f.players) f = {.on = true, .players = players};
+  if (players <= 0 || f.asks >= kMostAsks || (f.asks > 0 && r.now_us - f.asked_us < kAskUs))
+    return false;
+  f.asks++;
+  f.asked_us = r.now_us;
+  return true;
+}
+
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg) {
   remote_disconnect(r);
   r.transport = &t;
@@ -566,7 +584,14 @@ void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const 
   r.trace.where = r.server_name;
   if (const NetModule* module = join_module(r); module != nullptr) {
     r.joined = module;
-    module->remote_start(r, cfg);
+    // The window's or the page's files when the join brings no reader of its own: without them the
+    // map's checksum is 0, and a server that checks maps lets nobody in with that.
+    JoinConfig with_files = cfg;
+    if (!with_files.read_file && r.read_file)
+      with_files.read_file = [&r](const std::string& gamedir, const std::string& path) {
+        return r.read_file ? r.read_file(gamedir, path) : std::vector<uint8_t>{};
+      };
+    module->remote_start(r, with_files);
   }
 }
 

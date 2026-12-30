@@ -23,7 +23,14 @@
 // wrapping), the next press lets go and flies free again; while following, jump moves to the
 // next player, and jump with move down held to the one before. Nobody to follow says "No target
 // found ..."; one who leaves or turns spectator hands the camera to the next. The server is told
-// and the moves are made as above, the view taking the followed player's angles.
+// and the moves are made as above, the view taking the followed player's angles. A window that
+// has just joined follows by itself (`QwHandFollow::first`): the top fragger, or the first player
+// to come in; a press of its own or a move before that leaves the camera free.
+//
+// THE EYE (`follow_seen`): the window draws the followed player's own eyes, his place run forward
+// as every other player's is, not the spectator's body, which the server moves to him a round trip
+// late. A player followed whose records do not come (the server took the `ptrack` before he was in
+// the game, or lost him since) is told to the server again once a second.
 //
 // ge:summary A spectator following the play: the top fragger tracked by ptrack, tmove and his view
 // ge:keywords follow spectator ptrack tmove track camera watcher top-fragger dwell deathwait
@@ -49,11 +56,19 @@ struct QwFollow {
   int told = -1;           // the slot the server was last told (-1: none, -2: never told)
   sh::Vec3f moved_to;      // the last teleport sent
   bool moved = false;
-  int switches = 0;  // times the camera moved to another player
+  int switches = 0;    // times the camera moved to another player
+  double told_at = 0;  // when the server was last told, the network's time, s
 };
+
+// How long the followed player's records may stay away before the camera is the spectator's own
+// again and the server is told once more, s.
+inline constexpr double kFollowLostS = 1;
 
 // Whether slot `k` is a player in the game, as the client last heard.
 bool follow_candidate(const QwClientEnd& c, int k);
+// Whether the followed player's records come: he has one since the camera chose him, not
+// `kFollowLostS` old. Until then there is nothing to see through his eyes.
+bool follow_seen(const QwFollow& f, const QwClientEnd& c);
 // The camera's choice for this tick, and the server told when it changed. Does nothing until the
 // client is active.
 void follow_tick(QwFollow& f, QwClientEnd& c);
@@ -64,6 +79,20 @@ sh::MoveCmd follow_command(QwFollow& f, QwClientEnd& c);
 // The next player to follow after slot `from` going by `step` (1 up, -1 down), wrapping, `from`
 // itself last; -1 when nobody is in the game.
 int follow_next(const QwClientEnd& c, int from, int step);
+
+// THE EYE DRAWN: the followed player's records come at the network's pace and the picture at the
+// display's, so his place and his turning, taken as they come, stand still one frame and jump the
+// next. The eye is carried on by his velocity and drawn in on his place and view over the frames
+// after; a jump past `kFollowSnapU` (a teleport, a new life, another player) is taken at once.
+inline constexpr float kFollowSnapU = 64;
+struct FollowEye {
+  int slot = -1;  // whose eye it is (-1: nobody's yet)
+  sh::Vec3f at;   // his origin as drawn
+  sh::Vec3f angles;
+};
+// The eye `dt` seconds on: `slot`'s place, velocity and view as the client now has them.
+void follow_eye(FollowEye& e, int slot, sh::Vec3f origin, sh::Vec3f velocity, sh::Vec3f angles,
+                double dt);
 
 // A window's spectator choosing by hand (BY HAND above).
 struct QwHandFollow {
@@ -76,6 +105,8 @@ struct QwHandFollow {
   // it off (`high_dropped`), the player's own pick, as demo_track turns it off in a demo.
   bool high = false;
   bool high_dropped = false;
+  FollowEye eye;
+  bool first = false;  // just joined: the first player there is to follow is followed
 };
 // One move of a spectator: the presses in `cmd` taken; while following, `cmd` made the followed
 // player's (no movement, his angles, the teleport queued) and `view` turned to his, true. False
