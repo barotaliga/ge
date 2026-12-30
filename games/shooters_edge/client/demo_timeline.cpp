@@ -111,9 +111,10 @@ bool demo_timelines(std::vector<uint8_t> recording, std::vector<ViewMarks>& out,
     // A game module's recording stamps every frame with the server's clock and holds its own
     // player's state apart from the entities: the clock places it, its own path goes along.
     const bool module = s.format == DemoFormat::q2 || third_generation(s.format);
-    // A later level's opening block states no time: the clock still reads the level before, and
-    // the level's own first time, below it, is where the level begins.
-    if (level.line.end_ms == 0 && s.time < level.began) level.began = s.time;
+    if (level_starts_at(s.time, level.began, level.line.end_ms)) {
+      level.began = s.time;
+      level.line.clock.clear();
+    }
     const int64_t at = to_ms(s.time - level.began);
     if (at < level.line.end_ms) continue;  // a clock that stepped back: the frame is left out
     level.line.end_ms = at;

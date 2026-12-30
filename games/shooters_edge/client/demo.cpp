@@ -205,6 +205,7 @@ DemoRead next_frame(Demo& d, std::string& error) {
   d.state.voice.clear();
   d.state.prints.clear();
   d.state.frags_set.clear();
+  d.state.names_set.clear();
   d.state.effects.clear();
   d.state.commands.clear();
   d.state.centre.clear();

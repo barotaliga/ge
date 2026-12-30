@@ -39,6 +39,9 @@ struct DemoScript {
   // Client recording: lines printed at the chat level after a frame (frame, line), as
   // "(name): text\n" a team line.
   std::vector<std::pair<size_t, std::string>> printed;
+  // Client recording: a second player (slot 1, standing at 64 64 24) whom the recorder sees in
+  // these frames, from the first to before the second.
+  std::pair<size_t, size_t> in_sight = {0, 0};
 };
 
 // The single-player demo: the music track line, a signon block, a block a frame, a disconnect.

@@ -23,4 +23,40 @@ bool relay_demo_name(std::string_view name, ge::hub::RelayDemoRow& out) {
   return true;
 }
 
+namespace {
+
+struct Ending {
+  std::string_view end, game;
+};
+constexpr Ending kEndings[] = {
+    {".dem", "q1"},
+    {".qwd", "q1"},
+    {".mvd", "q1"},
+    {".dm2", "q2"},
+    {".mvd2", "q2"},
+    {".dm_68", "q3"},
+    {".dm_67", "q3"},
+    {".dm_66", "q3"},
+    {".dm_60", "rtcw"},  // a multiplayer
+                         // match
+    {".dm_49", "rtcw"},  // the campaign
+};
+
+}  // namespace
+
+std::string_view recording_game(std::string_view name) {
+  if (name.ends_with(".gz")) name.remove_suffix(3);
+  const size_t dot = name.rfind('.');
+  if (dot == std::string_view::npos) return "";
+  for (const Ending& e : kEndings)
+    if (name.substr(dot) == e.end) return e.game;
+  return "";
+}
+
+std::vector<std::string> recording_endings() {
+  std::vector<std::string> out;
+  for (const Ending& e : kEndings) out.emplace_back(e.end);
+  return out;
+}
+
 }  // namespace shooters_edge::hub

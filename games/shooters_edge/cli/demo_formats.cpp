@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demo_export.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_timeline.hpp"
+#include "shooters_edge/client/demo_trim.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "vfs/unpack.hpp"
@@ -321,6 +322,8 @@ std::vector<rp::DemoFormat> se_demo_formats() {
           {&classic_mine, &classic_extensions, &classic_levels, &classic_players, &classic_write}};
 }
 
-std::vector<rp::ViewReader> se_view_readers() { return {{&view_mine, &view_read}}; }
+std::vector<rp::ViewReader> se_view_readers() {
+  return {{&view_mine, &view_read, &client::trim_ged}};
+}
 
 }  // namespace shooters_edge::cli

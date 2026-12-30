@@ -11,8 +11,12 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <map>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "camera/first_person.hpp"
@@ -23,6 +27,8 @@
 #include "platform/window.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
+#include "shooters_edge/classic/content/borrowed_textures.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_heard.hpp"
@@ -63,14 +69,20 @@ int fail(const std::string& line, const std::string& detail = "") {
   return 1;
 }
 
+// "dm4" of "maps/dm4.bsp".
+std::string map_word(const std::string& map_file) {
+  return map_file.size() > 9 ? map_file.substr(5, map_file.size() - 9) : std::string();
+}
+
 // The files of a map the page does not hold, asked of the hub by the map's name and mounted over
 // the rest; only those the browser lacks are fetched.
-bool fetch_map(const std::string& map, cl::SearchPath& files, ge::web::FileStore& store,
-               std::string& error) {
+bool fetch_map(const std::string& map, const std::string& game, cl::SearchPath& files,
+               ge::web::FileStore& store, std::string& error) {
   const std::string said = "Loading " + map + "...";
   std::vector<uint8_t> pak;
   size_t n = 0;
-  if (!ge::web::fetch_listed(ge::web::map_list_url(map), store, pak, n, error, said)) return false;
+  if (!ge::web::fetch_listed(ge::web::map_list_url(map, game), store, pak, n, error, said))
+    return false;
   std::printf("shooters_edge_viewer: %s: %zu files fetched\n", map.c_str(), n);  // progress
   return pak.empty() || cl::add_archive(files, "map-" + map + ".pak", std::move(pak), error);
 }
@@ -201,23 +213,53 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   // THE FILES A SERVER ASKS ABOUT: before it lets a player in, it wants the checksum of his copy of
   // the map. So the map is here before the client answers: from the hub when the page lacks it,
   // else from the server itself, whose own version of a map also stands in for one it refuses.
-  cfg.map_begins = [&files, &kept](const std::string& map_file) {
+  cfg.map_begins = [&args, &files, &kept](const std::string& map_file) {
     std::vector<uint8_t> held;
     std::string why;
     if (!map_file.starts_with("maps/") || !map_file.ends_with(".bsp") ||
         !cl::find_file(files, map_file, held).empty())
       return;
-    const std::string map = map_file.substr(5, map_file.size() - 9);
-    if (!fetch_map(map, files, kept, why))
+    const std::string map = map_word(map_file);
+    if (!fetch_map(map, args.game, files, kept, why))
       std::fprintf(stderr, "shooters_edge_viewer: the hub lacks %s: %s\n", map.c_str(),
                    why.c_str());
   };
   cfg.keep_file = [&files](const std::string&, const std::string& path,
                            const std::vector<uint8_t>& bytes,
                            const ge::vfs::ArchiveOrigin*) { mount_file(path, bytes, files); };
-  cfg.keep_version = [&files](const std::string& map, uint32_t, const std::vector<uint8_t>& bytes) {
-    mount_file(map, bytes, files);
-    return std::string();  // the page's own copy from here on
+  // A map the server plays in another version than the hub's: from the server, else from the hub,
+  // which looks on the map sites for it. Kept as it came for its checksum, and drawn in the
+  // textures of the hub's own copy when it is a free build, which carries none.
+  std::map<std::string, std::vector<std::pair<std::string, std::vector<uint8_t>>>> versions;
+  std::map<std::string, uint32_t> took;  // the version this server took of each map
+  cfg.map_versions = [&versions](const std::string& map) { return versions[map]; };
+  cfg.remembered = [&took](const std::string& map) {
+    const auto it = took.find(map);
+    return it == took.end() ? std::optional<uint32_t>() : std::optional<uint32_t>(it->second);
+  };
+  cfg.keep_choice = [&took](const std::string&, const std::string& map, uint32_t sum) {
+    took[map] = sum;
+  };
+  cfg.keep_version = [&files, &versions](const std::string& map, uint32_t sum,
+                                         const std::vector<uint8_t>& bytes) {
+    std::vector<uint8_t> drawn = bytes;
+    ge::classic::content::borrow_textures(files.vfs, map_word(map), drawn);
+    mount_file(map, drawn, files);
+    const std::string path = "maps/versions/" + std::to_string(sum) + ".bsp";
+    versions[map].emplace_back(path, bytes);
+    return path;
+  };
+  cfg.version_from = [&args, &files, &kept](const std::string& map, uint32_t sum) {
+    const std::string named = ge::classic::content::map_version_name(map, sum);
+    std::vector<uint8_t> store;
+    std::string why;
+    if (!fetch_map(named, args.game, files, kept, why)) {
+      std::fprintf(stderr, "shooters_edge_viewer: no other version of %s: %s\n", map.c_str(),
+                   why.c_str());
+      return store;
+    }
+    const std::span<const uint8_t> got = cl::find_file(files, "maps/" + named + ".bsp", store);
+    return std::vector<uint8_t>(got.begin(), got.end());
   };
   cfg.fetch_looks = false;  // the players in the figure the page has
   cfg.fetch_map_repo = false;
@@ -265,6 +307,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   std::unique_ptr<cl::LoadedMap> map;
   cl::WorldDrawPtr world;
   size_t world_models = 0;
+  bool signing = false;  // the next level's lists are coming
   cl::DemoFx demo_fx;
   cl::WatchedPlayer own;  // his weapon and his status bar
   own.open(files, game);
@@ -322,12 +365,16 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     }
 
     const cl::DemoState& s = remote.demo.state;
+    // Signing on again (a refused map joined in the server's version, a map change): the level's
+    // lists come over several packets, and nothing is drawn of a level half told.
+    if (s.models.empty()) signing = true;
     ge::web::page_following(cl::followed_name(s));  // his row lit in the scores beside it
     if (step == net::RemoteStep::new_level) {
+      signing = false;
       say("Loading " + s.map + "...");
       std::vector<uint8_t> held;
       if (cl::find_file(files, "maps/" + s.map + ".bsp", held).empty() &&
-          !fetch_map(s.map, files, kept, error))
+          !fetch_map(s.map, args.game, files, kept, error))
         return fail("This hub does not have the map " + s.map + ", so the game cannot be shown.",
                     error);
       map = cl::load_named_map(files, s.map, error);
@@ -346,7 +393,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       net::remote_world(remote, &map->spec.models);
       hearing.level(s, files, &map->bsp.map);
     }
-    if (!map) {
+    if (!map || signing) {
       say("Joining the server...");
       ge::web::audio_pump(synth, dt);
       continue;

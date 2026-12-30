@@ -588,6 +588,38 @@ TEST(a_version_the_server_does_not_hand_out_comes_from_the_players_map_sites) {
   gn::file_server_close(sites);
 }
 
+TEST(a_page_asks_its_hub_for_the_version_a_refusal_named) {
+  Rig rig;
+  const std::vector<uint8_t> theirs = map_version(1);
+  std::string asked;
+  rig.serve = [&](cn::ServerConfig& sc) {
+    sc.map_check = true;
+    sc.allow_download = false;
+    sc.read_file = [&](const std::string& path, std::vector<uint8_t>* out) {
+      if (path != "maps/arena.bsp") return false;
+      *out = theirs;
+      return true;
+    };
+  };
+  rig.join_with = [&](cn::ClientConfig& cc) {
+    cc.read_file = [](const std::string&, const std::string& path) {
+      return path == "maps/arena.bsp" ? map_version(2) : std::vector<uint8_t>{};
+    };
+    cc.version_from = [&](const std::string& map, uint32_t want) {
+      asked = map;  // the hub knows it by its second checksum only
+      const bool known = want == shooters_edge::net::map_checksums(theirs).played;
+      return known ? theirs : std::vector<uint8_t>{};
+    };
+  };
+  CHECK(rig.start());
+  for (int f = 0; f < 800 && rig.remote.active && !said_has(rig.said, "playing on"); f++)
+    rig.frame();
+  CHECK_MSG(rig.remote.active && said_has(rig.said, "playing on"), "never joined");
+  std::string all;
+  for (const std::string& line : rig.said) all.append(line).append("\n");
+  CHECK_MSG(asked == "arena", "asked for '" + asked + "'\n" + all);
+}
+
 TEST(the_map_sites_set_from_the_start_read_as_three_repositories) {
   ge::console::Console con;
   shooters_edge::net::add_download_cvars(con);

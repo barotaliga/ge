@@ -144,6 +144,8 @@ std::string map_repo_page(const MapRepoFetch& f);
 // came (`maps/<name>.pak`, `maps/<name>.bsp`), a package built as the map's pack.
 bool map_repo_file(const MapRepoFetch& f, std::string* name, std::vector<uint8_t>* bytes,
                    std::string* error);
+// The map alone out of a finished fetch, read out of its pack when it came in one.
+bool map_repo_map(const MapRepoFetch& f, std::vector<uint8_t>* bsp, std::string* error);
 // Keeps that file in the game folder `dir` on disk; `*kept` is its name. False with the reason
 // and the next step.
 bool map_repo_keep(const MapRepoFetch& f, const std::string& dir, std::string* kept,

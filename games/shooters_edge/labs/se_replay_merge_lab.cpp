@@ -17,7 +17,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bot/q1/match.hpp"
@@ -56,6 +58,57 @@ const char* method_word(rp::SyncMethod m) {
       break;
   }
   return "nothing";
+}
+
+// `inputs` with the first one shortened to its middle half, merged with only the common part kept:
+// every view must come out no longer than that half, a frame or two aside.
+void run_trimmed(gl::Lab& lab, std::vector<rp::MergeInput> inputs) {
+  const std::vector<rp::ViewReader> readers = shooters_edge::cli::se_view_readers();
+  std::string error;
+  std::vector<rp::ReadView> read;
+  std::vector<uint8_t> half, recording, series;
+  rp::TrimCut cut;
+  rp::MergedViews merged;
+  const auto shorten = [&] {
+    if (!readers[0].read(inputs[0].bytes, read, error)) return false;
+    const int64_t end = read[0].timeline.end_ms;
+    return readers[0].cut(read[0].ged, end / 4, end * 3 / 4, half, cut, error) &&
+           cl::unpack_demo(half, recording, error);
+  };
+  if (!shorten()) {
+    lab.fail("se-replay-merge: a recording was not shortened: " + error,
+             "next: run tests/shooters_edge_demo_trim_test.cpp");
+    return;
+  }
+  inputs[0].bytes = recording;
+  if (!rp::merge_views(inputs, readers, {}, "the common part", series, merged, error, true)) {
+    lab.fail("se-replay-merge: the trimmed merge: " + error,
+             "next: run tests/shooters_edge_demo_trim_test.cpp");
+    return;
+  }
+  gl::LabTable table{"Merged with only the common part kept (the first view is half as long)",
+                     {"View", "Cut from its start, s", "Cut from its end, s"},
+                     {}};
+  int64_t least = INT64_MAX, most = 0;  // cut from a view that was whole
+  for (size_t i = 0; i < merged.cuts.size(); i++) {
+    const rp::ViewCut& c = merged.cuts[i];
+    table.rows.push_back({merged.views[i].name, to_fixed(static_cast<double>(c.start_ms) / 1000, 2),
+                          to_fixed(static_cast<double>(c.end_ms) / 1000, 2)});
+    if (i == 0) continue;
+    least = std::min({least, c.start_ms, c.end_ms});
+    most = std::max({most, c.start_ms, c.end_ms});
+  }
+  lab.table(table);
+  lab.metric("trim.views", static_cast<double>(merged.cuts.size()), "views");
+  lab.metric("trim.least-ms", static_cast<double>(least), "ms");
+  lab.metric("trim.most-ms", static_cast<double>(most), "ms");
+  const int64_t quarter = cut.from_ms;
+  if (merged.cuts.size() != inputs.size() || std::abs(least - quarter) > 200 ||
+      std::abs(most - quarter) > 200)
+    lab.fail("se-replay-merge: a quarter of the match (" + std::to_string(quarter) +
+                 " ms) was to go from each end of the whole views, and " + std::to_string(least) +
+                 " to " + std::to_string(most) + " ms did",
+             "next: read client/demo_trim.cpp, then engine/replay/trim.hpp");
 }
 
 void run(gl::Lab& lab) {
@@ -187,6 +240,8 @@ void run(gl::Lab& lab) {
     lab.fail("se-replay-merge: views of one match were placed " + std::to_string(high - low) +
                  " ms apart",
              "next: read client/demo_timeline.cpp's events and paths for a client recording");
+  else
+    run_trimmed(lab, std::move(inputs));
 }
 
 const gl::LabSpec kSpec{
@@ -197,7 +252,7 @@ const gl::LabSpec kSpec{
     "replay/export.hpp and replay/merge.hpp",
     "replay",
     "Does a match file cut into every player's own recording, and do those recordings, merged, "
-    "land on one timeline at the same place?",
+    "land on one timeline at the same place, whole and with only their common part kept?",
     {
         {"minutes", "1", "the match's length"},
     },

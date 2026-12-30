@@ -369,9 +369,12 @@ struct FxState {
   bool lent_told = false;
   bool aimed = false;             // the aim fields below hold a frame's
   bool muzzle_eye_known = false;  // a frame ago was drawn, so `muzzle_eye` holds its eye
-  double fired_s = -1e9;          // the held gun's last flash (barrel_wisp)
-  std::vector<LitGlow> glows;     // the scripted effects' lights still fading
-  std::vector<uint8_t> palette;   // the pack's (gfx/palette.lmp), set once: the classic specks'
+  // The next frame is the first after a jump in time (demo_fx_jump): who is there did not just
+  // come, and what it lists has already been.
+  bool begin_within = false;
+  double fired_s = -1e9;         // the held gun's last flash (barrel_wisp)
+  std::vector<LitGlow> glows;    // the scripted effects' lights still fading
+  std::vector<uint8_t> palette;  // the pack's (gfx/palette.lmp), set once: the classic specks'
   // Quake's and Quake II's own while a remix opens both, else empty: each game's effects number
   // their colours in its own palette (`first_shades`, `second_shades`). Set by the caller.
   BothPalettes palettes;
@@ -617,9 +620,6 @@ struct FxState {
     double end[3] = {0, 0, 0};  // where it let go
   };
   std::unordered_map<int, GibHeld> gib_held;
-  // The next frame is the first after a jump in time (demo_fx_jump): who is there did not just
-  // come, and what it lists has already been.
-  bool begin_within = false;
   std::size_t explosions_seen = 0;   // of Listen::explosions
   std::vector<Blast> lit;            // the explosions whose light still fades
   std::vector<Blast> sparked;        // a nail's sparks off metal, their flick fading

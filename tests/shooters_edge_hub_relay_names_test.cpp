@@ -1,6 +1,6 @@
 // games/shooters_edge/hub/relay_names.hpp: the QuakeWorld relays' recording names read into the
 // hub's mode, sides, map and date; a duel and its kinds as 1on1; both date spellings; a name of
-// another shape refused.
+// another shape refused; the game a recording's ending names.
 //
 // ge:summary Test: the relays' recording names (mode, sides, map, date)
 // ge:keywords test shooters-edge hub relay-demos mvd demo-name duel sides map date
@@ -10,6 +10,7 @@
 #include "check.hpp"
 
 using ge::hub::RelayDemoRow;
+using shooters_edge::hub::recording_game;
 using shooters_edge::hub::relay_demo_name;
 
 TEST(team_match_read) {
@@ -42,4 +43,13 @@ TEST(other_shapes_refused) {
   RelayDemoRow r;
   CHECK(!relay_demo_name("mygame.mvd", r));
   CHECK(!relay_demo_name("nounderscore[dm2]20261019-1608.mvd", r));
+}
+
+TEST(an_ending_names_its_game) {
+  CHECK(recording_game("a.qwd") == "q1" && recording_game("a.b.dm2") == "q2");
+  CHECK(recording_game("match.dm_68.gz") == "q3");
+  CHECK(recording_game("beach.dm_60") == "rtcw" && recording_game("escape1.dm_49.gz") == "rtcw");
+  CHECK(recording_game("a.dm_48").empty() && recording_game("dem").empty());
+  for (const std::string& end : shooters_edge::hub::recording_endings())
+    CHECK_MSG(!recording_game("a" + end).empty(), end);
 }

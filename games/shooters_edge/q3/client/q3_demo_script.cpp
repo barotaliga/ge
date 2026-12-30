@@ -10,6 +10,7 @@
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::client {
@@ -21,6 +22,8 @@ using net::Q3PlayerState;
 
 constexpr int kItems = 4, kFirstItem = 70, kOther = 1, kFirstRocket = 100;
 constexpr int kPlayers = 544;  // the first player's config string
+constexpr int kFirstDeath = 200, kEventStays = 6;
+constexpr size_t kLevelStart = 21;  // the string that says when the level began
 constexpr int kRocketEvery = 20, kRocketLife = 12;
 // Kinds and paths by their numbers on the wire (the rules name them).
 constexpr int kKindPlayer = 1, kKindItem = 2, kKindMissile = 3;
@@ -110,6 +113,17 @@ Frame frame_at(const Q3DemoScript& s, int k) {
     rocket.other_entity = 0;
     f.entities.push_back(rocket);
   }
+  for (size_t i = 0; i < s.deaths.size(); i++) {  // an entity that is only its event, a while
+    const Q3DemoScript::Death& d = s.deaths[i];
+    if (k < d.snapshot || k >= d.snapshot + kEventStays) continue;
+    Q3EntityState told = {};
+    told.number = kFirstDeath + int(i);
+    told.type = int(ge::classic::kQ3KindEvents) + int(ge::classic::kQ3EvObituary);
+    told.event_parm = d.means;
+    told.other_entity = d.victim;
+    told.other_entity2 = d.killer;
+    f.entities.push_back(told);
+  }
   return f;
 }
 
@@ -126,6 +140,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
       (s.protocol != 0 ? "\\protocol\\" + std::to_string(s.protocol) : std::string()) +
       "\\g_gametype\\" + (s.seats ? "3" : "0");
   game.strings[net::kQ3CsSystemInfo] = "\\sv_serverid\\1234567\\sv_pure\\0";
+  if (s.level_start > 0) game.strings[kLevelStart] = std::to_string(s.level_start);
   game.strings[3] = "The scripted arena";
   game.strings[32] = "models/items/one.md3";
   for (int i = 0; i < kItems; i++) game.baselines[size_t(kFirstItem) + size_t(i)] = item(i);
@@ -165,6 +180,8 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
                                    "print \"snapshot " + std::to_string(k) + " reached\\n\"");
     if (k % 40 == 30)
       net::q3_write_server_command(w, ++command, "cs 3 \"The scripted arena, later\"");
+    for (const auto& [at, line] : s.commands)
+      if (at == k) net::q3_write_server_command(w, ++command, line);
     const uint8_t areas[2] = {uint8_t(k & 1 ? 0xFE : 0xFC), 0xFF};
     net::Q3SnapshotOut to{f.server_time, 0, areas, &f.player, f.entities};
     net::Q3SnapshotOut from;
