@@ -29,10 +29,17 @@ struct Ending {
   std::string_view end, game;
 };
 constexpr Ending kEndings[] = {
-    {".dem", "q1"},     {".qwd", "q1"},   {".mvd", "q1"},   {".dm2", "q2"},     {".mvd2", "q2"},
-    {".dm_68", "q3"},   {".dm_67", "q3"}, {".dm_66", "q3"}, {".dm_60", "rtcw"},  // a multiplayer
-                                                                                 // match
-    {".dm_49", "rtcw"},                                                          // the campaign
+    {".dem", "q1"},
+    {".qwd", "q1"},
+    {".mvd", "q1"},
+    {".dm2", "q2"},
+    {".mvd2", "q2"},
+    {".dm_68", "q3"},
+    {".dm_67", "q3"},
+    {".dm_66", "q3"},
+    {".dm_60", "rtcw"},  // a multiplayer
+                         // match
+    {".dm_49", "rtcw"},  // the campaign
 };
 
 }  // namespace
