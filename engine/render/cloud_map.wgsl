@@ -5,7 +5,7 @@
 // full it is cut far lower (what an anvil spreads over).
 #include "render/wgsl/frame.wgsl"
 
-@group(1) @binding(0) var<uniform> march_in: MarchLayer;
+@group(1) @binding(0) var<uniform> march_in: array<MarchLayer, 4>;
 @group(1) @binding(1) var columns_out: texture_storage_2d_array<rgba16float, write>;
 // What cloud_shape.wgsl's own readers name; this pass reads neither.
 @group(1) @binding(2) var shapes: texture_3d<f32>;
@@ -13,12 +13,12 @@
 #include "render/wgsl/cloud_shape.wgsl"
 
 @compute @workgroup_size(8, 8)
-fn map_main(@builtin(global_invocation_id) id: vec3u) {
+fn map_main(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: vec3u) {
   let size = textureDimensions(columns_out);
   if (any(id.xy >= size)) {
     return;
   }
-  march = march_in;
+  march = march_in[group.z];
   let l = march_rows();
   let xz = march.eye.xz + map_rel((vec2f(id.xy) + 0.5) / vec2f(size));
   let uvw = cloud_uvw(l, xz);

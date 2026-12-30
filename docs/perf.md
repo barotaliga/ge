@@ -106,12 +106,29 @@ rounds of each build in turn, every round the same to 0.1 ms.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | The clouds as key frames of light: a layer marched into a dome of light shares once in 3 s, a band a frame, then blended and lit each frame, in place of a march a frame for the picture; the stars drawn as quads in place of a search of a star map in each pixel | 2.2 → 1.1 (3.1 → 2.1) | 2.4 → 1.5 (3.5 → 2.5) | 1.9 → 1.3 (2.7 → 2.3) | 2.7 → 1.8 (3.6 → 2.7) | 1.5 → 0.6 (2.3 → 1.3) | 0.3 → 0.3 (1.1 → 1.1) | `render/cloud_dome.cpp`, `clouds.wgsl`, `stars.wgsl` |
 
+The next round, the same scenes over 600 frames, three rounds in turn (within 0.03 ms of each other).
+Here the MEAN is what counts, since most frames now march nothing (their median is 0.2 to 0.3 less):
+
+| Change | noon | overcast | moonlit cloud | heaps | Milky Way, no cloud |
+| --- | --- | --- | --- | --- | --- |
+| Before | 1.45 | 1.20 | 1.71 | 1.06 | 0.62 |
+| The layers' slices one dispatch, not one after another; nothing worked out twice in a pixel of the sky or the cloud, nor for a disc it is not on; the sky's turn worked out by the vertex | 1.21 | 1.19 | 1.41 | 1.04 | 0.52 |
+| A step of the march that adds under 0.4 % of the ray's light takes the light of the step before | 1.18 | 1.14 | 1.37 | 1.03 | 0.52 |
+| Slices of four groups of rows, a quarter as often (`kLeastSlice`) | 0.98 | 0.88 | 1.17 | 0.83 | 0.52 |
+
+A slice is some 12 000 rays, too few to fill the GPU, so it lasts as long as its longest ray: the work
+in it hardly matters, how many slices follow one another does. Slices of eight gained 0.01 to 0.04 more
+for a longer frame when one comes. The first row's pictures are the same to the bit, the second's
+differ by a few levels of 255 at most in hardly a pixel. Tried and left out: three reads toward the
+light for six behind most of a cloud (seen in the picture, 3 % of the march), 80 steps a ray for 160
+(holes at the horizon), and the night without its stars (they cost 0.05 ms).
+
 Tried and left out: the cloud lit before the sky, so the sky pass works nothing out where no light gets
 by. On the software adapter the `sky` pass fell by a quarter to a third; on the M3 Max at 2560 wide it
 fell by 0.02 to 0.13 ms while `clouds.march` and `clouds.lit` rose by more, and every cloudy scene was
 0.08 to 0.30 ms slower. A saving measured on a software adapter is a guess until the GPU has timed it.
 
-What is left at noon: the domes' march 0.6 ms, the sky 0.4, the layers lit 0.2, the shafts 0.1.
+What is left at noon: the sky 0.5 ms, the layers lit 0.24, the shafts 0.11, the domes' march 0.08.
 
 Painted skies, `labs sky-paint --bench=120 --sides=none --types=all` on the same machine at 1920 x
 1080: the whole frame's GPU ms, medians of three rounds of each build in turn.

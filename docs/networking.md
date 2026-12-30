@@ -346,6 +346,18 @@ CLI (one that serves several games asks each game's own masters); `ServerGame::d
 `HubSpec::data_folder`, `browse_game` and `known_masters` (the masters its install names, so the hub
 asks those the browser asks); a program that only takes `--master` calls `master_addresses`.
 
+**In the classic games** (`games/shooters_edge/net/shared_masters.hpp`): each game's network row
+names the masters it ships (`ServerAsks::shipped`, a table in its own `defs/`), and
+`shipped_masters` joins the games built in. A program says once where its data folder is
+(`set_shared_data`: the window, `sesv`, `sefwd`, `setv`; again when the player moves it); one that
+says nothing, a test or a lab, reads no folder and asks no shipped master, so nothing it opens
+reaches a real one. A classic server is listed at the game's masters whose file says `announce 1`
+(`announce_masters`), beside those its own settings name, and only while others can join. `setv` of a
+game whose TV reports in the game's own protocol (`NetModule::tv_own_masters`: Quake III Arena)
+takes the `type game` files, every other one and `sefwd` the `community` ones; both take
+`--shared-servers=<folder>`, and `--cfg-trace` says what is in it. `globalservers <n>` counts the
+masters of `sb_masters` first, then these.
+
 ## The server browser page
 
 `engine/browser/server_browser.hpp` (`ge::browser::ServerBrowser`, M106h1e) is JOIN A GAME for any

@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_game.hpp"
 
+#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/q2/server/q2_ctf.hpp"
 
@@ -314,6 +315,9 @@ void net_frame(void* g, int64_t now_us) {
   }
   if (!game.net->killed) {  // `killserver`: no heartbeats until the next map
     std::vector<cp::MasterSend> out;
+    if (!game.shared_masters.empty())
+      cp::set_masters(game.masters, std::exchange(game.shared_masters, {}), cp::resolve_master,
+                      game.net->log, out);
     cp::masters_frame(
         game.masters, now_s, 0, [&] { return q2_status_text(*game.net); }, true, out,
         game.net->log);
@@ -448,6 +452,7 @@ bool console_line(void* g, const std::string& line) {
       cp::force_heartbeat(game.masters);
       return true;
     }
+    game.shared_masters.clear();
     std::vector<cp::MasterSend> out;
     cp::set_masters(game.masters, {w.begin() + 1, w.end()}, cp::resolve_master, game.net->log, out);
     masters_send(game, out);

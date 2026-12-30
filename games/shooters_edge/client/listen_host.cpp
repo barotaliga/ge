@@ -494,6 +494,8 @@ bool start_map(Listen& l, std::string& error) {
     c.masters = l.opt.masters;
     c.rendezvous = l.opt.rendezvous;  // registered and listed there (sv_visibility)
     c.visibility = l.opt.visibility;
+  } else {
+    c.masters.clear();
   }
   // The bots beside the player in a match (a campaign's companions are `companions`), as many as
   // the slots after the player's hold.

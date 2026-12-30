@@ -22,6 +22,7 @@
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/q3/defs/q3_masters.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
@@ -148,6 +149,7 @@ const NetModule q3_net_module{
     .server_manual = &q3_server_manual,
     .tv_port = Q3Relayed::kTvPort,
     .tv_open = &gen3_tv_open<Q3Relayed>,
+    .tv_own_masters = true,
     .port = kPortQ3,
     .rcon_unjoined = "You must be connected, or set rcon_address, to send rcon commands.",
     .connect_second = "The second argument to connect is ignored.",
@@ -185,7 +187,8 @@ const NetModule q3_net_module{
              .rcon = &pack_rcon,
              .read_rcon = &read_print_packet,
              .watchable = [](const ge::net::ServerInfo&) { return true; },  // any may watch
-             .plays = &q3_plays},
+             .plays = &q3_plays,
+             .shipped = q3::kShippedMasters},
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },

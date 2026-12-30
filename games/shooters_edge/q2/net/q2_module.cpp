@@ -29,6 +29,7 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
+#include "shooters_edge/q2/defs/q2_masters.hpp"
 #include "shooters_edge/q2/net/q2_browse.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
@@ -320,7 +321,8 @@ const NetModule q2_net_module{
              .master_port = kQ2MasterPort,
              .rcon = &pack_rcon,
              .read_rcon = &read_print_packet,
-             .watchable = [](const ge::net::ServerInfo& s) { return s.max_spectators > 0; }},
+             .watchable = [](const ge::net::ServerInfo& s) { return s.max_spectators > 0; },
+             .shipped = q2::kShippedMasters},
     .remote_bindings = &on_bindings,
     .remote_fetching = &on_fetching,
     .listen = {.options = &listen, .commands = nullptr},

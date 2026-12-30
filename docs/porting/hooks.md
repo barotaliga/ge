@@ -97,11 +97,11 @@ The build finds a row by its file and its name (`se_module_table` in
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |
 | `remote_teleporters`, `remote_world` | The level for its prediction |
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
-| `tv_port`, `tv_open`, `tv_watch_web` | Its matches on TV; whether the hub may watch any of its servers for a page |
+| `tv_port`, `tv_open`, `tv_watch_web`, `tv_own_masters` | Its matches on TV; whether the hub may watch any of its servers for a page; whether a TV node of it reports to masters of its own kind |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
-`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `plays`, `silent_port`, `install_masters`
+`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `plays`, `silent_port`, `install_masters`, `shipped`
 ([`online.md`](online.md) § The server browser says what each gives the page).
 
 `ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`.
