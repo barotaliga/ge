@@ -53,6 +53,27 @@ TEST(no_mirror_no_one) {
   CHECK(!gr::in_glass_mirror(m, before, 0.5));
 }
 
+// The shaders' own text of this is held by the gpu-portal-water lab's lamp.
+TEST(an_aimed_lamp_lights_its_cone_and_never_burns_what_is_close) {
+  gr::GlassLamp bulb;
+  bulb.at[0] = bulb.at[1] = bulb.at[2] = 0;
+  const double near[3] = {0, 0, 0.3}, far[3] = {0, 0, 3}, behind[3] = {0, 0, -1};
+  CHECK(std::fabs(gr::glass_lamp_lights(bulb, near, 0.03) - 1 / 0.09) <
+        1e-9);  // a bare bulb as ever
+  CHECK(std::fabs(gr::glass_lamp_lights(bulb, behind, 0.03) - 1) < 1e-9);
+  gr::GlassLamp torch = bulb;
+  torch.core = 3.5f;
+  torch.cone_cos[0] = 0.95f, torch.cone_cos[1] = 0.85f;
+  torch.reach = 20;
+  const double a = gr::glass_lamp_lights(torch, near, 0.03),
+               b = gr::glass_lamp_lights(torch, far, 0.03);
+  CHECK(b > 0 && a > b && a < 2 * b);
+  const double beside[3] = {2, 0, 2}, past[3] = {0, 0, 20.5};
+  CHECK(gr::glass_lamp_lights(torch, beside, 0.03) == 0);
+  CHECK(gr::glass_lamp_lights(torch, behind, 0.03) == 0);
+  CHECK(gr::glass_lamp_lights(torch, past, 0.03) == 0);
+}
+
 // A figure's image falls where the straight line from the eye to its image behind the pane does,
 // the picture's left and right swapped.
 TEST(the_image_stands_as_far_behind) {

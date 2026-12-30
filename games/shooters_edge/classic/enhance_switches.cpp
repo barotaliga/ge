@@ -124,6 +124,11 @@ const SwitchSpec kSwitches[] = {
      "Half a second before an item comes back it shows as a blue hologram that fills in until it "
      "is solid. Off: the item appears at once.",
      &S::respawns},
+    {"r_powerups", "EFFECTS", "POWERUPS",
+     "A powerup and whoever carries it are changed by its power: broken into plates that beat, "
+     "turned to living metal, bent like glass, shedding a slipstream. Off: each game's own glow "
+     "and shells.",
+     &S::powerups},
     {"r_missiles", "EFFECTS", "MONSTER ATTACKS",
      "Monsters' spit, fire bolts, magic and lasers glow, trail and splash. Off: the classic "
      "specks.",
@@ -232,6 +237,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_flicker", "r_flames"},
       {"r_parallax", "r_relief r_textures_upscale"},
       {"r_rebake", "r_living r_loadlit"},
+      {"r_powerups", "r_powershells r_itempulse"},
       {"r_respawns", "r_itempulse"},
       {"r_shells", "r_hits"},
       {"r_wind", "r_flames r_bonfires"},

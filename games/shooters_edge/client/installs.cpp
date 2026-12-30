@@ -20,6 +20,7 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/kept_games.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -130,7 +131,8 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
               .kind = ge::console::CvarKind::text,
               .values = ids},
              &out->game);
-  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
+  for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles) {
+    ge::console::CvarLayer installs(cvars, kLayerInstalls);  // kept a file each (kept_games.hpp)
     cvars.bind(
         {.name = basedir_setting(p.id),
          .fallback = "",
@@ -140,6 +142,7 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
          .kind = ge::console::CvarKind::text,
          .values = "\"\": not added (the default); TEXT: the folder it is in"},
         &out->dirs[std::string(p.id)]);
+  }
   cvars.bind(
       {.name = std::string(kArtifactsBasedir),
        .fallback = "0",
@@ -346,7 +349,7 @@ std::vector<shooters_edge::menu::GameRow> game_rows(const BaseGame& base, std::s
 BaseGame read_base_game(const std::vector<std::filesystem::path>& files,
                         const std::vector<std::string>& plus) {
   std::string text;
-  for (const std::filesystem::path& file : files)
+  for (const std::filesystem::path& file : with_game_files(files))
     if (std::ifstream f(file, std::ios::binary); f)
       text.append(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()) += '\n';
   return read_base_game(std::string_view(text), plus);

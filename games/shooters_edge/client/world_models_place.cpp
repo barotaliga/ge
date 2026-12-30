@@ -330,6 +330,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
         p.min_light = look.min_light;
         p.no_shadow = look.no_shadow;
         p.shell = look.shell;
+        p.powers = ge::classic::q2_worn(static_cast<uint32_t>(row.effects));
         p.bleeds = look.bleeds;
         p.green_blood = look.green_blood;
         p.flies = look.flies;

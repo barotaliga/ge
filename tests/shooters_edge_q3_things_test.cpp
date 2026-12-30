@@ -287,6 +287,11 @@ TEST(a_power_is_a_shell_over_each_part_and_the_unseen_wear_the_shimmer_alone) {
   CHECK(quad.meshes.size() == plain * 2);
   CHECK(quad.meshes[1].material != quad.meshes[0].material);
   CHECK(quad.lights.size() == size_t{1});  // the quad's own light
+  // r_powerups draws the power itself: no shell, no light of the game's beside it.
+  stage.picture.ce.powerups = true;
+  const sc::ThingsDrawn told = stage.frame(scene);
+  CHECK(told.meshes.size() == plain);
+  stage.picture.ce.powerups = false;
   scene.figures[0].powers = 1 << gc::kQ3PowerInvisibility;
   const sc::ThingsDrawn unseen = stage.frame(scene);
   CHECK(unseen.meshes.size() == plain);

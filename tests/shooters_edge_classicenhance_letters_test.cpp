@@ -1,8 +1,8 @@
 // The packs' letters drawn large (games/shooters_edge/classicenhance/letters.hpp), on glyphs made
 // here: a straight stroke stays straight, as wide as it was and where it was; a stair of steps
-// comes out as one slope; a glyph keeps clear of its neighbours' cells; letters that fade at their
-// sides come out with a side a pixel wide and the pattern painted in them; and which pictures are
-// letters at all.
+// comes out as one slope; a stem below a bowl ends square; a glyph keeps clear of its neighbours'
+// cells; letters that fade at their sides come out with a side a pixel wide and the pattern painted
+// in them; and which pictures are letters at all.
 //
 // ge:summary Tests letters drawn large: strokes straight, stairs as slopes, cells apart, soft sides
 // ge:keywords test classicenhance letters trace_glyph_sheet trace_glyph lettering_of stair slope
@@ -73,6 +73,35 @@ TEST(a_stair_comes_out_as_one_slope) {
     CHECK_MSG(before - here >= 0 && before - here <= 2, "the slope goes in even steps");
     before = here;
   }
+}
+
+TEST(a_stem_below_a_bowl_ends_square) {
+  // A p: a stem two texels wide that stands out one texel below a bowl four wide and rounded.
+  constexpr std::string_view kRows[] = {"........", "........", ".#####..", ".##..##.",
+                                        ".##..##.", ".#####..", ".##.....", "........"};
+  Image glyph = clear(kCell, kCell);
+  for (int y = 0; y < kCell; y++)
+    for (int x = 0; x < kCell; x++)
+      if (kRows[y][size_t(x)] == '#') put(glyph, x, y);
+  const Image big = ce::trace_glyph(glyph, kScale);
+  // The stem is as wide in its last texel as above it, and the bowl's underside is level.
+  for (int y = 6 * kScale + 1; y < 7 * kScale - 1; y++) {
+    CHECK(alpha(big, kScale, y) == 255 && alpha(big, 3 * kScale - 1, y) == 255);
+    CHECK(alpha(big, 3 * kScale + 1, y) == 0);
+  }
+  CHECK(alpha(big, 4 * kScale, 6 * kScale - 1) == 255 && alpha(big, 4 * kScale, 6 * kScale) == 0);
+  // Its bowl still bends: the corner past its missing texel is cut.
+  CHECK(alpha(big, 6 * kScale - 1, 6 * kScale - 1) == 0);
+}
+
+TEST(a_comma_still_slants) {
+  // Its tail is the end of a slope, not a texel standing out.
+  Image glyph = clear(kCell, kCell);
+  for (const int y : {4, 5}) put(glyph, 3, y), put(glyph, 4, y);
+  put(glyph, 2, 6), put(glyph, 3, 6);
+  const Image big = ce::trace_glyph(glyph, kScale);
+  CHECK(alpha(big, 2 * kScale, 6 * kScale) < 128);
+  CHECK(alpha(big, 4 * kScale - 1, 7 * kScale - 1) < 128);
 }
 
 TEST(a_glyph_keeps_clear_of_its_neighbours) {

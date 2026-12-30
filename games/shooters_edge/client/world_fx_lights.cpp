@@ -30,6 +30,7 @@
 #include "shooters_edge/app/weapon_fx.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
+#include "shooters_edge/classic/power_looks.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/face_hit.hpp"
 #include "shooters_edge/client/view.hpp"
@@ -354,12 +355,16 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     light.group = fx::kLightPower;
     out.lights.push_back(light);
   };
-  for (const Placed& m : out.models) glow(m.effects, m.origin);
+  // r_powerups lights the room from each carrier's own power instead (world_draw_powers.cpp).
+  if (!s.on.powerups)
+    for (const Placed& m : out.models) glow(m.effects, m.origin);
   place_markers(l, s, t, out);
   const int mine = l.own > 0 ? l.me_effects : 0;
   if (l.own > 0) glow(mine, p.origin);
 
   step_screen(l, s, dt, out);
+  if (out.screen.power) out.own_powers |= ge::classic::kWornDamage;
+  if (out.screen.shield) out.own_powers |= ge::classic::kWornPact;
   // The dead bodies' world: the blows still pushing, and the map's point hull (Quake's family) or
   // its brushes (Quake II's).
   std::erase_if(s.blows, [t](const BodyBlow& b) { return b.t > t || t - b.t > kBlowKeepS; });

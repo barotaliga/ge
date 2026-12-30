@@ -135,6 +135,7 @@ void q2_placed(const DemoEntity& e, Placed& p) {
   p.alpha *= look.alpha;
   p.pulse = look.pulse;
   p.shell = look.shell;
+  p.powers = ge::classic::q2_worn(static_cast<uint32_t>(e.effects));
   p.bleeds = look.bleeds;
   p.green_blood = look.green_blood;
   p.flies = look.flies;

@@ -356,6 +356,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   s.flares = picture.ce.flares;
   s.bubbles = picture.ce.bubbles;
   s.monsters = picture.ce.monsters;
+  s.powerups = picture.ce.powerups;
   s.blood = picture.ce.blood;
   s.blood_life_s = picture.blood_time > 0 ? picture.blood_time : -1;
   s.blood_amount = std::clamp(picture.blood_amount, 0.0, 3.0);
@@ -776,6 +777,7 @@ void step_fx(const FxScene& l, FxState& s, double t, double dt, FxFrame& out) {
   out.own_steps = l.own_steps;
   out.hand_tip_drawn = false;  // until the hand is drawn (hand_fx)
   out.lent_hand = {};          // until it is lent (lent_hand.hpp)
+  out.own_powers = 0;          // and told with it
   out.lent_hits.clear();
   out.whole = l.server != nullptr;
   // The local player as the world would place him: unseen in his own eyes, his shadow still his

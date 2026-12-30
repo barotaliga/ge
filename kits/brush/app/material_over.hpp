@@ -65,6 +65,11 @@
 
 namespace ge::brush::app {
 
+// The share of the depth what the eye holds is drawn in, at the near end: the world behind it
+// keeps the rest, so the held weapon is always in front of what it would reach into. Over another
+// frame (its depth 1 at the near plane) that is from 1 - kHeldDepth to 1.
+inline constexpr float kHeldDepth = 0.3f;
+
 // One texel holding the frame's white, written each frame.
 struct FrameWhite {
   wgpu::Texture texture;

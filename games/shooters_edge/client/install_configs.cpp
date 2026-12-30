@@ -23,8 +23,11 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/classic/video_modes.hpp"
+#include "shooters_edge/client/cvar_layers.hpp"
+#include "shooters_edge/client/kept_games.hpp"
 #include "shooters_edge/client/load_order.hpp"
 #include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -182,6 +185,38 @@ bool run_series_path(con::Console& c, const fs::path& path) {
   const std::string text{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
   run_text(c, without_older_leftovers(text), path.string());
   return true;
+}
+
+// Whose the plain name of a setting each game keeps for itself is (console/cvar.hpp § PER GAME) in
+// the configs read from here on: the loaded game's (its own files, and any the player runs later:
+// autoexec.cfg, `exec`), or every game's (the series' configs and the defaults).
+void configs_are_the_game_s(con::Console& c, bool on) { c.cvars().set_reading_own_config(on); }
+
+// Settings each game keeps for itself as a series config saved while the games shared them has
+// them: Quake's, and a player's looks and favourites every game's. Every row's game, built in or
+// not: another build of the same player's reads the same config.
+void give_each_game_its_own(con::Console& c) {
+  std::vector<std::string> scopes;
+  for (const profiles::GameProfile& g : profiles::kGameProfiles) scopes.push_back(game_scope(g));
+  const std::vector<std::string_view> all(scopes.begin(), scopes.end());
+  c.cvars().give_shared_to(game_scope(profiles::q1_game()), all);
+}
+
+// The series' configs run in turn, with the loaded game's layer away; the files that were there.
+std::vector<std::string> run_series_configs(con::Console& c, const SeriesConfig& series) {
+  std::vector<std::string> ran;
+  configs_are_the_game_s(c, false);
+  const auto run = [&] {
+    for (const fs::path& f : with_game_files(series.files))
+      if (run_series_path(c, f)) ran.push_back(f.string());
+  };
+  if (series.outside)
+    series.outside(run);
+  else
+    run();
+  give_each_game_its_own(c);
+  configs_are_the_game_s(c, true);
+  return ran;
 }
 
 // `name` found on the console's search path and run; false when it is not there.
@@ -389,6 +424,7 @@ std::vector<std::pair<std::string, std::string>> player_settings(const con::Cvar
   std::vector<std::pair<std::string, std::string>> out;
   for (const con::Cvar* v : cvars.sorted())
     if ((v->flags & con::kArchive) != 0 && (v->flags & con::kReadOnly) == 0 && v->explicit_set &&
+        (v->flags & con::kPerGame) == 0 &&   // each game's own: none goes along to the next
         !v->scoped.contains(cvars.scope()))  // this game's own value stands by itself
       out.emplace_back(v->name, con::player_value(*v, cvars.scope()));
   return out;
@@ -443,6 +479,7 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   // The console's own key closes it again whatever `unbindall` the files below run.
   const KeptKeys console_keys = keep_console_keys(c);
+  configs_are_the_game_s(c, false);  // the defaults first
   if (defaults_wanted(c, {})) {
     // The player's own binds laid over the new game's defaults, never the last game's defaults.
     const std::vector<con::BindChange> mine = c.binds().changes();
@@ -463,6 +500,7 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
     c.cvars().keep_defaults();
     put_player_settings(c.cvars(), chosen);
   }
+  configs_are_the_game_s(c, true);
   const bool ran = run_path(c, own);
   ge::classic::register_game_config(c);
   ge::classic::note_series_config(c);
@@ -497,13 +535,7 @@ void run_global_settings(con::Console& c, const std::string& basedir, const std:
   const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
-  const auto run_series = [&] {
-    for (const fs::path& f : series.files) run_series_path(c, f);
-  };
-  if (series.outside)
-    series.outside(run_series);
-  else
-    run_series();
+  run_series_configs(c, series);
   run_path(c, settings_dir(basedir, game) / con::kConfigFile);
   restore_console_keys(c, console_keys);
 }
@@ -577,21 +609,15 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
       c.set_unknown(host);
     }
   };
-  const auto run_file = [&](const fs::path& p) {
+  const auto run_file = [&](const fs::path& p) {  // the game's own: its main config, its saved ones
+    configs_are_the_game_s(c, true);
     if (run_path(c, p)) out.files.push_back(p.string());
   };
   // The window's saved settings: the series' one config, then the game's own file.
   const auto run_own = [&] {
     c.binds().keep_defaults();  // the game's own keys: the series' config holds only the player's
     c.keep_alias_defaults();    // and its own aliases (default.cfg's demo loop, newgame)
-    const auto run_series = [&] {
-      for (const fs::path& f : series.files)
-        if (run_series_path(c, f)) out.files.push_back(f.string());
-    };
-    if (series.outside)
-      series.outside(run_series);
-    else
-      run_series();
+    for (std::string& f : run_series_configs(c, series)) out.files.push_back(std::move(f));
     run_file(own);
     ge::classic::register_game_config(c);  // the game's own config: `cfg_reset all` deletes it
     ge::classic::note_series_config(c);
@@ -609,6 +635,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
       case StartStep::defaults:
         steps.push_back(own_step([&] {
           // What the game's own files set is its default, never saved as the player's choice.
+          configs_are_the_game_s(c, false);
           c.cvars().begin_defaults();
           if (defaults_wanted(c, sets)) run_defaults(c, root, game, content, order, out);
           if (series.under_player) {
