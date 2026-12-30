@@ -93,6 +93,19 @@ TEST(rtcw_a_blast_shows_once_for_each_telling) {
   CHECK(f.hits.marks[0].kind == cl::RtcwMarkKind::kBurn);
 }
 
+TEST(rtcw_a_jump_in_time_leaves_nothing_in_the_air_and_keeps_the_settings) {
+  Floor f;
+  f.release = gc::RtcwRelease::kMulti;
+  f.hits.effects.shadows = 2;
+  f.play(hit(Kind::kRocket), 100);
+  CHECK(!f.hits.thrown.empty());
+  const int32_t now = f.hits.now_ms;
+  cl::forget_rtcw_hits(f.hits);
+  CHECK(f.hits.thrown.empty() && f.hits.pieces.empty() && f.hits.streaks.empty());
+  CHECK(f.hits.now_ms == now && f.hits.release == gc::RtcwRelease::kMulti);
+  CHECK(f.hits.effects.shadows == 2);
+}
+
 TEST(rtcw_every_blast_shows_something_and_is_over_in_the_end) {
   for (const gc::RtcwRelease release : kReleases)
     for (const Kind kind : {Kind::kGrenade, Kind::kRocket, Kind::kDynamite, Kind::kMortar,

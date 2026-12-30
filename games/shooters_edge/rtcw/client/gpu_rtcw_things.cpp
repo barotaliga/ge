@@ -209,6 +209,7 @@ class RtcwThings final : public WorldThings {
   void step_beams(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
   void find_glow(const Model& model, const RtcwSceneModel& told);
   void step_models(const RtcwScene& scene);
+  void forget();
   void flash_mounted(const RtcwScene& scene, const RtcwSceneModel& gun);
   void add_glows(const RtcwGlowEye& eye, const RtcwScene& scene, bool classic);
   void step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye);
@@ -258,6 +259,7 @@ class RtcwThings final : public WorldThings {
   std::unordered_map<int32_t, int32_t> brush_fading_;    // `brush_pictures_`, thinning out
   std::unordered_map<int32_t, int32_t> brush_pictures_;  // by brush model: what its debris wears
   std::unordered_map<int32_t, gc::RtcwFigureMotion> motions_;  // by entity
+  std::unordered_map<int32_t, gc::RtcwLaid> laid_;             // the same
   std::unordered_map<int32_t, Stood> stood_;                   // by entity
   std::unordered_map<int32_t, RtcwFindFade> item_fades_;       // by entity: looked at or not
   std::unordered_map<int32_t, float> item_light_;              // by entity: the frame's even light
@@ -318,6 +320,7 @@ class RtcwThings final : public WorldThings {
   size_t standing_ = 0;
   std::vector<const RtcwSceneFigure*> lying_;  // and those that lie as bodies
   int32_t now_ms_ = 0;
+  uint32_t jumps_ = 0;  // FxFrame::jumps as the last frame had it
   bool stood_in_ = false;
 };
 
@@ -638,8 +641,10 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   gc::RtcwFigureMotion& motion = motions_[told.entity];
   motion.shuts_ms = effects_.blink_ms;
   motion.turn_rate = effects_.turn_rate;
+  gc::RtcwFigureTold shown = told;
+  gc::lay_rtcw_met_dead(laid_[told.entity], now, shown);
   gc::step_rtcw_motion(
-      motion, told, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
+      motion, shown, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
   // A gunner at a mounted gun has both hands on it.
   if (told.weapon > 0 && static_cast<size_t>(told.weapon) < guns.size() &&
@@ -1642,6 +1647,20 @@ void RtcwThings::step_beams(const ThingsFrame& f, const RtcwScene& scene, const 
     }
 }
 
+// A recording was sought: clips begun, bodies fallen and smoke and pieces in the air belong to the
+// moment left. A jump of a few seconds forward looks to each of them like time that merely passed.
+void RtcwThings::forget() {
+  motions_.clear();
+  laid_.clear();
+  worn_clocks_.clear();
+  stood_.clear();
+  paces_ = {};
+  fallen_.forget();
+  hits_.forget();
+  air_.trails = {};
+  wisps_ = {};
+}
+
 ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   list_.clear();
   casters_.clear();
@@ -1668,6 +1687,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   standing_ = 0;
   lying_.clear();
   now_ms_ = scene->time_ms;
+  if (std::exchange(jumps_, f.fx->jumps) != f.fx->jumps) forget();
   breath_ = scene->breath;
   const bool classic = f.classic || f.picture == nullptr || f.picture->classic;
   own_muzzle_ = {};
@@ -1790,6 +1810,8 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
+  if (laid_.size() > size_t{4} * kFigures)
+    std::erase_if(laid_, [&](const auto& kept) { return !motions_.contains(kept.first); });
   if (worn_clocks_.size() > size_t{4} * kFigures)
     std::erase_if(worn_clocks_, [&](const auto& kept) { return !motions_.contains(kept.first); });
   return joined(lent, casts);
