@@ -14,7 +14,7 @@
 #include "bot/squad/squad_games.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/server/lobby.hpp"
 #include "vfs/pak.hpp"
 
