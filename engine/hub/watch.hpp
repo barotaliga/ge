@@ -26,6 +26,9 @@
 //   `.pk3`) the hub's operator puts beside it for the viewer to draw from, handed to it by name
 //   order (`--pack=/viewer/<name>`). A name with a slash, `..` or another extension is refused.
 //
+// Under every picture stand two glyph buttons: Theatre (the picture as wide as the page, the scores
+// below it; the browser remembers it for every page) and Fullscreen (Escape leaves it).
+//
 // The page's script is the few lines that start the viewer: the canvas and the arguments handed
 // to it (`--tv=ws://...`, `--stream=`, `--demo=/d/...`, `--pack=`), the status line the viewer
 // writes (`#viewer-status`: what is loading, or why there is no picture), then the viewer's
@@ -37,6 +40,7 @@
 //
 // ge:summary The hub's Watch, Demo and Play pages around the web viewer, and its files served
 // ge:keywords hub watch demo page web-viewer canvas websocket tv viewer-files wasm loader
+// ge:keywords theatre fullscreen
 // ge:keywords watch_answer watch_path viewer_built player_built play-page play_page join-page
 // ge:keywords join_page play-here channel playlist channels_html
 // ge:skill net

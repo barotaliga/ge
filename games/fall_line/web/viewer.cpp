@@ -186,6 +186,10 @@ int main(int argc, char** argv) {
       app::cut(*frame);
       cut_next = false;
     }
+    if (ge::web::canvas_resized(kCanvas, w, h)) {
+      surface.configure(*device, w, h);
+      app::resize(*device, *frame, w, h);
+    }
     const wgpu::TextureView target = surface.acquire(*device);
     if (!target) continue;
     app::draw(*device, *frame, view,

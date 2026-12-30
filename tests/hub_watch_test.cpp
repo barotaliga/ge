@@ -5,7 +5,7 @@
 // the page through a forwarder that takes pages (the Join page, Play here on its card).
 //
 // ge:summary Test: the hub's Watch, Demo and Play pages, the viewer's files, the TV node's web port
-// ge:keywords test hub watch demo web-viewer viewer-files websocket tv web-port play map-content
+// ge:keywords test hub watch demo web-viewer viewer-files websocket tv web-port play map-content theatre fullscreen
 // ge:skill net testing
 #include "hub/watch.hpp"
 
@@ -129,6 +129,13 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "id=\"live-score\"") && has(a.body, "id=\"live-watching\"") &&
         has(a.body, "id=\"live-match\""));
   CHECK(has(a.body, "id=\"viewer-status\""));
+  // Theatre and Fullscreen: glyphs under the picture, the choice kept, the size the picture is to
+  // be drawn at handed to the viewer.
+  CHECK(
+      has(a.body, "<button class=\"btn glyph\" type=\"button\" id=\"theatre\" title=\"Theatre\""));
+  CHECK(has(a.body, "id=\"fullscreen\" title=\"Fullscreen\"") &&
+        has(a.body, "requestFullscreen()"));
+  CHECK(has(a.body, "localStorage.setItem(\"theatre\"") && has(a.body, "c.dataset.w="));
   // A viewer that stops says so on the page: its abort, an error, a promise nobody caught.
   CHECK(has(a.body, "Module.onAbort=stopped") && has(a.body, "unhandledrejection"));
   // No WebGPU off a secure page: the line says so and names the page to open, before any fetch.
