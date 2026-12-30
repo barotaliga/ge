@@ -36,6 +36,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "ui/draw.hpp"
+#include "vfs/pak.hpp"
 #include "web/browser.hpp"
 #include "web/file_list.hpp"
 #include "web/page_audio.hpp"
@@ -69,6 +70,31 @@ bool fetch_map(const std::string& map, cl::SearchPath& files, ge::web::FileStore
   if (!ge::web::fetch_listed(ge::web::map_list_url(map), store, pak, n, error, said)) return false;
   std::printf("shooters_edge_viewer: %s: %zu files fetched\n", map.c_str(), n);  // progress
   return pak.empty() || cl::add_archive(files, "map-" + map + ".pak", std::move(pak), error);
+}
+
+// A file the server sent mounted over the rest, as a pack of its own.
+bool mount_file(const std::string& path, const std::vector<uint8_t>& bytes, cl::SearchPath& files) {
+  std::vector<uint8_t> pak;
+  std::string error;
+  if (ge::vfs::write_pak({{path, bytes}}, &pak, &error) &&
+      cl::add_archive(files, "server-" + path + ".pak", std::move(pak), error))
+    return true;
+  std::fprintf(stderr, "shooters_edge_viewer: %s: %s\n", path.c_str(), error.c_str());
+  return false;
+}
+
+// A server's reason as the page shows it: its high letters as plain ones, one line, no full stop.
+std::string plain_reason(const std::string& why) {
+  std::string out;
+  for (const char ch : why) {
+    const char c = static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);
+    if (c >= ' ' && c < 0x7f)
+      out += c;
+    else if (!out.empty() && out.back() != ' ')
+      out += ' ';
+  }
+  while (!out.empty() && (out.back() == ' ' || out.back() == '.')) out.pop_back();
+  return out;
 }
 
 // The page's way to the forwarder: its WebTransport session, or, when the browser has none or the
@@ -169,6 +195,30 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   net::JoinConfig cfg;
   cfg.name = "web player";
   cfg.voice = false;
+  // THE FILES A SERVER ASKS ABOUT: before it lets a player in, it wants the checksum of his copy of
+  // the map. So the map is here before the client answers: from the hub when the page lacks it,
+  // else from the server itself, whose own version of a map also stands in for one it refuses.
+  cfg.map_begins = [&files, &kept](const std::string& map_file) {
+    std::vector<uint8_t> held;
+    std::string why;
+    if (!map_file.starts_with("maps/") || !map_file.ends_with(".bsp") ||
+        !cl::find_file(files, map_file, held).empty())
+      return;
+    const std::string map = map_file.substr(5, map_file.size() - 9);
+    if (!fetch_map(map, files, kept, why))
+      std::fprintf(stderr, "shooters_edge_viewer: the hub lacks %s: %s\n", map.c_str(),
+                   why.c_str());
+  };
+  cfg.keep_file = [&files](const std::string&, const std::string& path,
+                           const std::vector<uint8_t>& bytes,
+                           const ge::vfs::ArchiveOrigin*) { mount_file(path, bytes, files); };
+  cfg.keep_version = [&files](const std::string& map, uint32_t, const std::vector<uint8_t>& bytes) {
+    mount_file(map, bytes, files);
+    return std::string();  // the page's own copy from here on
+  };
+  cfg.fetch_looks = false;  // the players in the figure the page has
+  cfg.fetch_map_repo = false;
+  cfg.web.downloads = false;  // a page opens no connection but its hub's and the forward's
   // Every page comes from the forward's one address, so each has a number of its own.
   cfg.qport = net::start_qport(0, std::chrono::system_clock::now().time_since_epoch().count());
   net::remote_start(remote, transport, server, cfg);
@@ -256,7 +306,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     for (const std::string& line : lines) std::fprintf(stderr, "%s\n", line.c_str());
     if (!remote.active) {
       way_close(way);
-      return fail("The server let you go. Reload the page to join again.");
+      const std::string why = plain_reason(remote.why);
+      return fail("The server let you go" + (why.empty() ? std::string() : ": " + why) +
+                  ". Reload the page to join again.");
     }
 
     const cl::DemoState& s = remote.demo.state;

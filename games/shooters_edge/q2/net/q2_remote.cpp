@@ -39,6 +39,20 @@ std::string q2_skin_word(const std::string& model, const std::string& skin) {
   return !model.empty() ? model + "/" + skin : "male/grunt";
 }
 
+// The bar's figure that names the player a spectator chases (0: he flies free), and the one that
+// says he is a spectator at all.
+constexpr size_t kStatChase = 16, kStatWatching = 17;
+
+// The others in the game a spectator could follow; none until the server has made him one.
+int others_in(const Remote& r) {
+  const client::DemoState& s = r.demo.state;
+  if (s.q2_stats[kStatWatching] == 0) return 0;
+  int n = 0;
+  for (size_t k = 0; k < s.names.size(); k++)
+    if (!s.names[k].empty() && static_cast<int>(k) != s.player) n++;
+  return n;
+}
+
 // The player's settings as Quake II's user info.
 Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   Q2ClientConfig s;
@@ -133,6 +147,9 @@ Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
       m.up = std::max<int16_t>(m.up, ge::classic::kSqJumpUp);
       m.buttons = static_cast<uint8_t>(m.buttons & ~sh::kButtonJump);
     }
+    // A spectator just joined presses attack once, which starts the server's chase.
+    if (follow_due(r, r.demo.state.q2_stats[kStatChase] == 0, others_in(r)))
+      m.buttons |= sh::kButtonAttack;
     if ((m.buttons & sh::kButtonUse) != 0)  // +use is Quake II's second button
       m.buttons = static_cast<uint8_t>((m.buttons & ~sh::kButtonUse) | kQ2ButtonUse);
     return m;
@@ -274,6 +291,7 @@ void q2_remote_start(Remote& r, const JoinConfig& cfg) {
     text << in.rdbuf();
     r.stuff.patterns = ge::classic::read_stuff_whitelist(text.str());
   }
+  r.first_follow = {.on = cfg.spectator};
   q2_client_start(*q2_remote(r).end, *r.transport, r.server, q2_config(r, cfg), 0);
   remote_record_restart(r);  // the level kept for `record` (match_record.hpp)
   r.active = true;

@@ -7,6 +7,7 @@
 // ge:summary Tests: a watcher tracking a player: ptrack, his stats, tmove, his view on playback
 // ge:keywords test follow ptrack tmove track spectator watcher playback ride-tracked
 // ge:skill net shooter testing
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -235,4 +236,78 @@ TEST(cam_hightrack_follows_the_top_fragger_while_spectating_and_a_pick_drops_it)
   pick.buttons = ge::shooter::kButtonAttack;
   cn::follow_by_hand(h, *c, pick, view);
   CHECK(!h.high && h.high_dropped);
+}
+
+// A window that has just joined follows by itself; a press or a move of its own before that leaves
+// the camera free. While the player's records stay away the server is told again once a second, and
+// nothing is seen through his eyes.
+TEST(a_window_just_joined_follows_by_itself_and_tells_the_server_until_his_records_come) {
+  const auto joined = [] {
+    auto c = std::make_unique<cn::QwClientEnd>();
+    c->stage = cn::ClientStage::active;
+    c->playernum = 0;
+    c->now = 5;
+    c->userinfos[0] = "\\name\\watcher\\*spectator\\1";
+    return c;
+  };
+  ge::shooter::Vec3f view{};
+  const ge::shooter::MoveCmd idle;
+  {
+    auto c = joined();
+    cn::QwHandFollow h;
+    h.first = true;
+    ge::shooter::MoveCmd cmd = idle;
+    CHECK(!cn::follow_by_hand(h, *c, cmd, view) && h.said.empty());  // nobody yet, nothing said
+    c->userinfos[3] = "\\name\\runner";
+    CHECK(cn::follow_by_hand(h, *c, cmd = idle, view) && h.camera.slot == 3);
+    CHECK(!cn::follow_seen(h.camera, *c));  // no record of him yet
+    const double told = h.camera.told_at;
+    c->now += 0.5;
+    cn::follow_by_hand(h, *c, cmd = idle, view);
+    CHECK(h.camera.told_at == told);
+    c->now += 0.6;
+    cn::follow_by_hand(h, *c, cmd = idle, view);
+    CHECK(h.camera.told_at == c->now);  // told again
+    c->player_seen[3] = true;
+    c->player_at[3] = c->now;
+    CHECK(cn::follow_seen(h.camera, *c));
+    c->now += cn::kFollowLostS + 0.1;
+    CHECK(!cn::follow_seen(h.camera, *c));  // lost again
+  }
+  {
+    auto c = joined();
+    c->userinfos[3] = "\\name\\runner";
+    cn::QwHandFollow h;
+    h.first = true;
+    ge::shooter::MoveCmd walk;
+    walk.forward = 400;
+    CHECK(!cn::follow_by_hand(h, *c, walk, view) && h.camera.slot == -1);
+    ge::shooter::MoveCmd cmd;
+    CHECK(!cn::follow_by_hand(h, *c, cmd, view) && h.camera.slot == -1);  // and stays free
+  }
+}
+
+// Records at 77 a second drawn at 240 frames a second: the eye moves every frame by about the
+// same, turns the short way round, and takes a teleport at once.
+TEST(the_followed_eye_moves_evenly_between_records_and_snaps_on_a_teleport) {
+  cn::FollowEye e;
+  const ge::shooter::Vec3f speed{320, 0, 0};
+  const double frame = 1.0 / 240;
+  float least = 1e9f, most = 0;
+  ge::shooter::Vec3f at{};
+  for (int i = 0; i < 480; i++) {
+    at.x = 320.0f * static_cast<float>(std::floor(i * frame * 77) / 77);  // as the records come
+    const float before = e.at.x;
+    cn::follow_eye(e, 2, at, speed, {0, 0, 0}, frame);
+    if (i < 240) continue;
+    least = std::min(least, e.at.x - before);
+    most = std::max(most, e.at.x - before);
+    CHECK(std::fabs(e.at.x - at.x) < 6);
+  }
+  CHECK_MSG(least > 0.9f && most < 1.8f, std::to_string(least) + " to " + std::to_string(most));
+  e.angles = {0, 179, 0};
+  cn::follow_eye(e, 2, at, speed, {0, -179, 0}, frame);
+  CHECK_MSG(e.angles.y > 179 && e.angles.y < 181, std::to_string(e.angles.y));
+  cn::follow_eye(e, 2, {at.x, 500, 0}, speed, {0, 90, 0}, frame);
+  CHECK(e.at.y == 500 && e.angles.y == 90);
 }

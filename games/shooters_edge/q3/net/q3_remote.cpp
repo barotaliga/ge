@@ -170,6 +170,23 @@ namespace {
 // How often a fading game speed is told to the window's own server, in seconds of the wall clock.
 constexpr double kFadeTellS = 0.05;
 
+// A spectator just joined asks for the next player, and sees through his eyes from then on.
+void follow_first(Remote& r, Q3Remote& q) {
+  Q3ClientEnd& end = q.join->end;
+  if (!r.first_follow.on || end.snapshots == 0) return;
+  int players = 0;
+  for (int k = 0; k < gc::kQ3MaxClients; k++) {
+    const std::string& info = end.stream.game.strings[size_t(client::kQ3CsPlayers) + size_t(k)];
+    if (!info.empty() &&
+        ge::gen3::packet_info_value(info, "t") != std::to_string(gc::kQ3TeamSpectator))
+      players++;
+  }
+  const auto& me = q3_player_of(end.stream);
+  const bool follows = (me.move_flags & gc::kQ3MfFollow) != 0;
+  if (!follows && me.move_type != gc::kQ3MoveSpectator) return;  // not let in to watch yet
+  if (follow_due(r, !follows, players)) ge::gen3::client_command(end, "follownext");
+}
+
 // cg_timescaleFadeSpeed: while set, the game speed of the server this window runs fades toward
 // cg_timescaleFadeEnd, told to it a few times a second and once more on arriving. Only the
 // window's own server: another's speed is not the player's to change.
@@ -286,6 +303,7 @@ struct Q3RemoteGame : Gen3RemoteGame<Q3EndGame, Q3Remote> {
 
   static void playing(Remote& r, Q3Remote& q, double wall_s) {
     fade_timescale(r, q, wall_s, double(r.now_us) * 1e-6);
+    follow_first(r, q);
   }
 
   static int people(const Q3ClientEnd& end) { return q3_people_in(end); }
@@ -437,6 +455,7 @@ void q3_remote_start(Remote& r, const JoinConfig& cfg) {
   std::shared_ptr<Q3Sweep> sweep = std::move(q.sweep);  // a sweep outlives the join
   q = Q3Remote{};
   q.sweep = std::move(sweep);
+  r.first_follow = {.on = cfg.spectator};
   gen3_remote_start<Q3RemoteGame>(r, cfg);
 }
 
