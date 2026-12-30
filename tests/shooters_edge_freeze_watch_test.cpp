@@ -85,3 +85,15 @@ TEST(a_machine_that_is_always_slow_is_told_a_few_times) {
   for (int i = 0; i < 100; ++i) lines += w.frame(level(0.5)).empty() ? 0 : 1;
   CHECK(lines == FreezeWatch::kMostLines);
 }
+
+TEST(the_line_tells_a_moving_mouse_from_a_still_one) {
+  FreezeWatch w;
+  settle(w);
+  FreezeFacts f = level();
+  f.mouse_moved = true;
+  CHECK(w.frame(f).empty());
+  f.frame_s = 1;
+  CHECK(has(w.frame(f), "The mouse was moving."));
+  for (int i = 0; i < 10; ++i) CHECK(w.frame(level()).empty());
+  CHECK(has(w.frame(f), "The mouse was still."));  // what waited through it did not begin it
+}

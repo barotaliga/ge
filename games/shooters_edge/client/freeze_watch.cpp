@@ -15,6 +15,7 @@ namespace {
 
 constexpr int64_t kNewFrames = 3;  // a frame may wait for what the one or two before it drew
 constexpr double kFireS = 3;       // a press longer ago than this has nothing to do with it
+constexpr double kMovedS = 0.1;    // the mouse counts as moving this long after its last motion
 constexpr double kWorthSayingMs = 20;
 
 std::string seconds(double s) { return ge::core::num::to_fixed(s, 2) + " s"; }
@@ -59,6 +60,10 @@ std::string FreezeWatch::frame(const FreezeFacts& facts) {
                   : " Fire was pressed " + std::to_string(frame_ - fire_frame_) + " frames before.";
     else if (facts.fire && !fire_)
       line += " Fire was pressed while it stood still.";
+    // Motion that came in before it froze: what waited through it says nothing of what began it.
+    line += moved_s_ >= 0 && clock_s_ - moved_s_ < facts.frame_s + kMovedS
+                ? " The mouse was moving."
+                : " The mouse was still.";
     std::string first;
     for (const auto& [name, at] : new_)
       if (frame_ - at < kNewFrames) first += (first.empty() ? "" : ", ") + name;
@@ -71,6 +76,7 @@ std::string FreezeWatch::frame(const FreezeFacts& facts) {
   ++frame_;
   if (facts.fire && !fire_) fire_frame_ = frame_, fire_s_ = clock_s_;
   fire_ = facts.fire;
+  if (facts.mouse_moved) moved_s_ = clock_s_;
   std::erase_if(new_, [&](const auto& n) { return frame_ - n.second >= kNewFrames; });
   return line;
 }
