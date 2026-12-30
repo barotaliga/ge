@@ -59,8 +59,10 @@ struct IndexAsk {
   bool summary = false;   // without the statistics
   bool again = false;     // read every demo, whatever the index before says
   bool own_files = true;  // take the metadata files beside the demos
-  size_t threads = 0;     // 0: the machine's
-  int64_t now_s = 0;      // written as `generated`; 0: left out
+  // A `.ged` told by its own description, off its end alone: such an entry has no `sha256`.
+  bool quick = false;
+  size_t threads = 0;  // 0: the machine's
+  int64_t now_s = 0;   // written as `generated`; 0: left out
   // Called now and then with the files done and all there are; false ends the work.
   std::function<bool(size_t done, size_t of)> progress;
 };

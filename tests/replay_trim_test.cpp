@@ -15,6 +15,7 @@
 
 #include "check.hpp"
 #include "replay/merge.hpp"
+#include "replay/metadata_own.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "replay/trim.hpp"
@@ -130,6 +131,51 @@ TEST(a_cut_opens_at_a_keyframe_and_ends_where_it_was_asked_to) {
   for (const gr::BlockEntry& e : t->index)
     CHECK(gr::peek_block(out, static_cast<size_t>(e.offset), p, error) == 1 &&
           p.time_ms == e.time_ms);
+}
+
+TEST(a_cut_tells_of_the_matches_that_are_left) {
+  namespace md = gr::metadata;
+  const Bytes file = recording(20'000);
+  md::Demo d;
+  d.start = "2004-01-01T00:00:00Z";
+  d.matches.emplace().resize(2);
+  d.matches->at(0).start_ms = 0;
+  d.matches->at(0).end_ms = 4'000;
+  d.matches->at(1).map = "dm6";
+  d.matches->at(1).start_ms = 8'000;
+  d.matches->at(1).end_ms = 15'000;
+  std::string error;
+  gr::Meta fin{{"duration_ms", "20000"}};
+  md::put_own(fin, d);
+  gr::StreamReader r;
+  CHECK(gr::read_stream_header(file, r, error));
+  r.header.meta.emplace_back("start", "1072915200");
+  Bytes dated;
+  gr::StreamWriter w;
+  gr::stream_begin(w, r.header, dated);
+  gr::Block b;
+  while (gr::next_block(r, b, error)) {
+    for (const gr::Chunk& c : b.chunks) gr::stream_add(w, c.track, c.time_ms, c.bytes);
+    gr::stream_end_block(w, b.keyframe);
+  }
+  gr::stream_finish(w, fin);
+
+  Bytes out;
+  gr::TrimCut cut;
+  CHECK_MSG(gr::trim_stream(dated, 6'000, 17'000, out, cut, error), error);
+  const std::optional<gr::Trailer> t = gr::read_trailer(out);
+  md::Demo left;
+  CHECK(t && md::take_own(t->meta, left));
+  const std::vector<md::Match>& all = md::known(left.matches);
+  CHECK(all.size() == 1);
+  if (all.size() != 1) return;
+  CHECK(all[0].map == "dm6" && all[0].start_ms == 8'000 - cut.from_ms && !all[0].cut_end);
+  CHECK(left.duration_ms == cut.to_ms - cut.from_ms);
+  gr::StreamReader now;
+  CHECK(gr::read_stream_header(out, now, error));
+  const int64_t began = 1072915200 + cut.from_ms / 1000;
+  CHECK(cut.from_ms > 0 && now.header.meta.back().second == std::to_string(began));
+  CHECK(left.start == md::date_text(began));
 }
 
 TEST(a_cut_of_everything_changes_no_chunk_and_an_empty_one_is_refused) {

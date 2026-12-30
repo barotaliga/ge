@@ -1,7 +1,7 @@
 // A `.ged` AS METADATA (metadata.hpp), whichever game made it: what the recorder's generic words
 // say (docs/hub.md § The archive: the map, the mode, the server, the players, the scores of the
 // final meta) and the match's report. A recording whose final meta holds the word `metadata` says
-// it all in the standard's own form, and that is taken as it stands.
+// it all in the standard's own form (metadata_own.hpp), and that is taken as it stands.
 //
 // A game's own reader asks this first and then adds what only it can tell from the tracks.
 //
@@ -19,15 +19,18 @@
 
 #include "net/report.hpp"
 #include "replay/metadata_index.hpp"
+#include "replay/metadata_own.hpp"
+#include "replay/stream.hpp"
 
 namespace ge::replay::metadata {
-
-// The final meta's word whose value is a demo's own metadata file (`write_metadata`).
-inline constexpr std::string_view kMetadataWord = "metadata";
 
 // `game` is the header's own word for the game; one that writes another name than the standard's
 // changes it. False with a line when it is no `.ged` or is damaged.
 bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error);
+
+// What a header's words say, added where the demo does not say it: a recording that ended before
+// its match did still tells its map and its players.
+void add_header(Demo& demo, const StreamHeader& header);
 
 // A match a server reported, added to the demo with its teams and players: `players` has the
 // report's, in its order. Somebody of an earlier match with the same name is the same player.

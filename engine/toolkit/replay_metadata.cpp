@@ -1,8 +1,8 @@
 // Demo metadata at the command line: demos read by the linked games' readers, a `.ged` by the
 // engine's.
 //
-// ge:summary replay metadata and replay index: demos read, their JSON shown, written, kept current
-// ge:keywords toolkit replay metadata index scoreboard summary again write
+// ge:summary replay metadata, index and find: demos read, their JSON shown, written, kept, searched
+// ge:keywords toolkit replay find embed filter metadata index scoreboard summary again write
 // ge:skill agent-interface replay
 // ge:test tests/toolkit_replay_metadata_test.cpp
 #include "toolkit/replay_metadata.hpp"
@@ -20,8 +20,10 @@
 #include "core/file_time.hpp"
 #include "core/json_write.hpp"
 #include "core/replace_file.hpp"
+#include "replay/library_search.hpp"
 #include "replay/metadata_facts.hpp"
 #include "replay/metadata_index.hpp"
+#include "replay/metadata_own.hpp"
 #include "replay/metadata_stream.hpp"
 
 namespace ge::toolkit {
@@ -105,6 +107,44 @@ std::string told(const md::Demo& d) {
 
 }  // namespace
 
+// The description written into the demo itself. The file keeps its time: a demo without a date is
+// listed by it.
+void embed(const fs::path& path, const md::Demo& d, Outcome& o) {
+  const std::string file = path.generic_string();
+  std::vector<uint8_t> bytes;
+  if (!bytes_of(path, bytes) || !replay::is_stream(bytes)) {
+    o.findings.push_back({Severity::warn, file + " cannot hold its own metadata: only a .ged can",
+                          file, "--write keeps it in a file beside the demo"});
+    return;
+  }
+  const auto bare = [](md::Demo x) {
+    x.generator.reset();
+    x.generated.reset();
+    x.size.reset();
+    x.modified.reset();
+    x.filename.clear();
+    x.sha256.reset();
+    x.maps.reset();  // follows from the matches
+    return md::write_metadata(x);
+  };
+  if (md::Demo had; md::own_of_file(path, had) && bare(had) == bare(d)) return;
+  std::error_code ec;
+  const auto time = fs::last_write_time(path, ec);
+  std::string why;
+  if (!md::write_own(bytes, d, why)) {
+    o.findings.push_back({Severity::error, "nothing written into " + file + ": " + why, file,
+                          "use the program version that wrote it, or a newer one"});
+    return;
+  }
+  if (!core::replace_file(path, bytes, &why)) {
+    o.findings.push_back({Severity::error, "cannot write " + file + ": " + why, file,
+                          "make the demo and its folder writable"});
+    return;
+  }
+  if (!ec) fs::last_write_time(path, time, ec);
+  o.written.push_back(file);
+}
+
 Outcome run_metadata(const Call& call) {
   Outcome o;
   const std::vector<md::DemoReader> readers = readers_of(call);
@@ -146,6 +186,7 @@ Outcome run_metadata(const Call& call) {
           {Severity::warn,
            file + " could not be read whole: " + (d.problems ? d.problems->front() : ""), file,
            "what was read of it is there"});
+    if (has_flag(call, "embed")) embed(path, d, o);
     if (!write) continue;
     const fs::path to = md::metadata_beside(path);
     if (put(to, text))
@@ -156,7 +197,85 @@ Outcome run_metadata(const Call& call) {
   }
   o.result += "]";
   o.summary = std::to_string(good) + (good == 1 ? " demo read" : " demos read");
-  if (!write && good != 0) o.next = "--write keeps it beside the demo, --json prints all of it";
+  if (!write && good != 0)
+    o.next = "--write keeps it beside the demo, --embed inside a .ged, --json prints all of it";
+  return o;
+}
+
+Outcome run_find(const Call& call) {
+  Outcome o;
+  const fs::path where(call.words[0]);
+  const std::string name = where.generic_string();
+  const std::vector<md::DemoReader> readers = readers_of(call);
+  std::error_code ec;
+  const bool folder = fs::is_directory(where, ec);
+  md::Metadata all;
+  std::string error = "it is one demo's metadata";
+  std::vector<uint8_t> old;
+  const bool had =
+      bytes_of(folder ? where / md::kIndexName : where, old) &&
+      md::read_metadata({reinterpret_cast<const char*>(old.data()), old.size()}, all, error) &&
+      all.index;
+  if (folder) {
+    md::IndexAsk ask;
+    ask.folder = where;
+    ask.readers = readers;
+    ask.program = program();
+    ask.quick = true;
+    md::IndexTally n;
+    if (!md::index_folder(ask, had ? &all : nullptr, all, n, error)) {
+      o.findings.push_back({Severity::error, name + ": " + error, name, "name a folder of demos"});
+      return o;
+    }
+  } else if (!had) {
+    o.findings.push_back({Severity::error, name + " is no folder and no index of demos: " + error,
+                          name, "name a folder of demos, or the index replay index made of one"});
+    return o;
+  }
+  std::string words;
+  for (size_t i = 1; i < call.words.size(); i++) words += (i > 1 ? " " : "") + call.words[i];
+  // A row for each match: a demo is found by any of those in it.
+  std::vector<replay::RecordingRef> list;
+  std::vector<size_t> demo_of;
+  const auto row = [&](size_t i, const md::Demo& d) {
+    replay::RecordingFacts f = md::facts_of(d);
+    f.path = f.name = d.filename;
+    f.bytes = static_cast<uint64_t>(d.size.value_or(0));
+    f.written_s = d.modified ? md::date_seconds(*d.modified).value_or(0) : 0;
+    list.push_back(replay::make_recording(std::move(f), {}, 0));
+    demo_of.push_back(i);
+  };
+  for (size_t i = 0; i < all.demos.size(); i++) {
+    if (md::known(all.demos[i].matches).size() < 2) {
+      row(i, all.demos[i]);
+      continue;
+    }
+    md::Demo one = all.demos[i];
+    one.matches.reset();
+    for (const md::Match& m : md::known(all.demos[i].matches)) {
+      one.matches = std::vector<md::Match>{m};
+      row(i, one);
+    }
+  }
+  const auto rows = replay::make_rows(std::move(list), 1);
+  const auto hits = replay::search_recordings(*rows, words, -replay::kByDate, now_s() / 86400);
+  o.result = "[";
+  size_t found = 0;
+  std::vector<bool> told_of(all.demos.size());
+  for (const replay::RecordingHit& h : hits) {
+    if (told_of[demo_of[h.row]]) continue;
+    told_of[demo_of[h.row]] = true;
+    found++;
+    const md::Demo& d = all.demos[demo_of[h.row]];
+    o.text += told(d);
+    const std::string text = md::write_metadata(d);
+    o.result += (o.result.size() > 1 ? "," : "") + text.substr(0, text.size() - 1);
+  }
+  o.result += "]";
+  o.summary = std::to_string(found) + " of " + std::to_string(all.demos.size()) +
+              (all.demos.size() == 1 ? " demo" : " demos");
+  if (hits.empty() && !words.empty())
+    o.next = "words match a name, map, player, team, server, mode or date; map:dm3 looks in one";
   return o;
 }
 
