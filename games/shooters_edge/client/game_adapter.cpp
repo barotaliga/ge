@@ -10,6 +10,7 @@
 #include <cstdlib>
 
 #include "shooters_edge/client/client_module.hpp"
+#include "vfs/search.hpp"
 #include "vfs/search_commands.hpp"
 
 namespace shooters_edge::client {
@@ -97,6 +98,14 @@ void read_configs_from(ge::console::Console& con, const GameAdapter& adapter,
                        const SearchPath& files) {
   con.set_fallback_reader([&adapter, &files](std::string_view name, std::string& text) {
     return adapter.find_config(adapter, files, name, text);
+  });
+  // Where that file lies, for `cfg_trace`: the folder's, or the pack's with the name in it.
+  con.set_file_paths([&files](std::string_view name) {
+    const ge::vfs::FileRef* f = ge::vfs::find(files.vfs, name);
+    if (f == nullptr) return std::string();
+    const ge::vfs::Source& from = files.vfs.sources[f->source];
+    return from.path + (from.kind == ge::vfs::SourceKind::directory ? "/" : ": ") +
+           std::string(name);
   });
 }
 

@@ -437,6 +437,7 @@ void take_happened(DemoState& s, Play& p, const Happened& h) {
   if (h.event == kBodyHit && p.release == gc::RtcwRelease::kSingle && e.other_entity == s.player)
     ++p.fight.hits;
   if (h.own) own_felt(s, p, h);
+  if (h.own && h.event <= kSwimLast) ++p.own_steps;
   if (h.event <= kSwimLast && !rtcw_own_view().footsteps) return;
   event_heard(s, p, h);
 }

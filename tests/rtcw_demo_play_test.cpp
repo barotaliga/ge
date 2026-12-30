@@ -142,6 +142,25 @@ TEST(what_happens_is_heard_once_and_not_for_what_stood_there_before) {
   }
 }
 
+TEST(the_watched_players_own_footsteps_are_counted_and_nothing_else_of_his) {
+  constexpr int32_t kStep = 1, kSplashStep = 9, kJump = 25;
+  Tape<cn::RtcwSpRecords> t(49);
+  t.begin();
+  t.tick();
+  int32_t happened = 0;
+  for (const int32_t event : {kStep, kJump, kSplashStep}) {
+    t.now.player.events[size_t(happened) & 3] = event;
+    t.now.player.event_sequence = ++happened;
+    t.tick();
+  }
+  t.tick();
+  Watch w(std::move(t.file));
+  for (const int32_t steps : {0, 1, 1, 2, 2}) {
+    w.next();
+    CHECK(cl::rtcw_frame_things(w.demo.state).own_steps == steps);
+  }
+}
+
 TEST(a_speaker_with_chance_in_its_wait_sounds_on_its_own) {
   constexpr int32_t kSpeaker = 7;
   Tape<cn::RtcwSpRecords> t(49);

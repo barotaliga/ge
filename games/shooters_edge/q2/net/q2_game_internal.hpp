@@ -89,6 +89,7 @@ struct Game {
   // The masters it reports to (`setmaster`, `heartbeat`;
   // shooters_edge/classic/protocol/masters.hpp).
   ge::classic::protocol::Masters masters;
+  std::vector<std::string> shared_masters;  // the servers folder's to tell, until `setmaster`
   cl::SearchPath files;
   // Classic remix on a dedicated server (client/remix_dedicated.hpp): the other game's files the
   // maps are read through while the cr_ rules turn it on.

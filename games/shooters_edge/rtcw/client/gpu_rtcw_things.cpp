@@ -99,6 +99,7 @@ struct Model : RtcwWornModel {
 struct Figure {
   gc::RtcwFigure figure;
   gc::RtcwArmour armour;
+  ge::morph::Feet feet;
   bool read = false;
   std::vector<int32_t> pieces;  // rows of `piece_models_`: what it comes apart into
   std::optional<Model> hat;
@@ -120,6 +121,21 @@ gc::RtcwArmourSet armour_of(std::string_view model) {
 
 // The vertices the meshes of one thing that casts are put together under: more than any it has.
 constexpr uint32_t kCastBatch = 4000;
+
+// The feet `at` tells, about `origin`, and the floor under the one whose middle is at `middle_z`,
+// into `out`: the shared world rings the water at his steps by them.
+void stand_on(const gc::RtcwFeetAt& at, const std::array<float, 3>& origin, float middle_z,
+              ThingsCaster& out) {
+  constexpr auto kUnitM = static_cast<float>(ge::brush::kUnitM);
+  out.foot_count = at.count;
+  out.stands_at = (middle_z - g3::kFigureFootDrop) * kUnitM;
+  for (size_t i = 0; i < static_cast<size_t>(at.count); ++i) {
+    const std::array<float, 3>& p = at.foot[i].at;
+    out.foot[i] = {
+        {(origin[0] + p[0]) * kUnitM, (origin[2] + p[2]) * kUnitM, (origin[1] + p[1]) * kUnitM},
+        at.foot[i].lift * kUnitM};
+  }
+}
 
 class RtcwThings final : public WorldThings {
  public:
@@ -373,6 +389,7 @@ void RtcwThings::read_figure(const ThingsRead& r, const g3::LodFind& find, std::
                                            : gc::RtcwFigureFallback::kTeam,
       release_, &out.figure, &why);
   if (!out.read) return;
+  out.feet = gc::find_rtcw_feet(out.figure);
   const gc::RtcwHung& hat = out.figure.acc[static_cast<size_t>(gc::RtcwAcc::kHat)];
   if (!hat.model.levels.empty()) {
     Model& m = out.hat.emplace();
@@ -670,7 +687,9 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (other)
     wear_figure(told, motion, fig, pose, &posed);
   else
-    gc::pose_rtcw_figure(fig.figure, pose, &posed), fallen_.ease_up(told, pose.bare, posed);
+    pose.feet = &fig.feet, gc::pose_rtcw_figure(fig.figure, pose, &posed),
+    fallen_.ease_up(told, pose.bare, posed);
+  pose.feet = nullptr;  // kept below for longer than the figure's files may be
   stood_[told.entity] = {told, pose, now};
   if (pose.weapon != nullptr) {
     RtcwMuzzle& m = muzzles_.emplace_back(RtcwMuzzle{.entity = told.entity});
@@ -726,7 +745,15 @@ void RtcwThings::add_guests(const ThingsFrame& f, const RtcwScene& scene) {
     const auto first = static_cast<uint32_t>(list_.size());
     place_model(f, *g.model, g.at);
     const auto count = static_cast<uint32_t>(list_.size()) - first;
-    if (count > 0) casters_.push_back({first, count, g.told->entity});
+    if (count > 0) {
+      casters_.push_back({first, count, g.told->entity});
+      ge::morph::TagPose at;
+      std::copy_n(g.at.origin, 3, at.origin.begin());
+      at.axis = g.at.axes;
+      stand_on(gc::rtcw_feet_in(g.model->feet, g.model->lod,
+                                {g.at.before, g.at.frame, 1 - g.at.back}, at),
+               {0, 0, 0}, g.told->origin[2], casters_.back());
+    }
     for (const FallenOver& skin : skins_of(*g.told, scene.time_ms))
       place_model(f, *g.model, g.at, 1, static_cast<int32_t>(skin.material),
                   std::to_array(skin.colour), nullptr, std::to_array(skin.rise));
@@ -801,6 +828,8 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
     std::copy_n(told.origin, 3, mesh.place.origin);
     mesh.shown = told.own ? uint8_t{2} : uint8_t{0};
     mesh.keeps_light = in_scope;
+    mesh.light = light;
+    mesh.lit = true;
     mesh.least_light = 0;
     mesh.cast = cast;
     std::copy_n(light.toward, 3, mesh.light_from);
@@ -823,7 +852,9 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
   used_.indices += size.indices;
   const auto count = static_cast<uint32_t>(list_.size()) - first;
   add_skins(told, posed, now_ms_);
-  if (!told.own) casters_.push_back({first, count, told.entity});
+  if (told.own) return;
+  casters_.push_back({first, count, told.entity});
+  stand_on(posed.feet, std::to_array(told.origin), told.origin[2], casters_.back());
 }
 
 // A body drawn once more in another material, over what it is.
