@@ -102,6 +102,10 @@ fn march_ray(d: vec3f, limit: f32, texel: f32, jitter: f32) -> CloudRay {
   var t = t0 + jitter * fine;
   var weight = 0.0;
   var wdist = 0.0;
+  // The key's and the sky's light at the last step worked out.
+  var lit = 0.0;
+  var open = 0.0;
+  var lit_once = false;
   for (var k = 0; k < kRaySteps && t < t1; k++) {
     let foot = t * texel;
     let h = (shell_height(y0, d.y, t) - l.shape.x) / thick;
@@ -124,20 +128,24 @@ fn march_ray(d: vec3f, limit: f32, texel: f32, jitter: f32) -> CloudRay {
     // in the skin, where one long step over the thin of it draws the steps' own rings.
     let deep = 0.35 + 0.5 * (1.0 - out.through);
     let dt = min(clamp(deep / sh.sigma, least, mix(0.015, 0.14, clamp(sh.form * 4.0, 0.0, 1.0)) * thick + foot), max(t1 - t, 1.0));
-    let tau = depth_toward(l, rel, h, L, lod);
-    let over = (1.0 - h) * thick;
-    let lid = cloud_shape(l, rel.xz, mix(h, 1.0, 0.45), lod + 1.0, false).sigma;
-    let tau_up = (0.4 * sh.sigma + 0.6 * lid) * over;
-    // The light bent once; bent a few times, its loss and its lobe less each time; and what is
-    // left after many, which leaves a sheet as a diffusion does, through its top.
-    let slow = mix(1.0 / (1.0 + 0.12 * tau_up / toward) * top_lit, 1.0 / (1.0 + 0.3 * tau), l.look.y);
-    // The creases between the lumps take less of the light that has been about a while.
-    let hollow = mix(1.0, 0.5, smoothstep(-0.1, 0.6, sh.body) * l.form.y);
-    let lit = phase * exp(-tau) + 0.9 * phase2 * exp(-0.35 * tau) + 2.7 * phase3 * slow * mix(1.0, hollow, 0.6);
-    // Under a storm's kilometres of cloud its base is near black.
-    let open = mix(0.45 - 0.33 * l.form.x, 1.0, h) * hollow / (1.0 + 0.16 * tau_up);
     let kept = exp(-sh.sigma * dt);
     let gain = out.through * (1.0 - kept);
+    // A step that adds next to nothing takes the light of the one before it.
+    if (!lit_once || gain > 0.004) {
+      lit_once = true;
+      let tau = depth_toward(l, rel, h, L, lod);
+      let over = (1.0 - h) * thick;
+      let lid = cloud_shape(l, rel.xz, mix(h, 1.0, 0.45), lod + 1.0, false).sigma;
+      let tau_up = (0.4 * sh.sigma + 0.6 * lid) * over;
+      // The light bent once; bent a few times, its loss and its lobe less each time; and what is
+      // left after many, which leaves a sheet as a diffusion does, through its top.
+      let slow = mix(1.0 / (1.0 + 0.12 * tau_up / toward) * top_lit, 1.0 / (1.0 + 0.3 * tau), l.look.y);
+      // The creases between the lumps take less of the light that has been about a while.
+      let hollow = mix(1.0, 0.5, smoothstep(-0.1, 0.6, sh.body) * l.form.y);
+      lit = phase * exp(-tau) + 0.9 * phase2 * exp(-0.35 * tau) + 2.7 * phase3 * slow * mix(1.0, hollow, 0.6);
+      // Under a storm's kilometres of cloud its base is near black.
+      open = mix(0.45 - 0.33 * l.form.x, 1.0, h) * hollow / (1.0 + 0.16 * tau_up);
+    }
     out.key += gain * lit;
     out.sky += gain * open;
     weight += gain;

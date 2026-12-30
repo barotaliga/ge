@@ -2061,7 +2061,9 @@ own pace:
   middle, finer toward the horizon where cloud is far and small. A texel is not a colour. It is
   what the ray's cloud does with light: its share of the key light, its share of the sky's light,
   what it lets through, and how far off it lies (RGBA16F). A new key is due every three seconds of
-  the view's clock and is marched a slice of rows a frame, so no frame pays for a whole sky; a cut
+  the view's clock and is marched a slice of rows at a time, so no frame pays for a whole sky: every
+  layer's rows in one dispatch, and never under four groups of them (`kLeastSlice`), since so few rays
+  last as long as the longest however many they are. A cut
   marches it all. A sky that comes back into view keeps the key it had, up to a minute old, and
   fades to the next; `encode_clouds_ahead`, called in the frames that show none, makes the first
   one and renews it a slice a frame, so its coming is no hitch.

@@ -56,6 +56,10 @@ struct VertexOut {
 
 var<private> sky_over: vec3f;
 var<private> ground_under: vec3f;
+// The sky and the air along the pixel's ray, worked out by the first layer that needs them.
+var<private> sky_known: bool = false;
+var<private> sky_along: vec3f;
+var<private> air_along: vec3f;
 // How many pixels a dome's texel is across, about (`magnified`).
 var<private> zoomed: f32;
 
@@ -171,8 +175,15 @@ fn layer_seen(i: i32, d: vec3f, scene: f32) -> Lit {
   }
   // Under a deck a sheet is the deck: what the ground is lit by, so the two agree.
   let cover = 1.0 - through;
-  light = mix(light, deck_luminance(d) * cover, 0.5 * frame.weather.y * (1.0 - l.look.y));
-  out.light = through_air(light, cover, d, dist) * seen;
+  if (frame.weather.y > 0.0) {
+    light = mix(light, deck_luminance(d) * cover, 0.5 * frame.weather.y * (1.0 - l.look.y));
+  }
+  if (!sky_known) {
+    sky_along = sky_luminance(d);
+    air_along = whole_air(d);
+    sky_known = true;
+  }
+  out.light = through_air_of(light, cover, d, dist, sky_along, air_along) * seen;
   out.through = 1.0 - seen * cover;
   return out;
 }
@@ -180,7 +191,11 @@ fn layer_seen(i: i32, d: vec3f, scene: f32) -> Lit {
 fn finish(light: vec3f, through: f32, d: vec3f, uv: vec2f) -> vec4f {
   // Over the moon's disc the post pass leaves the picture to the cones (frame.wgsl's
   // night_vision), for the disc's own light: the cloud's in front of it is the rods' as anywhere.
-  let c = vec4f(mix(light, rods(light), on_moon(d)), 1.0 - through);
+  var c = vec4f(light, 1.0 - through);
+  let on = on_moon(d);
+  if (on > 0.0) {
+    c = vec4f(mix(light, rods(light), on), c.a);
+  }
   return local_fog_over(valley_fog_over(c, uv, 1e30), uv, 1e30);
 }
 
@@ -233,6 +248,7 @@ fn fs_seen(in: VertexOut) -> @location(0) vec4f {
   let texel = vec2f(dpdx(in.uv.x), dpdy(in.uv.y));
   var sum = vec4f(0.0);
   for (var k = 0; k < 4; k++) {
+    sky_known = false;
     let at = in.uv + (vec2f(f32(k & 1), f32(k >> 1)) - 0.5) * 0.5 * texel;
     let c = layers_over(dome_dir(at, 1.0), kSky, i32(domes_in.info.z), Lit(vec3f(0.0), 1.0));
     sum += vec4f(c.light, c.through);
