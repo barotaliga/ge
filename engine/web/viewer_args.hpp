@@ -20,6 +20,8 @@
 //   --pack=<url>      a content pack the world is drawn from, fetched; repeated, in mount order
 //   --game=<id>       which of the hub's games this is ("q2"), from a hub that shows several: the
 //                     viewer opens that game's own files and asks for its maps under its name
+//   --finer           the pack's finer files taken too (web/finer.hpp): the page starts on the
+//                     plain ones and these replace them as they come
 //   --speed=<x>       the demo's pace, 0..20 (1 by default)
 //
 // One of --demo, --run, --tv, --play and --join is needed. A word the viewer does not know is
@@ -59,6 +61,7 @@ struct ViewerArgs {
   std::string cert;                // with `join`: the certificate's hash, 64 hex digits
   std::vector<std::string> packs;  // the content packs' URLs, in mount order
   std::string game;                // the game's id ("": the page's hub shows one)
+  bool finer = false;              // the pack's finer files wanted
   double speed = 1;
 };
 

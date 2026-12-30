@@ -125,7 +125,7 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
     ids += "; " + std::string(p.id) + ": " + std::string(p.what);
   cvars.bind({.name = std::string(kBaseGame),
               .fallback = "",
-              .flags = ge::console::kArchive,
+              .flags = ge::console::kArchive | ge::console::kProgramWide,
               .help = "The game you play. Its install is the folder its own fs_basedir setting "
                       "names; setting this opens it.",
               .kind = ge::console::CvarKind::text,

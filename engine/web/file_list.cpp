@@ -25,6 +25,7 @@ std::string write_file_list(const FileList& list) {
   std::string out(kFileListHead);
   out += '\n';
   if (!list.pack.empty()) out += "pack " + list.pack + "\n";
+  if (list.more) out += "more\n";
   for (const ListedFile& f : list.files)
     out += f.sha + " " + std::to_string(f.bytes) + " " + f.name + "\n";
   return out;
@@ -59,6 +60,10 @@ bool read_file_list(std::string_view text, FileList& out, std::string& error) {
       out.pack = std::string(line.substr(5));
       continue;
     }
+    if (line == "more") {
+      out.more = true;
+      continue;
+    }
     const size_t a = line.find(' ');
     const size_t b = a == std::string_view::npos ? a : line.find(' ', a + 1);
     if (b == std::string_view::npos || !hex64(line.substr(0, a))) {
@@ -86,6 +91,16 @@ bool read_file_list(std::string_view text, FileList& out, std::string& error) {
     return false;
   }
   return true;
+}
+
+std::string pack_sha_of(std::string_view pack_url) {
+  const std::string list = pack_list_url(pack_url);
+  constexpr size_t kEnd = 6;  // ".files"
+  return list.empty() ? "" : list.substr(list.size() - kEnd - 64, 64);
+}
+
+std::string finer_url(std::string_view pack_sha) {
+  return "/content/" + std::string(pack_sha) + ".finer";
 }
 
 std::string pack_list_url(std::string_view pack_url) {

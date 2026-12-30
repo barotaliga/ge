@@ -466,6 +466,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                       std::string(adapter.game->id) + " " + (listen.map ? listen.map->name : ""));
   cl::draw_world(*device, *world, view, fx, behind > 0 ? nullptr : &hand, drawn_dt, overlay,
                  target);
+  cl::watch_passes(r.early.freeze, cl::world_stats(*world));
   frame_gpu_ms = cl::after_world_frame(*world, gpu_debug.watch, game_menu.quality_auto(), wall,
                                        console, w, h);  // gpustats, r_quality auto
   ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,

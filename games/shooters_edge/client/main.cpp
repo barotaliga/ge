@@ -365,9 +365,14 @@ int run_main(int argc, char** argv) {
   remote.stuff_file =
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";
   cl::add_save_global_command(console, series);  // the player's own config, not this copy's
-  const auto save_settings = [&console, &series, &con_view] {
-    cl::save_settings(console, series.empty() ? std::filesystem::path() : series.back());
+  cl::add_auto_save_setting(console, series);
+  const auto saves = [&console, &series, &con_view](const auto& save) {
+    save(console, series.empty() ? std::filesystem::path() : series.back());
     con_view.save_history();  // the typed lines, beside the config
+  };
+  const auto save_settings = [&saves] { saves(cl::auto_save_settings); };  // unasked
+  const std::function<void()> save_now = [&saves] {                        // cfg_save's
+    saves([](auto& con, const auto& file) { cl::save_settings(con, file); });
   };
   const auto outside = [&](const std::function<void()>& run) {
     cl::without_game_cvars(console, game_cvars, started_game, bindings, run);
@@ -389,9 +394,8 @@ int run_main(int argc, char** argv) {
   const ge::classic::GameConfigHost game_configs{
       .reload_global = [&reload_global](ge::console::Console&) { reload_global(); },
       .keeps = cl::game_setup_setting,
-      .save = [&save_settings](ge::console::Console&) { save_settings(); }};
+      .save = [&save_now](ge::console::Console&) { save_now(); }};
   ge::classic::add_game_config_commands(console, game_configs);
-  const std::function<void()> save_now = save_settings;
   cl::add_series_config_commands(console, series, save_now);
   cl::add_data_settings(console, data.folders, args.profile);
   cl::watch_saves(console, &data.saved);  // a data folder set takes hold with them
@@ -409,23 +413,9 @@ int run_main(int argc, char** argv) {
   // `cfg_reset` deletes the player's config for every game (each series file) with this game's
   // own file and its own config (a config layer, found in the game's folder).
   console.set_remover([&console, &series, &args](std::string_view name) {
+    if (name == ge::console::kConfigFile)
+      return cl::remove_player_configs(series, args.basedir, args.game);
     std::error_code ec;
-    if (name == ge::console::kConfigFile) {
-      bool ok = true;
-      for (const std::filesystem::path& f : cl::with_game_files(series)) {
-        std::filesystem::remove(f, ec);
-        ok = ok && !ec;
-      }
-      std::filesystem::remove(cl::settings_dir(args.basedir, args.game) / name, ec);
-      ok = ok && !ec;
-      // Every other game's too (its own file and its own config, config.<game>.cfg), so a reset
-      // is a first run in each; a named config the player saved stays.
-      for (const std::filesystem::path& f : cl::game_config_files(args.basedir)) {
-        std::filesystem::remove(f, ec);
-        ok = ok && !ec;
-      }
-      return ok;
-    }
     const std::filesystem::path dir =
         console.search_path().empty() ? std::filesystem::path(".") : console.search_path()[0];
     std::filesystem::remove(dir / std::string(name), ec);
@@ -541,6 +531,8 @@ int run_main(int argc, char** argv) {
     const uint64_t before = ge::platform::now_ns();
     wgpu::TextureView view = surface.acquire(*device);
     if (timed) ge::platform::acquired(pacing, before, ge::platform::now_ns());
+    early.freeze.acquired(1e-6 * static_cast<double>(ge::platform::now_ns() - before),
+                          view != nullptr);
     return view;
   };
   if (late.frame_gen) {  // vid_framegen: the images asked for after the scene
@@ -564,6 +556,7 @@ int run_main(int argc, char** argv) {
     if (!cl::frame_gen_presented(late.frame_gen.get()))
       main_window::stream_present(*device, early, late);
     gate.submitted(*device);
+    early.freeze.presented(1e-6 * static_cast<double>(ge::platform::now_ns() - submit_ns));
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
   };

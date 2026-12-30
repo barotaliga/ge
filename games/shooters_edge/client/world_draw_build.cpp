@@ -585,13 +585,6 @@ bool world_reload_due(ReloadWatch& watch, const WorldDraw* w, bool busy, bool ty
   return watch.due(w->made, *w->picture, by_materials, typing, t);
 }
 
-bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes) {
-  f.warm_cubes = std::max(cubes, 0);
-  draw_world(d, f, view, FxFrame{}, nullptr, 0, ge::ui::DrawList{}, {});
-  f.warm_cubes = -1;
-  return !f.has_map || f.bsp.shadows_waiting == 0;
-}
-
 gr::MorphBurn world_burn(const WorldDraw& f, int entity) { return burn_skin_of(f.burning, entity); }
 
 MaterialsStats world_materials_stats(const WorldDraw& w) {
@@ -603,6 +596,13 @@ void set_air_draws(WorldDraw& f, int n) {
 }
 
 const gr::FrameStats& world_stats(const WorldDraw& f) { return f.rec.stats; }
+
+void watch_passes(FreezeWatch& watch, const gr::FrameStats& drawn) {
+  for (int i = 0; i < drawn.count; ++i) {
+    const gr::PassStat& p = drawn.passes[size_t(i)];
+    if (p.draws > 0 || p.dispatches > 0) watch.pass(p.name);
+  }
+}
 
 double after_world_frame(const WorldDraw& w, gr::GpuWatch& watch,
                          shooters_edge::menu::QualityAuto& quality, double wall,
