@@ -385,6 +385,22 @@ every name (`cfg_file_name`), and a name that leads out of the config folder is 
 keeps its own named configs in a folder it picks with `save_named(con, dir, name, scope)` and
 `load_named(con, dir, name)` (`engine/console/cfg.hpp`).
 
+**What is saved without asking: `cfg_save_auto`** (`engine/console/auto_save.hpp`). A program that
+saves on its own (a menu closed, another game about to load, the quit) registers the setting with
+`add_auto_save` and asks `auto_save(con)` where to save each time:
+
+| Value | What the program saves on its own |
+| --- | --- |
+| 0 | nothing: only `cfg_save` and the other save commands write |
+| 1 (the default) | the config in force: `config.cfg`, or the loaded game's own config while it has one |
+| 2 | the loaded game's own config, made when it has none; `config.cfg` stays as it is |
+
+The choice is about the program, not one game, so it is kept in `config.cfg` alone, at once and
+even at 0 (`keep_setting`, which changes that one line of the file). It is registered with
+`kProgramWide`, and a game's own config is saved with `SaveScope::program_wide` false: read last,
+a copy there would stand over the player's. A choice from the command line or a named config holds
+for the session. `f_exit` runs at every value.
+
 **The classic games' configs** (`games/shooters_edge/classic/game_configs.hpp`,
 `client/settings.hpp`). Every classic game reads the series' one config (`<data
 folder>/settings/config.cfg`) and then its own file of the meanings only it has (`<game
