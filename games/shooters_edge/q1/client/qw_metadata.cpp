@@ -10,6 +10,7 @@
 #include <array>
 #include <charconv>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -61,14 +62,6 @@ std::string wall_date(int64_t unix_s) {
   d.pop_back();  // the Z
   return d;
 }
-// The day a name tells, with the clock when it has one.
-std::string named_date(std::string_view name) {
-  const auto t = demo_day_name(name);
-  if (!t) return {};
-  std::string d = wall_date(*t);
-  return d.ends_with("T12:00:00") ? d.substr(0, 10) : d;
-}
-
 // "21-2003-6-22:21-54-29": the match's number, the day, the clock.
 std::string key_date(std::string_view t) {
   std::array<int, 7> n{};
@@ -181,8 +174,8 @@ class QwWords final : public DemoWords {
 
   void close(DemoGather& g, const Demo&) override {
     statistics(g);
-    if (!g.has_date()) g.dated(named_date(said("serverdemo")), 0, md::kInferred);
-    if (!g.has_date()) g.dated(named_date(file_name_), 0, md::kInferred);
+    if (!g.has_date()) g.dated(demo_named_date(said("serverdemo")), 0, md::kInferred);
+    if (!g.has_date()) g.dated(demo_named_date(file_name_), 0, md::kInferred);
   }
 
   void finish(DemoGather&, const Demo& d, md::Demo& out) override {
@@ -266,47 +259,21 @@ class QwWords final : public DemoWords {
   }
 
   void server(const DemoState& s, md::Demo& out) {
-    md::Server v;
     // While a match runs its sides stand behind the name: "... (red vs. blue)".
     std::string raw = said("hostname");
     if (const size_t vs = plain_text(raw).find(" vs. "); vs != std::string::npos)
       if (const size_t open = raw.rfind(" (", vs); open != std::string::npos) raw.resize(open);
-    std::string name = plain_text(raw);
-    while (!name.empty() && name.back() == ' ') name.pop_back();
-    if (!name.empty()) {
-      if (raw != name) v.raw_name = md::raw_text(raw);
-      v.name = std::move(name);
-    }
     const std::string version = said("*version");
+    std::string program = version;
     if (!said("*qwe_version").empty())
-      v.program = "QWE " + said("*qwe_version");
+      program = "QWE " + said("*qwe_version");
     else if (!version.empty() && version[0] >= '0' && version[0] <= '9')
-      v.program = "QuakeWorld Server " + version;
-    else if (!version.empty())
-      v.program = version;
-    for (const auto& [key, value] : s.serverinfo)
-      if (setting_ok(key, value)) v.settings.emplace_back(plain_text(key), plain_text(value));
-    if (v.name || v.program || !v.settings.empty()) out.server = std::move(v);
-  }
-
-  // A setting anyone may read: none that says who runs the server, where it is or how to get in,
-  // and none that only told where the match stood.
-  static bool setting_ok(std::string_view key, std::string_view value) {
-    static constexpr std::string_view kNot[] = {
+      program = "QuakeWorld Server " + version;
+    static constexpr std::string_view kElsewhere[] = {
         "hostname", "status",   "epoch",  "serverdemo", "matchtag", "score", "ktxver",
         "kmod",     "*version", "mode",   "ktxbuild",   "*progs",   "*qvm",  "*qwe_version",
         "*gamedir", "map",      "*z_ext", "*z_ext2",    "xmod"};
-    static constexpr std::string_view kPrivate[] = {"admin", "pass", "mail",  "url", "addr",
-                                                    "rcon",  "icq",  "phone", "irc", "contact"};
-    if (value.empty() || std::ranges::find(kNot, key) != std::end(kNot)) return false;
-    std::string low(key);
-    for (char& c : low)
-      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
-    if (low == "ip" || low == "*ip" || low == "port") return false;
-    for (const std::string_view p : kPrivate)
-      if (low.find(p) != std::string::npos) return false;
-    return value.find('@') == value.npos && value.find("://") == value.npos &&
-           std::ranges::count(value, '.') < 3;
+    add_demo_server(*this, raw, program, s.serverinfo, kElsewhere, out);
   }
 
   std::string& said(std::string_view key) {
@@ -326,39 +293,33 @@ class QwWords final : public DemoWords {
   bool seen_ = false;  // the server's settings came
 };
 
-bool ends_with(std::string_view name, std::string_view ending) {
-  if (name.size() < ending.size()) return false;
-  name.remove_prefix(name.size() - ending.size());
-  return std::ranges::equal(name, ending, [](char a, char b) {
-    return (a >= 'A' && a <= 'Z' ? static_cast<char>(a + 32) : a) == b;
-  });
-}
-
 constexpr std::string_view kEndings[] = {".mvd", ".qwd", ".mvdv", ".qwdv", ".qwz"};
 
 bool mine(std::span<const uint8_t> bytes, std::string_view name) {
-  if (std::ranges::any_of(kEndings, [&](std::string_view e) { return ends_with(name, e); }))
-    return true;
-  return is_multiview(bytes);
+  return demo_ending(name, kEndings) || is_multiview(bytes);
 }
 
 bool read(std::span<const uint8_t> bytes, std::string_view name, md::Demo& out,
           std::string& error) {
-  if (ends_with(name, ".qwz")) {
+  static constexpr std::string_view kPacked[] = {".qwz"};
+  if (demo_ending(name, kPacked)) {
     out.game = "quakeworld";
     out.recording.emplace().type = "qwz";
-    if (std::string day = named_date(name); !day.empty()) {
+    if (std::string day = demo_named_date(name); !day.empty()) {
       out.start = std::move(day);
       md::set_source(out.sources, "start", md::kInferred);
     }
     error = "it is packed by Qizmo, and only Qizmo unpacks it; unpack it to a .qwd first";
     return false;
   }
-  QwWords words(name);
-  return read_demo_metadata(bytes, words, out, error);
+  return read_demo_metadata(bytes, name, out, error);
 }
 
 }  // namespace
+
+std::unique_ptr<DemoWords> qw_metadata_words(std::string_view name) {
+  return std::make_unique<QwWords>(name);
+}
 
 const md::DemoReader kQwMetadataReader{.endings = kEndings, .mine = &mine, .read = &read};
 

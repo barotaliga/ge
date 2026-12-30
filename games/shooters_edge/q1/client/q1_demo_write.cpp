@@ -270,6 +270,15 @@ std::vector<uint8_t> write_client_demo(const DemoScript& s, int cmd_size, int pr
       m.u8(13);
     }
     m.i16(320);
+    if (i >= s.in_sight.first && i < s.in_sight.second) {
+      m.u8(42);  // another's playerinfo: the slot, no flags, the origin, the frame
+      m.u8(1);
+      m.i16(0);
+      m.coord(64);
+      m.coord(64);
+      m.coord(24);
+      m.u8(6);
+    }
     // The rocket: a full list on the first frame, a delta list after it.
     if (i == 0) {
       m.u8(47);
