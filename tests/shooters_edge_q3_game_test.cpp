@@ -458,7 +458,8 @@ TEST(a_secret_door_that_is_shot_goes_aside_along_and_home_again) {
 "angle" "180"
 "wait" "2"
 "spawnflags" "4"
-)") + std::string(more) + "}\n";
+)") + std::string(more) +
+           "}\n";
   };
   for (const bool named : {false, true}) {
     const std::string text = level(named ? "\"targetname\" \"way\"\n" : "");

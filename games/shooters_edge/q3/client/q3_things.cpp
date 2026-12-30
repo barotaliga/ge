@@ -178,7 +178,7 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
     const bool moved = f.fx->held != nullptr && (f.fx->held->classic || f.fx->held->shots);
     own_shots_begin(own_shots_, moved ? gun_shift_ : Vec3f{0, 0, 0}, eye, view.forward);
   }
-  if (!own_shots_.on) return &scene;
+  if (!own_shots_.on && f.fx->launches.empty()) return &scene;
   int32_t own = -1;  // the viewer's client
   for (const Q3SceneFigure& fig : scene.figures)
     if (fig.own) own = fig.client;
@@ -189,6 +189,10 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
     if (e.kind == Q3EffectKind::rail && own >= 0 && e.owner == own)
       e.at = e.at + own_line_shift(own_shots_, e.born_ms, e.at);
   own_shots_end(own_shots_);
+  // A rocket leaving the tube is drawn where its flame is.
+  for (const FxFrame::Launch& l : f.fx->launches)
+    for (Q3SceneShot& shot : moved_.shots)
+      if (shot.entity == l.entity && !shot.hook) shot.origin = shot.origin + l.by;
   return &moved_;
 }
 

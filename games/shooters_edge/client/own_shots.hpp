@@ -69,8 +69,8 @@ inline constexpr float kOwnShotJumpU =
     300;  // a number seen this far from its last place: a new one
 inline constexpr float kOwnShotMuzzleU = 48;  // a shot farther than this off the muzzle: not his
 
-inline constexpr float kOwnShotSideU = 2;     // a shot this far across its way has a side
-inline constexpr float kOwnShotTurnU = 4;     // ... and one this far from the last shot's the other
+inline constexpr float kOwnShotSideU = 2;  // a shot this far across its way has a side
+inline constexpr float kOwnShotTurnU = 4;  // ... and one this far from the last shot's the other
 inline constexpr int kOwnShotTurnFrames = 40;  // the last shot is compared with for this long
 
 struct OwnShots {

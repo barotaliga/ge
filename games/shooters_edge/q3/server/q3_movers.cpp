@@ -259,9 +259,7 @@ void secret_use(Q3Game& g, Q3Ent& e, int32_t activator) {
 // A way's end: it rests, for good where its wait says so, and at home may be shot again.
 void secret_arrive(Q3Game& g, Q3Ent& e) {
   gc::Q3Trajectory& path = e.s.pos;
-  gc::q3_put(path.base, e.count == kSecretAlong ? e.pos3
-                        : e.count == kSecretIn  ? e.pos1
-                                                : e.pos2);
+  gc::q3_put(path.base, e.count == kSecretAlong ? e.pos3 : e.count == kSecretIn ? e.pos1 : e.pos2);
   path.kind = gc::kQ3TrStationary;
   path.time = g.level.time;
   e.r.origin = gc::q3_vec(path.base);

@@ -166,7 +166,7 @@ struct WorldDraw {
   std::vector<ge::brush::LampFitting> lamps;  // where they hang (r_lamps, hung_lamps.hpp)
   // Another game's map's own torches, which no rules stand there (hung_lamps.hpp).
   std::vector<MapTorch> torches;
-  std::unique_ptr<ModelMemo> models_memo;     // the files the models were read from, kept
+  std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   Living living;    // the map's living light being worked out (r_living), from `scene`

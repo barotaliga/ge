@@ -23,8 +23,8 @@ OwnShots::Shot* find(std::vector<OwnShots::Shot>& list, int32_t key) {
   return nullptr;
 }
 
-// The shift that takes a shot first seen at `at` to the muzzle `from`: square to the view, none when the
-// muzzle is farther than kOwnShotMuzzleU off its way (not his, or not from that gun).
+// The shift that takes a shot first seen at `at` to the muzzle `from`: square to the view, none
+// when the muzzle is farther than kOwnShotMuzzleU off its way (not his, or not from that gun).
 bool to_muzzle(const OwnShots& o, const Vec3f& from, const Vec3f& at, Vec3f& shift) {
   if (!o.to_muzzle) {
     shift = o.shift;
@@ -38,9 +38,8 @@ bool to_muzzle(const OwnShots& o, const Vec3f& from, const Vec3f& at, Vec3f& shi
 // The tip a new shot at `at`, flying along `yaw`, leaves: of two barrels the one on its side.
 Vec3f tip_of(OwnShots& o, const Vec3f& at, const float* yaw) {
   if (!o.pair) return o.muzzle;
-  const Vec3f right = yaw != nullptr
-                          ? ge::shooter::angle_vectors({0, *yaw, 0}).right
-                          : ge::shooter::cross(o.forward, Vec3f{0, 0, 1});
+  const Vec3f right = yaw != nullptr ? ge::shooter::angle_vectors({0, *yaw, 0}).right
+                                     : ge::shooter::cross(o.forward, Vec3f{0, 0, 1});
   const float across = ge::shooter::dot(at - o.eye, right);
   const float turned = across - o.across;
   const bool compared = o.since < kOwnShotTurnFrames && std::fabs(turned) > kOwnShotTurnU;
@@ -48,8 +47,7 @@ Vec3f tip_of(OwnShots& o, const Vec3f& at, const float* yaw) {
   o.across = across;
   o.since = 0;
   if (!compared && std::fabs(across) < kOwnShotSideU) return o.muzzle;
-  const bool first_right =
-      ge::shooter::dot(o.tips[0], right) > ge::shooter::dot(o.tips[1], right);
+  const bool first_right = ge::shooter::dot(o.tips[0], right) > ge::shooter::dot(o.tips[1], right);
   return o.tips[(side > 0) == first_right ? 0 : 1];
 }
 

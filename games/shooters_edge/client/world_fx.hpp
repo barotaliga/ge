@@ -754,6 +754,13 @@ struct FxFrame {
   CreatureFrame creatures;                   // the creatures' attacks (creature_fx.hpp)
   std::vector<FlownCase> cases;              // the spent cases thrown this frame (shells.hpp)
   std::vector<ge::render::GasGlobe> globes;  // the blasts gone off under water this frame
+  // The rockets drawn off their true place while they leave the tube (fx::launch_offset), for a
+  // game that draws its own shots: each by its entity, and by how much (map units).
+  struct Launch {
+    int entity = 0;
+    ge::shooter::Vec3f by;
+  };
+  std::vector<Launch> launches;
   std::vector<std::array<double, 3>> gusts;  // the blasts that threw the smoke round them aside
   std::vector<uint8_t> areas;  // the areas the world draws (FxScene::areas); empty, all
   // Each light style's pattern the world plays (FxScene::light_styles); "" steady.

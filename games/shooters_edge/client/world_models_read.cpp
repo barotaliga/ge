@@ -704,6 +704,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
           k.unarmed = uint32_t(morphs.size());
           for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)
             morphs.push_back(models::morph_from_alias(unarmed, palette, int(s)));
+          if (opened.own_colours) own_pictures(morphs, k.unarmed, opened.skins);
         }
       }
       if (rep != nullptr &&
@@ -712,6 +713,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         k.bare = uint32_t(morphs.size());
         for (size_t s = 0; s < std::max<size_t>(1, bare.skins.size()); s++)
           morphs.push_back(models::morph_from_alias(bare, palette, int(s)));
+        if (opened.own_colours) own_pictures(morphs, k.bare, opened.skins);
       }
     } else if (opened.form == ModelForm::sprite) {
       const mo::Sprite& sprite = opened.sprite;

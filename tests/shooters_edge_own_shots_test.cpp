@@ -147,7 +147,8 @@ TEST(a_nail_leaves_the_barrel_on_the_side_it_flies_on) {
         const float drawn = cl::own_shot_at(o, 100 + n, launch, &yaw).y;
         // The first nail of a burst has only its own place to go by.
         if (n > 0 || strafed == 0) {
-          // Within a little of its barrel's tip: still coming over where the eye moved away from it.
+          // Within a little of its barrel's tip: still coming over where the eye moved away from
+          // it.
           CHECK(std::fabs(drawn - (side > 0 ? 1.5f : -1.5f)) < 0.5f);
         }
         cl::own_shots_end(o);

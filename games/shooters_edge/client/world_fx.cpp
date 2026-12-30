@@ -458,6 +458,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
   out.cases.clear();
   out.globes.clear();
   out.gusts.clear();
+  out.launches.clear();
   out.areas = l.areas;
   for (size_t k = 0; k < out.light_styles.size();
        k++)  // assigned in place: no allocation once warm
