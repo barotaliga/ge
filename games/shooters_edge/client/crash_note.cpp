@@ -12,6 +12,9 @@
 #include <fstream>
 
 #include "platform/window.hpp"
+#include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/client/net_refine.hpp"
+#include "shooters_edge/client/own_maps_job.hpp"
 
 namespace shooters_edge::client {
 
@@ -33,7 +36,7 @@ void say_crash(const std::string& what) {
   std::fprintf(stderr, "shooters_edge: the line above is kept in %s\n", at.string().c_str());
 }
 
-int guarded_main(int argc, char** argv, int (*run)(int, char**)) {
+static int caught_run(int argc, char** argv, int (*run)(int, char**)) {
   try {
     return run(argc, argv);
   } catch (const std::exception& e) {
@@ -42,6 +45,14 @@ int guarded_main(int argc, char** argv, int (*run)(int, char**)) {
     say_crash("an uncaught exception that is not a std::exception");
   }
   return 1;
+}
+
+int guarded_main(int argc, char** argv, int (*run)(int, char**)) {
+  const int code = caught_run(argc, argv, run);
+  own_maps_stop();
+  hot_wait();
+  net_wait();
+  return code;
 }
 
 }  // namespace shooters_edge::client

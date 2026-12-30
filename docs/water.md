@@ -640,7 +640,9 @@ larger the faster and the heavier he is and smaller from deeper, one larger ring
 ends there, none while he stands. Which foot lands where is `genres/shooter/footfalls.hpp`'s, read
 off the pose drawn (`kits/morph/feet.hpp` finds any model's feet, two or four, so no game or
 borrowed model needs a table), off the game's own footstep sounds for the player whose eyes the
-picture is seen from, and off a person's stride where neither is told. The rings go to every pool of the same level within 4 m, so a
+picture is seen from, and off a person's stride where neither is told. Whether he stands at all
+is asked of the map (`kits/brush/floor.hpp`: a small box let down through brushes and curved patches),
+so a slope or a beach counts as floor in every game. The rings go to every pool of the same level within 4 m, so a
 wake crossing from one face of a pool to the next is not cut at the seam.
 
 **Built (M24i, `engine/render/water_stream.hpp`).** The water pass draws a body's wake rings
