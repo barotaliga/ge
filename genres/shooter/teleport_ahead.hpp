@@ -104,6 +104,8 @@ struct TeleGuess {
 inline constexpr uint32_t kTeleUndoAfter = 2;  // commands past the guess before a no is believed
 inline constexpr float kTeleSameDeg = 2;       // a server turn this near the guess's is the same
 
+inline constexpr float kTelePitchLimit = 89;  // how far up or down an undone view may look
+
 // A replay's hit at command `seq` (made with `cmd_angles`): a new one turns `view` to the
 // teleporter's angles keeping the turning made since that command (the pitch the teleporter's);
 // the change is returned and kept. The same guess again changes nothing.

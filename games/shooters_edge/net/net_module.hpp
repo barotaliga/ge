@@ -166,6 +166,9 @@ struct NetModule {
   bool (*remote_spectator)(const Remote& r);   // joined as a spectator
   void (*remote_user_info)(Remote& r);         // the window's settings told when they moved
   std::string (*weapon_command)(int impulse);  // a weapon key's command for its server ("" none)
+  // How far up or down its move lets a view look, degrees, when that is less than the window's
+  // own limit; 0: no such limit.
+  float pitch_limit = 0;
   // Its console commands, added with the remote's, and its join's settings read from the cvars
   // just before a join (`cvar(name, fallback)`).
   void (*remote_commands)(ge::console::Console& con, Remote& r);

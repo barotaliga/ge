@@ -423,15 +423,22 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
 
 }  // namespace
 
+bool playback_bar_shown(const DemoPlayback& p, double now_s) {
+  const int bar = bar_mode(p);
+  return bar == 2 || (bar == 1 && (now_s <= p.shown_until || p.paused || p.pointer.dragging));
+}
+
+bool playback_pointer_shown(const DemoPlayback& p, double now_s) {
+  return now_s <= p.shown_until || p.paused || p.pointer.dragging;
+}
+
 void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length,
                        double now_s, bool live) {
   const float x = in.x, y = in.y;
   if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
   p.pointer_x = x;
   p.pointer_y = y;
-  const int bar = bar_mode(p);
-  const bool bar_on = bar == 2 || (bar == 1 && (now_s <= p.shown_until || p.paused));
-  if (bar_on || p.pointer.dragging) {
+  if (playback_bar_shown(p, now_s)) {
     gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
     if (live) gu::play_bar_add_live(l);
     const gu::PlayBarAct act = gu::play_bar_pointer(p.pointer, l, length, x, y, in.button);
@@ -524,7 +531,7 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
     const double to = std::clamp(p.seek_ask, 0.0, std::max(0.0, length - 0.5));
     p.seek_ask = -1;
     p.shown_until = now_s + kBarShowS;
-    p.jumped = true;
+    p.jumps++;
     t.seek_prints = p.skip_messages == 0;
     const TimedemoStep step = demo_seek(t, to, error);
     series_entry_begun(p, t, say);
@@ -634,9 +641,7 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     draw_replay_words(overlay, p.replays, t.demo.state.names, frame.safe.x + 8 * scale,
                       frame.safe.y + 40 * scale, scale);
   }
-  const int bar = bar_mode(p);
-  if (bar == 0) return;
-  if (bar == 1 && now_s > p.shown_until && !p.paused && !p.pointer.dragging) return;
+  if (!playback_bar_shown(p, now_s)) return;
   gu::PlayBarView v;
   if (const int g = game_bar(p); g >= 0) {  // Quake II's: the share played, the clock at 2
     v.percent = true;

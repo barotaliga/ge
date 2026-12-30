@@ -124,7 +124,10 @@ bool gz_trigger_spawned(const Q2Server& s, const Q2Entity& e);
 void drop_items(Q2Server& s);
 void touch_items(Q2Server& s, int slot);
 void item_frame(Q2Server& s);
-void run_command(Q2Server& s, int slot, const sh::MoveCmd& c);
+// `turns_taken`: `sh::Packet::turns_taken`.
+void run_command(Q2Server& s, int slot, const sh::MoveCmd& c, int64_t turns_taken = -1);
+// Every change of a player's delta angles since the last look, told once (`turn_player`).
+void note_turns(Q2Server& s);
 void take_packet(Q2Server& s, const sh::Packet& pk);
 void start_intermission(Q2Server& s);
 void intermission_frame(Q2Server& s);

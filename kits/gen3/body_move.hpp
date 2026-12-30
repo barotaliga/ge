@@ -31,13 +31,16 @@ using ge::shooter::Vec3f;
 
 // THE VIEW.
 
+// How far up or down the move lets a view look, 65536ths of a turn (87.9 degrees).
+inline constexpr int32_t kSteepest = 16000;
+
 // The view a command turns to: each angle the command's 16-bit turn plus the state's `delta` as
 // a wrapping 16-bit sum, the pitch held within `steepest` turns by moving the delta (so the view
 // stays there while the mouse goes on), in degrees.
 struct ViewTurn {
   float angles[3] = {};
 };
-ViewTurn view_turn(const int32_t cmd_angles[3], int32_t delta[3], int32_t steepest = 16000);
+ViewTurn view_turn(const int32_t cmd_angles[3], int32_t delta[3], int32_t steepest = kSteepest);
 
 // The view's three axes from its angles (pitch, yaw, roll in degrees): forward by the pitch and
 // the yaw, then right and up rolled about it.

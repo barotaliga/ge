@@ -149,7 +149,9 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::men
 bool draw_joined_level_end(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                            int w, int h, double print_speed) {
   if (!ds.intermission || ds.ended_at < 0) return false;
-  for (const auto& [key, value] : ds.serverinfo)  // a match's end is its scoreboard's
+  // A match's end is its scoreboard's, whether the server's info or its first message says so.
+  if (ds.game_type == 1 && ds.max_clients > 1) return false;
+  for (const auto& [key, value] : ds.serverinfo)
     if (key == "deathmatch" && number_of(value) != 0) return false;
   if (!ds.finale.empty() && ds.finale_at >= 0) {
     const double typed = std::max(0.0, (ds.time - ds.finale_at) * print_speed);
@@ -196,7 +198,10 @@ menu::Scoreboard scores_of(const DemoState& ds) {
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit, bool level_stats) {
-  if ((!held && !teams_held) || ds.intermission || ds.protocol == 34 || ds.map.empty()) return;
+  // A match's end holds its board up by itself, over the intermission's view, as in a match played.
+  const bool over = ds.intermission && watched_match(ds);
+  if ((!held && !teams_held && !over) || (ds.intermission && !over)) return;
+  if (ds.protocol == 34 || ds.map.empty()) return;
   if (ds.module_view != nullptr) return;  // a game with a screen of its own draws its own board
   if (!watched_match(ds)) {
     menu::LevelStats st;
@@ -224,8 +229,9 @@ void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu:
                           menu::BoardView& board, float bar_unit, bool scores_on,
                           bool level_stats) {
   if (draw_joined_level_end(dl, ds, art, w, h, print_speed)) return;
-  draw_watched_scores(dl, ds, art, w, h, scores_on && scores_held(keys),
-                      scores_on && team_scores_held(keys), board, bar_unit, level_stats);
+  if (scores_on)
+    draw_watched_scores(dl, ds, art, w, h, scores_held(keys), team_scores_held(keys), board,
+                        bar_unit, level_stats);
   // A spectator following nobody: his strip in the bar's place, over the scores' strip too.
   const size_t me = static_cast<size_t>(std::clamp(ds.player, 0, 31));
   if (ds.protocol != 34 && !ds.map.empty() && ds.spectator[me] && !ds.following)
