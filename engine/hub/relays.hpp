@@ -31,7 +31,7 @@
 // ge:summary The hub's own relays: a TV node started on another relay's broadcast when asked
 // ge:keywords hub relays relay qtv watch browse foreign-stream tv-node spawn idle stop pool
 // ge:keywords relays_want relays_update relay_answer relay-page hub_relays hub_relay_port
-// ge:keywords hub_relay_idle relay-log said log-tail LogTail exit-code
+// ge:keywords hub_relay_idle relay-log said log-tail exit-code
 // ge:skill net
 // ge:test tests/hub_relays_test.cpp
 #pragma once

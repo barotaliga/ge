@@ -367,12 +367,13 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
   std::set<std::string> games;  // the games on now: a tab each, and their looks on the page
   for (const HubNode& n : p.nodes) {
     if (!n.have) continue;
-    if (n.kind == gn::NodeKind::tv) broadcasts++;
+    if (n.kind == gn::NodeKind::tv && game.empty()) broadcasts++;
     if (n.kind != gn::NodeKind::game) continue;
     if (!mode.empty() && n.status.mode != mode) continue;
     const std::string plays = skin_game(spec, stills, n.status);
     if (!plays.empty()) games.insert(plays);
     if (!game.empty() && plays != game) continue;
+    if (!game.empty()) broadcasts += static_cast<int>(n.status.streams.size());  // its own only
     const Counts c = counts(n.status);
     people += c.people - c.bots;
     (c.people > 0 || c.spectators > 0 ? live : empty).emplace_back(interest(spec, n, now_us), &n);

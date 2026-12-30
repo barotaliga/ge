@@ -5,12 +5,13 @@
 // page, one scoreboard overlay and the broadcast's Watch page, then the Account page (its forms
 // over HTTPS and over plain HTTP, and a login code made), the Demos page over an archive's rows,
 // and a player's, a match's and the Leaders page over a master's reports; their HTML is attached
-// and hashed. The pages wear the game's look (`HubSpec::look`, here `arena`).
-// When a headless Chromium is on the machine (GE_CHROMIUM, or the container's
-// /opt/pw-browsers/chromium), each page is drawn at a desktop's and a phone's width and shown:
-// those pictures are the browser's, so they are measured, never hashed. It answers whether the
-// pages say what the index holds, in the interest rule's order, and whether they read at both
-// widths.
+// and hashed. A hub of several games (docs/hub.md § Several games on one hub) is written as each
+// page the game switch stands on, with every game and with one picked, a game nobody plays among
+// them. The pages wear the game's look (`HubSpec::look`, here `arena`). When a headless Chromium is
+// on the machine (GE_CHROMIUM, or the container's /opt/pw-browsers/chromium), each page is drawn at
+// a desktop's and a phone's width and shown: those pictures are the browser's, so they are
+// measured, never hashed. It answers whether the pages say what the index holds, in the interest
+// rule's order, and whether they read at both widths.
 //
 // ge:summary Lab: the hub's HTML pages written from a sample index and drawn by headless Chromium
 // ge:keywords lab hub pages html browser chromium screenshot phone desktop cards overlay
@@ -31,8 +32,10 @@
 #include "account/store.hpp"
 #include "hub/account_page.hpp"
 #include "hub/archive.hpp"
+#include "hub/games.hpp"
 #include "hub/pages.hpp"
 #include "hub/poller.hpp"
+#include "hub/results.hpp"
 #include "hub/spec.hpp"
 #include "hub/stats_page.hpp"
 #include "hub/watch.hpp"
@@ -42,6 +45,8 @@
 #include "net/packet.hpp"
 #include "net/report.hpp"
 #include "net/status.hpp"
+#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 namespace {
 
@@ -353,6 +358,89 @@ void sample_reports(ge::account::Service& svc) {
   }
 }
 
+// A HUB OF THREE GAMES (hub/games.hpp): two with files of their own, one without; the evening's
+// servers are the first one's, so the second has a tab and nobody on.
+gh::HubSpec games_spec() {
+  gh::HubSpec s = sample_spec();
+  s.results = true;
+  s.games = {"keep", "reactor", "orbit"};
+  s.game_of = [](const gn::Status&) { return std::string("keep"); };
+  s.demo_game = [](const gh::DemoRow& r) {
+    return std::string(r.map == "crypt" ? "reactor" : "keep");
+  };
+  const auto game = [](const char* id, const char* name, std::vector<std::string> maps) {
+    gh::HubGame g;
+    g.id = id;
+    g.name = name;
+    g.open = [maps = std::move(maps)](std::string_view, ge::vfs::SearchPath& out,
+                                      std::string& error) {
+      if (maps.empty()) error = "This computer does not have the game.";
+      std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
+      for (const std::string& m : maps) files.push_back({"maps/" + m + ".bsp", bytes(m)});
+      std::vector<uint8_t> pak;
+      return !maps.empty() && ge::vfs::write_pak(files, &pak, &error) &&
+             ge::vfs::add_archive(&out, "maps.pak", std::move(pak), "", &error);
+    };
+    g.map_files = [](std::string_view, const ge::vfs::SearchPath&, std::vector<std::string>&,
+                     std::string&) { return true; };
+    return g;
+  };
+  s.plays = {game("keep", "Castle Keep", {"tower", "crypt", "bridges", "foundry", "cellar"}),
+             game("reactor", "Reactor II", {"tower", "coolant", "turbine"}),
+             game("orbit", "Low Orbit", {})};
+  return s;
+}
+
+struct GamePage {
+  std::string name, target, html;
+};
+
+// Every page the switch stands on, as the hub answers it: with every game, then with one picked.
+std::vector<GamePage> game_pages(const gh::Poller& index, const gh::Archive& archive,
+                                 const fs::path& viewer) {
+  const gh::HubSpec spec = games_spec();
+  gh::Archive rows = archive;
+  rows.plays = spec.demo_game;
+  gh::Games games;
+  games.start(spec, {}, "", "", false);
+  gh::Site site;
+  site.archive = &rows;
+  site.unix_s = kNowS;
+  site.host = "hub.example";
+  site.viewer_dir = viewer.string();
+  site.games = &games;
+  gh::Results results;
+  for (const gh::HubNode& n : index.nodes) {
+    if (n.status.players.size() != 2) continue;
+    gh::ClassicResult c;
+    c.game = "keep";
+    c.name = n.status.name;
+    c.map = n.status.map;
+    c.mode = n.status.mode;
+    c.players = n.status.players;
+    c.end_s = kNowS - 1200;
+    c.length_s = 600;
+    results.kept.push_back(c);
+  }
+  std::vector<GamePage> out;
+  for (const char* path : {"/", "/players", "/demos", "/results", "/play"}) {
+    for (const char* picked : {"", "reactor"}) {
+      GamePage g;
+      g.target = std::string(path) + (*picked ? "?game=" + std::string(picked) : "");
+      g.name = "games" + (path[1] ? "-" + std::string(path + 1) : std::string("-servers")) +
+               (*picked ? "-" + std::string(picked) : "");
+      gh::Answer a;
+      if (gh::results_answer(spec, &results, g.target, kNowS, a))
+        gh::switch_on(a, games, index, spec, g.target, nullptr);
+      else
+        a = gh::hub_answer(index, spec, g.target, 0, site);
+      g.html = a.body;
+      out.push_back(std::move(g));
+    }
+  }
+  return out;
+}
+
 void run(gl::Lab& lab) {
   const gh::HubSpec spec = sample_spec();
   const gh::Poller index = sample_index();
@@ -472,6 +560,30 @@ void run(gl::Lab& lab) {
     lab.fail("the Servers page carries script", "next: the pages are plain HTML; drop the script");
   }
 
+  // A hub of several games: the switch on every page, a game with nobody on it too.
+  std::error_code made_ec;
+  const fs::path viewer = fs::temp_directory_path(made_ec) / "ge-hub-pages-viewer";
+  fs::create_directories(viewer, made_ec);
+  std::ofstream(viewer / "shooters_edge_play.js") << "// the player\n";
+  const std::vector<GamePage> games = game_pages(index, archive, viewer);
+  fs::remove_all(viewer, made_ec);
+  int with_switch = 0;
+  for (const GamePage& g : games) {
+    lab.attach(g.name + ".html", bytes(g.html));
+    const std::string row = "?game=reactor\"";
+    const bool on = g.html.find("<nav class=\"games\"") != std::string::npos &&
+                    g.html.find(row) != std::string::npos;
+    if (!on)
+      lab.fail(g.target + " has no game switch", "next: switch_on (hub/games.cpp); skill: net");
+    with_switch += on ? 1 : 0;
+  }
+  lab.metric("pages_with_the_switch", with_switch, "of 10");
+  const auto game_page = [&](const std::string& name) {
+    for (const GamePage& g : games)
+      if (g.name == name) return &g.html;
+    return &servers;
+  };
+
   const std::string browser = lab.arg("browser") == "0" ? "" : ge::lab::hub_browser::find_browser();
   if (browser.empty()) {
     lab.note("no headless Chromium (GE_CHROMIUM, /opt/pw-browsers/chromium): pages not drawn");
@@ -551,6 +663,21 @@ void run(gl::Lab& lab) {
       {"leaders", "THE LEADERS PAGE", &leaders_page.body, 1280, 900, true,
        "GET /leaders: the best accounts by frags (a stat chosen above), all time.",
        "vale first; the top three ranks in the accent colour."},
+      {"games-servers", "THE SERVERS PAGE OF A HUB OF SEVERAL GAMES", game_page("games-servers"),
+       1280, 760, true,
+       "GET / on a hub that plays three games: the switch right under the bar, on every page.",
+       "All games picked, then a tab a game whose files this hub has; the third game has none and "
+       "nobody on, so it has no tab."},
+      {"games-servers-reactor", "A GAME PICKED THAT NOBODY PLAYS",
+       game_page("games-servers-reactor"), 1280, 420, true,
+       "GET /?game=reactor: the game's own page with no server of it on.",
+       "its tab picked, the switch still there, 'No Reactor II matches right now.'"},
+      {"games-play", "PLAY ON A HUB OF SEVERAL GAMES", game_page("games-play"), 1280, 620, true,
+       "GET /play: the maps of every game, a heading each.",
+       "two headings; the map 'tower' under both, each its own game's."},
+      {"games-demos-phone", "ONE GAME'S DEMOS ON A PHONE", game_page("games-demos-reactor"), 390,
+       700, true, "GET /demos?game=reactor at a phone's width.",
+       "the switch wrapping under the bar, one demo, no sideways scroll."},
   };
   int drawn = 0;
   for (const View& v : views) {
@@ -564,7 +691,7 @@ void run(gl::Lab& lab) {
     lab.shot({v.id, v.title, v.what, v.look, {{"width", std::to_string(v.w)}}}, *pic,
              gl::Det::measured);
   }
-  lab.metric("pages_drawn", drawn, "of 16", gl::Det::measured);
+  lab.metric("pages_drawn", drawn, "of 20", gl::Det::measured);
   fs::remove_all(dir, ec);
 }
 
