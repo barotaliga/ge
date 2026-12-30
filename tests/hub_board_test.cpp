@@ -171,5 +171,6 @@ TEST(hub_board_beside_a_picture_every_name_says_whose_it_is) {
   for (size_t at = h.find("data-p"); at != std::string::npos; at = h.find("data-p", at + 1))
     marks++;
   CHECK(marks == 2);                                              // "highest" is nobody
-  CHECK(has(side_scores(spec, s, "q1", nullptr), "Scoreboard"));  // no look: the table
+  const std::string plain = side_scores(spec, s, "q1", nullptr);  // no look: the table
+  CHECK(has(plain, "Scoreboard") && has(plain, "<tr data-p=\"68696768\">"));
 }

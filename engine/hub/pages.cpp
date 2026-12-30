@@ -189,7 +189,7 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
       if (own == 0 && !p->team.empty() && t.name == p->team) own = t.colour & 0xffffffu;
     char cell[48] = "<td>";
     if (own != 0) std::snprintf(cell, sizeof cell, "<td class=\"own\" style=\"--t:#%06x\">", own);
-    h += "<tr><td>" + name + "</td>" + cell + letters_html(skin, std::to_string(p->score)) +
+    h += "<tr data-p=\"" + player_mark(p->name) + "\"><td>" + name + "</td>" + cell + letters_html(skin, std::to_string(p->score)) +
          "</td><td>" +
          letters_html(skin, p->flags & gn::kPlayerBot ? "-" : std::to_string(p->ping_ms)) +
          "</td></tr>";
@@ -296,6 +296,16 @@ int map_hue(std::string_view map) {
   uint32_t h = 2166136261u;
   for (const char ch : map) h = (h ^ static_cast<uint8_t>(ch)) * 16777619u;
   return static_cast<int>(h % 360u);
+}
+
+std::string player_mark(std::string_view raw_name) {
+  std::string hex;
+  for (const char c : raw_name) {
+    char two[3];
+    std::snprintf(two, sizeof two, "%02x", static_cast<unsigned char>(c));
+    hex += two;
+  }
+  return hex;
 }
 
 std::string scoreboard_html(const HubSpec& spec, const gn::Status& s, const GameSkin* skin) {

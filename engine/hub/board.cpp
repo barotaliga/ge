@@ -120,13 +120,7 @@ std::string whose(const gn::Status& s, const BoardItem& i) {
       break;
     }
   }
-  std::string hex;
-  for (const char c : best ? std::string_view(*best) : std::string_view()) {
-    char two[3];
-    std::snprintf(two, sizeof two, "%02x", static_cast<unsigned char>(c));
-    hex += two;
-  }
-  return hex;
+  return best ? player_mark(*best) : std::string();
 }
 
 std::string item_html(const BoardItem& i, std::string_view game, const GameSkin& skin,
