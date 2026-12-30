@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "gen3/body_move.hpp"
 #include "gen3/oob.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -102,6 +103,7 @@ constexpr NetModule campaign_row() {
   answer_nothing(m);
   m.rulesets = &ge::classic::competition_rulesets;
   answer_joined(m);
+  m.pitch_limit = ge::gen3::kSteepest * (360.0f / 65536);  // as far as its move lets a view go
   m.tv_port = RtcwTvNode::kTvPort;
   m.tv_open = &rtcw_tv_open;
   m.tv_own_masters = true;  // it beats in the game's own words

@@ -519,6 +519,7 @@ fs::path cache_of(const classic::content::SearchPath& path,
 }  // namespace
 
 fs::path content_cache(const classic::content::SearchPath& path, const fs::path& root) {
+  if (path.made_cache && !path.made_cache->empty()) return *path.made_cache;
   const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
   if (base.empty()) return {};
   return cache_of(path, base, classic::content::content_packs_with_mission(path), root);

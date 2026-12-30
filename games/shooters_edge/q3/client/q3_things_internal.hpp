@@ -117,6 +117,24 @@ inline mo::TagPose place_of(const Vec3f& at, const ge::shooter::ViewAxes& turned
   return p;
 }
 
+// The held weapon seen through a lens of its own (r_viewmodel_fov) in the view's picture: `p`
+// widened across and up the view from the eye by `k` (view/hand.hpp's gun_lens_k; 1: as it is),
+// and with it everything hung on it.
+inline mo::TagPose through_lens(mo::TagPose p, const Vec3f& eye, const ge::shooter::ViewAxes& view,
+                                float k) {
+  if (k == 1) return p;
+  const auto widen = [&](float x, float y, float z) {
+    const float ahead = x * view.forward.x + y * view.forward.y + z * view.forward.z;
+    const Vec3f along = view.forward * (ahead * (1 - k));
+    return std::array<float, 3>{x * k + along.x, y * k + along.y, z * k + along.z};
+  };
+  const std::array<float, 3> at =
+      widen(p.origin[0] - eye.x, p.origin[1] - eye.y, p.origin[2] - eye.z);
+  p.origin = {eye.x + at[0], eye.y + at[1], eye.z + at[2]};
+  for (auto& a : p.axis) a = widen(a[0], a[1], a[2]);
+  return p;
+}
+
 // A number 0..31 that changes from frame to frame and from entity to entity: a carried light's
 // flicker.
 

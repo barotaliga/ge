@@ -149,10 +149,12 @@ border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
 .btn.watch:hover,.btn.play:hover,form.search button:hover,.acct button:hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
-.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
+.plays{display:flex;gap:8px}.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
 .sizes[hidden],.glyph[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
 .glyph svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .glyph[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+/* the match waits for him: ready stands out until it is pressed */
+#ready[aria-pressed=false]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .addr{margin:0 16px 14px;color:var(--dim);font:12px var(--mono);overflow-wrap:anywhere}
 ul.empty code{font:12px var(--mono);opacity:.8}
 ul.empty{padding:0;list-style:none;display:grid;gap:8px;
@@ -278,6 +280,14 @@ box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-
 .acct button{justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
+/* the visitor's settings */
+.prefs form{max-width:none}.prefs label{grid-template-columns:minmax(0,1fr) minmax(0,220px) 48px;align-items:center;
+gap:14px;color:var(--ink);font-size:15px}.prefs label small{display:block}.prefs input[type=checkbox]{justify-self:start;
+width:20px;height:20px}.prefs input,.prefs progress{accent-color:var(--accent)}.prefs input[type=range]{padding:0;width:100%}
+.prefs select{font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+color:var(--ink);width:100%}.prefs output{font-variant-numeric:tabular-nums;text-align:right}.prefs .act{margin:12px 0}
+.prefs textarea{width:100%;font:13px/1.5 var(--mono);padding:12px;border-radius:12px;border:1px solid var(--line);
+background:var(--panel);color:var(--ink);resize:vertical}
 /* a server's card opened over the page */
 .over{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;overflow:auto;
 background:rgba(0,0,0,.72)}.over .shut{position:absolute;inset:0;cursor:zoom-out}
@@ -289,7 +299,8 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .save svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 /* a phone */
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
-@media (max-width:480px){main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
+@media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span{grid-column:1/-1}
+main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}
 table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),

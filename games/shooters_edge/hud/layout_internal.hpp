@@ -128,7 +128,9 @@ inline ge::hud::StripShape strip(float cw, float ch, float gap = 0) {
 
 // The frag feed's and the team overlay's type, art px (a glyph sheet's cell).
 inline constexpr float kOverlayType = 8;
-// The art px a count cell takes: three figures of the strip's type.
+// The counts' type, art px (`lined`'s), and the least a count cell takes: three figures of a
+// charset; a glyph sheet's are wider (layout_fill.cpp's count_width).
+inline constexpr float kCountType = 9;
 inline constexpr float kCountW = 20;
 // The see-through bar's column: a gun's slot and an ammunition's box (cut from the inventory bar),
 // art px.

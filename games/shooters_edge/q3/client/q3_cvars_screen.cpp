@@ -352,7 +352,7 @@ constexpr ViewFeelRow kViewFeelRows[] = {
     {"cg_runpitch", &ge::classic::Q3ViewFeel::run_pitch, false,
      "How far your view tips down as you run forward, by your speed."},
     {"cg_runroll", &ge::classic::Q3ViewFeel::run_roll, false,
-     "How far your view leans as you run sideways, by your speed."},
+     "How far your view leans as you run sideways, by your speed (0.005 in the original)."},
 };
 
 void add_q3_view_cvars(con::Cvars& v) {
@@ -430,6 +430,7 @@ void add_q3_view_cvars(con::Cvars& v) {
          &play.smooth_clients);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
+  feel.run_roll = 0;  // no lean to begin with, as v_rollangle has it in every game
   for (const ViewFeelRow& row : kViewFeelRows) {
     float& field = feel.*row.field;
     const std::string fallback = ge::core::num::to_fixed(double(field), 3);

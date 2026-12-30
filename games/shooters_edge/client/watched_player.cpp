@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <string>
 
+#include "shooters_edge/client/page_letters.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 
 namespace shooters_edge::client {
@@ -24,10 +25,13 @@ void WatchedPlayer::open(const SearchPath& files, const GameAdapter& game) {
     if (!why.empty())
       std::fprintf(stderr, "shooters_edge_viewer: no weapon is drawn: %s\n", why.c_str());
   }
-  art_ = load_classic_pictures(files, false, {}, &game).hud;
+  const ClassicPictures pictures =
+      load_classic_pictures(files, page_letters(files, game), {}, &game);
+  art_ = pictures.hud;
   if (art_.bar.empty()) art_ = hud::free_art();
   art_.finish();
   screens_ = make_game_screens({.files = &files});
+  for (const auto& screen : screens_) screen->pictures(pictures);
   level();
 }
 

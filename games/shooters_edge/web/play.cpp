@@ -27,6 +27,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
 #include "shooters_edge/client/lobby_console.hpp"
+#include "shooters_edge/client/page_letters.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/timedemo.hpp"
@@ -122,7 +123,8 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   bool at_eye = game.held_weapons(game, files, weapons, error);
   if (!at_eye)
     std::fprintf(stderr, "shooters_edge_viewer: no weapon is drawn: %s\n", error.c_str());
-  cl::ClassicPictures pictures = cl::load_classic_pictures(files, false, {}, &game);
+  cl::ClassicPictures pictures =
+      cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
   pictures.hud.finish();
   se::HudArt free_art = se::free_art();
   free_art.finish();

@@ -7,6 +7,10 @@
 // It answers whether each character's bones were found (those without are named), and whether its
 // body bends where a body bends, lies on the floor and keeps its clothes on.
 //
+// `--jump` seeks instead, as in a recording: from just before they are struck to that many seconds
+// after, where the clock then stands (paused). The upper line is drawn with the jump untold, the
+// lower with it told: nobody may stand there dead.
+//
 // It needs the player's own packs (`--content`, the folder holding main/); without them it notes so
 // and draws nothing.
 //
@@ -244,10 +248,13 @@ void run(gl::Lab& lab) {
                                int32_t(lab.arg_num("seconds") * 1000)};
   const int32_t rise_ms = how.rise_ms = int32_t(lab.arg_num("rises") * 1000);
   if (rise_ms > 0) moments = {rise_ms - 25, rise_ms, rise_ms + 200, rise_ms + 400, rise_ms + 1500};
+  const int32_t jump_ms = int32_t(lab.arg_num("jump") * 1000);
+  if (jump_ms > 0) moments = {kKillMs - kStepMs, kKillMs + jump_ms, kKillMs + jump_ms};
   std::vector<gl::Picture> sheet;
   std::vector<std::string> words;
-  for (const bool fallen : {false, true}) {
-    if (!fallen && lab.arg_num("beside") == 0) continue;
+  for (const bool lower : {false, true}) {
+    if (!lower && lab.arg_num("beside") == 0) continue;
+    const bool fallen = lower || jump_ms > 0;
     shooters_edge::look::Picture picture;
     picture.classic = false;
     ge::console::Console con;
@@ -272,10 +279,13 @@ void run(gl::Lab& lab) {
     blood.on = cl::fx_switches(picture);
     blood.models = &cl::world_models(*world);
     size_t shown = 0;
-    for (int32_t now = 0; shown < moments.size(); now += kStepMs) {
+    bool jumped = false;
+    for (int32_t now = 0; shown < moments.size(); now += jumped ? 0 : kStepMs) {
+      if (jump_ms > 0 && now == kKillMs) jumped = true, now += jump_ms;
       const cl::RtcwScene scene = staged(row, v.eye.yaw, now, how);
       cl::FxFrame fx;
       fx.scene = &scene;
+      fx.jumps = jumped && lower ? 1 : 0;
       ge::ui::DrawList overlay;
       overlay.begin(int(w), int(h));
       const ge::render::FrameView view = lm::frame_view(v.eye, double(now) / 1000);
@@ -285,7 +295,9 @@ void run(gl::Lab& lab) {
       ++shown;
       ge::gpu::Image img = ge::gpu::read_now(d, out);
       sheet.push_back(gl::Picture{int(img.width), int(img.height), std::move(img.rgba)});
-      words.push_back((fallen ? "v_ragdoll 1  " : "v_ragdoll 0  ") +
+      words.push_back((jump_ms > 0 ? (lower ? "jump told  " : "jump untold  ")
+                       : fallen    ? "v_ragdoll 1  "
+                                   : "v_ragdoll 0  ") +
                       ge::core::num::to_fixed(double(now - kKillMs) / 1000, 2) + " s");
     }
   }
@@ -321,6 +333,8 @@ const gl::LabSpec kSpec{
       "patient), shown in five moments; 0: they stay down"},
      {"apart", "0",
       "seconds from the start until the bodies are blown apart as they lie; 0: never"},
+     {"jump", "0",
+      "seconds after they are struck that a recording's jump lands on, from just before; 0: none"},
      {"state", "", "burns, hatless, night (through the night scope), a comma between"},
      {"beside", "1", "0: the fallen bodies alone"},
      {"id", "", "the shot's name; empty: --by"},

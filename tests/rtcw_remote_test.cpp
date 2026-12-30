@@ -363,6 +363,53 @@ TEST(a_match_is_joined_and_walked_ahead_of_its_server) {
   CHECK((me.entity_flags & kBalloon) == 0);
 }
 
+// Turned level by his server while he looks 80 down (or up), as a teleporter does, his mouse has
+// its whole range at once: as far as the move lets a view go, and back again with the first count.
+TEST(the_view_keeps_its_range_after_his_server_turned_it) {
+  cl::rtcw_own_hands() = {};
+  Match w;
+  if (!w.open()) return;
+  w.run(3);
+  cn::net_module("rtcw")->remote_command(w.remote, "team r 0 3 0 0");
+  w.run(1.5);
+  auto& me = w.serve->rules.game.clients[0];
+  CHECK(w.serve->rules.seats[0].team == sv::kRtcwTeamAxis);
+  constexpr float kUp = 0.022F, kMost = 87.89F;
+  cl::ControlSettings feel;
+  feel.m_pitch = kUp;
+  feel.sensitivity = 1;
+  const float& seen = w.remote.demo.state.angles.x;
+  const auto move = [&](int frames, float degrees) {
+    for (int i = 0; i < frames; ++i) {
+      ge::input::InputState in;
+      in.mouse.dy = degrees / kUp;
+      cn::remote_hands(w.remote, {}, in, feel, 0.01);
+      w.run(0.01);
+    }
+  };
+  const auto at = [&](float want, const char* when) {
+    const float off = std::remainder(seen - want, 360.0F);
+    CHECK_MSG(std::fabs(off) < 0.1F, std::string(when) + " at pitch " + std::to_string(seen));
+  };
+  for (const float way : {1.0F, -1.0F}) {
+    move(1, -std::remainder(seen, 360.0F));
+    move(100, way * 0.8F);
+    at(80 * way, "looks down");
+    move(20, 0);
+    me.delta_angles[0] -= gc::rtcw_angle_to_short(me.view_angles[0]);
+    move(30, 0);
+    at(0, "turned level");
+    for (const float side : {1.0F, -1.0F}) {
+      move(100, side * 3);
+      at(kMost * side, "as far as it goes");
+      move(2, -side);
+      at((kMost - 2) * side, "and back");
+      move(20, 0);
+      at(me.view_angles[0], "his shots go where he looks");
+    }
+  }
+}
+
 #if SE_BUILT_Q1
 TEST(one_who_joins_to_watch_is_drawn_as_a_watcher) {
   CHECK(cn::net_module("rtcw")->asks.watchable({}));

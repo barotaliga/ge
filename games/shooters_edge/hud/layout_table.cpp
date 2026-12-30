@@ -39,9 +39,16 @@ constexpr uint8_t kClassic = 1, kModern = 2, kCompact = 4, kArena = 8, kTactical
 // the lines aligned at `align` (0 start, 1 centre, 2 end), the gun in hand framed.
 gh::StripShape lined(int align, float gap = 3) {
   gh::StripShape s = strip(0, 0, gap);
-  s.line_gap = 4, s.align = align, s.text_size = 9;
+  s.line_gap = 4, s.align = align, s.text_size = kCountType;
   s.frame = ui::hex(0xffd36a);
   return s;
+}
+
+// A big figure drawn in the set's own numbers when it has them (layout_fill.cpp's `figure`): `px`
+// reference px a picture pixel, its scale undone, as many cells as it has digits.
+void as_digits(gh::ElementSpec& e, float px) {
+  e.unit = px / static_cast<float>(e.scale);
+  e.digit_cells = 0;
 }
 
 std::vector<Row> table() {
@@ -159,6 +166,7 @@ std::vector<Row> table() {
   e = beside("health", Kind::big, "health_icon", Anchor::right, Anchor::left, 8, 0,
              "the health figure");
   e.scale = 0.62;
+  as_digits(e, 2);
   put(health, e, kModern);
   e = beside("health_bar", Kind::bar, "health_icon", Anchor::top_left, Anchor::bottom_left, 0, -5,
              "the health bar");
@@ -174,6 +182,7 @@ std::vector<Row> table() {
   e = beside("armor", Kind::big, "armor_icon", Anchor::right, Anchor::left, 8, 0,
              "the armour figure");
   e.scale = 0.62;
+  as_digits(e, 2);
   put(armour, e, kModern);
   e = beside("armor_bar", Kind::bar, "armor_icon", Anchor::top_left, Anchor::bottom_left, 0, -5,
              "the armour bar");
@@ -192,6 +201,7 @@ std::vector<Row> table() {
   e = beside("ammo", Kind::big, "ammo_icon", Anchor::left, Anchor::right, -8, 0,
              "the ammunition figure");
   e.scale = 0.62;
+  as_digits(e, 2);
   put(ammo, e, kModern);
   e = beside("stock", Kind::strip, "ammo_icon", Anchor::top_right, Anchor::bottom_right, 0, -6,
              "the four ammunition counts over the rounds");

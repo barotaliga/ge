@@ -262,8 +262,12 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     } else if (open_folder(basedir)) {
       // As the classic games start: the packs added in the console (game_start.hpp).
       if (!measured) {
-        cl::start_begin(game_start, con_view, console, t,
-                        cl::start_pack_lines(cl::archive_paths(files), basedir));
+        const std::vector<std::string> packs =
+            cl::start_pack_lines(cl::archive_paths(files), basedir);
+        if (r.early.picture.classic)
+          cl::start_begin(game_start, con_view, console, t, packs);
+        else  // the loading screen stands in for the console held down
+          for (const std::string& line : packs) console.print(line);
         on_title = on_title || from_menu;  // a title demo, else no map: the main menu
         if (from_menu && (start_attract() ? (next_map.clear(), false) : next_map.empty()))
           game_menu.show(menu_host);

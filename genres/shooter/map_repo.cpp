@@ -122,6 +122,13 @@ bool package_path_ok(const MapRepoFetch& f, std::string_view path) {
   return true;
 }
 
+// Whether the map found is the version wanted (`MapRepoOptions::accept`); one that is not is said.
+bool wanted_version(MapRepoFetch& f, std::span<const uint8_t> map) {
+  if (!f.options.accept || f.options.accept(map)) return true;
+  f.said.push_back(f.repos[f.repo].named + ": its " + f.map + " is another version");
+  return false;
+}
+
 void ask(MapRepoFetch& f, gn::HttpFetch& fetch, const std::string& url, double now_s) {
   gn::HttpOptions o = f.options.http;
   o.most_bytes = size_t(std::min<uint64_t>(o.most_bytes, f.options.most_bytes));
@@ -234,6 +241,10 @@ bool step_package(MapRepoFetch& f, double now_s) {
       ask(f, s.fetch, package_url(f, s.file, true), now_s);
       continue;
     }
+    if (ok && s.file == 0 && !wanted_version(f, s.fetch.body)) {
+      next_repo(f, now_s);
+      return f.state != MapRepoState::running;
+    }
     if (ok) {
       f.bytes += s.fetch.body.size();
       f.files[s.file].second = std::move(s.fetch.body);
@@ -289,6 +300,7 @@ bool step_one(MapRepoFetch& f, double now_s) {
   }
   if (ok) {
     const std::string path = candidate(f, f.stage);
+    bool fits = true;
     if (f.stage == kStageFlatZip) {
       std::vector<uint8_t> map;
       if (!unzip_map(f, std::move(f.one.body), &map)) {
@@ -308,6 +320,17 @@ bool step_one(MapRepoFetch& f, double now_s) {
         start_stage(f, now_s);
         return f.state != MapRepoState::running;
       }
+      std::vector<uint8_t> map;
+      if (const ge::vfs::FileRef* ref = ge::vfs::find(pack, map_file(f));
+          ref != nullptr && f.options.accept && ge::vfs::read(pack, *ref, &map, &why))
+        fits = wanted_version(f, map);
+    } else {
+      fits = wanted_version(f, f.one.body);
+    }
+    if (!fits) {
+      ++f.stage;
+      start_stage(f, now_s);
+      return f.state != MapRepoState::running;
     }
     f.bytes = f.one.body.size();
     f.files.clear();

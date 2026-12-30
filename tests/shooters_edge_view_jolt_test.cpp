@@ -98,6 +98,7 @@ TEST(a_third_generation_game_s_view_feels_blasts_blows_and_landings) {
       if (i == 5 && !blast) cl::knock_blow(s.knocks, {0, 1, 0}, 40);  // from his right
       const ge::render::FrameView v = cl::demo_eyes_view(s, s, e, cam::classic_first_person(0.025),
                                                          nullptr, {}, 1.5, s.time, s.time);
+      CHECK(v.fov_y == 1.5);  // the player's lens, jolted or not
       if (std::fabs(v.roll) > std::fabs(turned)) turned = v.roll;
     }
     return turned;
