@@ -66,6 +66,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
 #include "shooters_edge/web/join.hpp"
+#include "shooters_edge/web/page_size.hpp"
 #include "shooters_edge/web/play.hpp"
 #include "tv/node.hpp"
 #include "ui/draw.hpp"
@@ -267,6 +268,7 @@ int main(int argc, char** argv) {
     ge::render::fetch_moon_face();  // the moon's face, the first night it is up
     const double dt = std::min((now_ms - last_ms) / 1000.0, cl::kMostPlayStep);
     last_ms = now_ms;
+    shooters_edge::web::follow_page_size(kCanvas, *device, surface, w, h, {world.get()});
     if (live) {
       std::string line;
       if (!pump(broadcast, playback, t, line, error)) return fail(line, error);

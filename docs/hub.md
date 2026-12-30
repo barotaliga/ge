@@ -461,7 +461,8 @@ below it; the browser remembers the choice for the next page. FULLSCREEN fills t
 Escape leaves it. The page says in the canvas's `data-w` and `data-h` how large the picture should
 be drawn: 1280 x 720 on the ordinary page, else the screen's own pixels up to 2560 x 1440's count.
 A viewer asks `web::canvas_resized` once a frame and makes its surface and targets again when it
-says so; one that does not ask keeps its first size, and the browser scales it.
+says so (Shooter's Edge's: `web/page_size.hpp`); one that does not ask keeps its first size, and the
+browser scales it.
 
 THE LIVE MAP (docs/tv.md § The live map). Shooter's Edge's viewer has the window's live map: M on
 the canvas flies from the followed player's eye up to the whole map of the match from above, and

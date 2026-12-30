@@ -35,6 +35,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
 #include "web/browser.hpp"
@@ -281,6 +282,11 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     const double dt = std::min((now_ms - last_ms) / 1000.0, cl::kMostPlayStep);
     last_ms = now_ms;
     t += dt;
+    if (follow_page_size(canvas_id, *device, surface, w, h, {world.get()})) {
+      const bool seen = touch.seen;
+      touch = cl::touch_play(static_cast<float>(w) / static_cast<float>(std::max(h, 1u)));
+      touch.seen = seen;
+    }
     if (way_closed(way)) {
       const std::string why = way_why(way);
       net::remote_disconnect(remote);
