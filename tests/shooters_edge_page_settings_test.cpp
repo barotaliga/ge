@@ -24,7 +24,7 @@ TEST(a_whole_config_sets_what_a_page_heeds_and_no_more) {
   CHECK(hud::look_from(h.look) == hud::Look::classic);
   set.run(
       "// my config\nbind w +forward\nsensitivity \"5.5\"\nm_invert 1\nexec autoexec.cfg\n"
-      "vid_width 1920\nfov 110\nhud_style modern\nr_no_such_name 4\nvolume 0.2\n");
+      "vid_width 1920\nfov 125\nhud_style modern\nr_no_such_name 4\nvolume 0.2\n");
   CHECK(set.controls.sensitivity == 5.5 && set.controls.invert);
   CHECK(set.fov_y() > lens);
   CHECK(hud::look_from(h.look) == hud::Look::modern);
