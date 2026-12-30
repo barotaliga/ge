@@ -548,6 +548,23 @@ live overhead map (a RADAR track the hub draws), for phones and slow machines. V
 camera was considered and not taken: a CPU-rendered client per stream costs more than the
 browser's own GPU.
 
+## The visitor's settings
+
+`/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
+config for every game, plain cfg text kept by the visitor's browser (`localStorage`, `ge-config`); the hub never
+sees it. The page has a row for each setting the game names (`HubSpec::page_settings`: a slider, a
+switch or a choice), the text itself, Upload (up to 256 KB), Download (`<id>.cfg`) and Reset. A row
+writes the last line that sets its name, or a new one, and leaves the rest of the config alone.
+
+| From the page | In the game (`web/browser.hpp`) |
+| --- | --- |
+| The config, as the game starts | `page_config`: run once through the console after the defaults; a name the game lacks is passed over |
+| A line changed on the Settings page in another tab | `page_commands`: asked once a frame |
+| Add a bot (`/play/{map}` only) and Ready, glyph buttons under the picture | `page_commands` too: the lines the game names (`HubSpec::page_add_bot`, `page_ready`, `page_break`) |
+| The Ready button's look | The game says it: `show_ready` |
+
+A game that names no settings has no Settings page, and a button with no line is not shown.
+
 ## Playing in a browser
 
 The hub is a place to play, not only to watch (the maintainer's choice, 2026-11-12): a visitor
