@@ -2,7 +2,7 @@
 title: A join that fetches from the web is run in the container through the proxy
 date: 2026-12-30
 scope: .agents/skills/window-recipes/scripts/run.sh
-concepts: [connect, sesv, cl_http_proxy, SSL_CERT_FILE, map-sites]
+concepts: [connect, sesv, web-proxy, ca-bundle, map-sites]
 ---
 
 `sesv --root=<install> --base=id1 --port=N --map=dm4 +allow_download 0`, then `run.sh` with
