@@ -14,6 +14,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_might.hpp"
 #include "shooters_edge/rtcw/server/rtcw_guest_acts.hpp"
 
 namespace shooters_edge::server {
@@ -186,7 +187,7 @@ std::string_view rtcw_guests_on(std::string_view map, std::string_view wanted) {
   return stories ? std::string_view{} : wanted;
 }
 
-bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game) {
+bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game, bool match) {
   if (game.empty() || in_the_story(cast.setup.skin)) return false;
   // Who rides a gun or a parachute by his script needs his own hands.
   for (const RtcwScriptEvent& e : cast.read.block.events)
@@ -200,13 +201,19 @@ bool rtcw_campaign_takes_guest(RtcwCampaignCast& cast, std::string_view game) {
   if (cast.guest == 0) return false;
   const gc::RtcwGuest& g = gc::rtcw_guest(cast.guest);
   const auto set = [&s](A a, float v) { s.attributes[static_cast<size_t>(a)] = v; };
-  set(A::kStartingHealth, static_cast<float>(g.health));
+  if (match) {
+    const gc::MonsterMatch m = rtcw_guest_matched(g.name, s.character, weapon, s.health);
+    s.health = static_cast<int32_t>(m.health);
+    cast.harm = m.harm;
+  } else {
+    s.health = g.health;
+  }
+  set(A::kStartingHealth, static_cast<float>(s.health));
   set(A::kRunningSpeed, g.run);
   set(A::kWalkingSpeed, g.walk);
   set(A::kAggression, 1);
   set(A::kTactical, 0);
   set(A::kAttackCrouch, 0);
-  s.health = g.health;
   s.quiet_feet = true;
   s.flags &= ~(gc::kRtcwCastFlameProof | gc::kRtcwCastHeadshotProof | gc::kRtcwCastWalksForward);
   return true;
@@ -216,7 +223,18 @@ void rtcw_campaign_guest_joins(RtcwGame& game, RtcwCampaign& c, const RtcwCampai
   RtcwGuestNow& g = c.guests[static_cast<size_t>(cast.slot)];
   g = {};
   g.guest = gc::rtcw_guest(cast.guest).health > 0 ? cast.guest : 0;
+  g.harm = cast.harm;
   game.anims.hushed[static_cast<size_t>(cast.slot)] = g.guest != 0;
+}
+
+int32_t rtcw_campaign_guest_deals(RtcwCampaign& c, int32_t slot, int32_t points) {
+  if (points <= 0 || rtcw_campaign_guest(c, slot) == nullptr) return points;
+  RtcwGuestNow& g = c.guests[static_cast<size_t>(slot)];
+  if (g.harm == 1) return points;
+  const float all = static_cast<float>(points) * g.harm + g.harm_left;
+  const auto whole = static_cast<int32_t>(all);
+  g.harm_left = all - static_cast<float>(whole);
+  return whole;
 }
 
 const gc::RtcwGuest* rtcw_campaign_guest(const RtcwCampaign& c, int32_t slot) {

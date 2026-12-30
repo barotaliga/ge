@@ -275,8 +275,10 @@ void RtcwServe<R>::rules_system_pairs(std::string& info) const {
     serve_pair(info, "sv_physics", rules.set.physics);
   if (ge::shooter::body_boxes(rules.set.body) != nullptr)
     serve_pair(info, "sv_body", rules.set.body);
-  if (rules.game.single() && !rules.set.monsters.empty())
+  if (rules.game.single() && !rules.set.monsters.empty()) {
     serve_pair(info, "sv_monsters", rules.set.monsters);
+    if (!rules.set.monsters_match) serve_pair(info, "cr_monsters_match", "0");
+  }
   if constexpr (R == RtcwRelease::kMulti) {
     serve_pair(info, "pmove_fixed", rules.set.cuts_moves ? "1" : "0");
     serve_pair(info, "pmove_msec", std::to_string(rules.set.step_ms));

@@ -106,6 +106,8 @@ right at the start, since each is hard to add under a finished scan:
    Marks on walls stay. A drawer that shows someone COMING (an arrival's dust, a flash, a spawn) takes
    whoever is there on the first frame after a jump as having stood there all along
    (`fx_begin_within`): having forgotten them, it would otherwise see them all arrive.
+   An entity already dead when it is met anew lies on its death's last frame:
+   its death played from the start stands it up first, and a paused picture keeps it standing.
 8. **`last_action_s`** is the last fight on or near the player followed (a shot that hit, damage, a
    kill, a flag taken), not any shot in the match, or it is never quiet. `hold` is set on the
    scoreboard, in a menu, on the live map, between maps, in a benchmark and in a film, whose length

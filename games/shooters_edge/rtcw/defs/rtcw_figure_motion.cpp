@@ -279,4 +279,13 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwFigureTold& told, const Rtc
   if (!look.spinner.levels.empty()) pose->spinner_yaw = rtcw_spinner_yaw(now_ms, told.dead);
 }
 
+void lay_rtcw_met_dead(RtcwLaid& laid, int32_t now_ms, RtcwFigureTold& told) {
+  const bool fresh =
+      laid.seen_ms < 0 || now_ms < laid.seen_ms || now_ms - laid.seen_ms > kForgotten;
+  laid.seen_ms = now_ms;
+  if (fresh) laid.clip = told.legs_anim;
+  if (!told.dead || told.legs_anim != laid.clip) laid.clip = -1;
+  if (laid.clip >= 0) told.flags |= kLastFrame;
+}
+
 }  // namespace ge::classic

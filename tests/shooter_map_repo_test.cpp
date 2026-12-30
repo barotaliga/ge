@@ -274,6 +274,36 @@ TEST(a_flat_mirror_serves_maps_by_name) {
   gn::file_server_close(s.server);
 }
 
+// Of a map with several versions, the one wanted: the others are passed over, out of a pack and a
+// zip too, and a repository with only another version gives way to the next.
+TEST(the_version_wanted_is_found_among_the_repositories) {
+  Served s;
+  if (!open(s)) return;
+  s.files["a/dm4.pk3"] = vfs::write_stored_zip({{"maps/dm4.bsp", text("PACKED")}});
+  s.files["a/dm4.bsp"] = text("NEWER");
+  s.files["b/dm4.bsp.zip"] = vfs::write_stored_zip({{"dm4.bsp", text("FIRST")}});
+  const std::vector<sh::MapRepo> repos = {repo_at(s, "a"), repo_at(s, "b")};
+  double now = 0;
+  const auto fetch = [&](const std::string& wanted) {
+    sh::MapRepoFetch f;
+    sh::MapRepoOptions o;
+    o.accept = [&](std::span<const uint8_t> map) {
+      return std::string(map.begin(), map.end()) == wanted;
+    };
+    sh::map_repo_start(f, repos, ".", "dm4", o, now);
+    CHECK(run(s, f, now));
+    return f;
+  };
+  const sh::MapRepoFetch first = fetch("FIRST");
+  CHECK(first.state == sh::MapRepoState::done && first.repo == 1);
+  CHECK(!first.files.empty() && first.files[0].second == text("FIRST"));
+  CHECK(!first.said.empty() && first.said[0].find("another version") != std::string::npos);
+  CHECK(fetch("PACKED").shape == sh::MapRepoShape::pack);
+  CHECK(fetch("NEWER").shape == sh::MapRepoShape::map);
+  CHECK(fetch("NONE").state == sh::MapRepoState::failed);
+  gn::file_server_close(s.server);
+}
+
 // A map carrying its own files as a zip on its end opens them as its pack when it is read.
 TEST(a_map_with_its_files_appended_is_its_own_pack) {
   const std::vector<uint8_t> zip = vfs::write_stored_zip(

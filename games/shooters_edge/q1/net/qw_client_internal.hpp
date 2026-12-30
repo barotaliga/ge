@@ -46,6 +46,14 @@ constexpr size_t kChunkAsksBytes = 1024;  // the most a packet's chunk asks fill
 constexpr size_t kChunkOobMin = 100;      // an out-of-band chunk is longer (1044 bytes)
 
 uint32_t version_sum(const std::string& map, const std::vector<uint8_t>& bsp);
+// The map's version (qw_client_maps.cpp): the one the first `prespawn` sends chosen; a version
+// fetched taken (false: not the one the server wants); the player's map sites asked for the map
+// (`version`: for the server's version of one he has; false: none to ask, or asked before); what
+// they gave taken.
+void choose_map_version(QwClientEnd& c);
+bool take_version(QwClientEnd& c, const std::vector<uint8_t>& bsp);
+bool ask_map_sources(QwClientEnd& c, bool version);
+void take_source_version(QwClientEnd& c, const ge::shooter::MapRepoFetch& done);
 void next_content_or_prespawn(QwClientEnd& c);
 std::vector<uint8_t> game_file(const QwClientEnd& c, const std::string& path);
 bool has_file(const QwClientEnd& c, const std::string& path);
@@ -62,7 +70,7 @@ void send_upload_block(QwClientEnd& c);
 void on_stufftext(QwClientEnd& c, const std::string& text);
 void end_stufftext(QwClientEnd& c);
 void run_stuffed(QwClientEnd& c);
-std::string refusal_words(const std::string& why);
+std::string refusal_words(const QwClientEnd& c, const std::string& why);
 void on_list(QwClientEnd& c, const SvcMsg& m, bool models);
 void on_entities(QwClientEnd& c, gn::Reader& r, bool delta);
 bool native_frame(QwClientEnd& c);

@@ -689,7 +689,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
                       RtcwBotMaps{set.bot_small, set.bot_large},
                       RtcwRouteCaches{set.route_small, set.route_large},
-                      rtcw_guests_on(set.map_name, set.monsters));
+                      rtcw_guests_on(set.map_name, set.monsters), set.monsters_match);
   // Whoever draws the level reads the models of the monsters it is to hold.
   for (const RtcwCampaignCast& cast : r.campaign.casts)
     if (cast.guest != 0) rtcw_file_number(r, kRtcwSpTextModels, gc::rtcw_guest(cast.guest).model);

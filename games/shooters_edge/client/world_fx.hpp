@@ -367,6 +367,7 @@ struct FxState {
   // The rules tell lent shots by name (told_shots.hpp): an effect with no word is the played
   // game's.
   bool lent_told = false;
+  bool aimed = false;             // the aim fields below hold a frame's
   bool muzzle_eye_known = false;  // a frame ago was drawn, so `muzzle_eye` holds its eye
   double fired_s = -1e9;          // the held gun's last flash (barrel_wisp)
   std::vector<LitGlow> glows;     // the scripted effects' lights still fading
@@ -455,8 +456,7 @@ struct FxState {
   };
   std::unordered_map<int, Launched> launched;
   ModelLerp lerp;  // each model's animation and place drawn between frames (FxSwitches::lerp)
-  double aim_yaw = 0, aim_pitch = 0, aim_rate[2] = {0, 0};
-  bool aimed = false;
+  double aim_yaw = 0, aim_pitch = 0, aim_rate[2] = {0, 0};  // `aimed`: they hold
   // Each missile's place (map units) and the way it flew, a frame ago: the surface a blast went
   // off against lies along it.
   struct Flight {
@@ -833,13 +833,13 @@ struct FxFrame {
   // starts a held bolt and the player's shots there while the hand holds one of ours in its slot.
   bool hand_tip_drawn = false;
   ge::shooter::Vec3f hand_tip{};
+  // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
+  // in his hands with him, until he fires it or puts it away.
+  double held_built_s = -1;
   // The guns, a bit a weapon number, the world holds as glass while the player is unseen
   // (own_held.hpp's `glass_guns_now`): a game's own drawer leaves the one in his hands out and says
   // where it would have stood (WorldThings::glass_gun). 0: it draws its own.
   uint32_t glass_guns = 0;
-  // His own arrival at a teleport's dry far end: s into it (below 0: none). His weapon is built up
-  // in his hands with him, until he fires it or puts it away.
-  double held_built_s = -1;
   // The powers the viewed player wears, for the weapon in his hands (r_powerups; classic/
   // power_looks.hpp's WornPower bits): his own HUD tells them (lent_hand.hpp's lend_hand).
   uint32_t own_powers = 0;

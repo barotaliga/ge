@@ -68,8 +68,9 @@ struct HudArt {
   std::array<ge::ui::Image, kPowers> power;
   std::array<ge::ui::Image, 4> rune;
   std::array<ge::ui::Image, 11> digit, digit_low;  // 0..9 and the minus; low: the alarm colour
+  float digit_density = 0;                         // the digits' own, when it differs; 0: `density`
   ge::ui::Image crosshair;
-  float crosshair_density = 0;  // the crosshair's own when it is another game's; 0: `density`
+  float crosshair_density = 0;  // the crosshair's own, when it differs; 0: `density`
   ge::ui::Image turtle, net;    // the slow-frame and the silent-server icons; empty: none drawn
   ge::ui::Image backtile;       // the tile beside the status bar (Hud::sbar_fill); empty: none
 
@@ -90,6 +91,7 @@ struct HudArt {
   // Filled by `finish` from the pictures above; the layouts point at them.
   ge::hud::DigitSheet sheet;
   ge::hud::Face count_face;
+  ge::ui::Image figures;     // the sheet with the cells at `digits_at` alone (count_face's)
   ge::hud::Face plain_face;  // the sheet's white figures (the team border's frags)
 
   // Points `sheet` and `count_face` at this set's pictures: call once the pictures are in, and

@@ -75,6 +75,8 @@ class RtcwFallen {
 
   void begin(const ThingsFrame& f, const RtcwScene& scene, ge::brush::BrushTracer& tracer);
   bool on() const { return on_; }
+  // Every body, and how each of the living last stood, let go: the clock jumped.
+  void forget();
   // True: `told` lies as a body, which `draw` shows.
   bool meet(const RtcwSceneFigure& told, const ge::classic::RtcwFigurePose& pose);
   // `posed`, one `meet` did not take: moved out of the body it is getting up from.

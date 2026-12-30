@@ -20,6 +20,7 @@
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/settings_page.hpp"
 #include "hub/skin.hpp"
 #include "hub/stills.hpp"
 #include "hub/waiting.hpp"
@@ -204,7 +205,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list +
-       "]};</script>";
+       "]};</script>" + page_settings_script();
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.
   h +=
@@ -521,7 +522,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   h +=
       viewer_slot(site, spec, {"--play=" + std::string(map), "--bots=" + std::to_string(kPlayBots)},
                   {title, look, site.stills, nullptr}, "", content, true);
-  h += "<p class=\"act\">" + size_buttons() + "</p>";
+  h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons() + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -597,7 +598,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   }
   h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
        html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a>" +
-       size_buttons() + "</p>";
+       play_buttons(spec, false) + size_buttons() + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
