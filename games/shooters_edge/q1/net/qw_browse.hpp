@@ -45,8 +45,8 @@
 namespace shooters_edge::net {
 
 // The masters a game folder's own browser lists: `<basedir>/<folder>/sb/sources.txt`, one source
-// a line, `master "<name>" <host>:<port>` for a master (other kinds and `//` lines skipped). The
-// tree names no master of its own: the player's `sb_masters` and the install's lists are asked.
+// a line, `master "<name>" <host>:<port>` for a master (other kinds and `//` lines skipped). Read
+// beside the masters every program shares (net/shared_masters.hpp) and the player's `sb_masters`.
 std::vector<std::string> qw_masters_in(const std::string& text);
 // Every such list in the install at `basedir` (each folder's `sb/sources.txt`), masters once each.
 std::vector<std::string> qw_install_masters(const std::string& basedir);

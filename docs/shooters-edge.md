@@ -2342,7 +2342,8 @@ itself; Quake III's look adds its map's picture. The columns are the player's to
 press on their heads; `sb_columns`: name, map, mode, players, ping, and mod, state and address
 when asked for), and a narrow window drops the least needed first. It lists the servers on the
 LAN (the status query broadcast to ports 27500 to 27505, `sb_lan`), at the masters (`sb_masters`,
-and the masters the loaded install's own `<folder>/sb/sources.txt` lists), at the community masters
+the ones each game ships, `<id>/defs/<id>_masters.hpp`, the files of the data folder's
+`servers/masters`, and the masters the loaded install's own `<folder>/sb/sources.txt` lists), at the community masters
 our own servers announce themselves to (`sb_hubmasters`, the engine's master that `sesv +set
 sv_master <host>` beats to and a hub reads, port 27900 by default; M18q3b) and the player's own
 (`sb_servers`): any server answering the classic status query, ours or another program's. Each row
