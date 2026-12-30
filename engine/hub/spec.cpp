@@ -7,10 +7,22 @@
 #include "hub/spec.hpp"
 
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace ge::hub {
 
 namespace gn = ge::net;
+
+std::vector<HubGame> hub_plays(const HubSpec& spec) {
+  if (!spec.plays.empty()) return spec.plays;
+  HubGame one;
+  one.browse = spec.browse;
+  one.known_masters = spec.known_masters;
+  one.map_files = spec.map_files;
+  one.map_shown = spec.map_shown;
+  return {std::move(one)};
+}
 
 int mode_weight(const HubSpec& spec, std::string_view mode) {
   for (const HubMode& m : spec.modes) {

@@ -17,6 +17,7 @@
 #include "forward/forward.hpp"
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
+#include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/page_parts.hpp"
@@ -181,7 +182,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   for (const std::string& a : args) list += (list.empty() ? "" : ",") + script_str(a);
   if (!content.empty()) {
     list += "," + script_str("--pack=/" + content);  // only what the demo needs (content.hpp)
-  } else {
+  } else if (!several_games(site)) {  // else the viewer asks for each map's files by its name
     for (const std::string& pack : viewer_packs(site))
       list += "," + script_str("--pack=/viewer/" + pack);
     if (!last.empty()) list += "," + script_str("--pack=/" + last);
@@ -264,7 +265,34 @@ Answer not_found(const HubSpec& spec, const char* title, const std::string& why,
 // `a` in `game`'s own look when it has one (skin.hpp).
 Answer worn(const GameSkin* skin, const std::string& game, Answer a) {
   if (skin != nullptr) wear_page(a.body, game);
+  a.game = game;
   return a;
+}
+
+// The argument that says which game the viewer plays; none on a hub of one game.
+void add_game_arg(const Site& site, const std::string& game, std::vector<std::string>& args) {
+  if (several_games(site) && !game.empty()) args.push_back("--game=" + game);
+}
+
+// What a page that draws from `game`'s files can do now: go on, wait while they are opened
+// (`wait`), or show why there is no picture (`no_viewer`). A hub of one game always goes on.
+struct FilesGate {
+  bool wait = false;
+  std::string no_viewer;
+};
+FilesGate files_gate(const Site& site, const std::string& game) {
+  FilesGate g;
+  if (!several_games(site)) return g;
+  const GameFiles f = site.games->files(game);
+  g.wait = f.state == FilesState::opening;
+  if (f.state == FilesState::none) g.no_viewer = html_escape(f.why);
+  return g;
+}
+constexpr const char* kOpening = "Opening the game's files...";
+
+// Why a hub of several games has no picture of `map` when its pack could not be made.
+std::string no_map_words(const std::string& map) {
+  return "The picture needs the map " + html_escape(map) + ", which this hub does not have.";
 }
 
 Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, int64_t now_us,
@@ -320,13 +348,37 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   // The match's map: one the packs lack is fetched (map_backends.hpp) while the page waits; one in
   // a folder beside them (a fetched map) is handed on as its own pack after every pack.
   MapGate gate;
-  std::string map_pack;
-  if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
-      map_name_ok(source->status.map)) {
+  std::string map_pack, content;
+  const std::string game = source && spec.game_of ? spec.game_of(source->status) : std::string();
+  if (source && no_viewer.empty() && several_games(site) && viewer_built(site, spec)) {
+    // Several games: the match's map alone, from its own game's files.
+    const std::string& map = source->status.map;
+    const FilesGate files = files_gate(site, game);
+    no_viewer = files.no_viewer;
+    if (files.wait) {
+      gate.state = MapWant::fetching;
+      gate.html = kOpening;
+      gate.refresh_s = 1;
+    } else if (no_viewer.empty()) {
+      ContentPack pack;
+      std::string why;
+      bool packed = map_content(site, spec, map, pack, why, game);
+      if (!packed && !pack.missing_maps.empty()) {
+        gate = map_gate(spec, game, pack.missing_maps);
+        if (gate.state == MapWant::ready) {
+          packed = map_content(site, spec, map, pack, why, game);
+          gate = MapGate{};
+        }
+      }
+      if (packed) content = content_path(pack.sha);
+      if (!packed && gate.state != MapWant::fetching) no_viewer = no_map_words(map);
+    }
+  } else if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
+             map_name_ok(source->status.map)) {
     const std::string& map = source->status.map;
     const std::vector<std::string> held = viewer_maps(site);
     if (!std::binary_search(held.begin(), held.end(), map)) {
-      gate = map_gate(spec, spec.game_of ? spec.game_of(source->status) : std::string(), {map});
+      gate = map_gate(spec, game, {map});
       if (gate.state == MapWant::ready) gate = MapGate{};
     }
     ContentPack pack;
@@ -351,10 +403,10 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     h += gate.html;
-    h += viewer_slot(
-        site, spec,
-        {"--tv=ws://" + host_of(node) + ":" + web + "/", "--stream=" + std::to_string(stream)},
-        scene, no_viewer, "", false, map_pack);
+    std::vector<std::string> args = {"--tv=ws://" + host_of(node) + ":" + web + "/",
+                                     "--stream=" + std::to_string(stream)};
+    add_game_arg(site, game, args);
+    h += viewer_slot(site, spec, args, scene, no_viewer, content, false, map_pack);
   }
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
        html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
@@ -423,7 +475,10 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   ContentPack pack;
   std::string why;
   // A run needs no content: the viewer grows its world again from the log's setup.
-  bool packed = !r->run && viewer_built(site, spec) && demo_content(site, spec, r->sha, pack, why);
+  const bool draws = !r->run && viewer_built(site, spec);
+  const FilesGate files = draws ? files_gate(site, game) : FilesGate{};
+  bool packed = draws && !files.wait && files.no_viewer.empty() &&
+                demo_content(site, spec, r->sha, pack, why);
   // A map the pack lacks: the game may fetch it (map_backends.hpp); once in, the pack is made
   // again.
   MapGate gate;
@@ -436,19 +491,27 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
                                                   : MapGate{};
     }
   }
+  if (files.wait) {
+    gate.state = MapWant::fetching;
+    gate.html = kOpening;
+    gate.refresh_s = 1;
+  }
   const std::string content = packed ? content_path(pack.sha) : "";
   // A run opens in no game (no link is registered for one): the page is the only place to watch.
-  const std::string no_viewer =
+  std::string no_viewer =
       r->run && !built(site, viewer_name(spec))
           ? "This hub does not serve the game's viewer yet, so the run cannot be watched here."
-          : "";
+          : files.no_viewer;
+  if (no_viewer.empty() && draws && !packed && !files.wait && several_games(site))
+    no_viewer = "The demo's files could not be made ready here: " + html_escape(why) + ".";
   const LoadingLook scene{r->map, game, site.stills, nullptr};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     if (gate.state != MapWant::ready) h += gate.html;
-    h += viewer_slot(site, spec, {(r->run ? "--run=/" : "--demo=/") + row_path(*r)}, scene,
-                     no_viewer, content);
+    std::vector<std::string> args = {(r->run ? "--run=/" : "--demo=/") + row_path(*r)};
+    add_game_arg(site, game, args);
+    h += viewer_slot(site, spec, args, scene, no_viewer, content);
   }
   h += "<p class=\"act\">";
   if (!r->run) {
@@ -478,26 +541,75 @@ std::vector<std::string> play_maps(const HubSpec& spec, const Site& site) {
 }
 
 // `/play`: the maps the packs beside the viewer hold, each a Play page.
-Answer play_list(const HubSpec& spec, const Site& site) {
+// The maps of `site`'s several games: a heading a game, or `only` that one's.
+std::string play_lists(const Site& site, const std::string& only) {
+  std::string h;
+  for (const HubGame& g : site.games->list()) {
+    if (!g.map_files || (!only.empty() && g.id != only)) continue;
+    const GameFiles f = site.games->files(g.id);
+    if (f.state == FilesState::open && f.maps->empty()) continue;
+    if (f.state == FilesState::none && only.empty()) continue;
+    if (only.empty()) h += "<h3>" + html_escape(g.name) + "</h3>";
+    if (f.state != FilesState::open) {
+      h += "<p class=\"none\">" +
+           (f.state == FilesState::opening ? std::string(kOpening) : html_escape(f.why)) + "</p>";
+      continue;
+    }
+    h += "<ul class=\"maps\">";
+    for (const std::string& m : *f.maps)
+      h += "<li><a href=\"/play/" + html_escape(g.id) + "/" + html_escape(m) + "\">" +
+           html_escape(m) + "</a></li>";
+    h += "</ul>";
+  }
+  return h;
+}
+
+Answer play_list(const HubSpec& spec, const Site& site, const std::string& only) {
   std::string h = head(spec, "Play", false) + nav(spec, "Play") + "<main><h2>Play</h2>";
-  const std::vector<std::string> maps = play_maps(spec, site);
-  if (!built(site, player_name(spec)) || maps.empty()) {
+  const std::vector<std::string> maps =
+      several_games(site) ? std::vector<std::string>() : play_maps(spec, site);
+  const std::string lists = several_games(site) ? play_lists(site, only) : std::string();
+  if (!built(site, player_name(spec)) || (maps.empty() && lists.empty())) {
     h += "<p class=\"none\">This hub does not serve the game to play in a browser yet. Join a "
          "server from <a href=\"/\">the front page</a> in the game instead.</p>";
   } else {
     h += "<p>Play a match against bots here in the page, on any map this hub holds. The game "
-         "runs in your browser; only the map's own files are downloaded.</p><ul class=\"maps\">";
+         "runs in your browser; only the map's own files are downloaded.</p>";
+    if (!maps.empty()) h += "<ul class=\"maps\">";
     for (const std::string& m : maps)
       h += "<li><a href=\"/play/" + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
-    h += "</ul>";
+    if (!maps.empty()) h += "</ul>";
+    h += lists;
   }
   h += "</main>" + foot();
-  return html(200, std::move(h), 3600);
+  return html(200, std::move(h), several_games(site) ? 30 : 3600);
 }
 
-// `/play/{map}`: a match on the map in the page, its files in one pack.
+// `/play/{map}`, or `/play/{game}/{map}` on a hub of several games (which takes the first too,
+// for the first game that holds the map): a match on it in the page, its files in one pack.
 Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
-  const std::vector<std::string> maps = play_maps(spec, site);
+  std::string game;
+  std::vector<std::string> maps;
+  if (several_games(site)) {
+    const size_t slash = map.find('/');
+    game = slash == std::string_view::npos ? site.games->holding(map)
+                                           : std::string(map.substr(0, slash));
+    if (slash != std::string_view::npos) map = map.substr(slash + 1);
+    const GameFiles f = site.games->files(game);
+    if (f.state == FilesState::opening && map_name_ok(map)) {
+      const std::string title(map), top = head(spec, title, false);
+      return loading_page(
+          spec, title, top,
+          top + nav(spec, "Play") + "<main class=\"watch\"><section class=\"stage\">" +
+              loading_wait(spec, {title, game, site.stills, nullptr}, {kOpening, 0, 0}) +
+              "</section></main>" + foot(),
+          1);
+    }
+    if (f.maps != nullptr) maps = *f.maps;
+  } else {
+    maps = play_maps(spec, site);
+  }
+  const std::string at = "/play/" + (game.empty() ? std::string() : game + "/");
   if (!map_name_ok(map) || std::find(maps.begin(), maps.end(), map) == maps.end()) {
     return not_found(spec, "No such map",
                      "The hub holds no map by that name. The maps are on <a "
@@ -505,7 +617,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
                      "Play");
   }
   const std::string title = std::string(map);
-  std::string look;  // the game whose content holds the map
+  std::string look = game;  // the game whose content holds the map
   for (const std::string& g : spec.games)
     if (look.empty() && site.stills && site.stills->holds(g, map)) look = g;
   const GameSkin* skin = site.stills ? site.stills->skin(look) : nullptr;
@@ -516,12 +628,13 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   ContentPack pack;
   std::string why;
   const std::string content =
-      built(site, player_name(spec)) && map_content(site, spec, map, pack, why)
+      built(site, player_name(spec)) && map_content(site, spec, map, pack, why, game)
           ? content_path(pack.sha)
           : "";
-  h +=
-      viewer_slot(site, spec, {"--play=" + std::string(map), "--bots=" + std::to_string(kPlayBots)},
-                  {title, look, site.stills, nullptr}, "", content, true);
+  std::vector<std::string> args = {"--play=" + std::string(map),
+                                   "--bots=" + std::to_string(kPlayBots)};
+  add_game_arg(site, game, args);
+  h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, "", content, true);
   h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons() + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
@@ -530,7 +643,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   h += "</section><aside><h3>Other maps</h3><ul class=\"also\">";
   for (const std::string& m : maps)
     if (m != map)
-      h += "<li><a href=\"/play/" + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
+      h += "<li><a href=\"" + at + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
   h += "</ul></aside></main>" + foot();
   return worn(skin, look, html(200, std::move(h), 3600));
 }
@@ -567,19 +680,31 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   }
   ContentPack pack;
   std::string why;
-  const bool can = spec.map_files && built(site, player_name(spec));
-  bool packed = can && map_content(site, spec, s.map, pack, why);
+  const std::string game = spec.game_of ? spec.game_of(s) : std::string();
+  bool can = plays_maps(spec) && built(site, player_name(spec));
+  const FilesGate files = can && no_viewer.empty() ? files_gate(site, game) : FilesGate{};
+  if (!files.no_viewer.empty()) no_viewer = files.no_viewer;
+  can = can && !files.wait && files.no_viewer.empty();
+  add_game_arg(site, game, args);
+  bool packed = can && map_content(site, spec, s.map, pack, why, game);
   // The server's map lacking: the game may fetch it (map_backends.hpp), the pack made once it is
   // in.
   MapGate gate;
   if (can && !packed && !pack.missing_maps.empty()) {
-    const std::string game = spec.game_of ? spec.game_of(s) : std::string();
     gate = map_gate(spec, game, pack.missing_maps);
     if (gate.state == MapWant::ready) {
-      packed = map_content(site, spec, s.map, pack, why);
+      packed = map_content(site, spec, s.map, pack, why, game);
       gate = !packed && !pack.missing_maps.empty() ? map_gate(spec, game, pack.missing_maps)
                                                    : MapGate{};
     }
+  }
+  if (files.wait) {
+    gate.state = MapWant::fetching;
+    gate.html = kOpening;
+    gate.refresh_s = 1;
+  } else if (can && !packed && no_viewer.empty() && several_games(site) &&
+             gate.state != MapWant::fetching) {
+    no_viewer = no_map_words(s.map);
   }
   const std::string content = packed ? content_path(pack.sha) : "";
   const std::string look = skin_game(spec, site.stills, s);
@@ -689,15 +814,15 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (content_answer(path, site, out, &spec)) return true;
-  if (spec.map_files && path == "/play") {
-    out = play_list(spec, site);
+  if (plays_maps(spec) && path == "/play") {
+    out = play_list(spec, site, picked_game(spec, target));
     return true;
   }
   const std::pair<std::string_view, int> kinds[] = {
       {"/watch/", 0}, {"/demo/", 1}, {"/viewer/", 2}, {"/play/", 3}, {"/join/", 4}};
   for (const auto& [prefix, kind] : kinds) {
     if (path.rfind(prefix, 0) != 0) continue;
-    if (kind == 3 && !spec.map_files) continue;
+    if (kind == 3 && !plays_maps(spec)) continue;
     const std::string_view rest = std::string_view(path).substr(prefix.size());
     out = kind == 0   ? watch_page(p, spec, rest, now_us, site)
           : kind == 1 ? demo_page(spec, rest, site)

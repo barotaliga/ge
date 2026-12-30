@@ -305,6 +305,7 @@ std::vector<const RelayDemoRow*> relay_demos_find(const RelayDemos& r, const Dem
   for (const RelayDemoRow& row : r.rows) {
     if (out.size() >= most) break;
     if (!q.mode.empty() && row.mode != q.mode) continue;
+    if (!q.plays.empty() && !row.game.empty() && row.game != q.plays) continue;
     if (!q.map.empty() && !contains(row.map, q.map) && !contains(row.name, q.map)) continue;
     if (!q.player.empty()) {
       bool hit = contains(row.name, q.player);

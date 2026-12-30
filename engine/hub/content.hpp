@@ -28,6 +28,10 @@
 // asked for, its index `content/map-<map>.txt`. `viewer_maps` lists the maps the packs beside the
 // viewer hold, the Play page's list.
 //
+// SEVERAL GAMES (`HubSpec::plays`): a pack is made from the files of the demo's or the map's own
+// game (games.hpp), a map's index named by both (`content/map-<game>-<map>.txt`), since two games
+// may have maps of one name.
+//
 // ge:summary A demo's content pack: only the files it needs out of the hub's packs, zstd, by hash
 // ge:keywords hub content pack demo files minimal download zstd pak viewer cache content-address
 // ge:keywords demo_content content_answer demo_files file_needs_in map_content map_files
@@ -58,6 +62,9 @@ struct ContentPack {
   std::vector<std::string> missing_maps;
 };
 
+// A hub of several games (`HubSpec::plays`): each pack is made from its own game's files
+// (games.hpp), none from packs beside the viewer.
+bool several_games(const Site& site);
 // The web path a pack is served at.
 std::string content_path(std::string_view sha);
 // The pack for the archived demo `demo_sha`: made the first time, read back after. False with the
@@ -70,8 +77,9 @@ void content_forget_demo(const Site& site, std::string_view demo_sha);
 // The pack for playing on `map` (a map the packs beside the viewer hold): made the first time,
 // read back after. False with the reason when the game names no map's files, the name is not a
 // map's, no archive keeps packs or no pack holds the map (then `out.missing_maps` names it).
+// `game`: whose map it is, on a hub of several games.
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
-                 std::string& error);
+                 std::string& error, std::string_view game = "");
 // A map's name as a Play page's path takes it: lower-case letters, digits, '_' and '-'.
 inline constexpr size_t kMostMapName = 32;
 bool map_name_ok(std::string_view map);
@@ -87,6 +95,7 @@ std::string content_list_path(std::string_view sha);
 std::string content_file_path(std::string_view sha);
 // `/content/...` answered into `out`: a pack, its file list or one of its files by hash (each
 // cached a year), or with `spec` a map's file list by the map's name (`/content/map/<map>.files`,
+// `/content/map/<game>/<map>.files` on a hub of several games,
 // made the first time, never cached); false for any other path.
 bool content_answer(std::string_view path, const Site& site, Answer& out,
                     const HubSpec* spec = nullptr);
