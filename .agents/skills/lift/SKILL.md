@@ -62,6 +62,15 @@ and two licences read fail everything, but for our own GPL-2.0-or-later code bes
 nothing and pass. Reading permissive source needs no record. Planning work for another session
 is not implementing: a GPL session may write a brief, never the code.
 
+**The GPL-3.0 modules are fenced from searches** (`tools/licence-fence.mjs`): a search over all of
+`games/shooters_edge/` prints `rtcw/`'s lines too, and such a session has read GPL-3.0 code.
+`licence-fence.mjs on` (run by `tools/session-start.sh` and by `lift.mjs read GPL-2.0-or-later`) makes
+`grep` and `rg` pass over every GPL-3.0 directory and its tests unless the command names it;
+`lift.mjs read GPL-3.0-or-later` takes it down for the session that works there. Only the agent shell's own
+`grep` and `rg` read ignore files: `timeout grep`, `xargs grep`, `find` with `cat`, `git grep`, `git diff`
+and `git log -p` do not (`licence-fence.mjs on` prints what to end the git ones with). A new GPL-3.0 directory is one more line in the root `.ignore`
+(`make agents-check` says so).
+
 **The record writes itself** (`tools/licence-guard.mjs`): `lift.mjs read` is the declaration, but
 nothing depends on remembering it.
 

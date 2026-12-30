@@ -75,6 +75,9 @@ struct Places {
   std::string own;       // the game's own config read after config.cfg, over it ("": none)
   std::string logs;      // where the programs the CLI starts write their output
   std::string state;     // where the CLI keeps the servers it hosts
+  // Configs the game reads before the series' one, in order (a file it keeps one kind of setting
+  // in): read by `settings`, never written, since a line in a later config wins.
+  std::vector<std::string> first;
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
   std::vector<Place> more;           // the game's own folders and files beyond these (`path`)
 };

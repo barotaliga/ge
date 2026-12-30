@@ -110,8 +110,10 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
       keep_file;
   // The game's file at `path` ("maps/dm4.bsp") in the server's game folder `gamedir`, empty when
   // it has none. The first `prespawn` carries the map's checksum off it (qw_mapsum.hpp); with
-  // no reader or no file it carries 0, which a server checking maps lets in. Before it, the client
-  // reports its player and eyes models' CRC-16 (`setinfo pmodel`, `emodel`) when it has them.
+  // no reader or no file it carries 0, and a server that checks its players' maps (most do) drops
+  // the client for it: a join always brings a reader (`remote_start` takes the Remote's when it
+  // is not set here). Before it, the client reports its player and eyes models' CRC-16 (`setinfo
+  // pmodel`, `emodel`) when it has them.
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
       read_file;
   // A bot at the controls: when set, each move's command is asked of it (the tick) in place of

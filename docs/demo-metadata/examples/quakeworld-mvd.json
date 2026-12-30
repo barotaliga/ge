@@ -1,0 +1,182 @@
+{
+  "format": "demo-metadata",
+  "version": "1.0",
+  "generator": {"name": "example", "version": "1"},
+  "generated": "2026-12-30T12:00:00Z",
+  "filename": "2on2_red_vs_blue_dm2.mvd",
+  "size": 5767010,
+  "sha256": "3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a3f9a",
+  "modified": "2026-12-29T20:24:10Z",
+  "game": "quakeworld",
+  "mod": {"id": "ktx", "name": "KTX"},
+  "recording": {"type": "mvd", "protocol": 28, "view": "multiview", "complete": true},
+  "server": {
+    "name": "Example 2on2 #1",
+    "address": "play.example.org:27500",
+    "settings": {"timelimit": "10", "teamplay": "2", "deathmatch": "3"}
+  },
+  "start": "2026-12-29T19:59:40Z",
+  "duration_ms": 1470000,
+  "maps": ["dm2", "dm6"],
+  "players": [
+    {
+      "id": 1,
+      "name": "anna",
+      "raw_name": "áîîá",
+      "colors": [4, 4],
+      "present": [{"from_ms": 0, "to_ms": 1470000, "as": "player", "team": "red"}]
+    },
+    {
+      "id": 2,
+      "name": "bo",
+      "colors": [4, 4],
+      "present": [{"from_ms": 0, "to_ms": 1470000, "as": "player", "team": "red"}]
+    },
+    {
+      "id": 3,
+      "name": "cleo",
+      "colors": [13, 13],
+      "present": [{"from_ms": 0, "to_ms": 1470000, "as": "player", "team": "blue"}]
+    },
+    {
+      "id": 4,
+      "name": "dan",
+      "names": ["dan_away"],
+      "colors": [13, 13],
+      "present": [
+        {"from_ms": 0, "to_ms": 702000, "as": "player", "team": "blue"},
+        {"from_ms": 702000, "to_ms": 1470000, "as": "spectator"}
+      ]
+    },
+    {
+      "id": 5,
+      "name": "eve",
+      "colors": [13, 13],
+      "present": [
+        {"from_ms": 0, "to_ms": 715000, "as": "spectator"},
+        {"from_ms": 715000, "to_ms": 1470000, "as": "player", "team": "blue"}
+      ]
+    }
+  ],
+  "matches": [
+    {
+      "map": "dm2",
+      "map_title": "Claustrophobopolis",
+      "mode": "team",
+      "mode_name": "2on2",
+      "start": "2026-12-29T19:59:50Z",
+      "start_ms": 10000,
+      "end_ms": 670000,
+      "intermission_ms": 670000,
+      "duration_ms": 600000,
+      "end": "limit",
+      "limits": {"time_ms": 600000},
+      "pauses": [{"from_ms": 300000, "to_ms": 360000}],
+      "teams": [
+        {"name": "red", "colors": [4, 4], "score": 61},
+        {"name": "blue", "colors": [13, 13], "score": 48}
+      ],
+      "players": [
+        {
+          "player": 1,
+          "team": "red",
+          "score": 38,
+          "deaths": 21,
+          "ping_ms": 26,
+          "played_ms": 600000,
+          "stats": {
+            "kills": 39,
+            "spawn_kills": 4,
+            "team_kills": 0,
+            "suicides": 1,
+            "world_deaths": 0,
+            "spree_max": 7,
+            "damage_given": 5120,
+            "damage_taken": 3904,
+            "damage_team": 210,
+            "damage_self": 640,
+            "speed_avg": 341.5,
+            "speed_max": 812.0,
+            "weapons": {
+              "sg": {
+                "shots": 660,
+                "hits": 211,
+                "accuracy_pct": 32.0
+              },
+              "rl": {
+                "shots": 141,
+                "hits": 21,
+                "accuracy_pct": 14.9,
+                "blast_hits": 74,
+                "blast_hits_hurt": 70,
+                "blast_pct": 52.5,
+                "kills": 24,
+                "deaths": 12,
+                "armed_kills": 10,
+                "damage_given": 3310,
+                "picked_up": 9,
+                "picked_up_new": 6,
+                "dropped": 4,
+                "handed_over": 1
+              },
+              "lg": {
+                "shots": 402,
+                "hits": 147,
+                "accuracy_pct": 36.6,
+                "kills": 11,
+                "damage_given": 1411
+              }
+            },
+            "items": {
+              "armor_red": {"taken": 11, "held_ms": 212000},
+              "quad": {"taken": 4, "held_ms": 88000},
+              "health_100": {"taken": 3}
+            }
+          }
+        },
+        {
+          "player": 2,
+          "team": "red",
+          "score": 23,
+          "deaths": 25,
+          "ping_ms": 38,
+          "played_ms": 600000
+        },
+        {
+          "player": 4,
+          "team": "blue",
+          "score": 27,
+          "deaths": 30,
+          "ping_ms": 31,
+          "played_ms": 600000
+        },
+        {
+          "player": 3,
+          "team": "blue",
+          "score": 21,
+          "deaths": 33,
+          "ping_ms": 44,
+          "played_ms": 600000
+        }
+      ],
+      "winner": {"team": "red"}
+    },
+    {
+      "map": "dm6",
+      "mode": "team",
+      "mode_name": "2on2",
+      "start_ms": 780000,
+      "end_ms": 1470000,
+      "duration_ms": 690000,
+      "cut_end": true,
+      "teams": [{"name": "blue", "score": 40}, {"name": "red", "score": 37}],
+      "players": [
+        {"player": 3, "team": "blue", "score": 25, "deaths": 18},
+        {"player": 1, "team": "red", "score": 22, "deaths": 19},
+        {"player": 5, "team": "blue", "score": 15, "deaths": 20},
+        {"player": 2, "team": "red", "score": 15, "deaths": 22}
+      ]
+    }
+  ],
+  "problems": ["The recording stops before the second match ends."]
+}

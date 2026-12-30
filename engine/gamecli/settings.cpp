@@ -11,7 +11,8 @@
 // file, never written, and a setting it also sets is named, since it wins at the game's start.
 // A game of a series (`Places::series`) reads the series' one config, then config.cfg with the
 // game's own meanings, then the game's own config the player saved (`Places::own`): a change goes
-// to the last of them that sets the setting, else to the first.
+// to the last of them that sets the setting, else to the first. What a game keeps in files of
+// their own (`Places::first`) is read before all three and never written.
 //
 // ge:summary The game CLI's settings: config.cfg through the catalog, server.cfg by its layers
 // ge:keywords gamecli settings settings-list settings-get settings-set settings-reset config-cfg
@@ -65,14 +66,15 @@ struct Player {
   bool have_catalog = false;
   fs::path dir;
   bool have_config = false;
-  // The configs the game reads, in its order, the last to set a setting winning: the series' one
-  // (when there is one), config.cfg, the game's own.
+  // The configs the game reads, in its order, the last to set a setting winning: those only
+  // read (`Places::first`), the series' one (when there is one), config.cfg, the game's own.
   struct File {
     fs::path path;
     std::string text;
     bool there = false;
   };
   std::vector<File> files;
+  size_t written = 0;  // the first of `files` a change may go to
 };
 
 bool load_player(Ctx& ctx, Player& p, bool run_config = true) {
@@ -92,6 +94,8 @@ bool load_player(Ctx& ctx, Player& p, bool run_config = true) {
   }
   if (ctx.spec.add_game_layer != nullptr) ctx.spec.add_game_layer(ctx, *p.console);
   p.console->set_search_path({p.dir});
+  for (const std::string& f : ctx.places.first) p.files.push_back({f, {}});
+  p.written = p.files.size();
   if (!ctx.places.series.empty()) p.files.push_back({ctx.places.series, {}});
   p.files.push_back({p.dir / con::kConfigFile, {}});
   if (!ctx.places.own.empty()) p.files.push_back({ctx.places.own, {}});
@@ -255,7 +259,7 @@ int save_player(Ctx& ctx, Player& p, const std::string& name, const std::string&
   const bool per_game = kept != nullptr && (kept->flags & con::kPerGame) != 0;
   const std::string& game = c.cvars().scope();
   const std::string line = per_game && !game.empty() ? game + ":" + name : name;
-  size_t at = per_game && !ctx.places.own.empty() ? p.files.size() - 1 : 0;
+  size_t at = per_game && !ctx.places.own.empty() ? p.files.size() - 1 : p.written;
   for (size_t k = at; k < p.files.size(); ++k)
     if (con::cfg_sets(c, p.files[k].text, line)) at = k;
   // The value as the line's name takes it: the setting's own, but for a name no code registered.
@@ -600,7 +604,7 @@ int cmd_settings_check(Ctx& ctx) {
   if (!ctx.words.empty()) files.emplace_back(ctx.words[0]);
   for (const Player::File& f : p.files)
     if (ctx.words.empty() && f.there) files.push_back(f.path);
-  if (files.empty()) files.push_back(p.files.front().path);  // none yet: refused by its path
+  if (files.empty()) files.push_back(p.files[p.written].path);  // none yet: refused by its path
   return check_files(ctx, *p.console, files, std::string(ctx.spec.cli) + " settings check");
 }
 

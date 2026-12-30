@@ -554,3 +554,38 @@ TEST(holding_backward_out_of_a_teleporter_goes_back_in_and_telefrags_the_followe
   CHECK_MSG(follower.health <= 0, "the follower has " + std::to_string(follower.health));
   CHECK_MSG(me.health > 0, "he has " + std::to_string(me.health));
 }
+
+// A spectator who joins presses nothing: from the first join the picture is the player's own eyes,
+// his place as drawn (never the spectator's body behind him) and his view, with no body of his in
+// the way, and it moves every frame he does.
+TEST(a_spectator_who_joins_sees_through_the_players_eyes) {
+  Rig rig;
+  rig.with_other = true;
+  rig.latency_ms = 20;
+  rig.join_with = [](cn::ClientConfig& cc) { cc.spectator = true; };
+  CHECK(rig.start());
+  CHECK(rig.join());
+  const auto& s = rig.remote.demo.state;
+  for (int f = 0; f < 200 && !s.following; f++) rig.frame();
+  CHECK_MSG(s.following, "nobody was followed");
+  const int him = rig.other.playernum;
+  int through = 0, stood = 0, moving = 0;
+  float worst = 0;
+  sh::Vec3f last = s.eye;
+  for (int f = 0; f < 600; f++) {
+    rig.frame();
+    if (!s.following || s.player != him) continue;
+    through++;
+    const sh::Vec3f& at = s.players[static_cast<size_t>(him)].origin;
+    worst = std::max(worst, std::hypot(s.eye.x - at.x, s.eye.y - at.y));
+    if (std::hypot(s.velocity.x, s.velocity.y) > 100) {
+      moving++;
+      if (std::hypot(s.eye.x - last.x, s.eye.y - last.y) < 0.05f) stood++;
+    }
+    last = s.eye;
+  }
+  CHECK_MSG(through > 590, "his eyes in " + std::to_string(through) + " of 600 frames");
+  CHECK_MSG(worst < 0.01f, "the eye " + std::to_string(worst) + " units off him");
+  CHECK_MSG(moving > 100 && stood * 20 < moving,
+            "stood still in " + std::to_string(stood) + " of " + std::to_string(moving));
+}
