@@ -52,5 +52,6 @@ TEST(the_urls_a_page_asks_for) {
   CHECK(gw::pack_list_url("/other/" + sha + ".pak.zst").empty());
   CHECK(gw::pack_list_url(gw::pack_url(sha)) == "/content/" + sha + ".files");
   CHECK(gw::map_list_url("e1m2") == "/content/map/e1m2.files");
+  CHECK(gw::map_list_url("yard", "beta") == "/content/map/beta/yard.files");
   CHECK(gw::file_url(sha) == "/content/f/" + sha + ".zst");
 }

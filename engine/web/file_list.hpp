@@ -50,7 +50,8 @@ bool read_file_list(std::string_view text, FileList& out, std::string& error);
 std::string pack_url(std::string_view sha);
 std::string pack_list_url(std::string_view pack_url);
 // A map's list by its name, and one file by its hash, as the hub serves them.
-std::string map_list_url(std::string_view map);
+// `game`: the map's game, from a hub that shows several (`/content/map/<game>/<map>.files`).
+std::string map_list_url(std::string_view map, std::string_view game = "");
 std::string file_url(std::string_view sha);
 
 }  // namespace ge::web

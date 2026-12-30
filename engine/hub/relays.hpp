@@ -61,6 +61,7 @@ struct RelayAsk {
   int port = 0;      // the TV node's own (its record answers here)
   int web_port = 0;  // its browser stream's (TCP)
   std::string master;
+  std::string game;  // the match's game, as `HubSpec::game_of` says it ("": the hub plays one)
 };
 
 struct RelayConfig {
@@ -102,6 +103,8 @@ struct Relays {
   std::function<std::vector<std::string>(const RelayAsk&)> args;
   // Whether the game's TV node can watch a server itself (HubSpec::watch_server; unset: none).
   std::function<bool(const net::Status&)> watch;
+  // Which of the hub's games a server plays (HubSpec::game_of; unset: the hub plays one).
+  std::function<std::string(const net::Status&)> game_of;
   // The process calls: started detached with its output in `log` (true with the pid, false with
   // why), still running, stopped.
   std::function<bool(const std::vector<std::string>& argv, const std::string& log, long& pid,

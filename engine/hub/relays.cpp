@@ -83,6 +83,7 @@ void relays_init(Relays& r, const RelayConfig& config, const HubSpec& spec) {
   r.config = config;
   if (!r.args) r.args = spec.relay_args;
   if (!r.watch) r.watch = spec.watch_server;
+  if (!r.game_of) r.game_of = spec.game_of;
   if (!r.free) {
     r.free = [](int port) {
       gn::UdpSocket node;
@@ -145,6 +146,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   RelayAsk ask;
   ask.server = at;
   ask.direct = server.relays.empty();
+  if (r.game_of) ask.game = r.game_of(server.status);
   if (!ask.direct) ask.relay = server.relays.front();
   if (static_cast<int>(r.runs.size()) >= r.config.most && !give_up_one(r, p, now_us)) {
     r.stats.refused++;

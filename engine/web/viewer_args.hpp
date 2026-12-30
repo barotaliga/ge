@@ -18,6 +18,8 @@
 //                     WebTransport; both may be given, to the same server, WebTransport first
 //   --cert=<hex>      with --join, the endpoint's certificate by its SHA-256 (64 hex digits)
 //   --pack=<url>      a content pack the world is drawn from, fetched; repeated, in mount order
+//   --game=<id>       which of the hub's games this is ("q2"), from a hub that shows several: the
+//                     viewer opens that game's own files and asks for its maps under its name
 //   --speed=<x>       the demo's pace, 0..20 (1 by default)
 //
 // One of --demo, --run, --tv, --play and --join is needed. A word the viewer does not know is
@@ -26,7 +28,7 @@
 // ge:summary The web viewer's arguments from the hub's page: the demo, the broadcast, a map to
 // ge:summary play, the packs
 // ge:keywords web viewer arguments module-arguments demo tv stream pack speed parse_viewer_args
-// ge:keywords run input-log view watch-again
+// ge:keywords run input-log view watch-again game-id
 // ge:keywords play bots play-in-browser join join-ws cert webtransport server-certificate-hashes
 // ge:skill net
 // ge:test tests/web_viewer_args_test.cpp
@@ -56,6 +58,7 @@ struct ViewerArgs {
   std::string join_to;             // the server they name (`to=`), "host:port"
   std::string cert;                // with `join`: the certificate's hash, 64 hex digits
   std::vector<std::string> packs;  // the content packs' URLs, in mount order
+  std::string game;                // the game's id ("": the page's hub shows one)
   double speed = 1;
 };
 

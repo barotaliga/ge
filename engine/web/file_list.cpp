@@ -101,8 +101,10 @@ std::string pack_list_url(std::string_view pack_url) {
 
 std::string pack_url(std::string_view sha) { return "/content/" + std::string(sha) + ".pak.zst"; }
 
-std::string map_list_url(std::string_view map) {
-  return "/content/map/" + std::string(map) + ".files";
+std::string map_list_url(std::string_view map, std::string_view game) {
+  std::string url = "/content/map/";
+  if (!game.empty()) url += std::string(game) + "/";
+  return url + std::string(map) + ".files";
 }
 
 std::string file_url(std::string_view sha) { return "/content/f/" + std::string(sha) + ".zst"; }

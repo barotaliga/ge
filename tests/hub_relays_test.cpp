@@ -30,11 +30,12 @@ HubSpec spec() {
   s.id = "test_game";
   s.relay_program = "tvnode";
   s.relay_args = [](const RelayAsk& a) {
-    return std::vector<std::string>{"--port=" + std::to_string(a.port),
-                                    "--web=" + std::to_string(a.web_port),
-                                    "--relay=" + to_string(a.relay.at), "--stream=" + a.relay.id,
-                                    "--source=" + to_string(a.server)};
+    return std::vector<std::string>{
+        "--port=" + std::to_string(a.port), "--web=" + std::to_string(a.web_port),
+        "--relay=" + to_string(a.relay.at), "--stream=" + a.relay.id,
+        "--source=" + to_string(a.server),  "--game=" + a.game};
   };
+  s.game_of = [](const Status& st) { return std::string(st.map == "dm2" ? "alpha" : "beta"); };
   return s;
 }
 
@@ -147,6 +148,7 @@ TEST(starts_on_first_ask_and_renews) {
   CHECK(f.spawned[0][1] == "--port=27970");
   CHECK(f.spawned[0][2] == "--web=27971");
   CHECK(f.spawned[0][4] == "--stream=7");
+  CHECK(f.spawned[0][6] == "--game=alpha");  // the match's game, for a TV node of several
   CHECK(poller_find(p, run->node) != nullptr);
   CHECK(poller_find(p, run->node)->pinned);
   // A second ask is the same run.
