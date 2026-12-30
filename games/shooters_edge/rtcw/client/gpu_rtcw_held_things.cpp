@@ -135,10 +135,15 @@ bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_
     sway.offset[0] += float(set->gun_units[2]);
     sway.offset[1] -= float(set->gun_units[0]);
     sway.offset[2] += float(set->gun_units[1]);
+    sway.swing = float(set->sway);
+    sway.drift = float(set->sway * set->idle);
+    sway.widen = float(view::gun_lens_k(*set, double(f.eye->fov_y) * ge::core::kPi / 180));
+    if (set->fov_deg > 0) sway.fov = float(set->fov_deg);
   }
   if (worn != nullptr && worn->view.has()) {
     put_worn(*worn, told, rtcw_held_place(told.weapon, sway), now_ms, set == nullptr || set->lerp,
              bare);
+    true_ways();
     drawn_ = true;
     return true;
   }
@@ -150,8 +155,20 @@ bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_
                     .axis = told.axis,
                     .flash_roll = float(ge::core::range(dice_, -10, 10))},
                    &pose_);
+  true_ways();
   drawn_ = true;
   return true;
+}
+
+// What leaves the muzzle and the breech goes by unit ways; a lens of the weapon's own has
+// stretched them (the pieces keep theirs).
+void RtcwHeldThings::true_ways() {
+  for (ge::morph::TagPose* at : {&pose_.muzzle, &pose_.brass})
+    for (auto& way : at->axis) {
+      const float len = std::hypot(way[0], way[1], way[2]);
+      if (len > 0)
+        for (float& v : way) v /= len;
+    }
 }
 
 void RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, g3::MeshList& list) const {
