@@ -93,6 +93,7 @@ std::vector<std::string> names(const Bytes& pak) {
   std::string error;
   CHECK(ge::vfs::read_pak(pak, &dir, &error));
   std::vector<std::string> out;
+  out.reserve(dir.entries.size());
   for (const auto& e : dir.entries) out.push_back(e.path);
   return out;
 }

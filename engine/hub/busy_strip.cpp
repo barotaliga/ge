@@ -20,9 +20,14 @@ std::string busy_rows_html(const std::vector<core::BusyRow>& rows) {
     const std::string percent =
         std::to_string(static_cast<int>(std::floor(std::clamp(r.share, 0.0, 1.0) * 100)));
     h += "<div class=\"busy-row\"><span>" + html_escape(r.words) + "</span>";
-    h += known
-             ? "<progress max=\"100\" value=\"" + percent + "\"></progress><b>" + percent + "%</b>"
-             : std::string("<progress></progress><b></b>");
+    if (known)
+      h.append("<progress max=\"100\" value=\"")
+          .append(percent)
+          .append("\"></progress><b>")
+          .append(percent)
+          .append("%</b>");
+    else
+      h += "<progress></progress><b></b>";
     h += "</div>";
   }
   return h;

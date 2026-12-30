@@ -123,6 +123,7 @@ void Finer::ask(const std::string& sha, const std::string& game) {
   std::string error;
   if (!web::read_file_list(text_of(fs::path(dir_) / content_list_path(sha)), plain, error)) return;
   std::vector<std::string> names;
+  names.reserve(plain.files.size());
   for (const web::ListedFile& f : plain.files) names.push_back(f.name);
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   bool more = false;
