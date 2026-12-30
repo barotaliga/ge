@@ -167,6 +167,36 @@ TEST(merge_writes_one_series_and_says_how_each_view_was_placed) {
   if (!bad.findings.empty()) CHECK(has(bad.findings[0].what, "notes: no linked game reads it"));
 }
 
+TEST(merge_trimmed_says_what_each_view_lost_or_who_cannot_be_cut) {
+  const fs::path d = folder("trim");
+  const Row* row = find_row("replay merge");
+  if (row == nullptr) return;
+  Call c;
+  c.program = "samplecli";
+  c.words = {(d / "final.geds").generic_string(),
+             put(d / "razor.smp", merge_sample::demo("dm2", 0, 0, true)),
+             put(d / "sly.smp", merge_sample::demo("dm2", 1, 12345, false))};
+  c.flags = {{"trim", ""}};
+  // A game that gave no way to cut its recordings: refused, with what works instead.
+  const ge::replay::ViewReader whole[] = {merge_sample::kReader};
+  c.view_readers = whole;
+  const Outcome none = run_row(*row, c);
+  CHECK(exit_of(none) == 1);
+  CHECK(!fs::exists(d / "final.geds"));
+  if (!none.findings.empty()) {
+    CHECK(has(none.findings[0].what, "razor: a recording of this kind cannot be cut"));
+    CHECK(has(none.findings[0].next, "without --trim"));
+  }
+  ge::replay::ViewReader cuts[] = {merge_sample::kReader};
+  cuts[0].cut = ge::replay::trim_stream;
+  c.view_readers = cuts;
+  const Outcome o = run_row(*row, c);
+  CHECK_MSG(exit_of(o) == 0, o.text);
+  CHECK(has(o.text, " s cut from its start, "));
+  CHECK(has(o.text, " s from its end"));
+  CHECK(has(o.result, "\"cut_start_ms\":0,\"cut_end_ms\":"));
+}
+
 namespace {
 
 // A replay file of two players' commands over two seconds (or none of them: no commands track).
