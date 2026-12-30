@@ -52,6 +52,7 @@ bool open_hub_content(std::string_view content, std::string_view game, SearchPat
   // A hub lists servers: of a game with two programs, the multiplayer one's packs.
   if (!cl::open_game_dir(folder, std::string(row.base_dir), out, error, row, true)) return false;
   hub_opened(game, folder);
+  hub_content(content);
   return true;
 }
 

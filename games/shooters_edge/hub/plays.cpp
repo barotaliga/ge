@@ -14,6 +14,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/play_content.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/enhancer.hpp"
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -62,6 +63,7 @@ bool open_game(const net::NetModule& m, std::string_view content, ge::vfs::Searc
     return false;
   }
   add_hub_modes(content, m.id, files);
+  enhance_shown(content, m.id);  // the hub opens every game as it starts, and so upscales each
   out = std::move(files.vfs);
   return true;
 }

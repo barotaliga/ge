@@ -41,6 +41,7 @@ class WatchedPlayer {
  public:
   // The weapons and pictures of `game` in `files` (outliving this), read once a game.
   void open(const SearchPath& files, const GameAdapter& game);
+  void forget() { game_.clear(); }  // the next `open` reads them again
   void level(bool recording = true);
   std::span<const ge::viewmodel::HeldModel> weapons() const { return weapons_; }
   // His weapon at `view`; null while he holds none, is dead or the level has ended.

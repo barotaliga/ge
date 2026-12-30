@@ -66,6 +66,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/join.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "shooters_edge/web/play.hpp"
@@ -188,7 +189,7 @@ int main(int argc, char** argv) {
   }
   if (!args.play.empty()) {
 #ifdef SE_WEB_PLAY
-    return shooters_edge::web::play_in_page(args, files, kCanvas);
+    return shooters_edge::web::play_in_page(args, files, kept, kCanvas);
 #else
     return fail("This page's viewer only watches. Open the hub's Play page to play.",
                 "--play needs shooters_edge_play.js, the viewer that plays");
@@ -243,6 +244,9 @@ int main(int argc, char** argv) {
   if (w == 0 || h == 0) return fail("The picture has no room on this page.");
   surface.configure(*device, w, h);
 
+  // What the hub upscaled of these packs, taken over once it is here (finer_look.hpp).
+  shooters_edge::web::FinerLook finer(args, kept);
+  finer.first();
   const shooters_edge::look::Picture look;
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
@@ -376,6 +380,7 @@ int main(int argc, char** argv) {
       map = cl::load_named_map(files, read.map, error);
       if (!map && fetch_map(args, read.map, files, kept, error))
         map = cl::load_named_map(files, read.map, error);
+      finer.map(kept.pack);
       if (!map)
         return fail("This hub does not have the map " + read.map + ", so the demo cannot be shown.",
                     error);
@@ -389,6 +394,10 @@ int main(int argc, char** argv) {
       fx_state.book = &book;
     }
     if (!map) continue;
+    if (finer.step(now_ms / 1000.0)) {
+      world.reset();
+      watched.forget();
+    }
     cl::demo_fx_jump(playback.jumps, read, demo_fx, fx_state, fx);
     cl::demo_fx_frame(read, demo_fx);
     const cl::DemoState& s = cl::demo_drawn(t);

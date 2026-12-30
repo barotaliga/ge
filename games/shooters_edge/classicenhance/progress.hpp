@@ -51,7 +51,7 @@ enum class StageState : uint8_t { waiting, running, skipped, done, failed };
 const char* state_name(StageState s);
 
 // What the player reads while `s` runs (core/busy.hpp: "Upscaling HUD").
-const char* busy_words(Stage s);
+std::string busy_words(Stage s, const std::string& whose = {});
 
 struct StageView {
   Stage stage = Stage::pack;

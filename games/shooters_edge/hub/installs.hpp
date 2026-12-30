@@ -9,7 +9,7 @@
 //
 // ge:summary The hub's games found: the ones loaded in Shooter's Edge, or a folder's
 // ge:keywords hub hub_content local installs kept-games selected-games hub_install hub_data_folders
-// ge:keywords fs_basedir content-word
+// ge:keywords fs_basedir content-word hub_setting
 // ge:skill net shooter
 // ge:test tests/shooters_edge_hub_plays_test.cpp
 #pragma once
@@ -41,9 +41,15 @@ std::string hub_install(std::string_view content, std::string_view game);
 std::string hub_install(std::string_view content, std::string_view game,
                         const client::BaseGame& loaded);
 
+// What the player's settings say `name` is ("" when they do not name it: its default).
+std::string hub_setting(std::string_view name);
+
 // The install a game's files were last opened from by this hub, on any thread: what a program it
 // starts is told (watch.hpp). "" until they are.
 void hub_opened(std::string_view game, std::string folder);
 std::string hub_opened(std::string_view game);
+// The content word those were opened by, for a hook that is not told it. "" until then.
+void hub_content(std::string_view content);
+std::string hub_content();
 
 }  // namespace shooters_edge::hub

@@ -1,0 +1,91 @@
+// games/shooters_edge/classic/enhance/sent.hpp: a hub's packed picture written and read, laid out
+// as a page's cache and read there by the game's own readers; what is cut, or points out of its
+// folder, refused.
+//
+// ge:summary Tests a hub's packed pictures: read back, placed as a cache, read by cached_texture
+// ge:keywords test classicenhance sent-picture packed-picture place_sent content_cache hub browser
+// ge:skill classic classicenhance testing
+#include "shooters_edge/classic/enhance/sent.hpp"
+
+#include <cstdint>
+#include <filesystem>
+#include <vector>
+
+#include "check.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+#include "vfs/zstd.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace gc = ge::classic;
+
+// 8 x 4 texels: the colours count up, the fourth channel is lit in the left half.
+gc::SentPicture packed(const char* path, bool colours, bool fourth) {
+  gc::SentPicture p;
+  p.path = path;
+  p.width = 8;
+  p.height = 4;
+  std::vector<uint8_t> rgb(8 * 4 * 3), one(8 * 4);
+  for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = uint8_t(i * 2);
+  for (size_t i = 0; i < one.size(); ++i) one[i] = i % 8 < 4 ? 200 : 0;
+  if (colours) {
+    p.colour = gc::SentPart::zstd;
+    p.colour_bytes = ge::vfs::zstd_pack(rgb);
+  }
+  if (fourth) {
+    p.fourth = gc::SentPart::zstd;
+    p.fourth_bytes = ge::vfs::zstd_pack(one);
+  }
+  return p;
+}
+
+fs::path fresh_root(const char* name) {
+  fs::path root = fs::temp_directory_path() / "ge_sent_test" / name;
+  fs::remove_all(root);
+  return root;
+}
+
+}  // namespace
+
+TEST(a_packed_picture_reads_back) {
+  std::string path;
+  const auto p = gc::read_sent(gc::write_sent(packed("q1/a.png", true, true)), &path);
+  CHECK(p.has_value());
+  CHECK(path == "q1/a.png");
+  CHECK(p->width == 8 && p->height == 4);
+  CHECK(p->rgba[4] == 6 && p->rgba[7] == 200 && p->rgba[4 * 4 + 3] == 0);
+  const auto glow = gc::read_sent(gc::write_sent(packed("q1/a.png", false, true)));
+  CHECK(glow && glow->rgba[0] == 200 && glow->rgba[4 * 5] == 0);
+  const auto plain = gc::read_sent(gc::write_sent(packed("q1/a.png", true, false)));
+  CHECK(plain && plain->rgba[3] == 255);
+}
+
+TEST(a_cut_one_is_refused_at_every_length) {
+  const std::vector<uint8_t> whole = gc::write_sent(packed("q1/a.png", true, true));
+  for (size_t n = 0; n < whole.size(); ++n)
+    CHECK(!gc::read_sent(std::span(whole).first(n)).has_value());
+}
+
+TEST(what_a_hub_sent_is_the_game_s_cache) {
+  const fs::path root = fresh_root("cache");
+  CHECK(gc::place_sent(root, gc::write_sent(packed("q1/textures/wall/albedo.png", true, false))));
+  CHECK(gc::place_sent(root, gc::write_sent(packed("q1/textures/wall/emissive.png", false, true))));
+  const gc::content::SearchPath files;
+  const fs::path dir = gc::content_cache(files, gc::content::q1_profile(), {}, root);
+  CHECK(dir == root / gc::kSentFolder / "q1");
+  CHECK(gc::content_cache(files, root) == dir);
+  std::vector<uint8_t> rgba;
+  CHECK(gc::cached_texture(dir, "wall", 2, 1, &rgba));
+  CHECK(rgba.size() == 8 * 4 * 4);
+  CHECK(rgba[4] == 6 && rgba[3] == 255 && rgba[4 * 4 + 3] == 0);  // lit where the glow is
+}
+
+TEST(a_name_out_of_its_folder_is_not_placed) {
+  const fs::path root = fresh_root("out");
+  for (const char* path : {"../a.png", "/a.png", "q1/../../a.png", "c:\\a.png", ""})
+    CHECK(!gc::place_sent(root, gc::write_sent(packed(path, true, false))));
+  CHECK(!gc::place_sent(root, std::vector<uint8_t>{1, 2, 3, 4, 5}));
+  CHECK(!fs::exists(root));
+}

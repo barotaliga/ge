@@ -125,6 +125,11 @@ struct RunOptions {
   // (set by the pipeline for a full-colour game), so that light is not painted into them; recorded
   // in the textures' key: a set made with it painted in is made again.
   bool light_played = false;
+  // Whose graphics, for the line the run is listed by ("Quake II"); "" when that needs no saying.
+  std::string whose;
+  // The textures made before the others, by name (a map someone is waiting for); none: the packs'
+  // order. What is made is the same, so it is not in the stage's key. Asked from one thread.
+  std::function<bool(const std::string&)> sooner;
   // Called with each report, one at a time, from whichever worker made the item; none: no reports.
   std::function<void(const Progress&)> progress;
   // Says how far the run is, a stage an equal part of it (core/side_work.hpp); once its job is

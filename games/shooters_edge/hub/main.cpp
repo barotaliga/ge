@@ -42,6 +42,8 @@
 #include "shooters_edge/client/install_search.hpp"
 #include "shooters_edge/client/take_in.hpp"
 #include "shooters_edge/hub/cards.hpp"
+#include "shooters_edge/hub/fine.hpp"
+#include "shooters_edge/hub/finer.hpp"
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
@@ -125,6 +127,13 @@ ge::hub::HubSpec spec() {
                  int(game.size()), game.data());
     return false;
   };
+  // The upscaled pictures of what a page plays (hub/finer.hpp), taken over by its viewer.
+  s.finer_files = [](std::string_view game, std::span<const std::string> names,
+                     std::vector<std::pair<std::string, std::vector<uint8_t>>>& out, bool& more) {
+    return shooters_edge::hub::hub_finer_files(shooters_edge::hub::hub_content(), game, names, out,
+                                               more);
+  };
+  s.stills.fine_skin = shooters_edge::hub::hub_fine_skin;
   s.stills.board = shooters_edge::hub::hub_board;
   s.stills.also_read = shooters_edge::hub::hub_also_reads;
 #if defined(SE_HUB_STILLS)
