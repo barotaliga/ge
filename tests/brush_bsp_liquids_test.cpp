@@ -290,7 +290,7 @@ TEST(a_haze_stays_under_a_grate_no_brush_makes_solid) {
   CHECK_MSG(most() == 0, "the haze stands through the grate");
 }
 
-TEST(a_third_family_maps_water_is_clear_and_its_slime_bright_green) {
+TEST(a_third_family_maps_water_is_clear_and_its_slime_green) {
   // Its deep pools drew black over a lit bed, and its slime a dull khaki.
   const ba::LiquidRows first = ba::rows_of(br::Family::v29);
   const ba::LiquidRows third = ba::rows_of(br::Family::v46);
@@ -305,8 +305,9 @@ TEST(a_third_family_maps_water_is_clear_and_its_slime_bright_green) {
   CHECK_MSG(third.slime_grime.light.g > 5 * third.slime_grime.light.r &&
                 third.slime_grime.light.g > 5 * third.slime_grime.light.b,
             "the slime's own light is not green");
-  CHECK(third.slime_grime.light.g * third.slime_grime.glow >
-        2 * first.slime_grime.light.g * first.slime_grime.glow);
+  // Lit by its room as the first family's is: no neon sheet of its own.
+  CHECK(third.slime_grime.light.g * third.slime_grime.glow <
+        1.5 * first.slime_grime.light.g * first.slime_grime.glow);
   CHECK(third.lava_emissivity < first.lava_emissivity);
 }
 

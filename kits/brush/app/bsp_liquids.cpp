@@ -174,14 +174,16 @@ LiquidRows rows_of(Family family) {
   // Clear as that is, a flooded floor's water a hand deep was not there to see.
   rows.murk_depth = 1;
   rows.murk = {.chlorophyll = 1, .sediment = 2, .sediment_slope = 3};
+  // Green as these maps paint it, and lit by the room: a stronger glow of its own, or a purer
+  // green, was one flat neon sheet whatever hung over it.
   rows.slime_grime = {.scum = 0,
                       .grime = 0.6,
                       .debris = 0,
                       .film = 0,
                       .bubbles = 3,
-                      .glow = 1.6,
-                      .light = {0.0, 0.9, 0.03},
-                      .absorb = {2500, 45, 1500}};
+                      .glow = 0.4,
+                      .light = {0.08, 0.7, 0.05},
+                      .absorb = {900, 110, 600}};
   return rows;
 }
 
