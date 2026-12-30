@@ -98,6 +98,19 @@ TEST(a_guess_turns_the_view_once_and_the_server_settles_it) {
   CHECK(w.skip == -1);
 }
 
+TEST(a_guess_undone_after_looking_down_again_leaves_the_view_upright) {
+  const sh::Teleporters t = one_pad();
+  sh::TeleGuess g;
+  sh::Vec3f view{80, 0, 0};  // walked in looking down: turned level
+  sh::tele_guess_hit(g, t, 50, 0, view, view);
+  CHECK(view.x == 0);
+  view.x = 60;  // and looks down again before the server says no
+  sh::tele_guess_acked(g, t, 52, {112, 0, 24}, sh::kPlayerMins, sh::kPlayerMaxs, view);
+  CHECK(g.undone && view.x == 89);
+  CHECK(sh::tele_guess_setangle(g, t, {0, 90, 0}, view));  // after all: as he had it
+  CHECK(view.x == 60);
+}
+
 TEST(the_servers_turn_is_the_guesss_only_when_it_faces_the_same_way) {
   const sh::Teleporters t = one_pad();
   sh::TeleGuess g;

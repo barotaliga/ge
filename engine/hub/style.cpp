@@ -142,6 +142,10 @@ border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
 .btn.watch:hover,.btn.play:hover,form.search button:hover,.acct button:hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
+.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
+.sizes[hidden],.glyph[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
+.glyph svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.glyph[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 .addr{margin:0 16px 14px;color:var(--dim);font:12px var(--mono);overflow-wrap:anywhere}
 ul.empty code{font:12px var(--mono);opacity:.8}
 ul.empty{padding:0;list-style:none;display:grid;gap:8px;
@@ -191,8 +195,8 @@ table.num tr:nth-child(even) td{background:color-mix(in srgb,var(--panel2) 55%,t
 table.rank td:nth-child(2),table.rank th:nth-child(2){text-align:left}
 table.rank tr:nth-child(2) td:first-child,table.rank tr:nth-child(3) td:first-child,
 table.rank tr:nth-child(4) td:first-child{color:var(--accent);font:700 16px var(--display)}
-article.result{margin:14px 0;background:var(--panel);border:1px solid var(--line);
-border-radius:var(--radius);padding:4px 16px 12px}article.result h3 small{color:var(--dim)}
+article.result{padding-bottom:12px}main.stats .result h2{font-size:20px;margin:14px 16px 0}
+.result .meta{margin:4px 16px 0}
 tr.unranked td{color:var(--dim)}table.champions td{text-align:left}
 /* watching and playing */
 main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:22px}
@@ -201,6 +205,16 @@ main.watch h3{margin:8px 0}
 align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
+/* the theatre: the picture as wide as the page, all of it in view under the bar with its
+   buttons, the title and the scores below it */
+main.watch.theatre{grid-template-columns:minmax(0,1fr);max-width:none;padding:0 0 22px}
+html:has(main.theatre) .banner{display:none!important}
+.theatre>.stage{display:flex;flex-direction:column}
+.theatre .viewer{order:-2;width:100%;max-width:calc((100vh - 130px)*16/9);margin:0 auto;border-radius:0}
+.theatre>.stage>.act{order:-1}
+main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>aside{width:calc(100% - 32px);max-width:1248px;
+margin-left:auto;margin-right:auto}
+.viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
 /* the loading screen (waiting.cpp): the map's picture with its scores, and what goes on along its
    foot: one line, and a bar that fills or, with no share known, runs */
@@ -257,8 +271,17 @@ box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-
 .acct button{justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
+/* a server's card opened over the page */
+.over{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;overflow:auto;
+background:rgba(0,0,0,.72)}.over .shut{position:absolute;inset:0;cursor:zoom-out}
+.over .card{width:min(100%,760px);z-index:1;box-shadow:0 20px 80px #000}html.skin .over .card{background:var(--panel)}
+table.players a.open{color:inherit;text-decoration:none}table.players tr:has(a.open){position:relative}
+table.players a.open::after{content:"";position:absolute;inset:0}
+/* the save glyph */
+.btn.save,.skin .btn.save{padding:6px 9px;line-height:0}
+.save svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 /* a phone */
-@media (max-width:700px){main.watch{grid-template-columns:1fr}}
+@media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}
@@ -291,13 +314,19 @@ tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing
 .overlay.skin{border-width:2px;border-radius:0;color:var(--ink)}.skin h2 .gl{--gl:18px}
 .filters.games{margin-bottom:10px}.skin .filters a{border-radius:0}
 .skin table.score td{border-radius:0!important}
+.card h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card h2 .gl b{flex-wrap:nowrap}
+.skin input,.skin select,.skin button,.skin ul.empty li,.skin .none,.skin .tag{border-radius:0}
+.skin table.demos .gl b,.skin table.players td:first-child .gl b{flex-wrap:nowrap}
+@media (max-width:480px){.skin table.players .gl,.skin table.demos .gl{--gl:11px}}
 /* the scores over the map's picture (board.cpp): the sheet's unit is --u, whole half pixels when crisp */
 .map.scored,.skin .map.scored{flex-wrap:wrap;align-content:flex-start;align-items:center}
 .map.shot.scored,.skin .map.shot.scored{aspect-ratio:auto;
 background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.4)),var(--shot) center/cover}
 .board{flex:1 0 100%;container-type:inline-size;min-width:0}
 .sheet{--u:calc(100cqw / var(--bw));position:relative;margin:0 auto;overflow:hidden;
-width:calc(var(--u)*var(--bw));height:calc(var(--u)*var(--bh))}
+width:calc(var(--u)*var(--bw));height:calc(var(--u)*var(--bh));
+/* never lower than a board for --least players, given as height over width */
+min-height:calc(100cqw*var(--least,0))}
 @supports (width:round(down,1px,.5px)){.sheet.crisp{--u:round(down,calc(100cqw / var(--bw)),.5px)}}
 .sheet>*{position:absolute;left:calc(var(--u)*var(--x));top:calc(var(--u)*var(--y))}
 .sheet .f,.sheet img{width:calc(var(--u)*var(--w));height:calc(var(--u)*var(--h))}

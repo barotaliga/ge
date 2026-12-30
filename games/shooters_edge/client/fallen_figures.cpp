@@ -320,6 +320,9 @@ std::span<const Placed> fall_models(ge::gpu::Device* d, WorldModels& m, const br
     f.living.clear();
     return placed;
   }
+  // A jump in time: who died and how each stood belong to the moment left (the effects' own clock,
+  // `in.t`, runs on over it).
+  if (std::exchange(f.jumps, in.jumps) != in.jumps) clear_fallen(f.bodies), f.living.clear();
   if (in.t < f.bodies.t - 1e-3) f.living.clear();
   begin_fallen(f.bodies, in.t);
   std::erase_if(f.living, [&](const auto& l) { return in.t - l.second.now.t > kForgetS; });

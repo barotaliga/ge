@@ -2,7 +2,7 @@
 // made the chosen game's that plays its part. Which part each plays is its own game's table
 // (`<id>/defs/<id>_monster_parts.hpp`, the parts in classic/monster_parts.hpp); this file only
 // puts the tables side by side. A map's monsters are made the chosen game's whole: the played
-// game's rules spawn the chosen game's monster with its own health, attacks, model and sounds.
+// game's rules spawn the chosen game's monster with its own attacks, speed, model and sounds.
 //
 // - **By part** (`monster_as`): the chosen game's first monster with the part, else with the
 //   wider one; a monster that plays none, or a part nobody there plays, is kept as it is.
@@ -11,6 +11,9 @@
 //   (server/game_module.hpp's `lent_monsters`). It has no swimmer: the map's own stay. Its own
 //   campaign keeps its people as the map has them and dresses them itself (`sv_monsters`), so no
 //   map's text is changed for it (`renames_monsters`).
+// - **As hard as the one replaced** (`monster_might`, classic/monster_might.hpp): a monster of
+//   another game in one's place has that one's health and its hits are worth that one's damage a
+//   second (`cr_monsters_match`); without the setting it keeps its own numbers.
 // - **Bosses** (each game's end-of-episode fights, which a map's own triggers drive) play none:
 //   they stay the map's own.
 //
@@ -27,13 +30,16 @@
 #include <span>
 #include <string_view>
 
+#include "shooters_edge/classic/monster_might.hpp"
 #include "shooters_edge/classic/monster_parts.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_monster_might.hpp"
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
 #include "shooters_edge/q1/defs/q1_monster_parts.hpp"
 #endif
 #if SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_monster_might.hpp"
 #include "shooters_edge/q2/defs/q2_monster_parts.hpp"
 #endif
 
@@ -137,6 +143,19 @@ constexpr bool runs_monster(std::string_view played, std::string_view classname)
   for (const MonsterCast& c : kMonsterCasts)
     if (c.runs_others && part_of(c.rows, classname) != ge::classic::MonsterPart::none) return true;
   return false;
+}
+
+// How hard the monster `classname` of Quake's or Quake II's is (their class names never meet); no
+// health: it is neither's.
+constexpr ge::classic::MonsterMight monster_might([[maybe_unused]] std::string_view classname) {
+#if SE_BUILT_Q1
+  if (const ge::classic::MonsterMight* m = ge::classic::q1_might(classname)) return *m;
+#endif
+#if SE_BUILT_Q2
+  return ge::classic::q2_might(classname);
+#else
+  return {};
+#endif
 }
 
 }  // namespace shooters_edge::profiles

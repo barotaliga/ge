@@ -173,6 +173,12 @@ void demo_fx_step(const DemoState& s, DemoFx& fx, const LoadedMap* map,
                   const ge::render::FrameView& view, FxState& state, double t, double dt,
                   FxFrame& out);
 
+// A JUMP IN TIME: `jumps` (DemoPlayback::jumps) is another number than `out` had, so `fx` and
+// `state` forget all they kept off the frames before (who lay dead, who was in flight, what was
+// hurt), as at a level's start; only the marks on the walls stay. True when it was one. Called
+// right after the playback's step, before the frame's switches are set.
+bool demo_fx_jump(uint32_t jumps, const DemoState& now, DemoFx& fx, FxState& state, FxFrame& out);
+
 // THE MATCH'S FIGURES READ WITH THE WORLD, for a game whose figures are no entry of the server's
 // model list (its module has `frame_things`, client_module.hpp): each client's "model/skin" as
 // `s` names them ("": a slot no one is in); empty for any other game. `demo_models` and

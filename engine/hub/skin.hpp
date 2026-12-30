@@ -4,10 +4,10 @@
 // memory. Nothing of a game's is in the repository; a hub without the content, or a game that
 // gives no skin, has the plain pages.
 //
-// A page is worn whole (`wear_page`) when every match on it is one game's: a watch page, a server,
-// the front page with a game picked. A mixed front page stays plain and each card wears its own
-// game's skin. Both are the class `skin s-<game>` on the root or the card, and the colours and
-// pictures behind the class are the game's stylesheet (`/skin/<game>.css`).
+// Every page is worn whole (`wear_page`): a match's page in its game's look, any other in the one
+// `page_game` picks. A card or a row of another game wears its own game's skin on it. Both are the
+// class `skin s-<game>` on the root or the card, and the colours and pictures behind the class are
+// the game's stylesheet (`/skin/<game>.css`).
 //
 // LETTERS (`letters_html`): a glyph sheet of 16 x 16 cells, each byte of a name an element showing
 // its cell, so a name in the game's coloured letters reads on the page as it does in the game. The
@@ -17,13 +17,15 @@
 //
 // ge:summary A game's own look on the hub's pages: its letters, banner, tile and colours
 // ge:keywords hub skin look per-game letters charset glyph-sheet console-background tile banner
-// ge:keywords names coloured-names caret-colours stylesheet wear_page letters_html game-tabs
+// ge:keywords page_game dress_page names coloured-names caret-colours stylesheet wear_page
+// ge:keywords letters_html game-tabs
 // ge:skill net ui
 // ge:test tests/hub_skin_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -70,6 +72,17 @@ std::string skin_class(std::string_view game);
 
 // The stylesheet of one game's skin.
 std::string skin_css(std::string_view game, const GameSkin& skin);
+
+// THE GAME A PAGE WEARS, one rule for every page, with matches on it or none: `picked` (`?game=` in
+// its address), else the only game of `on` (the games the page shows), else the first of the hub's
+// games that has a look, those on the page before the others. "" when no game has one.
+std::string page_game(const HubSpec& spec, const Stills* stills, std::string_view picked,
+                      const std::set<std::string>& on);
+// An HTML page not worn yet (one of a match wears its own game's look already) put in that look:
+// the one step every answer goes through (http.cpp), so no page is left plain. A page without the
+// nav bar (a streamer's overlay) stays as it is.
+void dress_page(Answer& page, const Poller& p, const HubSpec& spec, const Stills* stills,
+                std::string_view target);
 
 // `page` (from head() on) worn whole: the class on its root, the game's stylesheet, its banner.
 void wear_page(std::string& page, std::string_view game);

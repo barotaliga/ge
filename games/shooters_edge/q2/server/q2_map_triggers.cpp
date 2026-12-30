@@ -38,11 +38,7 @@ void place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles) {
   const int16_t want[3] = {
       static_cast<int16_t>(num::to_int32(double(angles.x) * (65536.0 / 360.0))),
       static_cast<int16_t>(num::to_int32(double(angles.y) * (65536.0 / 360.0))), 0};
-  for (int k = 0; k < 3; k++) {
-    p.move.delta_angles[k] = int16_t(want[k] - p.cmd_angles[k]);
-    p.forced_angles[k] = want[k];
-  }
-  p.forced = true;
+  turn_player(p, want);
   p.changed = true;
   p.view_angles = {angles.x, angles.y, 0};
   p.ground = -1;

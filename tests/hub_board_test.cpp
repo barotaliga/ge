@@ -127,3 +127,16 @@ TEST(hub_board_a_games_own_is_placed_as_it_says_and_what_cannot_be_drawn_is_left
   CHECK(has(board_html(spec, match(), "q2", skin()), "watching: cam"));  // it has none: plain
   CHECK(board_html(spec, Status{}, "q1", skin()).empty());
 }
+
+TEST(hub_board_a_card_is_as_high_for_one_player_as_for_four_and_an_empty_one_keeps_the_room) {
+  const auto least = [](const std::string& h) {
+    const size_t at = h.find("--least:");
+    return at == std::string::npos ? std::string() : h.substr(at, h.find_first_of(";\"", at) - at);
+  };
+  Status one;
+  one.players = {player("a", 1, 9, "")};
+  const std::string h = board_html(HubSpec{}, one, "q1", skin(), 4);
+  CHECK(!least(h).empty() && least(h) == least(board_html(HubSpec{}, match(), "q1", skin(), 4)));
+  CHECK(least(h) == least(board_html(HubSpec{}, Status{}, "q1", skin(), 4)));
+  CHECK(least(board_html(HubSpec{}, one, "q1", skin())).empty());
+}

@@ -64,6 +64,8 @@ class Q3Fallen {
   // A frame's turn: `begin`, a `meet` for each figure drawn, then `draw`.
   void begin(const ThingsFrame& f, const Q3Scene& scene);
   bool on() const { return on_; }
+  // Every body and every pose kept let go: a jump in time.
+  void forget();
   // A burst of this frame whose body is torn from the player's own figure.
   std::span<const ge::shooter::Vec3f> torn() const { return torn_; }
   // Where the torn pieces in flight let a drip of blood fall this frame, map units: the game's own

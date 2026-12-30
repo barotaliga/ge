@@ -7,6 +7,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"
+#include "gen3/body_move.hpp"
 #include "gen3/bot_server.hpp"
 #include "gen3/info_lists.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -117,7 +118,7 @@ void take_packet(Q3Server& s, const sh::Packet& packet) {
   const int lost = gap > 2 ? 2 : static_cast<int>(gap);
   for (int i = 2 - lost; i <= 2; ++i) {
     s.sv.ran.push_back({slot, packet.cmds[i]});  // for a recording's commands track
-    const gc::Q3Command cmd = q3_command_of(s, slot, packet.cmds[i]);
+    const gc::Q3Command cmd = q3_command_of(s, slot, packet.cmds[i], packet.turns_taken);
     if (s.hand_over)
       s.hand_over(slot, cmd);
     else
@@ -255,7 +256,10 @@ void q3_set_player_info(Q3Server& s, int slot, const std::string& key, const std
   detail::q3_server::q3_user_info(&s, slot, key, value);
 }
 
-Q3Server::Q3Server() : own(std::make_unique<Q3Game>()), game(*own) {}
+Q3Server::Q3Server() : own(std::make_unique<Q3Game>()), game(*own) {
+  turns_by_offset = true;
+  pitch_limit = gc::q3_short_to_angle(ge::gen3::kSteepest);
+}
 Q3Server::Q3Server(Q3Game& borrowed) : game(borrowed) {}
 Q3Server::~Q3Server() = default;
 
@@ -482,7 +486,7 @@ void q3_begin_bots(Q3Server& s) {
   }
 }
 
-gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
+gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd, int64_t turns_taken) {
   Q3Hand& hand = s.hands[slot];
   keep_hand(hand, s.game.clients[slot].ps, cmd.impulse);
   hand.command_time = std::clamp(hand.command_time + cmd.msec, s.time_ms - kClockBehindMs,
@@ -491,13 +495,22 @@ gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {
   out.server_time = hand.command_time;
   const float named[3] = {cmd.angles.x, cmd.angles.y, cmd.angles.z};
   int32_t view[3];
-  bool taken = hand.forced;
+  const bool says = turns_taken >= 0 && s.opt.clients_take_view;
+  bool taken = turns_taken < 0 && hand.forced;
   for (int k = 0; k < 3; ++k) {
     view[k] = gc::q3_angle_to_short(named[k]) & kTurnMask;
     const auto off = static_cast<int16_t>(view[k] - hand.forced_angles[k]);
     taken = taken && off >= -kTakenWithin && off <= kTakenWithin;
   }
-  if (taken) {  // his client looks where the rules turned him: the turn is his own view now
+  if (says) {  // the move's own limit, so it never answers with a turn
+    const int32_t down = std::clamp<int32_t>(static_cast<int16_t>(view[0]), -ge::gen3::kSteepest,
+                                             ge::gen3::kSteepest);
+    view[0] = down & kTurnMask;
+    int16_t added[3];
+    s.taken_offset(slot, turns_taken, added);
+    std::copy(added, added + 3, hand.spent);
+    if (turns_taken >= int64_t{s.turns[slot].count}) hand.forced = false;
+  } else if (taken) {  // his client looks where the rules turned him: the turn is his own view now
     hand.forced = false;
     std::copy(hand.delta_seen, hand.delta_seen + 3, hand.spent);
   }
