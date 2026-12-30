@@ -15,7 +15,7 @@
 // ge:summary The calls every classic game's adapter shares: mods, programs, maps, textures, models
 // ge:keywords adapter-parts shared-adapter game-adapter list_mods find_program list_maps map_info
 // ge:keywords material_reading map_textures wal wall-texture open_model open_sound find_config
-// ge:keywords open_locations
+// ge:keywords open_locations own_colours_of_mdl wrong-palette blue-torch
 // ge:keywords list_demos find_demo stand_in replacement-texture remix mixed-files modes
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_adapter_test.cpp
@@ -51,6 +51,10 @@ std::vector<ge::brush::MapPicture> map_textures(const GameAdapter& self, const S
                                                 std::vector<uint8_t>& store);
 bool open_model(const GameAdapter& self, const SearchPath& files, const std::string& name,
                 OpenedModel& out, std::string& error);
+// A model of the first family (`.mdl`) opened under a game whose palette is not Quake's (classic
+// remix): each skin the files hold no picture for becomes one through Quake's palette, which
+// stands in for it, so the played game's palette never paints it.
+void own_colours_of_mdl(const SearchPath& files, const std::string& name, OpenedModel& out);
 bool open_sound(const GameAdapter& self, const SearchPath& files, const std::string& name,
                 ge::audio::Pcm& out, std::string& error);
 bool find_config(const GameAdapter& self, const SearchPath& files, std::string_view name,

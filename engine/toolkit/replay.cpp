@@ -19,6 +19,7 @@
 #include "replay/commands.hpp"
 #include "replay/export.hpp"
 #include "replay/series.hpp"
+#include "toolkit/replay_metadata.hpp"
 
 namespace ge::toolkit {
 
@@ -428,6 +429,14 @@ constexpr Flag kExportFlags[] = {
     {"out", "<dir>", "the folder the demos are written to (default: beside the file)"},
     {"list", "", "name the demos (level, map, player) and write none"}};
 
+constexpr Flag kMetadataFlags[] = {
+    {"write", "", "keep each demo's metadata in a file beside it, <demo>.json"}};
+
+constexpr Flag kIndexFlags[] = {
+    {"out", "<file.json>", "the index's file (default: demos.json in the folder)"},
+    {"summary", "", "leave the statistics out, for a small index"},
+    {"again", "", "read every demo, those the index already has too"}};
+
 constexpr Row kRows[] = {
     {"replay export", "<file>", 1, 1, "see",
      "a replay file (.ged) or a demo series (.geds) written as single-view demos in the game's own "
@@ -446,6 +455,14 @@ constexpr Row kRows[] = {
      "--out writes every command as a line for another program",
      kInputsFlags, "replay inputs clanfight.geds --player=3 --out=razor.tsv", "game-cli",
      run_inputs},
+    {"replay metadata", "<demo>...", 1, -1, "see",
+     "what demos say about themselves: date, players, matches, scores and statistics, in the JSON "
+     "format every game shares (docs/demo-metadata); --json prints all of it",
+     kMetadataFlags, "replay metadata duel_dm6.mvd --write", "game-cli", run_metadata},
+    {"replay index", "<folder>", 1, 1, "see",
+     "every demo in a folder and its sub-folders read into one index, demos.json; run again, it "
+     "reads only what is new or changed",
+     kIndexFlags, "replay index demos --summary", "game-cli", run_index},
 };
 
 }  // namespace

@@ -37,6 +37,7 @@ int run_toolkit(Ctx& ctx) {
   call.tool = ctx.spec.tool;
   call.demo_formats = ctx.spec.demo_formats;
   call.view_readers = ctx.spec.view_readers;
+  call.demo_readers = ctx.spec.demo_readers;
   const toolkit::Outcome o = toolkit::run_row(*row, call);
   std::ostringstream out;
   const int code = toolkit::emit(std::string(ctx.spec.cli) + " " + ctx.command, o, ctx.json, out);

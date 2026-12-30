@@ -23,6 +23,9 @@ constexpr int kNoTouch = 1;                           // a trigger's
 constexpr int kApart = 4;                             // a door's: joined to no other
 constexpr int kWhen = 0x100 | 0x200 | 0x400 | 0x800;  // the skills and the match it is left out of
 constexpr int kDoorKept = 1 | 32 | kWhen;             // starts open, toggles
+// A secret door's bits: Quake's stays open, is never shot, is shot though named; Quake II's last.
+constexpr int kSecretStays = 1, kSecretNeverShot = 8, kSecretShotToo = 16, kHostShotToo = 1;
+constexpr int kSecretKept = 2 | 4 | kWhen;  // aside to the left, down
 constexpr float kLinkReach = 2;  // two boxes this near touch: each is linked a unit wider
 
 void set(Entity& e, const char* key, std::string value) {
@@ -118,6 +121,13 @@ bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string
     const int flags = flags_of(e);
     if (kind == "func_door") {
       if ((flags & ~kDoorKept) != 0) set(e, "spawnflags", std::to_string(flags & kDoorKept));
+    } else if (kind == "func_door_secret") {
+      if ((flags & kSecretStays) != 0) set(e, "wait", "-1");
+      if ((flags & kSecretNeverShot) != 0 && e.get("targetname").empty())
+        set(e, "targetname", "never_shot");
+      const int shot_too =
+          (flags & (kSecretShotToo | kSecretNeverShot)) == kSecretShotToo ? kHostShotToo : 0;
+      set(e, "spawnflags", std::to_string((flags & kSecretKept) | shot_too));
     } else if (kind == "func_button") {
       if (unset(e, "wait")) set(e, "wait", "1");
     } else if (kind == "func_plat") {
