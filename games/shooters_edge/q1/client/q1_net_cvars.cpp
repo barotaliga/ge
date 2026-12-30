@@ -56,7 +56,16 @@ void add_q1_net_cvars(con::Console& c) {
                    .help = help,
                    .kind = con::CvarKind::text,
                    .values = "\"\": the server's own rule (the default); 1..8: up to that weapon's "
-                             "number"});
+                             "number",
+                   .related = "w_rank"});
+  c.cvars().add({.name = "w_rank",
+                 .fallback = "",
+                 .flags = con::kArchive | con::kUserInfo,
+                 .help = "The order a server that asks picks your best weapon in, the best first.",
+                 .kind = con::CvarKind::text,
+                 .values = "\"\": the game's own order (the default); TEXT: weapon numbers in a "
+                           "row, 7853421: rockets, then lightning, then the super nailgun",
+                 .related = "w_switch b_switch"});
 }
 
 }  // namespace shooters_edge::client

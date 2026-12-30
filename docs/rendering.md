@@ -2836,6 +2836,9 @@ teleporter leads.
 - **Two nets of light** at two depths slide over each other and brighten what is seen through them.
 - **Water that stands out glows at its rims**, which is what draws an arm or a crown in a dark room.
 - **Drops** are small lenses, one instanced draw, flying the curve `water::drop_at` gives.
+- **A carried lamp** (`GlassLamp::dir`, `cone_cos`, `core`, `reach`) lights the water and the panes only in
+  its cone, and with its core it lights them from a hand's breadth about as from 3 m; a flash keeps the
+  bare 1/d^2. `glass_lamp_lights` is the same sum on the CPU.
 - The water writes picture and depth outright, before the glass and every other see-through draw.
 - The threads' light follows the light of the rooms round the portal, down to two fifths in the dark, so
   they do not drown the mirror there.

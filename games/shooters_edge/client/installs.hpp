@@ -4,7 +4,8 @@
 // - **The settings** (`bind_base_game`): `fs_basegame`, the game played (`""` Shooter's Edge's
 //   own, else a content profile's id: `q1`, `q2`), and `fs_basedir_<id>` for each game the content
 //   profiles know (shooters_edge/classic/content/profile.hpp), the folder its install is in (`""`
-//   none). In the shell's layer, archived: the series config (client/settings.hpp) keeps them.
+//   none). Archived: the series config (client/settings.hpp) keeps the game played, a file for each
+//   game in the data folder its install (client/kept_games.hpp).
 //   Opening an install sets both; setting them in the console opens the game they name; a dedicated
 //   server takes them as its rules (client/remix_dedicated.hpp). A relative folder starts from the
 //   program's own folder (the one holding the app on a Mac), never the folder it was started in,
@@ -92,7 +93,8 @@ std::string set_base_game(ge::console::Cvars& cvars, const BaseGame& base);
 // The settings as `config` (a config's text: `name "value"` lines, `set`/`seta` before them or
 // not) and then the command line's `plus` words (`+set <name> <value>`) leave them.
 BaseGame read_base_game(std::string_view config, const std::vector<std::string>& plus);
-// The same with the configs read from `files` in turn (a missing one is none).
+// The same with the series' configs `files` in turn, each after its games' files (kept_games.hpp;
+// a missing one is none).
 BaseGame read_base_game(const std::vector<std::filesystem::path>& files,
                         const std::vector<std::string>& plus);
 // The window opened game `id`'s install at `basedir`: both settings set to it in `cvars` (bound to
