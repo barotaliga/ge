@@ -2537,6 +2537,36 @@ distance is the eye's to the point, not the depth along the view, so the fog doe
 view turns. With `density` 0 nothing reads it: the bits are the ones drawn without it. `thick` (1)
 multiplies the density: 2 closes the fog at half the distance.
 
+### Powers on items and carriers (`shooter/app/power_skins.hpp`)
+
+`r_powerups`: a power is told by what it does to the thing that holds it, never by a shell of colour
+round it. A game hands over a body's triangles as its own drawer posed them, with the kind of the
+power and two colours; the pass cuts them finer (to a few pixels, never past 24k triangles a body
+nor 48k over all its layers), draws them again over the model and moves them. A crack or a vein
+stays where it is on a thing that moves, because each body keeps the first pose it was seen in as
+its rest. The model's paint is read off the picture under it, so any format's textures and light
+carry over. The weapon in the player's own hands is drawn in the slice of the depth its own drawer
+used (`PowerSkins::held_floor`, `held_near`: `render/viewmodel.hpp`'s, or `kHeldDepth` for one the
+materials draw); a skin drawn at the world's depth is hidden behind the gun, only its rim showing.
+
+| Kind | What is seen | File |
+| --- | --- | --- |
+| strength | plates driven off a white-hot heart by four beats, arcs to the floor | `power_skins.wgsl` |
+| pact | burnt black, thorns, horns, burning eyes, a burning star on the floor | `power_hell.wgsl` |
+| ward | wet black fluid that a charge stands up in needles | `power_fluid.wgsl` |
+| guard | a faceted skin, long crystals grown out of it | `power_crystal.wgsl` |
+| mend | a clear body, ribs, a beating heart, its beat running out along the veins | `power_heart.wgsl` |
+| haste | a glowing fore side, fire torn back in threads | `power_rush.wgsl` |
+| flight | two beating wings of light | `power_wings.wgsl` |
+| veil | the room bent through it as through clear glass | `power_skins.wgsl` |
+| film | a soap film's colours, drops running off | `power_skins.wgsl` |
+
+It is drawn after everything solid and before what is see-through, and keeps nothing between
+frames. A body farther than a few pixels loses its cuts first, then its arcs and sparks. A power
+that hides a player is shown to him alone, on the weapon in his own hands; others see what the
+original showed. New geometry (needles, crystals, wings, horns) is made in the vertex stage from the
+instance's number: no buffers, no uploads.
+
 ### The living fog
 
 One colour is wrong nearly everywhere: grey in a dark hall, dark over a pool of lava, the same

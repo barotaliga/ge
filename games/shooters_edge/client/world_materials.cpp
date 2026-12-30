@@ -608,6 +608,49 @@ std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w) {
   return w.over_things.strikes;
 }
 
+std::span<const ThingsCaster> materials_things(const WorldMaterials& w) {
+  return w.begun ? w.over_things.casters : std::span<const ThingsCaster>{};
+}
+
+ThingsCaster materials_held(const WorldMaterials& w) {
+  // Asked for once the frame's draws are made, so after `begun` is over: the frame's list stands.
+  if (!w.made_over) return {};
+  return {.first = w.over_things.held_first,
+          .count = w.over_things.held_solid,
+          .powers = w.over_things.held_powers};
+}
+
+float materials_body(const WorldMaterials& w, const ThingsCaster& thing, std::vector<float>& world,
+                     std::vector<float>& local) {
+  constexpr float kApart = 7.3f;  // m, one mesh's space from the next one's
+  world.clear();
+  local.clear();
+  if (size_t(thing.first) + thing.count > w.over_things.meshes.size()) return 0;
+  double looks[2] = {0, 0};  // its meshes' own ways ahead, together
+  for (uint32_t m = 0; m < thing.count; ++m) {
+    const ba::PlacedMesh& mesh = w.over_things.meshes[thing.first + m];
+    if (mesh.shown == 2) continue;  // through a mirror or a portal alone
+    constexpr float kHere[3] = {0, 0, 0}, kAhead[3] = {1, 0, 0};
+    const std::array<float, 3> here = in_world(mesh.place, kHere),
+                               ahead = in_world(mesh.place, kAhead);
+    looks[0] += double(ahead[0] - here[0]);
+    looks[1] += double(ahead[2] - here[2]);
+    for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+      const uint32_t* of = &mesh.indices[t];
+      if (std::max({of[0], of[1], of[2]}) >= mesh.vertices.size()) continue;
+      for (size_t c = 0; c < 3; ++c) {
+        const float* p = mesh.vertices[of[c]].pos;
+        const std::array<float, 3> at = in_world(mesh.place, p);
+        world.insert(world.end(), at.begin(), at.end());
+        local.push_back(p[0] * float(br::kUnitM) + kApart * float(m));
+        local.push_back(p[2] * float(br::kUnitM));
+        local.push_back(p[1] * float(br::kUnitM));
+      }
+    }
+  }
+  return float(std::atan2(looks[1], looks[0]));
+}
+
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes,
                        std::vector<int>* keys) {

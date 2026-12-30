@@ -230,6 +230,14 @@ std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w);
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles, std::vector<ge::brush::app::CasterBox>& boxes,
                        std::vector<int>* keys = nullptr);
+// The same things, those with a power about them told by it (world_draw_powers.cpp), and the
+// triangles of one of them (nine floats each): as it stands in the world (m), and each mesh in its
+// own space, the meshes apart from each other. Returned: the way it looks, round from +x to +z.
+std::span<const ThingsCaster> materials_things(const WorldMaterials& w);
+// The gun a game draws itself before the viewer's own eyes, the same way (count 0: none).
+ThingsCaster materials_held(const WorldMaterials& w);
+float materials_body(const WorldMaterials& w, const ThingsCaster& thing, std::vector<float>& world,
+                     std::vector<float>& local);
 // UNDER THE LIVING LIGHT (r_living, things_living.hpp): the pipelines that light the game's things
 // by it, made once (`due`: not yet, though they are drawn over the frame); which of the frame begun
 // it lights, and then the figure each of those is (`figures` in step with them, −1 none), before
