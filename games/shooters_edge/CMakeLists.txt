@@ -367,7 +367,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
 add_library(shooters_edge_hub STATIC hub/cards.cpp hub/installs.cpp hub/looks.cpp hub/map_fetch.cpp
                                      hub/plays.cpp hub/relay_names.cpp hub/watch.cpp)
-target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter)
+target_link_libraries(shooters_edge_hub PUBLIC shooters_edge_client ge_hub ge_shooter ge_gamecli)
 target_include_directories(shooters_edge_hub PUBLIC ${PROJECT_SOURCE_DIR}/games)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_hub)
 # It links the stills' library when that is built (it carries shooters_edge_hub), else the card
