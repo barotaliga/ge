@@ -23,6 +23,7 @@ constexpr int kFine = 4;         // samples across a drawn pixel, and down it
 constexpr float kTip = 0.10f;    // how much of a corner's tip is taken off, in texels
 constexpr float kBend = 0.5f;    // how far along a side a slight turn starts to bend
 constexpr float kReach = 1.5f;   // how far a texel's shade spreads, in texels
+constexpr float kNotch = 0.9f;   // a notch's texel is darker than this share of those beside it
 constexpr float kShadow = 0.6f;  // a shadow is darker than this share of its letter's darkest texel
 
 struct Point {
@@ -122,8 +123,12 @@ std::vector<Ring> outlines(const Shape& s) {
   return rings;
 }
 
+// How deep a notch that is told by its shade alone goes into each texel of a letter, in texels; 0
+// in most. Row after row, as wide as the glyph.
+using Notches = std::vector<float>;
+
 // The outline with its steps cut and its slight turns bent.
-std::vector<Point> cut(const Ring& ring) {
+std::vector<Point> cut(const Ring& ring, const Shape& s, const Notches& notches) {
   const size_t n = ring.sides.size();
   const auto side = [&](size_t i) { return ring.sides[i % n]; };
   // Which way the outline turns after side `i`: true to the right, round the ink.
@@ -174,6 +179,22 @@ std::vector<Point> cut(const Ring& ring) {
     const float most = step(far) ? 1.0f : 0.5f;
     return std::min({float(side(i).length) / 2, float(side(far).length) / 2, most});
   };
+  // How far the slot that side `i` closes, from `from` on, goes on into the texel past its end: one
+  // between a straight wall and a slope only, whose meeting is the point.
+  const auto notch = [&](size_t i, Point from) {
+    if (side(i).length > 2 || between(i) || right(i)) return 0.0f;
+    const size_t back = i + n - 1;
+    if (step(i + 1) == step(back) || side(step(back) ? i + 1 : back).length < 2) return 0.0f;
+    const int way = side(i).way;
+    // The texel past the end's own last one beside the straight wall.
+    if (step(back))
+      from = from + Point{float(kDx[way]), float(kDy[way])} * float(side(i).length - 1);
+    const int x = int(from.x) - (way == 1 || way == 2), y = int(from.y) - (way == 2 || way == 3);
+    if (x < 0 || y < 0 || x >= s.w || y >= s.h) return 0.0f;
+    // A bar one texel thick is never cut into.
+    if (!s.has(x + kDx[(way + 1) % 4], y + kDy[(way + 1) % 4])) return 0.0f;
+    return notches[size_t(y) * size_t(s.w) + size_t(x)] * float(side(i).length);
+  };
   std::vector<Point> corners;
   Point at{float(ring.x), float(ring.y)};
   for (size_t i = 0; i < n; i++) {
@@ -185,7 +206,17 @@ std::vector<Point> cut(const Ring& ring) {
       before = step(i) ? float(side(i).length) / 2 : gives(i, i + 2);
       after = step(i + 1) ? float(side(i + 1).length) / 2 : gives(i + 1, i + n - 1);
     }
-    corners.push_back(at - along * before);
+    // A slot with a notch past its end comes to a point there, against its straight wall; the slope
+    // that is its other wall runs on to it.
+    const float ends = notch(i, at - along * float(side(i).length)), starts = notch(i + 1, at);
+    if (ends <= 0) corners.push_back(at - along * before);
+    if (ends > 0 && !step(i + 1)) after = 0;
+    if (starts > 0) {
+      if (!step(i)) before = 0;
+      if (ends <= 0) corners.back() = at - along * before;
+      corners.push_back(at + next * (step(i) ? float(side(i + 1).length) : 0.0f) + along * starts);
+      continue;
+    }
     corners.push_back(at + next * after);
   }
   // Points on top of each other go.
@@ -216,11 +247,11 @@ std::vector<Point> cut(const Ring& ring) {
 }
 
 // How much of each pixel of the glyph drawn `scale` times larger `s` covers, 0..1.
-std::vector<float> coverage(const Shape& s, int scale) {
+std::vector<float> coverage(const Shape& s, const Notches& notches, int scale) {
   const int w = s.w * scale, h = s.h * scale;
   std::vector<float> out(size_t(w) * size_t(h));
   std::vector<std::vector<Point>> lines;
-  for (const Ring& ring : outlines(s)) lines.push_back(cut(ring));
+  for (const Ring& ring : outlines(s)) lines.push_back(cut(ring, s, notches));
   const float fine = 1.0f / float(scale * kFine);
   std::vector<float> crossings;
   for (int row = 0; row < h * kFine; row++) {
@@ -295,6 +326,31 @@ float parting(std::vector<float> lights) {
   return at;
 }
 
+// The notches of a letter whose texels are as light as `light` says. The hand that placed them had
+// no half texel, so where a slot's point falls inside one (the armpit of an M) it is a shade
+// between the letter's and the dark's: darker than every texel of the letter beside it, by as much
+// of it as the point takes. Only one at a slot's end is read so (`cut`); elsewhere it is the
+// metal's mottling.
+Notches notches_of(const Shape& letter, const std::vector<float>& light, float dark) {
+  Notches out(light.size());
+  for (int y = 0; y < letter.h; y++)
+    for (int x = 0; x < letter.w; x++) {
+      if (!letter.has(x, y)) continue;
+      const size_t i = size_t(y) * size_t(letter.w) + size_t(x);
+      float least = 256;
+      for (int k = 0; k < 4; k++) {
+        const int nx = x + kDx[k], ny = y + kDy[k];
+        if (nx < 0 || ny < 0 || nx >= letter.w || ny >= letter.h || !letter.has(nx, ny)) continue;
+        least = std::min(least, light[size_t(ny) * size_t(letter.w) + size_t(nx)]);
+      }
+      if (least > 255 || light[i] > kNotch * least) continue;
+      // A point's area is half its depth.
+      const float taken = (least - light[i]) / std::max(least - dark, 1.0f);
+      out[i] = std::clamp(2 * taken, 0.5f, 0.9f);
+    }
+  return out;
+}
+
 // The glyph of `from` at (x0, y0), `w` x `h` texels, drawn into `to`.
 void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Joins joins, int scale,
                 assets::Image* to) {
@@ -317,11 +373,21 @@ void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Joins j
       (dark ? shadow : letter).in[all.at(x, y)] = 1;
       two = two || dark;
     }
+  std::vector<float> light_of(size_t(w) * size_t(h));
+  float darkest = 256;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      const float light = lightness(texel(x, y));
+      light_of[size_t(y) * size_t(w) + size_t(x)] = light;
+      if (shadow.has(x, y)) darkest = std::min(darkest, light);
+    }
+  // A letter with no dark beside it has no shade between the two: its shades are its bevel's.
+  const Notches notches = two ? notches_of(letter, light_of, darkest) : Notches(light_of.size());
   const Shades of_letter{&from, x0, y0, &letter}, of_shadow{&from, x0, y0, &shadow};
   run_on(all, joins);
   run_on(letter, joins);
-  const std::vector<float> top = coverage(letter, scale);
-  const std::vector<float> whole = two ? coverage(all, scale) : top;
+  const std::vector<float> top = coverage(letter, notches, scale);
+  const std::vector<float> whole = two ? coverage(all, Notches(light_of.size()), scale) : top;
   for (int y = 0; y < h * scale; y++)
     for (int x = 0; x < w * scale; x++) {
       const size_t i = size_t(y) * size_t(w * scale) + size_t(x);

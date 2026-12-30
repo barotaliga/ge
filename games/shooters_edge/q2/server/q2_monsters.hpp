@@ -87,6 +87,11 @@ void monster_rows(Q2Server& s);
 void monster_torsos(Q2Server& s);
 // The monster of map entity `e` (its index in `Q2Server::monsters`), or -1.
 int monster_index(const Q2Server& s, int e);
+
+// What a blow of `damage` dealt by the monster of map entity `from` (below 0: none) is worth: as
+// hard as the one in whose place it stands (`Q2Monster::match_harm`). What it comes short of a
+// whole point is kept for its next blow.
+int monster_harm(Q2Server& s, int from, int damage);
 // Whether `classname` is a monster's (one of the roster's rows).
 bool monster_class(std::string_view classname, gc::Q2Pack pack = gc::Q2Pack::base);
 // A spare monster of a spawner (its entities' `block`, below -1) brought out at `at`, facing

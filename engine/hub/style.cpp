@@ -142,6 +142,10 @@ border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
 .btn.watch:hover,.btn.play:hover,form.search button:hover,.acct button:hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
+.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
+.sizes[hidden],.glyph[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
+.glyph svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+.glyph[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 .addr{margin:0 16px 14px;color:var(--dim);font:12px var(--mono);overflow-wrap:anywhere}
 ul.empty code{font:12px var(--mono);opacity:.8}
 ul.empty{padding:0;list-style:none;display:grid;gap:8px;
@@ -201,6 +205,16 @@ main.watch h3{margin:8px 0}
 align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
+/* the theatre: the picture as wide as the page, all of it in view under the bar with its
+   buttons, the title and the scores below it */
+main.watch.theatre{grid-template-columns:minmax(0,1fr);max-width:none;padding:0 0 22px}
+html:has(main.theatre) .banner{display:none!important}
+.theatre>.stage{display:flex;flex-direction:column}
+.theatre .viewer{order:-2;width:100%;max-width:calc((100vh - 130px)*16/9);margin:0 auto;border-radius:0}
+.theatre>.stage>.act{order:-1}
+main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>aside{width:calc(100% - 32px);max-width:1248px;
+margin-left:auto;margin-right:auto}
+.viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
 /* the loading screen (waiting.cpp): the map's picture with its scores, and what goes on along its
    foot: one line, and a bar that fills or, with no share known, runs */
@@ -258,7 +272,7 @@ box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
 /* a phone */
-@media (max-width:700px){main.watch{grid-template-columns:1fr}}
+@media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}

@@ -149,7 +149,7 @@ void sq_take_pain(A& q) {
   const gc::roster::Kind& k = kind_of(run);
   const float health = q.f(me, q.L.f.health);
   float had = q.f(me, f_sq_health);
-  if (had < health) had = static_cast<float>(k.health);  // new (none kept yet), or raised
+  if (had < health) had = q.f(me, q.L.f.max_health);  // new (none kept yet), or raised
   q.set_f(me, f_sq_health, health);
   if (on(q.f(me, f_sq_ducked))) return;  // ducked: no pain
   const int skill = skill_of(q);

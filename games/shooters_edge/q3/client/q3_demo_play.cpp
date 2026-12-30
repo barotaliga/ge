@@ -444,6 +444,14 @@ void read_snapshot(Demo& d, Play& p) {
   s.frames++;
 }
 
+void Play::take_view(DemoState& s) const {
+  const auto* was = dynamic_cast<const Q3DemoView*>(s.module_view.get());
+  if (was == nullptr || was->stream == nullptr) return;
+  const auto view = std::make_shared<Q3DemoView>(*was);
+  view->stream = &reader.stream;
+  s.module_view = view;
+}
+
 }  // namespace detail::q3_demo_play
 
 void q3_play_begin(Demo& d) {

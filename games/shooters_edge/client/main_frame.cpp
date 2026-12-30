@@ -361,7 +361,10 @@ FrameEnd main_frame(MainRun& r) {
       .menu = game_menu.open() || page_up,
       .watching = bench.active && bench.paced && !shift_look};
   if (page_up) page->pointer_worn = game_menu.pointer() != nullptr;
-  mouse_frame(r, facts, page_up && page->page().own_pointer);
+  // Over a demo or TV the pointer goes away with the play bar, and a move brings both back.
+  const bool pointer_away = facts.watching && !facts.console && !facts.menu &&
+                            !cl::playback_pointer_shown(r.early.playback, t);
+  mouse_frame(r, facts, pointer_away || (page_up && page->page().own_pointer));
   // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
   // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
   {

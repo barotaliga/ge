@@ -1490,6 +1490,9 @@ every part is its own, run by the same functions another game borrows (`docs/por
   numbers were measured on the running game: 256 a second, a jump of 270 with a wait after the landing, a box
   36 across, 72 high standing and 48 crouched; its sprint is not among them. A remixed map keeps at most
   `cr_items_weak_same` copies of a weak weapon, the rest laid down as its ammunition.
+  A monster in another's place is as hard as the one it replaces: that one's health, and hits worth the
+  share of their own points that brings its damage a second to that one's (`cr_monsters_match`, on by
+  default; § Remixed monsters as hard as those they replace).
   `cr_expansions` (on by default) takes the mission packs in: the other game's installed packs
   are mounted under its base game, so their maps load too and their own weapons and items are
   read by role (profiles/remix.hpp's `kPackItems`); and a map remixed for a played pack gets the
@@ -1498,6 +1501,20 @@ every part is its own, run by the same functions another game borrows (`docs/por
   Off, the base games stand alone and a pack's own items are left out.
   A classic mod with a compiled module (`qwprogs.qvm`) plays the window's match on it, on the
   Quake II's maps too; the mod sets the boundaries, so `cr_items` and `cr_physics` step aside.
+
+**Remixed monsters as hard as those they replace.** A monster's might (`classic/monster_might.hpp`) is
+its health on each skill and its damage a second: what an attack does from its
+first moment to its last with every shot landing, over the seconds it lasts, and the mean of its blows
+and its attacks from afar where it has both. Nobody writes the
+damage down: each game's `defs/` counts it off its own attack tables (`q1/defs/q1_monster_might.hpp`,
+`q2/defs/q2_monster_might.hpp`), and a lent monster's comes off its row (`lent_might`), so a changed
+attack changes it. When the map is rewritten (`remix_monsters`), a monster that stands in another's
+place is told the health of that one (`match_health`) and the factor between the two damages
+(`match_harm`); the rules that run it set the one as it spawns and scale every hit it deals by the
+other, the part of a point carried to its next hit. A monster that is whole again after each hit
+(Quake's zombie) keeps its own health, since what kills it is one hit past it. Its speed, its range
+and what it does stay its own. With `cr_monsters_match 0` it has its own numbers. A new game in the
+remix brings a table of might and reads the two keys.
 
 Lab `se-remix` draws a real map of each game from above with its own items and with the other
 game's (`--game=<the folder holding id1> --q2=<the folder holding baseq2>`; `--q1-pack`,

@@ -20,6 +20,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/q2/server/q2_fight.hpp"
+#include "shooters_edge/q2/server/q2_fight_kit.hpp"
 #include "shooters_edge/q2/server/q2_lent_monsters.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_monsters.hpp"
@@ -143,6 +144,30 @@ TEST(a_lent_monster_stands_counted_with_its_rows_numbers_and_frames) {
     run(*h, kSecond);
     CHECK(in_run(*h, 0, k, k.stand));
     CHECK(h->m().enemy == -1);  // he is behind it
+  }
+}
+
+// One in another's place under classic remix (`cr_monsters_match`): that one's health, kept as it
+// is raised, and its hits worth a share of their own points, no part of one lost; none of it while
+// he has `god`.
+TEST(a_monster_told_to_be_as_hard_as_another_has_its_health_and_its_harm) {
+  for (const bool quakes : {false, true}) {
+    Pairs one = lent("ai_soldier", "0 0 24", "0");
+    if (quakes) one = {{"classname", "monster_ogre"}, {"origin", "0 0 24"}, {"angle", "0"}};
+    one.emplace_back("match_health", "70");
+    one.emplace_back("match_harm", "0.25");
+    auto h = open_hall({one});
+    CHECK(h->e().health == 70 && h->e().max_health == 70);
+    const auto struck = [&](int points) {
+      const sv::FightBlowFrom by(h->s(), h->m().entity);
+      sv::fight_hurt(h->s(), 0, -1, {}, points, 0, 0);
+      return h->points();
+    };
+    CHECK(struck(10) == 98);  // 2.5: two now
+    CHECK(struck(10) == 95);  // and three with what was left
+    CHECK(struck(2) == 95);   // half a point waits
+    h->p().god = true;
+    CHECK(struck(400) == 95);
   }
 }
 

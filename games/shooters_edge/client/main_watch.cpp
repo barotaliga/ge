@@ -276,9 +276,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                                         said, error)
                     : cl::timedemo_step(bench, error);
   for (const std::string& line : said) console.print(line);
-  if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
   // A paced demo is drawn between its frames (demo_lerp.hpp), so it moves smoothly.
   const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
+  if (cl::demo_fx_jump(playback.jumps, ds, bench_demo_fx, bench_fx_state, bench_fx))
+    con_view.clear_notify();  // a jump in time: nothing of the moment left stays
   if (!cl::direct_music(r.directed, music, game_cvars.screens, {.shown = &ds, .t = t}, files))
     cl::demo_music(music, ds);   // the track its server names, unless the game directs its music
   cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws

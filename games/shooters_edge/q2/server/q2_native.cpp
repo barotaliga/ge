@@ -327,6 +327,7 @@ void take_view(NativeQ2& s) {
     s.world.clients[i].numbers.frags =  // the score's stat
         h.with_player(e, [](const auto& ps) { return ps.stats[14]; });
   }
+  native_note_turns(s);
   fill_world(s);
 }
 
@@ -602,6 +603,7 @@ void nv_connect(void* r, int slot, const std::string& name, bool, bool, const fl
     h.carried[slot] = false;
     h.begun[slot] = true;  // in the game as its begin runs: the game's prints then reach him
     guarded(h, [&] { h.game->client_begin(e); });
+    native_note_turns(s);
     return;
   }
   const int32_t wants = native_features(h);
@@ -629,6 +631,7 @@ void nv_connect(void* r, int slot, const std::string& name, bool, bool, const fl
   if (!guarded(h, [&] { h.game->client_userinfo_changed(e, buf); })) return;
   h.begun[slot] = true;
   guarded(h, [&] { h.game->client_begin(e); });
+  native_note_turns(s);
 }
 
 void nv_drop(void* r, int slot) {
@@ -663,6 +666,10 @@ void nv_frame(void* r, const sh::Packet* packets, int count) {
       if ((k == 0 && gap < 3) || (k == 1 && gap < 2)) continue;  // only what a loss held back
       s.sv.ran.push_back({p.client, p.cmds[k]});                 // for a recording's commands track
       native::NativeCmd c = native_cmd(p.cmds[k]);
+      int16_t added[3];  // the turns its client has made its own come off the view it names
+      s.taken_offset(p.client, p.turns_taken, added);
+      for (int a = 0; a < 3; a++)
+        h.views[p.client].named[a] = c.angles[a] = static_cast<int16_t>(c.angles[a] - added[a]);
       h.thinking = p.client;  // its move as its client predicts it (a spectator's flight)
       const bool ran = guarded(h, [&] { h.game->client_think(e, &c); });
       h.thinking = -1;
@@ -670,6 +677,7 @@ void nv_frame(void* r, const sh::Packet* packets, int count) {
     }
   }
   run_commands(s);
+  native_note_turns(s);
   h.clock += s.sv.set.mintic > 0 ? s.sv.set.mintic : 0.013;
   if (h.clock + 1e-9 < h.next_frame) return;
   h.next_frame += kFrameSeconds;
@@ -792,7 +800,7 @@ constexpr RunnerCalls kNativeCalls = {"native",
 
 }  // namespace
 
-NativeQ2::NativeQ2() = default;
+NativeQ2::NativeQ2() { turns_by_offset = true; }
 
 // The library's end and the host's memory let go. A destructor must not throw: what the library's
 // shutdown or the clean-up throws is reported and the library closed regardless.
