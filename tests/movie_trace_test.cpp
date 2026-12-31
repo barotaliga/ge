@@ -101,7 +101,7 @@ TEST(slow_motion_cuts_and_what_is_carried) {
   // A recording at 0.3 of its speed, then a later part of it: a pose of a tenth of a second stands
   // for a third of one, and nobody ran from one part to the other.
   const std::string film =
-      "demo d round.demo\nplayer ada \"Ada\"\ncamera c follows ada\n"
+      "demo d round.demo\nplayer ada \"Ada\"\ncamera c at 420 40 120 looks at ada\n"
       "scene \"slow\" from d 2 to 3 at speed 0.3\n  cut to c\n"
       "scene \"late\" from d 12 to 14\n  cut to c\n";
   const auto game = [](int pose, bool carried) {
