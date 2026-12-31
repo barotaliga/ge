@@ -1,7 +1,7 @@
 // The metadata file beside a demo, and its folder's index (demo_beside.hpp).
 //
 // ge:summary Reads duel.mvd.json and demos.json for the DEMOS list, each index once
-// ge:keywords demo-beside facts_beside sidecar demos.json folder-index sha256 index-cache
+// ge:keywords demo-beside facts_beside sidecar folder-index folder-index sha256 index-cache
 // ge:skill replay classic
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #include "shooters_edge/client/demo_beside.hpp"

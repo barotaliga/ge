@@ -11,7 +11,7 @@
 // (`demo_own_bytes`), so what is converted, cut or packed never carries an old one along.
 //
 // ge:summary The metadata block put into a game's own demo after its ending, and left out again
-// ge:keywords demo-metadata embed embed_bare demo_own_bytes CloseDemo metadata-block ending native
+// ge:keywords demo-metadata embed embed_bare demo_own_bytes close_demo metadata-block ending native
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_embed_test.cpp
 #pragma once

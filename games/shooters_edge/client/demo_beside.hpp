@@ -10,7 +10,7 @@
 // An index is read once and kept while its file stays as it is, whichever thread asks.
 //
 // ge:summary The metadata file beside a demo, or its folder's index, read for the DEMOS list
-// ge:keywords demo-beside facts_beside sidecar demos.json duel.mvd.json folder-index demo-metadata
+// ge:keywords demo-beside facts_beside sidecar folder-index metadata-beside folder-index demo-metadata
 // ge:skill replay classic
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once

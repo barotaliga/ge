@@ -4,7 +4,7 @@
 // records; a record's room is the network message's. `.mvd` has no place for it yet.
 //
 // ge:summary A .dem's and a .qwd's messages walked and closed, the metadata block put after them
-// ge:keywords quake quakeworld demo-metadata embed dem qwd metadata-block EndOfDemo disconnect
+// ge:keywords quake quakeworld demo-metadata embed dem qwd metadata-block end-of-demo disconnect
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_embed_test.cpp
 #include <algorithm>
