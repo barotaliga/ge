@@ -143,6 +143,7 @@ void look_who_is_here(Recording& src, const Server& s) {
       one.stretch.as = as;
       one.stretch.team = team;
     }
+    if (row.ping_ms > 0) one.stretch.ping_ms = row.ping_ms;
     here.push_back(std::move(one));
   }
   for (Seen& gone : src.here) end_stretch(src.about, gone, now);
