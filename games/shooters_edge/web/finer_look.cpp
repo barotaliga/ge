@@ -23,8 +23,8 @@ constexpr const char* kPlain = "/finer-off";  // one that is never there
 
 look::Picture page_look() {
   look::Picture p;
-  p.ce.wall_texels = kPageWallTexels;
-  p.ce.picture_side = kPagePictureSide;
+  p.wall_texels = kPageWallTexels;
+  p.picture_side = kPagePictureSide;
   return p;
 }
 
