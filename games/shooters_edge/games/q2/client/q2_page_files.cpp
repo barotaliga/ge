@@ -45,9 +45,41 @@ constexpr std::string_view kBasics[] = {
     // The scoreboard's marks behind the viewer's own row and the one who killed him.
     "pics/tag1.pcx",
     "pics/tag2.pcx",
+    // What the client starts by itself: hits, blasts, falls and steps (q2_temp_fx.hpp and the
+    // frames' own events), and the voice heard for a figure with none of its own.
+    "sound/items/respawn1.wav",
+    "sound/misc/bigtele.wav",
+    "sound/misc/fhit3.wav",
+    "sound/misc/tele1.wav",
+    "sound/player/land1.wav",
+    "sound/player/male/",
+    "sound/player/step1.wav",
+    "sound/player/step2.wav",
+    "sound/player/step3.wav",
+    "sound/player/step4.wav",
+    "sound/player/steps/",
+    "sound/weapons/disrupthit.wav",
+    "sound/weapons/grenlf1a.wav",
+    "sound/weapons/grenlx1a.wav",
+    "sound/weapons/hgrenb1a.wav",
+    "sound/weapons/lashit.wav",
+    "sound/weapons/marker.wav",
+    "sound/weapons/railgf1a.wav",
+    "sound/weapons/rocklx1a.wav",
+    "sound/weapons/tesla.wav",
+    "sound/weapons/xpld_wat.wav",
+    "sound/world/land.wav",
+    "sound/world/ric1.wav",
+    "sound/world/ric2.wav",
+    "sound/world/ric3.wav",
+    "sound/world/spark5.wav",
+    "sound/world/spark6.wav",
+    "sound/world/spark7.wav",
 };
 
 constexpr std::string_view kFigures[] = {"players/"};
+constexpr std::string_view kHeard[] = {"sound/ctf/", "sound/items/", "sound/misc/", "sound/player/",
+                                       "sound/weapons/"};
 
 void recorded(const DemoState& s, std::vector<std::string>& out) {
   for (const std::string& img : s.images)
@@ -61,7 +93,10 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kQ2PageFiles{
-    .basics = kBasics, .model_folders = true, .recorded = recorded, .figures = kFigures};
+const PageFiles kQ2PageFiles{.basics = kBasics,
+                             .model_folders = true,
+                             .recorded = recorded,
+                             .figures = kFigures,
+                             .heard = kHeard};
 
 }  // namespace shooters_edge::client

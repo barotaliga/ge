@@ -1,5 +1,6 @@
 // Quake's row of client/hud/page_files.hpp: a model and a sound go by their own names, so only what
-// every picture reads is listed, and the map's coloured light.
+// every picture reads is listed, the sounds the client starts by itself, and the map's coloured
+// light.
 //
 // ge:summary The files any picture of Quake reads, for a hub's page
 // ge:keywords page_files q1 qw palette colormap gfx-wad basics
@@ -36,7 +37,24 @@ constexpr std::string_view kBasics[] = {
     "gfx/complete.lmp",
     "gfx/finale.lmp",
     "gfx/pause.lmp",
+    // What the client starts by itself: a hit's ricochet, a blast, a body's piece landing, water
+    // and sky near the ears.
+    "sound/weapons/tink1.wav",
+    "sound/weapons/ric1.wav",
+    "sound/weapons/ric2.wav",
+    "sound/weapons/ric3.wav",
+    "sound/weapons/r_exp3.wav",
+    "sound/zombie/z_fall.wav",
+    "sound/zombie/z_miss.wav",
+    "sound/wizard/hit.wav",
+    "sound/hknight/hit.wav",
+    "sound/ambience/water1.wav",
+    "sound/ambience/wind2.wav",
+    "sound/ambience/fire1.wav",
 };
+
+constexpr std::string_view kHeard[] = {"sound/items/", "sound/misc/", "sound/player/",
+                                       "sound/weapons/"};
 
 // The map's coloured light, where a pack has one.
 void recorded(const DemoState& s, std::vector<std::string>& out) {
@@ -45,6 +63,6 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kQwPageFiles{.basics = kBasics, .recorded = recorded};
+const PageFiles kQwPageFiles{.basics = kBasics, .recorded = recorded, .heard = kHeard};
 
 }  // namespace shooters_edge::client

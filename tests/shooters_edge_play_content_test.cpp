@@ -61,8 +61,10 @@ TEST(a_match_on_a_map_names_its_files) {
   CHECK(has(names, "progs/g_rock2.mdl"));  // the launcher on the floor, from the server's list
   CHECK(has(names, "progs/v_rock2.mdl"));  // and in hand
   bool sound = false;
-  for (const std::string& n : names) sound = sound || n.rfind("sound/weapons/", 0) == 0;
-  CHECK(sound);
+  for (const std::string& n : names)
+    sound = sound || (n.starts_with("sound/weapons/") && n.ends_with("rocket1i.wav"));
+  CHECK(sound);                        // the server's own list
+  CHECK(has(names, "sound/player/"));  // and the pains of players who are not there yet
   CHECK(std::is_sorted(names.begin(), names.end()));
   for (const std::string& n : names)
     CHECK_MSG(std::none_of(n.begin(), n.end(), [](char c) { return c >= 'A' && c <= 'Z'; }), n);
