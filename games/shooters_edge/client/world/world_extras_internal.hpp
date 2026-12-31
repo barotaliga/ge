@@ -40,6 +40,8 @@ struct WorldExtras {
   const ge::bsp::app::AirCvars* air = nullptr;
   const shooters_edge::look::Stops* stops = nullptr;
   bool flames_drawn = true;  // r_drawflame
+  int mirrors = 1;           // r_mirrors: 2 the level alone
+  int clear = 1;             // r_water_clear: 0 no water seen through, 2 those a map paints so
   ge::bsp::app::LiquidRows rows;
   double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::bsp::app::LiquidWorld world;

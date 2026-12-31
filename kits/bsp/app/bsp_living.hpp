@@ -117,9 +117,10 @@ void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
 // own (`frame`: the view's, of which these faces read `walls`, few enough for a browser). `share`:
-// those of one view alone (bsp_views.hpp), in place of `culled`.
+// those of one view alone (bsp_views.hpp), in place of `culled`. `still`: without the moment's
+// lights, for a mirror of the level alone (Options::mirror_level).
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        wgpu::RenderPassEncoder& pass, const render::FrameGroup& frame, bool culled,
-                       const BspShare* share = nullptr);
+                       const BspShare* share = nullptr, bool still = false);
 
 }  // namespace ge::bsp::app

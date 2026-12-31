@@ -59,13 +59,14 @@ using Particles = std::vector<ge::render::Particle>;
 using Light = ge::bsp::app::DynamicLight;
 // The kinds of light a setting can put out or a look can strengthen (`Light::group`): a rocket's
 // or a missile's glow in flight, an explosion's, a power's glow round its carrier, a gun's flash
-// as it fires (a player's or a monster's); the rest (a bolt) none.
+// as it fires (a player's or a monster's), a glowing shot's (a bolt's, a ball's); the rest none.
 enum LightGroup : uint8_t {
   kLightOther = 0,
   kLightRocket = 1,
   kLightExplosion = 2,
   kLightPower = 3,
-  kLightMuzzle = 4
+  kLightMuzzle = 4,
+  kLightShot = 5
 };
 // THE MODERN LOOK'S MUZZLE FLASH: r_fx_lights turns the moment's lights down to a fifth of the
 // classic's by default (a blast at the classic's strength washes a room out under the modern
@@ -80,6 +81,14 @@ inline constexpr double kMuzzleBoost = 9;
 // its fire burns, and a wall beside it keeps its picture (9 washed it out, 3 left the ceiling
 // dark).
 inline constexpr double kExplosionBoost = 6;
+// THE MODERN LOOK'S SHOT IN FLIGHT (a rocket, a bolt, a ball of plasma), for the same reason: what
+// it passes throws a shadow only where its light is seen beside the lamps'. A glowing shot's
+// reaches farther than the glow the classic look paints round it.
+inline constexpr double kFlightBoost = 3;
+inline constexpr double kShotReach = 1.7;
+// The furthest the games themselves let a flying shot and a blast light a wall, metres (200 and 350
+// units): what r_fx_lights_reach 0 holds the modern look to.
+inline constexpr double kGameShotReachM = 5, kGameBlastReachM = 8.75;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 

@@ -651,6 +651,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   }
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
+  l.relight.settings.still_view = o.mirror_level;  // what a mirror of the level alone reads
   l.relight.settings.pairs_a_figure = uint32_t(std::max(o.living_shades, 0));
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
@@ -678,14 +679,14 @@ void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::F
 
 void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
                        wgpu::RenderPassEncoder& pass, const r::FrameGroup& frame, bool culled,
-                       const BspShare* share) {
+                       const BspShare* share, bool still) {
   if (d.range[kSolid][1] == 0) return;
   const BspLiving& l = *d.living;
   pass.SetPipeline(pipelines.render(l.p_solid[d.options.clear_air ? 1 : 0]));
   pass.SetBindGroup(0, frame.walls);
   if (d.pages) pass.SetBindGroup(1, d.pages->group());
   pass.SetBindGroup(2, l.group);
-  pass.SetBindGroup(3, l.relight.group);
+  pass.SetBindGroup(3, still ? l.relight.still_group : l.relight.group);
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetVertexBuffer(1, l.places);
   pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
