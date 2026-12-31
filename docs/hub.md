@@ -525,6 +525,10 @@ writes `<game>_viewer.js` and `.wasm` into `build/web/<game>_viewer/`, each with
 `--viewer=<dir>` serves; the hub's operator puts the content packs it may share beside them
 (`.pak`, `.pk3`); the Watch page hands them to the viewer by name order, the Demo page the demo's own content pack.
 
+THE POINTER. A viewer says each frame whether the mouse's pointer shows (`web::show_pointer`): it
+hides it with its playback bar, so nothing lies over a picture that is only watched. Full screen it is
+hidden over the black borders too; buttons and links keep theirs.
+
 THE PICTURE'S SIZE. Every page with a picture (Watch, Demo, Play and Play here) has two glyph
 buttons under it. THEATRE makes the picture as wide as the page with all of it in view, the scores
 below it; the browser remembers the choice for the next page. FULLSCREEN fills the screen, and

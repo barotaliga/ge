@@ -3,6 +3,7 @@
 // ge:summary The web viewer's page calls defined: fetch, the paint, the canvas, the status line
 // ge:keywords web browser emscripten em-async-js fetch request-animation-frame websocket
 // ge:keywords webtransport datagram server-certificate-hashes wt_open wt_pipe
+// ge:keywords show_pointer hide-cursor
 // ge:keywords keys pointer scancode take_input take_play_input pointer-lock mouse-look keyup
 // ge:skill net
 #include "web/browser.hpp"
@@ -290,6 +291,21 @@ EM_JS(int, ge_web_fit, (const char* selector), {
   if (!w || !h || (c.width == w && c.height == h)) return 0;
   c.width = w;
   c.height = h;
+  return 1;
+});
+
+// The canvas's pointer hidden or given back by a class, and one rule for it, so going full screen
+// or leaving it needs no word from the viewer. 0 when there is no such canvas.
+EM_JS(int, ge_web_pointer, (const char* selector, int shown), {
+  const c = document.querySelector(UTF8ToString(selector));
+  if (!c) return 0;
+  if (!Module.gePointerRule) {
+    const rule = document.createElement("style");
+    rule.textContent = ".ge-no-pointer,:fullscreen:has(.ge-no-pointer){cursor:none!important}";
+    document.head.appendChild(rule);
+    Module.gePointerRule = rule;
+  }
+  c.classList.toggle("ge-no-pointer", !shown);
   return 1;
 });
 
@@ -742,6 +758,12 @@ bool canvas_resized(const char* selector, uint32_t& width, uint32_t& height) {
   if (ge_web_fit(selector) == 0) return false;
   canvas_size(selector, width, height);
   return true;
+}
+
+void show_pointer(const char* selector, bool shown) {
+  static bool told = true;
+  if (shown == told) return;
+  if (ge_web_pointer(selector, shown ? 1 : 0) != 0) told = shown;
 }
 
 void say(const std::string& line) { ge_web_say(line.c_str()); }
