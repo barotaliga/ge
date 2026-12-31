@@ -19,7 +19,8 @@
 // compared in lower case; one the packs lack is passed over.
 //
 // ge:summary The files any picture of a game reads and how its recordings name theirs, for a page
-// ge:keywords page_files sounds heard content-pack basics recorded demo_files hub web-viewer per-game
+// ge:keywords page_files sounds heard content-pack basics recorded demo_files hub web-viewer
+// ge:keywords per-game
 // ge:skill shooter net
 // ge:test tests/shooters_edge_demo_content_test.cpp
 #pragma once
