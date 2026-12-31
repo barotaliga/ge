@@ -215,20 +215,21 @@ tr.unranked td{color:var(--dim)}table.champions td{text-align:left}
 main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:0 22px}
 main.watch:has(aside .board){grid-template-columns:minmax(0,1fr) clamp(340px,34vw,540px)}
 :root:has(main.watch>aside .board){--wide:1680px}
-main.watch>.head{grid-column:1/-1}.theatre>.head{order:1}.theatre>aside{order:2}
+main.watch>.head{grid-column:1/-1}.theatre>.head{order:1}
 main.watch h3{margin:8px 0}
 .viewer{background:#000;aspect-ratio:16/9;max-width:100%;border-radius:var(--radius);display:flex;
 align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
-/* the theatre: the picture as wide as the page, all of it in view under the bar with its
-   buttons, the title and the scores below it */
-main.watch.theatre{grid-template-columns:minmax(0,1fr);max-width:none;padding:0 0 22px}
+/* the theatre: the picture as large as the window takes under the bar with its buttons, the panel in
+   all that is left beside it and as high, the title below */
+main.watch.theatre{grid-template-columns:minmax(0,calc((100vh - 130px)*16/9)) minmax(clamp(300px,24vw,460px),1fr);
+max-width:none;padding:0 0 22px;gap:0}
 html:has(main.theatre) .banner{display:none!important}
 .theatre>.stage{display:flex;flex-direction:column}
-.theatre .viewer{order:-2;width:100%;max-width:calc((100vh - 130px)*16/9);margin:0 auto;border-radius:0}
+.theatre .viewer{order:-2;width:100%;border-radius:0}
 .theatre>.stage>.act{order:-1}
-main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>aside{width:calc(100% - 32px);max-width:1248px;
+main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer){width:calc(100% - 32px);max-width:1248px;
 margin-left:auto;margin-right:auto}
 .viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
@@ -264,8 +265,28 @@ animation:run 1.6s ease-in-out infinite alternate}@keyframes run{to{transform:tr
 @media (prefers-reduced-motion:reduce){.load .run::before{animation-duration:6s}}
 main.watch aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 padding:14px 16px;align-self:start;box-shadow:var(--shadow)}
-main.watch aside:has(.board){padding:10px 0}main.watch aside:has(.board)>:not(#live-score){margin-left:16px;margin-right:16px}
+main.watch aside:has(.board){padding:10px 0}main.watch aside:has(.board)>:not(.side,#live-score){margin-left:16px;margin-right:16px}
 main.watch aside table.score{width:100%;margin:6px 0}
+/* the panel beside the picture (side_panel.cpp): the scores or the log, each as high as the
+   picture; in the theatre it stands to the window's edge */
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:0 0 8px}.tabs[hidden]{display:none}
+.tabs button{flex:1;appearance:none;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);
+font:600 15px var(--display);padding:9px 8px;cursor:pointer}.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+.tabs:not([hidden])~#live-score:empty::before{content:"No scores yet.";color:var(--dim);padding:8px 16px;display:block}
+.side:has(.tabs:not([hidden])){margin-top:-10px}
+.log{position:relative}.log .lines{height:calc(var(--pic,420px) - 64px);min-height:220px;overflow-y:auto;
+overscroll-behavior:contain;scrollbar-width:thin;padding:0 14px}
+.log ol{list-style:none;margin:0;padding:0}.log p{color:var(--dim);margin:8px 0}
+.log li{display:flex;gap:10px;padding:3px 0;font-size:14px;line-height:1.35;overflow-wrap:anywhere;
+content-visibility:auto;contain-intrinsic-size:auto 22px}
+.log time{flex:0 0 40px;text-align:right;color:var(--dim);font-size:12px;line-height:19px;font-variant-numeric:tabular-nums}
+.skin main.watch .log .gl{--gl:14px;word-spacing:.3em}
+.log .newest{position:absolute;right:18px;bottom:8px}.log .newest[hidden]{display:none}
+.theatre>aside{height:var(--pic,calc(100vh - 130px));overflow-y:auto;box-sizing:border-box;border-width:0 0 0 1px;
+border-radius:0;box-shadow:none}
+.sound{display:inline-flex;align-items:center;gap:6px}.sound[hidden]{display:none}
+.sound input{width:84px;accent-color:var(--accent)}.sound .wait{opacity:.55}
 ul.also{list-style:none;padding:0;margin:0;display:grid;gap:2px}
 ul.also li{padding:6px 8px;border-radius:8px}ul.also li:hover{background:var(--panel2)}
 ul.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;
@@ -309,7 +330,8 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 .btn.save,.skin .btn.save{padding:6px 9px;line-height:0}
 .save svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
 /* a phone */
-@media (max-width:900px){main.watch:has(aside .board){grid-template-columns:1fr}}
+@media (max-width:900px){main.watch:has(aside .board),main.watch.theatre{grid-template-columns:1fr}
+.log .lines{height:340px}.theatre>aside{height:auto}}
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span{grid-column:1/-1}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}

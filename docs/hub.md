@@ -633,6 +633,33 @@ live overhead map (a RADAR track the hub draws), for phones and slow machines. V
 camera was considered and not taken: a CPU-rendered client per stream costs more than the
 browser's own GPU.
 
+## The panel beside the picture
+
+Beside the picture of the Watch, Demo, Play and Join pages stands one panel with two tabs
+(`engine/hub/side_panel.hpp`): **Scores**, and **Log**, what the game writes on the screen (frags,
+the server's words, chat) from the match's start to the moment on the picture. The browser keeps
+which tab was picked last (`localStorage`, `side`).
+
+| Piece | What it does |
+| --- | --- |
+| `web::MatchLog` (`engine/web/match_log.hpp`) | The viewer's log: `add` each line with its moment, read however far ahead of the picture; `now` the picture's moment, each frame. A jump back takes the later lines away, a jump ahead brings all between, a line read twice is one. A viewer that holds the recording reads all its lines at once, so a visitor who comes late has the whole match |
+| `web::show_log` | Tells the page what changed. The tabs show from the first call on; a game that hands no log over has the scores alone |
+| `web::page_scores` | The scores as they stand on the picture, as a status record. The page asks the hub for the game's own board of them (`/side?game=<the look>&r=<the record in hex>`, `side_answer`, which keeps nothing), at most once a second, and takes them in place of what the hub last heard. A demo and a match in the page have scores only so |
+
+The newest line is at the bottom. The log follows it while the end is in view; a visitor who scrolled
+up stays where they read, with a Newest button. Lines are in the game's own letters and colours, as
+the wire has them, with the match's clock before them.
+
+IN THE THEATRE the panel takes what the picture leaves of the window's width (300 pixels at least) and
+is as high as the picture. FULLSCREEN is the picture alone: the game writes its last lines on it
+itself, and its scores are a key away. A window under 900 pixels has the panel below the picture.
+
+THE SOUND is under the picture with the other buttons (`engine/hub/picture_buttons.hpp`): a speaker and
+a slider, shown once the viewer has a context to play on (`web::audio_open`). They set a gain in the
+page, so the sound follows at once and stays in step while it is off; the browser keeps the choice
+(`volume`, `muted`). A browser plays nothing before a visitor's first press on the page, so the
+speaker says it waits until then, and a press that comes before the game is ready counts.
+
 ## The visitor's settings
 
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
