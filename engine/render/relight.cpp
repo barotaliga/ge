@@ -136,6 +136,15 @@ wgpu::Texture page_atlas(gpu::Device& device, const char* label, wgpu::TextureFo
 // What of relight.wgsl's group a figure reads: all but the four textures of the walls' tiles.
 constexpr uint32_t kFigureReads = ~frame_bits({4, 5, 6, 7});
 
+// The frame's info as `still_group` reads it: no guest lights a tile or a figure, no live bounce.
+void write_still_info(gpu::Device& device, Relight& r) {
+  r.staged_still = r.staged_info;
+  GpuInfo& u = *reinterpret_cast<GpuInfo*>(r.staged_still.data());
+  for (GpuLamp& g : u.guests) std::fill(std::begin(g.colour), std::end(g.colour), 0.0f);
+  u.rows[2] = u.rows[3] = 0;
+  device.queue.WriteBuffer(r.still_info, 0, r.staged_still.data(), r.staged_still.size());
+}
+
 GpuInfo& info_of(Relight& r) { return *reinterpret_cast<GpuInfo*>(r.staged_info.data()); }
 GpuLamp* lamps_of(Relight& r) { return reinterpret_cast<GpuLamp*>(r.staged_lamps.data()); }
 
@@ -275,6 +284,7 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                           (lamps.size() + relight_gate_rows(r)) * 16 + 16, BU::Storage);
   r.lamps = make_buffer(device, "relight.lamps", (lamps.size() + 1) * sizeof(GpuLamp), BU::Storage);
   r.info = make_buffer(device, "relight.info", sizeof(GpuInfo), BU::Uniform);
+  r.still_info = make_buffer(device, "relight.still_info", sizeof(GpuInfo), BU::Uniform);
 
   std::vector<uint32_t> rest(field.rest.size() / 3);
   for (size_t i = 0; i < rest.size(); i++) rest[i] = relight::pack_light(&field.rest[i * 3]);
@@ -323,15 +333,18 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
   sd.label = "relight.compare";
   sd.compare = wgpu::CompareFunction::LessEqual;
   const wgpu::Sampler compare = device.device.CreateSampler(&sd);
-  const auto group = [&](const wgpu::BindGroupLayout& layout, uint32_t reads) {
+  const auto group = [&](const wgpu::BindGroupLayout& layout, uint32_t reads,
+                         const wgpu::Buffer& info) {
     return make_group(
         device, "relight", layout,
-        {r.info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
+        {info, r.book, r.lamps, r.live, r.pages.CreateView(), r.rest.CreateView(),
          r.lean.CreateView(), r.guest_pages.CreateView(), r.shade_view, linear, compare},
         reads);
   };
-  r.group = group(r.layout, ~0u);
-  r.figure_group = group(r.figure_layout, kFigureReads);
+  r.group = group(r.layout, ~0u, r.info);
+  r.figure_group = group(r.figure_layout, kFigureReads, r.info);
+  r.still_group = group(r.layout, ~0u, r.still_info);
+  r.still_figure_group = group(r.figure_layout, kFigureReads, r.still_info);
   r.guests_group = make_group(
       device, "relight.guests", r.guests_layout,
       {r.info, r.jobs, r.grounds, r.sheets, r.book, r.live, r.means, r.guest_pages.CreateView()});
@@ -684,6 +697,7 @@ void prepare_relight(gpu::Device& device, Relight& r, std::span<const bake::Ligh
   u.rows[3] = r.stats.guest_tiles > 0 ? 1 : 0;
   u.info[1] = r.stats.jobs;
   device.queue.WriteBuffer(r.info, 0, r.staged_info.data(), r.staged_info.size());
+  if (r.settings.still_view) write_still_info(device, r);
   device.queue.WriteBuffer(r.lamps, 0, r.staged_lamps.data(), r.staged_lamps.size());
   if (!r.staged_ways.empty())
     device.queue.WriteBuffer(r.live, uint64_t{u.info[3]} * 4, r.staged_ways.data(),
