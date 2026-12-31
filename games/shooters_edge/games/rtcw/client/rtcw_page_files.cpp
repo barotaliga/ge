@@ -54,6 +54,7 @@ constexpr std::string_view kAlways[] = {
     "models/weaphits/",
     "models/weapons2/",
     // What those things' skins and fires borrow from elsewhere in the packs.
+    "models/furniture/chair/wood1.jpg",  // the splinters of anything made of wood
     "models/mapobjects/book/",
     "models/mapobjects/clipboard/",
     "models/mapobjects/furniture/",
@@ -128,10 +129,23 @@ constexpr std::string_view kFighters[] = {
     "sound/player/bj2/",
 };
 
+// What a match's map stands about without naming its file: a gun on its stand, a barrel, a chair, a
+// door that says only which kind it is, a wall that says only what it is made of. A recording lists
+// each one its server took up; a live match's page is made before a word of the server's is read.
+constexpr std::string_view kPlaced[] = {
+    "models/furniture/barrel/",   "models/furniture/chair/",
+    "models/mapobjects/weapons/", "sound/movers/",
+    "sound/player/gurp1.wav",     "sound/player/gurp2.wav",
+    "sound/world/brickfall.wav",  "sound/world/electro.wav",
+    "sound/world/glassbreak.wav", "sound/world/metalbreak.wav",
+    "sound/world/stonefall.wav",
+};
+
 // A live match's page has no recording to say what kind it is: only a match is broadcast.
 constexpr auto kLive = [] {
-  std::array<std::string_view, std::size(kMatch) + std::size(kFighters)> all{};
-  std::ranges::copy(kFighters, std::ranges::copy(kMatch, all.begin()).out);
+  std::array<std::string_view, std::size(kMatch) + std::size(kFighters) + std::size(kPlaced)> all{};
+  std::ranges::copy(kPlaced,
+                    std::ranges::copy(kFighters, std::ranges::copy(kMatch, all.begin()).out).out);
   return all;
 }();
 

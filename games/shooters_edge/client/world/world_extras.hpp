@@ -136,6 +136,14 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
 // Whether `at` (world m, a figure's origin) is within a few metres of a drawn water body's surface
 // (`x` a WorldExtras; figure_boxes' `near`).
 bool extras_water_near(const void* x, const double at[3]);
+// Whether `at` is by one of the map's fires that burns as the modern look draws them, near enough
+// the eye to see it bend (figure_boxes' `near`, `x` a WorldExtras).
+bool extras_fire_near(const void* x, const double at[3]);
+// THE FIRES IN THE WIND OF WHAT GOES BY (passing_flames.hpp): the map's torches lean as `figures`,
+// a shot or a blast (`fx`'s, and `own`: materials_strikes) passes, their shadows with them; `on`
+// false: they stand. After dress_extras, before prepare_extras.
+void bend_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFrame& fx,
+                 std::span<const LiquidStrike> own, bool on, double t_s);
 // Whether `at` is by a drawn slime near enough the eye for the acid to take it, or by the water
 // (extras_water_near): figure_boxes' `near` for the frame's figures.
 bool extras_liquid_near(const void* x, const double at[3]);

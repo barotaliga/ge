@@ -581,6 +581,7 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
     const bool thing = c.entity < 0;
     if ((thing && c.thing < 0) || size_t(c.first) + c.count > w.over_things.meshes.size()) continue;
     points.clear();
+    std::array<float, 3> place{};
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
       const ba::PlacedMesh& mesh = w.over_things.meshes[m];
       if (mesh.vertices.empty()) continue;
@@ -588,6 +589,8 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
         const std::array<float, 3> p = in_world(mesh.place, mesh.vertices[0].pos);
         const double at[3] = {p[0], p[1], p[2]};
         if (!near(ctx, at)) break;
+        const float middle[3] = {0, 0, 0};
+        place = in_world(mesh.place, middle);
       }
       for (const ba::SceneVertex& v : mesh.vertices) {
         const std::array<float, 3> p = in_world(mesh.place, v.pos);
@@ -596,6 +599,8 @@ void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, co
     }
     FigureBox box{.entity = (thing ? c.thing : c.entity) + 1, .player = !thing, .crate = thing};
     if (thing) box.matter = c.matter;
+    box.placed = true;
+    std::copy(place.begin(), place.end(), box.place);
     box.foot_count = c.foot_count;
     box.foot = c.foot;
     box.stands_at = c.stands_at;

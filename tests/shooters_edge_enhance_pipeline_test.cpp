@@ -692,7 +692,11 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   versus.push_back({"sound/multiplayer/horn.wav", ce::write_wav(hum)});
   base.push_back({"sound/world/click.wav", ce::write_wav(hum)});
   versus.push_back({"sound/world/click.wav", ce::write_wav(click)});
-  CHECK(versus.size() == 5);
+  // A picture of the second program's own pages.
+  const ge::assets::Image flag{8, 8, std::vector<uint8_t>(size_t(8) * 8 * 4, 200)};
+  versus.push_back({"ui_mp/assets/flag.tga", ge::assets::encode_tga(flag)});
+  base.push_back({"icons/key.tga", ge::assets::encode_tga(flag)});
+  CHECK(versus.size() == 6);
   fs::create_directories(game / "main");
   const auto pack = [&](const char* name, const auto& held) {
     const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(held);
@@ -707,7 +711,7 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   CHECK(src.second_files != nullptr);
   ce::RunOptions opts;
   opts.textures.draw = ge::test::quick_drawer;
-  opts.only = {ce::Stage::textures, ce::Stage::lightmaps, ce::Stage::sounds};
+  opts.only = {ce::Stage::textures, ce::Stage::lightmaps, ce::Stage::sounds, ce::Stage::pictures};
   opts.maps = {"halls", "mp_halls"};
   opts.textures.scale = 1;
   opts.lightmaps.samples = 4;
@@ -720,6 +724,26 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   for (const ce::StageResult& r : report.stages)
     if (r.stage == ce::Stage::textures) CHECK(r.files > 1);
   CHECK(fs::exists(report.dir / ge::classic::sound_file("multiplayer/horn.wav")));
+  // A cache of a list of picture folders without that one gains its pictures and keeps the rest.
+  const fs::path flags = report.dir / ge::classic::picture_file("ui_mp/assets/flag");
+  CHECK(fs::exists(flags));
+  {
+    ge::classic::content::Profile shorter = *src.profile;
+    shorter.more_pictures_version = 1;
+    shorter.more_pictures = shorter.more_pictures.first(3);
+    ce::Source before = src;
+    before.profile = &shorter;
+    opts.only = {ce::Stage::pictures};
+    opts.force = true;
+    fs::remove(flags);
+    CHECK_MSG(ce::run_pipeline(before, root, opts, &report, &error), error);
+    CHECK(!fs::exists(flags));
+    opts.force = false;
+    CHECK_MSG(ce::run_pipeline(src, root, opts, &report, &error), error);
+    CHECK(fs::exists(flags));
+    CHECK_MSG(of(report, Stage::pictures).note.find("1 kept") != std::string::npos,
+              of(report, Stage::pictures).note);
+  }
   CHECK(fs::exists(report.dir / ge::classic::sound_file("world/hum.wav")));
   // What the two hold different files by: the second's own in its folder, nothing else there.
   const fs::path own = ge::classic::program_dir(report.dir, true);

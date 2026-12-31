@@ -408,6 +408,18 @@ TEST(a_title_demo_gives_way_to_a_map_asked_for_before_it_starts) {
   CHECK(!menu_gives_way(AskedElsewhere{.joined = true}, false, true));
 }
 
+// `+playdemo` on the command line, and a `playdemo` in a commands file, run before the frame looks
+// at what was asked: the demo waiting is still told as asked for, so the start menu goes. The
+// title's own demo waiting is not.
+TEST(a_demo_asked_for_before_the_frame_looks_is_the_players_ask) {
+  using shooters_edge::client::demo_asked_before;
+  CHECK(demo_asked_before("four", "four", false, false) != "four");    // waiting since the start
+  CHECK(demo_asked_before("four", "", true, false) != "four");         // a commands file's, now
+  CHECK(demo_asked_before("demo1", "demo1", false, true) == "demo1");  // the title's, waiting
+  CHECK(demo_asked_before("demo1", "", true, true) == "demo1");        // the title's, set now
+  CHECK(demo_asked_before("four", "demo1", true, true) == "demo1");    // over the title's
+}
+
 // A recording's player in a pool, read off the level's point hull (Quake's and QuakeWorld's
 // streams do not say it): the feet, the waist and the eyes as a local game counts them.
 TEST(the_liquid_a_recordings_player_stands_in) {

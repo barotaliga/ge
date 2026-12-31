@@ -14,6 +14,7 @@
 #include "shooters_edge/classic/short_names.hpp"
 #include "shooters_edge/client/demos/demo_caption.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_screen.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/games/q1/defs/q1_team_gear.hpp"
 #endif
@@ -108,6 +109,10 @@ void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places, 
   hud.place = place_words(hud, places);
   hud.watching = watching ? plain_text(watching_line(s, hud.shown)) : std::string();
   hud.teamscores = watching ? plain_text(match_line(s, hud.shown)) : std::string();
+}
+
+void own_screen_says(hud::Hud& hud, const GameScreen* own) {
+  if (own != nullptr && own->says_watched()) hud.watching.clear(), hud.teamscores.clear();
 }
 
 namespace {
