@@ -334,7 +334,7 @@ ui::Image draw_letter(const Drawn& d, const ge::classic::MetalRamp& copper) {
       if (y == kRows - 1) step = 11;
       const std::array<float, 3> c = copper.at(8 * step + 4);
       uint8_t* to = px(out, x + 1, y + kTop);
-      for (size_t k = 0; k < 3; k++) to[k] = static_cast<uint8_t>(c[k] + 0.5f);
+      for (size_t k = 0; k < 3; k++) to[k] = static_cast<uint8_t>(std::lround(c[k]));
       to[3] = 255;
     }
   close_rim(out);

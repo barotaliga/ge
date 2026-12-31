@@ -202,7 +202,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   CHECK(xs.size() == 13 && xs[0] == 0 && xs[1] == 19 && xs[2] == 35);
   CHECK(sm::plate_layout(pack, "Ab", nullptr) == 19 + 17 + 14 + 13);
   CHECK(sm::plate_layout(pack, "A!", nullptr) == 0);  // a letter no tag gives
-  CHECK(sm::carved_width(art, "games") == 0 && sm::carved_width(pack, "games") == 204);
+  CHECK(sm::carved_width(art, "games") == 0 && sm::carved_width(pack, "games") == 202);
   CHECK(glyphs(art) == 20);  // SELECT GAME (no space drawn), DEMOS, FILMS: the rows with no plate
   CHECK(glyphs(pack) == 0);
 

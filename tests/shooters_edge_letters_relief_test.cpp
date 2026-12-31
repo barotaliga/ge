@@ -33,7 +33,8 @@ gc::ReliefLetter box() {
   l.in.assign(144, 0);
   l.light.assign(144, 0);
   for (int y = 2; y < 10; y++)
-    for (int x = 3; x < 9; x++) l.in[size_t(y * 12 + x)] = 1, l.light[size_t(y * 12 + x)] = 80;
+    for (int x = 3; x < 9; x++)
+      l.in[size_t(y) * 12 + size_t(x)] = 1, l.light[size_t(y) * 12 + size_t(x)] = 80;
   return l;
 }
 
@@ -121,7 +122,9 @@ TEST(quakes_capitals_fill_their_boxes_in_whole_pieces) {
                           1, 2, 2, 1, 2, 3, 3, 2, 1, 1, 1, 1, 1};
   for (char c = 'A'; c <= 'Z'; c++) {
     gc::ReliefLetter l = shooters_edge::menu::copper_letter(c);
-    const auto in = [&](int x, int y) -> uint8_t& { return l.in[size_t(y * l.w + x)]; };
+    const auto in = [&](int x, int y) -> uint8_t& {
+      return l.in[size_t(y) * size_t(l.w) + size_t(x)];
+    };
     int left = l.w, right = 0, top = l.h, foot = 0;  // where the metal reaches
     for (int y = 0; y < l.h; y++)
       for (int x = 0; x < l.w; x++)

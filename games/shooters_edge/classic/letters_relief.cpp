@@ -230,7 +230,7 @@ void smooth_relief(ReliefLetter& l, int speck, int pit) {
         seen[at(x, y)] = 1;
         bool open = false;
         for (size_t i = 0; i < part.size(); i++) {
-          const auto [px, py] = part[i];
+          const int px = part[i][0], py = part[i][1];
           for (int b = -1; b <= 1; b++)
             for (int a = -1; a <= 1; a++) {
               if (a != 0 && b != 0 && !corners) continue;
@@ -313,9 +313,9 @@ assets::Image draw_relief(const ReliefLetter& letter, const ReliefLook& look, in
       uint8_t* to = &out.rgba[(size_t(y) * size_t(width) + size_t(x)) * 4];
       const float share = face / alpha;
       for (size_t k = 0; k < 3; k++)
-        to[k] =
-            uint8_t(std::clamp(metal[k] * share + look.rim[k] * (1 - share), 0.0f, 255.0f) + 0.5f);
-      to[3] = uint8_t(255 * std::min(alpha, 1.0f) + 0.5f);
+        to[k] = uint8_t(
+            std::lround(std::clamp(metal[k] * share + look.rim[k] * (1 - share), 0.0f, 255.0f)));
+      to[3] = uint8_t(std::lround(255 * std::min(alpha, 1.0f)));
     }
   return out;
 }
