@@ -143,11 +143,13 @@ TEST(one_map_s_textures_go_alone_into_a_pack_of_any_ending) {
   CHECK(!zip.entries.empty());
   bool sky = false;
   for (const auto& e : zip.entries) {
-    CHECK_MSG(e.path.starts_with("textures/b_hall/"), e.path);
-    sky = sky || e.path.find("_solid.") != std::string::npos;
+    CHECK_MSG(e.name.starts_with("textures/b_hall/"), e.name);
+    sky = sky || e.name.find("_solid.") != std::string::npos;
   }
-  // Only the walls were made: a whole run still has its work to do.
-  CHECK(!fs::exists(root / "cache/sounds.partial") && report.files == zip.entries.size());
+  CHECK(sky && report.files == zip.entries.size());
+  // Only its textures were made: the sounds are left to a whole run.
+  for (const fs::directory_entry& e : fs::directory_iterator(root / "cache"))
+    CHECK(!fs::exists(e.path() / "upscaled/sound") && fs::exists(e.path() / "upscaled/textures"));
   o.map = "nowhere";
   o.out = root / "nowhere.pak";
   CHECK(!ce::share_upscaled(src, root / "cache", o, &report, &error));
