@@ -405,6 +405,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                    int width, int height, std::string_view /*centre*/,
                                    const ge::hud::CrosshairSettings* crosshair) {
   over_.status = nullptr;
+  says_watched_ = false;
   const RtcwDemoView* view = rtcw_demo_view(ds);
   if (view == nullptr) return false;
   open_files();
@@ -447,6 +448,10 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   // The page of sides leaves the game a smaller picture, which has no mark.
   aim(match_pages.pages.sides_up() ? nullptr : crosshair, art, in);
   const bool plays = view->release == ge::classic::RtcwRelease::kMulti && view->match.texts;
+  constexpr size_t kSideKept = 3;
+  says_watched_ = plays && in.on.draw_2d &&
+                  ((view->player.move_flags & ge::classic::kRtcwFlagFollow) != 0 ||
+                   view->player.persistant[kSideKept] == hud::kRtcwWatchers);
   if (plays) {
     const server::BspMap* world = shared_2d_ != nullptr ? shared_2d_->world : nullptr;
     const RtcwClearLine clear = [world](ge::shooter::Vec3f a, ge::shooter::Vec3f b) {

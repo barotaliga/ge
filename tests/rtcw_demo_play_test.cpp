@@ -300,7 +300,7 @@ TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
     CHECK(s.title == "Village");
     CHECK(v.music && v.music->size() == 1 && v.music->front().text == "sound/music/calm");
     CHECK(v.hud.centre == "You found a secret area" && v.hud.objective == "Objective met");
-    CHECK(s.prints.size() == 2 && !v.waits);
+    CHECK(s.prints.size() == 2 && !s.prints[0].quiet && !v.waits);
   }
   {
     const cl::RtcwDemoView& v = w.next();
@@ -337,7 +337,7 @@ TEST(what_a_player_calls_out_is_heard_written_and_shown_by_the_list_of_his_side)
   {
     const cl::RtcwDemoView& v = w.next();
     const hud::RtcwSpoke& spoke = v.match.spoke[3];
-    CHECK(heard(s, "axis/medic.wav") == 1 && s.prints.size() == 1);
+    CHECK(heard(s, "axis/medic.wav") == 1 && s.prints.size() == 1 && s.prints[0].quiet);
     CHECK_MSG(v.match.chat.size() == 1 && v.match.chat[0].text == "(Hans)^3( ): ^5Sani!",
               v.match.chat.empty() ? "no chat" : v.match.chat[0].text);
     CHECK(spoke.at[1] == 20 && std::abs(spoke.until - v.time_ms - 12000) <= 50);
