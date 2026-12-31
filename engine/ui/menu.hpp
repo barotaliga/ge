@@ -17,7 +17,15 @@
 //   - back:    returns to the page below (the same as the back press).
 // An item may be `disabled` (shown, skipped by the focus) and `prominent` (a bigger slab: the
 // one press most players want, PLAY or RESUME), and may carry a `picture` the view shows large
-// beside the column while it has the focus (a save slot's, a level's).
+// beside the column while it has the focus (a save slot's, a level's). A disabled item may say why
+// it cannot be changed now (`why`, a word: CLASSIC, SERVER), which stands where its value would.
+//
+// SIMPLE AND ADVANCED. An item may be `advanced`: with `Menu::show_advanced` off it is not shown,
+// nor is a heading whose rows are all hidden, and the focus passes it. `shown` is the one answer
+// (the layout, the pointer and any view of a game's own ask it). A game marks the rows that are not
+// at their defaults (`changed`), and `hidden_changed` counts those a page hides, so a simple page
+// never hides a changed setting without saying so. On in the model: a game that marks nothing
+// advanced has nothing to switch.
 //
 // INPUT is what the game's input layer (M19's `menu` context) made of this frame's presses, each
 // an edge (true on the frame it was pressed): up, down, left, right, accept, back; and the pointer
@@ -46,7 +54,8 @@
 // ge:keywords label back focus navigation cursor keyboard gamepad pointer mouse event options
 // ge:keywords pause settings menu-sound menu-cue click navigate-sound recipe menu_press
 // ge:keywords menu_list scripted-presses describe-page text-entry text-field typed erase
-// ge:keywords scroll long-page shown_from
+// ge:keywords scroll long-page shown_from simple advanced show_advanced hidden_changed dimmed-why
+// ge:keywords show_row changed-setting
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
 #pragma once
@@ -70,6 +79,10 @@ struct Item {
   std::string hint{};   // a line about the item, shown while it has the focus
   std::string opens{};  // action: the page it opens, or ""
   bool disabled = false;
+  std::string why{};      // disabled: why, a word shown where the value would stand
+  bool advanced = false;  // shown only while the menu shows advanced rows
+  bool changed = false;   // not at its default (`Menu::hidden_changed` counts these)
+  std::string words{};    // more words a search finds it by (a setting's names), split by spaces
   bool prominent = false;
   bool on = false;                     // toggle
   std::vector<std::string> choices{};  // choice
@@ -92,6 +105,8 @@ struct Page {
   int focus = -1;  // the focused item; -1 before the page is first shown
   // The first row in sight on a page too long for the screen, as last laid out (the header).
   int shown_from = 0;
+  bool searched = true;    // whether a search over the menu looks here (menu_search.hpp)
+  std::string revealed{};  // an advanced item shown all the same until the page closes (`show_row`)
 
   Item* find(std::string_view item_id);
   const Item* find(std::string_view item_id) const;
@@ -133,6 +148,7 @@ class Menu {
   const std::vector<std::string>& stack() const { return stack_; }
   // Every page, in the order added (a game's page filler walks them).
   std::deque<Page>& pages() { return pages_; }
+  const std::deque<Page>& pages() const { return pages_; }
   bool at_root() const { return stack_.size() <= 1; }
 
   // Opens `id` over the page up (a press on an item that `opens` does this).
@@ -141,6 +157,19 @@ class Menu {
   bool close(std::vector<MenuEvent>* events = nullptr);
   // Back to the root, closing every page over it.
   void reset();
+
+  // Opens `id` with the focus on `item_id`: a search's result picked. A page already under the one
+  // up is gone back to. An advanced item is shown there until the page closes, whatever the mode;
+  // on an item that takes no focus, the nearest stop after it has it. False when there is no such
+  // page or item.
+  bool show_row(std::string_view id, std::string_view item_id,
+                std::vector<MenuEvent>* events = nullptr);
+
+  // Whether advanced items are shown (the header).
+  bool show_advanced = true;
+  bool shown(const Page& page, size_t index) const;
+  // The page's rows that are changed and not shown.
+  int hidden_changed(const Page& page) const;
 
   // The focus: moved by `step` stops (wrapping), set directly, or the first stop.
   void move_focus(int step);
@@ -154,6 +183,9 @@ class Menu {
   std::vector<MenuEvent> input(const MenuInput& in, const std::vector<Rect>& hit = {});
 
  private:
+  bool stops(const Page& p, int index) const;
+  int next_stop(const Page& p, int from, int dir) const;
+  void settle_focus(Page& p) const;
   void press(Item& item, std::vector<MenuEvent>& out);
   void adjust(Item& item, int dir, std::vector<MenuEvent>& out);
   void scroll(Page& p, const MenuInput& in, const std::vector<Rect>& hit);
@@ -169,7 +201,7 @@ inline MenuCue louder(MenuCue a, MenuCue b) { return a > b ? a : b; }
 MenuCue menu_cue(const std::vector<MenuEvent>& events, bool moved);
 
 // The value an item shows on its right: "ON"/"OFF", the choice, the slider's number with its unit,
-// the text typed.
+// the text typed; for a disabled item that says why, that.
 std::string item_value(const Item& item, std::string_view on = "ON", std::string_view off = "OFF");
 
 // SCRIPTED PRESSES (a recipe's `menu_press`, docs/console.md § Recipes): a key's name added to one
@@ -178,7 +210,8 @@ std::string item_value(const Item& item, std::string_view on = "ON", std::string
 // A recipe types into a text item with `menu_type <text>` (the words as `typed`).
 bool menu_key(std::string_view name, MenuInput& in);
 // The page up as lines an agent reads (a recipe's `menu_list`): the page's id and title, then one
-// line an item: '>' for the focus, '-' for a disabled item, its id, its text, and its value.
+// line an item shown: '>' for the focus, '-' for a disabled item, its id, its text, and its value;
+// last, how many changed rows it hides, when it does.
 std::string describe_page(const Menu& menu);
 
 }  // namespace ge::ui

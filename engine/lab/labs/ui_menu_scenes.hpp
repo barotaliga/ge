@@ -161,6 +161,52 @@ inline Menu long_page() {
   return m;
 }
 
+// A settings page as a game has it: simple and advanced rows, two of them changed, one held by the
+// look the player chose, and a page beside it for a search to find.
+inline Menu settings_page() {
+  Menu m;
+  m.add_page("root").items = {{.id = "video", .text = "VIDEO", .opens = "video"},
+                              {.id = "sound", .text = "SOUND", .opens = "sound"}};
+  const auto slider = [](std::string id, std::string text, double value, bool advanced,
+                         bool changed) {
+    return Item{.id = std::move(id),
+                .text = std::move(text),
+                .kind = ItemKind::slider,
+                .hint = "What this row changes, in a line",
+                .advanced = advanced,
+                .changed = changed,
+                .value = value,
+                .min = 0,
+                .max = 100,
+                .step = 5,
+                .unit = "%"};
+  };
+  m.add_page("video", "VIDEO").items = {
+      {.id = "quality",
+       .text = "QUALITY",
+       .kind = ItemKind::choice,
+       .hint = "How much is drawn. Lower is faster",
+       .choices = {"CLASSIC", "LOW", "HIGH", "VERY HIGH"}},
+      {.id = "bloom",
+       .text = "BLOOM",
+       .kind = ItemKind::toggle,
+       .disabled = true,
+       .why = "CLASSIC",
+       .words = "r_bloom glow"},
+      slider("bright", "BRIGHTNESS", 60, false, true),
+      {.id = "h-detail", .text = "DETAIL", .kind = ItemKind::label},
+      slider("texture", "TEXTURE DETAIL", 80, true, true),
+      slider("grass", "GRASS DISTANCE", 40, true, false),
+      {.id = "h-window", .text = "WINDOW", .kind = ItemKind::label},
+      {.id = "full", .text = "FULLSCREEN", .kind = ItemKind::toggle, .on = true},
+      slider("limit", "FRAME LIMIT", 50, true, false),
+      {.id = "back", .text = "BACK", .kind = ItemKind::back}};
+  m.add_page("sound", "SOUND").items = {slider("volume", "VOLUME", 70, false, false),
+                                        {.id = "back", .text = "BACK", .kind = ItemKind::back}};
+  m.open("video");
+  return m;
+}
+
 inline MenuStyle front_style() {
   MenuStyle st;
   st.logo = "FALL LINE";
