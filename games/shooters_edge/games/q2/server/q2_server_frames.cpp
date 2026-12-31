@@ -476,6 +476,9 @@ void fill_rows(Q2Server& s) {
     e.absmax = e.origin + p.maxs;
     e.flags = p.on_ground ? sh::kFlagOnGround : 0;
     e.waterlevel = p.water_level;
+    e.watertype = (p.water_type & sh::kSqLava) != 0    ? sh::kContentsLava
+                  : (p.water_type & sh::kSqSlime) != 0 ? sh::kContentsSlime
+                                                       : sh::kContentsWater;
     e.health = p.health;
     e.frame = p.pose.frame;
     const bool unseen = c.spectator || s.intermission_at > 0;

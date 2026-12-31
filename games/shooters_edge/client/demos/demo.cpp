@@ -20,6 +20,7 @@
 #include <cstring>
 
 #include "replay/keys_trail.hpp"
+#include "replay/merge.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 
@@ -28,7 +29,12 @@ namespace shooters_edge::client {
 int demo_series_next(Demo& d, std::string& error) {
   if (d.series == nullptr || d.series_at + 1 >= d.series->entries.size()) return 0;
   std::shared_ptr<const DemoSeries> series = d.series;
-  const size_t at = d.series_at + 1;
+  size_t at = d.series_at + 1;
+  // Of a match's views, the next level's first: the others of this level show the same moments.
+  if (series->views())
+    while (at < series->entries.size() && series->level_of[at] == series->level_of[d.series_at])
+      at++;
+  if (at >= series->entries.size()) return 0;
   const DemoFormat format = d.state.format;
   Demo next;
   if (!open_demo(series->entries[at], next, error, d.state.module)) {
@@ -102,6 +108,11 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
       series->names.push_back(e.name);
       series->entries.emplace_back(e.bytes.begin(), e.bytes.end());
     }
+    ge::replay::MergedViews merged;
+    std::string not_views;
+    if (ge::replay::read_views(view, merged, not_views) &&
+        merged.views.size() == series->entries.size())
+      for (const ge::replay::ViewEntry& v : merged.views) series->level_of.push_back(v.level);
     std::vector<ge::vfs::Wrapping> layers = std::move(out.layers);
     const bool truncated = out.truncated || !view.cut.empty();
     if (!open_demo(series->entries[0], out, error, loaded)) {

@@ -1201,6 +1201,8 @@ TEST(a_served_player_is_read_and_stood_where_a_recording_began) {
   t.connect();
   t.run(3);
   CHECK(q3_served_player(t.server.state, 0, was));
+  CHECK(!was.dead && was.liquid == 0 && was.health > 100 && was.eye == 26);
+  CHECK(!was.on_ground && was.velocity.z < 0);  // the hall has no floor under him
   shooters_edge::server::PlayerPlace to = was;
   to.origin.x += 16;
   to.view = {10, 45, 0};

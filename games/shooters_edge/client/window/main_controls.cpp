@@ -28,6 +28,10 @@
 #include <vector>
 
 #include "input/controls_file.hpp"
+#include "input/move_script.hpp"
+#include "shooter/controls.hpp"
+#include "shooter/hull.hpp"
+#include "shooter/rules_world.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -66,6 +70,19 @@ gi::ControlsPlace place_of(const sv::PlayerPlace& p) {
   out.angles = {p.view.x, p.view.y, p.view.z};
   out.velocity = {p.velocity.x, p.velocity.y, p.velocity.z};
   return out;
+}
+
+std::string_view liquid_word(int contents) {
+  switch (contents) {
+    case sh::kContentsWater:
+      return "water";
+    case sh::kContentsSlime:
+      return "slime";
+    case sh::kContentsLava:
+      return "lava";
+    default:
+      return "";
+  }
 }
 
 sh::Vec3f vec(const std::array<double, 3>& v) {
@@ -156,7 +173,7 @@ struct Host {
     const net::Remote& r = e.remote;
     if (r.active && r.demo.state.map.empty()) return std::nullopt;  // still joining
     if (sv::PlayerPlace p; void* const game = served_game(r)) {
-      if (!r.joined->served_player(r, game, p)) return std::nullopt;
+      if (!r.joined->served_player(r, game, p) || p.dead) return std::nullopt;
       p.view = r.view + r.held_turn;
       return place_of(p);
     }
@@ -169,6 +186,38 @@ struct Host {
     const PlayerState me = player_state(e.listen);
     if (me.dead) return std::nullopt;
     return place_of({me.origin, e.listen.view, me.velocity});
+  }
+
+  // How he stands and how far the mouse turns him, for a movement script and the log. On someone
+  // else's server nothing plays, so nothing is asked.
+  std::optional<gi::ControlsSense> sense() const {
+    if (stages == nullptr) return std::nullopt;
+    const net::Remote& r = e.remote;
+    sv::PlayerPlace p;
+    if (void* const game = served_game(r)) {
+      if (r.demo.state.map.empty() || !r.joined->served_player(r, game, p)) return std::nullopt;
+      p.view = r.view + r.held_turn;
+    } else {
+      if (!on_own_rules(e) || e.listen.server->world.entities.size() < 2) return std::nullopt;
+      const PlayerState me = player_state(e.listen);
+      const sh::WorldEntity& in = e.listen.server->world.entities[1];
+      p = {.origin = me.origin, .view = e.listen.view, .velocity = me.velocity};
+      p.eye = me.view_ofs.z;
+      p.health = me.health;
+      p.on_ground = me.on_ground;
+      p.dead = me.dead;
+      p.liquid = in.waterlevel > 0 ? in.watertype : 0;
+    }
+    gi::ControlsSense out;
+    out.place = place_of(p);
+    out.eye = p.eye;
+    out.on_ground = p.on_ground;
+    out.dead = p.dead;
+    out.in = liquid_word(p.liquid);
+    out.health = p.health;
+    const sh::MouseDegrees turn = sh::mouse_degrees(e.controls);
+    out.degrees_a_count = {turn.right, turn.down};
+    return out;
   }
 
   bool load(const gi::ControlsStart& s, const std::vector<uint8_t>& save, std::string& why) {
@@ -236,7 +285,12 @@ struct Host {
                         !r.late.load_ask.empty() || !r.folder_ask.empty() || r.copy_in.running() ||
                         (served && local_server().run.running());
     idle = in || coming ? 0 : idle + 1;
-    stood = in && place() ? stood + 1 : 0;
+    const bool stands = in && place();
+    if (served && in && !stands && e.remote.joined->serve_past_opening != nullptr) {
+      to_game();  // the level waits under no menu
+      e.remote.joined->serve_past_opening(e.remote, served_game(e.remote));
+    }
+    stood = stands ? stood + 1 : 0;
     return stood > kSettleFrames;
   }
 
@@ -285,6 +339,7 @@ ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stage
           .ready = [h] { return h->ready(); },
           .put = [h](const gi::ControlsStart& s) { h->put(s); },
           .place = [h] { return h->place(); },
+          .sense = [h] { return h->sense(); },
           .to_game = [h] { h->to_game(); },
           .folder = [h] { return h->folder(); },
           .terminal = {}};

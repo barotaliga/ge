@@ -92,6 +92,11 @@ struct LibraryRules {
 // (client/window/main_controls.cpp). Map units and degrees (pitch down positive).
 struct PlayerPlace {
   sh::Vec3f origin, view, velocity;
+  // How he stands, for whoever reads it (`NetModule::served_player`); a placing takes none of it.
+  float eye = 0;  // his eye over `origin`
+  float health = 0;
+  bool on_ground = false, dead = false;
+  int liquid = 0;  // what he is in (genres/shooter/hull.hpp's contents numbers); 0 nothing
 };
 
 struct GameModule {
