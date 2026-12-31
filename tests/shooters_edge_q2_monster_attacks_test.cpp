@@ -1,7 +1,7 @@
-// Quake II's monsters' attacks as one code (q2/defs/q2_monster_attacks.hpp), over a bare world that
-// writes down what is asked of it: when each shot of an attack falls, how a loop goes on, what a
-// blow, a tongue and a leap ask, and which attack is taken. Quake II's own rules and Quake's
-// campaign run the same functions; their own tests hold what each world makes of them.
+// Quake II's monsters' attacks as one code (games/q2/defs/q2_monster_attacks.hpp), over a bare
+// world that writes down what is asked of it: when each shot of an attack falls, how a loop goes
+// on, what a blow, a tongue and a leap ask, and which attack is taken. Quake II's own rules and
+// Quake's campaign run the same functions; their own tests hold what each world makes of them.
 //
 // ge:summary Quake II's monsters' shared attacks: shot times, loops, blows, the choice, the aim
 // ge:keywords q2_acts monster-assault monster-attack attack-timing choose-attack one-path remix
@@ -14,8 +14,8 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q2/defs/q2_monster_attacks.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_attacks.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
 
 namespace gc = ge::classic;
 namespace acts = gc::q2_acts;

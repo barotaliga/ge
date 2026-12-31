@@ -25,7 +25,7 @@ The engine exists to be fast (G2). Speed is proven by measurement.
 
 ## Measuring
 
-- **A game's step**: `ge bench`, `ge profile`, `ge mem` and `ge leaks` (`engine/cli/perf.hpp`
+- **A game's step**: `ge bench`, `ge profile`, `ge mem` and `ge leaks` (`engine/cli/ge/perf.hpp`
   over the play executable's `play bench`, `engine/play/bench.hpp`): the pilot plays a seed once,
   its log is replayed `--repeats` times with every zone recording, and a step's time is its
   median over the repeats. `--tag=before`, then `--compare=before`, for the PR. The release

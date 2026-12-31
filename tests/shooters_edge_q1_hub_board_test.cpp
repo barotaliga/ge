@@ -1,12 +1,12 @@
-// games/shooters_edge/q1/client/q1_hub_board.hpp: Quake's board of the scores key for the hub,
-// from a server's record. The columns stand where the key's board has them; what a record does not
-// tell is left out with its heading and what follows moves up; a team game has the teams' board
+// games/shooters_edge/games/q1/client/q1_hub_board.hpp: Quake's board of the scores key for the
+// hub, from a server's record. The columns stand where the key's board has them; what a record does
+// not tell is left out with its heading and what follows moves up; a team game has the teams' board
 // over the players'; more players than the screen's rows are all listed.
 //
 // ge:summary Test: Quake's scoreboard for the hub laid out from a server's record
 // ge:keywords test q1 qw hub scoreboard hub_board ranking team-board
 // ge:skill net ui testing
-#include "shooters_edge/q1/client/q1_hub_board.hpp"
+#include "shooters_edge/games/q1/client/q1_hub_board.hpp"
 
 #include <algorithm>
 

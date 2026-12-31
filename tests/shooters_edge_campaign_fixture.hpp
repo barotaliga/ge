@@ -5,7 +5,7 @@
 //
 // ge:summary Tests' fixture: the campaign mod on the campaign host, fields, calls and frames
 // ge:keywords test fixture campaign-mod campaign-host qc-call arena
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #pragma once
 
 #include <filesystem>
@@ -14,17 +14,17 @@
 #include <vector>
 
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
 namespace campfix {
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 namespace se = shooters_edge::sim;
 

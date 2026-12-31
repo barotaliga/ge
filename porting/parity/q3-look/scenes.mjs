@@ -15,7 +15,7 @@
 //
 // ge:summary Lists each Quake III map's first player starts as views for the look check
 // ge:keywords parity look pixel-match views player-start pk3 entities working-area
-// ge:skill brush
+// ge:skill bsp
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';

@@ -1,6 +1,6 @@
 // ge:summary A bot map's areas from its space: leaves to areas, floor cuts, joins, the records
 // ge:keywords bot-map aas-build botmap areas gravity-cut area-merge face-merge botmap_areas
-// ge:skill gen3 bots brush
+// ge:skill gen3 bots bsp
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #include "gen3/botmap_areas.hpp"
 

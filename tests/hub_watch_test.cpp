@@ -15,7 +15,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
 #include "replay/stream.hpp"

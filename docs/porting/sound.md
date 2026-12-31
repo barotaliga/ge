@@ -15,14 +15,14 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Engine | `engine/net/voice.hpp`, `voice_codec.hpp`, `engine/console/talk.hpp` | Voice chat: Opus, the gate and push-to-talk, the host's relay by route, the jitter buffer, the mix; the talk commands |
 | Engine | `engine/audio/faders.hpp` | The buses by what a sound is: effects, music, ambience; `volume` the master over effects and ambience, `s_effectsvolume`, `s_ambientvolume`, `bgmvolume` (`s_musicvolume`) |
 | Engine | `engine/audio/meter.hpp` | A sound checked by its meters when nobody can listen |
-| Classic enhance | `games/shooters_edge/classicenhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
+| Classic enhance | `games/shooters_edge/enhance/sound.hpp` | The pack's sounds denoised, at 48 kHz, the top band rebuilt (`s_upscale`) |
 | Shell | `games/shooters_edge/sound/ambience.hpp` | Ambience by leaf: water and sky levels off the map |
-| Shell | `games/shooters_edge/client/listen_sound.hpp`, `demo_sound.hpp`, `demo_heard.hpp`, `menu_sound.hpp`, `own_sounds.hpp` | The window's own game heard, a recording's sounds, the menu's clicks from the game's recordings, the game's own WAVs under the classic names |
-| Shell | `games/shooters_edge/client/drawn_sounds.hpp` | Sounds only the drawing knows: a drawn effect tells one once (`once`), or a hum for as long as it is drawn (`hum`), each with its own identity and loudness |
-| Shell | `games/shooters_edge/q1/net/qw_talk.hpp`, `net/voice_out.hpp`, `client/demo_voice.hpp` | Who hears a chat line or a voice on our server (all, team, near by earshot and walls, a slot), the voice message, voices in recordings |
+| Shell | `games/shooters_edge/client/listen/listen_sound.hpp`, `demo_sound.hpp`, `demo_heard.hpp`, `menu_sound.hpp`, `own_sounds.hpp` | The window's own game heard, a recording's sounds, the menu's clicks from the game's recordings, the game's own WAVs under the classic names |
+| Shell | `games/shooters_edge/client/sound/drawn_sounds.hpp` | Sounds only the drawing knows: a drawn effect tells one once (`once`), or a hum for as long as it is drawn (`hum`), each with its own identity and loudness |
+| Shell | `games/shooters_edge/games/q1/net/qw_talk.hpp`, `net/voice_out.hpp`, `client/demos/demo_voice.hpp` | Who hears a chat line or a voice on our server (all, team, near by earshot and walls, a slot), the voice message, voices in recordings |
 | Shell | `games/shooters_edge/profiles/remix_sounds.hpp` | Remix's sound pairs by role |
-| Classic | `games/shooters_edge/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
-| Classic | `games/shooters_edge/q2/defs/q2_loop_merge.hpp` | Copies of one looped sound merged into one voice, each ear held to full: Quake II's entity loops (`al_merge_looping`), Quake's level loops (always) |
+| Classic | `games/shooters_edge/games/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
+| Classic | `games/shooters_edge/games/q2/defs/q2_loop_merge.hpp` | Copies of one looped sound merged into one voice, each ear held to full: Quake II's entity loops (`al_merge_looping`), Quake's level loops (always) |
 | Classic | `games/shooters_edge/classic/loop_law.hpp` | How far a game's entity loops carry, by the law its adapter states (`GameAdapter::loops`): whole within a distance, then down a part a unit; copies of one recording one voice, as loud as they are together; the same line for its sounds played once (`GameAdapter::once`) |
 | Classic | `games/shooters_edge/classic/content/soundtrack.hpp` (`music_file`) | A track by its file's name under `music/` (`ogg play <name>`, a server's music by text) |
 
@@ -32,7 +32,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | --- | --- | --- | --- | --- |
 | Files | WAV under `sound/` | WAV under `sound/`; player sounds by figure | WAV and other formats | sound lumps in the archive (a new reader) |
 | Ambience | by the map's leaves | by the map's entities' loop sounds | entity loops | sector sounds |
-| Footsteps | none (remix's `cr_sounds q2` makes Quake II's: `g_footsteps 1` on the classic rules) | its own, by the surface's `.mat` material (`cl_footsteps`) | its own by the surface's words (`q3/client/q3_event_sounds`) | none |
+| Footsteps | none (remix's `cr_sounds q2` makes Quake II's: `g_footsteps 1` on the classic rules) | its own, by the surface's `.mat` material (`cl_footsteps`) | its own by the surface's words (`games/q3/client/q3_event_sounds`) | none |
 | On the ambience bus | the water's and the sky's beds, the level's static loops | the entities' loops (`s_ambient`) | entity loops | sector sounds |
 | Looped sounds of one kind | the level's loops of one file merged into one, always | entity loops merged into one (`al_merge_looping`) | merged | none |
 | The music switched off | stops (`cd off`) | pauses where it is (`ogg_enable`, the console's `off_pauses`) | | |

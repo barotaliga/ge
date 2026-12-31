@@ -1,7 +1,7 @@
 // LAB `se-held`: A CLASSIC GAME'S OWN FIRST-PERSON WEAPONS, through its adapter
-// (client/game_adapter.hpp's `held_weapons`, client/held.hpp's `load_held_set`), drawn on the CPU
-// in the engine's stone corridor (viewmodel/stage.hpp) and stepped through the game's hand
-// (view/hand.hpp) at the eye, where the game's files author them:
+// (client/module/game_adapter.hpp's `held_weapons`, client/held/held.hpp's `load_held_set`), drawn
+// on the CPU in the engine's stone corridor (viewmodel/stage.hpp) and stepped through the game's
+// hand (view/hand.hpp) at the eye, where the game's files author them:
 //
 //   - HELD: the eight at rest, in the number keys' order.
 //   - FIRED: the shotgun's shot frame by frame (its firing frames, the `fire` clip, at the
@@ -34,17 +34,17 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/first_person.hpp"
 #include "core/math.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/pak.hpp"
 #include "viewmodel/raster.hpp"
@@ -224,8 +224,8 @@ void run(ge::lab::Lab& lab) {
   }
   // The stride's bob: the weapon pushed forward by 0.4 of it, the eye carrying it once or twice.
   {
-    const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::brush::kUnitM);
-    const double speed = 320 * ge::brush::kUnitM;
+    const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::bsp::kUnitM);
+    const double speed = 320 * ge::bsp::kUnitM;
     std::vector<Picture> panels;
     std::vector<std::string> labels;
     double lo = 1e9, hi = -1e9;
@@ -247,11 +247,11 @@ void run(ge::lab::Lab& lab) {
         }
         panels.push_back(draw(f, vm::stage_lights(vm::StageLight::day, at, mid), at));
         char label[48];
-        std::snprintf(label, sizeof label, "BOBHEAD %d  BOB %+.1f", head, bob / ge::brush::kUnitM);
+        std::snprintf(label, sizeof label, "BOBHEAD %d  BOB %+.1f", head, bob / ge::bsp::kUnitM);
         labels.emplace_back(label);
       }
     }
-    lab.metric("bob.forward-travel", (hi - lo) / ge::brush::kUnitM, "units");
+    lab.metric("bob.forward-travel", (hi - lo) / ge::bsp::kUnitM, "units");
     lab.shot(
         {"bob",
          "THE WEAPON'S BOB",
@@ -304,7 +304,7 @@ void run(ge::lab::Lab& lab) {
                            dz = now[v + 2] - was[v + 2];
               step += std::sqrt(dx * dx + dy * dy + dz * dz);
             }
-            step = step * 3 / double(now.size()) / ge::brush::kUnitM;
+            step = step * 3 / double(now.size()) / ge::bsp::kUnitM;
             line.x.push_back(t);
             line.y.push_back(step);
             sum += step;
@@ -390,7 +390,7 @@ const ge::lab::LabSpec kSpec{
     "se-held",
     ge::lab::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/game_adapter (held_weapons) and view/hand (at the eye)",
+    "games/shooters_edge/client/module/game_adapter (held_weapons) and view/hand (at the eye)",
     "shooter",
     "Does a classic game draw only its own first-person weapons, read through its adapter and "
     "held at the eye, with their own firing frames?",

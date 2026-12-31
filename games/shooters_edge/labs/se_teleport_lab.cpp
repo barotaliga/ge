@@ -46,21 +46,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -111,7 +111,7 @@ struct Tele {
 };
 
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -126,8 +126,8 @@ struct Map {
   std::unique_ptr<cl::LoadedMap> loaded;  // a game folder's (null: the arena)
   sv::MapSpec spec;
   std::vector<sh::BrushModel> arena;
-  ge::brush::Map arena_level;             // the arena's entities and model boxes, as a BSP view
-  const ge::brush::Map* level = nullptr;  // the window's view of the level (its teleporters)
+  ge::bsp::Map arena_level;             // the arena's entities and model boxes, as a BSP view
+  const ge::bsp::Map* level = nullptr;  // the window's view of the level (its teleporters)
   std::vector<Tele> teles;
 };
 
@@ -442,9 +442,9 @@ void run(gl::Lab& lab) {
     m.spec.models = m.arena;
     m.spec.entities = kArenaEntities;
     std::string why;
-    ge::brush::parse_entities(kArenaEntities, &m.arena_level.entities, &why);
+    ge::bsp::parse_entities(kArenaEntities, &m.arena_level.entities, &why);
     for (const sh::BrushModel& b : m.arena) {
-      ge::brush::Model bm;
+      ge::bsp::Model bm;
       for (int k = 0; k < 3; k++) {
         bm.mins[k] = b.mins[k];
         bm.maxs[k] = b.maxs[k];

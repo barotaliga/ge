@@ -24,7 +24,7 @@
 
 #include <cstdint>
 
-#include "brush/compile/tree.hpp"
+#include "bsp/compile/tree.hpp"
 #include "gen3/aas.hpp"
 
 namespace ge::gen3 {

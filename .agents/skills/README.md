@@ -78,18 +78,18 @@ One skill per plugin, named after it (`docs/architecture.md` § Plugins).
 | Skill | One line |
 | --- | --- |
 | `racing` | `genres/racing`: the control tape, the record book's policy, the standings |
-| `mountain` | `kits/mountain`: the generated ski mountain, its generator and its rule book |
-| `skier` | `kits/skier`: the skier on the snow, its limits, the body and its injuries, the hand-built maps and the ride scenarios |
-| `snowmobile` | `kits/snowmobile`: the snowmobile on the snow, what throws its rider, the bot's hands on it and the sled scenarios |
-| `helicopter` | `kits/helicopter`: the helicopter in the air and on the snow, the downwash, the bot's hands on it and the heli scenarios |
-| `paramotor` | `kits/paramotor`: the powered speed wing a skier flies, the air it flies in, the bot's hands on it and the para scenarios |
-| `brush` | `kits/brush`: maps in the classic BSP families read into one view, the fixture writers that make test maps of each, and the `bsp` lab |
+| `mountain` | `games/fall_line/kits/mountain`: the generated ski mountain, its generator and its rule book |
+| `skier` | `games/fall_line/kits/skier`: the skier on the snow, its limits, the body and its injuries, the hand-built maps and the ride scenarios |
+| `snowmobile` | `games/fall_line/kits/snowmobile`: the snowmobile on the snow, what throws its rider, the bot's hands on it and the sled scenarios |
+| `helicopter` | `games/fall_line/kits/helicopter`: the helicopter in the air and on the snow, the downwash, the bot's hands on it and the heli scenarios |
+| `paramotor` | `games/fall_line/kits/paramotor`: the powered speed wing a skier flies, the air it flies in, the bot's hands on it and the para scenarios |
+| `bsp` | `kits/bsp`: maps in the classic BSP families read into one view, the fixture writers that make test maps of each, and the `bsp` lab |
 | `map-design` | Designing a multiplayer map: the game's movement numbers, layouts by mode, areas and tricks with an intent, and holding a map to it with bots (`map-moves`, `map-intent`) |
 | `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view, the fixture writers, smooth normals, and the `morph` lab |
 | `gen3` | `kits/gen3`: the third engine generation's shared technology moved out of Quake III Arena's module (M114), what a game on it hands in, and how a part moves in |
-| `classicenhance` | `games/shooters_edge/classicenhance`: the player's classic packs (shareware or full game) enhanced on the player's own machine into a local cache (textures, their maps, the lightmap stage), run through `ge tool` |
+| `enhance` | `games/shooters_edge/enhance`: the player's classic packs (shareware or full game) enhanced on the player's own machine into a local cache (textures, their maps, the lightmap stage), run through `ge tool` |
 | `rooms` | `kits/rooms`: the engine's own level format, rooms of plain geometry grown from their seeds (reliefs, caves), its text form and its lab |
-| `progs` | `kits/progs`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |
+| `quakec` | `kits/quakec`: the QC VM, the progs loader and checker, the builtin table and extensions, the assembler, `ge qc` and the qc lab; the mod server (`games/shooters_edge/server`) and the se-mod lab |
 | `shooter` | `genres/shooter`: the classic player move in floats, clip hulls and their trace, the recorded scenarios and the pmove lab |
 | `shooterbots` | `kits/shooterbots`: the bots any shooter links: the pilot, the nav, senses, aim, dodge, team talk's meanings, recipes read off people |
 | `classic` | `games/shooters_edge/classic` and each game's `defs/`: the classic games' content layer, protocol family and numbers, below their modules |

@@ -1,7 +1,7 @@
 ---
 title: A swing's frames are the stroke alone, and which hand strikes is measured, not guessed
 date: 2026-12-23
-scope: games/shooters_edge/q1/defs/q1_creature_moves.hpp, games/shooters_edge/q2/defs/q2_creature_moves.hpp, games/shooters_edge/client/world_fx_creatures.cpp
+scope: games/shooters_edge/games/q1/defs/q1_creature_moves.hpp, games/shooters_edge/games/q2/defs/q2_creature_moves.hpp, games/shooters_edge/client/effects/world_fx_creatures.cpp
 concepts: [muzzle, swing, swipe, stroke, wind-up, frames, vertex, model, film, compare]
 ---
 

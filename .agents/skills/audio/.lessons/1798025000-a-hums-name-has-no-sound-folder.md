@@ -1,7 +1,7 @@
 ---
 title: A hum is named under the sound folder; a wrong name is silence, not an error
 date: 2026-12-23
-scope: games/shooters_edge/client/drawn_sounds.hpp, games/shooters_edge/client/demo_sound.cpp
+scope: games/shooters_edge/client/sound/drawn_sounds.hpp, games/shooters_edge/client/demos/demo_sound.cpp
 concepts: [hum, drawn-sounds, sound-folder, silent, missing-recording, begun-count]
 ---
 

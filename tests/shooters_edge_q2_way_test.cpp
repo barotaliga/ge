@@ -1,6 +1,6 @@
 // WAYS FOUND AND PLAYED BY QUAKE II'S OWN MOVE (kits/shooterbots/way.hpp, way_feet.hpp): each kind
 // of leg on a map of brushes, up and down a ladder, stooped, through a narrow gap, through water,
-// over gaps, gone by the player's commands (q2/defs/q2_step.hpp).
+// over gaps, gone by the player's commands (games/q2/defs/q2_step.hpp).
 //
 // ge:summary Tests: the way search's legs on a brush map played to their goals by Quake II's move
 // ge:keywords test q2 way feet way_play q2_plays leap ladder stoop swim bank tight-gap
@@ -11,7 +11,7 @@
 #include "shooterbots/way_play.hpp"
 #include "shooterbots/way_world.hpp"
 #include "shooterbots_way_halls.hpp"
-#include "shooters_edge/q2/defs/q2_step.hpp"
+#include "shooters_edge/games/q2/defs/q2_step.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

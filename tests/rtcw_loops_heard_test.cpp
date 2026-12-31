@@ -1,10 +1,11 @@
-// What lasts in a level as it reaches the ear (shooters_edge/rtcw/client/rtcw_loops_heard.cpp): how
-// loud a loop is at each distance, and many that sound alike as one voice in a seat of its own.
+// What lasts in a level as it reaches the ear
+// (shooters_edge/games/rtcw/client/rtcw_loops_heard.cpp): how loud a loop is at each distance, and
+// many that sound alike as one voice in a seat of its own.
 //
 // ge:summary Loops die out where the game has them die out, and those alike are one voice
 // ge:keywords rtcw rtcw_loops_heard looping-sound reach fall-off merged-loops seat test
 // ge:skill testing
-#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_loops_heard.hpp"
 
 #include <cmath>
 #include <string>

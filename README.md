@@ -76,7 +76,7 @@ make quake3                 # one classic game alone (also: make quake, make qua
 | `engine/render/` | GPU-driven rendering: the frame's pass table and named targets, a GPU-culled heightfield clipmap, horizon-map terrain shadows, a physically based sky with aerial perspective, a Hi-Z depth pyramid, instance families with two-phase occlusion culling and LODs, TAA-U and post |
 | `engine/audio/` | A deterministic synthesizer: tones, noise and layered voices on a DSP graph (polyBLEP oscillators, state-variable filters, buses, echo, a limiter), sound definitions, racks and a meter |
 | `engine/lab/` | The lab contract and runner: metrics, tables, captioned pictures, sounds as WAV, digests, before-and-after comparison, contact sheets |
-| `engine/cli/` | The `ge` command line for game repos built on the engine |
+| `engine/cli/ge/` | The `ge` command line for game repos built on the engine |
 | `genres/` | The genres: `racing` (control tapes for ghosts and replays, the record book, a field's standings), `shooter` (the first-person shooter's simulation) |
 | `kits/` | The kits, plugins that are not a genre: `mountain` (a generated mountain and its ski area, and the rule book that checks it), `skier` (a skier on snow), the vehicles, the classic map and model formats, the move, the QC VM, the shooter's bots |
 | `games/` | An example game built on the engine and its plugins |
@@ -193,7 +193,7 @@ The tree has three licence tiers, split by directory so that a game built on the
 | Directories | Licence | SPDX |
 | --- | --- | --- |
 | Everything not listed below: `engine/`, `games/fall_line/`, the plugins `helicopter`, `mountain`, `paramotor`, `racing`, `skier`, `snowmobile`, the tools, docs, templates and scaffold | [Mozilla Public License 2.0](LICENSE) | `MPL-2.0` |
-| The first-person games' code: `kits/brush/`, `kits/morph/`, `kits/move/`, `kits/rooms/`, `genres/shooter/`, `kits/shooterbots/`, `games/shooters_edge/classic/`, `kits/progs/`, `games/shooters_edge/` (classic enhance with it) and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
+| The first-person games' code: `kits/bsp/`, `kits/morph/`, `kits/move/`, `kits/rooms/`, `genres/shooter/`, `kits/shooterbots/`, `games/shooters_edge/classic/`, `kits/quakec/`, `games/shooters_edge/` (classic enhance with it) and their tests (`tests/<name>_*`): each holds a `LICENSE.md` | [GNU GPL, version 2 or any later version](LICENSES/GPL-2.0.txt) | `GPL-2.0-or-later` |
 | A game module of Shooter's Edge whose source is under version 3 (Doom 3's, M66; Return to Castle Wolfenstein's, M77; Wolfenstein: Enemy Territory's, M78): its own `LICENSE.md` | [GNU GPL, version 3 or any later version](LICENSES/GPL-3.0.txt) | `GPL-3.0-or-later` |
 
 **A game may use the engine under any licence of its own, closed or commercial.** MPL-2.0 is

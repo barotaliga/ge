@@ -1,5 +1,6 @@
-// QuakeWorld's record of the watched player in a multiview demo (q1/client/qw_demo_status.hpp):
-// lives, kills and deaths counted, the block's lines, and the client row offering it.
+// QuakeWorld's record of the watched player in a multiview demo
+// (games/q1/client/qw_demo_status.hpp): lives, kills and deaths counted, the block's lines, and the
+// client row offering it.
 //
 // ge:summary Tests QuakeWorld's watched-player record in a multiview demo and its client row
 // ge:keywords demo_status qw_demo_record demo_record_for lives kills deaths lines
@@ -10,10 +11,10 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/demo_record.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/client/qw_demo_status.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/demos/demo_record.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/qw_demo_status.hpp"
 
 namespace cl = shooters_edge::client;
 

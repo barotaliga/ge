@@ -1,7 +1,7 @@
-// Return to Castle Wolfenstein's shots and harm on the server (rtcw/server/rtcw_game_arms.hpp,
-// rtcw_game_harm.hpp, rtcw_game_told.hpp): a player's rounds mark a wall, hurt and kill a character
-// in the way and go on through it; a headshot, armour, the shove and the death; the player's own
-// death; the marks silenced and their numbers used again.
+// Return to Castle Wolfenstein's shots and harm on the server
+// (games/rtcw/server/rtcw_game_arms.hpp, rtcw_game_harm.hpp, rtcw_game_told.hpp): a player's rounds
+// mark a wall, hurt and kill a character in the way and go on through it; a headshot, armour, the
+// shove and the death; the player's own death; the marks silenced and their numbers used again.
 //
 // ge:summary Test: Return to Castle Wolfenstein's rounds hit, hurt and kill in a served level
 // ge:keywords test rtcw harm arms bullet damage death corpse armor event-entity
@@ -12,23 +12,23 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "rtcw_test_figure.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 using C = gc::RtcwCastCharacter;

@@ -1,8 +1,8 @@
 // THE MASTERS THE GAME'S PROGRAMS SHARE (engine/net/shared_servers.hpp; docs/networking.md §
 // Masters every program shares), as the game's own code reads them.
 //
-// THE FOLDER: the player's data folder (client/data_folders.hpp), told once by a program as it
-// starts and again when the player moves it (`set_shared_data`). A program that tells none (a
+// THE FOLDER: the player's data folder (client/content/data_folders.hpp), told once by a program as
+// it starts and again when the player moves it (`set_shared_data`). A program that tells none (a
 // test, a lab) reads no folder and asks no shipped master, so nothing it opens reaches a real one.
 //
 // WHAT THE GAMES SHIP: each game's row names its own masters (`ServerAsks::shipped`), and

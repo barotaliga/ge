@@ -36,7 +36,7 @@
 #include "server/sheet.hpp"
 #include "shooter/map_repo_index.hpp"
 #include "shooters_edge/classic/server_sheet.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace shooters_edge::net {
 

@@ -5,7 +5,7 @@
 //   carry the classic menu's art (classic_art.hpp), or the game's own look (own_look.hpp);
 // - **modern**: Shooter's Edge's own, the engine's menu view (ui/menu_view.hpp) over the darkened
 //   game, the game's name at the top of the column, the dimmed rows' reason in the footer: with
-//   `cr_menu se` (client/remix.hpp) in any game, and where the packs carry no menu pictures.
+//   `cr_menu se` (client/remix/remix.hpp) in any game, and where the packs carry no menu pictures.
 //
 // Classic enhance has no page of its own: a game loaded is enhanced in the background when
 // `fs_enhance_auto` is on (the default), or when the player types `enhance` (`enhance_game`), and
@@ -26,8 +26,8 @@
 //
 // DEMOS (on the root) shows the engine's recordings page (replay/recordings_page.hpp): what the
 // page needs of the game (its library, its check of a picked file, its stories, films and map
-// pictures) is asked for each time it opens (`set_demos`, client/demo_library.hpp), the window
-// opens the folder chooser it asks for, and a demo that passes the check is handed back by
+// pictures) is asked for each time it opens (`set_demos`, client/demos/demo_library.hpp), the
+// window opens the folder chooser it asks for, and a demo that passes the check is handed back by
 // `take_demo` and the menu closes, the window playing it as `playdemo` does. It is written in the
 // letters the loaded game's look lends (own_look.hpp's `letters`, or its glyph sheet).
 //
@@ -36,10 +36,10 @@
 // install to open or the folder chooser to show, and a folder that did not load comes back to its
 // footer through `load_refused`. In the classic look it is drawn in the game's own glyph sheet.
 // THE SOUNDS: each frame's presses leave one cue (ui/menu.hpp's `MenuCue`) the window plays from
-// the game's own recordings (client/menu_sound.hpp): the menu opened (Escape, `togglemenu`) or a
-// page or item entered is `enter`; the focus moved, or a page of the screenshots, servers, demos
-// or help flipped, is `move`; a value changed or a key bound is `change`; back out of a page and
-// the menu closed is `back`.
+// the game's own recordings (client/sound/menu_sound.hpp): the menu opened (Escape, `togglemenu`)
+// or a page or item entered is `enter`; the focus moved, or a page of the screenshots, servers,
+// demos or help flipped, is `move`; a value changed or a key bound is `change`; back out of a page
+// and the menu closed is `back`.
 //
 // The commands it registers: `togglemenu` (what ESCAPE does), `menu_main`, `menu_options`,
 // `menu_quit`, `menu_screenshots`, `menu_servers`, `menu_demos`, `menu_games` (the menu opened on
@@ -55,7 +55,7 @@
 // ge:keywords server-browser join-a-game menu_servers servers demos menu_demos take_demo recipe
 // ge:keywords select-game menu_games take_game games-page menu-sound menu-cue take_cue click
 // ge:keywords menu_own own-screen
-// ge:skill ui console classicenhance
+// ge:skill ui console enhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once
 
@@ -72,7 +72,7 @@
 #include "capture/gallery_page.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/queue.hpp"
+#include "shooters_edge/enhance/queue.hpp"
 #endif
 #include "console/console.hpp"
 #include "replay/recordings_page.hpp"
@@ -104,7 +104,7 @@ struct Enhanced {
   bool world = false;     // what the world is drawn or heard with: make it again
 };
 
-// Another game the played one wears something of (client/remix_borrowed.hpp).
+// Another game the played one wears something of (client/remix/remix_borrowed.hpp).
 struct BorrowedGame {
   std::string install;
   std::string name;     // the game in the player's words
@@ -165,12 +165,12 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // (`quality_auto_frame`).
   QualityAuto& quality_auto() { return quality_auto_; }
   // The loaded install enhanced, and what it borrows from other games
-  // (classicenhance/queue.hpp says in which order); a run already on it goes on. False with the
+  // (enhance/queue.hpp says in which order); a run already on it goes on. False with the
   // reason.
   bool enhance_game(std::string* error);
 #if SE_CLASSIC_ENHANCE
   // The run, null before the first.
-  const ge::classicenhance::EnhanceJob* job() const { return enhancing_->job(); }
+  const ge::enhance::EnhanceJob* job() const { return enhancing_->job(); }
 #endif
   // What was made since the last call, asked each frame; nothing in a build without classic
   // enhance.
@@ -417,8 +417,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::string attract_;                  // menu_attract
   std::vector<BorrowedGame> borrowed_;   // the other games worn
 #if SE_CLASSIC_ENHANCE
-  std::unique_ptr<ge::classicenhance::EnhanceQueue> enhancing_ =
-      std::make_unique<ge::classicenhance::EnhanceQueue>();
+  std::unique_ptr<ge::enhance::EnhanceQueue> enhancing_ =
+      std::make_unique<ge::enhance::EnhanceQueue>();
 #endif
 
   ge::capture::Gallery gallery_;

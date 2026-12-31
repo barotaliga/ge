@@ -22,8 +22,8 @@
 #include <string>
 #include <utility>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/json_write.hpp"
 #include "core/num_text.hpp"
 #include "replay/commands.hpp"
@@ -38,13 +38,13 @@
 #include "shooters_edge/cli/bots_keys.hpp"
 #include "shooters_edge/cli/bots_refine.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_rows.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/ged_rows.hpp"
-#include "shooters_edge/client/mvd_keys.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_game_tv.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_rows.hpp"
+#include "shooters_edge/client/demos/ged_rows.hpp"
+#include "shooters_edge/client/demos/mvd_keys.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game_tv.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
 #include "vfs/unpack.hpp"
@@ -197,10 +197,10 @@ bool mode_word(const std::string& m) {
 }
 
 // One recording's samples: a client recording's player, or every player of a QuakeWorld server's
-// own recording (a .ged with its commands track, client/ged_rows.hpp). `mode` as `mode_of` says;
-// `game` the game folder the server ran (`fortress`, `ctf`, `arena`; `qw` for deathmatch on most
-// servers), lower case, "" when the recording does not say. A multiview recording's players go to
-// `multiview` (their keys guessed later, by the keys model: `guess_tracks`); with no `multiview`
+// own recording (a .ged with its commands track, client/demos/ged_rows.hpp). `mode` as `mode_of`
+// says; `game` the game folder the server ran (`fortress`, `ctf`, `arena`; `qw` for deathmatch on
+// most servers), lower case, "" when the recording does not say. A multiview recording's players go
+// to `multiview` (their keys guessed later, by the keys model: `guess_tracks`); with no `multiview`
 // it is refused. `locs` gives a map's place names (`Maps::locs`) to find the places mates name.
 bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, std::string& mode,
                std::string& game, std::string& error, std::vector<cl::MvTrack>* multiview = nullptr,
@@ -252,7 +252,7 @@ bool tracks_of(std::vector<uint8_t> bytes, std::vector<cl::RowTrack>& tracks, st
 
 // A map's world, kept for every track of it.
 struct LoadedMap {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
 };
@@ -373,7 +373,7 @@ struct Maps {
       error = "the game's install holds no maps/" + name + ".bsp" +
               (ctx.has("map-dirs") ? std::string(", nor does --map-dirs")
                                    : std::string("; pass --map-dirs=<folder> holding it"));
-    else if (ge::brush::read_bsp(std::vector<uint8_t>(bsp.begin(), bsp.end()), &m->map, &error) &&
+    else if (ge::bsp::read_bsp(std::vector<uint8_t>(bsp.begin(), bsp.end()), &m->map, &error) &&
              sh::bsp_world(m->map, &m->bsp, &error)) {
       sb::map_world(m->bsp.models[0], m->world);
       return &loaded.emplace(name, std::move(m)).first->second->world;

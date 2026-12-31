@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
 #include "check.hpp"
 #include "shooters_edge/livemap/hot_map.hpp"
 
 namespace lv = shooters_edge::livemap;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 namespace sb = ge::shooterbots;
 
 namespace {

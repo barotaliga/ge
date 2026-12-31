@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's packs, dropped guns and the stolen objective
 // ge:keywords test rtcw match medic-pack ammo-pack drop-weapon objective stolen returned
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_items.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -12,22 +12,22 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_pickup.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

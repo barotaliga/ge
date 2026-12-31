@@ -28,7 +28,7 @@
 #include <string>
 #include <string_view>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 
@@ -42,6 +42,6 @@ inline constexpr int kMostRunFrames = 16;
 // not hold the figure, else with why it was not joined.
 bool figure_parts(const content::SearchPath& files, std::string_view model,
                   content::OpenedModel& out, std::string& error,
-                  const brush::MaterialBook* book = nullptr);
+                  const bsp::MaterialBook* book = nullptr);
 
 }  // namespace ge::classic

@@ -10,10 +10,10 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_fx.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_fx.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
 

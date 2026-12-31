@@ -15,7 +15,7 @@ text, or one JSON object with `--json` (`ok`, `result`, `summary`, `next`; a ref
 
 ## Add it
 
-1. A `cli/spec.cpp` that returns the game's `ge::gamecli::Spec` (`gamecli/gamecli.hpp` states
+1. A `cli/spec.cpp` that returns the game's `ge::gamecli::Spec` (`cli/game/gamecli.hpp` states
    every field):
    - `game`, `title`, `cli`, `window`, `server`: the programs' names (`""` for none);
      `prefs_org`, `prefs_app`: the per-user folder the window keeps its state in;
@@ -44,7 +44,7 @@ text, or one JSON object with `--json` (`ok`, `result`, `summary`, `next`; a ref
 - A plugin's rows: a plugin with a `cli/` directory builds `ge_<name>_cli` (classic enhance's
   `content`); append its `commands()` to `spec.commands` and link it.
 - Every flag a row reads is declared, or the call is refused: the engine's are in
-  `engine/gamecli/gamecli.cpp`'s table; the game's own go in `spec.flags`.
+  `engine/cli/game/gamecli.cpp`'s table; the game's own go in `spec.flags`.
 
 ## Check it
 

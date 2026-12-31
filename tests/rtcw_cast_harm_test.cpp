@@ -3,10 +3,10 @@
 // ge:summary Test: which characters lie, burst or rise again, and what a dead hand drops
 // ge:keywords test rtcw cast death second-life rebirth gib zombie dropped-weapon
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_harm.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;

@@ -12,8 +12,8 @@
 #include "check.hpp"
 #include "net/report.hpp"
 #include "replay/metadata_stream.hpp"
-#include "shooters_edge/q1/net/qw_stats.hpp"
-#include "shooters_edge/q2/server/q2_stats.hpp"
+#include "shooters_edge/games/q1/net/qw_stats.hpp"
+#include "shooters_edge/games/q2/server/q2_stats.hpp"
 #include "shooters_edge/server/match_stats.hpp"
 #include "shooters_edge/server/report_metadata.hpp"
 

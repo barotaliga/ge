@@ -1,5 +1,5 @@
 // How `ge sim`, `ge replay`, `ge state`, `ge diverge` and `ge shot` read the play executable's
-// answer back (engine/cli/play.hpp): each JSON answer becomes the outcome's result with a short
+// answer back (engine/cli/ge/play.hpp): each JSON answer becomes the outcome's result with a short
 // text, an error answer becomes a finding with its paths relative to the repo, a replay that misses
 // its digest is an error, and a missing answer names the log. Running them for real on a scaffolded
 // repo is the packaging workflow's `scaffold` job.
@@ -11,8 +11,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/json.hpp"
-#include "cli/play.hpp"
+#include "cli/ge/json.hpp"
+#include "cli/ge/play.hpp"
 
 using namespace ge::cli;
 

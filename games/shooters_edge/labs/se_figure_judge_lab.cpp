@@ -43,7 +43,7 @@
 #include "morph/smooth.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 
 namespace {
 

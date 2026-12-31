@@ -1,4 +1,4 @@
-// games/shooters_edge/q1/net/qw_tv_udp.hpp and qw_tv_recording.hpp: our TV's face for
+// games/shooters_edge/games/q1/net/qw_tv_udp.hpp and qw_tv_recording.hpp: our TV's face for
 // classic clients on the simulated network. Our classic server runs the test mod with three
 // players; one records its client recording from the connect. The recording is played into the
 // face, and a viewer (our scripted classic client asking for no extension, as the oldest client
@@ -18,15 +18,15 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_tv_recording.hpp"
-#include "shooters_edge/q1/net/qw_tv_udp.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_tv_recording.hpp"
+#include "shooters_edge/games/q1/net/qw_tv_udp.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;
@@ -48,7 +48,7 @@ struct Recorded {
 Recorded record_match() {
   Recorded out;
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;

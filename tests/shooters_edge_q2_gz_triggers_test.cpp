@@ -1,7 +1,8 @@
 // Tests: Ground Zero's pushers, gravity triggers, barrels and plats
-// (games/shooters_edge/q2/server/q2_gz_triggers.cpp): a pusher switched by its uses and one that is
-// a wall, a gravity trigger's fraction reaching a player and its toggle, a barrel set off by lava,
-// a rising plat's bad area and a monster sending a plat its way; the base game's unchanged.
+// (games/shooters_edge/games/q2/server/q2_gz_triggers.cpp): a pusher switched by its uses and one
+// that is a wall, a gravity trigger's fraction reaching a player and its toggle, a barrel set off
+// by lava, a rising plat's bad area and a monster sending a plat its way; the base game's
+// unchanged.
 //
 // ge:summary Tests: Ground Zero's pushers, gravity triggers, barrels in lava and plats
 // ge:keywords test q2 ground-zero trigger-push start-off trigger-gravity misc-explobox
@@ -13,18 +14,18 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_map_kinds.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_map_kinds.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

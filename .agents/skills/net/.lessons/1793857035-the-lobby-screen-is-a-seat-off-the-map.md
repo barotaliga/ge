@@ -1,7 +1,7 @@
 ---
 title: A player on the lobby's screen is a seat with no client on the server
 date: 2026-11-05
-scope: engine/server/match.cpp, games/shooters_edge/client/listen.cpp
+scope: engine/server/match.cpp, games/shooters_edge/client/listen/listen.cpp
 concepts: [lobby, warmup, lobby-screen, warm-on-join, listen-server, connect, drop]
 ---
 

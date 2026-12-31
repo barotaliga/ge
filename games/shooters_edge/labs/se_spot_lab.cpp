@@ -21,7 +21,7 @@
 //   the cut, the player's box at the spot to scale.
 //
 // Every view is a CPU raster, so its bytes are the same on every machine. Without `--basedir` the
-// map is the fixture halls (kits/brush), so CI needs no game data; with it and `--map` the
+// map is the fixture halls (kits/bsp), so CI needs no game data; with it and `--map` the
 // pictures are of the player's own game and stay private.
 //
 // ge:summary Lab: one spot on a map from above, wireframes, inside views, depth, slopes, cuts, nav
@@ -43,23 +43,23 @@
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/q1/match.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/world.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/wire_inside.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -67,7 +67,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
@@ -221,7 +221,7 @@ bool inside_box(const Scene& s, sh::Vec3f p, float pad = 0) {
 void read_things(Scene& s, std::string& error) {
   std::vector<pg::EntityBlock> blocks;
   if (!pg::parse_entity_text(s.map->spec.entities.c_str(), blocks, error)) return;
-  const ge::brush::Map& bsp = s.map->bsp.map;
+  const ge::bsp::Map& bsp = s.map->bsp.map;
   std::vector<std::pair<std::string, sh::Vec3f>> dests;
   for (const pg::EntityBlock& b : blocks) {
     const char* cn = pg::block_value(b, "classname");
@@ -270,7 +270,7 @@ void read_things(Scene& s, std::string& error) {
       t.kind = Mark::trigger;
     else
       continue;
-    const ge::brush::Model& m = bsp.models[t.model];
+    const ge::bsp::Model& m = bsp.models[t.model];
     t.lo = {m.mins[0], m.mins[1], m.mins[2]};
     t.hi = {m.maxs[0], m.maxs[1], m.maxs[2]};
     const char* health = pg::block_value(b, "health");
@@ -606,7 +606,7 @@ enum class InsideKind : uint8_t { view, depth, floors, normals };
 gl::Picture inside_picture(const Scene& s, std::span<const la::WireEdge> edges,
                            const la::InsideCamera& c, InsideKind kind) {
   la::InsideView iv(c);
-  const ge::brush::Map& map = s.map->bsp.map;
+  const ge::bsp::Map& map = s.map->bsp.map;
   using P = la::InsideView::Paint;
   const P paint = kind == InsideKind::floors    ? P::floors
                   : kind == InsideKind::normals ? P::normal
@@ -739,14 +739,14 @@ gl::Picture cut_picture(const Scene& s, bool along_x, int px_size) {
 
 // --- RUN -------------------------------------------------------------------------------------
 
-bool load_scene(gl::Lab& lab, const ge::progs::Progs& progs, Scene& s, std::string& error) {
+bool load_scene(gl::Lab& lab, const ge::quakec::Progs& progs, Scene& s, std::string& error) {
   const std::string& basedir = lab.arg("basedir");
   std::string entities;
   std::vector<uint8_t> bytes, store;
   std::span<const uint8_t> file;
   cl::SearchPath files;  // outlives `file`: a map in a pack is a view into the pack it holds
   if (basedir.empty()) {
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error))
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error))
       return false;
     file = bytes;
     s.name = "halls";
@@ -780,7 +780,7 @@ bool load_scene(gl::Lab& lab, const ge::progs::Progs& progs, Scene& s, std::stri
 
 void run(gl::Lab& lab) {
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-spot: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");

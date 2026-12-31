@@ -212,7 +212,7 @@ TEST(a_carrier_that_saw_nothing_for_a_while_calls_no_capture) {
 }
 
 TEST(the_bases_are_the_maps_flag_items) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.entities.push_back({{{"classname", "item_flag_team2"}, {"origin", "1000 0 24"}}});
   map.entities.push_back({{{"classname", "item_flag_team1"}, {"origin", "-1000 16 24"}}});
   std::array<sh::Vec3f, 2> b{};

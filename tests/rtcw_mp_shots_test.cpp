@@ -1,9 +1,9 @@
-// Return to Castle Wolfenstein's multiplayer guns in numbers (rtcw/defs/rtcw_mp_shots.hpp).
+// Return to Castle Wolfenstein's multiplayer guns in numbers (games/rtcw/defs/rtcw_mp_shots.hpp).
 //
 // ge:summary Test: Return to Castle Wolfenstein's multiplayer damage, stray, headshots, the knife
 // ge:keywords test rtcw multiplayer damage spread headshot backstab scope recoil
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
 
 #include <cmath>
 

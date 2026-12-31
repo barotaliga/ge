@@ -19,7 +19,7 @@
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
 #include "audio/wav.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "morph/write.hpp"
@@ -40,7 +40,7 @@ std::vector<uint8_t> bytes_of(const std::string& s) { return {s.begin(), s.end()
 ct::SearchPath make_files(const ge::assets::Image& skin0) {
   std::string error;
   std::vector<uint8_t> bsp, pak;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   const std::vector<float> tone(96, 0.25f);
   CHECK(ge::vfs::write_pak(
@@ -74,8 +74,8 @@ TEST(a_maps_info_is_read_by_the_content_rows_folder) {
   ct::MapInfo info;
   std::string error;
   CHECK_MSG(ct::map_info(files, ge::classic::content::q1_profile(), "room", info, error), error);
-  CHECK(info.name == "room" && info.title == ge::brush::sample_fixture().message);
-  CHECK(info.family == ge::brush::Family::v29 && info.textures > 0);
+  CHECK(info.name == "room" && info.title == ge::bsp::sample_fixture().message);
+  CHECK(info.family == ge::bsp::Family::v29 && info.textures > 0);
   CHECK(!ct::map_info(files, ge::classic::content::q1_profile(), "nowhere", info, error));
   CHECK(error.find("maps/nowhere.bsp") != std::string::npos);
   CHECK(error.find("Type \"maps\"") != std::string::npos);  // a player's next step
@@ -117,7 +117,7 @@ TEST(sounds_configs_and_places_are_read_from_the_files) {
   CHECK(!ct::open_locations(files, "nowhere", none));
   // An entity file: the first of the list the files hold; one too small or broken stops there.
   std::string ents, said;
-  std::vector<ge::brush::Entity> parsed;
+  std::vector<ge::bsp::Entity> parsed;
   const std::string first[] = {"maps/alt/room.ent", "maps/room.ent"};
   CHECK(ct::open_entity_file(files, first, ents, parsed, said));
   CHECK(parsed.size() == 1 && said == "Loaded entity string from maps/room.ent");

@@ -8,7 +8,7 @@
 //
 // ge:summary vminfo and vmprofile: the game module and its time by function
 // ge:keywords vminfo vmprofile vm_line module-profile symbol-map qagame-map game-module interpreted
-// ge:skill gen3 progs
+// ge:skill gen3 quakec
 // ge:test tests/gen3_vm_words_test.cpp
 #pragma once
 

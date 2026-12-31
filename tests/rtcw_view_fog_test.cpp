@@ -1,20 +1,21 @@
-// Return to Castle Wolfenstein's fog handed to the picture (rtcw/client/gpu_rtcw_view_fog.hpp):
-// what a map's materials name, and the fog a view stands in as the frame's.
+// Return to Castle Wolfenstein's fog handed to the picture
+// (games/rtcw/client/gpu_rtcw_view_fog.hpp): what a map's materials name, and the fog a view stands
+// in as the frame's.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's view fog as the classic picture's
 // ge:keywords test rtcw rtcw_view_fog rtcw_map_fogs rtcw_frame_fog distance-fog
 // ge:skill testing render
-#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_view_fog.hpp"
 
 #include "check.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 using shooters_edge::client::rtcw_frame_fog;
 
-const ge::brush::FogVars kSky{
+const ge::bsp::FogVars kSky{
     .set = true, .colour = {0.2f, 0.2f, 0.3f}, .value = 0.5f, .linear = false};
 
 gc::RtcwFog air(bool by_distance, float value) {
@@ -48,7 +49,7 @@ TEST(no_fog_in_the_air_leaves_the_sky_clear_too) {
 }
 
 TEST(the_scene_behind_the_sky_stands_at_the_maps_sky_portal) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.entities.push_back({{{"classname", "worldspawn"}}});
   CHECK(!shooters_edge::client::rtcw_sky_scene(map).on);
   map.entities.push_back({{{"classname", "props_skyportal"}, {"origin", "-1408 -640 -208"}}});

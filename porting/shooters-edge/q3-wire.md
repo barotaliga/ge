@@ -1,8 +1,8 @@
 # Quake III Arena: the wire and the recordings (M65b's working notes)
 
 **A WORKING DOCUMENT** (`porting/` is deleted when porting ends). The facts behind
-`games/shooters_edge/q3/server/q3_bits`, `q3_delta`, `q3_server_message`, `q3_channel` and
-`q3/client/q3_demo_dm68`: where each was read in the original release (GPL-2.0-or-later, read
+`games/shooters_edge/games/q3/server/q3_bits`, `q3_delta`, `q3_server_message`, `q3_channel` and
+`games/q3/client/q3_demo_dm68`: where each was read in the original release (GPL-2.0-or-later, read
 directly for this GPL module; the session's read is recorded by `tools/lift.mjs read`), what was
 measured, and what we decided differently. The plan is `quake3.md`; the row is
 `docs/goals/M65b.md`.
@@ -73,8 +73,8 @@ byte; the other two carry a field sent as changed that reads as it was (below).
 
 ## The live ends (M65l's working notes)
 
-The row is `docs/goals/M65l.md`. Ours: `q3/server/q3_oob`, `q3_adaptive`, `q3_client_message`,
-`q3/net/q3_net_server`, `q3_net_client`, `q3_trial`.
+The row is `docs/goals/M65l.md`. Ours: `games/q3/server/q3_oob`, `q3_adaptive`, `q3_client_message`,
+`games/q3/net/q3_net_server`, `q3_net_client`, `q3_trial`.
 
 ### Where it was read
 

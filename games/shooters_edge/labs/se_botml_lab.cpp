@@ -2,8 +2,8 @@
 // run, each on real recordings when a folder is named:
 //
 // 1. THE ROWS: every client recording under `--demos` read into the net's training rows
-//    (client/demo_rows.hpp: a row a command the player sent while playing; what he could see of
-//    his place in the map, what his hands did), each on its own map from `--basedir`/`--game`.
+//    (client/demos/demo_rows.hpp: a row a command the player sent while playing; what he could see
+//    of his place in the map, what his hands did), each on its own map from `--basedir`/`--game`.
 //    Tabled a map: recordings, minutes played, rows, and how the hands' picks spread. With
 //    `--rows=<file>` the rows are written as a rows file for the trainer
 //    (kits/shooterbots/train/botml_train.py).
@@ -49,11 +49,11 @@
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_rows.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_rows.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -587,7 +587,7 @@ const gl::LabSpec kSpec{
     "se-botml",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_rows.hpp, kits/shooterbots/net_view.hpp and net.hpp "
+    "games/shooters_edge/client/demos/demo_rows.hpp, kits/shooterbots/net_view.hpp and net.hpp "
     "(games/shooters_edge/labs/se_botml_lab.cpp)",
     "bots",
     "What do people's client recordings give a bot's net to learn from (rows a map, how the "

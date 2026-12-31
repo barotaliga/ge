@@ -1,8 +1,8 @@
 // Tests: Quake II's server rows that no other test reached, each checked against a joined client
-// on the simulated network (games/shooters_edge/q2/net/q2_net_server.hpp): `stopdl` ends a download
-// half sent, a rename is logged on the server's console and told to the players, a client whose
-// moves ask for more time than passes is warned and then dropped for its time skew, and a connect
-// whose user info grows past the limit with the address added is refused in so many words.
+// on the simulated network (games/shooters_edge/games/q2/net/q2_net_server.hpp): `stopdl` ends a
+// download half sent, a rename is logged on the server's console and told to the players, a client
+// whose moves ask for more time than passes is warned and then dropped for its time skew, and a
+// connect whose user info grows past the limit with the address added is refused in so many words.
 //
 // ge:summary Tests: Quake II server rows checked end to end against joined clients
 // ge:keywords test q2 server stopdl rename-log time-skew sv_speedcheck_kick oversize-userinfo
@@ -11,21 +11,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

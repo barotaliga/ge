@@ -1,8 +1,8 @@
 // MIDAIR, FOR ANY ARENA SHOOTER: the rocket duel where only a hit on a player in the air counts,
 // and counts for more the higher he flew above the shooter. One set of rules every game's rules
-// call (Quake II's today, q2/server/q2_fight.cpp; the classic arena's once they are C++), so the
-// mode plays alike on every map family and a game adds only its glue: where a hit lands, a trace
-// down, the spawn's kit in its own items, a line printed.
+// call (Quake II's today, games/q2/server/q2_fight.cpp; the classic arena's once they are C++), so
+// the mode plays alike on every map family and a game adds only its glue: where a hit lands, a
+// trace down, the spawn's kit in its own items, a line printed.
 //
 // - THE SETTINGS a server keeps: `k_midair` (1 on) and `k_midair_minheight`, a LEVEL 0..4 (1 by
 //   default) naming the least height a hit counts at: 64, 128, 256, 512 or 1024 units, read as

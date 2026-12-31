@@ -22,10 +22,10 @@
 
 #include "bot/brain/fighter.hpp"
 #include "bot/q1/match.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/people_bands.hpp"
 
 namespace cn = shooters_edge::net;
@@ -72,7 +72,7 @@ void take_view(void* ctx, int k, const shooters_edge::bots::Fighter& f, const sb
   h.at[i] = w.sv.time;
 }
 
-uint64_t play(const std::vector<uint8_t>& bsp, const ge::progs::Progs& progs, int frames,
+uint64_t play(const std::vector<uint8_t>& bsp, const ge::quakec::Progs& progs, int frames,
               Hands& hands) {
   cn::TeamMatchOptions o;
   o.map = bsp;
@@ -95,10 +95,10 @@ uint64_t play(const std::vector<uint8_t>& bsp, const ge::progs::Progs& progs, in
 
 TEST(eight_bots_play_ten_minutes_to_the_bit_and_turn_as_people_do) {
   std::vector<uint8_t> bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   const bool ok =
-      ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error) &&
+      ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error) &&
       shooters_edge::client::baseline_progs(progs, error);
   CHECK_MSG(ok, error);
   if (!ok) return;

@@ -58,7 +58,7 @@ endforeach()
 # engine modules the package does not carry (gpu/, render/).
 set(_ge_app_excludes "")
 file(GLOB _ge_plugin_dirs LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/genres/*"
-  "${PROJECT_SOURCE_DIR}/kits/*")
+  "${PROJECT_SOURCE_DIR}/kits/*" "${PROJECT_SOURCE_DIR}/games/*/kits/*")
 foreach(_dir IN LISTS _ge_plugin_dirs)
   get_filename_component(_name ${_dir} NAME)
   if(IS_DIRECTORY "${_dir}/app" AND NOT "${_name}_app" IN_LIST _ge_published_apps)
@@ -84,7 +84,7 @@ install(TARGETS ${_ge_targets}
 
 # A module registered without EXPORT installs no headers (engine/platform, engine/gpu and
 # engine/render are not published yet: a consumer would need SDL3 and Dawn from the package too,
-# which the store builds (M11) and the ge CLI (M12) decide; engine/cli is a tool). The release and
+# which the store builds (M11) and the ge CLI (M12) decide; engine/cli/ge is a tool). The release and
 # packaging workflows build with -DGE_PLATFORM=OFF -DGE_GPU=OFF.
 get_property(_ge_unexported GLOBAL PROPERTY GE_MODULE_UNEXPORTED_DIRS)
 set(_ge_module_excludes "")
@@ -105,7 +105,10 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/engine/"
 # A plugin's headers install beside the engine's (a plugin's name never equals an engine
 # directory), so "racing/tape.hpp" is spelled the same in-tree and installed. Labs are not
 # published; a presentation half's headers install only when the half is published (above).
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/genres/" "${PROJECT_SOURCE_DIR}/kits/"
+# A kit one game owns (games/<game>/kits/<name>/) installs beside the shared ones.
+file(GLOB _ge_game_kits LIST_DIRECTORIES true "${PROJECT_SOURCE_DIR}/games/*/kits")
+list(TRANSFORM _ge_game_kits APPEND "/")
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/genres/" "${PROJECT_SOURCE_DIR}/kits/" ${_ge_game_kits}
   DESTINATION ${GE_INSTALL_INCLUDEDIR}
   FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl"
   PATTERN "labs" EXCLUDE ${_ge_app_excludes})

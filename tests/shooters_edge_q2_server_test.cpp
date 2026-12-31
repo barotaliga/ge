@@ -1,4 +1,4 @@
-// Tests: Quake II's rules as a runner (games/shooters_edge/q2/server/q2_server.hpp) over a
+// Tests: Quake II's rules as a runner (games/shooters_edge/games/q2/server/q2_server.hpp) over a
 // brush world written as a version 38 map. A map without brushes is refused with the fix; the
 // model list is the brush models and the player's; a player spawns 10 above a spot facing its
 // yaw, settles an eighth above the floor and walks where it looks; the rules' frame runs every
@@ -20,17 +20,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

@@ -1,6 +1,6 @@
 ---
 title: Photograph the shot, held centred, right and left
-scope: games/shooters_edge/q3/client
+scope: games/shooters_edge/games/q3/client
 concepts: [muzzle, bolt, rail, center, own-hand, recipe]
 date: 2026-12-23
 ---

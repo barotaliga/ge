@@ -13,17 +13,17 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_ctf.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_ctf.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace ctf_rig {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

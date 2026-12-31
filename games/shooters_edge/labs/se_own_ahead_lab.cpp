@@ -3,11 +3,11 @@
 // window's client holding a rocket launcher: a press of attack, then a press of jump, every 1.2 s.
 // For each one-way latency in `--latencies` the session runs twice: the player's own missiles and
 // jump off (`cl_predict_projectiles 0`, `cl_predict_jump 0`: drawn and heard when the server's
-// frame says so) and on (client/own_missiles.hpp; the jump off the predicted move). A table of the
-// press to the first rocket drawn, the press to the jump heard, the rockets thrown ahead and how
-// many the server's copy took over; a chart of one press at the first latency: how far the drawn
-// rocket is from where it left, each window frame, off and on, and where the server's copy took
-// over.
+// frame says so) and on (client/held/own_missiles.hpp; the jump off the predicted move). A table of
+// the press to the first rocket drawn, the press to the jump heard, the rockets thrown ahead and
+// how many the server's copy took over; a chart of one press at the first latency: how far the
+// drawn rocket is from where it left, each window frame, off and on, and where the server's copy
+// took over.
 //
 // ge:summary Lab: the joined window's own rocket drawn and jump heard ahead of the server
 // ge:keywords lab se-own-ahead cl_predict_projectiles cl_predict_jump own_missiles handover
@@ -25,12 +25,12 @@
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -70,7 +70,7 @@ const char* const kEntities = R"({
 )";
 
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -314,7 +314,8 @@ const gl::LabSpec kSpec{
     "se-own-ahead",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/own_missiles and q1/net/qw_remote: the joined window's own "
+    "games/shooters_edge/client/held/own_missiles and games/q1/net/qw_remote: the joined window's "
+    "own "
     "missiles "
     "and jump shown ahead of the server",
     "net",

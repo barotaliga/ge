@@ -4,8 +4,8 @@
 // demos merge` merges them: each packed as a replay file (`.ged`) and kept whole, in order, in one
 // `.geds`. The series is then split again (every entry must be the very replay file merged, and
 // unpack to the very recording), and played by the demo player as the window plays it (the
-// recordings one after another as new levels of one run: client/demo.hpp's `demo_series_next`),
-// which must read as many frames of each as the recording alone.
+// recordings one after another as new levels of one run: client/demos/demo.hpp's
+// `demo_series_next`), which must read as many frames of each as the recording alone.
 //
 // The pictures: each entry's players from above, on its map's own floors when `--paks=` names
 // packs that hold the map (the live map's plate, livemap/route.hpp), else as lines on a chart.
@@ -31,11 +31,11 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "replay/series.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/livemap/route.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 
@@ -226,7 +226,7 @@ void run(gl::Lab& lab) {
     std::string error;
     if (!cl::pack_demo(plain[i], geds[i], error)) {
       lab.fail("se-series: " + names[i] + " does not pack: " + error,
-               "next: read client/demo_v2.cpp; skill: replay");
+               "next: read client/demos/demo_v2.cpp; skill: replay");
       return;
     }
     parts.push_back({names[i], geds[i]});
@@ -267,7 +267,7 @@ void run(gl::Lab& lab) {
   cl::Timedemo t;
   if (!cl::open_demo(series, t.demo, error)) {
     lab.fail("se-series: the series does not open in the demo player: " + error,
-             "next: read client/demo.cpp's open_demo");
+             "next: read client/demos/demo.cpp's open_demo");
     return;
   }
   t.start = t.demo;
@@ -278,7 +278,7 @@ void run(gl::Lab& lab) {
     if (st == cl::TimedemoStep::error) {
       lab.fail("se-series: the series stopped in entry " + std::to_string(t.demo.series_at + 1) +
                    ": " + error,
-               "next: read client/timedemo.cpp");
+               "next: read client/demos/timedemo.cpp");
       return;
     }
     if (st == cl::TimedemoStep::end) break;
@@ -320,7 +320,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-series: the series played " + std::to_string(levels) + " levels of " +
                  std::to_string(plain.size()) + ", " + std::to_string(same_frames) +
                  " with every frame",
-             "next: read client/timedemo.cpp's timedemo_step at a recording's end");
+             "next: read client/demos/timedemo.cpp's timedemo_step at a recording's end");
   if (files.empty()) lab.attach("series.geds", series);
 
   for (size_t i = 0; i < played.size(); i++) {
@@ -347,8 +347,8 @@ const gl::LabSpec kSpec{
     "se-series",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "engine/replay/series.hpp (the demo series), client/demo.hpp's demo_series_next and "
-    "client/timedemo.cpp: a series played in order",
+    "engine/replay/series.hpp (the demo series), client/demos/demo.hpp's demo_series_next and "
+    "client/demos/timedemo.cpp: a series played in order",
     "replay",
     "Do a clan fight's recordings merge into one demo series, split back byte for byte and play "
     "one after another as the window plays them?",

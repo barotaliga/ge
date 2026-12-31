@@ -24,24 +24,24 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/client/match_auto.hpp"
-#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/demos/match_auto.hpp"
+#include "shooters_edge/client/hud/scores.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/server/rules_world.hpp"
@@ -61,7 +61,7 @@ bool talk(int, int) { return true; }
 
 // The test arena served on a LAN of the simulated network, and one remote client on it.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;  // over `qc`
   gn::SimNetwork net;
@@ -237,16 +237,16 @@ TEST(an_item_taken_reaches_the_game_s_own_client_with_when_it_comes_back) {
   CHECK(item > sh::kMaxClients);
   if (item <= sh::kMaxClients) return;
   const auto put = [&](int field, float v) {
-    *ge::progs::entity_field(q.q.vm, item, field) = std::bit_cast<uint32_t>(v);
+    *ge::quakec::entity_field(q.q.vm, item, field) = std::bit_cast<uint32_t>(v);
   };
   const int me = shooters_edge::net::q1_join(rig.remote).end.playernum + 1;
   const int model =
-      static_cast<int>(std::bit_cast<float>(*ge::progs::entity_field(q.q.vm, me, f.modelindex)));
+      static_cast<int>(std::bit_cast<float>(*ge::quakec::entity_field(q.q.vm, me, f.modelindex)));
   CHECK(model > 0);
   put(f.modelindex, static_cast<float>(model));
   put(f.flags, 256);
   put(f.nextthink, static_cast<float>(q.sv.time) + 2.0f);
-  *ge::progs::entity_field(q.q.vm, item, f.model) = 0;     // its text emptied: hidden
+  *ge::quakec::entity_field(q.q.vm, item, f.model) = 0;    // its text emptied: hidden
   sh::Edict& ed = q.sv.edicts[static_cast<size_t>(item)];  // the loop's copy, as a frame keeps it
   ed.modelindex = model;
   ed.flags = 256;
@@ -493,7 +493,7 @@ TEST(holding_backward_out_of_a_teleporter_goes_back_in_and_telefrags_the_followe
   r.with_other = true;
   r.latency_ms = 25;
   const std::vector<sh::BrushModel> models = sv::arena_models(true);
-  ge::brush::Map level;
+  ge::bsp::Map level;
   const float back = models[1].maxs.x + 16;  // where the mouth takes him, from the east
   r.map_with = [&](sv::MapSpec& map) {
     map.models = models;
@@ -505,9 +505,9 @@ TEST(holding_backward_out_of_a_teleporter_goes_back_in_and_telefrags_the_followe
         "\"targetname\" \"far\" \"angle\" \"0\" \"origin\" \"" +
         std::to_string(static_cast<int>(back + kExit)) + " 0 0\"}";
     std::string why;
-    ge::brush::parse_entities(map.entities, &level.entities, &why);
+    ge::bsp::parse_entities(map.entities, &level.entities, &why);
     for (const sh::BrushModel& b : map.models) {
-      ge::brush::Model bm;
+      ge::bsp::Model bm;
       for (int k = 0; k < 3; k++) {
         bm.mins[k] = b.mins[k];
         bm.maxs[k] = b.maxs[k];

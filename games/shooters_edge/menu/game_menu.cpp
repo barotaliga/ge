@@ -6,7 +6,7 @@
 // ge:keywords menu game-menu escape togglemenu cr_menu draw update enhance job pointer
 // ge:keywords pushmenu popmenu forcemenuoff
 // ge:keywords enhance_game take_enhanced fs_enhance_auto screenshots gallery
-// ge:skill ui console classicenhance
+// ge:skill ui console enhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/classic/content/open.hpp"
@@ -27,7 +27,7 @@
 
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/enhance/source.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"
@@ -40,7 +40,7 @@ namespace {
 
 namespace ui = ge::ui;
 #if SE_CLASSIC_ENHANCE
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 #endif
 
 ui::MenuStyle modern_style() {
@@ -490,7 +490,7 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
   servers_.frame(dt_);
   if (in.up || in.down || in.left || in.right) cue(ui::MenuCue::move);
   switch (servers_.input(in)) {
-    case ge::browser::BrowserResult::leave:
+    case ge::serverlist::BrowserResult::leave:
       cue(ui::MenuCue::back);
       in_servers_ = false;
       if (hosted_)  // opened from the mod's own menus, which are what is under it
@@ -498,17 +498,17 @@ void GameMenu::update_servers(const ui::MenuInput& in, Host& host) {
       else
         refresh_main(host);
       return;
-    case ge::browser::BrowserResult::join:  // the console has the command: a join, or a watch
-      if (servers_.hide_on_join()) hide();  // sb_autohide
+    case ge::serverlist::BrowserResult::join:  // the console has the command: a join, or a watch
+      if (servers_.hide_on_join()) hide();     // sb_autohide
       return;
-    case ge::browser::BrowserResult::door:
+    case ge::serverlist::BrowserResult::door:
       // A door drawn beside the list (SPECIFY, CREATE): the row of the page under it pressed.
       cue(ui::MenuCue::enter);
       in_servers_ = false;
       refresh_main(host);
       if (main_.focus(servers_.door())) pressed_.push_front(ui::MenuInput{.accept = true});
       return;
-    case ge::browser::BrowserResult::none:
+    case ge::serverlist::BrowserResult::none:
       return;
   }
 }

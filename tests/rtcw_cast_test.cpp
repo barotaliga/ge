@@ -1,7 +1,7 @@
 // Tests: Return to Castle Wolfenstein's characters
-// (games/shooters_edge/rtcw/defs/rtcw_cast_table.hpp,
-// games/shooters_edge/rtcw/server/rtcw_cast.hpp). Every class finds its character and back; rows
-// hold their numbers; attributes come from the row, the entity's key and the cast's block, the
+// (games/shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp,
+// games/shooters_edge/games/rtcw/server/rtcw_cast.hpp). Every class finds its character and back;
+// rows hold their numbers; attributes come from the row, the entity's key and the cast's block, the
 // block winning; health, side, skin, weapons, marks, spawn flags and the move follow.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's character rows and character setup
@@ -11,8 +11,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast.hpp"
 
 namespace {
 

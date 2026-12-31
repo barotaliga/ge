@@ -23,7 +23,7 @@
 // ge:keywords bprint sprint centerprint lightstyle particle ambientsound makestatic encode
 // ge:keywords console_told server-console told-everyone joins kills point-effect trail-effect
 // ge:keywords pointparticles trailparticles
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qc_messages_test.cpp
 #pragma once
 

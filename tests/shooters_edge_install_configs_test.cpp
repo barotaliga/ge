@@ -1,11 +1,12 @@
-// A classic install's configs run in its own order (games/shooters_edge/client/install_configs.hpp)
-// over an install written here, laid out as the bundle lays it out: default.cfg, then autoexec.cfg
-// and the client folder's configs/config.cfg, autoexec.cfg again, the window's own saved config,
-// the command line's +set pairs, then its other + commands; `exec configs/config.cfg` reaching the
-// client folder; the settings this game lacks passed over and counted; and the engine's order
-// (default, the window's config, autoexec) when the install has no main config. Quake II's:
-// its config.cfg (q2config.cfg on Windows), autoexec.cfg of the base folder then the mod's,
-// postexec.cfg, the window's config, the command line, then postinit.cfg.
+// A classic install's configs run in its own order
+// (games/shooters_edge/client/content/install_configs.hpp) over an install written here, laid out
+// as the bundle lays it out: default.cfg, then autoexec.cfg and the client folder's
+// configs/config.cfg, autoexec.cfg again, the window's own saved config, the command line's +set
+// pairs, then its other + commands; `exec configs/config.cfg` reaching the client folder; the
+// settings this game lacks passed over and counted; and the engine's order (default, the window's
+// config, autoexec) when the install has no main config. Quake II's: its config.cfg (q2config.cfg
+// on Windows), autoexec.cfg of the base folder then the mod's, postexec.cfg, the window's config,
+// the command line, then postinit.cfg.
 //
 // ge:summary Tests a classic install's configs run in its order, unknown settings counted
 // ge:keywords test shooters-edge install-configs start_configs config_dirs autoexec config-order
@@ -22,10 +23,10 @@
 #include "console/console.hpp"
 #include "shooter/controls.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_configs.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"

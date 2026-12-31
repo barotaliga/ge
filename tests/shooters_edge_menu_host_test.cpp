@@ -102,8 +102,8 @@ TEST(new_game_sets_the_bots_lobby_name_and_password_for_the_hosted_match) {
     CHECK_MSG(line.find(want) != std::string::npos, line + " lacks" + want);
 }
 
-// The bots are sebot's (client/bot_children.hpp): where no `sebot` sits beside the game, the host
-// page's BOTS row is dimmed and the other hosting rows stay.
+// The bots are sebot's (client/listen/bot_children.hpp): where no `sebot` sits beside the game, the
+// host page's BOTS row is dimmed and the other hosting rows stay.
 TEST(the_bots_row_is_dimmed_without_sebot) {
   World w;
   int bots = 0;

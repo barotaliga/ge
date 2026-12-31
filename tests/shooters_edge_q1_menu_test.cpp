@@ -1,6 +1,6 @@
-// Quake's menu (games/shooters_edge/q1/menu): its episodes and levels follow the maps the packs
-// hold, the host page keeps EPISODE, LEVEL and MAP together over them, and its quit box holds its
-// eight jokes, which the shell's classic pages do not.
+// Quake's menu (games/shooters_edge/games/q1/menu): its episodes and levels follow the maps the
+// packs hold, the host page keeps EPISODE, LEVEL and MAP together over them, and its quit box holds
+// its eight jokes, which the shell's classic pages do not.
 //
 // ge:summary Tests Quake's menu: its episodes and levels, the host page's rows, its quit jokes
 // ge:keywords test q1 menu q1_menu episodes level host-page quit-box quit-joke
@@ -12,9 +12,9 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/q1/menu/q1_episodes.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
-#include "shooters_edge/q1/menu/q1_episodes.hpp"
-#include "shooters_edge/q1/menu/q1_menu.hpp"
 #include "ui/menu.hpp"
 
 namespace sm = shooters_edge::menu;

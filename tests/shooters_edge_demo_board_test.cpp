@@ -1,6 +1,6 @@
-// What a recording is of, for the DEMOS page's list (games/shooters_edge/client/demo_board.hpp):
-// each game's own sample recording read to its board, and the day out of a match mod's line and a
-// name.
+// What a recording is of, for the DEMOS page's list
+// (games/shooters_edge/client/demos/demo_board.hpp): each game's own sample recording read to its
+// board, and the day out of a match mod's line and a name.
 //
 // ge:summary Tests: a recording's final board, mode and length in each game, and its day
 // ge:keywords test demo-board read_demo_board matchdate demo_day_name demo_day_line final-score
@@ -11,9 +11,9 @@
 
 #include "check.hpp"
 #include "replay/demo_name.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_board.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_board.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

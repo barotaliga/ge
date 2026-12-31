@@ -1,6 +1,6 @@
-// `ge net` (engine/cli/net.hpp): ge net sim runs the same session the traffic generator does (its
-// digest), writes the host's capture, and ge net inspect and ge net stats read that capture back:
-// every datagram a line, every client a connection, the series and its charts written; usage
+// `ge net` (engine/cli/ge/net.hpp): ge net sim runs the same session the traffic generator does
+// (its digest), writes the host's capture, and ge net inspect and ge net stats read that capture
+// back: every datagram a line, every client a connection, the series and its charts written; usage
 // errors for an unknown preset, mix, link key or packet type and a missing file; ge net stress
 // names each knob's breaking point and runs the chaos scripts and the fuzzer it is asked for.
 //
@@ -14,8 +14,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/finding.hpp"
-#include "cli/net.hpp"
+#include "cli/ge/finding.hpp"
+#include "cli/ge/net.hpp"
 #include "net/capture.hpp"
 #include "net/conditions.hpp"
 #include "net/tap.hpp"

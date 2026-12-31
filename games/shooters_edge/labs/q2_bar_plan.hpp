@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "lab/lab.hpp"
-#include "shooters_edge/q2/hud/q2_layout.hpp"
+#include "shooters_edge/games/q2/hud/q2_layout.hpp"
 
 namespace shooters_edge::labs {
 

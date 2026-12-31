@@ -1,7 +1,7 @@
 // Quake II's own hit kick and landing dip are found in the view its server sends
-// (games/shooters_edge/q2/client/q2_own_kick.hpp), for v_jolt to stand in their place: what is left
-// once they are taken off is the view of the same walk with no blow and no fall in it, and running,
-// strafing and shooting alone are never taken for either.
+// (games/shooters_edge/games/q2/client/q2_own_kick.hpp), for v_jolt to stand in their place: what
+// is left once they are taken off is the view of the same walk with no blow and no fall in it, and
+// running, strafing and shooting alone are never taken for either.
 //
 // ge:summary Tests: Quake II's own hit kick and landing dip found in its view and taken off
 // ge:keywords test q2 q2-own-kick damage-kick landing-dip v_jolt view-jolt head-knocks
@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/head_knocks.hpp"
-#include "shooters_edge/q2/client/q2_own_kick.hpp"
-#include "shooters_edge/q2/defs/q2_view.hpp"
+#include "shooters_edge/client/view/head_knocks.hpp"
+#include "shooters_edge/games/q2/client/q2_own_kick.hpp"
+#include "shooters_edge/games/q2/defs/q2_view.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

@@ -17,7 +17,7 @@
 
 #include <vector>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 
 namespace shooters_edge::cli {
 

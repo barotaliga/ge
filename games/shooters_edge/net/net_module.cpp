@@ -9,7 +9,7 @@
 #include <memory>
 #include <utility>
 
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {

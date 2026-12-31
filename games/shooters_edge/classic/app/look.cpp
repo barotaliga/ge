@@ -20,14 +20,14 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map_fog.hpp"
+#include "bsp/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/map_look.hpp"
 
 namespace ge::classic::look {
 
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace gr = ge::render;
 namespace gc = ge::console;
 
@@ -128,12 +128,12 @@ ge::classic::Switches liquids_drawn(const Picture& picture) {
   return on;
 }
 
-void map_liquid_alphas(const ge::brush::Map& map, double out[4]) {
+void map_liquid_alphas(const ge::bsp::Map& map, double out[4]) {
   const char* keys[4] = {"wateralpha", "slimealpha", "lavaalpha", "telealpha"};
   for (int i = 0; i < 4; ++i) {
     out[i] = -1;
     if (map.entities.empty()) continue;
-    const ge::brush::Entity& world = map.entities[0];
+    const ge::bsp::Entity& world = map.entities[0];
     std::string text = world.get(keys[i]);
     if (text.empty()) text = world.get(std::string("_") + keys[i]);
     double v = 0;
@@ -312,7 +312,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
         picture.ce.reflections && picture.mirrors ? std::max(picture.reflect, 0.0) : 0;
     // r_ao: the corners, creases and the floor under the figures darkened by how little they see.
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
-    base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::brush::kUnitM;
+    base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::bsp::kUnitM;
     // r_raytrace: the lights' shadows and the corners' shade by rays (bsp.wgsl's traced_shadow).
     base.raytrace = picture.raytrace > 2.5   ? 3
                     : picture.raytrace > 1.5 ? 2
@@ -322,13 +322,13 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.raytrace_half = picture.raytrace_half > 0.5;
     // The lamps' own light (r_living), shown against the frame's white as brightly as the painted
     // light is. Whether it lights a map, and how brightly, is the map's to say where the player did
-    // not (client/world_living.hpp).
+    // not (client/world/world_living.hpp).
     base.living_bright = kLivingWhite * light_scale(picture);
   }
   return base;
 }
 
-bool lights_coloured(const Picture& picture, ge::brush::Family family) {
+bool lights_coloured(const Picture& picture, ge::bsp::Family family) {
   if (picture.colored_lights <= 0) return false;
   if (picture.colored_lights == 1) return true;
   switch (map_look(family, 0).first_colours) {  // 2: as the game's own renderer first drew it

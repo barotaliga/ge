@@ -20,17 +20,17 @@
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/team.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 
 namespace {
@@ -46,15 +46,15 @@ std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, plac
 
 // The fixture halls furnished for a team game: the map's bytes, the same file the bots load.
 bool halls(std::vector<uint8_t>& bsp, std::string& error) {
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
-  std::vector<ge::progs::EntityBlock> blocks;
-  if (!ge::progs::parse_entity_text(cn::kTeamHallsEntities, blocks, error)) return false;
-  for (const ge::progs::EntityBlock& b : blocks) {
-    ge::brush::Entity e;
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
+  std::vector<ge::quakec::EntityBlock> blocks;
+  if (!ge::quakec::parse_entity_text(cn::kTeamHallsEntities, blocks, error)) return false;
+  for (const ge::quakec::EntityBlock& b : blocks) {
+    ge::bsp::Entity e;
     e.pairs = b.pairs;
     if (e.get("classname") != "worldspawn") fx.entities.push_back(e);
   }
-  return ge::brush::write_bsp(fx, ge::brush::Family::v29, &bsp, &error);
+  return ge::bsp::write_bsp(fx, ge::bsp::Family::v29, &bsp, &error);
 }
 
 void run(gl::Lab& lab) {
@@ -78,19 +78,19 @@ void run(gl::Lab& lab) {
     }
     bsp.assign(f.begin(), f.end());
   } else if (!halls(bsp, error)) {
-    lab.fail("the fixture halls: " + error, "Run tests/brush_write_test.cpp. Skill: brush.");
+    lab.fail("the fixture halls: " + error, "Run tests/bsp_write_test.cpp. Skill: bsp.");
     return;
   }
 
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("the baseline mod: " + error,
-             "Run tests/shooters_edge_baseline_mod_test.cpp. Skill: progs.");
+             "Run tests/shooters_edge_baseline_mod_test.cpp. Skill: quakec.");
     return;
   }
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bsp, name, error);
   if (map == nullptr) {
-    lab.fail("the map " + name + ": " + error, "Read the reason above. Skill: brush.");
+    lab.fail("the map " + name + ": " + error, "Read the reason above. Skill: bsp.");
     return;
   }
   sv::QcServerOptions so;
@@ -101,7 +101,7 @@ void run(gl::Lab& lab) {
   rules.console("teamplay 1");
   if (!rules.start(map->spec, error)) {
     lab.fail("the baseline mod did not start " + name + ": " + error,
-             "Read the reason above. Skill: progs.");
+             "Read the reason above. Skill: quakec.");
     return;
   }
   sv::use_map_sets(*sv::qc_of(rules), map->bsp);
@@ -113,7 +113,7 @@ void run(gl::Lab& lab) {
   auto server = std::make_unique<cn::QwServer>();
   cn::ServerConfig scfg;
   if (!cn::qw_start(*server, rules, st, scfg, error)) {
-    lab.fail("our server did not start: " + error, "Read q1/net/qw_server.cpp. Skill: net.");
+    lab.fail("our server did not start: " + error, "Read games/q1/net/qw_server.cpp. Skill: net.");
     return;
   }
 

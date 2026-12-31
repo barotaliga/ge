@@ -22,7 +22,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
 

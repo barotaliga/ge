@@ -1,6 +1,6 @@
-// A map's films (games/shooters_edge/client/world_films.hpp): the frame a film shows by the clock,
-// stepped forward and from its start again, looping once its length is known; the first frame as
-// a picture for the material scene; the films' folder for a bare name.
+// A map's films (games/shooters_edge/client/world/world_films.hpp): the frame a film shows by the
+// clock, stepped forward and from its start again, looping once its length is known; the first
+// frame as a picture for the material scene; the films' folder for a bare name.
 //
 // ge:summary Tests a map's films: the frame by the clock, the steps, the loop, the first frame
 // ge:keywords test world-films videomap roq step_film film_frame_at film_first_frame loop
@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "gen3/roq.hpp"
-#include "shooters_edge/client/world_films.hpp"
+#include "shooters_edge/client/world/world_films.hpp"
 
 namespace {
 

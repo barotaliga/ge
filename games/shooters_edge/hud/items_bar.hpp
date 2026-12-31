@@ -1,11 +1,11 @@
 // WHAT A GAME'S ITEMS WORD CHANGES ON THE CLASSIC BAR: the seam a game's own HUD fills when its
 // program keeps the items word (status.hpp's `items`, `in_hand`). The shared classic look draws
 // the bar from the status alone; a game whose program says more in its items word (Quake and its
-// mission packs: q1/hud/q1_hud_items.hpp) hands the HUD's set an `ItemsBarFill` with its pictures
-// (art.hpp's `HudArt::items_bar`), and the fill changes what the word says: a gun's slot, the guns
-// after the row, the item row's last two cells, the keys moved onto the bar, the armour's and the
-// ammunition's icons, the inventory bar, the runes, a team border over the portrait. A set with no
-// fill (the free set, a game with no items word) draws the status as it is.
+// mission packs: games/q1/hud/q1_hud_items.hpp) hands the HUD's set an `ItemsBarFill` with its
+// pictures (art.hpp's `HudArt::items_bar`), and the fill changes what the word says: a gun's slot,
+// the guns after the row, the item row's last two cells, the keys moved onto the bar, the armour's
+// and the ammunition's icons, the inventory bar, the runes, a team border over the portrait. A set
+// with no fill (the free set, a game with no items word) draws the status as it is.
 //
 // ge:summary The classic bar's seam for a game's items word: the slots and icons it changes
 // ge:keywords hud items-word items_bar items-bar-fill in_hand classic-bar team-border

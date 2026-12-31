@@ -1,7 +1,7 @@
 ---
 title: Hold an end to datagrams measured from the other program's own channel code
 date: 2026-12-02
-scope: games/shooters_edge/q3
+scope: games/shooters_edge/games/q3
 concepts: [measured-bytes, channel, mask, connect, packed, which-side, scratch-driver, interop]
 ---
 

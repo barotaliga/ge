@@ -34,7 +34,7 @@
 
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/entities.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/map_spec.hpp"

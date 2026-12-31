@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's animation table (games/shooters_edge/rtcw/defs/
+// Tests: Return to Castle Wolfenstein's animation table (games/shooters_edge/games/rtcw/defs/
 // rtcw_anim_table.hpp) and the words it is read in (rtcw_anim_words.hpp). The settings, a clip a
 // line with what it works out, the blend and the priority (single player only: in multiplayer a
 // seventh word starts the next clip), the legs' frames of a table that is not skeletal, the head
@@ -11,8 +11,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_anim_words.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_anim_table.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_anim_words.hpp"
 
 using namespace ge::classic;
 

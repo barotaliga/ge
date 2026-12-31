@@ -8,7 +8,7 @@
 // ge:skill shooter testing
 #include "check.hpp"
 #include "rtcw_campaign_rooms.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

@@ -17,8 +17,8 @@
 #include "check.hpp"
 #include "morph/bone_model.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_load.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_pose.hpp"
 
 namespace {
 

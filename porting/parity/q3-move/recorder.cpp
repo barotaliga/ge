@@ -1,11 +1,11 @@
 // THE MOVE'S RECORDER (porting/parity/q3-move/README.md): runs the reference's own move, compiled
 // by the reference's module compiler (build.sh, harness.c), on our module VM over the scenarios
-// of games/shooters_edge/q3/defs/q3_move_scenarios, and writes tests/golden/classic_q3_move.txt.
-// The module asks this host for every trace, every point's contents and every snap, which answer
-// from the same course our own move runs over; its sines, cosines and square roots are the host's
-// (our libm in double, rounded to float; a correctly rounded root), as the game's host gives a
-// module its own. It then runs our move over the same scenarios and names the first line that
-// differs.
+// of games/shooters_edge/games/q3/defs/q3_move_scenarios, and writes
+// tests/golden/classic_q3_move.txt. The module asks this host for every trace, every point's
+// contents and every snap, which answer from the same course our own move runs over; its sines,
+// cosines and square roots are the host's (our libm in double, rounded to float; a correctly
+// rounded root), as the game's host gives a module its own. It then runs our move over the same
+// scenarios and names the first line that differs.
 //
 //   q3_move_recorder <harness.qvm> <golden.txt> [--every=N] [--check]
 //
@@ -19,13 +19,13 @@
 #include <vector>
 
 #include "core/libm/libm.hpp"
-#include "progs/qvm.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "quakec/qvm.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 
 // The module's io record (harness.c's io_t), by offset.
 constexpr int kIoCmd = 0, kIoTraceMask = 24, kIoNoFootsteps = 28, kIoGauntletHit = 32,
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
   if (ps_size != static_cast<int32_t>(sizeof(gc::Q3PlayerState)) || io_size != kIoSize) {
     std::fprintf(stderr,
                  "recorder: the module's player state is %d bytes (ours %zu) and its io record %d "
-                 "(ours %d)\n  next: bring games/shooters_edge/q3/defs/q3_state.hpp and "
+                 "(ours %d)\n  next: bring games/shooters_edge/games/q3/defs/q3_state.hpp and "
                  "harness.c's io_t in line\n",
                  ps_size, sizeof(gc::Q3PlayerState), io_size, kIoSize);
     return 2;
@@ -249,7 +249,7 @@ int main(int argc, char** argv) {
   if (!check) {
     std::ofstream out(argv[2]);
     out << "# Quake III Arena's move over the recorded scenarios "
-           "(games/shooters_edge/q3/defs/q3_move_scenarios):\n"
+           "(games/shooters_edge/games/q3/defs/q3_move_scenarios):\n"
            "# scenario, command, the hash of every state so far, origin, velocity, move flags and\n"
            "# time, ground, the events, the animations, the weapon, touches, water, xy speed.\n";
     for (const std::string& l : theirs) out << l << '\n';

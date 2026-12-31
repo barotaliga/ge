@@ -1,4 +1,4 @@
-// Quake III Arena's bots on the dedicated server (q3/net/q3_serve_bots.hpp): `addbot` seats a
+// Quake III Arena's bots on the dedicated server (games/q3/net/q3_serve_bots.hpp): `addbot` seats a
 // roster bot in the served match beside a client of the network, who is told of it and sees it;
 // the bot holds its slot, walks, stays through a map change, is listed by `status` and by a
 // browser's status ask, and is dropped by `kick`; `bot_minplayers` fills the server around the
@@ -16,18 +16,18 @@
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/net/q3_browse.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated_internal.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_bots.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/games/q3/server/q3_game.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/net/q3_browse.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_bots.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_brain_mind.hpp"
-#include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;

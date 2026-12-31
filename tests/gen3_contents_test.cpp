@@ -5,17 +5,17 @@
 // ge:summary Test: a material script's surface words give the kit's contents and surface bits
 // ge:keywords test contents surface-flags surfaceparm slick ladder nodraw detail structural
 // ge:keywords cluster-portal nomarks metalsteps
-// ge:skill gen3 brush testing
+// ge:skill gen3 bsp testing
 #include "gen3/contents.hpp"
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "check.hpp"
 
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 namespace gn = ge::gen3;
 
 TEST(each_surface_word_gives_its_bit_and_no_other) {

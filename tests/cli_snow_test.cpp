@@ -1,4 +1,4 @@
-// `ge snow` (engine/cli/snow.hpp): a saved layer shown (its tiles, the samples pressed, the mass
+// `ge snow` (engine/cli/ge/snow.hpp): a saved layer shown (its tiles, the samples pressed, the mass
 // held, three maps written) and a column read at a point; a point off the layer, a malformed
 // --at and a file that is no snapshot each come back as a finding that says what to do.
 //
@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/finding.hpp"
-#include "cli/snow.hpp"
+#include "cli/ge/finding.hpp"
+#include "cli/ge/snow.hpp"
 #include "snow/press.hpp"
 #include "snow/reference.hpp"
 #include "snow/snapshot.hpp"

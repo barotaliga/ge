@@ -30,9 +30,9 @@
 #include "core/num_text.hpp"
 #include "hud/face.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo_caption.hpp"
+#include "shooters_edge/client/demos/demo_caption.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -202,8 +202,8 @@ std::vector<std::string> lobby_script(const sv::Info& info, std::string* centre)
   return lines;
 }
 
-const ge::progs::Progs* baseline(gl::Lab& lab) {
-  static ge::progs::Progs progs;
+const ge::quakec::Progs* baseline(gl::Lab& lab) {
+  static ge::quakec::Progs progs;
   static bool built = false, ok = false;
   if (!built) {
     built = true;
@@ -216,7 +216,7 @@ const ge::progs::Progs* baseline(gl::Lab& lab) {
   return ok ? &progs : nullptr;
 }
 
-sv::ModMatchReport match(const ge::progs::Progs& progs, bool classic, double minutes) {
+sv::ModMatchReport match(const ge::quakec::Progs& progs, bool classic, double minutes) {
   sv::ModMatchOptions o;
   o.compiled = &progs;
   o.compiled_name = "the baseline mod";
@@ -283,7 +283,7 @@ void run(gl::Lab& lab) {
   }
 
   // The match.
-  const ge::progs::Progs* progs = baseline(lab);
+  const ge::quakec::Progs* progs = baseline(lab);
   if (progs == nullptr) return;
   const double minutes = lab.arg_num("minutes");
   const sv::ModMatchReport own = match(*progs, false, minutes);

@@ -1,8 +1,8 @@
 // Tests: the maps a watcher answers a server's map check with
-// (games/shooters_edge/q1/net/qw_watch_maps.hpp). A map is found loose, in its own pack and in any
-// pack of a folder, the server's game folder before the base game's; a version the server refused
-// is passed over for the next one; a copy that was taken is kept; a path the server made up that is
-// no map's, or climbs, finds nothing.
+// (games/shooters_edge/games/q1/net/qw_watch_maps.hpp). A map is found loose, in its own pack and
+// in any pack of a folder, the server's game folder before the base game's; a version the server
+// refused is passed over for the next one; a copy that was taken is kept; a path the server made up
+// that is no map's, or climbs, finds nothing.
 //
 // ge:summary Tests: a watched server's map found in folders and packs, a wrong version passed over
 // ge:keywords test watch-maps map-check checksum refused folders packs setv watcher
@@ -14,10 +14,10 @@
 #include <system_error>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
-#include "shooters_edge/q1/net/qw_watch_maps.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
+#include "shooters_edge/games/q1/net/qw_watch_maps.hpp"
 #include "vfs/pak.hpp"
 
 namespace cn = shooters_edge::net;
@@ -29,11 +29,11 @@ const std::string kPath = "maps/yard.bsp";
 
 // A version of the map, told from the others by its light.
 std::vector<uint8_t> version(int n) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   f.ambient += n;  // its own light, so its own checksum
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error), error);
   return bsp;
 }
 

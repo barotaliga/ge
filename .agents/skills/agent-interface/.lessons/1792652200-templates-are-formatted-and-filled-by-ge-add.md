@@ -1,7 +1,7 @@
 ---
 title: Templates pass the game's format because ge add formats them, and a test checks named placeholders
 date: 2026-10-22
-scope: templates/, engine/cli/add.cpp, tests/cli_add_test.cpp
+scope: templates/, engine/cli/ge/add.cpp, tests/cli_add_test.cpp
 concepts: [templates, ge-add, clang-format, placeholders]
 ---
 

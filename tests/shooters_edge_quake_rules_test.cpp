@@ -1,18 +1,18 @@
-// QUAKE'S OWN DEATHMATCH RULES ON THE ARENA (`localinfo rules q1`, games/shooters_edge/q1/server/
-// common_quake.cpp): a bot match under Quake's rules runs to its limit in every deathmatch mode
-// with no fault, the intermission holds the map until a button, the obituaries and the frag log
-// keep pace, and the switch off leaves the arena's own match as it was (the parity pins in
-// tests/shooters_edge_arena_rules_test.cpp).
+// QUAKE'S OWN DEATHMATCH RULES ON THE ARENA (`localinfo rules q1`,
+// games/shooters_edge/games/q1/server/ common_quake.cpp): a bot match under Quake's rules runs to
+// its limit in every deathmatch mode with no fault, the intermission holds the map until a button,
+// the obituaries and the frag log keep pace, and the switch off leaves the arena's own match as it
+// was (the parity pins in tests/shooters_edge_arena_rules_test.cpp).
 //
 // ge:summary Tests: Quake's deathmatch rules on the arena: every mode, the intermission, kills
 // ge:keywords test arena native-arena quake-rules rules-q1 deathmatch intermission mod-match
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/rules_arena.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/rules_arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;

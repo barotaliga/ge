@@ -1,5 +1,5 @@
-// Recordings read into the demo metadata standard (client/demo_metadata.hpp and QuakeWorld's own
-// words): a whole match with its warmup left out, who left and came back, scores against the
+// Recordings read into the demo metadata standard (client/demos/demo_metadata.hpp and QuakeWorld's
+// own words): a whole match with its warmup left out, who left and came back, scores against the
 // scoreboard, deaths and weapons from the lines, KTX's hidden statistics and its printed tables;
 // a recording that begins inside a match; nothing private written; and all of it to the schema.
 //
@@ -16,9 +16,9 @@
 #include "core/json_tree.hpp"
 #include "json_schema.hpp"
 #include "replay/metadata.hpp"
-#include "shooters_edge/client/demo_metadata.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/client/qw_metadata.hpp"
+#include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/qw_metadata.hpp"
 
 namespace cl = shooters_edge::client;
 namespace md = ge::replay::metadata;

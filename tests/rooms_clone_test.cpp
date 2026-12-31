@@ -1,6 +1,6 @@
 // A classic map cloned into a room level: the texture map reads as the matcher and an agent write
 // it (comments only at a line's start or after a space, its own lines passed over), a texture it
-// does not name is refused unless placeholders are asked for, the brush plugin's fixture (written
+// does not name is refused unless placeholders are asked for, the bsp plugin's fixture (written
 // as version 29) clones into brushes that all close and round-trips through bytes and text, a body
 // stands on every fixture room's floor and at the start, the entities' origins and angles come
 // across in the engine's terms, smoothing marks every face, a family not read yet is refused, and
@@ -11,15 +11,15 @@
 //
 // ge:summary Test: a classic map cloned into a room level: texture map, refusals, fixture, golden
 // ge:keywords test rooms clone bsp fixture texture-map texmap placeholder entity origin golden
-// ge:skill rooms brush testing
+// ge:skill rooms bsp testing
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <string>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "move/spec.hpp"
@@ -32,7 +32,7 @@
 namespace {
 
 namespace rm = ge::rooms;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace mv = ge::move;
 constexpr const char* kGolden = "tests/golden/rooms_clone.txt";
 

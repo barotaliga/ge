@@ -1,7 +1,7 @@
-// A match recorded on its own (games/shooters_edge/client/match_auto.hpp), as a match hosted here
-// drives it: its start out of standby, the hold into the intermission, the recording kept under the
-// match's name with its own extension, a match cut short kept for match_save, a recording by hand
-// left alone.
+// A match recorded on its own (games/shooters_edge/client/demos/match_auto.hpp), as a match hosted
+// here drives it: its start out of standby, the hold into the intermission, the recording kept
+// under the match's name with its own extension, a match cut short kept for match_save, a recording
+// by hand left alone.
 //
 // ge:summary Tests the match lifecycle every mode shares: start, hold, keep, cut short, by hand
 // ge:keywords match_auto_record match_save hosted-match match-lifecycle temp-recording
@@ -13,7 +13,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/match_auto.hpp"
+#include "shooters_edge/client/demos/match_auto.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

@@ -23,7 +23,7 @@
 // ge:summary The campaign lab's things: every thing a map placed, used and touched, what it did
 // ge:keywords lab things census use-targets triggers rotate movers effects mission-pack
 // ge:keywords spawned_as class-names traps campaign-lab
-// ge:skill progs shooter labs
+// ge:skill quakec shooter labs
 #pragma once
 
 #include <algorithm>
@@ -37,12 +37,12 @@
 #include "campaign_movers.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/trace.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/qc_world.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/qc_world.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
@@ -55,7 +55,7 @@ struct ThingsWatch {
 
 namespace th {
 namespace gl = ge::lab;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 namespace sh = ge::shooter;
 
@@ -161,7 +161,7 @@ inline void things_loaded(ThingsWatch& w, server::Campaign& c) {
 // Every thing of the map watched for `seconds` alone, then each targeted name used and each
 // trigger touched in turn, `seconds` each; the table by class name and the totals as metrics.
 inline void things_table(ge::lab::Lab& lab, const ThingsWatch& w, server::Campaign& c,
-                         const ge::progs::Progs& progs, double seconds,
+                         const ge::quakec::Progs& progs, double seconds,
                          const std::string& hurt_classes = "",
                          const std::string& beside_classes = "") {
   using namespace th;

@@ -1,5 +1,5 @@
 // Tests: what a Return to Castle Wolfenstein level's scripts do to its scenes, and what its
-// characters say (games/shooters_edge/rtcw/server/rtcw_campaign_scene.hpp, _voice.hpp).
+// characters say (games/shooters_edge/games/rtcw/server/rtcw_campaign_scene.hpp, _voice.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's scene orders and its characters' voices
 // ge:keywords test rtcw level-script playsound music godmode zoom fireattarget teleport faceangles
@@ -12,8 +12,8 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_scene.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_scene.hpp"
 
 namespace {
 

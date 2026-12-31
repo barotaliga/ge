@@ -1,8 +1,8 @@
 // SEBOT CLIENTS IN THE WINDOW'S OWN MATCH, FOR A TEST OR A LAB: the window's listen server
-// (shooters_edge/client/listen.hpp) hosted on the furnished halls with its port on a simulated
-// network, and sebot clients (bot/squad/beside.hpp) joining it as players would. The bots read the
-// halls from memory; `frame` advances the network to the match's clock, runs the window's frame
-// and ticks the bots.
+// (shooters_edge/client/listen/listen.hpp) hosted on the furnished halls with its port on a
+// simulated network, and sebot clients (bot/squad/beside.hpp) joining it as players would. The bots
+// read the halls from memory; `frame` advances the network to the match's clock, runs the window's
+// frame and ticks the bots.
 //
 // ge:summary Sebot clients joining the window's own match on the halls, for tests and labs
 // ge:keywords listen_beside listen-server window-match sebot beside halls lobby players
@@ -16,7 +16,7 @@
 
 #include "bot/squad/beside.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace shooters_edge::net {
 

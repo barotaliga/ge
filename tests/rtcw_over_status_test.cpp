@@ -4,17 +4,17 @@
 // ge:summary Tests: a worn player's weapons, rounds, armour and pickups as a classic status
 // ge:keywords rtcw classic-remix cr_items rtcw_over_status worn-over lent-weapons status-bar test
 // ge:skill ui classic
-#include "shooters_edge/rtcw/client/rtcw_over_status.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_over_status.hpp"
 
 #include <cstdint>
 #include <string_view>
 
 #include "check.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_items.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_items.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

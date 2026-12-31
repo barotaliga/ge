@@ -1,7 +1,7 @@
 ---
 title: A match changed by moving onto a shared part: put the old way back a part at a time, by a switch
 date: 2026-12-23
-scope: kits/shooterbots, kits/gen3/bot_ground.hpp, games/shooters_edge/rtcw/server/rtcw_match_bots.cpp
+scope: kits/shooterbots, kits/gen3/bot_ground.hpp, games/shooters_edge/games/rtcw/server/rtcw_match_bots.cpp
 concepts: [digest, replaced-code, first-difference, switch, se-rtcw-match]
 ---
 

@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's match by map script, its texts, waves and things
 // ge:keywords test rtcw match map-script game_manager objective-status wave winner remove
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_script.hpp"
 
 #include <string>
 #include <string_view>
@@ -12,8 +12,8 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_breaks.hpp"
 
 namespace {
 

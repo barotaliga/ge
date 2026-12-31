@@ -54,7 +54,7 @@ A lab is a file in a `labs/` directory beside its subject:
 ```
 engine/lab/            the framework: contract, runner, report, raster, PNG
 engine/lab/labs/       the engine's own labs (<dir>_<name>_lab.cpp: core_noise_lab.cpp)
-genres/<name>/labs/   a plugin's labs, owner "plugin:<name>" (kits/mountain/labs/)
+genres/<name>/labs/   a plugin's labs, owner "plugin:<name>" (games/fall_line/kits/mountain/labs/)
 games/<name>/labs/     a game's labs, owner "game:<name>"
 ```
 
@@ -63,7 +63,7 @@ initializer. CMake globs every `.cpp` in those `labs/` directories into ONE exec
 `labs`. Nothing is registered by hand, and a plugin or a game adds a lab by adding a file.
 Labs are compiled into the executable and never into a static library, because the linker
 drops unreferenced objects from a library and the registration with them. A helper that
-several of one module's labs share sits in the same directory (`kits/mountain/labs/level_map.hpp`).
+several of one module's labs share sits in the same directory (`games/fall_line/kits/mountain/labs/level_map.hpp`).
 
 A lab may include anything (it is tooling), and nothing includes a lab.
 
@@ -124,7 +124,7 @@ in the diff's sheets (`previews/<id>/diff/`), with what changed between them.
 
 `--stage-pak=<name>` hands a game's labs the name of a pack to stage over the files they read
 (`lab.stage_pak()`), filling only what the game folder lacks. Shooter's Edge's `fixture`
-(`client/stage.hpp`) stages stand-in players, heads, rockets, grenades and gibs, so the
+(`client/content/stage.hpp`) stages stand-in players, heads, rockets, grenades and gibs, so the
 `se-highlights`, `se-demo-video`, `se-timedemo` and `se-client` labs draw the players of a demo
 without the classic pack; a note lists what was staged. A lab given a name it never stages fails.
 
@@ -146,7 +146,7 @@ for several labs at once: each run at origin/main (or `--ref`) at its smoke flag
 full ones) and kept as `previews/<id>@before/` (or `--tag`), so a refactor's after is one
 `--compare=before` a lab, or `ge digest <id> --why --base=before`, with nothing stashed.
 `ge lab publish <id>... [--before=<tag>]` puts the last run (of one lab, or of several one after
-another) on one self-contained page for a report or a pull request (`engine/cli/publish.hpp`). Each picture loses its caption band, which the page
+another) on one self-contained page for a report or a pull request (`engine/cli/ge/publish.hpp`). Each picture loses its caption band, which the page
 sets as text, and is shrunk to `--width` (720 px) and inlined as a 256-colour GIF
 (`engine/lab/gif.hpp`), with the metrics and tables after it. A kept run stands beside it, picture
 for picture and metric for metric. The labs' PNGs are stored uncompressed, so a page of a dozen of
@@ -156,7 +156,7 @@ them inline would pass a published page's 16 MB, but as GIFs they come to tens o
 
 `ge lab sweep <id> --set=<name>=<a>,<b>,... [--in=<file>] [--metrics=<word,...>] -- <lab flags>`
 runs a lab with one constant of the code at each value, every metric side by side
-(`engine/cli/sweep.hpp`). The constant is a `constexpr` defined on one line (a spec's or a
+(`engine/cli/ge/sweep.hpp`). The constant is a `constexpr` defined on one line (a spec's or a
 tuning table's, `inline constexpr double kFlight = 0.6;`), named bare (`kFlight`) or qualified
 (`launch::kFlight`, which keeps only files that open those namespaces); `--in` names its file
 when the name is in several. For each value the initializer is rewritten in place, only the
@@ -329,13 +329,13 @@ lab.shot({"chase-12", "CHASE AT 12 S", "...", "...", inputs}, capture(view, spec
 
 A scenario stages ONE exact situation instead of skiing into it: a hand-built map (a
 synthetic slope with a kicker, rollers and a lone tree, or a flat drag strip of packed snow
-or powder: `kits/skier/synthetic.hpp`), a moment to stand the skier at (`stand_skier`:
+or powder: `games/fall_line/kits/skier/synthetic.hpp`), a moment to stand the skier at (`stand_skier`:
 position, heading, speed, height over the snow), a scripted input as a function of run time and
 state, a length in seconds, and the numbers that say how it went (`lab.metric`).
 
 A scenario lab is a table of these (one `LabSpec`, with `--scenario=<id>` choosing a row), so
 `make lab LAB=ride ARGS=--scenario=kicker` stages the kicker taken at a known speed. The same
-rows (`kits/skier/scenarios.cpp`) back the physics tests
+rows (`games/fall_line/kits/skier/scenarios.cpp`) back the physics tests
 (`tests/skier_scenarios_test.cpp`), so a scenario is written once and is both a test and a lab.
 
 **Step by step, `--trace`.** Every scenario lab (`ride`, `sled`, `heli`, `para`) takes `--trace`:

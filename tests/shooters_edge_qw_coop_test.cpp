@@ -1,7 +1,6 @@
-// Tests: coop over the network (q1/net/qw_coop.hpp): a client joins the window's coop campaign as
-// a server's, sees the window's player, enters the campaign and is carried
-// onto the next map with everyone; a coop game takes eight players; without coop or a port nobody
-// may join.
+// Tests: coop over the network (games/q1/net/qw_coop.hpp): a client joins the window's coop
+// campaign as a server's, sees the window's player, enters the campaign and is carried onto the
+// next map with everyone; a coop game takes eight players; without coop or a port nobody may join.
 //
 // ge:summary Tests: a client joins the window's coop campaign and follows it to the next map
 // ge:keywords test coop co-op coop-join campaign-door qw_coop sv_port most-players
@@ -18,16 +17,16 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
-#include "progs/qc_compile.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "quakec/qc_compile.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_coop_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_coop_game.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -52,9 +51,9 @@ std::unique_ptr<cl::LoadedMap> stub_map(const std::string& name) {
 }
 
 // Our campaign mod, compiled from its sources.
-const ge::progs::Progs& campaign_mod() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& campaign_mod() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(shooters_edge::server::campaign_mod(out, error), error);
     return out;
@@ -89,7 +88,7 @@ std::unique_ptr<cl::LoadedMap> coop_map(const std::string& name) {
 
 // The window's coop game on the stub campaign, served on a simulated network, and a visitor.
 struct Coop {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
   gn::Transport port, client_port;

@@ -13,7 +13,7 @@
 // - **told_shot**: a name taken apart; its end `none` for any other name, or a game not listed.
 // - A viewer that knows no such names (another program's client, a recording for one) is sent the
 //   played game's own effect for that end instead: `messages.hpp`'s `qw_temp_entity` for
-//   QuakeWorld, `q2/defs/q2_told_shot.hpp` for Quake II.
+//   QuakeWorld, `games/q2/defs/q2_told_shot.hpp` for Quake II.
 //
 // ge:summary A remixed weapon's hit as a named effect: what it met and which weapon, by its name
 // ge:keywords told_shot told-shot shot-end cr_items remix hit wall flesh spark burst named-effect

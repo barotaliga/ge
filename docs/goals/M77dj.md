@@ -5,11 +5,11 @@ Labs: `se-rtcw-menu`
 
 ## What it does
 
-- `rtcw/net/rtcw_list.cpp` names the four (`rtcw_list_filters`), each a setting under the game's own
+- `games/rtcw/net/rtcw_list.cpp` names the four (`rtcw_list_filters`), each a setting under the game's own
   name: `ui_browserShowFriendlyFire` and `ui_browserShowAntilag` (0 every server, 1 only with it,
   2 only without), `ui_browserShowMaxlives` and `ui_browserShowTourney` (1 listed, 0 hidden).
 - They read the words a server answers with. A server that says nothing of a word has it off.
-- `rtcw/menu/rtcw_look_servers.cpp` draws the page in the game's letters, over the whole window by
+- `games/rtcw/menu/rtcw_look_servers.cpp` draws the page in the game's letters, over the whole window by
   every game's shared layout (M150e). The game opens its filters in a
   window of their own; ours stand in the page, so what is hidden is always in view. A press steps one,
   and so do the keys 1 to 4. PunkBuster has no filter: no server of ours carries it.

@@ -13,7 +13,7 @@
 #include <utility>
 
 #include "assets/tga.hpp"
-#include "brush/jpeg.hpp"
+#include "bsp/jpeg.hpp"
 #include "core/output.hpp"
 #include "core/read_file.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -220,7 +220,7 @@ std::optional<assets::Image> read_place(const SearchPath& files, const std::stri
           bytes, &why,
           files.tga_from_bottom ? assets::TgaRows::from_bottom : assets::TgaRows::as_said);
     else
-      img = brush::decode_jpeg(bytes, &why);
+      img = bsp::decode_jpeg(bytes, &why);
     if (img && img->width > 0 && img->height > 0) return img;
     std::string line = "content: ";
     line.append(at).append(" did not read (").append(why).append("); ").append(own);

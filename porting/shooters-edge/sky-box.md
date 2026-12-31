@@ -5,7 +5,7 @@ and two of Quake II, 2026-11-12. Each fact is marked **read** (the source states
 **derived** (worked out from what the source does) or **open**. Nothing was measured.
 
 Coordinates here are the map's: x forward at yaw 0, y left, z up. The engine's axes are x, z, y
-(`brush/map.hpp`'s `to_engine`).
+(`bsp/map.hpp`'s `to_engine`).
 
 ## The first game
 
@@ -62,9 +62,9 @@ and no rotation over a loaded box. Fog, when on, tints it by a share (`skyfog`).
 
 ## What the engine does
 
-`kits/brush/app/sky_box.hpp` (the orientation table in engine axes, the atlas),
-`kits/brush/app/bsp.wgsl`'s `sky_box_at` (the box on the sky faces, at infinity) and
-`games/shooters_edge/client/files.hpp`'s `sky_box_files` (the paths and formats). The console override
+`kits/bsp/app/sky_box.hpp` (the orientation table in engine axes, the atlas),
+`kits/bsp/app/bsp.wgsl`'s `sky_box_at` (the box on the sky faces, at infinity) and
+`games/shooters_edge/client/content/files.hpp`'s `sky_box_files` (the paths and formats). The console override
 is `r_skyname` (the map's own when empty). Quake II's box is the one its server sends (the world's
 `sky`, else `unit1_`), drawn in the classic look (the modern draws ours, as on every map), and turned by `skyrotate` about `skyaxis` on
 the level's clock (`sky_box_turn`; facts in `q2-light.md`). Not yet: `loadsky`, fog's tint.

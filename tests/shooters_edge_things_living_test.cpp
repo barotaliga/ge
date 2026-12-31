@@ -1,12 +1,12 @@
-// games/shooters_edge/client/things_living.hpp: which of a frame's meshes are one figure of the
-// living light. A caster is one, by its entity's number; a second thing of one entity (the body he
-// left) is another; the gun before the viewer's eyes is its own and throws no shadow; loose meshes
-// are taken together where they stand about one place; and what asks for no light is none.
+// games/shooters_edge/client/figures/things_living.hpp: which of a frame's meshes are one figure of
+// the living light. A caster is one, by its entity's number; a second thing of one entity (the body
+// he left) is another; the gun before the viewer's eyes is its own and throws no shadow; loose
+// meshes are taken together where they stand about one place; and what asks for no light is none.
 //
 // ge:summary Tests of a game's things grouped into the living light's figures, their keys and boxes
 // ge:keywords test living-light things lit_things thing_key held-gun caster grouping r_living
 // ge:skill render shooter testing
-#include "shooters_edge/client/things_living.hpp"
+#include "shooters_edge/client/figures/things_living.hpp"
 
 #include <array>
 #include <cmath>
@@ -14,14 +14,14 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
-#include "brush/material.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
+#include "bsp/material.hpp"
 #include "check.hpp"
 
 namespace cl = shooters_edge::client;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 
 namespace {
 

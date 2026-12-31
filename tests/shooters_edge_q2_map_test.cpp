@@ -1,10 +1,10 @@
-// Tests: Quake II's movers and triggers on its runner (games/shooters_edge/q2/server/q2_map.cpp)
-// over a hall built here. A plat sent down by a use follows the accelerated move frame by frame
-// (the clean-room note's worked example: 0, 5, 15, 30, 50, 70, 90, 107, 119, 126, 128); a player
-// who steps on it at the bottom rides it up; a door opens when a player walks into its field, stops
-// his shots while closed, and closes after its wait; a push sets the velocity; a hurting trigger
-// takes health; a teleporter moves the player to its destination; a trigger_once fires a level
-// change.
+// Tests: Quake II's movers and triggers on its runner
+// (games/shooters_edge/games/q2/server/q2_map.cpp) over a hall built here. A plat sent down by a
+// use follows the accelerated move frame by frame (the clean-room note's worked example: 0, 5, 15,
+// 30, 50, 70, 90, 107, 119, 126, 128); a player who steps on it at the bottom rides it up; a door
+// opens when a player walks into its field, stops his shots while closed, and closes after its
+// wait; a push sets the velocity; a hurting trigger takes health; a teleporter moves the player to
+// its destination; a trigger_once fires a level change.
 //
 // ge:summary Tests: Quake II's movers and triggers: plat's curve, riders, doors, push, teleport
 // ge:keywords coop_elevator_delay coop_pickup_weapons
@@ -17,17 +17,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_commands.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_commands.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

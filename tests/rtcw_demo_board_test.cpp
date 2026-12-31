@@ -9,10 +9,10 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_board.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sample_match.hpp"
+#include "shooters_edge/client/demos/demo_board.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_sample_match.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule rtcw_client_module;

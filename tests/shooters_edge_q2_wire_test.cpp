@@ -1,4 +1,4 @@
-// games/shooters_edge/q2/server/q2_wire.hpp: Quake II's runner on a test hall recorded as the
+// games/shooters_edge/games/q2/server/q2_wire.hpp: Quake II's runner on a test hall recorded as the
 // Quake II's own client recording. The signon opens with protocol 34's server data and names the
 // map where the game looks for it; every frame deltas from the one before; the recording is one
 // Quake II's reader walks whole, block by block, and it comes back byte for byte from the replay
@@ -8,7 +8,7 @@
 // ge:keywords test q2 wire record dm2 ged signon frame delta configstring walk round-trip
 // ge:keywords tv-node broadcast live-match late-viewer
 // ge:skill shooter replay testing
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -20,25 +20,25 @@
 #include <utility>
 #include <vector>
 
-#include "brush/areas.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/areas.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q2/net/q2_tv.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/games/q2/client/q2_bar.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
+#include "shooters_edge/games/q2/net/q2_tv.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "tv/node.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;

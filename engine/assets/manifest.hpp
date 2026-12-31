@@ -8,7 +8,7 @@
 // its model belongs to (engine/, genres/<name>/, kits/<name>/ or games/<name>/, as any code:
 // skill plugins):
 //
-//   kits/skier/assets/skier/
+//   games/fall_line/kits/skier/assets/skier/
 //     asset.txt     the manifest (below)
 //     build.py      the builder: Blender Python, run headless with the data and the output path
 //     data.cpp      the game data the builder is fed (assets/data.hpp), when it has any

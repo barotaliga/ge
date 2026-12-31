@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_players.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "ui/draw.hpp"
 
@@ -44,7 +44,7 @@ TEST(every_games_players_show_on_the_live_map) {
     CHECK_MSG(m->sample_recording != nullptr,
               id + " has no sample_recording; next: write a short match of the game in code (two "
                    "named players in sight) and name it in its client module's row "
-                   "(client_module.hpp; q3/client/q3_demo_script.cpp is a pattern)");
+                   "(client_module.hpp; games/q3/client/q3_demo_script.cpp is a pattern)");
     if (m->sample_recording == nullptr) continue;
     cl::Demo d;
     std::string error;
@@ -85,7 +85,7 @@ TEST(every_games_players_show_on_the_live_map) {
     // The first frames may come before everyone is in.
     const int most = frames * 3 / 4;
     CHECK_MSG(frames > 0 && own >= most && others >= most && followed >= most,
-              said + "; next: client/demo_players.hpp says what the state must tell");
+              said + "; next: client/demos/demo_players.hpp says what the state must tell");
     CHECK_MSG(lm.figures_drawn > 0, id + ": dots only, no figure");
   }
 }

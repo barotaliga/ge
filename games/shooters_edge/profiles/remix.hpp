@@ -41,7 +41,7 @@
 #include "shooters_edge/classic/item_roles.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/q3/defs/q3_item_roles.hpp"
+#include "shooters_edge/games/q3/defs/q3_item_roles.hpp"
 #endif
 
 namespace shooters_edge::profiles {

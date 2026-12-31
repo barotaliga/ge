@@ -16,7 +16,7 @@
 //
 // ge:summary A page's game drawn with the hub's upscaled graphics once they have come
 // ge:keywords web viewer finer upscaled swap remake world switch page_finer sent cache memory
-// ge:skill net classicenhance
+// ge:skill net enhance
 #pragma once
 
 #include <string>

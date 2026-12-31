@@ -39,7 +39,7 @@
 
 #include "shooter/teleport_ahead.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 
@@ -52,16 +52,16 @@ inline constexpr int kQ2TeleportHoldMs = 160;   // the move's teleport hold
 inline constexpr float kPushSpeed = 1000;       // a push's speed when the map sets none
 inline constexpr float kQ2PushHeld = 4095;      // Quake II's push, each axis held to it
 
-ge::shooter::Teleporters q1_teleporters(const ge::brush::Map& map);
-ge::shooter::Teleporters q2_teleporters(const ge::brush::Map& map);
+ge::shooter::Teleporters q1_teleporters(const ge::bsp::Map& map);
+ge::shooter::Teleporters q2_teleporters(const ge::bsp::Map& map);
 // The teleporters of whichever game the map is (version 38: Quake II's; else Quake's).
-ge::shooter::Teleporters level_teleporters(const ge::brush::Map& map);
+ge::shooter::Teleporters level_teleporters(const ge::bsp::Map& map);
 // The push triggers, as entries with `push` set (Quake's and Quake II's read alike).
-ge::shooter::Teleporters q1_pushers(const ge::brush::Map& map);
-ge::shooter::Teleporters q2_pushers(const ge::brush::Map& map);
-ge::shooter::Teleporters level_pushers(const ge::brush::Map& map);
+ge::shooter::Teleporters q1_pushers(const ge::bsp::Map& map);
+ge::shooter::Teleporters q2_pushers(const ge::bsp::Map& map);
+ge::shooter::Teleporters level_pushers(const ge::bsp::Map& map);
 
 // Where each teleporter of the level sends (its target's own origin, map units), each place once.
-std::vector<ge::shooter::Vec3f> teleport_exits(const ge::brush::Map& map);
+std::vector<ge::shooter::Vec3f> teleport_exits(const ge::bsp::Map& map);
 
 }  // namespace ge::classic

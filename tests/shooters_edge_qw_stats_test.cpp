@@ -1,7 +1,7 @@
-// A classic match's weapon stats (games/shooters_edge/q1/net/qw_stats.hpp): every column named
-// once; a bot match's report carries them, consistent with each other (no weapon hits more than
-// it attacked, the damage given is the damage taken, kills by weapon no more than the deaths); and
-// the lines the players read when it ends say it in a game's words.
+// A classic match's weapon stats (games/shooters_edge/games/q1/net/qw_stats.hpp): every column
+// named once; a bot match's report carries them, consistent with each other (no weapon hits more
+// than it attacked, the damage given is the damage taken, kills by weapon no more than the deaths);
+// and the lines the players read when it ends say it in a game's words.
 //
 // ge:summary Tests the classic match's weapon stats: the columns, a bot match's, the end lines
 // ge:keywords weapon-stats match-stats stats_frame stats_lines midair splash
@@ -15,9 +15,9 @@
 #include "replay/metadata.hpp"
 #include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_stats.hpp"
 #include "shooters_edge/net/tally.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_stats.hpp"
 
 namespace se = shooters_edge::net;
 namespace gn = ge::net;

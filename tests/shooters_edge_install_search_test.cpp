@@ -1,5 +1,5 @@
-// The classic installs around the game (games/shooters_edge/client/install_search.hpp) over folders
-// written here: an install found from inside its base folder, its multiplayer folder and a
+// The classic installs around the game (games/shooters_edge/client/content/install_search.hpp) over
+// folders written here: an install found from inside its base folder, its multiplayer folder and a
 // client's folder beside them; the installs under a parent found by their folder names in any
 // case and by what they hold, named ones first; the releases told by their packs' sizes; the folder
 // an app bundle was placed in; and the installs near the game listed, never played on their own.
@@ -7,7 +7,7 @@
 // ge:summary Tests the classic installs around the game: started inside, placed above, releases
 // ge:keywords test shooters-edge installs install_around installs_below release_of installs_near
 // ge:keywords placed_folder nquake parent-folder shareware registered demo full-game
-// ge:skill shooter classicenhance testing
+// ge:skill shooter enhance testing
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -15,8 +15,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_search.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

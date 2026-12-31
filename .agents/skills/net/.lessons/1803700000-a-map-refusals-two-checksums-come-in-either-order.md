@@ -1,7 +1,7 @@
 ---
 title: The two checksums in a server's map refusal come in either order, and a free build answers to one of them; try both
 date: 2026-12-30
-scope: games/shooters_edge/q1/net/qw_client_maps.cpp, games/shooters_edge/hub/map_fetch.cpp
+scope: games/shooters_edge/games/q1/net/qw_client_maps.cpp, games/shooters_edge/hub/map_fetch.cpp
 concepts: [map-checksum, map-version, refusal, hub, play-here, qw, free-maps]
 ---
 

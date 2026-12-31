@@ -28,7 +28,7 @@
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/pilot_movers.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/map_spec.hpp"
@@ -212,7 +212,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       glo = spec.models[static_cast<size_t>(dmi)].mins;
       ghi = spec.models[static_cast<size_t>(dmi)].maxs;
     } else {
-      const ge::brush::Model& gm = spec.brushes->models[static_cast<size_t>(dmi)];
+      const ge::bsp::Model& gm = spec.brushes->models[static_cast<size_t>(dmi)];
       glo = {gm.mins[0], gm.mins[1], gm.mins[2]};
       ghi = {gm.maxs[0], gm.maxs[1], gm.maxs[2]};
     }
@@ -929,7 +929,7 @@ void way_init(WayThrough& w, const Fighter& f, const MapNav& nav, const ge::shoo
       st.lo = spec.models[static_cast<size_t>(m)].mins;
       st.hi = spec.models[static_cast<size_t>(m)].maxs;
     } else {
-      const ge::brush::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
+      const ge::bsp::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
       st.lo = {bm.mins[0], bm.mins[1], bm.mins[2]};
       st.hi = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
     }

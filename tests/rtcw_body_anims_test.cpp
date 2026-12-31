@@ -1,5 +1,5 @@
 // Tests: the bodies' animations on Return to Castle Wolfenstein's server
-// (games/shooters_edge/rtcw/server/rtcw_body_anims.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_body_anims.hpp).
 //
 // ge:summary Tests of figures worn by clients and what their animation scripts play on them
 // ge:keywords rtcw body-anims figure animation-event condition move-hook

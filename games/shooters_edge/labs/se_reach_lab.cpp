@@ -48,20 +48,20 @@
 #include "bot/brain/nav_field.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -69,7 +69,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace la = shooters_edge::labs;
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
@@ -234,7 +234,7 @@ void walk_runs(const bt::MapNav& nav, const Probe& pr, const std::string& name,
 }
 
 // --rockets=fly: each rocket trick (a link of `NavKind::rocket`: the maps' tricks people fly,
-// q1/bots/q1_maps.hpp) run up to by an expert fighter's pilot with the launcher in hand, from
+// games/q1/bots/q1_maps.hpp) run up to by an expert fighter's pilot with the launcher in hand, from
 // the floor's node nearest each point `kGapBack` behind its takeoff, walking in at 180, through an
 // expert's keyboard under `keys`: planned through the link, fired, the speed at the shot, landed
 // on its node, or SHORT (the run after the shot sank 48 under both ends: into a pit). A trick
@@ -627,7 +627,7 @@ void probe_map(const bt::MapNav& nav, const Probe& pr, MapReach& out) {
 }
 
 void reach_map(std::span<const uint8_t> bytes, const std::string& name, const std::string& entities,
-               const ge::progs::Progs& progs, const Probe* probe, bool fly_escapes,
+               const ge::quakec::Progs& progs, const Probe* probe, bool fly_escapes,
                const sb::Features* fly_gaps, std::ostream* gap_trace, MapReach& out) {
   out.name = name;
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, name, out.error);
@@ -934,7 +934,7 @@ void reach_map(std::span<const uint8_t> bytes, const std::string& name, const st
 
 void run(gl::Lab& lab) {
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-reach: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -1012,9 +1012,8 @@ void run(gl::Lab& lab) {
   }
   if (basedir.empty()) {
     std::vector<uint8_t> bytes;
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                              &error)) {
-      lab.fail("se-reach: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+      lab.fail("se-reach: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
       return;
     }
     maps.emplace_back();
@@ -1056,7 +1055,7 @@ void run(gl::Lab& lab) {
                     {"map", "item", "at (x y z)", "node off", "why"},
                     {}};
   gl::LabTable tk{
-      "each map's rocket-jump tricks (people's, q1/bots/q1_maps.hpp) as the nav proved "
+      "each map's rocket-jump tricks (people's, games/q1/bots/q1_maps.hpp) as the nav proved "
       "them: the link's landing, its flight and the way there on foot, s",
       {"map", "#", "people's from", "people's to", "kind", "level", "jumps", "proof",
        "lands (x y z)", "jump s", "on foot s", "grenade jump s"},
@@ -1107,7 +1106,8 @@ void run(gl::Lab& lab) {
   lab.table(gaps);
   if (!tk.rows.empty()) lab.table(tk);
   gl::LabTable gt{
-      "each map's gap tricks (people's speed jumps over a pit, q1/bots/q1_maps.hpp) as the nav "
+      "each map's gap tricks (people's speed jumps over a pit, games/q1/bots/q1_maps.hpp) as the "
+      "nav "
       "proved "
       "them: the link's landing and speed, its flight and the way there on foot, s; why none was "
       "kept (the nearest a proof came down to people's landing, across, and where)",
@@ -1126,7 +1126,7 @@ void run(gl::Lab& lab) {
   if (!gt.rows.empty()) lab.table(gt);
   lab.table(mv);
   gl::LabTable st{
-      "each map's scripted routes to key items (q1/bots/q1_maps.hpp) as the move "
+      "each map's scripted routes to key items (games/q1/bots/q1_maps.hpp) as the move "
       "proved them: from the entry's node to the end's (feet), the time, the mover "
       "crossed",
       {"map", "route", "proof", "from", "to", "s", "mover"},

@@ -1,12 +1,12 @@
-// Quake's and Quake II's maps rewritten for Quake III Arena's rules (q3/server/q3_foreign_map.hpp):
-// a pad aimed at the top of its flight, doors that touch opening as one, a landing raised to where
-// a player stands, a teleporter that is a thing given the box it takes players in, movers' own
-// defaults, and what a match leaves out gone.
+// Quake's and Quake II's maps rewritten for Quake III Arena's rules
+// (games/q3/server/q3_foreign_map.hpp): a pad aimed at the top of its flight, doors that touch
+// opening as one, a landing raised to where a player stands, a teleporter that is a thing given the
+// box it takes players in, movers' own defaults, and what a match leaves out gone.
 //
 // ge:summary Test: another game's map's entities as Quake III Arena's rules read them
 // ge:keywords test q3 foreign-map remix q3_foreign_entities pad door-team teleporter
 // ge:skill shooter testing
-#include "shooters_edge/q3/server/q3_foreign_map.hpp"
+#include "shooters_edge/games/q3/server/q3_foreign_map.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -14,21 +14,21 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 
 namespace {
 
 namespace sv = shooters_edge::server;
-using ge::progs::EntityBlock;
+using ge::quakec::EntityBlock;
 
 // A map of boxes: model 0 the world, then one a box.
 struct Box {
   float lo[3], hi[3];
 };
-ge::brush::Map map_of(std::string text, std::vector<Box> boxes) {
-  ge::brush::Map map;
+ge::bsp::Map map_of(std::string text, std::vector<Box> boxes) {
+  ge::bsp::Map map;
   map.entity_text = std::move(text);
   map.models.resize(boxes.size() + 1);
   for (size_t i = 0; i < boxes.size(); i++)
@@ -39,11 +39,11 @@ ge::brush::Map map_of(std::string text, std::vector<Box> boxes) {
   return map;
 }
 
-std::vector<EntityBlock> rewritten(const ge::brush::Map& map, std::string_view game) {
+std::vector<EntityBlock> rewritten(const ge::bsp::Map& map, std::string_view game) {
   std::string text, error;
   CHECK_MSG(sv::q3_foreign_entities(map, game, text, error), error);
   std::vector<EntityBlock> out;
-  CHECK_MSG(ge::progs::parse_entity_text(text.c_str(), out, error), error);
+  CHECK_MSG(ge::quakec::parse_entity_text(text.c_str(), out, error), error);
   return out;
 }
 
@@ -69,7 +69,7 @@ float height_of(const EntityBlock& b) {
 }  // namespace
 
 TEST(a_pad_is_aimed_at_the_top_of_the_flight_its_push_starts) {
-  const ge::brush::Map map = map_of(
+  const ge::bsp::Map map = map_of(
       R"({"classname" "worldspawn"}
          {"classname" "trigger_push" "model" "*1" "angle" "-1" "speed" "80"}
          {"classname" "trigger_push" "model" "*1" "angle" "90" "speed" "40"})",
@@ -86,7 +86,7 @@ TEST(a_pad_is_aimed_at_the_top_of_the_flight_its_push_starts) {
 }
 
 TEST(quake_s_doors_that_touch_open_as_one) {
-  const ge::brush::Map map = map_of(
+  const ge::bsp::Map map = map_of(
       R"({"classname" "worldspawn"}
          {"classname" "func_door" "model" "*1" "targetname" "gate"}
          {"classname" "func_door" "model" "*2"}
@@ -104,7 +104,7 @@ TEST(quake_s_doors_that_touch_open_as_one) {
 }
 
 TEST(quake_s_secret_door_stands_in_the_map) {
-  const ge::brush::Map map = map_of(
+  const ge::bsp::Map map = map_of(
       R"({"classname" "worldspawn"}
          {"classname" "func_door_secret" "model" "*1" "angle" "180" "spawnflags" "4"})",
       {{{0, 0, 0}, {128, 128, 16}}});
@@ -166,7 +166,7 @@ TEST(what_a_match_leaves_out_and_what_the_rules_do_not_know_is_gone) {
 }
 
 TEST(the_world_stays_whatever_its_flags_say) {
-  const ge::brush::Map map = map_of(
+  const ge::bsp::Map map = map_of(
       R"({"nextmap" "strike" "classname" "worldspawn" "message" "Launch Command" "spawnflags" "2049"}
          {"classname" "path_corner" "targetname" "t1" "spawnflags" "2048"})",
       {});

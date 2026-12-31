@@ -1,8 +1,8 @@
-// Tests: talk on the classic endpoint (games/shooters_edge/q1/net/qw_talk.hpp) over engine/net's
-// simulated network, three clients on the test arena: `say_near` reaches only the players within
-// sv_earshot (the talker too), a server with no earshot says so; a voice goes to the talker's
-// target (`voicetarg`: everyone, one slot, the players near), a listener hears voice only after
-// `unmuteall` and never one he `vignore`s; an unknown target word falls back to the team.
+// Tests: talk on the classic endpoint (games/shooters_edge/games/q1/net/qw_talk.hpp) over
+// engine/net's simulated network, three clients on the test arena: `say_near` reaches only the
+// players within sv_earshot (the talker too), a server with no earshot says so; a voice goes to the
+// talker's target (`voicetarg`: everyone, one slot, the players near), a listener hears voice only
+// after `unmuteall` and never one he `vignore`s; an unknown target word falls back to the team.
 //
 // ge:summary Tests the classic endpoint's talk: say_near by earshot, voice targets and mutes
 // ge:keywords test talk say_near earshot voicetarg unmuteall muteall vignore voice-target nearby
@@ -14,12 +14,12 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_talk.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_talk.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;
@@ -34,7 +34,7 @@ bool always(int, int) { return true; }
 
 // The arena with three players: 0 talks, 1 stands near him, 2 far off.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

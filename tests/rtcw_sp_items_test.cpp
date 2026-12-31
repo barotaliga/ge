@@ -1,5 +1,5 @@
 // Tests: Return to Castle Wolfenstein's single player items and weapons
-// (games/shooters_edge/rtcw/defs/rtcw_sp_items.hpp, rtcw_sp_weapons.hpp). The table keeps the
+// (games/shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp, rtcw_sp_weapons.hpp). The table keeps the
 // game's numbering (row 0 is none, the binoculars last); a class is found exactly and a pickup
 // name in any case; each kind's lookup finds the row the game finds; health and ammo give by skill;
 // weapons share ammunition by their ammo weapon; the ammunition rows stop at the gauntlet; the
@@ -13,8 +13,8 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 using namespace ge::classic;
 

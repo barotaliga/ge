@@ -1,7 +1,7 @@
 // Tests: the HUD follows the things worn (`cr_items`), each way: Quake III Arena's HUD fed by
-// Quake's and Quake II's rules (q3/client/q3_worn_bar.hpp), Quake's and Quake II's bars fed by a
-// Quake III Arena player (q3_over_status.hpp, q2_worn_bar.hpp), and the thing just picked up found
-// as the one gone from within reach (client/pickup_watch.hpp).
+// Quake's and Quake II's rules (games/q3/client/q3_worn_bar.hpp), Quake's and Quake II's bars fed
+// by a Quake III Arena player (q3_over_status.hpp, q2_worn_bar.hpp), and the thing just picked up
+// found as the one gone from within reach (client/held/pickup_watch.hpp).
 //
 // ge:summary Tests: each game's own HUD over another game's rules, and the item just taken
 // ge:keywords test q3 worn-bar q3_worn_step q3_over_step worn_stats watch_pickups cr_items remix
@@ -10,13 +10,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/pickup_watch.hpp"
+#include "shooters_edge/client/held/pickup_watch.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q3/client/q3_over_status.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_bar.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q3/client/q3_over_status.hpp"
-#include "shooters_edge/q3/client/q3_worn_bar.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 

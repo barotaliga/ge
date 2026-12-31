@@ -1,16 +1,16 @@
-// The night scope's view (shooters_edge/rtcw/client/rtcw_night.cpp).
+// The night scope's view (shooters_edge/games/rtcw/client/rtcw_night.cpp).
 //
 // ge:summary Tests: who sees by the night scope, its fog further out, its figures bright
 // ge:keywords rtcw rtcw_night night-scope snooperscope fog ambient test
 // ge:skill testing
-#include "shooters_edge/rtcw/client/rtcw_night.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_night.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
 
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 using Release = gc::RtcwRelease;

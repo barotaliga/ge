@@ -1,6 +1,6 @@
-// LAB `se-deathcam`: WHERE DO YOUR EYES GO WHEN YOU DIE? (v_deathcam, client/death_view.hpp). A
-// campaign on the listen server (client/listen.hpp); the player, on `--health`, fires a rocket at
-// the floor at his feet and dies by it, twice over:
+// LAB `se-deathcam`: WHERE DO YOUR EYES GO WHEN YOU DIE? (v_deathcam, client/view/death_view.hpp).
+// A campaign on the listen server (client/listen/listen.hpp); the player, on `--health`, fires a
+// rocket at the floor at his feet and dies by it, twice over:
 //
 // - DEATH: on 30 health the blast kills him: his body falls dead (v_ragdoll) under the blast.
 // - GIB: on 1 health it gibs him: he becomes his head, thrown and spinning, and his pieces fly.
@@ -13,7 +13,7 @@
 // with the three side by side and a GIF of each; and, measured off the frames drawn, how far the
 // eye is from the head at the end (a gibbed head's eye rides 8 units, 0.2 m, over its origin), how
 // far the view rolls, and the fallen body's spin (its trunk's) and the head's turn. Without
-// `--game` it is the fixture halls (kits/brush): the numbers alone (no models, so no body and no
+// `--game` it is the fixture halls (kits/bsp): the numbers alone (no models, so no body and no
 // pictures), so the smoke run checks the deaths.
 //
 // ge:summary Lab: the player killed and gibbed by his own rocket, his eyes at each v_deathcam
@@ -28,8 +28,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -39,16 +39,16 @@
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/death_view.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/death_view.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
 
@@ -56,7 +56,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 
@@ -116,7 +116,7 @@ struct Shot {
 
 struct Setup {
   const cl::SearchPath* files = nullptr;
-  const ge::progs::Progs* progs = nullptr;
+  const ge::quakec::Progs* progs = nullptr;
   std::string map;
   double seconds = 2.5;
   float pitch = 70;  // degrees down he fires at the floor
@@ -331,7 +331,7 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   if (folder.empty()) {
     if (!fixture_files(files, error)) {
-      lab.fail("se-deathcam: the fixture halls: " + error, "Read the reason above. Skill: brush.");
+      lab.fail("se-deathcam: the fixture halls: " + error, "Read the reason above. Skill: bsp.");
       return;
     }
   } else {
@@ -343,17 +343,18 @@ void run(gl::Lab& lab) {
       return;
     }
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (lab.arg("progs") == "pack") {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-deathcam: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   } else if (!shooters_edge::server::campaign_mod(progs, error)) {
-    lab.fail("se-deathcam: the campaign: " + error, "Fix the campaign's rules. Skill: progs.");
+    lab.fail("se-deathcam: the campaign: " + error, "Fix the campaign's rules. Skill: quakec.");
     return;
   }
   Setup s;
@@ -398,7 +399,8 @@ const gl::LabSpec kSpec{
     "se-deathcam",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the death camera (client/death_view.hpp, v_deathcam) on the player's fallen body (v_ragdoll) "
+    "the death camera (client/view/death_view.hpp, v_deathcam) on the player's fallen body "
+    "(v_ragdoll) "
     "and on his head when gibbed, and the spin of what a blast throws",
     "camera",
     "Where do your eyes go when you die? The player killed and gibbed by his own rocket, "

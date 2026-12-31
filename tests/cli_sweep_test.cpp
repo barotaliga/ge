@@ -1,4 +1,4 @@
-// `ge lab sweep`'s parts that need no build (engine/cli/sweep.hpp): a constant's one-line
+// `ge lab sweep`'s parts that need no build (engine/cli/ge/sweep.hpp): a constant's one-line
 // constexpr definition found by its bare or qualified name, its initializer rewritten with the
 // rest of the file untouched, the runs' metrics laid side by side with the current value
 // starred, and a --flag sweep's refusals (malformed, or beside --set).
@@ -10,8 +10,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/build.hpp"
-#include "cli/sweep.hpp"
+#include "cli/ge/build.hpp"
+#include "cli/ge/sweep.hpp"
 
 using namespace ge::cli;
 
@@ -33,11 +33,11 @@ const std::string kSpec =
 }  // namespace
 
 TEST(a_bare_name_finds_its_one_line_definition) {
-  const auto sites = find_constants(kSpec, "kits/paramotor/spec.hpp", "kFlight");
+  const auto sites = find_constants(kSpec, "games/fall_line/kits/paramotor/spec.hpp", "kFlight");
   CHECK(sites.size() == 1);
   CHECK(sites[0].line == 7);
   CHECK(sites[0].value == "0.7");
-  CHECK(sites[0].file == "kits/paramotor/spec.hpp");
+  CHECK(sites[0].file == "games/fall_line/kits/paramotor/spec.hpp");
 }
 
 TEST(a_plain_constexpr_and_an_expression_are_found_too) {

@@ -1,7 +1,7 @@
 ---
 title: A recipe's window stays up after quit while classic enhance works behind it
 date: 2026-12-23
-scope: .agents/skills/window-recipes/scripts/run.sh, games/shooters_edge/classicenhance
+scope: .agents/skills/window-recipes/scripts/run.sh, games/shooters_edge/enhance
 concepts: [recipe, quit, timeout, classic-enhance, screenshot, debug-build]
 ---
 

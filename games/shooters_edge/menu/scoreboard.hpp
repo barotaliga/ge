@@ -3,9 +3,9 @@
 // order (every player by frags, the most first, a tie in slot order; spectators last) and the
 // teams (their pings' lowest, mean and highest, frags and players, sorted by frags). The drawing is
 // the game's own board (`ClassicBoard`), reached through the game's classic pages
-// (`ClassicPages::board`) when its own pictures are open (Quake's: q1/menu/q1_scoreboard.hpp), and
-// else the shell's modern board (score_modern.hpp). Quake III Arena draws its own from its own
-// rows (q3/hud/q3_scoreboard.hpp).
+// (`ClassicPages::board`) when its own pictures are open (Quake's:
+// games/q1/menu/q1_scoreboard.hpp), and else the shell's modern board (score_modern.hpp). Quake III
+// Arena draws its own from its own rows (games/q3/hud/q3_scoreboard.hpp).
 //
 // ge:summary The multiplayer scoreboard's model, drawn by the game's own board or the shell's
 // ge:keywords scoreboard scores showscores ranking frags ping packet-loss team teamplay spectator
@@ -38,7 +38,7 @@ struct Scoreboard {
   std::vector<RowColours> colours;  // the rows' colours, by the same position (may be shorter)
   bool teamplay = false;
   // Whether the rows tell a loss and the minutes: a server's status record may not, and a column
-  // nobody fills is left out with its heading (the hub's board, client/hub_board.hpp).
+  // nobody fills is left out with its heading (the hub's board, client/hud/hub_board.hpp).
   bool tells_loss = true, tells_minutes = true;
   int minutes = 0, seconds = 0;  // the map's clock, for the scorebar
   void add(ScoreRow row, RowColours c = {}) {

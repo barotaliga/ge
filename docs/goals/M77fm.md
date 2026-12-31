@@ -1,6 +1,6 @@
 Status: done
 Milestone: **Return to Castle Wolfenstein's fire and lightning drawn by the engine's**: the flamethrower, the breaths and traps, the tesla gun, the charged creatures and the levels' own sources on `engine/particles`
-Exit: `games/shooters_edge/rtcw/client` holds these effects' numbers and pictures and no joining, crowding, seeking, bending or forking of its own; at `r_quality 0` they look as they did, or the change is explained here
+Exit: `games/shooters_edge/games/rtcw/client` holds these effects' numbers and pictures and no joining, crowding, seeking, bending or forking of its own; at `r_quality 0` they look as they did, or the change is explained here
 Labs: rtcw-weapons; se-rtcw-level at a flamethrower, a tesla gun and a charged loper, before and after; gpu-thrown-fire; gpu-seeking-bolts
 
 A GPL-3.0-or-later session. Everything is in the game's units: hand the module's numbers in as they are and
@@ -8,7 +8,7 @@ take the drawn points back in units. `fire_sprites` and `bolt_beam` are the mode
 draws `FireDrawn` and `BoltDrawn` with the pack's own pictures through the module's own passes.
 
 **Steps, the fire.**
-1. A `FireLook` each for the campaign and for a match, beside the laws in `rtcw/defs/rtcw_fire.cpp`. With J the
+1. A `FireLook` each for the campaign and for a match, beside the laws in `games/rtcw/defs/rtcw_fire.cpp`. With J the
    jet's time (242 and 108 ms): `pilot_s` J / 3, `pilot_width` 1 (2 when it only idles), `jet_s` 1.3 J,
    `jet_width` 0.5, `jet_most` 35, `jet_rise` 0.2, `jet_fall` 0.05, `billow_s` J / 5, `billow_least` 12,
    `billow_ratio` 1.481, `cover` 0.6, `cover_most` 3 and 9, `near_fade` 0, `crowd` 2 (0 in a match),
@@ -41,8 +41,8 @@ joined flame keeps its place. Neither is a fault to put back.
 
 **Built (2026-12-23).**
 
-- **The numbers**: `rtcw/defs/rtcw_fire` holds a `FireLook` for the campaign's fire, a match's and the idling
-  flame; `rtcw/client/rtcw_bolts` a `SeekLaw` and a `BoltLook` for the gun, the creatures and the levels'
+- **The numbers**: `games/rtcw/defs/rtcw_fire` holds a `FireLook` for the campaign's fire, a match's and the idling
+  flame; `games/rtcw/client/rtcw_bolts` a `SeekLaw` and a `BoltLook` for the gun, the creatures and the levels'
   sources. `rtcw_flames` and `rtcw_bolts` hand the engine their parts and turn what comes back into the
   module's ribbons and pictures. No joining, crowding, seeking, bending or forking is left there.
 - **Both looks draw with the pack's own pictures.** The modern look adds what the original never had: a jet

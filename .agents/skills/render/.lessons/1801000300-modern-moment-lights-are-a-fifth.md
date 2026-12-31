@@ -1,7 +1,7 @@
 ---
 title: The modern look draws every moment light at r_fx_lights (a fifth) of the classic's; boost a group, never the default
 date: 2026-12-19
-scope: games/shooters_edge/client/world_fx_lights.cpp, games/shooters_edge/app/effects.hpp
+scope: games/shooters_edge/client/effects/world_fx_lights.cpp, games/shooters_edge/app/effects.hpp
 concepts: [muzzle-flash, moment-light, fx-lights, dynamic-strength, boost, light-group, coloured-light, grey-light]
 ---
 
@@ -20,7 +20,7 @@ and the old strength emulated by `r_fx_lights` divided by the boost, against the
 - In Quake III's modern look a wall lit warm comes out greyer AND dimmer in red with grey light
   although `r_lightmap 1` shows the light alone keeping its red level exactly: something past the
   lightmap in the materials' modern compose is not a plain product. Not chased (12-19).
-- A warm light's hue must be told as it is SEEN: `as_light` (client/figures_living.cpp) squares the
+- A warm light's hue must be told as it is SEEN: `as_light` (client/figures/figures_living.cpp) squares the
   channels' ratios, so an orange told as light comes out red, and only a red wall shows it (12-26:
   an explosion raised a grey floor by 17 of 255 in red and nothing else).
 - A light that is seated but lights NOTHING stands inside a wall: print what `seat_guests` is given

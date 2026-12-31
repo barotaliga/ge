@@ -1,7 +1,7 @@
 ---
 title: The server a window starts (hostdedicated, hostspmap, a Quake III map) outlives the window and the next recipe joins it
 date: 2026-12-13
-scope: .agents/skills/window-recipes/, games/shooters_edge/client/host_dedicated.cpp
+scope: .agents/skills/window-recipes/, games/shooters_edge/client/listen/host_dedicated.cpp
 concepts: [recipe, sesv, hostspmap, hostdedicated, quake3, single-player, dedicated-server, bots]
 ---
 

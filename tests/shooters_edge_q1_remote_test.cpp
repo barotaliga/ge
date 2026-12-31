@@ -1,10 +1,11 @@
-// games/shooters_edge/q1/net/q1_remote.hpp: the window joined to a Quake server of protocol 15 on
-// the simulated network. Against a hand-driven server written from the transport's facts: the
+// games/shooters_edge/games/q1/net/q1_remote.hpp: the window joined to a Quake server of protocol
+// 15 on the simulated network. Against a hand-driven server written from the transport's facts: the
 // connect request's bytes, the accept's port taken, each `signonnum` answered with Quake's own
 // commands (the player's name and colours at stage 2), a move a tick once the game is drawn with
 // the view's angles, the speeds, the buttons and an impulse sent once, a line for the server as a
 // string command, a reject said with its reason, silence said as "No Response", and the goodbye as
-// one disconnect byte. Against the netgame face (q1/net/q1_tv_netgame.hpp): signed on and drawn.
+// one disconnect byte. Against the netgame face (games/q1/net/q1_tv_netgame.hpp): signed on and
+// drawn.
 //
 // ge:summary Test: the window joined to a Quake server of protocol 15: connect, signon, moves
 // ge:keywords test netquake protocol-15 remote-client connect signon move stringcmd disconnect
@@ -16,10 +17,10 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/q1_remote.hpp"
-#include "shooters_edge/q1/net/q1_tv_netgame.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/q1_remote.hpp"
+#include "shooters_edge/games/q1/net/q1_tv_netgame.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

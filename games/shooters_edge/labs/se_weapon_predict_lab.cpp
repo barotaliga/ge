@@ -28,16 +28,16 @@
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
 
@@ -119,7 +119,7 @@ const char* const kOwnEntities = R"({
 )";
 
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -151,8 +151,8 @@ const char* const kPackEntities = R"({
 // rules with our own weapons in them (`cr_items se`).
 bool open_session(Session& s, double latency_ms, std::string& error,
                   const std::vector<uint8_t>* pack = nullptr, bool ours = false) {
-  if (pack != nullptr ? !ge::progs::load_progs(pack->data(), pack->size(), s.progs, error,
-                                               ge::progs::every_form())
+  if (pack != nullptr ? !ge::quakec::load_progs(pack->data(), pack->size(), s.progs, error,
+                                                ge::quakec::every_form())
                       : !sv::baseline_mod(s.progs, error))
     return false;
   sv::QcServerOptions so;

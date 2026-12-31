@@ -5,7 +5,7 @@
 // ge:summary popmenu, the looks)
 // ge:keywords menu game-menu add_cvars togglemenu pushmenu popmenu forcemenuoff cvars
 // ge:keywords commands
-// ge:skill ui console classicenhance
+// ge:skill ui console enhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -24,7 +24,7 @@
 
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/enhance/source.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"

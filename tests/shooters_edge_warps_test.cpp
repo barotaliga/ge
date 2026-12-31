@@ -1,7 +1,7 @@
-// Who warped (games/shooters_edge/client/warps.hpp): a player who appears arrives; one who moves
-// as far as anything runs or flies in a frame warps nowhere; one who jumps farther alive leaves
-// his old place and arrives at the new one, dead only arrives (a respawn); the shown share runs
-// 0 to 1 arriving and 1 to 0 leaving, and the warps end on time.
+// Who warped (games/shooters_edge/client/view/warps.hpp): a player who appears arrives; one who
+// moves as far as anything runs or flies in a frame warps nowhere; one who jumps farther alive
+// leaves his old place and arrives at the new one, dead only arrives (a respawn); the shown share
+// runs 0 to 1 arriving and 1 to 0 leaving, and the warps end on time.
 //
 // ge:summary Tests who warped: arrivals, departures, respawns, the shown share and the ends
 // ge:keywords test teleported warps watch_warps warp_shown arrival_shown spawn respawn teleport
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/warps.hpp"
+#include "shooters_edge/client/view/warps.hpp"
 
 namespace cl = shooters_edge::client;
 

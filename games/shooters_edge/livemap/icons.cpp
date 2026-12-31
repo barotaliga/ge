@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/app/draw_data.hpp"
-#include "brush/app/overview_floors.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/app/overview_floors.hpp"
 #include "morph/model.hpp"
 #include "morph/overview_mesh.hpp"
 #include "morph/read.hpp"
@@ -21,8 +21,8 @@ namespace shooters_edge::livemap {
 
 namespace {
 
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace cl = shooters_edge::client;
 
 // The files as the figure art reads them.

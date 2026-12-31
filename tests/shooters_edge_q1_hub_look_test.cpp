@@ -9,9 +9,9 @@
 #include <fstream>
 
 #include "check.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/looks.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 
 namespace fs = std::filesystem;
 namespace hub = shooters_edge::hub;

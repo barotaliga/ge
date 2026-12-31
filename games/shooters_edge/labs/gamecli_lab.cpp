@@ -1,5 +1,5 @@
 // LAB `gamecli`: the player's CLI an agent drives for a player (`secli`,
-// engine/gamecli), run through the same code the executable runs, session by session, each drawn
+// engine/cli/game), run through the same code the executable runs, session by session, each drawn
 // as the terminal an agent or a person reads: the settings changed and refused, the servers found
 // and who is on one, the remote console, hosting and joining (as dry runs, so nothing starts), a
 // server's settings and their layers, the JSON answers, and the skill it prints. The servers are
@@ -27,9 +27,9 @@
 #include <vector>
 
 #include "charset/pixel.hpp"
+#include "cli/game/gamecli.hpp"
 #include "console/catalog.hpp"
 #include "console/console.hpp"
-#include "gamecli/gamecli.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "net/udp_socket.hpp"
@@ -281,7 +281,7 @@ const gl::LabSpec kSpec{
     "gamecli",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "engine/gamecli (the player's game CLI) over games/shooters_edge/cli (secli)",
+    "engine/cli/game (the player's game CLI) over games/shooters_edge/cli (secli)",
     "agent-interface",
     "Can an agent change a player's settings, find a server and who is on it, run its remote "
     "console, host a game and join one with secli alone?",

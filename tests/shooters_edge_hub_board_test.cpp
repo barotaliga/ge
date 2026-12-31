@@ -1,11 +1,11 @@
-// games/shooters_edge/client/hub_board.hpp: what the games' scoreboards for the hub share. A drawn
-// list comes back as lines of text, fills and named pictures; a sheet is cut to what stands on it;
-// minutes are known only where a record tells anyone's.
+// games/shooters_edge/client/hud/hub_board.hpp: what the games' scoreboards for the hub share. A
+// drawn list comes back as lines of text, fills and named pictures; a sheet is cut to what stands
+// on it; minutes are known only where a record tells anyone's.
 //
 // ge:summary Test: a drawn list read back as a hub board's items, the sheet cut, minutes told
 // ge:keywords test hub scoreboard board-sheet sheet_of_list cut_sheet says_minutes
 // ge:skill net ui testing
-#include "shooters_edge/client/hub_board.hpp"
+#include "shooters_edge/client/hud/hub_board.hpp"
 
 #include "check.hpp"
 #include "shooters_edge/menu/classic_art.hpp"

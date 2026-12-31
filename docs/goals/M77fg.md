@@ -5,10 +5,10 @@ Labs: `se-rtcw-level` with `--calling` and `--carrying`, before and after
 
 **Why (2026-12-23).** The shared half landed with M77cv and M77en. The rule table takes a game's own rows
 (`SignRule`: the mark, the picture, who sees it, whether the dead wear it), so its order and its
-sides are data. `q3/client/q3_things_meshes.cpp` shows a game on the shared table that draws with
-its own meshes; `client/signs.hpp` § `CarrierMark` is what a carrier's row holds.
+sides are data. `games/q3/client/q3_things_meshes.cpp` shows a game on the shared table that draws with
+its own meshes; `client/hud/signs.hpp` § `CarrierMark` is what a carrier's row holds.
 
-**Done (2026-12-23).** `rtcw/client/rtcw_signs.hpp` hands `sh::sign_over` its own rows
+**Done (2026-12-23).** `games/rtcw/client/rtcw_signs.hpp` hands `sh::sign_over` its own rows
 (`kRtcwSignRules`: a call, typing and waiting for a medic are his side's business; a lost connection
 and a player just helped up are for all; the campaign takes the first row alone), says what is so of a
 player as the shared bits (`rtcw_sign_marks`), and hangs every picture by `sh::sign_lift` from a

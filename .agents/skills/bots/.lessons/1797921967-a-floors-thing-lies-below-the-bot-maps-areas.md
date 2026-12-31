@@ -1,7 +1,7 @@
 ---
 title: Lift a thing's place to a body's middle before asking the bot map for its area
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_match_bot_goals.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_match_bot_goals.cpp
 concepts: [bot-map, area, item, goal, unreachable, grenade, release]
 ---
 

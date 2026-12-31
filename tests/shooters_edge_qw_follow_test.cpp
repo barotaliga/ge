@@ -1,7 +1,7 @@
-// Tests: a spectator following the play (games/shooters_edge/q1/net/qw_follow.hpp) and the
-// server's side of it (`ptrack`, q1/net/qw_signon.cpp and qw_frame.cpp), on the simulated
+// Tests: a spectator following the play (games/shooters_edge/games/q1/net/qw_follow.hpp) and the
+// server's side of it (`ptrack`, games/q1/net/qw_signon.cpp and qw_frame.cpp), on the simulated
 // network: two players play, the watcher tracks one, the server sends it his stats and keeps its
-// camera on him by its teleports, and its recording plays back as his view (client/demo.cpp's
+// camera on him by its teleports, and its recording plays back as his view (client/demos/demo.cpp's
 // tracking spectator). A player's `ptrack` is ignored; a bad slot is refused in a player's words.
 //
 // ge:summary Tests: a watcher tracking a player: ptrack, his stats, tmove, his view on playback
@@ -16,13 +16,13 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_follow.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_watcher.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_follow.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_watcher.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -33,7 +33,7 @@ namespace {
 
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

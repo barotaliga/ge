@@ -1,27 +1,27 @@
-// Tests: the arena in C++ (games/shooters_edge/q1/server/rules_arena*.cpp) plays the matches the
-// compiled QC arena played before it was deleted: the frames, the end, the frag lines, the prints
-// and the loop's digest every frame, folded into one number per match. The numbers were the QC's,
-// taken while the two ran side by side and agreed frame by frame (every path, mover, print, frag
-// line, hook call and builtin count too); a change that moves one is a change to the rules. The
-// matches: a deathmatch on the baseline arena with its door and plat to the time limit, the same
-// in deathmatch 4, and one in a loaded game's words with teams. The figures' frames through pain,
-// firing and death and the four corpses kept, given the arena's own rules later, moved the
+// Tests: the arena in C++ (games/shooters_edge/games/q1/server/rules_arena*.cpp) plays the matches
+// the compiled QC arena played before it was deleted: the frames, the end, the frag lines, the
+// prints and the loop's digest every frame, folded into one number per match. The numbers were the
+// QC's, taken while the two ran side by side and agreed frame by frame (every path, mover, print,
+// frag line, hook call and builtin count too); a change that moves one is a change to the rules.
+// The matches: a deathmatch on the baseline arena with its door and plat to the time limit, the
+// same in deathmatch 4, and one in a loaded game's words with teams. The figures' frames through
+// pain, firing and death and the four corpses kept, given the arena's own rules later, moved the
 // digests and nothing else: the frames, frag lines and prints are still the QC's.
 //
 // ge:summary Tests: the arena's rules in C++ play the QC arena's matches to the bit, pinned
 // ge:keywords test arena native-arena parity baseline-mod mod-match deathmatch dmm4 words
 // ge:keywords loop-digest pinned
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/rules_arena.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/words.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/rules_arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;
@@ -96,7 +96,7 @@ TEST(the_arena_in_cpp_plays_the_qc_match_in_a_games_words) {
 }
 
 TEST(the_baseline_mod_is_the_native_arena) {
-  ge::progs::Progs p;
+  ge::quakec::Progs p;
   std::string error;
   CHECK_MSG(sv::baseline_mod(p, error), error);
   CHECK(p.natives != nullptr);

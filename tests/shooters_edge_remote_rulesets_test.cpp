@@ -5,16 +5,16 @@
 // ge:summary Test: the ruleset on a server joined: the book, the lock while joined, playing
 // ge:keywords test ruleset rulesets remote playing standby f_ruleset
 // ge:skill net testing
+#include "shooters_edge/games/q1/net/q1_join.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 
 namespace cn = shooters_edge::net;
 

@@ -1,4 +1,4 @@
-// engine/cli/source.hpp's scraping, held on short pages written in each source's shape (no
+// engine/cli/ge/source.hpp's scraping, held on short pages written in each source's shape (no
 // network):
 //
 //   * KENNEY: a listing's pack links without its category, series, tag and page links; the zip a
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/source.hpp"
+#include "cli/ge/source.hpp"
 
 namespace c = ge::cli;
 

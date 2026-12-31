@@ -1,6 +1,6 @@
 Status: done
 Milestone: **Return to Castle Wolfenstein's match bots run on the shared walls, throws and goals**: the module's own copies go, and its numbers are handed in
-Exit: `games/shooters_edge/rtcw/server/` keeps of `rtcw_bot_map`, `rtcw_match_bot_arms`, `rtcw_match_bot_goals` and `rtcw_match_bots` only what is the game's own (which walls may go, its scripts, its flights, its deeds and their worth); the watch over walls, the picking of a throw, dangerous ground, the weighing of goals and the watch over a bot under way are the kits'; its matches are the same to the bit, or a changed digest is explained and as good
+Exit: `games/shooters_edge/games/rtcw/server/` keeps of `rtcw_bot_map`, `rtcw_match_bot_arms`, `rtcw_match_bot_goals` and `rtcw_match_bots` only what is the game's own (which walls may go, its scripts, its flights, its deeds and their worth); the watch over walls, the picking of a throw, dangerous ground, the weighing of goals and the watch over a bot under way are the kits'; its matches are the same to the bit, or a changed digest is explained and as good
 Labs: `se-rtcw-match`, before and after: the digest, who wins, goals chosen, throws
 
 For a session on the GPL-3.0-or-later side. The kits' parts were built in M77do, M77dp and M77dq from

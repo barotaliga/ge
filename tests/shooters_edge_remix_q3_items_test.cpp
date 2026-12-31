@@ -13,28 +13,28 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/defs/q2_body.hpp"
-#include "shooters_edge/q3/defs/q3_body.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 namespace sv = shooters_edge::server;
 namespace gc = ge::classic;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -85,9 +85,9 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
   return out;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -121,10 +121,10 @@ bool start(cl::Listen& l) {
 // Entity `e`'s field `name` (the program's own, by name; 1 the player, 0 the world).
 float& field(cl::Listen& l, const char* name, int e = 1) {
   sv::QcServer* qc = sv::qc_of(*l.rules);
-  const ge::progs::Def* d = ge::progs::find_field(baseline(), name);
+  const ge::quakec::Def* d = ge::quakec::find_field(baseline(), name);
   CHECK_MSG(d != nullptr, name);
   return *reinterpret_cast<float*>(
-      ge::progs::entity_field(qc->q.vm, e, d != nullptr ? d->offset : 0));
+      ge::quakec::entity_field(qc->q.vm, e, d != nullptr ? d->offset : 0));
 }
 
 }  // namespace

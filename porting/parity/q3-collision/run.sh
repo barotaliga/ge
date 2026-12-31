@@ -2,7 +2,7 @@
 # Copyright (C) 2026 the gameengine2 authors (GPL-2.0-or-later)
 #
 # THE 46 COLLISION PARITY CHECK (a working-area tool, porting/README.md): every query original.c
-# makes on a map, answered by Quake III Arena's own collision code and by kits/brush's tracer
+# makes on a map, answered by Quake III Arena's own collision code and by kits/bsp's tracer
 # (`brush trace`), and the two answer files held to each other by text: every float by its bits.
 # Also every curved patch's solid (planes, facets, borders).
 # One place is asked about by hand: `original <map.bsp> <cases> --near <x> <y> <z> <reach>` (built
@@ -11,7 +11,7 @@
 #   porting/parity/q3-collision/run.sh <quake3 checkout> <cases per map> <map.bsp>...
 #
 # The checkout is the reference beside this one (porting/README.md names it); the maps are the
-# player's own, unpacked from their packs to a scratch folder. Needs `brush` built
+# player's own, unpacked from their packs to a scratch folder. Needs `bsp` built
 # (cmake --build build/debug --target brush; PRESET picks another). Prints one line a map and
 # exits 1 when any answer differs; the differing files stay in the work folder (WORK, a temporary
 # folder by default).

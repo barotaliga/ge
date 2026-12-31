@@ -1,6 +1,6 @@
-// QUAKE II'S CINEMATICS IN THE WINDOW (games/shooters_edge/client/cinematic.cpp): a movie from the
-// packs plays at 14 frames a second on the clock and holds the next map back, waits while the
-// menu is up, is skipped by a button held past a second, and gives way to the game's last
+// QUAKE II'S CINEMATICS IN THE WINDOW (games/shooters_edge/client/content/cinematic.cpp): a movie
+// from the packs plays at 14 frames a second on the clock and holds the next map back, waits while
+// the menu is up, is skipped by a button held past a second, and gives way to the game's last
 // picture, which stays until a new game is asked for; a movie the files lack is passed over and
 // said.
 //
@@ -16,7 +16,7 @@
 #include "check.hpp"
 #include "gen3/roq.hpp"
 #include "shooters_edge/classic/content/cin.hpp"
-#include "shooters_edge/client/cinematic.hpp"
+#include "shooters_edge/client/content/cinematic.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
 

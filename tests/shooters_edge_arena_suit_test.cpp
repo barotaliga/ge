@@ -1,24 +1,24 @@
 // Tests: the hazard suit on the arena's rules
-// (games/shooters_edge/q1/server/rules_common_items.cpp). A player who touches it holds it for 30
-// s, a second one starting the 30 s again, and keeps a full 12 s of air the whole time; it is gone
-// when its time runs out. A dead wearer loses it, and leaves it on the map with the time it had
-// left only with `sv_dropsuit 1`; whoever takes that one has that time.
+// (games/shooters_edge/games/q1/server/rules_common_items.cpp). A player who touches it holds it
+// for 30 s, a second one starting the 30 s again, and keeps a full 12 s of air the whole time; it
+// is gone when its time runs out. A dead wearer loses it, and leaves it on the map with the time it
+// had left only with `sv_dropsuit 1`; whoever takes that one has that time.
 //
 // ge:summary Tests: the arena's hazard suit: pickup, its 30 s, air kept, sv_dropsuit
 // ge:keywords test arena hazard-suit biosuit envirosuit sv_dropsuit dropped-power air_finished
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

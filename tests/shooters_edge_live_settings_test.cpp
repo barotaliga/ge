@@ -13,9 +13,9 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game_internal.hpp"
 #include "shooters_edge/net/live_settings.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_game_internal.hpp"
 
 namespace {
 

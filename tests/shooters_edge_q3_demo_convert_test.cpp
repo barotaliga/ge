@@ -1,5 +1,5 @@
-// Quake III Arena's recordings converted (games/shooters_edge/q3/net/q3_demo_convert.hpp): one
-// player's eye of a server's replay file as a client recording, held to that player's own
+// Quake III Arena's recordings converted (games/shooters_edge/games/q3/net/q3_demo_convert.hpp):
+// one player's eye of a server's replay file as a client recording, held to that player's own
 // recording of the same match; a client recording into a replay file and back, snapshot for
 // snapshot; what is neither refused in words.
 //
@@ -11,7 +11,7 @@
 #include <map>
 #include <memory>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
@@ -20,17 +20,17 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_demo_convert.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_tv.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_demo_convert.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_tv.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -39,7 +39,7 @@ namespace {
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 // The game's folder with two small maps, `hall` and `yard`.
 fs::path install(const char* name) {

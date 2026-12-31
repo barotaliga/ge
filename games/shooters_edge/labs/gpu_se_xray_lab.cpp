@@ -1,4 +1,4 @@
-// LAB `se-xray`: THE PLAYERS THE WALLS HIDE, SHOWN TO A WATCHER (demo_xray, client/xray.hpp over
+// LAB `se-xray`: THE PLAYERS THE WALLS HIDE, SHOWN TO A WATCHER (demo_xray, client/tv/xray.hpp over
 // render/xray.hpp). A real game folder's recording (`--basedir`, `--game`, `--demo`) is drawn at
 // `--at` seconds as a demo exported as a video draws it, once with each mode: nothing, the
 // outlines, the wireframes, both, and both in `--color` within `--range`. What changed from the
@@ -22,8 +22,8 @@
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace {
@@ -127,7 +127,7 @@ const gl::LabSpec kSpec{
     "se-xray",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/xray, engine/render/xray (players through walls for watchers)",
+    "games/shooters_edge/client/tv/xray, engine/render/xray (players through walls for watchers)",
     "shooter",
     "Does a watcher see the players the walls hide, outlined or as wireframes, and only those?",
     {{"basedir", "", "a folder holding a game folder (none: the smoke run draws nothing)"},

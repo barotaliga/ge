@@ -1,4 +1,4 @@
-// Tests: Quake III Arena's shared records (games/shooters_edge/q3/defs/q3_state.hpp) keep the
+// Tests: Quake III Arena's shared records (games/shooters_edge/games/q3/defs/q3_state.hpp) keep the
 // layout a compiled game module's memory and the wire's field tables address them by: each record's
 // size, the offset of the first field of every group, the four counted arrays 64 bytes apart, the
 // command's four trailing bytes, and a record copied byte for byte reading back the same fields.
@@ -11,7 +11,7 @@
 #include <cstring>
 
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/games/q3/defs/q3_state.hpp"
 
 namespace {
 

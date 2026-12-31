@@ -1,6 +1,6 @@
-// Tests: Quake II's server downloads paced (q2/net/q2_net_download.hpp): pieces fill the packet
-// (1386 bytes on a 1390-byte one), one for each `nextdl`, the file comes down whole, the rate
-// spaces them, and a resume at the very end is one empty piece at 100.
+// Tests: Quake II's server downloads paced (games/q2/net/q2_net_download.hpp): pieces fill the
+// packet (1386 bytes on a 1390-byte one), one for each `nextdl`, the file comes down whole, the
+// rate spaces them, and a resume at the very end is one empty piece at 100.
 //
 // ge:summary Test: Quake II's download pieces filling the packet, one a nextdl, paced by the rate
 // ge:keywords test q2-download download-pace nextdl piece-size rate-pause
@@ -9,22 +9,22 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/classic/protocol/channel.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_download.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_download.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

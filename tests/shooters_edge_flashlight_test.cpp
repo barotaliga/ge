@@ -1,12 +1,12 @@
-// games/shooters_edge/client/flashlight.hpp: the chest lamp comes on in the dark and goes out in
-// the light with no flicker between, hangs on the right of the chest whichever way he faces,
+// games/shooters_edge/client/view/flashlight.hpp: the chest lamp comes on in the dark and goes out
+// in the light with no flicker between, hangs on the right of the chest whichever way he faces,
 // follows a turn softly (stiff at an inertia of 0, never far behind), sways with his steps only as
 // far as the movement says, and starts over where he was carried.
 //
 // ge:summary Test: the chest flashlight: its switch in the dark, its place, its spring, its sway
 // ge:keywords test flashlight r_flashlight chest-lamp dark hysteresis inertia sway movement
 // ge:skill testing shooter
-#include "shooters_edge/client/flashlight.hpp"
+#include "shooters_edge/client/view/flashlight.hpp"
 
 #include <algorithm>
 #include <cmath>

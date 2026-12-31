@@ -3,7 +3,7 @@ Milestone: **Return to Castle Wolfenstein's module lends its weapons and items**
 Exit: with both full games installed, `cr_enabled 1; cr_items rtcw` in Quake gives all eight weapons, the boxes, the armours and the healths, each number held to the module's own tables by a test
 Labs: `se-client --remix-items=1`
 
-Done 2026-12-23. The module's row (`rtcw/server/rtcw_module.cpp`) lends `rtcw_lent()` (`rtcw/server/rtcw_lent.hpp`),
+Done 2026-12-23. The module's row (`games/rtcw/server/rtcw_module.cpp`) lends `rtcw_lent()` (`games/rtcw/server/rtcw_lent.hpp`),
 filled from single player's tables: the arms `knife`, `luger`, `mp40`, `fg42`, `venom`, `grenade`, `panzerfaust`, `tesla`,
 `flamethrower`; the ammunition `9mm`, `7.92mm`, `grenades`, `cells`; the armour `helmet`, `flak_jacket`; the health
 `health_small`, `health_medium`, `health_large`. `tests/rtcw_lent_test.cpp` holds each number to its table.

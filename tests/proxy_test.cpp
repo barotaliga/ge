@@ -1,4 +1,4 @@
-// Proxy (engine/proxy/proxy.hpp): packing round-trips and refuses to grow; one link end to the
+// Proxy (engine/hops/proxy/proxy.hpp): packing round-trips and refuses to grow; one link end to the
 // other drops repeats and takes a packed frame only against a datagram it still holds; and a
 // game's client and server through a near and a far proxy on the simulated network: with 10% loss
 // between the proxies, three copies each way cut the loss the game sees more than five times, and
@@ -17,11 +17,11 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
+#include "hops/proxy/link_code.hpp"
+#include "hops/proxy/proxy.hpp"
+#include "hops/proxy/record.hpp"
+#include "hops/proxy/trial.hpp"
 #include "net/sim_network.hpp"
-#include "proxy/link_code.hpp"
-#include "proxy/proxy.hpp"
-#include "proxy/record.hpp"
-#include "proxy/trial.hpp"
 #include "tv/node.hpp"
 
 namespace px = ge::proxy;

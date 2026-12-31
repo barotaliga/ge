@@ -21,12 +21,12 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/labs/liquid_spot.hpp"
 #include "shooters_edge/labs/slime_cast.hpp"
 #include "shooters_edge/menu/quality.hpp"
@@ -96,7 +96,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   if (!find_walk(m, stage.lava ? kLava : kSlime, a, b, stage.wade,
                  stage.near ? stage.spot : nullptr, stage.side)) {
     lab.fail(who + ": " + stage.map + " has no " + pool + " a body wades 96 units through",
-             "Name a map with one. Skill: brush.");
+             "Name a map with one. Skill: bsp.");
     return false;
   }
   const auto along = [&](float f, int k) { return a[k] + (b[k] - a[k]) * f; };
@@ -108,7 +108,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
   Eye eye;
   if (!find_eye(m, mid, a, b, 96, 360, 72, eye)) {
     lab.fail(who + ": " + stage.map + "'s " + pool + " has no eye in the clear over it",
-             "Name another map. Skill: brush.");
+             "Name another map. Skill: bsp.");
     return false;
   }
   auto device = ge::gpu::create_device({.label = "slime-cast", .validation = 1});

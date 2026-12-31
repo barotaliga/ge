@@ -1,8 +1,8 @@
 // WEBSOCKET (RFC 6455) over a TCP stream, for whatever a browser page talks to: a TV node's
 // viewers (tv/websocket.hpp) and the forwarder's face for a page without WebTransport
-// (forward/websocket.hpp). The handshake is the HTTP upgrade (the key's SHA-1 in base64 back as the
-// accept); then each message is one frame. A client's frames are masked, a server's are not. A
-// frame larger than `kWsMostFrame` or a reserved bit breaks the rules.
+// (hops/forward/websocket.hpp). The handshake is the HTTP upgrade (the key's SHA-1 in base64 back
+// as the accept); then each message is one frame. A client's frames are masked, a server's are not.
+// A frame larger than `kWsMostFrame` or a reserved bit breaks the rules.
 //
 // ge:summary WebSocket: the upgrade, frames, masks; base64 for the accept
 // ge:keywords websocket ws rfc6455 browser handshake upgrade sha1 base64 frame mask ping pong close

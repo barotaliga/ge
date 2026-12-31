@@ -4,8 +4,8 @@
 //   - the game's own FREE ART (`free_art`), painted in code on the 2D layer's CPU raster at four
 //     picture pixels per art pixel, so it is sharp at any size and needs no file;
 //   - a player's own classic content, read from its packs (or classic-enhance's cache) by the
-//     game's adapter into the same set (Quake's q1/hud/q1_hud_art.hpp), at one picture pixel per
-//     art pixel and drawn nearest, so the classic status bar looks as it did. `pick_art` is a
+//     game's adapter into the same set (Quake's games/q1/hud/q1_hud_art.hpp), at one picture pixel
+//     per art pixel and drawn nearest, so the classic status bar looks as it did. `pick_art` is a
 //     lab's choice between the two.
 //
 // Every size below is in ART PIXELS, the classic status bar's: the bar and the inventory bar are
@@ -18,7 +18,7 @@
 //
 // A GAME'S ITEMS WORD: a set read off a game's packs may carry that game's fill for the items word
 // (`items_bar`, items_bar.hpp), with its own extra pictures inside it (Quake's mission packs:
-// q1/hud/q1_hud_items.hpp).
+// games/q1/hud/q1_hud_items.hpp).
 //
 // ge:summary Shooter's Edge's HUD pictures by what they show, and the free set painted in code
 // ge:keywords hud art pictures icons free-art portrait face digits status-bar inventory-bar
@@ -56,7 +56,7 @@ struct HudArt {
   ge::ui::Image armour_shield;          // the armour's icon while the shield runs
   std::array<ge::ui::Image, kAmmoKinds> ammo;
   // The words under the ammunition's count and in the melee weapon's place, in capitals, while the
-  // rules wear another game's things (client/remix_names.hpp); empty: the HUD's own.
+  // rules wear another game's things (client/remix/remix_names.hpp); empty: the HUD's own.
   std::array<std::string, kAmmoKinds> ammo_word;
   std::string melee_word;
   std::array<std::array<ge::ui::Image, 2>, kFaceBands> face;  // [band][0 calm, 1 wincing]
@@ -102,7 +102,8 @@ struct HudArt {
 // The free set, painted in code: the same every run and on every platform.
 HudArt free_art();
 
-// --- where a game's own set comes from (each game's HUD pictures: Quake's q1/hud/q1_hud_art.hpp)
+// --- where a game's own set comes from (each game's HUD pictures: Quake's
+// games/q1/hud/q1_hud_art.hpp)
 // ---
 
 // A picture by the pack's name (`sbar`, `num_0`, `conchars`) into `*out`; false when there is
@@ -122,7 +123,7 @@ using PictureUpgrade =
 
 // The art a lab draws by `hud_art` (`auto`, `classic`, `free`) given the packs' set (`classic`
 // empty when the packs did not carry one): the packs' set or the free one. The window never
-// chooses: a classic game's HUD is its own (client/classic_pictures.hpp's hud_art_of).
+// chooses: a classic game's HUD is its own (client/content/classic_pictures.hpp's hud_art_of).
 const HudArt& pick_art(std::string_view hud_art, const HudArt& classic, const HudArt& free);
 
 }  // namespace shooters_edge::hud

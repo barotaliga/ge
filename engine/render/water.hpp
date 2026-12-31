@@ -31,7 +31,7 @@
 //
 // - THE MIRROR: the reflected ray marched in screen space through the depth copy, the sky's own
 //   model where the screen holds nothing; or a game's PLANAR MIRROR (`WaterViews`; a classic map's
-//   brush/app/bsp_views.hpp), read where each ray's mirror image lands, the sun glittering only
+//   bsp/app/bsp_views.hpp), read where each ray's mirror image lands, the sun glittering only
 //   where it shows the sky. THE DAY ON THE WATER (`WaterDraw::daylight`): the sun's and the sky's
 //   share on the water itself; a room's own light (`room`) over the rest.
 // - FROM BELOW ("water.below"): the same surface and waves, each pixel refracted out by Snell's law
@@ -373,7 +373,7 @@ void set_water_probe(gpu::Device& device, Water& water, const wgpu::TextureView*
 // The view up's matrix alone (WaterViews::up_view_proj), each frame its camera moves.
 void set_water_up_view(Water& water, const float up_view_proj[16], int set = 0);
 // `prepare_water`'s eye: worked out from the bodies' boxes and levels, or the body the game says
-// it is in (a classic map's leaf at the eye: brush/app/bsp_liquids.hpp's eye_water_body; -1 the
+// it is in (a classic map's leaf at the eye: bsp/app/bsp_liquids.hpp's eye_water_body; -1 the
 // air). `kEyeInWater`: in water that has no surface of its own (a drowned passage under a wall, a
 // pipe between two pools): the nearest body whose water reaches as deep, so the way through never
 // shows dry between them.

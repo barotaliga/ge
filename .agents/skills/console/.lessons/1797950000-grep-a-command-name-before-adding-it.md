@@ -1,7 +1,7 @@
 ---
 title: Grep a command's name across the tree before adding it; the last add_command wins silently
 date: 2026-11-21
-scope: engine/console/console.cpp, games/shooters_edge/client/team_chat.cpp
+scope: engine/console/console.cpp, games/shooters_edge/client/chat/team_chat.cpp
 concepts: [add-command, duplicate, override, macrolist, registration-order]
 ---
 
