@@ -55,7 +55,8 @@ Heard listen(mv::Soundtrack& track, const mv::Plan& p, ge::audio::Synth& voices,
   Heard h;
   int n = 0;
   std::vector<float> v(1600), m(1600), e(1600);
-  for (double t = from; t < from + seconds - 1e-9; t += 1.0 / 60, n++) {
+  for (; n < std::lround(seconds * 60); n++) {
+    const double t = from + n / 60.0;
     track.play(mv::moment_at(p, t), t, t + 1.0 / 60, {&voices, &effects, &music});
     voices.render(v.data(), 800), music.render(m.data(), 800), effects.render(e.data(), 800);
     for (size_t i = 0; i < v.size(); i++)

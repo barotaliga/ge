@@ -40,7 +40,8 @@ std::string word(const console::Args& a, size_t i) {
   return i < a.words.size() ? a.words[i] : std::string();
 }
 std::string clock(double t) {
-  return words("%d:%05.2f", static_cast<int>(t) / 60, t - 60 * (static_cast<int>(t) / 60));
+  const int minutes = static_cast<int>(t) / 60;
+  return words("%d:%05.2f", minutes, t - 60 * minutes);
 }
 
 }  // namespace
@@ -115,10 +116,10 @@ MovieDeck::~MovieDeck() {
 }
 
 fs::path MovieDeck::find(const std::string& name) const {
-  const fs::path given = path_of(name), folder = host_.folder() / "movies";
+  const fs::path folder = host_.folder() / "movies";
   std::error_code ec;
   for (const std::string_view ending : {std::string_view(), kScriptEnding, kPackEnding}) {
-    const fs::path f = path_of(name + std::string(ending));
+    fs::path f = path_of(name + std::string(ending));
     if (core::stays_inside(name) && fs::is_regular_file(folder / f, ec)) return folder / f;
     if (fs::is_regular_file(f, ec)) return f;
   }
@@ -294,9 +295,11 @@ void MovieDeck::still_of(const console::Args& a) {
   if (phase_ != Phase::playing || save_ || sheet_) return console_.print("No film is playing.");
   FilmOptions size;
   double t = at_;
-  for (size_t i = 1; i < a.words.size(); i++)
-    if (!read_film_size(a.words[i], size) && (t = read_time(a.words[i])) < 0)
-      return console_.print("Not a time or a size: " + a.words[i] + ".");
+  for (size_t i = 1; i < a.words.size(); i++) {
+    if (read_film_size(a.words[i], size)) continue;
+    t = read_time(a.words[i]);
+    if (t < 0) return console_.print("Not a time or a size: " + a.words[i] + ".");
+  }
   t = std::min(t, plan_->seconds);
   look_.wear(size_t(scene_at(*plan_, t)));
   lab::Picture p;

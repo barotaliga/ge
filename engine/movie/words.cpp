@@ -39,8 +39,9 @@ std::vector<std::string> rows_of(const ui::Font& font, const std::string& text, 
   };
   std::vector<std::string> rows = fill(width);
   if (rows.size() != 2) return rows;
-  for (float most = font.advance(text, size) / 2; most < width; most += size)
-    if (std::vector<std::string> even = fill(most); even.size() == 2) return even;
+  const float half = font.advance(text, size) / 2;
+  for (int i = 0; half + float(i) * size < width; i++)
+    if (std::vector<std::string> even = fill(half + float(i) * size); even.size() == 2) return even;
   return rows;
 }
 

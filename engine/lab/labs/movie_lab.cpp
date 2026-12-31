@@ -184,7 +184,7 @@ void save(gl::Lab& lab, const mv::Plan& plan, const std::string& file) {
   };
   hooks.read = [](const std::string&, std::vector<uint8_t>& bytes) {
     // A hum for every sound, so each track has something on it.
-    std::vector<float> hum(48000 * 2);
+    std::vector<float> hum(size_t{48000} * 2);
     for (size_t i = 0; i < hum.size(); i++)
       hum[i] = 0.2f * static_cast<float>(sk::libm::sin(double(i) * ge::core::kTau * 220 / 48000));
     bytes = ge::audio::wav_bytes(hum, 1, 48000);
@@ -234,6 +234,7 @@ void run(gl::Lab& lab) {
   const double rate = lab.arg_num("rate");
   const int n = static_cast<int>(plan.seconds * rate) + 1;
   std::vector<mv::Moment> all;
+  all.reserve(size_t(n));
   for (int i = 0; i < n; i++) all.push_back(mv::moment_at(plan, i / rate));
 
   int differ = 0;

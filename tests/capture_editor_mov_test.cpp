@@ -94,7 +94,7 @@ TEST(pictures_and_named_stems) {
   std::vector<float> tone(1600);
   for (size_t i = 0; i < tone.size(); i++) tone[i] = i % 2 ? -0.5f : 0.5f;
   for (uint32_t i = 0; i < 3; i++) {
-    CHECK(mov.frame(picture(64, 48, i), error));
+    CHECK(mov.frame(picture(64, 48, uint32_t(i)), error));
     CHECK(mov.sound(0, tone, error));
     CHECK(mov.sound(2, tone, error));
   }
@@ -108,12 +108,12 @@ TEST(pictures_and_named_stems) {
   // Every picture found by the table, and decoded.
   const size_t co64 = find(b, "co64"), stsz = find(b, "stsz");
   CHECK(be32(b, co64 + 8) == 3 && be32(b, stsz + 12) == 3);
-  for (uint32_t i = 0; i < 3; i++) {
+  for (size_t i = 0; i < 3; i++) {
     const size_t at = be32(b, co64 + 16 + i * 8);
     CHECK(be32(b, at) == be32(b, stsz + 16 + i * 4));
     std::vector<uint8_t> rgb;
     CHECK(decoded(b, at + 6, 64, 48, rgb));
-    const gl::Picture p = picture(64, 48, i);
+    const gl::Picture p = picture(64, 48, uint32_t(i));
     CHECK(rgb[300] == p.rgba[400] && rgb[301] == p.rgba[401]);
   }
   // A stem that was never heard has no track; the others have their names.

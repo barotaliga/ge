@@ -58,7 +58,8 @@ void animation_rows(const lab::Picture& p, std::vector<uint8_t>& out) {
   constexpr int kMost = 127;
   for (int y = 0; y < p.height; y++) {
     const uint8_t* row = p.rgba.data() + size_t(y) * size_t(p.width) * 4;
-    const auto same = [&](int a, int b) { return std::memcmp(row + a * 4, row + b * 4, 3) == 0; };
+    const auto pixel = [&](int at) { return row + size_t(at) * 4; };
+    const auto same = [&](int a, int b) { return std::memcmp(pixel(a), pixel(b), 3) == 0; };
     out.push_back(1);  // nothing skipped before the first pixel
     int x = 0;
     while (x < p.width) {
@@ -66,7 +67,7 @@ void animation_rows(const lab::Picture& p, std::vector<uint8_t>& out) {
       while (x + run < p.width && run < kMost && same(x, x + run)) run++;
       if (run > 1) {
         out.push_back(static_cast<uint8_t>(-run));
-        out.insert(out.end(), row + x * 4, row + x * 4 + 3);
+        out.insert(out.end(), pixel(x), pixel(x) + 3);
         x += run;
         continue;
       }
@@ -76,7 +77,7 @@ void animation_rows(const lab::Picture& p, std::vector<uint8_t>& out) {
       out.push_back(static_cast<uint8_t>(n));
       const size_t at = out.size();
       out.resize(at + size_t(n) * 3);
-      for (int i = 0; i < n; i++) std::memcpy(out.data() + at + i * 3, row + (x + i) * 4, 3);
+      for (int i = 0; i < n; i++) std::memcpy(out.data() + at + size_t(i) * 3, pixel(x + i), 3);
       x += n;
     }
     out.push_back(0xFF);  // the row's end

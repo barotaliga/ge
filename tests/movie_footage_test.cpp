@@ -36,7 +36,8 @@ TEST(a_slowed_clock_runs_both_ways) {
   s.paces = {{10, 10, 1, 1}, {12, 13, 1, 0.25}, {17, 17.5, 0.25, 1}};
   double last = s.at(10);
   CHECK(last == 60);
-  for (double t = 10.1; t < 20; t += 0.1) {
+  for (int i = 1; i < 100; i++) {
+    const double t = 10 + i * 0.1;
     const double at = s.at(t);
     CHECK(at > last && std::fabs(s.film(at) - t) < 1e-6);
     last = at;

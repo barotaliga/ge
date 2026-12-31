@@ -63,7 +63,10 @@ TEST(a_scene_of_a_recording_lasts_its_stretch) {
   const mv::Stretch& slow = p.stretches[1];
   CHECK(std::abs(slow.at(slow.to_s) - 15) < 1e-6);
   CHECK(slow.to_s - slow.from_s > 3.5);  // slowed for a while
-  for (double at = 12; at <= 15; at += 0.25) CHECK(std::abs(slow.at(slow.film(at)) - at) < 1e-6);
+  for (int i = 48; i <= 60; i++) {
+    const double at = i / 4.0;
+    CHECK(std::abs(slow.at(slow.film(at)) - at) < 1e-6);
+  }
 }
 
 TEST(what_the_game_lacks_is_said) {

@@ -71,8 +71,8 @@ TEST(no_leap_between_cuts) {
   mv::Plan p;
   CHECK(planned(mv::practice_film(), p));
   mv::Moment last = mv::moment_at(p, 0);
-  for (double t = 1.0 / 60; t < p.seconds; t += 1.0 / 60) {
-    mv::Moment m = mv::moment_at(p, t);
+  for (int i = 1; i < p.seconds * 60; i++) {
+    mv::Moment m = mv::moment_at(p, i / 60.0);
     const auto far = [](const mv::Vec3& a, const mv::Vec3& b) {
       return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z);
     };

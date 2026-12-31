@@ -110,7 +110,6 @@ class MovieDeck {
 
   console::Console& console_;
   MovieHost host_;
-  Phase phase_ = Phase::off;
   FilmFiles files_;
   std::filesystem::path file_;
   Script script_;
@@ -120,18 +119,17 @@ class MovieDeck {
   std::vector<Kept> kept_;
   std::unique_ptr<SaveFilm> save_;
   FilmOptions save_as_;
-  bool save_asked_ = false;
   // What was asked of a film not staged yet, or again as its text changes.
   std::string scene_, save_scene_;
-  bool once_ = false, starting_ = false;
   std::string sheet_scene_;
-  Look sheet_look_;
-  bool sheet_asked_ = false, has_asked_ = false, close_after_ = false;
   std::unique_ptr<Sheet> sheet_;
   std::string then_;
   Moment now_;
   double at_ = 0, speed_ = 1, since_look_ = 0;
-  bool paused_ = false;
+  Look sheet_look_;
+  Phase phase_ = Phase::off;
+  bool save_asked_ = false, sheet_asked_ = false, has_asked_ = false, once_ = false;
+  bool starting_ = false, close_after_ = false, paused_ = false;
 };
 
 }  // namespace ge::movie
