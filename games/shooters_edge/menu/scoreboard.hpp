@@ -56,6 +56,9 @@ struct BoardName {
 // What the board keeps between frames: the large game, once on, stays on.
 struct BoardView {
   bool large = false;
+  // As the original draws it, its faults too (the classic look, r_quality 0): Quake's loss under a
+  // spectator's "(spectator)".
+  bool as_made = false;
   // For a pointer (DEMOS' board): the row lit under it (-1 none), and the names this frame drew.
   int lit = -1;
   std::vector<BoardName>* names = nullptr;

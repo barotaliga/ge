@@ -82,7 +82,8 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
     const ScoreRow& r = b.rows[k];
     const int ping = r.ping_ms < 0 || r.ping_ms > 999 ? 999 : r.ping_ms;
     type.text(padded(ping, 4), x, y);
-    if (b.tells_loss)
+    // A spectator's loss would stand under his "(spectator)": left out but in the original's look.
+    if (b.tells_loss && (!r.spectator || view.as_made))
       type.text(padded(std::clamp(r.loss_pct, 0, 100), 3), x + 32, y, r.loss_pct > 25);
     const float name_x = teams ? box_x + 88 : box_x + 48;
     if (static_cast<int>(k) == view.lit) {  // under the pointer: a band behind the line

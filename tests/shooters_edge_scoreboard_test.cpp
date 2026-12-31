@@ -160,9 +160,15 @@ TEST(the_players_board_is_laid_out_as_the_notes_say) {
         "2504"
         "3"
         "anna");
-  // The text over the loss's last cells, as the original draws it.
-  CHECK(row_text(g, 70) == "40(0spectator)watcher");
+  // A spectator's loss would stand under his word: left out.
+  CHECK(row_text(g, 70) == "40(spectator)watcher");
   CHECK(at(g, 16 + 40, 70)->code == '(');
+  // The original draws the one over the other, and so does the look that matches it.
+  ui::DrawList made;
+  made.begin(320, 200);
+  view.as_made = true;
+  mn::draw_scoreboard(made, art, 320, 200, board(), view);
+  CHECK(row_text(glyphs_of(made, art), 70) == "40(0spectator)watcher");
   // The colour box of anna: her top colour over her bottom colour, 40 wide.
   int fills = 0;
   for (const ui::Cmd& c : dl.cmds())
