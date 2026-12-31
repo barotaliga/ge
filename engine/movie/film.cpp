@@ -7,12 +7,12 @@
 #include "movie/film.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 
 #include "audio/voice.hpp"
+#include "console/cvar.hpp"
 #include "movie/words.hpp"
 
 namespace ge::movie {
@@ -28,9 +28,10 @@ constexpr int64_t kRoomLeft = int64_t{1} << 30;
 fs::path path_of(const std::string& s) { return {std::u8string(s.begin(), s.end())}; }
 
 bool take_number(std::string_view& s, double& out) {
-  const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
-  if (ec != std::errc{}) return false;
-  s.remove_prefix(static_cast<size_t>(end - s.data()));
+  size_t n = !s.empty() && s.front() == '-' ? 1 : 0;
+  while (n < s.size() && ((s[n] >= '0' && s[n] <= '9') || s[n] == '.')) n++;
+  if (!console::parse_number(s.substr(0, n), out)) return false;
+  s.remove_prefix(n);
   return true;
 }
 
