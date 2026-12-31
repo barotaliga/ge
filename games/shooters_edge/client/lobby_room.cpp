@@ -16,9 +16,8 @@ namespace sb = ge::shooterbots;
 
 namespace shooters_edge::client {
 
-hud::LobbyView lobby_view(const Room& r, double now, int me) {
+hud::LobbyView lobby_view(const sv::Lobby& l, double now, int me) {
   hud::LobbyView v;
-  const sv::Lobby& l = r.lobby;
   v.phase = l.phase == sv::LobbyPhase::warmup      ? hud::LobbyShown::warmup
             : l.phase == sv::LobbyPhase::countdown ? hud::LobbyShown::countdown
                                                    : hud::LobbyShown::match;
@@ -26,6 +25,7 @@ hud::LobbyView lobby_view(const Room& r, double now, int me) {
   const double left = l.countdown_ends - now;
   v.fraction = left > 0 ? left - std::floor(left) : 0;
   v.min_players = l.settings.min_players;
+  v.screen = !l.settings.warm_on_join;
   const int leader = sv::lobby_leader(l);
   for (int i = 0; i < sv::kLobbySeats; i++) {
     const sv::LobbySeat& s = l.seats[static_cast<size_t>(i)];

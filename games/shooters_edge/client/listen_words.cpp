@@ -151,6 +151,12 @@ std::string map_title(const Listen& l) {
   return t.empty() ? l.map->name : t;
 }
 
+const sv::Lobby* listen_seats(const Listen& l) {
+  if (l.server == nullptr) return nullptr;
+  if (l.room != nullptr) return &l.room->lobby;
+  return l.host ? l.host->seats : nullptr;
+}
+
 bool listen_lobby(Listen& l, std::string_view line) {
   const std::string_view word = line.substr(0, line.find(' '));
   const bool bot_word = word == "addbot" || word == "removebot";
@@ -183,7 +189,8 @@ bool listen_lobby(Listen& l, std::string_view line) {
     catch_up(l);
     if (taken) return true;
   }
-  if (!l.room || l.server == nullptr) {
+  const sv::Lobby* seats = listen_seats(l);
+  if (seats == nullptr) {
     if (bot_word || word == "ready" || word == "break" || word == "notready" ||
         word == "toggleready" || word == "team" || word == "start" || word == "lobby" ||
         word == "warmup" || word == "sitout" || word == "togglewarmup") {
@@ -192,7 +199,7 @@ bool listen_lobby(Listen& l, std::string_view line) {
     }
     return false;
   }
-  if (word == "addbot" && l.host->lobby && l.room->lobby.phase == sv::LobbyPhase::match) {
+  if (word == "addbot" && l.host->lobby && seats->phase == sv::LobbyPhase::match) {
     say(l, "addbot: the match has started. Add bots during the warmup.");
     return true;
   }
@@ -348,12 +355,14 @@ bool listen_admin(Listen& l, const std::string& line, std::string& out) {
 }
 
 hud::LobbyView listen_lobby_view(const Listen& l) {
-  if (!l.room || l.server == nullptr) return {};
-  hud::LobbyView v = lobby_view(*l.room, l.server->sv.time, 0);
+  const sv::Lobby* seats = listen_seats(l);
+  if (seats == nullptr) return {};
+  hud::LobbyView v = lobby_view(*seats, l.server->sv.time, 0);
   v.map = l.map ? l.map->name : std::string();
+  if (l.room == nullptr) return v;  // rules of their own: they show the frags themselves
   size_t k = 0;
   for (int i = 0; i < sv::kLobbySeats; i++) {
-    if (!l.room->lobby.seats[static_cast<size_t>(i)].used) continue;
+    if (!seats->seats[static_cast<size_t>(i)].used) continue;
     if (i < sh::kMaxClients && l.server->clients[i].active)
       v.rows[k].frags = static_cast<int>(field_named(l, i + 1, "frags"));
     k++;

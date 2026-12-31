@@ -154,8 +154,8 @@ void draw_lobby_classic(ui::DrawList& dl, const ClassicArt& art, const hd::Lobby
   const std::string head = std::string(counting ? "COUNTDOWN" : "WARMUP") + "  " +
                            std::to_string(ready) + " OF " + std::to_string(seated) + " READY";
   centred(pen, head, bx + 8, kBannerCols, kBannerY + 8, true);
-  centred(pen, me_ready ? "F1 BREAK  F4 LOBBY" : "F1 READY  F4 LOBBY", bx + 8, kBannerCols,
-          kBannerY + 16, false);
+  centred(pen, std::string(me_ready ? "F1 BREAK" : "F1 READY") + (v.screen ? "  F4 LOBBY" : ""),
+          bx + 8, kBannerCols, kBannerY + 16, false);
   if (counting && v.count)
     count(pen, v.seconds_left, 0.55f + 0.45f * static_cast<float>(v.fraction));
 }

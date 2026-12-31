@@ -206,13 +206,19 @@ TEST(a_recording_keeps_every_match_that_ended_while_it_ran) {
     if (s.reports.size() != before) ends.push_back(s.now_us / 1000 - began);
     sv::record_frame(src, s);
   }
+  // Broken off here: the matches that had ended are told still.
+  md::Demo broken;
+  CHECK_MSG(md::demo_of_stream(src.bytes, broken, error), error);
+  CHECK(md::known(broken.matches).size() == 3 && md::known(broken.players).size() == 5);
+  CHECK(broken.recording && broken.recording->complete == false);
+  CHECK(broken.start == "2004-01-01T00:00:00Z" && broken.duration_ms >= ends.back());
   sv::record_finish(src, s);
   md::Demo d;
   CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);
   CHECK(d.game == "sample_game" && d.start == "2004-01-01T00:00:00Z");
   CHECK(d.duration_ms == s.now_us / 1000 - began);
   const std::vector<md::Match>& all = md::known(d.matches);
-  CHECK(all.size() == 3 && ends.size() == 3 && md::known(d.players).size() == 3);
+  CHECK(all.size() == 3 && ends.size() == 3 && md::known(d.players).size() == 5);
   if (all.size() != 3 || ends.size() != 3) return;
   for (size_t i = 0; i < 3; i++) {
     CHECK(all[i].map == "ring" + std::to_string(i + 1) && all[i].end_ms == ends[i]);
@@ -223,8 +229,107 @@ TEST(a_recording_keeps_every_match_that_ended_while_it_ran) {
   CHECK(second[0].score == 200 && second[1].score == -1 && second[0].player != second[1].player);
   CHECK(md::known(second[0].stats).kills == 200);
   const std::vector<md::MatchPlayer>& last = md::known(all[2].players);
-  CHECK(last[0].player == 3 && last[1].score == 300 && last[1].player < 3);
+  CHECK(last[0].player == 5 && last[1].score == 300 && last[1].player < 5);
   sv::server_close(s);
+}
+
+TEST(a_recording_tells_who_was_there_when_and_who_won) {
+  // Names are written with a code letter in front of each ("^"), which the game takes off. `^b`
+  // watches first, plays for a team from frame 100 and leaves at 200, before the match ends at 240.
+  static int frame = 0;
+  frame = 0;
+  sv::ServerGame g = sv::sample_game();
+  g.plain_name = [](std::string_view raw) {
+    return std::string(raw.starts_with('^') ? raw.substr(1) : raw);
+  };
+  g.fill_status = [](const void*, ge::net::Status& st) {
+    ge::net::StatusPlayer a, b, tv;
+    a.name = "^a";
+    a.team = "^red";
+    a.flags = ge::net::kPlayerBot;
+    b.name = "^b";
+    b.flags = frame < 100 ? ge::net::kPlayerSpectator : 0;
+    if (frame >= 100) b.team = "blue";
+    tv.name = "far";
+    tv.flags = ge::net::kPlayerViewer | ge::net::kPlayerSpectator;
+    st.players = {a, tv};
+    if (frame < 200) st.players.push_back(b);
+  };
+  g.match_report = [](void*, ge::net::MatchReport& out) {
+    if (++frame != 240) return false;
+    out.mode = "2on2";
+    out.duration_ms = 1000;
+    out.teams = {{"blue", 9, 0}, {"^red", 12, 0}};
+    ge::net::ReportPlayer a, b;
+    a.name = "^a";
+    a.team = "^red";
+    a.bot = true;
+    b.name = "^b";
+    b.team = "blue";
+    out.players = {b, a};
+    return true;
+  };
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.offline = true;
+  c.hostname = "^Night";
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+  sv::Recording src;
+  CHECK_MSG(sv::record_begin(src, s, error), error);
+  for (int f = 0; f < 300; f++) {
+    sv::server_frame(s);
+    sv::record_frame(src, s);
+  }
+  sv::record_finish(src, s);
+  md::Demo d;
+  CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);
+  CHECK(d.server && d.server->name == "Night" && d.server->raw_name == "^Night");
+  const std::vector<md::Player>& all = md::known(d.players);
+  CHECK(all.size() == 2 && md::known(d.matches).size() == 1);
+  if (all.size() != 2 || md::known(d.matches).size() != 1) return;
+  CHECK(all[0].name == "a" && all[0].raw_name == "^a" && all[0].bot == true);
+  const std::vector<md::Stretch>&there = md::known(all[0].present), &b = md::known(all[1].present);
+  CHECK(there.size() == 1 && b.size() == 2);
+  if (there.size() != 1 || b.size() != 2) return;
+  CHECK(there[0].from_ms == 0 && there[0].to_ms == d.duration_ms && there[0].as == "player");
+  CHECK(there[0].team == "red");
+  CHECK(b[0].from_ms == 0 && b[0].as == "spectator" && !b[0].team);
+  CHECK(b[1].from_ms == b[0].to_ms && b[1].as == "player" && b[1].team == "blue");
+  // Looked for four times a second.
+  const auto near = [&s](int64_t ms, int at) {
+    const double want = at * s.frame_s * 1000;
+    return static_cast<double>(ms) > want - 40 && static_cast<double>(ms) < want + 300;
+  };
+  CHECK(near(b[0].to_ms, 100) && near(b[1].to_ms, 200));
+  const md::Match& m = md::known(d.matches)[0];
+  CHECK(m.mode == "team" && m.mode_name == "2on2");
+  CHECK(m.winner && m.winner->team == "red" && !m.winner->player);
+  CHECK(md::known(m.teams)[1].raw_name == "^red" && md::known(m.players)[1].team == "red");
+  CHECK(md::known(m.players)[0].player == 2 && md::known(m.players)[1].player == 1);
+  sv::server_close(s);
+}
+
+TEST(a_duel_with_level_scores_is_a_draw_and_a_broken_one_has_no_winner) {
+  ge::net::MatchReport r;
+  r.mode = "1on1";
+  ge::net::ReportPlayer a, b;
+  a.name = "a";
+  b.name = "b";
+  a.score = b.score = 5;
+  r.players = {a, b};
+  md::Demo d;
+  const md::Match draw = md::add_match(d, r);
+  CHECK(draw.mode == "duel" && draw.winner && !draw.winner->player && !draw.winner->team);
+  r.players[1].score = 6;
+  const md::Match won = md::add_match(d, r);
+  CHECK(won.winner && won.winner->player == 2);
+  r.ended = ge::net::MatchEnd::broken;
+  CHECK(!md::add_match(d, r).winner);
+  r.ended = ge::net::MatchEnd::limit;
+  r.mode = "race";
+  CHECK(!md::add_match(d, r).winner);
 }
 
 TEST(a_recording_names_the_game_its_match_is_of_when_the_game_says) {
