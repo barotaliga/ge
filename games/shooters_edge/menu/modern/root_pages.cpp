@@ -33,6 +33,8 @@ constexpr Entry kRows[] = {
      .text = "Demos",
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
+    door("main", "films", "Films", "films",
+         "Play a film made of recordings and staged scenes, or save it as a video.", "movie_play"),
     door("main", "remix", "Remix", "remix", "Weapons, monsters and looks from the other games.",
          "cr_enabled"),
     door("main", "options", "Settings", "options", kSettingsHint),

@@ -1,0 +1,153 @@
+// WHO CAN BE IN A FILM MADE IN QUAKE II (client/movie/film_cast.hpp): the player and every monster
+// of its roster (defs/q2_monster_kinds.hpp), the weapons a player carries and fires, and what the
+// game shows at a place.
+//
+// ge:summary Quake II's figures, weapons and effects for films
+// ge:keywords q2 film cast q2_film_cast movie figures monsters rocket railgun explosion
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_movie_set_test.cpp
+#include <string>
+#include <string_view>
+
+#include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/games/q2/client/q2_film.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/defs/q2_weapon_table.hpp"
+
+namespace shooters_edge::client {
+namespace {
+
+// The missiles' effect bits, as the protocol sends them.
+constexpr int kBolt = 0x8, kRocket = 0x10, kGrenade = 0x20, kFastBolt = 0x40, kBfg = 0x80;
+
+DemoEffect effect(DemoEffectKind kind, int code, int count = 1, const char* name = "") {
+  DemoEffect e;
+  e.kind = kind;
+  e.code = code;
+  e.count = count;
+  e.name = name;
+  return e;
+}
+
+// "models/monsters/boss3/jorg/tris.md2": jorg.
+std::string folder_of(std::string_view model) {
+  const size_t end = model.rfind('/');
+  if (end == std::string_view::npos) return std::string(model);
+  const size_t from = model.rfind('/', end - 1);
+  return std::string(model.substr(from + 1, end - from - 1));
+}
+
+}  // namespace
+
+void q2_film_cast(FilmCast& cast) {
+  cast.figures.push_back({.name = "player",
+                          .model = "players/male/tris.md2",
+                          .player = true,
+                          .walk = 150,
+                          .run = 300,
+                          .attack_frame = 46,
+                          .eyes = 22});
+  for (const ge::classic::roster::Kind& k : ge::classic::roster::kKinds) {
+    if (k.model == nullptr || !std::string_view(k.model).ends_with(".md2")) continue;
+    if (cast.figure(folder_of(k.model)) != nullptr) continue;
+    cast.figures.push_back({.name = folder_of(k.model),
+                            .model = k.model,
+                            .walk = k.walk,
+                            .run = k.run,
+                            .eyes = k.maxs.z * 0.7f,
+                            .skin = k.skin});
+  }
+  const DemoEffect blast = effect(DemoEffectKind::explosion, 7);
+  const DemoEffect burst = effect(DemoEffectKind::explosion, 5);
+  const DemoEffect bolt = effect(DemoEffectKind::named, 2, 1, "te_blaster");
+  const auto pellets = [](int n) { return effect(DemoEffectKind::gunshot, n > 1 ? 4 : 0, n); };
+  cast.shots = {
+      {.name = "blaster",
+       .carried = "#w_blaster.md2",
+       .missile = "models/objects/laser/tris.md2",
+       .bits = kBolt,
+       .lands = bolt,
+       .sound = "weapons/blastf1a.wav",
+       .lands_sound = "misc/lasfly.wav"},
+      {.name = "shotgun",
+       .carried = "#w_shotgun.md2",
+       .lands = pellets(12),
+       .sound = "weapons/shotgf1b.wav"},
+      {.name = "supershotgun",
+       .carried = "#w_sshotgun.md2",
+       .lands = pellets(20),
+       .sound = "weapons/sshotf1b.wav"},
+      {.name = "machinegun",
+       .carried = "#w_machinegun.md2",
+       .lands = pellets(1),
+       .sound = "weapons/machgf1b.wav"},
+      {.name = "chaingun",
+       .carried = "#w_chaingun.md2",
+       .lands = pellets(3),
+       .sound = "weapons/machgf2b.wav"},
+      {.name = "grenadelauncher",
+       .carried = "#w_glauncher.md2",
+       .missile = "models/objects/grenade/tris.md2",
+       .speed = 600,
+       .bits = kGrenade,
+       .lands = blast,
+       .sound = "weapons/grenlf1a.wav",
+       .lands_sound = "weapons/grenlx1a.wav"},
+      {.name = "rocketlauncher",
+       .carried = "#w_rlauncher.md2",
+       .missile = "models/objects/rocket/tris.md2",
+       .speed = 650,
+       .bits = kRocket,
+       .lands = blast,
+       .sound = "weapons/rocklf1a.wav",
+       .lands_sound = "weapons/rocklx1a.wav"},
+      {.name = "hyperblaster",
+       .carried = "#w_hyperblaster.md2",
+       .missile = "models/objects/laser/tris.md2",
+       .bits = kFastBolt,
+       .lands = bolt,
+       .sound = "weapons/hyprbf1a.wav"},
+      {.name = "railgun",
+       .carried = "#w_railgun.md2",
+       .lands = effect(DemoEffectKind::named_trail, 3, 1, "te_railtrail"),
+       .beam = true,
+       .sound = "weapons/railgf1a.wav"},
+      {.name = "bfg",
+       .carried = "#w_bfg.md2",
+       .missile = "sprites/s_bfg1.sp2",
+       .speed = 400,
+       .bits = kBfg,
+       .lands = effect(DemoEffectKind::explosion, 21),
+       .sound = "weapons/bfg__f1y.wav",
+       .lands_sound = "weapons/bfg__x1b.wav"},
+  };
+  // The game's hand has them in this order too, and its rules play the held model's frames.
+  for (size_t i = 0; i < cast.shots.size(); i++) {
+    const server::SqWeaponRow& row = server::kSqWeapons[i];
+    cast.shots[i].hand_first = row.last_activate + 1;
+    cast.shots[i].hand_last = row.last_fire;
+    cast.shots[i].hand_idle = row.last_idle;
+  }
+  cast.effects = {
+      {.name = "explosion", .shows = burst, .sound = "weapons/grenlx1a.wav"},
+      {.name = "blast", .shows = blast, .sound = "weapons/rocklx1a.wav"},
+      {.name = "blood", .shows = effect(DemoEffectKind::blood, 1, 6)},
+      {.name = "gunshot", .shows = pellets(8)},
+      {.name = "sparks", .shows = bolt},
+      {.name = "teleport",
+       .shows = effect(DemoEffectKind::named, 48, 1, "sq_teleport"),
+       .sound = "misc/tele1.wav"},
+      {.name = "smoke", .seconds = 2, .shows = effect(DemoEffectKind::named, 45, 1, "sq_smoke")},
+      {.name = "rocket",
+       .speed = 650,
+       .missile = "models/objects/rocket/tris.md2",
+       .bits = kRocket},
+      {.name = "grenade",
+       .speed = 600,
+       .missile = "models/objects/grenade/tris.md2",
+       .bits = kGrenade},
+      {.name = "bolt", .speed = 1000, .missile = "models/objects/laser/tris.md2", .bits = kBolt},
+  };
+}
+
+}  // namespace shooters_edge::client

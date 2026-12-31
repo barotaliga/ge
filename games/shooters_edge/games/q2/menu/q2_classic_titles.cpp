@@ -39,8 +39,11 @@ struct TagWord {
 };
 // The same rows on Quake II's tags (q2_plate_letters.hpp), in its capitals as its own tags have
 // them.
-constexpr TagWord kTagWords[] = {
-    {"demos", "DEMOS"}, {"games", "SELECT GAME"}, {"help", "HELP"}, {"ranked", "RANKED GAME"}};
+constexpr TagWord kTagWords[] = {{"demos", "DEMOS"},
+                                 {"films", "FILMS"},
+                                 {"games", "SELECT GAME"},
+                                 {"help", "HELP"},
+                                 {"ranked", "RANKED GAME"}};
 
 // Row `id`'s word on Quake II's tags, or empty.
 std::string_view tag_word(const ClassicArt& art, std::string_view id) {

@@ -340,6 +340,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         d, f.post[0],
         look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
     gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
+    if (f.lens_made)
+      gr::set_grade(d, f.post[kPostLens], look::gamma_grade(gr::identity_grade(), f.gamma));
   }
   // The room round the ear on the synth (s_acoustics), from the eye drawn.
   if (g_ear != nullptr)
@@ -352,6 +354,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   const ViewRect seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));
   if (seen.w != f.seen.w || seen.h != f.seen.h) make_targets(d, f);
   f.seen = seen;
+  const int post = prepare_film_lens(d, f, fx, p);  // the modern look's, or a film camera's
   // A 46 map in the classic look: the whole frame is its materials' picture.
   if (f.materials && materials_classic(*f.materials)) {
     if (f.warm_cubes < 0) draw_classic_picture(d, f, view, fx, held, overlay, target);
@@ -1061,33 +1064,36 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       over = tint_whole_screen(f.tinted_2d, tints.flat, int(f.out_w), int(f.out_h));
     }
     if (!over) f.tinted_2d.begin(int(f.out_w), int(f.out_h));
-    gr::set_post_blend(d, f.post[p], over ? kPlain : tints.flat);
-    gr::set_post_edge_blend(d, f.post[p], tints.edge, f.picture->damage_frac);
+    gr::set_post_blend(d, f.post[post], over ? kPlain : tints.flat);
+    gr::set_post_edge_blend(d, f.post[post], tints.edge, f.picture->damage_frac);
   }
   // The sharpen after the upscale or the smoothing (r_scale_sharpen), off with neither.
   if (const double sh = look::upscale_sharpen(*f.picture, lk); sh != f.sharpen) {
-    for (auto& post : f.post) gr::set_post_look(d, post, {.sharpen = sh});
+    for (int k = 0; k < (f.lens_made ? 3 : 2); ++k)
+      gr::set_post_look(d, f.post[k], {.sharpen = sh});
     f.sharpen = sh;
   }
   // HDR output (set_world_hdr): the classic look under the white, the modern one up to the room.
   if (g_hdr_white != f.hdr_white || g_hdr_room != f.hdr_room) {
     gr::set_post_hdr(d, f.post[0], g_hdr_white, 1);
     gr::set_post_hdr(d, f.post[1], g_hdr_white, g_hdr_room);
+    if (f.lens_made) gr::set_post_hdr(d, f.post[kPostLens], g_hdr_white, g_hdr_room);
     f.hdr_white = g_hdr_white, f.hdr_room = g_hdr_room;
   }
+  if (post == kPostLens) gr::set_post_focus(d, f.post[post], fx.lens);  // the look wrote over it
   // The local player's own arrival opens the whole view out of a flash and a warp (r_arrival).
   gr::set_post_warp(
-      d, f.post[p],
+      d, f.post[post],
       gr::arrival_warp(fx.arrival_s, fx_switches(*f.picture).arrival, fx.arrival_tint));
-  gr::set_post_ripple(d, f.post[p], {});
+  gr::set_post_ripple(d, f.post[post], {});
   const ViewRect vr = f.seen;  // the view in its part of the window
   if (vr.w == int(f.out_w) && vr.h == int(f.out_h)) {
-    gr::set_post_view(d, f.post[p], {0, 0, vr.w, vr.h}, vr.w, vr.h);  // all of it
+    gr::set_post_view(d, f.post[post], {0, 0, vr.w, vr.h}, vr.w, vr.h);  // all of it
   } else {
     // Post takes the rectangle as shares of the picture it reads, which is the view's own size
     // here, and one as large as that is no rectangle to it: given a thousandth of a pixel less.
     constexpr int kFine = 1000;
-    gr::set_post_view(d, f.post[p], {vr.x * kFine, vr.y * kFine, vr.w * kFine - 1, vr.h * kFine},
+    gr::set_post_view(d, f.post[post], {vr.x * kFine, vr.y * kFine, vr.w * kFine - 1, vr.h * kFine},
                       vr.w * kFine, vr.h * kFine);
   }
   prepare_players_xray(d, f, view, fx, drawn, {f.targets.depth_view, f.w, f.h, view.near_m, 0},
@@ -1358,6 +1364,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       f.rec.compute(e, "bloom").End();
     else
       gr::encode_bloom(f.bloom, f.pipelines, f.rec, e, input);
+    if (post == kPostLens) gr::encode_dof(f.lens, f.pipelines, f.rec, e, f.frame, input);
     // The 2D drawn inside post's own pass (one pass over the output fewer, which a tiled GPU pays
     // a load and a store of the whole picture for), unless bodies seen through walls go between.
     const bool ui = overlay.size() > 0;
@@ -1367,7 +1374,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::prepare_ui(d, f.ui, f.tinted_2d.size() > 0 ? f.tinted_2d : overlay, f.out_w, f.out_h);
     }
     const bool tris = f.tris.count >= 2;  // r_showtris: over the picture, under the 2D
-    gr::encode_post(f.post[p], f.pipelines, f.rec, e, f.frame, f.post_group[p][input], target,
+    gr::encode_post(f.post[post], f.pipelines, f.rec, e, f.frame, f.post_group[post][input], target,
                     ui && !xray && !tris ? &f.ui : nullptr);
     if (xray) gr::encode_xray(f.xray, f.pipelines, f.rec, e, target);  // over the picture
     if (tris) encode_bsp_tris(f, e, target);

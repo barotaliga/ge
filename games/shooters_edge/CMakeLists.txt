@@ -503,7 +503,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/([a-z]+/)?(main|main_watch|main_frame|main_setup|main_calls|main_controls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_warm|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_room|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|main_videos|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
+     "/client/([a-z]+/)?(main|main_watch|main_frame|main_setup|main_calls|main_controls|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_lens|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_warm|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_room|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|main_videos|main_movie|movie_reel|movie_footage|movie_hand|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
 # Every module's client files that need the GPU, by their names: `games/<id>/client/<id>_world_fx.cpp`
 # and `games/<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
@@ -571,7 +571,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/figures/figures_living.cpp
       client/world/world_draw_fog.cpp
       client/world/world_draw_strikes.cpp
-      client/world/world_draw_casings.cpp client/world/world_draw_strands.cpp client/world/world_draw_orbs.cpp
+      client/world/world_draw_casings.cpp client/world/world_draw_lens.cpp client/world/world_draw_strands.cpp client/world/world_draw_orbs.cpp
       client/world/world_draw_warm.cpp
       client/world/world_draw_creatures.cpp client/world/world_draw_shades.cpp client/figures/things_living.cpp
       client/world/world_draw_light.cpp client/world/behind_sky.cpp
@@ -628,6 +628,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/figures/fallen_figures.cpp client/figures/fallen_makeup.cpp client/figures/own_skeleton.cpp
       client/effects/burning.cpp
       client/view/death_view.cpp
+      client/movie/movie_reel.cpp client/movie/movie_footage.cpp client/movie/movie_hand.cpp
       client/demos/demo_video.cpp client/demos/demo_video_main.cpp client/window/title.cpp client/content/map_load.cpp
       client/content/map_still_draw.cpp)
 # A module's own, by the naming rule above.
@@ -647,7 +648,7 @@ if(GE_GPU AND TARGET ge_bsp_app)
                                                         shooters_edge_livemap
                                                         ge_bsp_app shooters_edge_switches ge_render
                                                         ge_ui ge_morph ge_play ge_detail
-                                                        ge_ragdoll ge_gen3_app ge_broadcast)
+                                                        ge_ragdoll ge_gen3_app ge_broadcast ge_movie)
   ge_embed_wgsl(shooters_edge_client_gpu client/window/stream_picture.wgsl)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_client_gpu)
 endif()
@@ -684,7 +685,7 @@ endif()
 if(GE_PLATFORM AND GE_GPU AND TARGET ge_bsp_app)
   # The window, `se` on disk at the build's root (build/<preset>/se) beside `sesv` and the hops;
   # the target keeps the game's name, so `make run:shooters_edge` builds it.
-  add_executable(shooters_edge client/window/main.cpp client/window/main_watch.cpp client/window/main_frame.cpp client/window/main_setup.cpp client/window/main_calls.cpp client/window/main_controls.cpp client/window/main_menu.cpp client/window/main_asks.cpp client/window/main_videos.cpp client/window/main_discord.cpp client/window/main_join.cpp client/window/main_stream.cpp client/window/main_data.cpp client/window/main_own.cpp client/window/crash_note.cpp
+  add_executable(shooters_edge client/window/main.cpp client/window/main_watch.cpp client/window/main_frame.cpp client/window/main_setup.cpp client/window/main_calls.cpp client/window/main_controls.cpp client/window/main_menu.cpp client/window/main_asks.cpp client/window/main_videos.cpp client/window/main_movie.cpp client/window/main_discord.cpp client/window/main_join.cpp client/window/main_stream.cpp client/window/main_data.cpp client/window/main_own.cpp client/window/crash_note.cpp
                  client/window/window_cvars.cpp
                  client/content/install_ask.cpp)
   set_target_properties(shooters_edge PROPERTIES OUTPUT_NAME se

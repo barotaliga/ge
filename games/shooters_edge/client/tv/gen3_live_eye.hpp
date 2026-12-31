@@ -54,11 +54,14 @@ int gen3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uin
   std::vector<int> players;
   std::string why;
   if (!ge::gen3::tv_demo_players<C>(replay, players, why)) return 0;
+  ge::gen3::TvDemoNotes notes;
   if (players.empty()) {
+    // An empty level: seen as it is, unless a player was asked for.
+    if (player < 0 && ge::gen3::tv_to_demo<C>(replay, ge::gen3::kNobody, out, notes, error))
+      return 1;
     error = "no one plays in the match the replay file holds";
     return -1;
   }
-  ge::gen3::TvDemoNotes notes;
   if (ge::gen3::tv_to_demo<C>(replay, player, out, notes, error)) return 1;
   error += "; the match holds players";
   for (const int p : players) error += " " + std::to_string(p);

@@ -500,6 +500,7 @@ FrameEnd main_frame(MainRun& r) {
     return exit_with(1);
   // The broadcast came in: it takes the screen from a menu the game opened at its start.
   if (!live_before && bench.active && tv_watch.on) game_menu.hide();
+  if (films_frame(r, t, wall)) return kNextFrame;  // a film: nothing else is drawn or heard
   // Not begun yet: when it starts, over the game's console background (docs/tv.md). The game of
   // our own behind it waits, neither shown nor heard.
   if (tv_watch.on && !bench.active && !drawn_remote) {
