@@ -56,6 +56,7 @@ shooters_edge::client::SearchPath one_map() {
 
 std::vector<std::string> names_of(const std::vector<hub::FinerPath>& paths) {
   std::vector<std::string> out;
+  out.reserve(paths.size());
   for (const hub::FinerPath& p : paths) out.push_back(p.path);
   return out;
 }
