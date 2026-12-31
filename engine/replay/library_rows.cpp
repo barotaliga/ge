@@ -150,6 +150,7 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   end(kFieldScores);
   const int64_t local = facts.when_s() + utc_offset_s;
   out->day = (local >= 0 ? local : local - 86399) / 86400;
+  out->recorder = named(facts.recorder);
   out->facts = std::move(facts);
   out->key = match_key(*out);
   return out;

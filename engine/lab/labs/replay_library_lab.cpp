@@ -185,6 +185,63 @@ void pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
           "the game's own, the player's, and a row that adds one");
 }
 
+// One match with three players' recordings of it, one of them begun late, and a name pointed at.
+void joined_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
+  ge::console::Console con;
+  RecordingLibrary library;
+  LibrarySettings settings{.library = &library, .own = {"/games/sample/demos"}, .folders = ""};
+  add_library_settings(con, settings);
+  matches.resize(std::min<size_t>(matches.size(), 12));
+  const auto team =
+      std::find_if(matches.begin(), matches.end(), [](const auto& f) { return f.teamplay; });
+  if (team == matches.end()) return;
+  RecordingFacts whole = *team;
+  whole.start_s = 2'000'000'000;  // the newest
+  *team = whole;
+  for (const size_t who : {size_t{0}, size_t{3}}) {
+    RecordingFacts his = whole;
+    his.recorder = his.players[who].name;
+    his.path += his.recorder;
+    if (who == 3) {
+      his.start_s += 120;
+      his.duration_ms -= 120'000;
+      for (RecordedPlayer& p : his.players) p.score /= 2;
+    }
+    matches.push_back(his);
+  }
+  RecordingsPage page;
+  page.add_settings(con.cvars());
+  RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
+  setup.packed = std::move(matches);
+  page.open(std::move(setup));
+  // The pointer goes down the names until it is on the third of them that is lit.
+  const auto point = [&](float x) {
+    ge::ui::DrawList out;
+    out.begin(kDesk.w, kDesk.h);
+    std::vector<int> met;
+    RecordingsInput in;
+    in.pointer_moved = true;
+    for (in.pointer = {x, 0}; in.pointer.y < static_cast<float>(kDesk.h); in.pointer.y += 4) {
+      page.draw(out, ge::ui::MenuStyle{});
+      page.input(in);
+      const int lit = page.lit_player();
+      if (lit >= 0 && std::find(met.begin(), met.end(), lit) == met.end()) met.push_back(lit);
+      if (met.size() == 3) return;
+    }
+    lab.fail("no name on the page is lit under the pointer", "see recordings_page_eyes.cpp");
+  };
+  point(static_cast<float>(kDesk.w) * 0.85f);
+  picture(
+      lab, page, kDesk, "demos-joined", "THREE RECORDINGS OF ONE MATCH, ONE ROW",
+      "3 views in its row; the player under the pointer lit, and what a click does in the foot");
+  RecordingsInput in;
+  in.typed = " ";
+  page.input(in);
+  point(static_cast<float>(kDesk.w) * 0.5f);
+  picture(lab, page, kDesk, "demos-joined-scores", "THE SAME OVER THE WHOLE WINDOW",
+          "the player under the pointer lit, and what a click does in the foot");
+}
+
 // The page with sites on the net. The one that answers is a relay's two paths on this machine; the
 // other is a port nobody listens on. Nothing outside this machine is asked.
 void net_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
@@ -343,6 +400,7 @@ void run(ge::lab::Lab& lab) {
   lab.table(std::move(table), Det::measured);
   lab.metric("search.worst", worst, "ms", Det::measured);
   if (shown.size() > 1) {
+    joined_pictures(lab, shown);
     net_pictures(lab, shown);
     pictures(lab, std::move(shown));
   }

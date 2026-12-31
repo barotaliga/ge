@@ -908,6 +908,15 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
   them; SPACE or ESC closes them. A game's own scoreboard goes there with `RecordingsSetup::board`;
   where it says no, the page lists each team with its players under it.
   While the player types, SPACE is a letter; a step to another row ends the typing.
+- **One match, one row.** Recordings of one match (`docs/replays.md` § The recordings library) are one
+  row, by the best of them, with how many views there are ("3 views"); any of them answers a search,
+  and favourites, tags and notes are the match's. `chosen_copies` gives a game the other files.
+- **A player's name** in the scores or on the board is lit under the pointer when the match can be
+  watched through him, the foot says "Click to view x's perspective", and a click plays it. He can be
+  when he made one of the recordings, which then plays, or when one is everybody's view and has him.
+  `start().who` is his name in the file `chosen()` is. P lists the same players for the keys. A look
+  gives back where it drew each name (`Boxes::names`) and asks who is lit (`lit_player`); a game's
+  own board does both through `RecordingsSetup::named_board`.
 - **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder

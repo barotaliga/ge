@@ -7,10 +7,12 @@
 // ge:test tests/cli_demo_test.cpp
 #include "cli/ge/demo.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string_view>
 #include <vector>
 
 #include "cli/ge/json.hpp"
@@ -61,10 +63,22 @@ Outcome refuse(const std::string& what, const std::string& where, const std::str
   return o;
 }
 
+// A game's own packed recording, which no general unpacker opens.
+bool games_own_packing(const std::vector<uint8_t>& bytes) {
+  constexpr std::string_view kMvdz = "MVDZ";
+  return bytes.size() >= kMvdz.size() && std::equal(kMvdz.begin(), kMvdz.end(), bytes.begin());
+}
+
+Outcome refuse_games_own(const std::string& file) {
+  return refuse(file + " is packed in a game's own format (it begins with MVDZ), not in zstd", file,
+                "open it with the game's own demo tool");
+}
+
 Outcome pack(const Args& a, const std::string& file) {
   std::vector<uint8_t> plain;
   if (!read_all(file, plain))
     return refuse("cannot read " + file, file, "check the path (skill: assets)");
+  if (games_own_packing(plain)) return refuse_games_own(file);
   if (ge::vfs::wrapping_of(plain) != ge::vfs::Wrapping::none)
     return refuse(file + " is packed already (" +
                       std::string(ge::vfs::wrapping_name(ge::vfs::wrapping_of(plain))) + ")",
@@ -121,6 +135,7 @@ Outcome unpack(const Args& a, const std::string& file) {
   std::vector<uint8_t> bytes;
   if (!read_all(file, bytes))
     return refuse("cannot read " + file, file, "check the path (skill: assets)");
+  if (games_own_packing(bytes)) return refuse_games_own(file);
   const auto t0 = std::chrono::steady_clock::now();
   ge::vfs::Unpacked u;
   std::string error;
@@ -162,7 +177,7 @@ Outcome unpack(const Args& a, const std::string& file) {
 
 }  // namespace
 
-std::string packed_name(std::string_view file) { return std::string(file) + "z"; }
+std::string packed_name(std::string_view file) { return std::string(file) + ".zst"; }
 
 std::string unpacked_name(std::string_view file, std::string_view inner) {
   if (!inner.empty()) return fs::path(std::string(inner)).filename().string();

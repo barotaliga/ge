@@ -120,7 +120,8 @@ struct Recording {
   int32_t least = kNoFigure, most = kNoFigure;  // of all its scores
   // The facts' teams, then its players: each one's place among the names of `kFieldTeams`, -1 none.
   std::vector<int16_t> team_of;
-  MatchKey key;  // which match it is
+  std::string recorder;  // the facts', in plain letters as the players' names are
+  MatchKey key;          // which match it is
 };
 using RecordingRef = std::shared_ptr<const Recording>;
 

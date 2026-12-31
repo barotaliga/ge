@@ -93,18 +93,14 @@ bool steps(const RecordingsInput& in) {
   return in.up || in.down || in.page_up || in.page_down || in.home || in.end || in.wheel != 0;
 }
 
-const RecordingMark* RecordingsPage::State::mark(const RecordingFacts& f) const {
-  return marks() != nullptr ? marks()->find(f) : nullptr;
-}
-
 int64_t RecordingsPage::State::goes_on_at(const RecordingFacts& f) const {
-  const RecordingMark* m = mark(f);
+  const RecordingMark* m = marks() != nullptr ? marks()->find(f) : nullptr;
   if (m == nullptr || m->finished || m->watched_ms < kStoppedAfterMs) return 0;
   return m->watched_ms - kBackMs;
 }
 
-// One list's rows that answer. A match recorded more than once is one row: its fullest recording,
-// or the one that answered where words or a folder were asked for.
+// One list's rows that answer. A match recorded more than once is one row, by its best recording in
+// the place asked, whichever of them answered.
 std::vector<RecordingsPage::State::Found> RecordingsPage::State::find_in(Found::In in) const {
   std::vector<Found> out;
   const Place& place = places[place_at];
@@ -113,20 +109,26 @@ std::vector<RecordingsPage::State::Found> RecordingsPage::State::find_in(Found::
     return out;
   if (in == Found::In::read && !place.site.empty()) return out;
   const RecordingRows& rows = rows_of({0, in});
-  const bool everything = words.empty() && place.folder.empty();
+  const auto in_place = [&](uint32_t row) {
+    return (place.folder.empty() || lies_in(rows[row].path, place.folder)) &&
+           (!theirs || listed(rows[row], place));
+  };
   std::vector<bool> told_of(rows.groups.all.size());
   for (const RecordingHit& h :
        search_recordings(rows, words, order, player_today(), marks(), mine())) {
-    if (!place.folder.empty() && !lies_in(rows[h.row].path, place.folder)) continue;
-    if (theirs && !listed(rows[h.row], place)) continue;
     uint32_t row = h.row;
-    if (h.row < rows.groups.copies_of.size() && rows.groups.copies_of[h.row] >= 0) {
-      const auto group = static_cast<size_t>(rows.groups.copies_of[h.row]);
+    if (const int32_t copies = rows.groups.copies_of[h.row]; copies >= 0) {
+      const auto group = static_cast<size_t>(copies);
       if (told_of[group]) continue;
+      const std::vector<uint32_t>& all = rows.groups.all[group].rows;
+      const auto best = std::find_if(all.begin(), all.end(), in_place);
+      if (best == all.end()) continue;
       told_of[group] = true;
-      if (everything && !theirs) row = rows.groups.all[group].rows.front();
+      row = *best;
+    } else if (!in_place(row)) {
+      continue;
     }
-    out.push_back({row, in});
+    out.push_back({row, in, h.row});
   }
   return out;
 }
@@ -141,10 +143,11 @@ void RecordingsPage::State::find() {
                            shipped_ones = find_in(Found::In::packed);
   found.clear();
   found.reserve(here.size() + theirs.size() + shipped_ones.size());
-  const auto row = [&](const Found& f) -> const Recording& { return *rows_of(f).list[f.row]; };
+  const auto row = [&](const Found& f) -> const Recording& { return *rows_of(f).list[f.by]; };
   std::merge(here.begin(), here.end(), theirs.begin(), theirs.end(), std::back_inserter(found),
              [&](const Found& a, const Found& b) {
-               return stands_before(row(a), row(b), order, marks());
+               const auto x = mark(a), y = mark(b);
+               return stands_before(row(a), row(b), order, x.get(), y.get());
              });
   found.insert(found.end(), shipped_ones.begin(), shipped_ones.end());
   found_words = words;
@@ -153,8 +156,7 @@ void RecordingsPage::State::find() {
   at = std::min(at, found.empty() ? 0 : found.size() - 1);
   if (!held) at = 0;
   if (kept.empty() || !held) return;
-  for (size_t i = 0; i < found.size(); i++)
-    if (facts(found[i]).path == kept) at = i;
+  if (const size_t i = place_of(kept); i < found.size()) at = i;
 }
 
 void RecordingsPage::State::find_again() {
@@ -310,8 +312,8 @@ void RecordingsPage::State::take_rows(std::shared_ptr<const RecordingRows>& list
   list = std::move(now);
   found.clear();
   find();
-  for (size_t i = 0; held && i < found.size(); i++)
-    if (facts(found[i]).path == kept) at = i;
+  if (!held) return;
+  if (const size_t i = place_of(kept); i < found.size()) at = i;
 }
 
 void RecordingsPage::refresh() {
@@ -335,6 +337,10 @@ void RecordingsPage::refresh() {
 RecordingsResult RecordingsPage::input(const RecordingsInput& in) {
   refresh();
   State& st = *st_;
+  if (in.pointer_moved || in.click) {
+    st.pointer = in.pointer;
+    st.been_over = true;
+  }
   if (const RecordingsResult out = st.grant(); out != RecordingsResult::none) return out;
   if (steps(in) || in.accept || in.back || in.click || !in.typed.empty()) st.note.clear();
   RecordingsResult out = RecordingsResult::none;
@@ -369,7 +375,11 @@ RecordingsResult RecordingsPage::State::play(const Found& f, RecordingStart from
     return RecordingsResult::none;
   }
   chosen = facts_of;
-  start = from;
+  start = std::move(from);
+  chosen_copies = {chosen};
+  if (f.in == Found::In::read)
+    for (const uint32_t row : copies(f))
+      if (row != f.row) chosen_copies.push_back((*read)[row]);
   return RecordingsResult::play;
 }
 
@@ -394,6 +404,8 @@ RecordingsResult RecordingsPage::State::press_letter(char letter) {
     open_side(side == s ? RecordingsSide::scores : s);
     return RecordingsResult::none;
   };
+  const auto kept = f != nullptr ? mark(found[at]) : nullptr;
+  const bool favourite = kept != nullptr && kept->favourite;
   if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
   // All but these are about the row picked.
   held = held || (letter != 'f' && letter != 'c' && letter != 'o');
@@ -436,13 +448,13 @@ RecordingsResult RecordingsPage::State::press_letter(char letter) {
       return side_key(RecordingsSide::share);
     case 'l':
       if (f != nullptr && marks() != nullptr &&
-          !marks()->change(*f, [](RecordingMark& m) { m.favourite = !m.favourite; }))
+          !change_mark(found[at], [on = !favourite](RecordingMark& m) { m.favourite = on; }))
         note = marks()->trouble();
       break;
     case 't':
       if (f == nullptr || marks() == nullptr) break;
       tag_words.clear();
-      if (const RecordingMark* m = mark(*f)) {
+      if (const auto m = mark(found[at])) {
         for (const std::string& t : m->tags) tag_words += '#' + t + ' ';
         tag_words += m->note;
       }
@@ -492,6 +504,8 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
                               column_rows.begin());
       return RecordingsResult::none;
     }
+  if (in.click)
+    if (const RecordingName* name = name_under(in.pointer)) return play_name(*name);
   if (in.click && hit(boxes.scores, in.pointer)) return press_letter(' ');
   if (!in.typed.empty()) return press_letter(in.typed.front());
   const size_t pointed = under(boxes.rows, in, boxes.rows.size());
@@ -562,7 +576,7 @@ RecordingsResult RecordingsPage::State::press_line(const RecordingsInput& in) {
         else if (!word.empty() && word != "#")
           rest += (rest.empty() ? "" : " ") + word;
       }
-      if (!marks()->change(*f, [&](RecordingMark& m) {
+      if (!change_mark(found[at], [&](RecordingMark& m) {
             m.tags.clear();
             change_tags(m.tags, kept);
             m.note = rest;
@@ -600,6 +614,8 @@ RecordingsResult RecordingsPage::State::press_line(const RecordingsInput& in) {
 
 RecordingsResult RecordingsPage::State::press_board(const RecordingsInput& in) {
   if (in.accept) return play_picked(false);
+  if (in.click)
+    if (const RecordingName* name = name_under(in.pointer)) return play_name(*name);
   if (in.back || in.click || in.typed == " ") {
     const size_t was = at;
     show(RecordingsView::list);
@@ -747,6 +763,7 @@ void RecordingsPage::take_boxes(Boxes boxes) {
     for (ColumnRow& c : st_->column_rows)
       c.no_room =
           std::find(boxes.no_room.begin(), boxes.no_room.end(), c.column) != boxes.no_room.end();
+  st_->names_of = st_->picked() != nullptr ? st_->picked()->path : std::string();
   st_->boxes = std::move(boxes);
 }
 

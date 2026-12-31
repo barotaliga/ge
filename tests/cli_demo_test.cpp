@@ -1,7 +1,7 @@
 // Tests: `ge demo pack` and `ge demo unpack` (engine/cli/ge/demo.hpp). A recording packed to
-// `<name>z` unpacks to the same bytes; a tar.gz, a zip and a gzip holding one are unpacked to the
-// recording's own name; the names; and the refusals: a missing file, a packed file packed again, a
-// bad level, a plain file unpacked, an archive of two.
+// `<name>.zst` unpacks to the same bytes; a tar.gz, a zip and a gzip holding one are unpacked to
+// the recording's own name; the names; and the refusals: a missing file, a packed file packed
+// again, a bad level, a plain file unpacked, an archive of two.
 //
 // ge:summary Tests ge demo pack and unpack: round trips, archive names, refusals
 // ge:keywords test cli demo pack unpack zstd mvdz tar gz zip names refuse
@@ -70,7 +70,7 @@ fs::path scratch() {
 }  // namespace
 
 TEST(demo_names) {
-  CHECK(packed_name("a/match.mvd") == "a/match.mvdz");
+  CHECK(packed_name("a/match.mvd") == "a/match.mvd.zst");
   CHECK(unpacked_name("a/match.mvdz", "") == "match.mvd");
   CHECK(unpacked_name("match.mvd.gz", "") == "match.mvd");
   CHECK(unpacked_name("match.mvd.zst", "") == "match.mvd");
@@ -84,14 +84,25 @@ TEST(demo_pack_then_unpack_gives_the_recording_back) {
   put(root / "match.mvd", recording());
   const Outcome p = demo({"pack", (root / "match.mvd").string(), "--level=9"});
   CHECK_MSG(p.findings.empty(), p.findings.empty() ? "" : p.findings[0].what);
-  CHECK(fs::exists(root / "match.mvdz"));
-  CHECK(fs::file_size(root / "match.mvdz") * 4 < fs::file_size(root / "match.mvd"));
+  CHECK(fs::exists(root / "match.mvd.zst"));
+  CHECK(fs::file_size(root / "match.mvd.zst") * 4 < fs::file_size(root / "match.mvd"));
   CHECK(p.result.find("\"level\":9") != std::string::npos);
   fs::remove(root / "match.mvd");
-  const Outcome u = demo({"unpack", (root / "match.mvdz").string()});
+  const Outcome u = demo({"unpack", (root / "match.mvd.zst").string()});
   CHECK_MSG(u.findings.empty(), u.findings.empty() ? "" : u.findings[0].what);
   CHECK(slurp(root / "match.mvd") == recording());
   CHECK(u.result.find("[\"zstd\"]") != std::string::npos);
+  ge::test::clear_dir(root);
+}
+
+TEST(a_recording_named_the_old_way_is_told_by_its_first_bytes) {
+  const fs::path root = scratch();
+  put(root / "old.mvdz", ge::vfs::zstd_pack(recording()));
+  CHECK(demo({"unpack", (root / "old.mvdz").string()}).findings.empty());
+  CHECK(slurp(root / "old.mvd") == recording());
+  put(root / "own.mvdz", {'M', 'V', 'D', 'Z', 1, 2, 3});
+  CHECK(has_error(demo({"unpack", (root / "own.mvdz").string()}), "a game's own format"));
+  CHECK(has_error(demo({"pack", (root / "own.mvdz").string()}), "a game's own format"));
   ge::test::clear_dir(root);
 }
 

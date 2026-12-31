@@ -73,6 +73,7 @@ std::vector<std::string> nothing(const RecordingsPage& page) {
 
 PageRow row_of(const RecordingsPage& page, size_t i) {
   PageRow row{.faded = page.faded(i), .tied = page.tied_to_next(i)};
+  if (const size_t views = page.views(i); views > 1) row.aside = std::to_string(views) + " views";
   const std::string star = page.favourite(i) ? "* " : "";
   if (const std::string whole = page.label(i); !whole.empty()) {
     row.whole = star + whole;
@@ -179,9 +180,13 @@ void RecordingsPage::draw(ui::DrawList& out, const ui::PageLetters& letters, boo
     look.frame = frame;
     look.keys = keys(across < kFew);
     look.foot = news;
-    recordings_board(*this, st.setup, look);
-    st.faults = ui::draw_look_page(out, letters, look).faults;
-    take_boxes({});
+    Boxes boxes;
+    std::vector<int> players;
+    recordings_board(*this, st.setup, look, boxes, players);
+    const ui::PageBoxes drew = ui::draw_look_page(out, letters, look);
+    st.faults = drew.faults;
+    take_names(drew.rows, drew.first, players, boxes);
+    take_boxes(std::move(boxes));
     return;
   }
   ListPage p;
