@@ -840,7 +840,8 @@ report with its place in the recording, the game adds its statistics (`ServerGam
 
 `replay find` takes the DEMOS page's words (`map:dm3`, `score:>50`, `2004-03`, `-bots`) and lists the demos
 they are found in. It reads only the end of a `.ged`, not the recording. `--embed` writes the
-description into a `.ged` that has none.
+description into the demo itself: a `.ged`, or a game's own demo where its reader has an `embed`
+(`metadata::DemoReader`). The file is written whole beside the old one, takes its place and keeps its time.
 
 A demo series (`.geds`) is listed entry by entry, `night.geds!/2-dm2.ged`. Each time a match ends, a server's
 recording also writes what it can tell so far into its track `metadata` (`kRecordMetadataTrack`), so a

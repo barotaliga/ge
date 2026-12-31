@@ -7,12 +7,15 @@
 // ge:test tests/toolkit_replay_metadata_test.cpp
 #include "toolkit/replay_metadata.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +24,7 @@
 #include "core/json_write.hpp"
 #include "core/replace_file.hpp"
 #include "replay/library_search.hpp"
+#include "replay/metadata_block.hpp"
 #include "replay/metadata_facts.hpp"
 #include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
@@ -107,16 +111,36 @@ std::string told(const md::Demo& d) {
 
 }  // namespace
 
+// Whether `name` ends as one of `endings`, in any case: a packed file's does not.
+bool ends_as(std::string_view name, std::span<const std::string_view> endings) {
+  const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+  return std::any_of(endings.begin(), endings.end(), [&](std::string_view e) {
+    return name.size() > e.size() &&
+           std::equal(e.begin(), e.end(), name.end() - static_cast<std::ptrdiff_t>(e.size()),
+                      [&](char a, char b) { return low(a) == low(b); });
+  });
+}
+
 // The description written into the demo itself. The file keeps its time: a demo without a date is
 // listed by it.
-void embed(const fs::path& path, const md::Demo& d, Outcome& o) {
+void embed(const fs::path& path, const md::Demo& d, std::span<const md::DemoReader> readers,
+           Outcome& o) {
   const std::string file = path.generic_string();
+  const std::string name = path.filename().string();
+  const auto left = [&](const std::string& why) {
+    o.findings.push_back({Severity::warn, file + " is left as it is: " + why, file,
+                          "--write keeps it in a file beside the demo"});
+  };
   std::vector<uint8_t> bytes;
-  if (!bytes_of(path, bytes) || !replay::is_stream(bytes)) {
-    o.findings.push_back({Severity::warn, file + " is left as it is: only a .ged is written into",
-                          file, "--write keeps it in a file beside the demo"});
-    return;
-  }
+  if (!bytes_of(path, bytes)) return left("it could not be read");
+  const bool ours = replay::is_stream(bytes);
+  // Asked of the file as it lies: one that is packed is no game's own bytes.
+  const auto game = std::find_if(readers.begin(), readers.end(), [&](const md::DemoReader& r) {
+    return r.mine && ends_as(name, r.endings) && r.mine(bytes, name);
+  });
+  if (!ours && game == readers.end())
+    return left("it is packed, and only an unpacked demo is written into");
+  if (!ours && !game->embed) return left("a demo of its format cannot hold it");
   const auto bare = [](md::Demo x) {
     x.generator.reset();
     x.generated.reset();
@@ -127,11 +151,15 @@ void embed(const fs::path& path, const md::Demo& d, Outcome& o) {
     x.maps.reset();  // follows from the matches
     return md::write_metadata(x);
   };
-  if (md::Demo had; md::own_of_file(path, had) && bare(had) == bare(d)) return;
+  md::Demo had;
+  std::string why;
+  if ((ours ? md::own_of_file(path, had) : md::take_block(bytes, had, why)) && bare(had) == bare(d))
+    return;
   std::error_code ec;
   const auto time = fs::last_write_time(path, ec);
-  std::string why;
-  if (!md::write_own(bytes, d, why)) {
+  why.clear();
+  if (!ours && !game->embed(bytes, name, d, why)) return left(why);
+  if (ours && !md::write_own(bytes, d, why)) {
     o.findings.push_back({Severity::error, "nothing written into " + file + ": " + why, file,
                           "use the program version that wrote it, or a newer one"});
     return;
@@ -186,7 +214,7 @@ Outcome run_metadata(const Call& call) {
           {Severity::warn,
            file + " could not be read whole: " + (d.problems ? d.problems->front() : ""), file,
            "what was read of it is there"});
-    if (has_flag(call, "embed")) embed(path, d, o);
+    if (has_flag(call, "embed")) embed(path, d, readers, o);
     if (!write) continue;
     const fs::path to = md::metadata_beside(path);
     if (put(to, text))
@@ -198,7 +226,7 @@ Outcome run_metadata(const Call& call) {
   o.result += "]";
   o.summary = std::to_string(good) + (good == 1 ? " demo read" : " demos read");
   if (!write && good != 0)
-    o.next = "--write keeps it beside the demo, --embed inside a .ged, --json prints all of it";
+    o.next = "--write keeps it beside the demo, --embed inside the demo, --json prints all of it";
   return o;
 }
 
