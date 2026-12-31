@@ -963,7 +963,9 @@ is any game's.
 - **Known by size and time.** The index (`<game>.recordings`) keeps what was read. It is replaced
   whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
   is no index and everything is read again. A folder that does not open now keeps its recordings in
-  the index, unlisted.
+  the index, unlisted. A game whose reader also looks at a file beside the recording (`duel.rec.json`,
+  a folder's list) gives `set_beside`: a number for what lies there, kept in the index, and a
+  recording whose number changed is read again.
 - **Another game's files.** Games may share an ending or a folder. The reader answers false with
   `ReadState::elsewhere`, and the file is known, not opened again, and in no list, search or count.
   In a folder that has shown one, a file not read yet is listed only once it is known to be this
