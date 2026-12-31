@@ -243,6 +243,7 @@ void train_next(Q2Server& s, Q2Entity& e);
 void think(Q2Server& s, Q2Entity& e);
 void trigger_fire(Q2Server& s, Q2Entity& e, int activator);
 void place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles);
+bool stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles, sh::Vec3f velocity);
 void teleport(Q2Server& s, Q2Entity& pad, int slot);
 int quake_teleport_dest(Q2Server& s, const Q2Entity& e);
 void quake_teleport(Q2Server& s, const Q2Entity& e, int slot);

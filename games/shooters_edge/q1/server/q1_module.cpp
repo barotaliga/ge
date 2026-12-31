@@ -49,6 +49,21 @@ void lobby_team(const RulesRunner& rules, int slot, int team) {
         ge::progs::as_word(static_cast<float>(team));
 }
 
+bool place_player(const RulesRunner& rules, int slot, const PlayerPlace& at) {
+  if (rules.common == nullptr || !runs(rules)) return false;
+  sh::Server& sv = rules.common->sv;
+  const int e = slot + 1;
+  if (static_cast<size_t>(e) >= sv.edicts.size()) return false;
+  sh::Edict& ed = sv.edicts[static_cast<size_t>(e)];
+  if (ed.free || ed.health <= 0) return false;
+  ed.origin = at.origin;
+  ed.velocity = at.velocity;
+  ed.angles = at.view;
+  ed.fixangle = true;  // the window takes the view with the next frame
+  sh::link_edict(sv, e, false);
+  return true;
+}
+
 // The settings every Quake program reads, for the manual of Quake's and QuakeWorld's passes.
 bool manual(std::string_view game, const std::string& layer,
             std::vector<ge::console::ManualEntry>& out) {
@@ -70,6 +85,7 @@ const GameModule q1_game_module{.id = "q1",
                                 .make_rules = &make_rules,
                                 .runs = &runs,
                                 .lobby_team = &lobby_team,
-                                .manual = &manual};
+                                .manual = &manual,
+                                .place_player = &place_player};
 
 }  // namespace shooters_edge::server

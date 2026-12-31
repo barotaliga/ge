@@ -54,6 +54,10 @@ struct GameBindings;
 struct JoinShown;
 }  // namespace shooters_edge::client
 
+namespace shooters_edge::server {
+struct PlayerPlace;  // server/game_module.hpp
+}
+
 namespace shooters_edge::net {
 
 struct Remote;
@@ -227,6 +231,13 @@ struct NetModule {
   bool (*remote_multiplayer)(const Remote& r) = nullptr;
   // Its listen server (net/module_listen.hpp).
   ModuleListen listen{};
+  // THE WINDOW'S OWN PLAYER ON THE WINDOW'S OWN SERVER (client/host_local.hpp), for a game whose
+  // matches are its server's: `served` is that server's game (`server_game`'s `create`), `r` the
+  // window's join to it. `served_player` reads where he stands as the server has him, and
+  // `serve_player_at` stands him somewhere (GameModule::place_player's rule); false when he is not
+  // alive in it. Null: the window's own rules hold its player.
+  bool (*served_player)(const Remote& r, void* served, server::PlayerPlace& out) = nullptr;
+  bool (*serve_player_at)(const Remote& r, void* served, const server::PlayerPlace& at) = nullptr;
   // Its face on the forward (net/module_forward.hpp).
   ModuleForward forward{};
 

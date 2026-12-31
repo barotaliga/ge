@@ -453,4 +453,9 @@ void map_place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles)
   place_player(s, slot, origin, angles);
 }
 
+bool map_stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles,
+                      sh::Vec3f velocity) {
+  return stand_player(s, slot, origin, angles, velocity);
+}
+
 }  // namespace shooters_edge::server

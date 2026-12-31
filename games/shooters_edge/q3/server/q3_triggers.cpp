@@ -384,6 +384,23 @@ void q3_teleport_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f an
   q3_lag_forget(g, q3_num(g, player));
 }
 
+bool q3_stand_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f angles,
+                     sh::Vec3f velocity) {
+  Q3Client& c = g.client_of(player);
+  gc::Q3PlayerState& ps = c.ps;
+  if (c.sess.team == gc::kQ3TeamSpectator || ps.move_type != gc::kQ3MoveNormal) return false;
+  q3_unlink(g.space, player);
+  gc::q3_put(ps.origin, origin);
+  gc::q3_put(ps.velocity, velocity);
+  ps.entity_flags ^= gc::kQ3EfTeleportBit;  // nothing draws him sliding there
+  q3_set_view_angle(g, player, angles);
+  gc::q3_player_to_entity(ps, player.s, true);
+  player.r.origin = origin;
+  q3_link(g.space, player);
+  q3_lag_forget(g, q3_num(g, player));
+  return true;
+}
+
 void q3_triggers_touch(Q3Game& g, Q3Ent& self, Q3Ent& other) {
   if (self.touch == Q3Touch::hurt) return burn(g, self, other);
   if (!other.is_client) return;

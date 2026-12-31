@@ -31,6 +31,7 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_remote_words.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -140,6 +141,34 @@ int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
   return 1;
 }
 
+// The window's own player in the match `served` plays, by the slot his join was given; null when
+// he is not alive in it.
+server::Q3Ent* own_player(const Remote& r, server::Q3Game& g) {
+  const Q3Remote& q = q3_remote(r);
+  if (q.join == nullptr) return nullptr;
+  const int32_t slot = q.join->end.stream.newest.player.client;
+  if (slot < 0 || slot >= g.set.max_clients) return nullptr;
+  server::Q3Client* const c = server::q3_player(g, slot);
+  return c != nullptr && c->ps.move_type == ge::classic::kQ3MoveNormal ? &g.ents[slot] : nullptr;
+}
+
+bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
+  server::Q3Game& g = *q3_dedicated_serve(served).game;
+  const server::Q3Ent* const e = own_player(r, g);
+  if (e == nullptr) return false;
+  const ge::classic::Q3PlayerState& ps = g.client_of(*e).ps;
+  out.origin = ge::classic::q3_vec(ps.origin);
+  out.view = ge::classic::q3_vec(ps.view_angles);
+  out.velocity = ge::classic::q3_vec(ps.velocity);
+  return true;
+}
+
+bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
+  server::Q3Game& g = *q3_dedicated_serve(served).game;
+  server::Q3Ent* const e = own_player(r, g);
+  return e != nullptr && server::q3_stand_player(g, *e, at.origin, at.view, at.velocity);
+}
+
 }  // namespace
 
 extern const NetModule q3_net_module;
@@ -195,6 +224,8 @@ const NetModule q3_net_module{
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },
+    .served_player = &served_player,
+    .serve_player_at = &serve_player_at,
 };
 
 }  // namespace shooters_edge::net
