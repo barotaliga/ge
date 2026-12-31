@@ -144,6 +144,25 @@ TEST(what_is_there_is_packed_and_reads_as_the_game_s_cache_does) {
   CHECK(again[0] != sent[0] && again[1] == sent[1]);
 }
 
+TEST(a_full_colour_game_s_pictures_keep_their_size_and_their_outlines) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_finer_wide";
+  ge::test::clear_dir(root);
+  const fs::path dir = root / "cache";
+  picture(dir / "pictures/enhanced/icons/shell.png", 128, 128, {180, 90, 40, 255},
+          {180, 90, 40, 0});
+  fs::create_directories(dir / "packed/textures");  // packed as it was before
+  hub::FinerNames of;
+  of.pictures = {"icons/shell"};
+  for (const auto& [name, file] : hub::finer_of("q3", hub::finer_paths(dir, of)))
+    CHECK(ge::classic::place_sent(root / "page", file));
+  CHECK(!fs::exists(dir / "packed"));
+  ge::assets::Image icon;
+  CHECK(ge::classic::cached_picture(root / "page" / ge::classic::kSentFolder / "q3", "icons/shell",
+                                    32, 32, &icon) == 4);
+  CHECK(icon.width == 128 && near(icon.rgba[0], 180) && near(icon.rgba[2], 40));
+  CHECK(icon.rgba[size_t{63} * 4 + 3] == 255 && icon.rgba[size_t{64} * 4 + 3] == 0);
+}
+
 TEST(a_second_program_s_own_come_first_and_the_rest_from_the_pack_s) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_finer_second";
   ge::test::clear_dir(root);

@@ -43,6 +43,28 @@ struct Taker {
   }
 };
 
+// `p` at twice its size, each texel weighed from the four it lies between, the border's repeated.
+assets::Image doubled(const assets::Image& p) {
+  assets::Image out{p.width * 2, p.height * 2, {}};
+  out.rgba.resize(size_t(out.width) * size_t(out.height) * 4);
+  const auto row = [&p](int y) {
+    return &p.rgba[size_t(std::clamp(y, 0, p.height - 1)) * size_t(p.width) * 4];
+  };
+  for (int y = 0; y < out.height; ++y) {
+    // The nearer row and column weigh three quarters, the further ones one.
+    const uint8_t* const near = row(y / 2);
+    const uint8_t* const far = row(y % 2 == 0 ? y / 2 - 1 : y / 2 + 1);
+    uint8_t* to = &out.rgba[size_t(y) * size_t(out.width) * 4];
+    for (int x = 0; x < out.width; ++x) {
+      const size_t a = size_t(x / 2) * 4;
+      const size_t b = size_t(std::clamp(x % 2 == 0 ? x / 2 - 1 : x / 2 + 1, 0, p.width - 1)) * 4;
+      for (size_t c = 0; c < 4; ++c)
+        *to++ = uint8_t((9 * near[a + c] + 3 * (near[b + c] + far[a + c]) + far[b + c] + 8) / 16);
+    }
+  }
+  return out;
+}
+
 // A part's `channels` bytes a texel laid into `out`'s from `first` on; false when it does not hold
 // a picture of that size.
 bool lay(SentPart kind, std::span<const uint8_t> bytes, assets::Image& out, size_t channels,
@@ -52,6 +74,8 @@ bool lay(SentPart kind, std::span<const uint8_t> bytes, assets::Image& out, size
   size_t stride = channels;
   if (kind == SentPart::jpeg) {
     std::optional<assets::Image> picture = assets::decode_jpeg(bytes);
+    if (picture && picture->width * 2 == out.width && picture->height * 2 == out.height)
+      picture = doubled(*picture);
     if (!picture || picture->width != out.width || picture->height != out.height) return false;
     plain = std::move(picture->rgba);
     stride = 4;

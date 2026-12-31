@@ -193,18 +193,22 @@ void one_a_folder(std::vector<PackTexture>* textures) {
 
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
                  uint32_t* glowing, std::string* error) {
-  rep.started(set.textures.size());
-  if (!room_for(set, o, rep, error)) return false;
   SetRun run(set, o, rep, error);
   std::vector<size_t> order(set.textures.size());
   std::iota(order.begin(), order.end(), size_t{0});
-  if (o.sooner)
-    std::stable_partition(order.begin(), order.end(),
-                          [&](size_t i) { return o.sooner(set.textures[i].name); });
-  core::run_pieces(set.textures.size(), beside_a_game(o.textures), o.leg,
+  if (o.sooner) {
+    const auto rest = std::stable_partition(order.begin(), order.end(), [&](size_t i) {
+      return o.sooner(set.folder + ("/" + classic::safe_name(set.textures[i].name)));
+    });
+    if (o.only_sooner) order.erase(rest, order.end());
+  }
+  rep.started(order.size());
+  if (!room_for(set, o, rep, error)) return false;
+  core::run_pieces(order.size(), beside_a_game(o.textures), o.leg,
                    [&](size_t i) { run.make(order[i]); });
   r.files += run.files;
   if (run.failed || rep.cancelled(error)) return false;
+  if (o.only_sooner) return true;  // the index is the whole set's
   std::string index = "# name folder width height material glows (first map)\n";
   for (const std::string& line : run.lines) {
     index += line + "\n";

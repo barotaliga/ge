@@ -668,9 +668,9 @@ game finds.
 
 | Piece | What it does |
 | --- | --- |
-| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then walls and figures, the map a visitor opened before the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
+| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then the walls and right after them the figures of the maps visitors opened, then the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
 | `hub/fine.hpp` | The pages' own letters, scoreboards and banner: letters traced at once, pictures from the cache |
-| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures (a game of two programs keeps only what differs in the second's folder, so both are looked in, the second's first), packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed |
+| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures (a game of two programs keeps only what differs in the second's folder, so both are looked in, the second's first), packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed. A wall's bumps, a full-colour game's pictures and a whole screen's carry half the pixels, drawn back out by the page: q3dm6 is 13.6 MB (45.4 with every pixel), q3dm17 8.5 (24.8), dm2 with every figure 4.1 (7.0) |
 | `web/finer_look.hpp` | The page's half: lays them out as a cache in the page's memory, then makes the world and the bar again. That holds the picture for a moment, so no oftener than every 90 s |
 
 A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.

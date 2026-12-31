@@ -127,9 +127,14 @@ struct RunOptions {
   bool light_played = false;
   // Whose graphics, for the line the run is listed by ("Quake II"); "" when that needs no saying.
   std::string whose;
-  // The textures made before the others, by name (a map someone is waiting for); none: the packs'
-  // order. What is made is the same, so it is not in the stage's key. Asked from one thread.
+  // What the textures and the models stages make before the rest, by its folder in the cache
+  // ("textures/wall", "skins/coat", "models/soldier": a map someone is waiting for); none: the
+  // packs' order. What is made is the same, so it is not in the stage's key. Asked from one thread.
   std::function<bool(const std::string&)> sooner;
+  // Those two stages end once what `sooner` names is made, kept in their journals and not recorded
+  // as done: a run without this goes on from there. So a match's walls and then its figures come
+  // before the game's other walls.
+  bool only_sooner = false;
   // Called with each report, one at a time, from whichever worker made the item; none: no reports.
   std::function<void(const Progress&)> progress;
   // Says how far the run is, a stage an equal part of it (core/side_work.hpp); once its job is

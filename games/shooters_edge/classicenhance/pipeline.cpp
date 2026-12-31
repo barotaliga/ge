@@ -21,7 +21,6 @@
 #include <set>
 
 #include "brush/read.hpp"
-#include "brush/wal.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
@@ -50,12 +49,6 @@ std::string fnv_hex(const std::string& text) {
   static constexpr char kHex[] = "0123456789abcdef";
   std::string out(16, '0');
   for (int i = 15; i >= 0; i--, h >>= 4) out[size_t(i)] = kHex[h & 15];
-  return out;
-}
-
-std::string lower_ascii(std::string_view s) {
-  std::string out(s);
-  for (char& c : out) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
   return out;
 }
 
@@ -608,6 +601,10 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
   ModelStats stats;
   ModelOptions models = o.models;
   models.leg = o.leg;
+  models.sooner = o.sooner;
+  models.only_sooner = o.only_sooner;
+  models.kept = [&](const std::string& path) { return rep.resumed(path); };
+  models.keep = [&](const std::string& path, const std::string& line) { rep.keep(path, line); };
   models.each = [&](const std::string& name, uint32_t done, uint32_t total) {
     if (done == 0) {
       rep.started(total);
@@ -789,96 +786,6 @@ bool stage_named(const std::string& name, Stage* out) {
   return false;
 }
 
-bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palette,
-                   std::vector<PackTexture>* out, std::string* error,
-                   const classic::content::Profile& profile) {
-  out->clear();
-  vfs::Pak pak;
-  if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
-  if (!classic::read_palette(profile, pak, pack_bytes, palette, error)) return false;
-  std::set<std::string> seen;
-  for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.maps)) {
-    brush::Map map;
-    if (!brush::read_bsp(vfs::pak_file(pack_bytes, *e), &map, error)) {
-      *error = e->path + ": " + *error;
-      return false;
-    }
-    // A texture some face is drawn with: a family that keeps its pictures outside lists every
-    // brush side's texture, the clip and trigger brushes' among them, and draws none of those.
-    std::vector<bool> drawn(map.textures.size(), false);
-    for (const brush::Surface& s : map.surfaces) {
-      if (s.texture < drawn.size()) drawn[s.texture] = true;
-    }
-    const std::string map_name(classic::content::asset_name(profile.maps, e->path));
-    for (const brush::Texture& t : map.textures) {
-      if (never_drawn(t.name) || seen.count(t.name) != 0) continue;
-      const TextureMarks marks{.sky = t.sky, .liquid = t.liquid != brush::Liquid::none};
-      if (!t.indexed.empty()) {
-        seen.insert(t.name);
-        out->push_back({t.name, map_name, int(t.width), int(t.height), t.indexed, marks, {}, {}});
-        continue;
-      }
-      // Its own wall texture file (Quake II's). A sky face shows the sky box, never this.
-      if (t.sky || !drawn[size_t(&t - map.textures.data())]) continue;
-      const vfs::PakEntry* file = vfs::pak_find(pak, brush::wal_path(t.name));
-      if (file == nullptr) file = vfs::pak_find(pak, brush::wal_path(lower_ascii(t.name)));
-      brush::MapPicture pic;
-      std::string why;
-      if (file == nullptr ||
-          !brush::read_wal(vfs::pak_file(pack_bytes, *file), file->path, &pic, &why)) {
-        continue;  // drawn as the game draws a texture it cannot find
-      }
-      seen.insert(t.name);
-      const size_t texels = size_t(pic.width) * size_t(pic.height);
-      out->push_back({t.name,
-                      map_name,
-                      int(pic.width),
-                      int(pic.height),
-                      std::vector<uint8_t>(pic.level[0], pic.level[0] + texels),
-                      marks,
-                      {},
-                      {}});
-    }
-  }
-  return true;
-}
-
-bool files_textures(const classic::content::SearchPath& files,
-                    const classic::content::Profile& profile, std::vector<PackTexture>* out,
-                    std::string* error, std::span<const std::string> maps) {
-  out->clear();
-  std::set<std::string> seen;
-  for (const std::string& map : classic::content::map_names(files, profile)) {
-    if (!maps.empty() && std::find(maps.begin(), maps.end(), map) == maps.end()) continue;
-    std::vector<uint8_t> map_store;
-    const std::span<const uint8_t> file = classic::content::find_file(
-        files, classic::content::asset_path(profile.maps, map), map_store);
-    if (file.empty()) {
-      *error = "map '" + map + "' is listed but does not read; check the packs are whole";
-      return false;
-    }
-    std::vector<uint8_t> store;
-    brush::MaterialOptions reads;
-    reads.rules = classic::content::material_rules_of_map(profile, map);
-    for (brush::MapPicture& pic :
-         classic::content::map_textures(files, map, file, store, true, reads)) {
-      if (pic.hidden || pic.rgba.empty() || never_drawn(pic.name) || seen.count(pic.name) != 0)
-        continue;
-      seen.insert(pic.name);
-      PackTexture t;
-      t.name = pic.name;
-      t.map = map;
-      t.width = int(pic.rgba_width);
-      t.height = int(pic.rgba_height);
-      t.marks = marks_by_name(pic.name);
-      t.rgba = {t.width, t.height, std::move(pic.rgba)};
-      t.glow = std::move(pic.glow);
-      out->push_back(std::move(t));
-    }
-  }
-  return true;
-}
-
 bool run_pipeline(const Source& source, const fs::path& root_in, const RunOptions& asked_for,
                   RunReport* report, std::string* error) {
   report->stages.clear();
@@ -940,10 +847,9 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
       skip("up to date");
       continue;
     }
-    // The pack and the models stages have no journal: the pack is one item, and the models stage
-    // writes its files inside enhance_models.
+    // The pack's stage has no journal: it is one item.
     Journal journal;
-    const bool journaled = s != Stage::pack && s != Stage::models && !left;
+    const bool journaled = s != Stage::pack && !left;
     if (journaled) journal.open(report->dir, kept_as.c_str(), key, opts.force);
     Reports rep{opts, s, journaled ? &journal : nullptr};
     const auto t0 = std::chrono::steady_clock::now();
@@ -978,12 +884,13 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
       *error = std::string(stage_name(s)) + " stage: " + *error;
       return false;
     }
-    if (!classic::write_record(report->dir, kept_as, key)) {
+    const bool part = opts.only_sooner && (s == Stage::textures || s == Stage::models);
+    if (!part && !classic::write_record(report->dir, kept_as, key)) {
       *error =
           "cannot record the " + std::string(stage_name(s)) + " stage in " + report->dir.string();
       return false;
     }
-    if (journaled) journal.finish();
+    if (journaled && !part) journal.finish();
     if (rep.skipped > 0) {
       report->stages.back().note +=
           "; " + std::to_string(rep.skipped) + " kept from a run cut off before";

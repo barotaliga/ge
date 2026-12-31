@@ -33,13 +33,15 @@ using namespace std::chrono_literals;
 
 struct Enhancer::State {
   struct Game {
-    std::string id, name, install;
+    std::string id, name, install = {};
     bool pictures = true, rest = true;  // still to make
-    std::set<std::string> first;        // the folders asked for before the rest
+    std::set<std::string> first = {};   // the folders asked for before the rest
+    bool waited_for = false;            // some of those may still be to make
   };
   struct Run {
     std::string id, name, install;
     bool pictures = false;
+    bool only_first = false;  // the folders asked for and nothing else
     std::set<std::string> first;
   };
 
@@ -61,16 +63,22 @@ struct Enhancer::State {
   // What comes first now; false when nothing is left.
   bool next(Run& run) {
     Game* g = nullptr;
+    Game* const seen = find(front);
     const auto it = std::ranges::find_if(games, &Game::pictures);
+    const auto waits = [](const Game& x) { return x.rest && x.waited_for; };
     if (it != games.end()) {
       g = &*it;
-    } else if (Game* seen = find(front); seen != nullptr && seen->rest) {
+    } else if (seen != nullptr && waits(*seen)) {
+      g = seen;
+    } else if (const auto other = std::ranges::find_if(games, waits); other != games.end()) {
+      g = &*other;
+    } else if (seen != nullptr && seen->rest) {
       g = seen;
     } else if (const auto any = std::ranges::find_if(games, &Game::rest); any != games.end()) {
       g = &*any;
     }
     if (g == nullptr) return false;
-    run = {g->id, g->name, g->install, g->pictures, g->first};
+    run = {g->id, g->name, g->install, g->pictures, !g->pictures && g->waited_for, g->first};
     return true;
   }
 
@@ -84,9 +92,10 @@ struct Enhancer::State {
     } else {
       how.only.push_back(ce::Stage::textures);
       how.only.push_back(ce::Stage::models);
-      how.sooner = [first = run.first](const std::string& name) {
-        return first.contains(ge::classic::safe_name(name));
+      how.sooner = [first = run.first](const std::string& folder) {
+        return first.contains(folder);
       };
+      how.only_sooner = run.only_first;
     }
     return how;
   }
@@ -102,7 +111,8 @@ struct Enhancer::State {
       news.wait_for(held, 200ms, [this] { return stop || turn; });
       Run now;
       const bool other = turn && !run.pictures && next(now) &&
-                         (now.id != run.id || now.pictures || now.first != run.first);
+                         (now.id != run.id || now.pictures || now.only_first != run.only_first ||
+                          now.first != run.first);
       turn = false;
       if (stop || other) {
         given_up = true;
@@ -115,7 +125,7 @@ struct Enhancer::State {
     const ce::BoardView board = job.view();
     held.lock();
     if (given_up && !board.finished) return false;
-    if (!board.finished)
+    if (!board.finished && !run.only_first)  // said once, by the run of the rest
       out::warn("sehub: " + run.name + "'s graphics stay as the game has them: " +
                 (board.error.empty() ? "the run was stopped" : board.error) + "; next: load " +
                 run.name + " in Shooter's Edge and type `enhance`");
@@ -135,7 +145,11 @@ struct Enhancer::State {
       const bool over = watch(run, held);
       Game* g = find(run.id);
       if (!over || g == nullptr) continue;
-      (run.pictures ? g->pictures : g->rest) = false;
+      if (run.only_first) {
+        if (g->first == run.first) g->waited_for = false;
+      } else {
+        (run.pictures ? g->pictures : g->rest) = false;
+      }
     }
   }
 };
@@ -160,7 +174,7 @@ void Enhancer::want(const std::string& game, const std::string& name, const std:
   {
     const std::lock_guard hold(s_->lock);
     if (s_->find(game) != nullptr) return;
-    s_->games.push_back({game, name, install, true, true, {}});
+    s_->games.push_back({.id = game, .name = name, .install = install});
     s_->turn = true;
     if (!s_->worker.joinable()) s_->worker = std::thread([s = s_.get()] { s->work(); });
   }
@@ -175,6 +189,7 @@ void Enhancer::sooner(const std::string& game, const std::set<std::string>& fold
     const size_t before = g->first.size();
     g->first.insert(folders.begin(), folders.end());
     if (g->first.size() == before) return;
+    g->waited_for = true;
     s_->front = game;
     s_->turn = true;
   }

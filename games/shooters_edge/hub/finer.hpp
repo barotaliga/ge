@@ -10,10 +10,10 @@
 // How: a texture is sent at most `kLongestSide` along a side (a cache at four times has larger
 // ones; past that a page gains nothing it can show and waits twice as long), a picture of the bar
 // or the menus as large as it is (they are laid out by one whole scale), as a JPEG, its edges that
-// must stay sharp by zstd (shooters_edge/classic/enhance/sent.hpp). Packed once and kept in the
-// cache's own `packed/`, by the write time of what it was packed from.
-//
-//   dm2: about 8 MB with every model and the whole status bar; q3dm17's textures: 10 to 15 MB.
+// must stay sharp by zstd (shooters_edge/classic/enhance/sent.hpp). A wall's bumps, a full-colour
+// game's pictures and a whole screen's carry half the pixels, drawn back out as they are read: the
+// bumps alone were four fifths of a map. Packed once and kept in the cache's own `packed-2/`, by
+// the write time of what it was packed from.
 //
 // ge:summary The enhanced pictures of a content pack's files, packed small for a page to take over
 // ge:keywords hub finer_files finer upscaled pack-names candidates relief skins pictures jpeg
