@@ -14,7 +14,8 @@
 // THE FILE: `ftyp`, one `mdat` as long as the film (its size is written at the close, 64 bits),
 // then the `moov`. A film cut short by a full disk is not playable, which the caller says.
 //
-// ge:summary A lossless QuickTime .mov for video editors: Animation RGB pictures, a PCM track a stem
+// ge:summary A lossless QuickTime .mov for video editors: Animation RGB pictures, a PCM track
+// ge:summary a stem
 // ge:keywords mov quicktime animation-codec rle lossless uncompressed editor final-cut resolve
 // ge:keywords premiere stems pcm in24 export film
 // ge:skill replay movie
