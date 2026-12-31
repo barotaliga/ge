@@ -2,9 +2,12 @@
 // turns them into the menu model's items, keeps them in step with the console at each `refresh`,
 // and converts the menu's events into console text. The game only answers `SettingsConsole`.
 //
-// Lighting: a row goes grey while something it depends on is absent (unbuilt, no game, an unknown
-// name, a key row's unknown command). Labels never grey; back rows grey only when the look drops
-// them (`back_rows`), except on `keep_back_on` pages.
+// Lighting: a row the console holds (`why_held`: a classic look, a ruleset, the server) goes grey
+// with that word in its value's place. An `advanced` row is hidden in a simple menu, and one whose
+// setting `changed` says is not at its default is counted there (menu.hpp). A row is searched for
+// by its setting's name as well as its own `words`. A row also goes grey while something it depends
+// on is absent (unbuilt, no game, an unknown name, a key row's unknown command). Labels never grey;
+// back rows grey only when the look drops them (`back_rows`), except on `keep_back_on` pages.
 //
 // Values: client rows write straight away; server rows go through `sv`, except on `hosting_page`,
 // which batches them with the hosting rows until `start`. Bit rows share one number setting.
@@ -16,6 +19,7 @@
 // ge:summary Menu rows bound to the console: settings read and written, actions, keys, tabs, reset
 // ge:keywords ui menu settings options rows cvar console bind keys toggle choice slider bit
 // ge:keywords video-modes typed-setting hosting route tab reset-defaults lit dimmed refresh
+// ge:keywords why_held advanced changed reset_page
 // ge:keywords setting_row settings_menu settings_console field_text bound_pair_words expand_line
 // ge:skill ui console
 // ge:test tests/ui_menu_settings_test.cpp
@@ -53,6 +57,7 @@ enum class FieldLook : uint8_t { none, value, secret };
 // One line of a game's table. Fields left at their defaults do nothing.
 struct SettingRow {
   std::string page, id, text, hint{}, sound{};
+  std::string words{};  // more words a search finds it by (older and other games' names)
   std::string needs{};  // lit only once the console has this name
   // Actions.
   std::string opens{};
@@ -73,6 +78,7 @@ struct SettingRow {
   bool built = true;
   bool needs_game = false;
   bool inverted = false;
+  bool advanced = false;
 };
 
 // A "tab:<page>" row pressed: the page up swapped for <page>, the same tab row focused there.
@@ -108,6 +114,10 @@ class SettingsConsole {
   virtual void restore_default(std::string_view name) = 0;
   // False: this console lacks a default-keys command.
   virtual bool restore_default_keys() = 0;
+  // Why the player cannot change this setting now, a word (Classic, Ruleset, Server); "": they can.
+  virtual std::string why_held(std::string_view /*name*/) const { return {}; }
+  // Whether the player's value is not the default.
+  virtual bool changed(std::string_view /*name*/) const { return false; }
 };
 
 class SettingsMenu {
@@ -128,6 +138,8 @@ class SettingsMenu {
   SettingsOutcome handle(const std::vector<MenuEvent>& events);
   void start();  // the hosting page's START
   void reset();
+  // One page's client settings back to their defaults (its keys stay: the controls page's own).
+  void reset_page(std::string_view page);
   // nullopt: some {id} has nothing usable.
   std::optional<std::string> expand_line(std::string_view page, std::string_view line) const;
 
