@@ -27,6 +27,12 @@ class SettingsLoan {
   void take(Console& c);
   // One borrowed value. A name the program lacks, a read-only or a locked one is left alone: false.
   bool set(Console& c, std::string_view name, std::string_view value);
+  // Everything borrowed is set: what the console holds now is what was lent.
+  void lent(const Console& c);
+  // The game may have read the player's config again since `lent` (a new data folder, another
+  // game's): what is no longer as lent is the player's own and goes back in the end. The caller
+  // then sets what it borrows once more.
+  void renew(const Console& c);
   // The player's own back.
   void give_back(Console& c);
   bool out() const { return out_; }
@@ -37,6 +43,9 @@ class SettingsLoan {
   std::set<std::string> touched_;
   Binds binds_;
   std::map<std::string, Console::Alias> aliases_;
+  std::map<std::string, std::string> lent_values_;
+  Binds lent_binds_;
+  std::map<std::string, Console::Alias> lent_aliases_;
 };
 
 }  // namespace ge::console

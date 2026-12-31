@@ -41,7 +41,7 @@ void ControlsLog::say(double t, std::string_view what) {
 
 std::vector<std::string> ControlsLog::take() { return std::exchange(lines_, {}); }
 
-void ControlsLog::frame(double t, const ControlsSense& s, std::string_view holding) {
+bool ControlsLog::frame(double t, const ControlsSense& s, std::string_view holding) {
   const ControlsPlace& p = s.place;
   if (first_) {
     first_ = false;
@@ -54,6 +54,7 @@ void ControlsLog::frame(double t, const ControlsSense& s, std::string_view holdi
     next_ = t;
   }
   const double dt = t - last_t_;
+  const bool was_stuck = stuck_;
   const double fastest = std::max(std::hypot(flat(p.velocity), p.velocity[2]),
                                   std::hypot(flat(last_.velocity), last_.velocity[2]));
   if (apart(p, last_) > kCarried + 2 * fastest * dt) {
@@ -116,6 +117,7 @@ void ControlsLog::frame(double t, const ControlsSense& s, std::string_view holdi
   }
   last_ = p;
   last_t_ = t;
+  return stuck_ && !was_stuck;
 }
 
 }  // namespace ge::input

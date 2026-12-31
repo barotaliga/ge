@@ -122,6 +122,7 @@ void MoveRunner::press(const MoveButton& b, bool down, Queue& q) {
 
 void MoveRunner::fail(const MoveStep& s, const std::string& why, const ControlsSense& sense) {
   const auto& p = sense.place;
+  failed_line_ = s.line;
   failed_ = "line " + std::to_string(s.line) + ": " + s.words + ": " + why +
             words(" He is at %.1f %.1f %.1f, looks %.1f %.1f, speed %.0f, %s.", p.at[0], p.at[1],
                   p.at[2], p.angles[0], p.angles[1], std::hypot(p.velocity[0], p.velocity[1]),

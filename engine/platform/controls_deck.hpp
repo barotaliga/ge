@@ -135,6 +135,8 @@ class ControlsDeck {
   void play_frame(uint64_t now, InputSnapshot& in, input::Queue& q);
   bool borrows(const console::Cvar& v) const;
   void borrow_settings();
+  void set_borrowed();
+  std::string bound_to_nothing() const;
   void run_due();
   void log_tape(const input::ControlsFrame& f);
   void report(std::string_view how);

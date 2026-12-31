@@ -33,21 +33,25 @@ The formats are the head comments of `engine/input/controls_file.hpp` and
 
 ```
 ge-moves 1
-map: e1m3
+map: start
+rules: deathmatch 0          # what this game keeps of its rules: copy a recording's head
 set m_accel 0
 bind w +forward
 bind space +jump
-start 480 -352 88 look 0 90
+start 800 720 -36 look 0 90
 
+wait 300
 hold w
-until y > -140 for 3        # as late as the edge allows: a run-up is speed
+until y > 912 for 4         # as late as the edge allows: a run-up is speed
 tap space
-until air for 0.3
+until air for 1
 until ground for 2
 release w
-check y > 60 and health > 99
+check y > 1064 and health > 99 and dry
 say across
 ```
+
+This one crosses the lava of Quake's start map (y 890 to 1096): 0.69 s and 222 units in the air.
 
 What the log answers, and what to change:
 
@@ -57,6 +61,7 @@ What the log answers, and what to change:
 | `left the ground` too early, `landed` short, `entered lava` | jump later: move the `until` nearer the edge |
 | no `left the ground`, `entered lava` | he ran off the edge: jump sooner, or the jump's key is not bound |
 | `stuck ... holding w` | a wall or a step: `face` a point beside it, or start elsewhere |
+| `bound to nothing: w` | a `bind` line is missing in the head |
 | `the view ended ... of where it should` | the game's own limit on looking up or down |
 | `until air` failed though `tap space` ran | SPACE was still held from the last jump, or he was on a slope the game slides him off |
 

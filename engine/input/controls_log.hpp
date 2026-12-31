@@ -8,6 +8,7 @@
 //   controls 2.300 landed at 480.0 96.0 88.0: 0.69 s in the air, 216 across, 0 up
 //   controls 2.310 hurt 10, health 90, in lava
 //   controls 3.000 stuck at 480.0 96.0 88.0: no way made in 0.5 s, holding w
+//   controls 3.000 bound to nothing: w              (a key he holds that does nothing)
 //   controls 3.400 moving again at ...
 //   controls 4.000 entered water at ... | left water at ... | carried to ... (a teleporter) | died
 //
@@ -33,7 +34,8 @@ class ControlsLog {
   // Where the player is, every this many seconds (0: only what happens).
   explicit ControlsLog(double every = 0.25) : every_(every) {}
   // The player before the picture at `t` seconds; `holding` the names of what is down.
-  void frame(double t, const ControlsSense& s, std::string_view holding);
+  // Whether he is found stuck in this one.
+  bool frame(double t, const ControlsSense& s, std::string_view holding);
   // A line of the caller's: a script's step, a recording's press.
   void say(double t, std::string_view what);
   // The lines since they were last taken.

@@ -21,7 +21,7 @@ constexpr uint16_t kW = 26, kEscape = 41, kF5 = 62;
 // A game: a console, a map, a player W moves.
 struct Game {
   ge::console::Console con;
-  std::string map = "dm3", refuses;
+  std::string map = "dm3", refuses, config;
   double x = 0, sensitivity = 3;
   int loads = 0, loading = 0, puts = 0;
   bool quit = false;
@@ -49,7 +49,10 @@ struct Game {
       loading = 3;
       return true;
     };
-    h.ready = [this] { return --loading <= 0; };
+    h.ready = [this] {
+      if (loading == 2) con.execute(config);  // a data folder opened meanwhile
+      return --loading <= 0;
+    };
     h.put = [this](const gi::ControlsStart& s) {
       puts++;
       x = s.place->at[0];
@@ -211,6 +214,13 @@ TEST(a_movement_script_is_played_with_its_log_and_its_report) {
   CHECK_MSG(out.find("\"why\": \"line 7: until x > 900 for 1: not so after 1 seconds.") !=
                 std::string::npos,
             out);
+  CHECK(out.find("\"line\": 7") != std::string::npos);
+  // The player's config read again while the map loads: his own after it, the script's during it.
+  g.config = "sensitivity 6; bind w +back";
+  out = play(head + "check x < 50\nhold w\nuntil x > 60\n", "");
+  CHECK_MSG(out.find("\"how\": \"played\"") != std::string::npos, out);
+  CHECK(g.sensitivity == 6);
+  CHECK(g.con.binds().get(ge::console::BindMode::game, "w") == "+back");
   CHECK(!g.quit);
   // From where he stands: no map, no place.
   const int loads = g.loads;

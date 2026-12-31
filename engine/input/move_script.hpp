@@ -130,6 +130,7 @@ class MoveRunner {
   bool done() const { return done_; }
   // Why it gave up, with the line; "" while it has not.
   const std::string& failed() const { return failed_; }
+  int failed_line() const { return failed_line_; }  // 0 while it has not
   double seconds() const { return static_cast<double>(at_ns_) * 1e-9; }
   // The steps begun in the last picture ("line 14: hold w"), and the commands it asks to run.
   const std::vector<std::string>& began() const { return began_; }
@@ -165,6 +166,7 @@ class MoveRunner {
   double since_ = 0;  // when the step it is on began
   bool first_ = true, fresh_ = true, done_ = false;
   std::string failed_;
+  int failed_line_ = 0;
   std::vector<std::string> began_, commands_;
 };
 

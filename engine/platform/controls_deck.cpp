@@ -396,6 +396,10 @@ bool ControlsDeck::borrows(const console::Cvar& v) const {
 
 void ControlsDeck::borrow_settings() {
   loan_.take(console_);
+  set_borrowed();
+}
+
+void ControlsDeck::set_borrowed() {
   if (!settings_) return;
   // Every setting as the recording had it: the value it names, or the default when it names none.
   std::map<std::string, std::string> to;
@@ -418,6 +422,20 @@ void ControlsDeck::borrow_settings() {
       console_.binds().set(mode, b.key, b.command);
   }
   for (const auto& [name, body] : tape_.start.aliases) console_.set_alias(name, body, true);
+  loan_.lent(console_);
+}
+
+// The keys down now that no bind gives a meaning, for the line that says he is stuck.
+std::string ControlsDeck::bound_to_nothing() const {
+  std::string out;
+  std::istringstream keys(holding_);
+  for (std::string key; keys >> key;) {
+    const auto usage = input::key_from_name(key);
+    const std::string_view bound = usage ? console::usage_key(*usage) : std::string_view{};
+    if (!bound.empty() && console_.binds().get(console::BindMode::game, bound).empty())
+      out += (out.empty() ? "" : ", ") + key;
+  }
+  return out;
 }
 
 void ControlsDeck::begin_play(uint64_t clock) {
@@ -473,7 +491,9 @@ std::optional<input::ControlsSense> ControlsDeck::sense() const {
 
 void ControlsDeck::log_frame(const std::optional<input::ControlsSense>& sense) {
   if (!log_) return;
-  if (sense) log_->frame(played_seconds(), *sense, holding_);
+  if (sense && log_->frame(played_seconds(), *sense, holding_))
+    if (const std::string keys = bound_to_nothing(); !keys.empty())
+      log_->say(played_seconds(), "bound to nothing: " + keys);
   for (const std::string& line : log_->take()) console_.print(line);
 }
 
@@ -541,6 +561,7 @@ void ControlsDeck::report_script(std::string_view how) {
   json_text(out, how);
   out << ", \"why\": ";
   json_text(out, why);
+  out << words(", \"line\": %d", runner_.failed_line());
   out << words(", \"seconds\": %.3f", runner_.seconds());
   if (const auto s = sense())
     out << words(
@@ -666,6 +687,9 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
   } else if (stop.empty() && phase_ == Phase::loading) {
     ran_on();
     if (host_.ready()) {
+      // A game that opened its data folder meanwhile has read the player's config over ours.
+      loan_.renew(console_);
+      set_borrowed();
       const std::string size = words("%dx%d", in.width_px, in.height_px);
       if (!script_ && tape_.start.fact("window") != size)
         console_.print("Recorded in a window of " + std::string(tape_.start.fact("window")) +
