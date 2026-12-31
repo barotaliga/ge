@@ -40,7 +40,7 @@ HubSpec spec() {
   s.own_folders = {"base", "more"};
   s.map_files = [](std::string_view map, const ge::vfs::SearchPath&,
                    std::vector<std::string>& names, std::string&) {
-    names = {"maps/" + std::string(map) + ".bsp", "sound/a.wav", "sound/b.wav"};
+    names = {"maps/" + std::string(map) + ".bsp", "sound/a.wav", "sound/b.wav", "gfx/"};
     return true;
   };
   return s;
@@ -99,7 +99,9 @@ TEST(the_files_page_has_a_row_a_game) {
 TEST(a_free_hub_sends_the_free_files_and_names_the_rest) {
   Fixture f;
   const ge::web::FileList open = f.list("open");
-  CHECK(open.free && open.need.empty() && open.own == std::vector<std::string>({"sound/b.wav"}));
+  // What it lacks by name, and every folder, of which the visitor may have more.
+  CHECK(open.free && open.need.empty());
+  CHECK(open.own == std::vector<std::string>({"gfx/", "sound/b.wav"}));
   bool map = false;
   for (const auto& l : open.files) map |= l.name == "maps/open.bsp";
   CHECK(map);

@@ -80,9 +80,18 @@ bool take_own(const vfs::SearchPath& own, const OwnWalk& walk, const FileList& l
               std::set<std::string>& names, std::string& error) {
   std::set<std::string> asked;
   std::vector<std::string> todo;
+  std::vector<vfs::Listed> all;  // read at the first folder: a name ending in '/' takes it whole
   const auto ask = [&](std::string_view name) {
     std::string n = lower(name);
-    if (!n.empty() && n.back() != '/' && asked.insert(n).second) todo.push_back(std::move(n));
+    if (n.empty() || !asked.insert(n).second) return;
+    if (n.back() != '/') {
+      todo.push_back(std::move(n));
+      return;
+    }
+    if (all.empty()) all = vfs::list(own);
+    for (const vfs::Listed& l : all)
+      if (l.name.starts_with(n) && asked.insert(std::string(l.name)).second)
+        todo.emplace_back(l.name);
   };
   for (const std::string& n : list.need) {
     if (vfs::find(own, n) == nullptr) {

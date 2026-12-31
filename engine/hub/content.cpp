@@ -212,6 +212,8 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
         if (l.name.rfind(f, 0) == 0) want.insert(std::string(l.name));
     }
   }
+  // A folder goes to the page by its own name: the visitor's copy may hold more of it.
+  if (site.free()) lacking = folders;
   // Each name read once; what a file found names in turn (`file_needs_in`) joins the walk.
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   std::vector<std::string> todo(want.rbegin(), want.rend());

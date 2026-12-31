@@ -123,6 +123,30 @@ TEST(without_the_games_walk_all_but_the_other_maps_is_taken) {
   CHECK(names_of(files) == "gfx/palette.lmp maps/dm.bsp maps/dm.lit");
 }
 
+TEST(a_folder_is_taken_whole_from_the_list_and_from_the_walk) {
+  Own own({{"maps/dm.bsp", bytes("map")},
+           {"Gfx/Num_0.png", bytes("0")},
+           {"gfx/sub/one.png", bytes("1")},
+           {"scripts/a.shader", bytes("a")},
+           {"scripts2/b.shader", bytes("b")}});
+  FileList list;
+  list.free = true;
+  list.need = {"maps/dm.bsp"};
+  list.own = {"gfx/", "none/"};
+  OwnWalk walk;
+  walk.map_files = [](std::string_view, const vfs::SearchPath&, std::vector<std::string>& names,
+                      std::string&) {
+    names = {"scripts/"};
+    return true;
+  };
+  std::vector<NamedFile> files;
+  std::set<std::string> names;
+  std::string error;
+  CHECK(take_own(own.files, walk, list, {}, files, names, error));
+  CHECK(files.size() == 4 && names.count("gfx/num_0.png") == 1 && names.count("gfx/sub/one.png"));
+  CHECK(names.count("scripts/a.shader") == 1 && names.count("scripts2/b.shader") == 0);
+}
+
 TEST(a_map_neither_has_is_said_with_what_to_do) {
   Own own({{"sound/a.wav", bytes("mine")}});
   FileList list;
