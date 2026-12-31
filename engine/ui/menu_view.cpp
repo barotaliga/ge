@@ -136,19 +136,23 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   L.safe = safe.w > 0 && safe.h > 0 ? safe : Rect{0, 0, float(width), float(height)};
   L.portrait = height > width;
   const float size = st.size.clamped();
-  if (!st.size.fill && size < 1) {
+  // The screen's scale at size 1, then the player's size of it.
+  const float full = L.portrait ? L.safe.w / 440.0f : L.safe.h / 720.0f;
+  float s = std::max(full, 0.72f) * size;
+  const MenuInset keep = menu_inset(height, L.safe.w * (1 - size), L.safe.h * (1 - size), st.size);
+  if (st.size.fill) {
+    L.safe = {L.safe.x + keep.across, L.safe.y + keep.down, L.safe.w - 2 * keep.across,
+              L.safe.h - 2 * keep.down};
+  } else if (size < 1) {
     const float w = L.safe.w * size, h = L.safe.h * size;
-    L.safe = {L.safe.x + (L.safe.w - w) / 2, L.safe.y + (L.safe.h - h) / 2, w, h};
+    const float down = st.size.top ? keep.down : (L.safe.h - h) / 2;
+    L.safe = {L.safe.x + (L.safe.w - w) / 2, L.safe.y + down, w, h};
   }
   const Page& p = menu.top();
   const bool root = menu.at_root();
   std::vector<size_t> rows;
   for (size_t i = 0; i < p.items.size(); i++)
     if (menu.shown(p, i)) rows.push_back(i);
-  // The screen's scale at size 1, then the player's size of it.
-  const float whole = st.size.fill ? 1.0f : size;
-  const float full = L.portrait ? L.safe.w / whole / 440.0f : L.safe.h / whole / 720.0f;
-  float s = std::max(full, 0.72f) * size;
   // The small print (the hint, the help, the footer) stays at the screen's scale: a long page
   // shrinks its column, never the words under it.
   const float print = s;
@@ -197,6 +201,7 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   float x = st.side == Side::right && !L.portrait ? L.safe.right() - m - cw : L.safe.x + m;
   float y =
       L.portrait ? L.safe.bottom() - m - help_h - bh : L.safe.y + m + (avail + hint_h - bh) / 2;
+  if (st.size.top && size < 1) y = L.safe.y + m;
   L.column = {x, y, cw, bh};
   const float title_h = (root ? st.logo_size : st.title_size) * s * 1.25f;
   L.title = {x, y, cw, title_h};
