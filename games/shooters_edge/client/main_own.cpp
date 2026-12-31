@@ -403,6 +403,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                     view, fx_state, fx);
   overlay.begin(w, h);
   voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on the view, under the HUD (remix_hurt.hpp)
+  bool rules_scores_up = false;
   if (listen.campaign.end == cl::LevelEnd::none) {
     se::Status hud_status = cl::status_of(listen, t);
     if (listen.server != nullptr) {  // the thing just taken, for a HUD that shows it
@@ -431,10 +432,12 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
       cl::draw_classic_centre(overlay, hud, con_view, con_look, game_cvars.screen_2d, t);
     } else {
       bar_chat_lines(*own_bar, hud_status);
+      rules_scores_up = own_bar->layout_up();
     }
   }
-  if (listen.room && listen.server != nullptr) {
-    // The warmup's banner in the packs' own menu pictures when they carry them, else modern.
+  if (cl::listen_seats(listen) != nullptr && !rules_scores_up) {
+    // The warmup's banner in the packs' own menu pictures when they carry them, else modern; away
+    // while the rules' own scores are up.
     se::LobbyView lv = cl::listen_lobby_view(listen);
     // A classic game counts down in its own centre print (server/announce.hpp).
     lv.count = shooters_edge::server::words_of(listen.server->localinfo, "count_head").empty();

@@ -13,3 +13,7 @@ for frames that do not come), and hold a key for 20 s. A hub cfg for this leaves
 addresses empty, so a trial asks nobody outside. The bots' lines are in the browser's console: they
 say when a map is learnt and how long it took.
 Destroy the match before the network its bots play on: a closing match still sends.
+
+The page has the keys only after a click on its picture: a scripted TAB before it moves the web
+page's own focus and proves nothing. A game with screens of its own (Quake II) needs its own look
+checked on Play as well as on Watch: Play drew Quake's bar in it until someone looked.
