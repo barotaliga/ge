@@ -7,6 +7,7 @@
 
 #include <emscripten/emscripten.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <span>
@@ -18,19 +19,39 @@
 
 namespace {
 
-// A request under way, by number: `Module.geAsks`. With a header, a visit's opening.
-EM_JS(int, ge_unlock_ask, (const char* url, const char* visitor), {
+// A request under way, by number: `Module.geAsks`, sent after `wait_s`. With a visitor, a visit's
+// opening.
+EM_JS(int, ge_unlock_ask, (const char* url, const char* visitor, int wait_s), {
   if (!Module.geAsks) Module.geAsks = [];
   const j = {status : 0, bytes : new Uint8Array(0)};
   const v = UTF8ToString(visitor);
-  j.over = fetch(UTF8ToString(url), {cache : "no-store", headers : v ? {"X-Ge-Visit" : v} : {}})
-               .then(function(r) {
-                 return r.arrayBuffer().then(function(b) {
-                   j.bytes = new Uint8Array(b);
-                   j.status = r.status;
-                 });
-               })
-               .catch(function() { j.status = -1; });
+  const u = UTF8ToString(url);
+  // A visit is opened with the page's ticket, good once: later the page is read again for one.
+  const has = Module.geTicket;
+  if (v) Module.geTicket = "";
+  const ticket = !v    ? Promise.resolve("")
+                 : has ? Promise.resolve(has)
+                       : fetch(location.href, {cache : "no-store"})
+                             .then(function(r) { return r.text(); })
+                             .then(function(t) {
+                               const m = new RegExp("geTicket:\"([0-9a-f]+)\"").exec(t);
+                               if (!m) throw new Error("no ticket");
+                               return m[1];
+                             });
+  j.over =
+      new Promise(function(done) { setTimeout(done, wait_s * 1000); })
+          .then(function() { return ticket; })
+          .then(function(t) {
+            return fetch(
+                u, {cache : "no-store", headers : v ? {"X-Ge-Visit" : v, "X-Ge-Ticket" : t} : {}});
+          })
+          .then(function(r) {
+            return r.arrayBuffer().then(function(b) {
+              j.bytes = new Uint8Array(b);
+              j.status = r.status;
+            });
+          })
+          .catch(function() { j.status = -1; });
   Module.geAsks.push(j);
   return Module.geAsks.length - 1;
 });
@@ -57,6 +78,8 @@ struct Visit {
 };
 Visit g_visit;
 ge::web::KeyRing g_ring;
+std::string g_list;            // the last list whose keys came
+bool g_renewed = false;        // all of it asked for again once: the hub's key was another
 constexpr int kMostTries = 3;  // a visit forgotten between its opening and the ask: once more
 
 }  // namespace
@@ -70,18 +93,18 @@ void KeyAsk::start(const std::string& of) {
   ask();
 }
 
-void KeyAsk::ask() {
+void KeyAsk::ask(int wait_s) {
   opening_ = g_visit.number.empty();
   if (!opening_) {
     on_ = g_visit.number;
-    job_ = ge_unlock_ask(keys_url(g_visit.number, of_).c_str(), "");
+    job_ = ge_unlock_ask(keys_url(g_visit.number, of_).c_str(), "", wait_s);
     return;
   }
   net::Key seed;
   net::os_random_bytes(seed.data(), seed.size());
   secret_ = net::box_secret(seed);
   open_ = net::box_public(secret_);
-  job_ = ge_unlock_ask(visit_url().c_str(), net::key_to_hex(open_).c_str());
+  job_ = ge_unlock_ask(visit_url().c_str(), net::key_to_hex(open_).c_str(), wait_s);
 }
 
 int KeyAsk::step() {
@@ -101,6 +124,10 @@ int KeyAsk::step() {
     net::Key hub;
     // Another ask may have opened one meanwhile: that one is used, and this one left to end.
     if (g_visit.number.empty()) {
+      if (status == 401 && ++tries_ < kMostTries) {  // its ticket was over: another
+        ask();
+        return 0;
+      }
       if (status != 200 || !read_visit(text, g_visit.number, hub))
         return refuse("the hub gives this page no keys: " + text.substr(0, 120));
       g_visit.key = visit_key(secret_, hub, open_, hub);
@@ -108,7 +135,15 @@ int KeyAsk::step() {
     ask();
     return 0;
   }
-  if (status == 200 && open_keys(text, g_visit.key, on_, g_ring)) return 1;
+  if (status == 200 && open_keys(text, g_visit.key, on_, g_ring)) {
+    if (of_.size() > 64) g_list = of_;
+    return 1;
+  }
+  if (status == 429 && text.rfind(kWaitWord, 0) == 0) {  // the next map's keys, in a moment
+    ask(std::clamp(std::atoi(text.c_str() + kWaitWord.size()), 1, 60));
+    return 0;
+  }
+  if (status == 429) return refuse(text.substr(0, 200));
   if (status == 401 && ++tries_ < kMostTries) {  // the hub has forgotten the visit
     if (g_visit.number == on_) g_visit.number.clear();
     ask();
@@ -142,8 +177,18 @@ bool unlock(uint8_t* data, size_t& at, size_t& size, std::string& error) {
   if (!locked_id({data, size}, id)) return true;
   if (g_ring.count(id) == 0 && !ask_keys(net::key_to_hex(id), error)) return false;
   std::span<uint8_t> plain;
-  const auto key = g_ring.find(id);
-  if (key == g_ring.end() || !open_locked({data, size}, key->second, plain)) {
+  const auto opens = [&] {
+    const auto key = g_ring.find(id);
+    return key != g_ring.end() && open_locked({data, size}, key->second, plain);
+  };
+  if (!opens() && !g_renewed) {
+    g_renewed = true;
+    g_ring.clear();
+    g_visit.number.clear();
+    if (!g_list.empty() && !ask_keys(g_list, error)) return false;
+    if (g_ring.count(id) == 0 && !ask_keys(net::key_to_hex(id), error)) return false;
+  }
+  if (plain.data() == nullptr && !opens()) {
     error = "a file from the hub does not open with its key; next: load the page again";
     return false;
   }

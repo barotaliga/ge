@@ -720,12 +720,17 @@ may not share a file must not send it (§ Only free content).
 | --- | --- |
 | A locked file (`engine/web/lock.hpp`) | `GELOCK01`, the file's hash, a nonce, the tag, the bytes. Content packs, their files (plain and finer) and the packs beside the viewer go out so; file lists, pages, pictures and demos do not |
 | The keys (`engine/hub/lock.hpp`) | Each file's is made of the hub's master key and the file's hash, so it never changes. The master key is drawn once and kept in the archive's `lock.key`, its owner's to read. Delete it and every visitor fetches the files once more |
-| A visit | The page opens one with a key pair made for it (`/unlock/visit`), and the hub answers with its own half; `/unlock/<visit>/<hash or list>` then gives the keys, sealed for that page alone. Only a browser's request from the hub's own pages is answered (`Sec-Fetch-Site`), and a visit ends after 15 minutes |
+| A ticket | Each page that draws carries one (`geTicket`), signed with the master key, good once and for a minute, naming the pack the page draws from. A page that needs another reads its own address again |
+| A visit | The page opens one with its ticket and a key pair made for it (`/unlock/visit`), and the hub answers with its own half; `/unlock/<visit>/<pack or list>` then gives the keys, sealed for that page alone. It ends after 15 minutes |
+| The pace | A visit gives its page's map at once and another map every 20 s, for a match that goes on to the next; the page waits by itself. One visitor is given the keys of `hub_lock_maps` maps an hour (40; 0 no limit), then told when to come back |
+| No ticket | Whoever asks without a ticket of this hub's, or not from the hub's own pages (`Sec-Fetch-Site`), is answered the same way with keys that open nothing. A ticket that is this hub's and over is told so, so a real page is never answered that way |
 | The page (`engine/web/unlock.hpp`) | Opens each file where it lies in memory. What the browser keeps (`ge-locked`) is locked too |
 | A later visit | A visit that has ended is opened again by itself, and the new one's keys open what the browser kept before, so nothing is fetched twice |
 
 The files on the hub's disk stay as they are and are locked as they are sent: 75 MB takes about 0.2 s.
 `hub_lock 0` sends them plain.
+Behind a proxy on the hub's own machine a visitor is told apart by `X-Forwarded-For`; without that
+header the limit an hour does not count.
 
 ## A visitor's own files
 

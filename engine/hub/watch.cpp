@@ -23,6 +23,7 @@
 #include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
+#include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/map_tiles.hpp"
 #include "hub/page_parts.hpp"
@@ -203,13 +204,19 @@ std::vector<std::string> viewer_packs(const Site& site) {
 
 // What the page's viewer is told of the files it gets: that they come locked (web/unlock.hpp), and
 // whose own copy the visitor may have here (web/own_files.hpp).
+// `content`: the pack it draws from, which its ticket names (lock.hpp).
 std::string own_files_words(const Site& site, const HubSpec& spec,
-                            const std::vector<std::string>& args) {
+                            const std::vector<std::string>& args, std::string_view content) {
   constexpr std::string_view kGame = "--game=";
   std::string game = spec.id;
   for (const std::string& a : args)
     if (a.rfind(kGame, 0) == 0) game = a.substr(kGame.size());
-  return std::string(site.locked ? ",geLocked:true" : "") + ",geOwnGame:" + script_str(game);
+  const std::string_view name = content.substr(std::min(content.rfind('/') + 1, content.size()));
+  return std::string(site.locked ? ",geLocked:true" : "") +
+         (site.lock != nullptr
+              ? ",geTicket:\"" + site.lock->ticket(name.substr(0, 64), site.unix_s) + "\""
+              : "") +
+         ",geOwnGame:" + script_str(game);
 }
 
 // The picture's place: the viewer started with `args`, or the reason there is none.
@@ -258,7 +265,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list + "]" +
-       own_files_words(site, spec, args) + "};</script>" + page_settings_script() +
+       own_files_words(site, spec, args, content) + "};</script>" + page_settings_script() +
        (site.free() ? "" : finer_script(spec));
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.

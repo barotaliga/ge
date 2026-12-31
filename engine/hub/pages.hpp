@@ -34,6 +34,7 @@
 
 namespace ge::hub {
 
+class Lock;         // lock.hpp
 struct RelayDemos;  // relay_demos.hpp
 class Games;        // games.hpp
 class Finer;        // finer.hpp
@@ -66,6 +67,7 @@ struct Site {
   // The hub sends only free content, made out of this folder ("": it sends all it has): what else a
   // page needs comes from the visitor's own copy (files_page.hpp).
   std::string free_dir = {};
+  const Lock* lock = nullptr;  // makes a drawing page its ticket
   bool free() const { return !free_dir.empty(); }
 };
 

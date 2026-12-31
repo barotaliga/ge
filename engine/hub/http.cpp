@@ -108,6 +108,12 @@ std::string sender(const HttpConn& c, const HttpRequest& req) {
   return gn::host_key(a);
 }
 
+// Whose keys are counted (lock.hpp): "" for this machine itself, and so for a proxy on it that
+// does not say who asked.
+std::string counted_sender(const HttpConn& c, const HttpRequest& req) {
+  return loopback(c.stream.peer) && req.forwarded_for.empty() ? std::string() : sender(c, req);
+}
+
 // The address the nearest proxies vouch for in an `X-Forwarded-For`: each adds the one it was
 // asked from at the end, so what stands before is the sender's own word. The last public one, the
 // operator's own machines passed over; the last when none is public.
@@ -212,6 +218,7 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.expect_continue = false;
   out.cookies.clear();
   out.visitor.clear();
+  out.ticket.clear();
   out.same_origin = false;
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
@@ -249,6 +256,8 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         out.cookies = std::string(v);
       } else if (name == web::kVisitHeader) {
         out.visitor = std::string(v);
+      } else if (name == web::kTicketHeader) {
+        out.ticket = std::string(v);
       } else if (name == "sec-fetch-site") {
         out.same_origin = v == "same-origin";
       } else if (name == "x-ge-server") {
@@ -461,15 +470,20 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         send(c, http_response(own, req.method == "HEAD"));
       } else if (Answer key;
                  s.lock != nullptr &&
-                 s.lock->answer(path, {req.visitor, req.same_origin}, kept_in(s), s.unix_s, key)) {
+                 s.lock->answer(path,
+                                {req.visitor, req.same_origin, req.ticket, counted_sender(c, req)},
+                                kept_in(s), s.unix_s, key)) {
         s.stats.answered++;
         send(c, http_response(key, req.method == "HEAD"));
       } else {
         Answer a = hub_answer(
             p, spec, req.target, now_us,
             Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir});
-        if (s.lock != nullptr) s.lock->lock(a);
+                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, s.lock});
+        if (s.lock != nullptr) {
+          s.lock->lock(a);
+          if (a.body.find("geTicket:") != std::string::npos) a.max_age_s = 0;  // one page's own
+        }
         dress_page(a, p, spec, s.stills, req.target);
         show_busy(a, shown_jobs());
         if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {
