@@ -6,6 +6,7 @@
 // ge:keywords qw-client apply-message payload voice command-packet oob challenge
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_server_test.cpp
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q1/net/qw_client_internal.hpp"
 
 namespace shooters_edge::net {
@@ -22,7 +23,10 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
         if (family_of_magic(magic, f)) c.ext[f] = bits;
       }
       for (size_t i = 0; i < 10 && i < m.floats.size(); i++) c.movevars[i] = m.floats[i];
-      if (c.level_recorder) c.level_from = c.level_recorder->bytes.size();  // a new level
+      if (c.level_recorder) {  // a new level
+        c.level_from = c.level_recorder->bytes.size();
+        c.level_recorder->start_line = ge::classic::recorded_start_now();
+      }
       c.spawncount = m.ints[1];
       c.playernum = m.ints[2] & 0x7f;
       c.gamedir = m.strings[0];

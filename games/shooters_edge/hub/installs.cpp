@@ -8,8 +8,11 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <system_error>
 #include <utility>
 
@@ -33,6 +36,7 @@ std::string& placed() {
 struct Opened {
   std::mutex lock;
   std::map<std::string, std::string, std::less<>> folders;
+  std::string content;
 };
 Opened& opened() {
   static Opened o;
@@ -66,6 +70,21 @@ cl::BaseGame hub_games_loaded() {
   return base;
 }
 
+std::string hub_setting(std::string_view name) {
+  std::string value;
+  for (const fs::path& file : cl::series_settings_files(hub_data_folders().root, placed())) {
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+      std::istringstream words(line);
+      std::string word, says;
+      words >> word;
+      if (word == "set" || word == "seta") words >> word;
+      if (word == name && words >> std::quoted(says)) value = says;
+    }
+  }
+  return value;
+}
+
 std::string hub_install(std::string_view content, std::string_view game,
                         const cl::BaseGame& loaded) {
   if (content.empty()) return "";
@@ -92,6 +111,16 @@ std::string hub_opened(std::string_view game) {
   const std::lock_guard hold(opened().lock);
   const auto at = opened().folders.find(game);
   return at == opened().folders.end() ? "" : at->second;
+}
+
+void hub_content(std::string_view content) {
+  const std::lock_guard hold(opened().lock);
+  opened().content = content;
+}
+
+std::string hub_content() {
+  const std::lock_guard hold(opened().lock);
+  return opened().content;
 }
 
 }  // namespace shooters_edge::hub

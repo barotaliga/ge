@@ -641,6 +641,7 @@ a marker names it.
 | Page Down, N / Page Up, P | `demo_next`, `demo_prev` | the next or last highlight (a few seconds before it) |
 | Home, End | | the start, the end |
 | V | `demo_video` | the moment saved as a video (§ A demo as a video) |
+| | `demo_match [<number>\|next\|prev]` | the demo's matches listed; with a word, to the start of one |
 | | `demo_highlights [all]` | the tracked player's highlights (or everyone's) in the console |
 | S | `demo_replay_skip` | skip the action replay on |
 | R | `demo_replay` | the last big moment again, in slow motion |

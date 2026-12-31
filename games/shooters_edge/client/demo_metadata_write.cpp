@@ -17,6 +17,7 @@
 #include <cmath>
 #include <set>
 
+#include "replay/demo_name.hpp"
 #include "shooters_edge/client/demo_metadata.hpp"
 
 namespace shooters_edge::client {
@@ -224,6 +225,14 @@ md::Match match_of(DemoWords& words, GatherMatch m, const std::string& start) {
 }
 
 }  // namespace
+
+int64_t date_here(std::string_view date) {
+  int64_t at = md::date_seconds(date).value_or(0);
+  if (at == 0) return 0;
+  if (date.size() <= 10) at += int64_t{12} * 3600;
+  const bool zoned = date.size() > 19 && date.find_first_of("Zz+-", 19) != std::string_view::npos;
+  return zoned ? at : at - ge::replay::local_utc_offset(at);
+}
 
 std::string date_moved(std::string_view date, int64_t by_s) {
   if (date.size() < 19) return std::string(date);  // a day's no clock to move

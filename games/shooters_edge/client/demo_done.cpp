@@ -11,6 +11,7 @@
 #include <iterator>
 #include <vector>
 
+#include "core/file_time.hpp"
 #include "core/inflate.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 
@@ -36,7 +37,12 @@ bool demo_done_close(DemoDone& d, const std::string& path, std::string& line) {
   }
   std::vector<uint8_t> packed;
   std::string error;
-  if (!pack_demo(bytes, packed, error)) return refuse(error);
+  DemoPackOptions options;
+  options.name = fs::path(path).filename().generic_string();
+  std::error_code no_time;
+  const fs::file_time_type closed = fs::last_write_time(path, no_time);
+  if (!no_time) options.ended_s = ge::core::unix_seconds(closed);
+  if (!pack_demo(bytes, packed, error, options)) return refuse(error);
   ged.replace_extension(".ged");
   std::ofstream out(ged, std::ios::binary | std::ios::trunc);
   out.write(reinterpret_cast<const char*>(packed.data()),

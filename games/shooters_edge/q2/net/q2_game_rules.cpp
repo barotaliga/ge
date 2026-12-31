@@ -6,8 +6,11 @@
 // ge:keywords q2-dedicated-server servergame sv_maxrate sv_minrate sv_public sv_download dmflags
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include "replay/metadata.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
+#include "shooters_edge/q2/server/q2_stats.hpp"
+#include "shooters_edge/server/report_metadata.hpp"
 
 namespace shooters_edge::net {
 
@@ -463,6 +466,20 @@ const gs::ServerGame& make() {
     };
     s.match_report = [](void* game, ge::net::MatchReport& out) {
       return q2_match_report(static_cast<Game*>(game)->match, out);
+    };
+    s.demo_match = [](const void* game, const ge::net::MatchReport& r,
+                      ge::replay::metadata::Demo& demo, ge::replay::metadata::Match& match) {
+      const std::string& folder = static_cast<const Game*>(game)->folder;
+      demo.game = "quake2";
+      if (!folder.empty() && folder != "baseq2") demo.mod.emplace().id = folder;
+      sv::ReportNames names;
+      names.weapons = {"blaster", "sg", "ssg", "mg",  "cg",      "gl",
+                       "rl",      "hb", "rg",  "bfg", "grenades"};
+      // The power armour's column is the shield and the screen together: neither can be told.
+      names.items = {"armor_jacket", "armor_combat",    "armor_body", "health_100",
+                     "quad",         "invulnerability", nullptr};
+      names.raw_damage = true;
+      sv::add_report_stats(sv::q2_stats_game(), names, r, match);
     };
     s.console_lines = console_lines;
     s.console = console_line;

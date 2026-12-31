@@ -43,6 +43,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
@@ -281,6 +282,8 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   surface.configure(*device, w, h);
 
   const cl::GameAdapter& game = cl::home_adapter();
+  FinerLook finer(args, kept);  // what the hub upscaled of these packs
+  finer.first();
   const look::Picture look;
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
@@ -388,6 +391,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       if (!map)
         return fail("This hub does not have the map " + s.map + ", so the game cannot be shown.",
                     error);
+      finer.map(kept.pack);
       world.reset();
       own.level(false);
       demo_fx = {};
@@ -410,6 +414,11 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       cl::DemoHeard heard{s.started, s.stopped, s.voice, s.prints, s.centre};
       hearing.frame(s, heard, static_cast<float>(dt), printed, centre);
       ge::web::audio_pump(synth, dt);
+    }
+    if (finer.step(now_ms / 1000.0)) {
+      world.reset();
+      own.forget();
+      own.open(files, game);
     }
     if (!world || s.models.size() != world_models) {
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,

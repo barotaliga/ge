@@ -16,6 +16,7 @@
 #pragma once
 
 #include "shooters_edge/client/files.hpp"
+#include "web/fetch_files.hpp"
 #include "web/viewer_args.hpp"
 
 namespace shooters_edge::web {
@@ -23,6 +24,6 @@ namespace shooters_edge::web {
 // The game played on `args.play` from `files` on the canvas `canvas` until the page closes; 1
 // with the page's line said when it cannot start.
 int play_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& files,
-                 const char* canvas);
+                 ge::web::FileStore& kept, const char* canvas);
 
 }  // namespace shooters_edge::web

@@ -23,6 +23,7 @@
 #include <string>
 #include <utility>
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q1/client/q1_demo.hpp"
@@ -586,6 +587,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         s.bonuses += bonus_lines(text);
         if (s.format == DemoFormat::multiview && text.rfind("//ktx matchstart", 0) == 0)
           s.match_starts++;  // the match began (the f_demomatchstart hook)
+        if (ge::classic::read_recorded_start(text, s.recorded_start)) break;
         if (ge::classic::read_recorded_loc(text, s.places))
           break;                                                // a place name the recording kept
         if (ge::classic::read_vwep_line(text, s.vweps)) break;  // the visible weapons' list

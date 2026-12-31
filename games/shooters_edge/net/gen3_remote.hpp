@@ -76,6 +76,7 @@
 #include "forward/forward.hpp"
 #include "gen3/text.hpp"
 #include "hud/net_graph.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/gen3_remote_draw.hpp"
 #include "shooters_edge/net/gen3_remote_fetch.hpp"
@@ -202,8 +203,12 @@ bool read_kept(Remote& r, typename G::State& q, std::vector<std::string>& said) 
   // game state on.
   ge::gen3::ClientRecording& rec = q.join->end.recording;
   if (std::vector<uint8_t>* level = q.shared.level_record) {
-    if (rec.state_at >= 0) q.shared.level_from = level->size() + size_t(rec.state_at);
+    const size_t state = level->size() + size_t(std::max<int64_t>(rec.state_at, 0));
     level->insert(level->end(), kept.begin(), kept.end());
+    if (rec.state_at >= 0) {  // a level's first byte, and the moment it was
+      q.shared.level_from = state;
+      ge::classic::mark_game_state_start(*level, state, ge::classic::recorded_start_now());
+    }
   }
   rec.state_at = -1;
   kept.clear();

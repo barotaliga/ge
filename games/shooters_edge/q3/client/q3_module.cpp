@@ -79,6 +79,7 @@ const profiles::RemixArms* lent_arms(std::string_view items) {
 
 }  // namespace
 
+constexpr std::string_view kMetadataGames[] = {"quake3"};
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQ3MetadataReader};
 void q3_demo_board(const DemoState& s, DemoBoard& b);  // q3_demo_board.cpp
 bool q3_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
@@ -92,6 +93,7 @@ const ClientModule q3_client_module{
     .demo_next = &next_q3,
     .demo_board = &q3_demo_board,
     .metadata_readers = kMetadata,
+    .metadata_games = kMetadataGames,
     .metadata_words = &q3_metadata_words,
     .demo_trim = &q3_trim,
     .demo_power = &q3_demo_power,

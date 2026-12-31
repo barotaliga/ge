@@ -34,6 +34,10 @@ bool q2_own_message(uint8_t id);
 void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> spans,
                      std::span<const uint8_t> own, int protocol, std::vector<uint8_t>& out);
 
+// A block of its own holding `line` as a stuffed line (the date a recording began), appended to
+// `out`.
+void q2_line_block(std::string_view line, std::vector<uint8_t>& out);
+
 // The bytes a stuffed line hides, or false when it hides none.
 bool q2_hidden_bytes(std::string_view line, std::vector<uint8_t>& out);
 

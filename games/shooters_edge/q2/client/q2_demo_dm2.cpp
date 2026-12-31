@@ -19,6 +19,7 @@
 // ge:keywords extended-limits protocol-3436 fog alpha scale
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_q2_test.cpp
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
 #include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 
@@ -76,6 +77,7 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
           if (!ok) return false;
           break;
         }
+        if (ge::classic::read_recorded_start(text, s.recorded_start)) break;
         if (ge::classic::read_recorded_loc(text, s.places)) break;
         if (read_stuffed_info(text, s.serverinfo)) break;
         if (const auto mate = ge::shooter::parse_team_info(text)) {  // a teammate's figures

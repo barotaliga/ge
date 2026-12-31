@@ -45,6 +45,7 @@
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
@@ -76,7 +77,7 @@ void hide_ready() {
 }  // namespace
 
 int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
-                 const char* canvas_id) {
+                 ge::web::FileStore& kept, const char* canvas_id) {
   std::string error;
   // The hub's game (--game), else the build's own.
   const net::NetModule* module =
@@ -144,6 +145,8 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   bool at_eye = game.held_weapons(game, files, weapons, error);
   if (!at_eye)
     std::fprintf(stderr, "shooters_edge_viewer: no weapon is drawn: %s\n", error.c_str());
+  FinerLook finer(args, kept);  // what the hub upscaled of these packs
+  finer.first();
   cl::ClassicPictures pictures =
       cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
   pictures.hud.finish();
@@ -289,6 +292,13 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       held.hand.at_eye = at_eye;
     }
 
+    if (finer.step(now_ms / 1000.0)) {
+      pictures = cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
+      pictures.hud.finish();
+      drawn = nullptr;
+      fx_state.models = nullptr;
+      world.reset();  // before the next is made: a page has no room for two
+    }
     if (l.map.get() != drawn || l.server->models.size() != world_models) {
       ge::web::say("Loading " + l.map->name + "...");
       world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look, weapons,

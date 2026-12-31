@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 
+#include "replay/metadata.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 
@@ -294,6 +295,10 @@ void fill_status(const void* game, ge::net::Status& st) {
 // act on (sv_autorecord keeps each match from its first frame to its last).
 gs::LobbyPhase phase(const void* game) { return q3_serve_phase(of(game).serve); }
 
+bool played(const sv::Q3Client& c) {
+  return c.pers.connected == sv::Q3Connected::yes && c.sess.team != gc::kQ3TeamSpectator;
+}
+
 // The match's report, once, at the frame its scores come up: everyone who played with their
 // score and deaths, the sides' scores in a team game.
 bool match_report(void* game, ge::net::MatchReport& out) {
@@ -314,7 +319,7 @@ bool match_report(void* game, ge::net::MatchReport& out) {
   }
   for (int n = 0; n < rules.set.max_clients; n++) {
     const sv::Q3Client& c = rules.clients[size_t(n)];
-    if (c.pers.connected != sv::Q3Connected::yes || c.sess.team == gc::kQ3TeamSpectator) continue;
+    if (!played(c)) continue;
     ge::net::ReportPlayer p;
     p.name = c.pers.name;
     if (teams) p.team = c.sess.team == gc::kQ3TeamRed ? "red" : "blue";
@@ -325,6 +330,32 @@ bool match_report(void* game, ge::net::MatchReport& out) {
     out.players.push_back(std::move(p));
   }
   return true;
+}
+
+// That match in the standard's words (docs/demo-metadata), asked in the frame of its report: the
+// medals and the captures the players' states count, for the players the report named.
+void demo_match(const void* game, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
+                ge::replay::metadata::Match& match) {
+  const Game& g = of(game);
+  demo.game = "quake3";
+  if (!g.mod.empty()) demo.mod.emplace().id = g.mod;
+  if (!match.players || !g.serve.game) return;
+  const sv::Q3Game& rules = *g.serve.game;
+  size_t row = 0;
+  for (int n = 0; n < rules.set.max_clients; n++) {
+    const sv::Q3Client& c = rules.clients[size_t(n)];
+    if (!played(c)) continue;
+    if (row >= match.players->size() || row >= r.players.size()) return;
+    ge::replay::metadata::MatchPlayer& p = (*match.players)[row++];
+    if (!p.stats) p.stats.emplace();
+    const auto count = [&](int slot) { return int64_t{c.ps.persistant[slot]}; };
+    if (rules.set.game_type >= gc::kQ3GameCaptureTheFlag)
+      p.stats->captures = count(gc::kQ3PersCaptures);
+    p.stats->awards = {
+        {"impressive", count(gc::kQ3PersImpressive)}, {"excellent", count(gc::kQ3PersExcellent)},
+        {"gauntlet", count(gc::kQ3PersGauntletFrag)}, {"capture", count(gc::kQ3PersCaptures)},
+        {"defend", count(gc::kQ3PersDefend)},         {"assist", count(gc::kQ3PersAssist)}};
+  }
 }
 
 std::string status(const void* game) {
@@ -492,6 +523,7 @@ const gs::ServerGame& make() {
     s.command_move = "a 127th of full speed: forward, right, up (up jumps, down crouches)";
     s.phase = phase;
     s.match_report = match_report;
+    s.demo_match = demo_match;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
       return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
     };

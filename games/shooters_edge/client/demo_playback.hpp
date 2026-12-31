@@ -57,6 +57,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -145,9 +146,11 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   // not tried, 1 read, -1 none: the reason said once).
   int keys_state = 0;
   std::shared_ptr<const ge::replay::InputTrack> keys_read;
-  int autotrack = 0;    // `cam_autotrack`: the view follows the hottest player
-  int hightrack = 0;    // `cam_hightrack`: the view follows the top fragger
-  AutotrackPlan plan;   // autotrack's, worked out the first time it is on
+  int autotrack = 0;   // `cam_autotrack`: the view follows the hottest player
+  int hightrack = 0;   // `cam_hightrack`: the view follows the top fragger
+  AutotrackPlan plan;  // autotrack's, worked out the first time it is on
+  // The recording's matches (`demo_match`), read the first time they are asked for.
+  std::optional<std::vector<ge::shooter::DemoMatch>> matches;
   int plan_state = 0;   // 0 not tried, 1 made, -1 refused (the reason said once)
   DemoReplays replays;  // the action replays, and a broadcast's way back (demo_replays.hpp)
   // The jumps made so far: a seek, a replay begun or left, another eye's recording taken. What is

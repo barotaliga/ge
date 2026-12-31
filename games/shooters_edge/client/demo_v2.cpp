@@ -10,9 +10,14 @@
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/demo_v2_io.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <memory>
+#include <utility>
 
+#include "replay/metadata_own.hpp"
 #include "server/record.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 
 namespace shooters_edge::client {
 
@@ -315,6 +320,33 @@ void demo_hub_meta(std::span<const uint8_t> recording, gr::Meta& header, gr::Met
   }
 }
 
+namespace {
+
+// The recording's own description into the trailer, and into the header's words when it began.
+void describe(std::span<const uint8_t> recording, const DemoPackOptions& options, gr::Meta& header,
+              gr::Meta& final_meta) {
+  md::Demo told = options.told;
+  const auto said = std::ranges::find(header, "start", &gr::Meta::value_type::first);
+  if (said != header.end()) told.start = md::date_text(std::atoll(said->second.c_str()));
+  for (const auto& [key, value] : options.meta) {
+    if (key == "title" && !told.title) told.title = value;
+    if (key == "tag" && !options.told.tags) {
+      if (!told.tags) told.tags.emplace();
+      told.tags->push_back(value);
+    }
+  }
+  md::Demo demo;
+  if (!describe_recording(recording, options.name, std::move(told), demo)) return;
+  if (options.ended_s != 0 && !options.told.start && said == header.end())
+    began_at(demo, md::date_text(options.ended_s - (demo.duration_ms.value_or(0) + 500) / 1000));
+  if (said == header.end() && demo.start && demo.start->size() >= 19)
+    if (const int64_t start = date_here(*demo.start); start != 0)
+      header.emplace_back("start", std::to_string(start));
+  md::put_own(final_meta, demo);
+}
+
+}  // namespace
+
 bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, std::string& error,
                const DemoPackOptions& options, DemoPackReport* report) {
   DemoPackReport rep;
@@ -341,7 +373,9 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
     demo_hub_meta(recording, face_meta, final_meta);
     std::erase_if(final_meta, [](const auto& kv) { return kv.first == "duration_ms"; });
   }
-  h.meta.insert(h.meta.end(), options.meta.begin(), options.meta.end());
+  gr::Meta callers = options.meta;
+  if (options.describe) describe(recording, options, callers, final_meta);
+  h.meta.insert(h.meta.end(), callers.begin(), callers.end());
   if (multiview)
     h.tracks = {{kMultiviewTrack, gr::TrackKind::messages, gr::TrackCodec::field, "multiview"}};
   else if (face)
@@ -389,7 +423,7 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
     final_meta.emplace_back("records", std::to_string(rep.records));
     gr::stream_finish(w, final_meta);
   } else if (face) {
-    face_meta.insert(face_meta.end(), options.meta.begin(), options.meta.end());
+    face_meta.insert(face_meta.end(), callers.begin(), callers.end());
     face->pack(recording, every, face_meta, final_meta, out, rep);  // the module's own writer
     error.clear();
     if (report != nullptr) *report = rep;

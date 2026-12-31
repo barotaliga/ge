@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "replay/demo_name.hpp"
+#include "replay/metadata_own.hpp"
 #include "replay/metadata_stream.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
@@ -424,6 +425,10 @@ void DemoGather::look(Demo& d) {
   play(s, line_.t - before);
   lines(s);
   words_.frame(*this, d);
+  if (s.recorded_start != told_start_) {
+    told_start_ = s.recorded_start;
+    dated(told_start_, line_.t, md::kRecorded);
+  }
   if (s.intermission && running_) {
     end_match();
     if (!running_) matches_.back().intermission_s = line_.t;
@@ -477,10 +482,7 @@ namespace {
 
 // What the recorder of a replay file wrote about it, where its tracks say nothing.
 void add_recorders(md::Demo told, md::Demo& out) {
-  if (told.start) {
-    out.start = std::move(told.start);
-    std::erase_if(out.sources, [](const auto& s) { return s.first == "start"; });
-  }
+  if (told.start) began_at(out, *told.start);
   if (!out.title) out.title = std::move(told.title);
   if (!out.tags) out.tags = std::move(told.tags);
   if (!out.server) out.server = std::move(told.server);
@@ -496,31 +498,64 @@ void add_recorders(md::Demo told, md::Demo& out) {
 
 }  // namespace
 
+void began_at(md::Demo& demo, std::string_view date) {
+  demo.start = std::string(date);
+  std::erase_if(demo.sources, [](const auto& s) { return s.first == "start"; });
+  if (!demo.matches) return;
+  for (md::Match& m : *demo.matches)
+    if (m.start_ms && !m.cut_start.value_or(false))
+      if (std::string at = date_moved(date, (*m.start_ms + 500) / 1000); at.size() >= 19)
+        m.start = std::move(at);
+}
+
+DemoSelf demo_self(std::span<const uint8_t> file) {
+  DemoSelf self;
+  self.ged = ge::replay::is_stream(file);
+  if (!self.ged) return self;
+  md::Demo own;
+  std::string why;
+  self.says = md::demo_of_stream(file, self.told, why);
+  self.whole = self.says && md::take_own(ge::replay::ged_meta(file), own);
+  return self;
+}
+
+bool read_opened_metadata(Demo& d, DemoWords& words, DemoSelf self, md::Demo& out,
+                          std::string& error) {
+  if (self.ged) out.recording.emplace().type = "ged";
+  const bool whole = DemoGather(words).read(d, out, error);
+  if (self.says) add_recorders(std::move(self.told), out);
+  return whole;
+}
+
+bool describe_recording(std::span<const uint8_t> recording, std::string_view name, md::Demo told,
+                        md::Demo& out) {
+  Demo d;
+  std::string broke;  // what was read before it broke off stands
+  if (!open_demo({recording.begin(), recording.end()}, d, broke)) return false;
+  const std::unique_ptr<DemoWords> words = words_for(d, name);
+  if (words == nullptr) return false;
+  read_opened_metadata(
+      d, *words, {.ged = true, .whole = false, .says = true, .told = std::move(told)}, out, broke);
+  return out.maps.has_value();
+}
+
 bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md::Demo& out,
                         std::string& error) {
-  const bool ged = ge::replay::is_stream(file);
-  md::Demo told;
-  std::string why;
-  const bool says = ged && md::demo_of_stream(file, told, why);
-  if (says)
-    for (const auto& [key, value] : ge::replay::ged_meta(file))
-      if (key == md::kMetadataWord) {  // it describes itself
-        out = std::move(told);
-        return true;
-      }
+  DemoSelf self = demo_self(file);
+  if (self.whole) {
+    out = std::move(self.told);
+    return true;
+  }
   Demo d;
   std::unique_ptr<DemoWords> words;
   if (open_demo({file.begin(), file.end()}, d, error)) words = words_for(d, name);
   if (words == nullptr) {
-    if (!says) return false;
-    out = std::move(told);  // its recorder's word is all there is
-    out.game = {};          // it names the program that recorded, which game went unsaid
+    if (!self.says) return false;
+    out = std::move(self.told);  // its recorder's word is all there is
+    out.game = {};               // it names the program that recorded, which game went unsaid
     return true;
   }
-  if (ged) out.recording.emplace().type = "ged";
-  const bool whole = DemoGather(*words).read(d, out, error);
-  if (says) add_recorders(std::move(told), out);
-  return whole;
+  return read_opened_metadata(d, *words, std::move(self), out, error);
 }
 
 std::vector<md::DemoReader> demo_metadata_readers() {

@@ -41,20 +41,21 @@ const char* state_name(StageState s) {
   return "?";
 }
 
-const char* busy_words(Stage s) {
+std::string busy_words(Stage s, const std::string& whose) {
+  const std::string of = whose.empty() ? " " : " " + whose + "'s ";
   switch (s) {
     case Stage::pack:
-      return "Reading the pack";
+      return whose.empty() ? "Reading the pack" : "Reading" + of + "packs";
     case Stage::pictures:
-      return "Upscaling HUD";
+      return "Upscaling" + of + "HUD";
     case Stage::textures:
-      return "Upscaling textures";
+      return "Upscaling" + of + "textures";
     case Stage::models:
-      return "Upscaling models";
+      return "Upscaling" + of + "models";
     case Stage::sounds:
-      return "Cleaning sounds";
+      return "Cleaning" + of + "sounds";
     case Stage::lightmaps:
-      return "Relighting maps";
+      return "Relighting" + of + "maps";
   }
   return "Upscaling";
 }
@@ -206,7 +207,7 @@ void EnhanceJob::run(const std::string& path, const std::filesystem::path& root,
   // Listed in the console from here to the run's end, whatever way it ends.
   const auto behind = std::find_if(opts.only.begin(), opts.only.end(),
                                    [](Stage stage) { return stage != Stage::pack; });
-  core::Busy busy(busy_words(behind == opts.only.end() ? Stage::pictures : *behind), 0);
+  core::Busy busy(busy_words(behind == opts.only.end() ? Stage::pictures : *behind, opts.whose), 0);
   busy_ = &busy;
   RunReport report;
   std::string error;
@@ -227,13 +228,13 @@ bool EnhanceJob::start_at(std::string path, std::filesystem::path root, RunOptio
   running_.store(true);
   opts.leg = job_.leg();
   board_.ask(opts.only);
-  opts.progress = [this](const Progress& p) {
+  opts.progress = [this, whose = opts.whose](const Progress& p) {
     const double now =
         std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     board_.on(p, now);
     // The pack is read in a moment: the run is known by the stage behind it.
     if (p.kind == Progress::Kind::started && p.stage != Stage::pack)
-      busy_->say(busy_words(p.stage));
+      busy_->say(busy_words(p.stage, whose));
     busy_->share(view().fraction());
     const uint32_t bit = 1u << unsigned(p.stage);
     if (p.kind == Progress::Kind::finished) wrote_.fetch_or(bit);  // before `past_`, read after it
