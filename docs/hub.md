@@ -744,7 +744,8 @@ and nothing is upscaled for sending. What a match needs and the folder lacks is 
 list (`own`, or `need` for the map), and the page takes it from the visitor's own copy, whose files
 also go over the free ones; a visitor without the map is told to choose their folder. The game may
 walk what its own map draws from (`FileStore::own_walk`); without that the page takes the packs'
-other files whole, up to 128 MB. Packs made while the hub sent everything lie
+other files whole, up to 128 MB. Shooter's Edge's games walk: the map's own needs, the players' and
+the folders of the game's items, weapons and sounds (`PageFiles::match`). Packs made while the hub sent everything lie
 elsewhere and are never served. The Play page takes the name of any map of the visitor's own.
 
 A hub that anybody can reach and that sends everything says so as it starts.

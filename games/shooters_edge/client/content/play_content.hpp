@@ -38,9 +38,9 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
                 const GameAdapter& game = home_adapter());
 
 // The names a page watching a match of `game` on `map` needs, with no match run: the page's basics,
-// every figure a player may wear (`PageFiles::figures`), and the map with the models and the
-// sounds its entities name. The map's own pictures come by `content_needs`. False with the reason
-// when the map is not there or does not read.
+// every figure a player may wear and every item a map may lay out (`PageFiles::figures`, `match`),
+// and the map with the models and the sounds its entities name. The map's own pictures come by
+// `content_needs`. False with the reason when the map is not there or does not read.
 bool watch_files(const SearchPath& files, std::string_view map, std::vector<std::string>& names,
                  std::string& error, const GameAdapter& game);
 

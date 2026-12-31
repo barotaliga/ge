@@ -287,6 +287,8 @@ std::vector<uint8_t> q2_extended_fixture() {
   config(63, "maps/big.bsp");               // model 1, the world
   config(62 + 300, "models/big/tris.md2");  // model 300, past a byte
   config(8254 + 1000, "big/hum.wav");       // sound 1000, past a byte
+  config(12862, "watcher\\male/grunt");     // the recorder's own seat
+  config(12863, "Ranger\\male/grunt");      // the player he rides
   ext_block(file, w);
   // The baseline of entity 2000: a model by a short, a whole int23 origin, alpha and scale (the
   // fifth header byte).
@@ -341,14 +343,15 @@ std::vector<uint8_t> q2_extended_fixture() {
     w.u8(10);
     w.u8(20);
     w.u8(30);
-    // The stats: health (1) and stat 40, under a varint mask.
-    uint64_t mask = (1ull << 1) | (1ull << 40);
+    // The stats: health (1), the player ridden (16) and stat 40, under a varint mask.
+    uint64_t mask = (1ull << 1) | (1ull << 16) | (1ull << 40);
     while (mask >= 128) {
       w.u8(static_cast<int>(mask & 127) | 128);
       mask >>= 7;
     }
     w.u8(static_cast<int>(mask));
     w.u16(100 - f);
+    w.u16(12863);
     w.u16(7);
     w.u8(18);  // the entities: 500 moves 2 units in x and 2000 4 by int23 deltas
     w.u8((1 << 0) | (1 << 7));
