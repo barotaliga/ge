@@ -327,7 +327,11 @@ FilesGate files_gate(const Site& site, const std::string& game) {
 constexpr const char* kOpening = "Opening the game's files...";
 
 // Why a hub of several games has no picture of `map` when its pack could not be made.
-std::string no_map_words(const std::string& map) {
+// One it does not hold, or one whose files could not be packed (the reason is in the hub's log).
+std::string no_map_words(const std::string& map, const ContentPack& pack) {
+  if (map_name_ok(map) && pack.missing_maps.empty())
+    return "The files for the map " + html_escape(map) +
+           " could not be made ready on this hub. Its log says why.";
   return "The picture needs the map " + html_escape(map) + ", which this hub does not have.";
 }
 
@@ -407,7 +411,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
         }
       }
       if (packed) content = content_path(pack.sha);
-      if (!packed && gate.state != MapWant::fetching) no_viewer = no_map_words(map);
+      if (!packed && gate.state != MapWant::fetching) no_viewer = no_map_words(map, pack);
     }
   } else if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
              map_name_ok(source->status.map)) {
@@ -683,7 +687,11 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   std::vector<std::string> args = {"--play=" + std::string(map),
                                    "--bots=" + std::to_string(kPlayBots)};
   add_game_arg(site, game, args);
-  h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, "", content, true);
+  const std::string no_viewer =
+      content.empty() && several_games(site) && built(site, player_name(spec))
+          ? no_map_words(title, pack)
+          : "";
+  h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, no_viewer, content, true);
   h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons(spec) + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
@@ -753,7 +761,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
     gate.refresh_s = 1;
   } else if (can && !packed && no_viewer.empty() && several_games(site) &&
              gate.state != MapWant::fetching) {
-    no_viewer = no_map_words(s.map);
+    no_viewer = no_map_words(s.map, pack);
   }
   const std::string content = packed ? content_path(pack.sha) : "";
   const std::string look = skin_game(spec, site.stills, s);
