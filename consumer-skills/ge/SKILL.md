@@ -78,7 +78,7 @@ ge cvar ls [<prefix>]            # the game's settings: value, default, range, f
 ge cvar get <name>...            # the named ones (an unknown name: the nearest known)
 ge cfg check <file>... [--server]   # a cfg's problems at file:line, and names nothing reads
 ge cfg exec <file>... [--cmd=...]   # what a cfg changed and printed; ge cfg dump: a cfg to start from
-ge controls show <file>          # a recording of a player's keys and mouse: every press with its time, the longest pictures
+ge controls show <file>          # a player's recorded keys and mouse, press by press; a movement script checked
 ge controls tidy <file> <out> --from=2 --to=5   # one stretch of it kept, the unused binds dropped
 ge movie check <film.ges>        # a film's text file: every line that does not read, files not beside it
 ge movie show <film>             # its scenes, cameras and files

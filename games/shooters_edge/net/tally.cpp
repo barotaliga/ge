@@ -94,6 +94,19 @@ const char* match_mode(bool teamplay, bool coop, int seats) {
   return seats <= 2 ? "1on1" : "ffa";
 }
 
+void status_teams(ge::net::Status& st) {
+  for (const ge::net::StatusPlayer& p : st.players) {
+    if ((p.flags & ge::net::kPlayerSpectator) != 0 || p.team.empty()) continue;
+    auto t = std::ranges::find(st.teams, p.team, &ge::net::StatusTeam::name);
+    if (t == st.teams.end()) {
+      ge::net::StatusTeam& made = st.teams.emplace_back();
+      made.name = p.team;
+      t = st.teams.end() - 1;
+    }
+    t->score += p.score;
+  }
+}
+
 void tally_frame(MatchTally& t, const sv::RulesWorld& w, bool counting,
                  const std::array<uint64_t, ge::shooter::kMaxClients>& accounts) {
   const bool fresh = w.map_name != t.map || w.time < t.last;

@@ -37,7 +37,7 @@
 // ge:summary A menu laid out (landscape column, portrait sheet) and drawn: slabs, focus, hints
 // ge:keywords ui menu view layout responsive landscape portrait column slab focus highlight
 // ge:keywords long-page scroll scrolling rows-in-sight more-mark readable smallest-size
-// ge:keywords menu_scale menu_fill
+// ge:keywords menu_scale menu_fill menu_padding menu_align
 // ge:keywords hint footer help logo safe-area scale style theme accent animation glide
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
@@ -72,7 +72,7 @@ struct MenuStyle {
   float column_width = 440, margin = 64, pad = 20;
   float tracking = 1.5f;  // letter spacing of the slabs' words, px at the reference
 
-  MenuSize size;  // the player's menu_scale and menu_fill
+  MenuSize size;  // the player's menu_scale, menu_fill, menu_padding and menu_align
 
   Color text = hex(0xffffff);
   Color text_dim = hex(0xffffff, 0.68f);

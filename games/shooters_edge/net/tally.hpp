@@ -18,6 +18,7 @@
 //   tally_frame(t, world, counting, accounts)   once a frame, after the rules
 //   tally_end(t, world, facts, out) -> false    when nothing was counted
 //   match_mode(teamplay, coop, seats)      "1on1", "ffa", "2on2", "4on4" or "coop"
+//   status_teams(status)                   the sides of a match that is on, from its players
 //
 // ge:summary A match's tally on any game's server (frags, deaths, suicides, team kills)
 // ge:summary and its report at the end
@@ -32,6 +33,7 @@
 #include <vector>
 
 #include "net/report.hpp"
+#include "net/status.hpp"
 #include "shooter/aim_spread.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/server/match_stats.hpp"
@@ -83,6 +85,9 @@ struct TallyFacts {
 };
 
 const char* match_mode(bool teamplay, bool coop, int seats);
+// The teams of a status record off its players' own (`StatusPlayer::team`), each with its players'
+// scores together, in the order they are met; who watches is on none.
+void status_teams(ge::net::Status& st);
 
 void tally_frame(MatchTally& t, const shooters_edge::server::RulesWorld& w, bool counting,
                  const std::array<uint64_t, ge::shooter::kMaxClients>& accounts);

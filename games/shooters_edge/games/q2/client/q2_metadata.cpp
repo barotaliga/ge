@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/client/demos/demo_embed.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_board.hpp"
@@ -189,13 +190,43 @@ bool mine(std::span<const uint8_t> file, std::string_view name) {
          (file.size() > 4 && file[0] == 'M' && file[1] == 'V' && file[2] == 'D' && file[3] == '2');
 }
 
+// `.dm2`: messages, each its size and its bytes, then a size of -1. A `.mvd2` has no place for it.
+bool close_dm2(std::vector<uint8_t>& demo, std::string& error) {
+  size_t at = 0;
+  while (at + 4 <= demo.size()) {
+    const uint32_t n = demo_u32(demo, at);
+    at += 4;
+    if (n == 0xFFFFFFFFu && at == demo.size()) return true;
+    if (n > demo.size() - at) {
+      error = n == 0xFFFFFFFFu ? "something follows its end mark"
+                               : "it breaks off inside a message, so nothing can be put after it";
+      return false;
+    }
+    at += n;
+  }
+  if (at != demo.size() || at == 0) {
+    error = "it breaks off inside a message, so nothing can be put after it";
+    return false;
+  }
+  put_demo_u32(demo, 0xFFFFFFFFu);
+  return true;
+}
+
 }  // namespace
+
+bool q2_metadata_embed(std::vector<uint8_t>& file, std::string_view name, const md::Demo& demo,
+                       std::string& error) {
+  static constexpr std::string_view kTakes[] = {".dm2"};
+  if (demo_ending(name, kTakes)) return embed_bare(file, demo, &close_dm2, error);
+  error = "only a .dm2 has a place for it among Quake II's demos";
+  return false;
+}
 
 std::unique_ptr<DemoWords> q2_metadata_words(const Demo& d, std::string_view name) {
   return std::make_unique<Q2Words>(d, name);
 }
 
 const md::DemoReader kQ2MetadataReader{
-    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata};
+    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata, .embed = &q2_metadata_embed};
 
 }  // namespace shooters_edge::client

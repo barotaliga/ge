@@ -17,6 +17,7 @@
 
 #include "console/binds.hpp"
 #include "input/controls_file.hpp"
+#include "input/move_script.hpp"
 #include "input/names.hpp"
 
 namespace ge::toolkit {
@@ -47,8 +48,28 @@ bool read(const std::string& path, input::ControlsFile& file, Outcome& o) {
 
 double seconds(uint64_t ns) { return static_cast<double>(ns) * 1e-9; }
 
+// A movement script checked: its steps counted, or its mistake.
+bool show_moves(const Call& call, Outcome& o) {
+  std::ifstream in(call.words[0], std::ios::binary);
+  const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  if (!input::is_moves(text)) return false;
+  input::MoveScript script;
+  std::string error;
+  if (!input::read_moves(text, script, error)) {
+    o.findings.push_back({Severity::error, call.words[0] + ": " + error, call.words[0],
+                          "the steps are in engine/input/move_script.hpp"});
+    return true;
+  }
+  for (const input::MoveStep& s : script.steps) o.text += words("%5d  ", s.line) + s.words + "\n";
+  o.result = words("{\"steps\":%zu}", script.steps.size());
+  o.summary = words("a movement script of %zu steps, and it reads", script.steps.size());
+  o.next = "play it in the game: +controls_play " + call.words[0] + " log quit";
+  return true;
+}
+
 Outcome run_show(const Call& call) {
   Outcome o;
+  if (show_moves(call, o)) return o;
   input::ControlsFile f;
   if (!read(call.words[0], f, o)) return o;
   const input::ControlsSummary s = input::summarize(f);
@@ -175,7 +196,8 @@ constexpr Row kRows[] = {
      1,
      "see",
      "a recording of a player's controls: where it starts, every press with its time, and the "
-     "pictures that took the longest with what came in during them",
+     "pictures that took the longest with what came in during them; or a movement script read "
+     "through, its mistake at its line",
      {},
      "controls show dm3-20261231-101500.controls",
      "debug",
