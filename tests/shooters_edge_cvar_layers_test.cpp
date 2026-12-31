@@ -640,6 +640,29 @@ TEST(autosens_slows_the_mouse_by_the_lens) {
   CHECK(v.find("fov")->value == "0");
 }
 
+// What a movement script turns the view by (client/window/main_controls.cpp): the settings' own
+// degrees a count, against the turn the view takes.
+TEST(a_mouse_counts_degrees_are_the_turn_it_makes) {
+  Window w(pr::kGameProfiles[0]);
+  con::Cvars& v = w.console.cvars();
+  w.controls.lens_fov = &w.camera.fov;
+  for (const char* line :
+       {"m_accel 0", "sensitivity 4", "m_pitch 0.03", "m_autosens 1", "fov 45", "m_invert 1"})
+    w.console.execute(line);
+  const ge::shooter::MouseDegrees d = ge::shooter::mouse_degrees(w.controls);
+  ge::input::InputState in;
+  in.mouse.dx = 10;
+  in.mouse.dy = 5;
+  ge::shooter::Vec3f view{0, 90, 0};  // away from where the yaw wraps
+  ge::shooter::turn_view(in, {}, w.controls, 0.01, view);
+  CHECK(d.right > 0 && std::fabs(view.y - 90 + 10 * d.right) < 1e-4);  // right is a smaller yaw
+  CHECK(d.down < 0 && std::fabs(view.x - 5 * d.down) < 1e-5);          // inverted
+  v.set("freelook", "0", con::Source::local);
+  v.set("lookstrafe", "1", con::Source::local);
+  const ge::shooter::MouseDegrees none = ge::shooter::mouse_degrees(w.controls);
+  CHECK(none.right == 0 && none.down == 0);  // the mouse moves him
+}
+
 TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();

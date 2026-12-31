@@ -212,6 +212,7 @@ void fill_world(const QcServer& s, RulesWorld& w, bool full) {
     r.view_angles = ed.v_angle;
     r.flags = ed.flags;
     r.waterlevel = ed.waterlevel;
+    r.watertype = ed.watertype;
     r.health = ed.health;
     r.modelindex = model_shown(s, e) ? static_cast<int>(field(s, e, f.modelindex)) : 0;
     r.frame = static_cast<int>(field(s, e, f.frame));
