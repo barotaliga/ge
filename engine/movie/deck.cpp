@@ -567,6 +567,10 @@ void MovieDeck::stage() {
   console_.print(words("Saving %lld pictures of %dx%d, about %.1f GB. movie_stop ends it.",
                        static_cast<long long>(save->frames()), save_as_.width, save_as_.height,
                        double(save->expected_bytes()) / 1e9));
+  if (save_as_.kind == FilmKind::upload && !save->plays_anywhere())
+    console_.print(
+        "This computer has no encoder for the kind of film every phone plays (H.264 with AAC). A "
+        "video site takes this one; some phones and players cannot open it.");
   save_ = std::move(save);
 }
 

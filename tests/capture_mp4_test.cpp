@@ -219,6 +219,66 @@ TEST(a_file_cut_at_any_byte_reads_to_its_last_whole_fragment) {
   }
 }
 
+TEST(a_whole_file_has_its_index_first_and_every_sample_where_it_says) {
+  for (const bool on_disk : {false, true}) {
+    gc::MatroskaOptions o = small();
+    o.whole = true;
+    o.edit_list = false;
+    o.audio->codec = "A_AAC";
+    o.audio->codec_private = {0x11, 0x90};
+    o.audio->packet_samples = 1024;
+    const std::string path =
+        on_disk ? (fs::temp_directory_path() / "ge_capture_whole.mp4").string() : std::string();
+    std::string error;
+    std::vector<uint8_t> bytes;
+    {
+      gc::Mp4Writer w;
+      CHECK_MSG(w.open(path, o, error), error);
+      for (int k = 0; k < 100; k++) {
+        CHECK(w.video(std::llround(k * 1000 / 30.0), k % 15 == 0,
+                      std::vector<uint8_t>(size_t(20 + k), uint8_t(k)), error));
+        CHECK(w.audio(k * 1024 * 1000 / 48000, std::vector<uint8_t>(6, uint8_t(200 + k % 50)),
+                      error));
+      }
+      CHECK_MSG(w.close(3333, error), error);
+      if (!on_disk) bytes = w.bytes();
+    }
+    if (on_disk) {
+      bytes = read_all(path);
+      CHECK(!fs::exists(path + ".part"));
+      fs::remove(path);
+    }
+    const auto f = gc::read_mp4(bytes, error);
+    CHECK_MSG(f.has_value(), error);
+    CHECK(f->fragments.empty() && !f->cut && f->index_at < f->data_at);
+    CHECK(f->tracks.size() == 2 && f->tracks[1].entry == "mp4a" &&
+          f->tracks[1].config_type == "esds" && f->samples.size() == 200);
+    int k[2] = {0, 0};
+    for (const gc::Mp4Sample& s : f->samples) {
+      const bool video = s.track == 1;
+      const int n = k[video ? 0 : 1]++;
+      CHECK(s.t == n * (video ? 1000 : 1024) && s.duration == (video ? 1000 : 1024));
+      CHECK(s.key == (!video || n % 15 == 0) && s.size == size_t(video ? 20 + n : 6));
+      CHECK(bytes[s.offset] == uint8_t(video ? n : 200 + n % 50) &&
+            bytes[s.offset + s.size - 1] == bytes[s.offset]);
+    }
+    CHECK(f->tracks[0].timescale == 30000);  // every picture is exactly one long
+  }
+}
+
+TEST(a_whole_file_never_closed_leaves_nothing) {
+  gc::MatroskaOptions o = small(false);
+  o.whole = true;
+  const std::string path = (fs::temp_directory_path() / "ge_capture_dropped.mp4").string();
+  std::string error;
+  {
+    gc::Mp4Writer w;
+    CHECK(w.open(path, o, error) && w.video(0, true, std::vector<uint8_t>(9), error));
+    CHECK(fs::exists(path + ".part"));
+  }
+  CHECK(!fs::exists(path + ".part") && !fs::exists(path));
+}
+
 TEST(what_an_mp4_cannot_carry_is_refused_and_says_where_it_goes) {
   std::string error;
   gc::MatroskaOptions raw;

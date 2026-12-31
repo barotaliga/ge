@@ -92,7 +92,36 @@ TEST(a_camera_that_shakes_or_stands_in_a_wall) {
     }
   });
   CHECK(has(shaken, "0:01.00 to 0:02.0") && has(shaken, "  c shakes: "));
-  const std::string walled =
-      traced(kFilm, {}, [](mv::Plan& p) { p.stage.clear = [](auto&, auto&) { return 0.0; }; });
+  const std::string walled = traced(
+      kFilm, {}, [](mv::Plan& p) { p.stage.clear = [](auto&, auto&, auto*) { return 0.0; }; });
   CHECK(has(walled, "c stands in a wall"));
+}
+
+TEST(slow_motion_cuts_and_what_is_carried) {
+  // A recording at 0.3 of its speed, then a later part of it: a pose of a tenth of a second stands
+  // for a third of one, and nobody ran from one part to the other.
+  const std::string film =
+      "demo d round.demo\nplayer ada \"Ada\"\ncamera c follows ada\n"
+      "scene \"slow\" from d 2 to 3 at speed 0.3\n  cut to c\n"
+      "scene \"late\" from d 12 to 14\n  cut to c\n";
+  const auto game = [](int pose, bool carried) {
+    return [=](const mv::Moment& m, std::vector<mv::Drawn>& out) {
+      const double at = m.source.at_s;
+      out.push_back({"body",
+                     "guard.mdl",
+                     "run",
+                     {300 * at, 0, 0},
+                     1.5,
+                     0,
+                     0,
+                     pose < 0 ? int(at * 10) % 6 : pose,
+                     0,
+                     0,
+                     false,
+                     carried});
+    };
+  };
+  CHECK(has(traced(film, game(-1, false)), "nothing looks wrong"));
+  CHECK(has(traced(film, game(2, false)), "body slides at 300 units a second on one frame"));
+  CHECK(has(traced(film, game(2, true)), "nothing looks wrong"));
 }

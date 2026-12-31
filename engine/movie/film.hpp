@@ -76,6 +76,8 @@ class SaveFilm {
   const std::vector<uint8_t>& memory() const;
   // The words' file beside the video; "" when it has none.
   const std::string& words_file() const { return srt_; }
+  // Whether any phone, site or player opens it: H.264 and AAC, which only the system can make.
+  bool plays_anywhere() const { return upload_ && upload_->plays_anywhere(); }
 
  private:
   Stems stems();

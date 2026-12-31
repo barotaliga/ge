@@ -5,12 +5,14 @@
 // ge:skill movie replay testing
 // ge:test tests/movie_film_test.cpp
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "audio/wav.hpp"
+#include "capture/mp4_read.hpp"
 #include "check.hpp"
 #include "movie/film.hpp"
 #include "movie/practice.hpp"
@@ -104,7 +106,17 @@ TEST(to_upload_in_one_file) {
   }
   while (!film.finished()) CHECK(film.next(error));
   CHECK(film.close(error));
-  CHECK(has(film.memory(), "moov") && has(film.memory(), "Opus"));
+  std::string why;
+  const auto file = ge::capture::read_mp4(film.memory(), why);
+  CHECK_MSG(file && file->tracks.size() == 2, why);
+  CHECK(file->index_at < file->data_at && file->fragments.empty());  // a phone's player asks for it
+  int pictures = 0;
+  double sound = 0;
+  for (const ge::capture::Mp4Sample& s : file->samples)
+    s.track == 1 ? void(pictures++) : void(sound += double(s.duration) / 48000);
+  CHECK(pictures == 15 && std::abs(sound - 0.5) < 0.1);
+  CHECK(film.plays_anywhere() ==
+        (file->tracks[0].entry == "avc1" && file->tracks[1].entry == "mp4a"));
   CHECK(!has(film.memory(), "elst"));  // a video site refuses edit lists
 }
 

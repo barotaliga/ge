@@ -136,6 +136,8 @@ bool SaveFilm::open(const Plan& plan, FilmOptions o, FilmHooks hooks, std::strin
   a.key_seconds = kKeySeconds;
   a.audio_bitrate = kUploadSound;
   a.edit_list = false;
+  a.whole = true;
+  a.aac = true;
   upload_ = std::make_unique<capture::AvExport>();
   return upload_->open(a, error);
 }
