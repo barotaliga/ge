@@ -1,7 +1,8 @@
 // The controls recording's writer, reader and summary (controls_file.hpp).
 //
 // ge:summary A controls recording written, read back (cut short or whole) and summed up
-// ge:keywords controls-recording ge-controls controls-writer tidy writer reader summary read_controls
+// ge:keywords controls-recording ge-controls controls-writer tidy writer reader summary
+// ge:keywords read_controls
 // ge:skill input
 // ge:test tests/input_controls_test.cpp
 #include "input/controls_file.hpp"
@@ -590,6 +591,7 @@ void tidy_controls(ControlsFile& file, std::string_view (*name_of)(uint16_t)) {
   // The aliases those reach, and the ones they reach.
   std::set<std::string, std::less<>> reached;
   std::vector<std::string> look;
+  look.reserve(file.start.binds.size());
   for (const ControlsBind& b : file.start.binds) look.push_back(b.command);
   while (!look.empty()) {
     std::string text = std::move(look.back());

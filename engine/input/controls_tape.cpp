@@ -42,7 +42,7 @@ void buttons_as(const InputState& s, bool down, uint64_t t, Queue& q) {
     for (size_t h = 0; h < slot.hats.size(); h++)
       if (slot.hats[h] != 0)
         q.push(axis_event(t, slot.info.id, EventType::joy_hat, static_cast<uint16_t>(h),
-                          down ? slot.hats[h] : 0));
+                          down ? static_cast<float>(slot.hats[h]) : 0.0f));
   }
   for (const Finger& f : s.fingers)
     if (f.active)

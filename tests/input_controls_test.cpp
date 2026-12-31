@@ -93,7 +93,8 @@ Mover play(const in::ControlsFile& file, in::ControlsPlayer& p, in::ControlsPace
 in::ControlsFile read(const std::string& text) {
   in::ControlsFile f;
   std::string error;
-  if (!in::read_controls(text, f, error)) std::fprintf(stderr, "read_controls: %s\n%s", error.c_str(), text.c_str());
+  if (!in::read_controls(text, f, error))
+    std::fprintf(stderr, "read_controls: %s\n%s", error.c_str(), text.c_str());
   CHECK(error.empty());
   return f;
 }

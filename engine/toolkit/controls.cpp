@@ -52,7 +52,12 @@ Outcome run_show(const Call& call) {
   input::ControlsFile f;
   if (!read(call.words[0], f, o)) return o;
   const input::ControlsSummary s = input::summarize(f);
-  for (const auto& [name, value] : f.start.facts) o.text += name + ": " + value + "\n";
+  for (const auto& [name, value] : f.start.facts) {
+    o.text += name;
+    o.text += ": ";
+    o.text += value;
+    o.text += '\n';
+  }
   if (f.start.place) {
     const auto& p = *f.start.place;
     o.text += words("start: %g %g %g looking %g %g\n", p.at[0], p.at[1], p.at[2], p.angles[0],
