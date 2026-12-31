@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "cli/toolkit/outcome.hpp"
+#include "input/controls_demo.hpp"
 #include "replay/export.hpp"
 #include "replay/merge.hpp"
 #include "replay/metadata_index.hpp"
@@ -75,6 +76,9 @@ struct Call {
   // The linked games' readers of demos into metadata (replay/metadata_index.hpp), for `replay
   // metadata` and `replay index`; a `.ged` is read without any.
   std::span<const replay::metadata::DemoReader> demo_readers;
+  // The linked games' readers of the players' controls in their demos (input/controls_demo.hpp),
+  // for `controls cut` and `controls find`.
+  std::span<const input::ControlsDemoReader> controls_readers;
 };
 
 bool has_flag(const Call& call, std::string_view name);
