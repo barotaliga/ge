@@ -1,7 +1,9 @@
 // THE MODERN MENU: the main menu, ESCAPE's page in a match, Single Player, Multiplayer and Host.
 //
-// ge:summary The modern menu's rows: main menu, in-game page, single player, multiplayer, ranked, host
-// ge:keywords modern-menu menu_modern main-menu in-game resume leave single-player multiplayer join host ranked
+// ge:summary The modern menu's rows: main menu, in-game page, single player, multiplayer, ranked,
+// ge:summary host
+// ge:keywords modern-menu menu_modern main-menu in-game resume leave single-player multiplayer
+// ge:keywords join host ranked
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

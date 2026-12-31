@@ -4,7 +4,8 @@
 // over two settings writes both; search opens a row; Reset takes one page back; `menu_modern 0`
 // brings the game's own pages.
 //
-// ge:summary Tests the modern menu: one tree in every game, quality names, paired rows, search, reset
+// ge:summary Tests the modern menu: one tree in every game, quality names, paired rows, search,
+// ge:summary reset
 // ge:keywords test menu modern-menu menu_modern shared-tree quality-names pairs search reset
 // ge:skill ui testing
 #include "shooters_edge/menu/modern/modern_menu.hpp"

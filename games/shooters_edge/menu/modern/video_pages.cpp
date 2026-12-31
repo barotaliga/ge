@@ -1,7 +1,8 @@
 // THE MODERN MENU: Video, and under it Graphics (nearly every row set by Quality) and Effects.
 //
 // ge:summary The modern menu's rows: video, graphics and effects
-// ge:keywords modern-menu menu_modern video graphics effects quality resolution fps vsync shadows textures anti-aliasing blood
+// ge:keywords modern-menu menu_modern video graphics effects quality resolution fps vsync shadows
+// ge:keywords textures anti-aliasing blood
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

@@ -1,7 +1,9 @@
 // THE MODERN MENU: Game (the weapon in your hands, the view, the rules, recording, the menu).
 //
-// ge:summary The modern menu's rows: held weapon, view, ruleset, recording, saving and the menu itself
-// ge:keywords modern-menu menu_modern game-page weapon-switch viewmodel sway camera ruleset record screenshots streaming cr_menu
+// ge:summary The modern menu's rows: held weapon, view, ruleset, recording, saving and the menu
+// ge:summary itself
+// ge:keywords modern-menu menu_modern game-page weapon-switch viewmodel sway camera ruleset
+// ge:keywords record screenshots streaming cr_menu
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

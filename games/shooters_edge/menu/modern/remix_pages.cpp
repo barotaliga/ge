@@ -1,7 +1,8 @@
 // THE MODERN MENU: Remix, what is taken from the other games.
 //
 // ge:summary The modern menu's rows: classic remix
-// ge:keywords modern-menu menu_modern remix cr_enabled items monsters players movement sounds announcer grapple techs
+// ge:keywords modern-menu menu_modern remix cr_enabled items monsters players movement sounds
+// ge:keywords announcer grapple techs
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

@@ -1,7 +1,8 @@
 // THE MODERN MENU: Audio, and Controls (the mouse; the keys are one page under headings).
 //
 // ge:summary The modern menu's rows: audio, the mouse and the keys every game has
-// ge:keywords modern-menu menu_modern audio volume headphones voice-chat mouse sensitivity invert keys binds headings
+// ge:keywords modern-menu menu_modern audio volume headphones voice-chat mouse sensitivity invert
+// ge:keywords keys binds headings
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

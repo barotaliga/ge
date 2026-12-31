@@ -1,7 +1,8 @@
 // THE MODERN MENU: Settings, the page that leads to every settings page, and Player.
 //
 // ge:summary The modern menu's rows: the settings pages' list and the player's page
-// ge:keywords modern-menu menu_modern settings-hub player-page name model skin colours clan-tag configs reset search
+// ge:keywords modern-menu menu_modern settings-hub player-page name model skin colours clan-tag
+// ge:keywords configs reset search
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/modern/modern_rows.hpp"

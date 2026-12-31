@@ -1,7 +1,8 @@
 // THE MODERN MENU: HUD, Crosshair and Online.
 //
 // ge:summary The modern menu's rows: the HUD, the crosshair and online play
-// ge:keywords modern-menu menu_modern hud-page crosshair-page online-page kill-feed clock ping downloads discord chat
+// ge:keywords modern-menu menu_modern hud-page crosshair-page online-page kill-feed clock ping
+// ge:keywords downloads discord chat
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
 #include "shooters_edge/menu/crosshair_preview.hpp"
