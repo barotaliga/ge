@@ -41,7 +41,9 @@ constexpr float kOnS = 0.35f, kOffS = 0.5f;
 constexpr double kForgetS = 1;        // a wearer out of the frame this long starts afresh
 constexpr double kFloorReachU = 160;  // how far under a body its floor is looked for
 constexpr double kMovedU = 2;         // a body moved this far has its floor looked for again
-constexpr double kItemLightM = 2.6, kWornLightM = 3.4, kPowerLight = 0.42;
+// A power's light on the room: seen on the floor and the walls round it beside the lamps', and what
+// stands in its way throws a shadow.
+constexpr double kItemLightM = 5, kWornLightM = 6, kPowerLight = 6, kPowerWideM = 1.5;
 constexpr size_t kMostLights = 6;
 constexpr double kWidestM = 3;  // no wing, needle or flame stands further off its body's middle
 constexpr float kHeldRushMs = 1.2f;    // a weapon in hand's slipstream, m/s: ever back past the eye
@@ -242,6 +244,7 @@ std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<cons
     }
     l.pos[1] += 0.25;
     l.radius = a.wearer != nullptr ? kWornLightM : kItemLightM;
+    l.wide_m = kPowerWideM;
     l.entity = a.key;
     w.lights.push_back(l);
   }

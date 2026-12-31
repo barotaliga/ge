@@ -38,8 +38,17 @@ namespace {
 constexpr float kGlint = 0.012f;
 constexpr double kLensM = 0.06;  // m: a flashlight seen in a pane
 
+// Added to a level of r_glass whose panes mirror the level alone (r_mirrors 2): no figure, and the
+// rooms as kept, which hold none of the moment's lights.
+constexpr int kLevelAlone = 16;
+
 // What a level of r_glass keeps (render/glass.hpp's GlassSettings).
 gr::GlassSettings glass_settings(int level) {
+  if (level >= kLevelAlone) {
+    gr::GlassSettings s = glass_settings(level - kLevelAlone);
+    s.figures = false;
+    return s;
+  }
   gr::GlassSettings s;
   // Three times what bare glass throws back: a game's rooms are lit far more evenly than a real
   // one by day, and a true 4 % of one shows nowhere.
@@ -61,8 +70,9 @@ gr::GlassSettings glass_settings(int level) {
 }
 
 int level_of(const WorldDraw& f) {
-  if (f.picture == nullptr || !f.picture->mirrors) return 0;
-  return int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0)));
+  if (f.picture == nullptr || f.picture->mirrors == 0) return 0;
+  return int(std::lround(std::clamp(f.picture->glass, 1.0, 3.0))) +
+         (look::mirrors_level(*f.picture) ? kLevelAlone : 0);
 }
 
 // warm_portals: how far off a teleporter its eye stands, the time between its frames, and the
@@ -134,7 +144,7 @@ void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
   // The teleporters as water where their light field would be (r_teleports), unless the player
   // looks through them at the far end (r_teleports_view), the map has one no sheet can stand for,
   // or nothing may mirror the room or be seen through (r_mirrors, r_water_clear).
-  const bool still = f.picture != nullptr && !(f.picture->mirrors && f.picture->water_clear);
+  const bool still = f.picture != nullptr && (f.picture->mirrors != 1 || f.picture->water_clear != 1);
   const bool water = !still && f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
                      f.glass->windows.portals_left == 0;
   if (f.glass) ba::take_panes(f.bsp, *f.glass, on, water);
@@ -245,6 +255,9 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
                          std::span<const Placed> drawn, std::span<const effects::Light> lights) {
   if (!f.glass || !f.glass->on) return false;
   GE_ZONE("world.glass");
+  // r_mirrors 2: nobody before the panes and none of the moment's lights in them.
+  const bool alone = o.mirror_level;
+  if (alone) drawn = {}, lights = {};
   // The strongest of the moment's lights at the eye's distance: their glints in the panes.
   struct Seen {
     gr::GlassLamp lamp;
@@ -286,14 +299,16 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
 
   std::vector<std::array<double, 3>> bodies;
   bodies.reserve(drawn.size() + fx.game_bodies.size());
-  for (const std::span<const Placed> some : {drawn, std::span<const Placed>(fx.game_bodies)})
+  const std::span<const Placed> games = alone ? std::span<const Placed>() : fx.game_bodies;
+  for (const std::span<const Placed> some : {drawn, games})
     for (const Placed& p : some) {
       const ge::camera::Vec3 at = engine_point(p.origin);
       bodies.push_back({at.x, at.y, at.z});
     }
   // A warm-up asks for the figures' mirror too, so its pictures are there before anybody looks.
   const bool own =
-      f.warm_water != nullptr || (fx.has_self && f.picture->draw_entities && !f.from_above);
+      f.warm_water != nullptr ||
+      (!alone && fx.has_self && f.picture->draw_entities && !f.from_above);
   ba::prepare_bsp_glass(d, f.bsp, *f.glass, view, f.staged,
                         std::span<const gr::GlassLamp>(lamps.data(), lit), bodies, own);
   return f.glass->glass.mirror.on;

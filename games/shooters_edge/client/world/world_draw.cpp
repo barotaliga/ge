@@ -327,7 +327,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   const look::Look lk = world_look(f);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
-  f.on = look::liquids_drawn(*f.picture);
+  f.on = look::liquids_drawn(
+      *f.picture, f.extras && eye_in_solid_water(*f.extras, view.eye, f.picture->water_clear));
   // r_drawworld 0: the world's liquids are the world's too (none of the engine's water over them).
   if (!f.picture->q3fx.draw_world) f.on.water = f.on.slime = f.on.lava = false;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
@@ -409,7 +410,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       o.gl_light_cap = light->gl_light_cap;
       o.gl_intensity = light->gl_intensity;
       // Quake II's see-through water, face by face
-      o.face_alpha = light->face_alpha && f.picture->water_clear;
+      o.face_alpha = light->face_alpha && f.picture->water_clear != 0;
     }
     o.software_view[0] = f.w;  // the mip a face, by the picture's own pixels
     o.software_view[1] = f.h;
@@ -449,7 +450,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
-    if (f.picture) set_extras_mirrors(*f.extras, f.picture->mirrors);
+    if (f.picture) set_extras_mirrors(*f.extras, f.picture->mirrors, f.picture->water_clear);
     dress_extras(*f.extras, view, o);
   } else {
     dress_switches(f.on, o);
@@ -530,7 +531,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
   // grey when the light's colour is off.
   const std::span<const effects::Light> lights = with_flashlight(
-      f, view, fx, drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit),
+      f, view, fx, drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit,
+                   f.picture == nullptr || f.picture->fx_lights_reach),
       o.mode == ba::Mode::v2 && lk == look::Look::modern);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
@@ -744,12 +746,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     own_figure(fx.has_self ? &fx.self : nullptr, fx.own_entity, view, f.from_above, by_water, &f,
                f.figures);
     prepare_world_portals(d, f, fx, view);
-    step_extras(*f.extras, f.figures, fx, view.time_s);  // before the swimmers: a wader is none
-    swim_extras(*f.extras, f.figures, view.time_s);
+    // r_mirrors 2: nobody's ripples and no shot's, which run on past the corner they came round.
+    const bool still = o.mirror_level;
+    const std::span<const FigureBox> ringing =
+        still ? std::span<const FigureBox>() : std::span<const FigureBox>(f.figures);
+    step_extras(*f.extras, ringing, fx, view.time_s);  // before the swimmers: a wader is none
+    swim_extras(*f.extras, ringing, view.time_s);
     acid_extras(*f.extras, f.figures, fx,
                 f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
                 view.time_s);
-    shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
+    if (!still) shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers,
                    f.models.in_living.guests.lights);
@@ -762,7 +768,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // six faces drawn this frame before the map, and every reader bound to it, or to none.
     const bool probe = f.has_map && o.mode == ba::Mode::v2 && o.reflections > 0 &&
                        f.picture != nullptr && f.picture->reflect_probe > 0.5;
-    ba::prepare_bsp_probe(d, f.room, f.staged, probe);
+    ba::prepare_bsp_probe(d, f.room, f.staged, probe, o.mirror_level);
     const wgpu::TextureView* cube = ba::probe_cube(f.room);
     if (f.has_map) ba::set_bsp_probe(d, f.bsp, cube);
     gr::set_beam_probe(d, f.beams, cube);
@@ -996,13 +1002,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const bool modern = o.mode != ba::Mode::classic;
     // The living light (r_living): the moment's lights its guests, every figure lit by its lamps,
     // and the player's own round the eye there for its shadow alone.
-    begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s);
+    // r_shadows_live 0: the level's own shadows alone, whatever light throws them.
+    const bool throws = f.stops.shadows != look::Stop::off;
+    begin_living_figures(f.models.in_living, o.living ? f.bsp.living.get() : nullptr, view.time_s,
+                         throws);
     if (o.living) stand_held_living(f);
     std::span<const Placed> stood = drawn;
     // Nor does he see himself, but the living light throws his shadow, and a window and the water
     // mirror him.
     const bool in_water = f.extras && mirrors_figures(*f.extras);
-    if (o.living || mirrored || in_water) {
+    if ((o.living && throws) || mirrored || in_water) {
       if (fx.has_self && f.picture->draw_entities &&
           std::ranges::none_of(drawn,
                                [&](const Placed& it) { return it.entity == fx.self.entity; })) {
@@ -1184,6 +1193,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const bool sky_late = f.has_map && ba::sky_opens_late(f.bsp);
     if (f.has_map)
       ba::encode_bsp(f.bsp, f.pipelines, f.rec, e, f.targets, f.frame, false, !sky_late);
+    // r_mirrors 2: what the next frame's floors and blood mirror is kept here, the level alone.
+    const bool level_alone = o.reflections > 0 && o.mirror_level;
+    if (level_alone) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e, f.mirror_kept);
     encode_models(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     // A 46 map's own sky is its material's, played over the frame: no sky of the engine's under
     // it, nor its land, cloud or veil.
@@ -1312,7 +1324,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::encode_haze(f.haze, f.pipelines, f.rec, e, f.targets, f.frame);
     if (!sprites_drawn) encode_model_sprites(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     // The world as drawn kept for the next frame's reflections, before the weapon in front of it.
-    if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e, f.mirror_kept);
+    if (o.reflections > 0 && !level_alone)
+      gr::encode_mirror(f.mirror, f.pipelines, f.rec, e, f.mirror_kept);
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
     encode_world_powers(f, e, true);
     if (metalfx) {

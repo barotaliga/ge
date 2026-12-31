@@ -348,6 +348,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     fx::Light light;
     put(engine_point(at), light.pos);
     light.radius = 6;
+    light.wide_m = 1.5;  // the whole body glows: a wall beside it is lit, not burned out
     const bool blue = (effects & kGlowBlue) != 0, red = (effects & kGlowRed) != 0;
     light.colour[0] = red ? 1.6 : blue ? 0.35 : 1.0;
     light.colour[1] = red && blue ? 0.5 : blue || red ? 0.35 : 0.9;
@@ -414,18 +415,26 @@ void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
 }
 
 std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
-                                             bool coloured, std::vector<effects::Light>& keep) {
+                                             bool coloured, std::vector<effects::Light>& keep,
+                                             bool reach) {
   const auto boost = [&](const effects::Light& l) {
     return !modern                               ? 1.0
            : l.group == effects::kLightMuzzle    ? effects::kMuzzleBoost
            : l.group == effects::kLightExplosion ? effects::kExplosionBoost
-                                                 : 1.0;
+           : l.group == effects::kLightRocket || l.group == effects::kLightShot
+               ? effects::kFlightBoost
+               : 1.0;
   };
   const auto changes = [&](const effects::Light& l) { return !coloured || boost(l) != 1; };
   if (std::none_of(lights.begin(), lights.end(), changes)) return lights;
   keep.assign(lights.begin(), lights.end());
   for (effects::Light& l : keep) {
     l.boost *= boost(l);
+    if (modern && reach && l.group == effects::kLightShot) l.radius *= effects::kShotReach;
+    if (modern && !reach && (l.group == effects::kLightShot || l.group == effects::kLightRocket))
+      l.radius = std::min(l.radius, effects::kGameShotReachM);
+    if (modern && !reach && l.group == effects::kLightExplosion)
+      l.radius = std::min(l.radius, effects::kGameBlastReachM);
     if (!coloured) {
       const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
       l.colour[0] = l.colour[1] = l.colour[2] = y;

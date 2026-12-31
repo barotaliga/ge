@@ -86,6 +86,7 @@ inline constexpr int kMostMovingShadows = 4;
 struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a window, read by name
   bool classic = false;     // vid_classic: the classic drawing, else the modern
   double fx_lights = 0.2;   // r_fx_lights: the dynamic lights' strength, the classic's 1
+  bool fx_lights_reach = true;  // r_fx_lights_reach: off, a shot's reaches no further than the game's
   double smoke_speed = 1;   // r_explosions_smoke_speed: how fast a blast's smoke clears, 1 as made
   double fx_glow = 0.15;    // r_fx_glow: the glowing particles' light, the classic's 1
   double bloom = 0.08;      // r_bloom_strength: the bloom's share, 0 none
@@ -364,14 +365,17 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // face as well. A map's own `wateralpha` and kin hold for that map; a server that sets
   // `watervis` 0 keeps them solid (`liquid_alphas`).
   double water_alpha = 1;
-  // r_water_clear: whether anything may be seen through a liquid's surface. Off, water, slime, lava
-  // and a teleporter's face are solid in either look, whatever the map or r_wateralpha asks, and
-  // the modern look draws the game's own surfaces in the place of its clear ones.
-  bool water_clear = true;
-  // r_mirrors: whether anything mirrors the room. Off, no floor, wet blood, liquid, window or
-  // teleporter shows what stands before it, so nothing outside the view is seen in one
-  // (`world_options`, `liquids_drawn`). The mirrors a map was made with stay.
-  bool mirrors = true;
+  // r_water_clear: whether anything may be seen through a liquid's surface. 0: water, slime, lava
+  // and a teleporter's face are solid in either look, whatever the map or r_wateralpha asks; the
+  // modern look's water still ripples and mirrors, its slime and lava are the game's own surfaces.
+  // 2: the same, but a face its map paints see-through stays so (Quake II's maps have some). 1: as
+  // the map, r_wateralpha and the quality have it.
+  int water_clear = 1;
+  // r_mirrors: what the picture's mirrors show: 0 none, no floor, wet blood, liquid,
+  // window or teleporter mirrors anything; 1 all that stands before them; 2 the level alone, no
+  // player, item or shot and none of their light, so a mirror tells nothing a player does not
+  // already see (`world_options`, `liquids_drawn`). The mirrors a map was made with stay.
+  int mirrors = 1;
   // noskins: 0 each player drawn in their own skin (`skins/<name>.pcx`), 1 every player in the
   // figure's own skin (still in their colours), 2 as 0 with nothing fetched from a server;
   // baseskin: the skin of a player who names none or one the files lack; the `allskins` command's
@@ -484,9 +488,12 @@ ge::bsp::app::Options world_options(Look look, ge::bsp::app::Options base = {},
 // allow it (`allowed`). Each is clamped to 0..1.
 void liquid_alphas(const Picture& picture, const double map[4], bool allowed, double out[4]);
 // The classic-enhance switches a frame of `picture` draws by: its own, with the modern liquids off
-// where the player's settings leave them nothing to show: all three under r_water_clear 0, the
-// water under r_mirrors 0 (its surface always mirrors something of the room).
-ge::classic::Switches liquids_drawn(const Picture& picture);
+// where the player's settings leave them nothing to show: slime and lava unless r_water_clear is 1,
+// the water under r_mirrors 0 (its surface always mirrors something of the room) and with the eye
+// in one nothing is seen through (`in_solid`): the game's own surface is solid from below too.
+ge::classic::Switches liquids_drawn(const Picture& picture, bool in_solid = false);
+// Whether the mirrors show the level alone (r_mirrors 2).
+constexpr bool mirrors_level(const Picture& picture) { return picture.mirrors == 2; }
 // The map's own liquid alphas off its worldspawn's keys (below 0 where it has none).
 void map_liquid_alphas(const ge::bsp::Map& map, double out[4]);
 // Whether a server's info allows see-through liquids: not when it sets `watervis` to 0.

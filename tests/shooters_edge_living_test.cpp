@@ -53,6 +53,33 @@ TEST(guest_falls_as_the_modern_look) {
   CHECK(ge::relight::lamp_fall(g, 6) == 0);
 }
 
+// A light that ends before those 3 m (a power's glow, a bolt's) is matched halfway out, so it
+// lights what it stands beside and throws its shadows.
+TEST(guest_of_a_short_reach_still_lights) {
+  for (const double reach : {2.0, 3.0, 4.5}) {
+    DynamicLight l = light_at(0, 1);
+    l.radius = reach;
+    const ge::bake::Light g = guest_of(l, 1, false);
+    const double eased = std::pow(1 - std::pow(0.5, 4), 2);
+    CHECK(g.colour[0] * ge::relight::lamp_fall(g, reach / 2) >= 0.5 * eased - 1e-9);
+    CHECK(ge::relight::lamp_fall(g, reach) == 0);
+  }
+}
+
+// A wide glow (a power's round the whole body) is as bright where it is matched, and gentler on the
+// wall right beside it.
+TEST(guest_of_a_wide_glow_spares_the_wall_beside_it) {
+  DynamicLight l = light_at(0, 1);
+  const ge::bake::Light point = guest_of(l, 1, false);
+  l.wide_m = 1.5;
+  const ge::bake::Light wide = guest_of(l, 1, false);
+  const auto at = [](const ge::bake::Light& g, double m) {
+    return g.colour[0] * ge::relight::lamp_fall(g, m);
+  };
+  CHECK(std::fabs(at(wide, 3) - at(point, 3)) < 1e-9);
+  CHECK(at(wide, 0.5) < 0.5 * at(point, 0.5));
+}
+
 // A light told as a share of what a wall holds lights an ordinary wall by that share: a full one,
 // not the third that left a rocket's glow unseen on the wall beside it.
 TEST(guest_told_by_the_wall_lights_a_whole_walls_share) {
@@ -237,6 +264,29 @@ TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
   f.guests.entity.clear();
   for (int n = 2; n < 200; ++n) named(1 + 0.014 * n, 0);
   CHECK(named(4.0, 0) == 0);
+}
+
+// Without figures' shadows (a ruleset's r_shadows_live 0) a flash still lights the figure beside it,
+// but takes no place among the lamps that throw its shadow, and the figure throws none.
+TEST(without_shadows_a_flash_lights_a_figure_and_throws_none) {
+  const ge::bsp::app::BspLiving world = two_ends();
+  const auto still = uint16_t(world.light->world.scene.lights.size());
+  const float lo[3] = {1.35f, 0, 1.6f}, hi[3] = {2.15f, 1.8f, 2.4f};
+  const auto lit = [&](bool flash) {
+    FiguresLiving f;
+    if (flash) {
+      f.guests.lights = {guest_of(light_at(4.5, 40), 1, false)};
+      f.guests.entity = {0};
+    }
+    begin_living_figures(f, &world, 1.0, false);
+    CHECK(living_figure(f, 7, lo, hi) == 0);
+    CHECK(f.figures[0].radius == 0);
+    CHECK(std::ranges::count(f.figures[0].light->lamp, still) == 0);
+    float all = 0;
+    for (const auto& side : f.figures[0].light->cube) all += side[0] + side[1] + side[2];
+    return all;
+  };
+  CHECK(lit(true) > lit(false));
 }
 
 // The least light a game gives its figures: one the lamps light better is left alone, one in the

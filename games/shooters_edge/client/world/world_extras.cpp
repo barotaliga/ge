@@ -265,7 +265,7 @@ void draw_water_views(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
       // its top.
       level = below && eye_in == -1 ? s.floor : top;
     }
-    ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top);
+    ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top, x.mirrors == 2);
     const gr::WaterViews now = ba::water_views(x.views[k]);
     gr::WaterViews& was = x.handed[k];
     if (now.body != was.body || now.below != was.below || now.has_up != was.has_up ||
@@ -299,6 +299,50 @@ void hide_unseen_liquids(WorldExtras& x, const double eye[3], std::vector<uint8_
 
 void wait_extras_living(WorldExtras& x) { x.living.wait = true; }
 
+namespace {
+
+// Whether water body `i` (the world's index) is drawn with nothing to be seen through it: every one
+// under r_water_clear 0, and under 2 each whose map does not paint it see-through.
+bool is_solid(const WorldExtras& x, size_t i) {
+  if (x.clear == 1 || i >= x.world.pools.size()) return false;
+  const float alpha = x.world.pools[i].alpha;
+  return x.clear == 0 || alpha < 0 || alpha >= 1;
+}
+
+// The world's index of water slot `slot`; past the bodies when there is none.
+size_t water_of(const WorldExtras& x, int slot) {
+  for (size_t i = 0; i < x.world.kinds.size(); ++i)
+    if (x.world.kinds[i] == ba::kWater && slot-- == 0) return i;
+  return x.world.kinds.size();
+}
+
+// A solid water holds back all light within a hair of its surface, so it shows its own colour and
+// what it mirrors, and nothing under it.
+void make_solid(WorldExtras& x) {
+  constexpr float kHoldsBack = 2000;  // a metre's share: nothing past 2 mm
+  size_t slot = 0;
+  for (size_t i = 0; i < x.world.kinds.size() && slot < x.water.bodies.size(); ++i) {
+    if (x.world.kinds[i] != ba::kWater) continue;
+    float* const c = x.water.bodies[slot++].staged.c;
+    const ge::water::Rgb& own = x.world.world.bodies[i].optics.c;
+    const bool solid = is_solid(x, i);
+    c[0] = solid ? kHoldsBack : float(own.r);
+    c[1] = solid ? kHoldsBack : float(own.g);
+    c[2] = solid ? kHoldsBack : float(own.b);
+  }
+}
+
+}  // namespace
+
+bool eye_in_solid_water(const WorldExtras& x, const double eye[3], int clear) {
+  if (clear == 1) return false;
+  const int slot = ba::eye_water_body(x.scene->map, x.world, eye);
+  if (slot < 0 || clear == 0) return slot >= 0;
+  const size_t i = water_of(x, slot);
+  const float alpha = i < x.world.pools.size() ? x.world.pools[i].alpha : -1;
+  return alpha < 0 || alpha >= 1;
+}
+
 void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const gr::FrameView& view,
                     const ba::Options& options, const gr::FrameUniforms& uniforms,
                     std::span<const ba::Mover> movers, std::span<const ge::bake::Light> guests) {
@@ -331,7 +375,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes);
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
   ba::light_living_pools(x.living, x.scene->map, bsp, options, x.water, x.liquids, x.world, x.rows,
-                         guests);
+                         x.mirrors == 2 ? std::span<const ge::bake::Light>() : guests);
+  make_solid(x);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};
   ba::light_pools_by_sun(x.water, x.scene->map, x.world, sun);
@@ -685,7 +730,11 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
 
 void set_extras_air_draws(WorldExtras& x, int n) { x.liquids.air_draws = n; }
 void set_extras_flames(WorldExtras& x, bool on) { x.flames_drawn = on; }
-void set_extras_mirrors(WorldExtras& x, bool on) { x.liquids.reflections = on; }
+void set_extras_mirrors(WorldExtras& x, int mirrors, int clear) {
+  x.liquids.reflections = mirrors != 0;
+  x.mirrors = mirrors;
+  x.clear = clear;
+}
 
 void burn_extras(WorldExtras& x, std::span<const gr::Flame> fires) {
   x.mark_fires.assign(fires.begin(), fires.end());

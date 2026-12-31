@@ -274,10 +274,13 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .flags = gc::kArchive,
         .help = "Whether you can see through water, slime and lava, from above and from below. "
                 "The liquids of Quake III Arena's maps stay as those maps have them.",
-        .kind = gc::CvarKind::boolean,
-        .values = "0: never, whatever the map or r_wateralpha says, the liquids drawn with the "
-                  "game's own surface; 1: as the map, r_wateralpha and the picture's quality have "
-                  "it (the default)",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 2,
+        .values = "0: never, whatever the map or r_wateralpha says, though the water still "
+                  "ripples and mirrors; 1: as the map, r_wateralpha and the picture's quality "
+                  "have it (the default); 2: only where the map itself was painted see-through, "
+                  "as every competition ruleset has it",
         .related = "r_wateralpha r_water r_mirrors"},
        &picture.water_clear);
   bind(cv,

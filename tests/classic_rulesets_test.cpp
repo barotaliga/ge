@@ -90,17 +90,22 @@ TEST(smackdown_holds_the_league_settings) {
   CHECK(lock_of(s, "cl_physfps")->max == 77);
   CHECK(lock_of(s, "v_rollangle")->max == 5);
   CHECK(refuses(s, "timerefresh"));
-  // Nothing shows what is out of view: see-through liquids, reflections, shadows.
-  for (const char* n : {"r_water_clear", "r_mirrors", "r_shadows_live", "r_shadows"})
+  // Nothing shows what is out of view: no shadow of a player, an item or a shot, no light of
+  // theirs reaching further than the game's.
+  for (const char* n : {"r_shadows_live", "r_shadows", "r_fx_lights_reach"})
     CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "0", n);
+  // The level's own reflections stay, and liquids are clear only where the map is so.
+  for (const char* n : {"r_mirrors", "r_water_clear"})
+    CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "2", n);
+  // The modern picture and its light stay the player's.
+  CHECK(lock_of(s, "r_enhance") == nullptr && lock_of(s, "r_living") == nullptr);
 }
 
-// What the original games have of their own stays allowed: Quake II's see-through water and its
-// round shadows, and Quake III Arena's, are the game.
+// What the original games have of their own stays allowed: Quake II's round shadows, and Quake III Arena's, are the game.
 TEST(competition_leaves_each_game_what_it_always_had) {
   const gc::Ruleset& any = cl::competition_rulesets()[1];
   const gc::Ruleset& quake = cl::qw_rulesets()[1];
-  for (const char* n : {"r_water_clear", "r_shadows", "r_powershells", "r_itempulse"}) {
+  for (const char* n : {"r_shadows", "r_powershells", "r_itempulse"}) {
     CHECK_MSG(lock_of(any, n) == nullptr, n);
     CHECK_MSG(lock_of(quake, n) != nullptr && lock_of(quake, n)->value == "0", n);
   }

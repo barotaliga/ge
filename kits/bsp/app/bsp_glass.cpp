@@ -270,7 +270,7 @@ void prepare_bsp_glass(gpu::Device& device, const BspDraw& d, BspGlass& g, const
   for (int f = work.first; f < work.first + work.count; ++f) {
     float vp[16], inv[16];
     r::cube_face_matrices(f, r::kRoomProbeNear, vp, inv);
-    prepare_bsp_face(device, g.faces[f], main, vp, inv, eye);
+    prepare_bsp_face(device, g.faces[f], main, vp, inv, eye, d.options.mirror_level);
   }
 }
 
