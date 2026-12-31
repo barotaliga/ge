@@ -31,11 +31,10 @@ constexpr int kSlots = 32;
 
 double rules_time(const Q2Match& m) { return (*m.rules)->sv.time; }
 
-// A client on the map as a player: in the game, and not watching.
+// A client on the map as a player, or the window's own player: in the game, and not watching.
 bool playing(const Q2Match& m, int i) {
-  const Q2NetClient& c = m.net->clients[i];
   const sv::ClientInfo& r = (*m.rules)->clients[i];
-  return c.stage == Q2Slot::active && r.active && !r.spectator;
+  return q2_told(*m.net, i) && r.active && !r.spectator;
 }
 
 void say(Q2Match& m, int to, const std::string& line) {
@@ -80,7 +79,8 @@ gs::Team seat_team(const Q2Match& m, int i) {
 }
 
 // Every slot's name ("" a free one), for the words that name a player.
-// A slot's name: its client's, or for a seat the rules made themselves (a bot) its user info's.
+// A slot's name: its client's, or for a seat with no connection (the window's player, a bot of the
+// rules' own) its user info's.
 std::string seat_name(const Q2Match& m, int i) {
   if (m.net->clients[i].stage == Q2Slot::active) return m.net->clients[i].name;
   const sv::ClientInfo& r = (*m.rules)->clients[i];
@@ -144,7 +144,7 @@ void seats_turn(Q2Match& m) {
     const auto k = static_cast<size_t>(i);
     const Q2NetClient& c = m.net->clients[i];
     gs::LobbySeat& seat = m.lobby.seats[k];
-    const bool here = c.stage == Q2Slot::active;
+    const bool here = q2_told(*m.net, i);
     if (seat.used && (!here || m.seat_id[k] != c.userid || !playing(m, i))) {
       if (seat.team != gs::Team::none) m.team_left[team_index(seat.team)] += m.frags_seen[k];
       m.frags_seen[k] = 0;
@@ -161,7 +161,7 @@ void seats_turn(Q2Match& m) {
     }
     if (!here || seat.used || !playing(m, i)) continue;
     if (m.on && m.joining[k] == 0) {  // an invite or a pick lets a player past the lock
-      const std::string why = sv::lock_refusal(m.lobby, c.name);
+      const std::string why = sv::lock_refusal(m.lobby, seat_name(m, i));
       if (!why.empty()) {
         if ((m.held_out & bit) == 0) say(m, i, why);
         m.held_out |= bit;
@@ -169,7 +169,7 @@ void seats_turn(Q2Match& m) {
         continue;
       }
     }
-    gs::lobby_join(m.lobby, i, c.name, false, t);
+    gs::lobby_join(m.lobby, i, seat_name(m, i), false, t);
     if (m.joining[k] != 0) gs::teams_seat(m.teams, m.lobby, i, static_cast<gs::Team>(m.joining[k]));
     m.joining[k] = 0;
     m.seat_id[k] = c.userid;
@@ -473,9 +473,9 @@ bool coach_chat(Q2Match& m, int slot, const std::string& line) {
   std::array<gs::ChatSeat, sh::kMaxClients> seats;
   for (int i = 0; i < kSlots && i < sh::kMaxClients; i++) {
     gs::ChatSeat& d = seats[static_cast<size_t>(i)];
-    d.active = m.net->clients[i].stage == Q2Slot::active;
+    d.active = q2_told(*m.net, i);
     if (!d.active) continue;
-    d.name = m.net->clients[i].name;
+    d.name = seat_name(m, i);
     d.spectator = !playing(m, i);
     const gs::Team coaches = gs::coach_team(m.coaches, i);
     d.coach = coaches != gs::Team::none;
@@ -546,7 +546,7 @@ bool standby_words(Q2Match& m, int slot, const std::string& line) {
 bool hook(void* ctx, int slot, const std::string& line) {
   Q2Match& m = *static_cast<Q2Match*>(ctx);
   if (m.rules != nullptr && slot >= 0 && slot < kSlots && slot < sh::kMaxClients) {
-    const Q2NetClient& c = m.net->clients[slot];
+    const std::string name = seat_name(m, slot);
     const double t = m.net->now;
     if ((line.starts_with("say ") || line.starts_with("say_team ")) &&
         gs::referee_muted(m.referee, slot, t)) {
@@ -572,17 +572,17 @@ bool hook(void* ctx, int slot, const std::string& line) {
     }
     gs::TimeoutCaller who;
     who.slot = slot;
-    who.name = c.name;
+    who.name = name;
     const gs::Team side = seat_team(m, slot);
     const std::string side_name =
-        m.teams_on && side != gs::Team::none ? std::string(gs::team_name(side)) : c.name;
+        m.teams_on && side != gs::Team::none ? std::string(gs::team_name(side)) : name;
     who.side = side_name;
     who.player = playing(m, slot);
     if (gs::timeout_command(m.timeout, who, in_match(m), timeout_word(m, slot, line), m.net->now)) {
       timeout_turn(m);
       return true;
     }
-    if (m.on && c.stage == Q2Slot::active) {
+    if (m.on && q2_told(*m.net, slot)) {
       if (coach_chat(m, slot, line)) return true;
       if (m.coaches.candidate >= 0 && line.starts_with("vote ") && line != "vote yes" &&
           line != "vote no") {
@@ -603,7 +603,7 @@ bool hook(void* ctx, int slot, const std::string& line) {
     // A side is picked from the rules, which start him at its base: never the lobby's word.
     if (flags_played(m) && (line == "team" || line.starts_with("team ")))
       return m.prior != nullptr && m.prior(m.prior_ctx, slot, line);
-    if (m.teams_on && c.stage == Q2Slot::active) {
+    if (m.teams_on && q2_told(*m.net, slot)) {
       const gs::TeamsCaller tc{slot, gs::referee_is(m.referee, slot), &all};
       if (gs::teams_command(m.teams, m.lobby, tc, line, rules_time(m))) {
         say_book(m, m.teams.said, m.teams.to);
@@ -612,7 +612,7 @@ bool hook(void* ctx, int slot, const std::string& line) {
         return true;
       }
     }
-    if (m.on && c.stage == Q2Slot::active) {
+    if (m.on && q2_told(*m.net, slot)) {
       const std::string word =
           line == "unready" || line == "noready" ? std::string("notready") : line;
       if (gs::lobby_command(m.lobby, slot, word, rules_time(m))) {

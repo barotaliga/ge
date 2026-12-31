@@ -623,8 +623,8 @@ void listen_match_frame(ListenRecorder& r, const Listen& l, ge::console::Console
   // warm-up and scores: the game module's `match_phase`), in every game alike.
   ge::server::LobbyPhase phase = ge::server::LobbyPhase::warmup;
   bool phased = false;
-  if (l.server != nullptr && l.room != nullptr) {
-    phase = l.room->lobby.phase;
+  if (const ge::server::Lobby* seats = listen_seats(l); seats != nullptr) {
+    phase = seats->phase;
     phased = true;
   } else if (l.server != nullptr && l.rules != nullptr) {
     const shooters_edge::server::GameModule* m = shooters_edge::server::rules_module(*l.rules);

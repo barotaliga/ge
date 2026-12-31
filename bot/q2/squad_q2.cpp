@@ -218,6 +218,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   cc.fetch = false;
   cc.ask_arsenal = true;
   cc.ask_scores = true;
+  cc.ask_match = true;  // the lobby's warmup, for its `ready` (lobby_waits)
   cc.ask_feel = true;
   cc.into = &q->d;
   if (j.read_file)

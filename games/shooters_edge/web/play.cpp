@@ -228,8 +228,9 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       for (; b->log_read < b->log.size(); b->log_read++)
         std::printf("%s\n", b->log[b->log_read].c_str());
     set.faders(synth);
-    if (const bool is = l.room && l.room->lobby.seats[0].ready; is != ready)
-      ge::web::show_ready(ready = is);
+    if (const ge::server::Lobby* seats = cl::listen_seats(l);
+        ready != (seats != nullptr && seats->seats[0].ready))
+      ge::web::show_ready(ready = !ready);
     const bool locked = ge::web::take_play_input(canvas_id, in);
     if (!locked) in.mouse.dx = in.mouse.dy = 0;
     in.mouse.dx *= cl::kPageCounts;

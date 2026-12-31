@@ -43,7 +43,11 @@ bool host_words(void* g, const std::string& line) {
   Game& game = of(g);
   const size_t sp = line.find(' ');
   const std::string word = line.substr(0, sp);
-  if (word != "addbot" && word != "removebot") return false;
+  if (word != "addbot" && word != "removebot") {  // the lobby's, as a joined client says them
+    const Q2NetServer* net = game.net.get();
+    return game.match.on && net != nullptr && net->line_hook != nullptr &&
+           net->line_hook(net->hook_ctx, 0, line);
+  }
   const std::string rest = sp == std::string::npos ? std::string() : line.substr(sp + 1);
   if (!deathmatch(game)) return false;
   if (word == "removebot") {
@@ -67,6 +71,9 @@ bool host_words(void* g, const std::string& line) {
 void host_move(void* g, const sh::Packet& p) {
   sh::Packet own = p;
   own.client = 0;
+  Q2NetServer* net = of(g).net.get();
+  if (net != nullptr && net->move_hook != nullptr)  // the lobby's holds, as on a client's moves
+    for (sh::MoveCmd& c : own.cmds) net->move_hook(net->move_ctx, 0, c);
   of(g).host_moves.push_back(own);
 }
 
@@ -106,7 +113,8 @@ void host_bind(Game& g) {
   cl::ListenHost& h = *g.host;
   h.game = &g;
   h.rules = &g.rules;
-  h.room = nullptr;  // no lobby yet: the bots are seated as the server's bot seats hold them
+  h.room = nullptr;  // the bots are seated as the server's bot seats hold them
+  h.seats = g.match.on ? &g.match.lobby : nullptr;
   h.map = g.map;
   h.changes = g.changes;
   h.words = host_words;

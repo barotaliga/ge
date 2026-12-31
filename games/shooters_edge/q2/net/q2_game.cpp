@@ -283,6 +283,11 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   }
   q2_votes_open(game.votes, *game.net);  // after the logins: their hook runs first
   q2_match_open(game.match, *game.net, game.rules, game.match_cfg);  // its words before the votes'
+  if (game.host != nullptr && game.match.on) {  // the window's: its own settings, its player seated
+    game.match.lobby.settings.min_players = game.host->lobby_settings.min_players;
+    game.match.lobby.settings.countdown_s = game.host->lobby_settings.countdown_s;
+    game.host->seats = &game.match.lobby;
+  }
   game.match.votes = &game.votes.book;
   if (game.login) game.match.logins = &game.login->logins;  // a report's accounts
   return true;
