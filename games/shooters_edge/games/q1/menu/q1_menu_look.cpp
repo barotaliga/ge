@@ -183,7 +183,7 @@ struct LetterWord {
   std::string_view row, text;
 };
 constexpr LetterWord kLetterWords[] = {
-    {"demos", "Demos"}, {"games", "Select Game"}, {"ranked", "Ranked Game"}};
+    {"demos", "Demos"}, {"films", "Films"}, {"games", "Select Game"}, {"ranked", "Ranked Game"}};
 // Row `id`'s word in the strips' cut letters, or empty.
 std::string_view letter_word(const ClassicArt& art, std::string_view id) {
   if (art.letters.empty() || !art.of("q1")) return {};

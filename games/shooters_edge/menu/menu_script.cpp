@@ -25,8 +25,9 @@ constexpr size_t kMaxLine = 1024;
 constexpr int kMaxIncludes = 16;
 
 // The pages the game draws itself: a script's page by one of these names is left to ours.
-constexpr std::string_view kOursOnly[] = {"setup",    "load",        "save",  "servers", "demos",
-                                          "controls", "screenshots", "games", "stream"};
+constexpr std::string_view kOursOnly[] = {"setup",  "load",     "save",        "servers",
+                                          "demos",  "controls", "screenshots", "games",
+                                          "stream", "films",    "film"};
 
 bool ours_only(std::string_view page) {
   return std::find(std::begin(kOursOnly), std::end(kOursOnly), page) != std::end(kOursOnly);
