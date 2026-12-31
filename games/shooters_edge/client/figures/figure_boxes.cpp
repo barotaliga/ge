@@ -131,6 +131,8 @@ void figure_boxes(WorldModels& m, std::span<const Placed> placed, const Placed* 
     if (p.entity >= kCarriedEntity) b.matter.reset();   // in a hand: the hand's own is the body
     measure_figure(world, b, pose.shape->indices);
     if (!crate) place_feet(m, p, pose, b);
+    b.placed = true;
+    std::copy(w, w + 3, b.place);
     out.push_back(b);
     memo.now.push_back({stand, b});
   };
@@ -165,6 +167,8 @@ void own_figure(const Placed* self, int own, const gr::FrameView& view, bool fro
   b.hi[1] = float(view.eye[1] + kHeadUnits * u);
   b.lo[2] = float(view.eye[2] - kHalfUnits * u);
   b.hi[2] = float(view.eye[2] + kHalfUnits * u);
+  b.placed = true;
+  std::copy(view.eye, view.eye + 3, b.place);
   out.push_back(b);
 }
 
