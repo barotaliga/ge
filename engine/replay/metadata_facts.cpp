@@ -20,6 +20,16 @@ uint8_t colour(const std::optional<std::vector<int64_t>>& c, size_t i) {
   return static_cast<uint8_t>(std::clamp<int64_t>((*c)[i], 0, 15));
 }
 
+// The ping of somebody who watched `m`: of the last stretch as a spectator that reaches into it.
+int32_t watched_with(const Player& p, const Match* m) {
+  const int64_t from = m ? m->start_ms.value_or(0) : 0;
+  const int64_t to = m ? m->end_ms.value_or(INT64_MAX) : INT64_MAX;
+  int32_t ping = kNoFigure;
+  for (const Stretch& s : known(p.present))
+    if (s.as == "spectator" && s.from_ms < to && s.to_ms > from) ping = figure(s.ping_ms);
+  return ping;
+}
+
 }  // namespace
 
 const Match* shown_match(const Demo& demo) {
@@ -77,6 +87,7 @@ RecordingFacts facts_of(const Demo& demo) {
       r.name = p.name;
       r.spectator = p.present && !ever;
       if (m && m->players && !r.spectator) continue;  // played another match of the file
+      if (r.spectator) r.ping = watched_with(p, m);
       f.players.push_back(std::move(r));
     }
   return f;

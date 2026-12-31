@@ -179,6 +179,18 @@ TEST(a_trim_moves_the_times_and_forgets_what_it_cut) {
     CHECK(left[0].done == true && left[0].done_ms == 480'000);
     CHECK(left[1].done == false && !left[1].done_ms && !left[2].done);
   }
+  // The last ping of a stretch is told at its end.
+  for (const int64_t to : {900'000, 1'300'000}) {
+    d = two_matches();
+    md::Stretch watched;
+    watched.to_ms = 1'000'000, watched.as = "spectator", watched.ping_ms = 38;
+    std::vector<md::Player> people = md::known(d.players);
+    people.at(0).present = {watched};
+    d.players = people;
+    md::cut_to(d, 200'000, to);
+    const md::Stretch& left = md::known(md::known(d.players).at(0).present).at(0);
+    CHECK(left.from_ms == 0 && left.ping_ms.has_value() == (to > 1'000'000));
+  }
   // To the second match alone.
   d = two_matches();
   md::cut_to(d, 650'000, 1'250'000);

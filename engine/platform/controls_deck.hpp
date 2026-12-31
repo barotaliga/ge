@@ -66,6 +66,7 @@
 #include "input/controls_log.hpp"
 #include "input/controls_tape.hpp"
 #include "input/controls_watch.hpp"
+#include "input/held_presses.hpp"
 #include "input/move_script.hpp"
 #include "input/state.hpp"
 #include "platform/window.hpp"
@@ -164,8 +165,11 @@ class ControlsDeck {
   ControlsHost host_;
   console::SettingsLoan loan_;
   input::InputState live_, given_;  // the devices' own state, and what the game was given
-  int64_t ahead_ = 0;               // the game's clock less the wall's
-  uint64_t clock_ = 0;              // the game's clock last returned
+#ifdef __APPLE__
+  input::HeldPresses held_;  // elsewhere the events' times are not the device's own
+#endif
+  int64_t ahead_ = 0;   // the game's clock less the wall's
+  uint64_t clock_ = 0;  // the game's clock last returned
 
   bool want_record_ = false, want_stop_ = false;
   bool held_record_ = false;  // begun by a key that is held
