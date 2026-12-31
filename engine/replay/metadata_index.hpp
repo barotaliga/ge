@@ -40,6 +40,11 @@ struct DemoReader {
   // `out`.
   bool (*read)(std::span<const uint8_t> file, std::string_view name, Demo& out,
                std::string& error) = nullptr;
+  // `demo` put into the bytes of one of its own demos, in place of the description it had
+  // (metadata_block.hpp's `write_block` where the format allows it). Null: its demos hold none.
+  // False with a line saying why; what is in `file` then is not used.
+  bool (*embed)(std::vector<uint8_t>& file, std::string_view name, const Demo& demo,
+                std::string& error) = nullptr;
 };
 
 enum class Told : uint8_t {

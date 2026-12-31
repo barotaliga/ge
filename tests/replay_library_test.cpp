@@ -12,12 +12,14 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "check.hpp"
 #include "replay/library_index.hpp"
+#include "save/fields.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -113,6 +115,67 @@ TEST(finds_what_is_there_newest_first_and_reads_it_once) {
   CHECK(s.reads == 11);
 }
 
+// A description kept beside a recording, or a list for its folder, changes what the reader says.
+TEST(a_file_is_read_again_when_what_lies_beside_it_changed) {
+  Shelf s("ge_library_beside");
+  s.put("demos/a.rec", "keep", 30);
+  s.put("demos/b.rec", "halls", 20);
+  uint64_t beside_a = 0;
+  const auto number = [&](const std::string& path) {
+    return fs::path(path).filename() == "a.rec" ? beside_a : 7;
+  };
+  {
+    RecordingLibrary lib;
+    s.set_up(lib);
+    lib.set_beside(number);
+    lib.run_now();
+    lib.run_now();
+    CHECK(s.reads == 2);  // the same numbers: known
+    beside_a = 99;
+    lib.run_now();
+    CHECK(s.reads == 3);  // the one whose number changed, once
+    lib.run_now();
+    CHECK(s.reads == 3 && maps(lib) == "halls keep");
+  }
+  // The numbers are kept with the files, over a launch.
+  RecordingLibrary lib;
+  s.set_up(lib);
+  lib.set_beside(number);
+  lib.run_now();
+  CHECK(s.reads == 3);
+  beside_a = 0;  // taken away again
+  lib.run_now();
+  CHECK(s.reads == 4);
+}
+
+// The first index had no number: it is read as it stands, so nobody's recordings are read anew.
+TEST(an_index_from_before_the_numbers_is_still_read) {
+  ge::save::FieldOut old;
+  old.whole(0x42494c52);
+  old.whole(1);
+  old.text("r");
+  old.whole(1);
+  for (const char* text : {"/x/a.rec", "a.rec"}) old.text(text);
+  old.whole(5);          // bytes
+  old.signed_whole(6);   // written_s
+  old.signed_whole(-5);  // stamp
+  KeptRecording k;       // and the rest as today's index has it
+  k.facts.read = ReadState::ok;
+  k.facts.map = "keep";
+  const KeptRecording* const all[] = {&k};
+  const std::vector<uint8_t> now = write_library_index("r", all);
+  // Today's: the mark (5 bytes), the version, "r" (2), the count, two empty texts, bytes,
+  // written_s, stamp and beside at 0 (6), then the rest, then the seal the writer adds.
+  std::span<const uint8_t> body;
+  CHECK(ge::save::sealed_body(now, body));
+  old.bytes.insert(old.bytes.end(), body.begin() + 15, body.end());
+  old.seal();
+  std::vector<KeptRecording> back;
+  CHECK(read_library_index(old.bytes, "r", back) && back.size() == 1);
+  if (back.size() != 1) return;
+  CHECK(back[0].stamp == -5 && back[0].beside == 0 && back[0].facts.map == "keep");
+}
+
 TEST(a_folder_inside_another_or_in_a_circle_is_walked_once) {
   Shelf s("ge_library_circle");
   s.put("demos/in/a.rec", "keep", 30);
@@ -198,6 +261,7 @@ TEST(a_file_still_growing_is_listed_and_waits) {
 TEST(a_damaged_index_is_none) {
   KeptRecording k;
   k.stamp = -5;
+  k.beside = 1ull << 63;
   k.facts.path = "/x/a.rec";
   k.facts.read = ReadState::ok;
   k.facts.duration_ms = 1234567;
@@ -207,7 +271,8 @@ TEST(a_damaged_index_is_none) {
   const std::vector<uint8_t> bytes = write_library_index("r", all);
   std::vector<KeptRecording> back;
   CHECK(read_library_index(bytes, "r", back) && back.size() == 1);
-  CHECK(back[0].stamp == -5 && back[0].facts.duration_ms == 1234567);
+  CHECK(back[0].stamp == -5 && back[0].beside == 1ull << 63 &&
+        back[0].facts.duration_ms == 1234567);
   CHECK(back[0].facts.players[0].score == -3 && back[0].facts.players[0].deaths == kNoFigure);
   CHECK(back[0].facts.players[0].name == k.facts.players[0].name);  // any bytes at all
   CHECK(back[0].facts.teams[0].score == 7);

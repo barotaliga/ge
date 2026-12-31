@@ -21,13 +21,14 @@ using save::field;
 using save::many;
 
 template <class Io, class Kept>
-void every_field(Io& io, Kept& k) {
+void every_field(Io& io, Kept& k, uint64_t version) {
   auto& f = k.facts;
   field(io, f.path);
   field(io, f.name);
   field(io, f.bytes);
   field(io, f.written_s);
   field(io, k.stamp);
+  if (version > 1) field(io, k.beside);
   field(io, f.read);
   field(io, f.why);
   for (auto* s : {&f.format, &f.game, &f.map, &f.map_title, &f.mode, &f.server, &f.recorder})
@@ -60,7 +61,7 @@ std::vector<uint8_t> write_library_index(std::string_view reader,
   out.whole(kLibraryIndexVersion);
   out.text(reader);
   out.whole(kept.size());
-  for (const KeptRecording* k : kept) every_field(out, *k);
+  for (const KeptRecording* k : kept) every_field(out, *k, kLibraryIndexVersion);
   out.seal();
   return std::move(out.bytes);
 }
@@ -70,11 +71,12 @@ bool read_library_index(std::span<const uint8_t> bytes, std::string_view reader,
   kept.clear();
   save::FieldIn in;
   if (!save::sealed_body(bytes, in.bytes)) return false;
-  if (in.whole() != kMark || in.whole() != kLibraryIndexVersion || in.text() != reader)
-    return false;
+  if (in.whole() != kMark) return false;
+  const uint64_t version = in.whole();
+  if (version == 0 || version > kLibraryIndexVersion || in.text() != reader) return false;
   kept.resize(in.count());
   for (KeptRecording& k : kept) {
-    every_field(in, k);
+    every_field(in, k, version);
     if (k.facts.read == ReadState::waiting || k.facts.read > ReadState::elsewhere) in.good = false;
     if (!in.good) break;
   }

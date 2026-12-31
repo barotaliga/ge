@@ -840,7 +840,8 @@ report with its place in the recording, the game adds its statistics (`ServerGam
 
 `replay find` takes the DEMOS page's words (`map:dm3`, `score:>50`, `2004-03`, `-bots`) and lists the demos
 they are found in. It reads only the end of a `.ged`, not the recording. `--embed` writes the
-description into a `.ged` that has none.
+description into the demo itself: a `.ged`, or a game's own demo where its reader has an `embed`
+(`metadata::DemoReader`). The file is written whole beside the old one, takes its place and keeps its time.
 
 A demo series (`.geds`) is listed entry by entry, `night.geds!/2-dm2.ged`. Each time a match ends, a server's
 recording also writes what it can tell so far into its track `metadata` (`kRecordMetadataTrack`), so a
@@ -963,7 +964,9 @@ is any game's.
 - **Known by size and time.** The index (`<game>.recordings`) keeps what was read. It is replaced
   whole, now and then during a long scan and at its end. Damaged, or from another reader version, it
   is no index and everything is read again. A folder that does not open now keeps its recordings in
-  the index, unlisted.
+  the index, unlisted. A game whose reader also looks at a file beside the recording (`duel.rec.json`,
+  a folder's list) gives `set_beside`: a number for what lies there, kept in the index, and a
+  recording whose number changed is read again.
 - **Another game's files.** Games may share an ending or a folder. The reader answers false with
   `ReadState::elsewhere`, and the file is known, not opened again, and in no list, search or count.
   In a folder that has shown one, a file not read yet is listed only once it is known to be this
