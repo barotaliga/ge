@@ -512,7 +512,7 @@ struct Filming {
     tan_half = now.tan_half;
     if (open_share) *open_share = 1;
     if (!plan.stage.clear || trails.empty()) return now.eye;
-    constexpr int kHalf = static_cast<int>(kGive / kTick + 0.5), kAll = kHalf * 4 + 3;
+    constexpr int kHalf = static_cast<int>(kGive / (kTick * 0.999)), kAll = kHalf * 4 + 3;
     const int first = static_cast<int>(std::floor(t / kTick)) - kHalf * 2;
     const Stretch* st = plan.stretch(t);  // never into the next scene: it may be another map
     std::array<double, kAll> clear;

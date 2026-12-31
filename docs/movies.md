@@ -127,7 +127,8 @@ scene "Before it" from semi 1:02 to 1:09
 A camera that follows or looks at a player never shakes: a wall draws it in gently and lets it out
 gently, however the player runs and looks about. A player who dies and comes back somewhere else near
 the end of a shot is not flown after, the shot stays where they fell; in the middle of a long one the
-view cuts to them, as it does through a teleporter.
+view cuts to them, as it does through a teleporter. The aim is eased over a quarter of a second, so
+someone thrown by a blast can leave a long lens' picture: take a shorter one there.
 
 A scene is any stretch of any demo, as short as wanted and as often as wanted, each time with other
 cameras. It lasts exactly its stretch, slowed or hurried as its `speed` lines say. Recordings of
@@ -136,7 +137,7 @@ different maps may follow each other.
 ## Its look
 
 `config night.cfg` above the scenes is for the whole film; in a scene, for that scene and over the
-film's. `set r_exposure 0.7` is one setting. They are in force while the film plays or is saved, and
+film's. `set gamma 0.7` is one setting. They are in force while the film plays or is saved, and
 the player's own come back after it, however it ends; nothing is saved over them meanwhile, so a game
 that dies in the middle has them as they were.
 
