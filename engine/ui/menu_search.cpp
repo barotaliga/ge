@@ -8,6 +8,7 @@
 #include "ui/menu_search.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace ge::ui {
@@ -56,7 +57,7 @@ std::vector<std::string> typed_words(std::string_view text) {
   return out;
 }
 
-enum class Found : int { no, inside, word, first };
+enum class Found : uint8_t { no, inside, word, first };
 
 Found find_in(const Folded& in, std::string_view word) {
   Found best = Found::no;
