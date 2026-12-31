@@ -131,10 +131,11 @@ TEST(every_level_over_zero_lights_the_rooms_by_their_lamps) {
   CHECK(w.picture.living == 0);
 }
 
-// The figures' shadows under the lamps' own light climb too: none, then one lamp's, up to four.
+// The figures' shadows under the lamps' own light climb too, from one lamp's up to four. Under 4 no
+// figure has one (Stop::off): the one there is left to what a fire burns on, which is the level's.
 TEST(a_figures_shadows_climb_with_the_level) {
   Window w;
-  const int want[] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4};
+  const int want[] = {0, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4};
   for (int level = 1; level < sm::kQualityLevels; ++level) {
     w.con.execute("r_quality " + std::to_string(level));
     const ge::bsp::app::Options o =
