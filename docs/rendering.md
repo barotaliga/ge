@@ -1645,6 +1645,9 @@ out at the pixel, every frame, from the lamps as they are now.
   most throw its shadow, held from frame to frame (`render/relight_holds.hpp`): a lamp must be worth
   a third more to take another's place, and the two shadows cross-fade. A figure
   with a material (`MorphSkin::has_material`) gleams from each of those lamps by its roughness and metal.
+- **The still view** (`RelightSettings::still_view`, `Relight::still_group`). The same field and
+  lamps bound with a second info block in which no guest shines and the live bounce is off: a view
+  that must not tell of a rocket, a blast or a powerup (a mirror in a competition) is drawn with it.
 - **A fire's shadows stir with its flame** (`set_relight_sway`). A lamp that stands within a metre
   of one of the map's fires burns in it (`lamp_fires`), and its flame wanders off its place by a tenth
   of its height (a wall torch 8 cm, a bonfire 20 cm; at 3 cm nobody saw it) in two slow swings an axis at `r_fire_speed`'s
