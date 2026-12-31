@@ -1,0 +1,581 @@
+// The deck's commands, its recording and its play-back, frame by frame (controls_deck.hpp).
+//
+// ge:summary Records and plays back a player's controls behind poll_input, with its commands
+// ge:keywords controls_record controls_play controls_stop controls-deck snapshot-rebuilt report
+// ge:skill input
+// ge:test tests/platform_controls_test.cpp
+#include "platform/controls_deck.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <map>
+#include <sstream>
+
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
+
+#include "core/safe_path.hpp"
+#include "platform/reveal.hpp"
+
+namespace ge::platform {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr std::string_view kEnding = ".controls";
+constexpr std::string_view kState = ".controls-save";      // the game as it stood, beside it
+constexpr double kLongest = 30 * 60;                       // a recording's length, seconds
+constexpr uint64_t kLoadLimitNs = 120ull * 1'000'000'000;  // a map that never comes up
+constexpr uint16_t kEnterKey = 40, kPadEnterKey = 88, kEscapeKey = 41;
+
+std::string path_words(const fs::path& p) {
+  const auto u8 = p.u8string();
+  return {u8.begin(), u8.end()};
+}
+
+fs::path path_of(std::string_view words) { return {std::u8string(words.begin(), words.end())}; }
+
+template <class... A>
+std::string words(const char* format, A... a) {
+  std::array<char, 256> out{};
+  std::snprintf(out.data(), out.size(), format, a...);
+  return out.data();
+}
+
+std::string stamp() {
+  const std::time_t now = std::time(nullptr);
+  std::tm t{};
+#ifdef _WIN32
+  localtime_s(&t, &now);
+#else
+  localtime_r(&now, &t);
+#endif
+  return words("%04d%02d%02d-%02d%02d%02d", t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour,
+               t.tm_min, t.tm_sec);
+}
+
+std::string text_of(const fs::path& file) {
+  std::ifstream in(file, std::ios::binary);
+  std::ostringstream text;
+  text << in.rdbuf();
+  return text.str();
+}
+
+// Whether what the program prints is read in a terminal, not kept in a file or by another program.
+bool from_terminal() {
+#ifdef _WIN32
+  return _isatty(_fileno(stdout)) != 0;
+#else
+  return isatty(STDOUT_FILENO) != 0;
+#endif
+}
+
+std::string file_words(std::string_view name) {
+  std::string out;
+  for (const char c : name)
+    out += (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
+                   c == '_'
+               ? c
+               : '_';
+  return out;
+}
+
+// A setting a recording neither keeps nor changes: the window, the sound device, the network, the
+// folders and the player's name are this machine's; a password or a path is nobody else's to see.
+bool of_the_machine(const console::Cvar& v) {
+  static constexpr std::array<std::string_view, 7> kKinds = {"vid_", "s_",   "fs_", "cfg_",
+                                                             "net_", "con_", "sys_"};
+  if (v.flags & (console::kReadOnly | console::kProgramWide)) return true;
+  if (v.name == "name" || input::secret_setting(v.name)) return true;
+  if (v.value.starts_with('/') || v.value.starts_with('~') || v.value.find(":\\") < 3) return true;
+  return std::ranges::any_of(kKinds, [&](std::string_view k) { return v.name.starts_with(k); });
+}
+
+void json_text(std::ostream& out, std::string_view s) {
+  out << '"';
+  for (const char c : s) {
+    if (c == '"' || c == '\\')
+      out << '\\' << c;
+    else if (static_cast<unsigned char>(c) < 32)
+      out << ' ';
+    else
+      out << c;
+  }
+  out << '"';
+}
+
+// The snapshot as the backend would have made it from the events the game is given.
+void snapshot_of(const input::InputState& s, InputSnapshot& in) {
+  for (size_t k = 0; k < in.held.size(); k++) {
+    in.held[k] = s.keys_held[k];
+    in.pressed[k] = s.keys_pressed[k];
+  }
+  in.pointer_x = s.mouse.x;
+  in.pointer_y = s.mouse.y;
+  const auto held = static_cast<uint32_t>(s.mouse.buttons.held);
+  const auto bit = [&](input::MouseButton b, uint32_t to) {
+    return (held >> static_cast<unsigned>(b)) & 1u ? to : 0u;
+  };
+  in.pointer_buttons = bit(input::MouseButton::left, 1) | bit(input::MouseButton::middle, 2) |
+                       bit(input::MouseButton::right, 4);
+}
+
+}  // namespace
+
+ControlsDeck::ControlsDeck(console::Console& console, ControlsHost host)
+    : console_(console), host_(std::move(host)) {
+  using console::Args;
+  using console::Console;
+  console_.add_command("controls_record",
+                       "[name]: records your keys, mouse and controllers from here, with the map "
+                       "and your place on it. Again: stops.",
+                       [this](Console&, const Args& a) { ask_record(a[1]); });
+  console_.add_command("controls_stop",
+                       "Stops recording your controls, or gives them back to you while a "
+                       "recording plays.",
+                       [this](Console&, const Args&) { want_stop_ = true; });
+  console_.add_command(
+      "controls_play",
+      "<file or last> [clock] [fast] [nolook] [nosettings] [quit] [report=<file>]: plays recorded "
+      "controls. The map loads and your player does what was recorded; ESCAPE stops it.",
+      [this](Console&, const Args& a) { ask_play(a, false); });
+  console_.add_command(
+      "controls_play_here",
+      "<file or last> [clock] [fast]: plays recorded controls from where you stand, on the map you "
+      "are on. Bind it to a key to repeat a move; ESCAPE stops it.",
+      [this](Console&, const Args& a) { ask_play(a, true); });
+  console_.add_command("controls_at",
+                       "<seconds> <command>: runs a command that far into a recording being "
+                       "played, or into the next one.",
+                       [this](Console& c, const Args& a) {
+                         char* end = nullptr;
+                         const double t = std::strtod(a[1].c_str(), &end);
+                         if (a.size() < 3 || end == a[1].c_str() || t < 0) {
+                           c.print("controls_at <seconds> <command>");
+                           return;
+                         }
+                         at_.emplace_back(t, a.size() == 3 ? a[2] : a.rest(1));
+                       });
+  console_.add_command("controls_folder", "Shows the folder your recorded controls are in.",
+                       [this](Console& c, const Args&) {
+                         std::error_code ec;
+                         fs::create_directories(folder(), ec);
+                         c.print(path_words(folder()));
+                         std::string why;
+                         if (!reveal(path_words(folder()), true, &why)) c.print(why);
+                       });
+  for (const char* name : {"controls_record", "controls_stop", "controls_play",
+                           "controls_play_here", "controls_at", "controls_folder"})
+    console_.set_command_related(name,
+                                 "controls_record controls_stop controls_play controls_play_here "
+                                 "controls_at controls_folder");
+}
+
+fs::path ControlsDeck::folder() const {
+  const fs::path f = (host_.folder ? host_.folder() : fs::path(".")) / "controls";
+  std::error_code ec;
+  const fs::path whole = fs::absolute(f, ec);
+  return ec ? f : whole.lexically_normal();
+}
+
+// ---------------------------------------------------------------------------- recording
+
+void ControlsDeck::ask_record(std::string_view name) {
+  if (playing()) return;  // the recording's own key for it, played back
+  if (recording()) {
+    want_stop_ = true;
+    return;
+  }
+  name_ = name;
+  want_record_ = true;
+}
+
+void ControlsDeck::begin_record(uint64_t clock, const InputSnapshot& in) {
+  want_record_ = false;
+  if (host_.to_game) host_.to_game();
+  input::ControlsStart start;
+  if (host_.describe) host_.describe(start);
+  std::vector<uint8_t> state;
+  if (host_.state) state = host_.state();
+  start.set_fact("window", words("%dx%d", in.width_px, in.height_px));
+  if (host_.place) start.place = host_.place();
+  for (const console::Cvar* v : std::as_const(console_).cvars().sorted())
+    if (!of_the_machine(*v) && v->value != v->own_default())
+      start.settings.emplace_back(v->name, v->value);
+  for (int m = 0; m < console::kBindModes; m++) {
+    const auto mode = static_cast<console::BindMode>(m);
+    for (const auto& [key, command] : console_.binds().table(mode))
+      start.binds.push_back({std::string(console::mode_name(mode)), key, command});
+  }
+  for (const auto& [name, alias] : console_.aliases()) start.aliases.emplace_back(name, alias.body);
+
+  std::string stem = file_words(name_);
+  if (stem.empty()) {
+    const std::string map = file_words(start.fact("map"));
+    stem = (map.empty() ? "menu" : map) + "-" + stamp();
+  }
+  std::error_code ec;
+  fs::create_directories(folder(), ec);
+  path_ = folder() / path_of(stem + std::string(kEnding));
+  for (int n = 2; fs::exists(path_, ec); n++)
+    path_ = folder() / path_of(stem + "-" + std::to_string(n) + std::string(kEnding));
+  if (!state.empty()) {
+    std::ofstream save(fs::path(path_).replace_extension(kState), std::ios::binary);
+    save.write(reinterpret_cast<const char*>(state.data()),
+               static_cast<std::streamsize>(state.size()));
+  }
+  file_.open(path_, std::ios::binary);
+  if (!file_.is_open()) {
+    console_.print("Your controls can't be recorded: " + path_words(path_) +
+                   " could not be written.");
+    return;
+  }
+  // The ENTER that ran the command from the console is no part of what follows.
+  input::InputState held = live_;
+  held.keys_held[kEnterKey] = held.keys_held[kPadEnterKey] = false;
+  recorder_.begin(start, held, clock);
+  console_.print("Recording your controls. Type controls_stop when you are done.");
+}
+
+void ControlsDeck::end_record() {
+  if (!recording()) return;
+  recorder_.end();
+  file_ << recorder_.take();
+  file_.close();
+  bool whole = !file_.fail();
+  // Written as it went, so nothing was lost to a crash; now once more without the noise.
+  input::ControlsFile f;
+  std::string text = text_of(path_), error;
+  if (whole && input::read_controls(text, f, error)) {
+    input::tidy_controls(f, console::usage_key);
+    text = input::write_controls(f);
+    std::ofstream out(path_, std::ios::binary);
+    out << text;
+    out.close();
+    whole = !out.fail();
+  }
+  last_ = path_;
+  console_.print(words("Your controls were recorded: %.1f seconds, in", recorder_.seconds()));
+  console_.print(path_words(path_));
+  if (!whole) console_.print("The disk may be full: the end of the recording is missing.");
+  if (recorder_.typed())
+    console_.print("It holds everything you typed meanwhile, chat and console too.");
+  // One block to copy out of the terminal the game was started from: it plays as it is.
+  if (host_.terminal ? host_.terminal() : from_terminal()) {
+    std::fflush(stdout);
+    std::fwrite(text.data(), 1, text.size(), stdout);
+    std::fflush(stdout);
+  }
+}
+
+// ---------------------------------------------------------------------------- playing
+
+void ControlsDeck::ask_play(const console::Args& a, bool here) {
+  if (playing()) return;
+  if (a.size() < 2) {
+    console_.print(a[0] + " <file or last>: which recording? controls_folder shows them.");
+    return;
+  }
+  if (recording()) {
+    console_.print("Your controls are being recorded. Type controls_stop first.");
+    return;
+  }
+  pace_ = input::ControlsPace::frames;
+  settings_ = look_ = true;
+  quit_ = false;
+  here_ = here;
+  report_.clear();
+  const bool operators = console::operators_words(a.source, a.where);
+  for (size_t i = 2; i < a.size(); i++) {
+    const std::string& w = a[i];
+    if (w == "clock")
+      pace_ = input::ControlsPace::clock;
+    else if (w == "fast")
+      pace_ = input::ControlsPace::fast;
+    else if (w == "nolook")
+      look_ = false;
+    else if (w == "nosettings")
+      settings_ = false;
+    else if (w == "quit")
+      quit_ = true;
+    else if (w.starts_with("report=") && operators)
+      report_ = path_of(w.substr(7));
+    else {
+      console_.print(a[0] + " does not know \"" + w +
+                     "\". It takes clock, fast, nolook, nosettings, quit and report=<file>.");
+      return;
+    }
+  }
+
+  fs::path file;
+  std::error_code ec;
+  if (a[1] == "last") {
+    file = last_;
+    fs::file_time_type newest{};
+    if (file.empty())
+      for (const auto& e : fs::directory_iterator(folder(), ec))
+        if (e.path().extension() == kEnding && (file.empty() || e.last_write_time(ec) > newest)) {
+          file = e.path();
+          newest = e.last_write_time(ec);
+        }
+  } else if (operators || core::stays_inside(a[1])) {
+    const fs::path named = path_of(a[1]);
+    std::vector<fs::path> places = {folder() / named,
+                                    folder() / path_of(a[1] + std::string(kEnding))};
+    if (operators) places.push_back(named);
+    for (const fs::path& p : places)
+      if (file.empty() && fs::is_regular_file(p, ec)) file = p;
+  }
+  // What stops it before it began ends the program all the same when asked to: nobody is there.
+  const auto fail = [&](const std::string& why) {
+    console_.print(why);
+    if (quit_) console_.append("quit");
+  };
+  if (file.empty()) {
+    fail(a[1] == "last" ? "There are no recorded controls in " + path_words(folder()) + "."
+                        : "There are no recorded controls called " + a[1] + ".");
+    return;
+  }
+  std::string error;
+  tape_ = {};
+  if (!input::read_controls(text_of(file), tape_, error)) {
+    fail(path_words(file.filename()) + ": " + error);
+    return;
+  }
+  if (tape_.frames.empty()) {
+    fail(path_words(file.filename()) + " holds no controls: it was stopped at once.");
+    return;
+  }
+  const std::string no = host_.refuses_play && host_.load && host_.ready
+                             ? host_.refuses_play()
+                             : "This game can't play recorded controls.";
+  if (!no.empty()) {
+    fail(no);
+    return;
+  }
+  if (here_ && !(host_.place && host_.place())) {
+    fail("You are not on a map.");
+    return;
+  }
+  const std::string save = text_of(fs::path(file).replace_extension(kState));
+  state_.assign(save.begin(), save.end());
+  path_ = file;
+  phase_ = Phase::asked;
+}
+
+bool ControlsDeck::borrows(const console::Cvar& v) const {
+  if (of_the_machine(v)) return false;
+  if (here_ && (v.flags & (console::kServer | console::kServerInfo | console::kCheat)))
+    return false;
+  return (look_ && !here_) || !v.name.starts_with("r_");
+}
+
+void ControlsDeck::borrow_settings() {
+  loan_.take(console_);
+  if (!settings_) return;
+  // Every setting as the recording had it: the value it names, or the default when it names none.
+  std::map<std::string, std::string> to;
+  for (const console::Cvar* v : std::as_const(console_).cvars().sorted())
+    if (borrows(*v) && (v->flags & (console::kArchive | console::kServer)))
+      to[v->name] = v->own_default();
+  for (const auto& [name, value] : tape_.start.settings) {
+    const console::Cvar* v = std::as_const(console_).cvars().find(name);
+    if (v != nullptr && borrows(*v)) to[v->name] = value;
+  }
+  for (const auto& [name, value] : to) loan_.set(console_, name, value);
+  // Over the player's own: a recording names the keys it presses, and one a person added to it by
+  // hand does what it does for them.
+  for (const auto& b : tape_.start.binds) {
+    console::BindMode mode = console::BindMode::game;
+    if (!console::parse_mode(b.mode, mode)) continue;
+    if (b.command.empty())
+      console_.binds().remove(mode, b.key);
+    else
+      console_.binds().set(mode, b.key, b.command);
+  }
+  for (const auto& [name, body] : tape_.start.aliases) console_.set_alias(name, body, true);
+}
+
+void ControlsDeck::begin_play(uint64_t clock) {
+  if (host_.to_game) host_.to_game();
+  if (host_.put && !here_) host_.put(tape_.start);
+  // What the game holds is what it was given, not what the devices hold.
+  const uint64_t wall = now_ns();
+  player_.begin(tape_, pace_, given_, clock, wall);
+  played_ = 0;
+  slowest_ = {};
+  left_ns_ = 0;
+  phase_ = Phase::playing;
+  std::ranges::stable_sort(at_, {}, &std::pair<double, std::string>::first);
+}
+
+void ControlsDeck::play_frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
+  // This frame's own work, without the wait for the next one's time.
+  const double here =
+      left_ns_ != 0 && now > left_ns_ ? static_cast<double>(now - left_ns_) * 1e-9 : 0;
+  if (here > slowest_.here) {
+    slowest_.here = here;
+    slowest_.at = player_.seconds();
+    const auto& f = tape_.frames;
+    slowest_.recorded = played_ > 0 && played_ < f.size()
+                            ? static_cast<double>(f[played_].t_ns - f[played_ - 1].t_ns) * 1e-9
+                            : 0;
+  }
+  wait_until_ns(player_.due_ns());
+  std::optional<input::ControlsPlace> place;
+  if (host_.place && !here_) place = host_.place();
+  input::WindowMoment window;
+  const uint64_t wall = std::max(now, now_ns());
+  clock_ = std::max(clock_, player_.frame(wall, q, window, place ? &*place : nullptr));
+  while (played_ < tape_.frames.size() &&
+         static_cast<double>(tape_.frames[played_].t_ns) * 1e-9 <= player_.seconds())
+    played_++;
+  in.focus_lost = window.focus_lost;
+  in.focus_gained = window.focus_gained;
+  while (!at_.empty() && at_.front().first <= player_.seconds()) {
+    console_.append(at_.front().second);
+    at_.erase(at_.begin());
+  }
+  left_ns_ = now_ns();
+}
+
+void ControlsDeck::report(std::string_view how) {
+  if (here_ && report_.empty()) return;  // a move on a key says nothing
+  const input::ControlsDrift& d = player_.drift();
+  const input::ControlsSummary s = input::summarize(tape_);
+  console_.print(words("Recorded controls %.*s after %.1f of %.1f seconds.",
+                       static_cast<int>(how.size()), how.data(), player_.seconds(), s.seconds));
+  if (d.places > 0)
+    console_.print(
+        d.left_at < 0
+            ? words("Your player kept to the recorded path (%.2f units off at most).", d.worst)
+            : words("Your player left the recorded path at %.1f seconds: %.0f units off "
+                    "at most, %.0f at the end.",
+                    d.left_at, d.worst, d.last));
+  console_.print(words("Longest picture here: %.0f ms, at %.1f seconds (%.0f ms when recorded).",
+                       slowest_.here * 1e3, slowest_.at, slowest_.recorded * 1e3));
+  console_.print(
+      words("Longest when recorded: %.0f ms, at %.1f seconds.", s.longest * 1e3, s.longest_at));
+  if (report_.empty()) return;
+  std::ofstream out(report_, std::ios::binary);
+  out << "{\"file\": ";
+  json_text(out, path_words(path_.filename()));
+  out << ", \"map\": ";
+  json_text(out, tape_.start.fact("map"));
+  out << ", \"how\": ";
+  json_text(out, how);
+  out << words(", \"seconds\": %.3f, \"recorded_seconds\": %.3f, \"frames\": %d", player_.seconds(),
+               s.seconds, s.frames)
+      << words(
+             ", \"places\": %d, \"worst\": %.6g, \"worst_at\": %.3f, \"last\": %.6g, "
+             "\"left_at\": %.3f",
+             d.places, d.worst, d.worst_at, d.last, d.left_at)
+      << words(", \"slowest_ms\": %.2f, \"slowest_at\": %.3f, \"slowest_recorded_ms\": %.2f",
+               slowest_.here * 1e3, slowest_.at, slowest_.recorded * 1e3)
+      << words(", \"recorded_slowest_ms\": %.2f, \"recorded_slowest_at\": %.3f}\n", s.longest * 1e3,
+               s.longest_at);
+  if (!out) console_.print("The report could not be written to " + path_words(report_) + ".");
+}
+
+void ControlsDeck::end_play(std::string_view how, input::Queue* q) {
+  if (phase_ == Phase::off) return;
+  const bool began = phase_ == Phase::playing;
+  phase_ = Phase::off;
+  if (began && q != nullptr) player_.end(now_ns(), *q);
+  loan_.give_back(console_);
+  at_.clear();
+  if (began) report(how);
+  if (quit_) console_.append("quit");
+}
+
+// ---------------------------------------------------------------------------- the frame
+
+uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
+  input::update(live_, q);
+  const auto ran_on = [&] {
+    clock_ = std::max(clock_, static_cast<uint64_t>(static_cast<int64_t>(now) + ahead_));
+  };
+
+  if (phase_ == Phase::off) {
+    const uint64_t before = clock_ != 0 ? clock_ : now;
+    ran_on();
+    if (recording() && (want_stop_ || recorder_.seconds() > kLongest)) end_record();
+    want_stop_ = false;
+    if (want_record_) begin_record(before, in);
+    if (recording()) {
+      std::optional<input::ControlsPlace> place;
+      if (host_.place) place = host_.place();
+      const input::WindowMoment window{in.focus_lost, in.focus_gained, in.resized ? in.width_px : 0,
+                                       in.resized ? in.height_px : 0};
+      recorder_.frame(clock_, q, window, place ? &*place : nullptr);
+      file_ << recorder_.take();
+      file_.flush();  // kept though the game stops here
+    }
+    input::update(given_, q);
+    return clock_;
+  }
+
+  // The player's own hands: only ESCAPE is theirs while the recording has the controls.
+  const bool escape = live_.keys_pressed[kEscapeKey];
+  std::string stop = want_stop_ || escape ? "stopped" : "";
+  want_stop_ = false;
+  if (stop.empty()) {
+    if (const std::string no = host_.refuses_play(); !no.empty()) {
+      console_.print(no);
+      stop = "stopped";
+    }
+  }
+  q.clear();
+  q.read_ns = now;
+  in.focus_lost = in.focus_gained = false;
+
+  if (stop.empty() && phase_ == Phase::asked) {
+    borrow_settings();
+    std::string why;
+    asked_ns_ = now;
+    ran_on();
+    phase_ = Phase::loading;
+    if (here_) {
+      begin_play(clock_);
+    } else if (!host_.load(tape_.start, state_, why)) {
+      console_.print(why.empty() ? "The recording's map could not be loaded." : why);
+      stop = "stopped";
+    }
+  } else if (stop.empty() && phase_ == Phase::loading) {
+    ran_on();
+    if (host_.ready()) {
+      const std::string size = words("%dx%d", in.width_px, in.height_px);
+      if (tape_.start.fact("window") != size)
+        console_.print("Recorded in a window of " + std::string(tape_.start.fact("window")) +
+                       ", played in one of " + size + ": clicks in menus may miss.");
+      begin_play(clock_);
+    } else if (now - asked_ns_ > kLoadLimitNs) {
+      console_.print("The recording's map did not come up.");
+      stop = "stopped";
+    }
+  } else if (stop.empty()) {
+    play_frame(now, in, q);
+    if (player_.done()) stop = "played";
+  }
+  if (!stop.empty()) {
+    end_play(stop, &q);
+    ahead_ = static_cast<int64_t>(clock_) - static_cast<int64_t>(now_ns());
+  }
+  input::update(given_, q);
+  snapshot_of(given_, in);
+  return clock_;
+}
+
+void ControlsDeck::close() {
+  end_record();
+  quit_ = false;
+  end_play("stopped", nullptr);
+}
+
+}  // namespace ge::platform

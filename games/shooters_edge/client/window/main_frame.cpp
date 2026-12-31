@@ -277,12 +277,18 @@ FrameEnd main_frame(MainRun& r) {
   r.early.freeze.waited(1e-6 * static_cast<double>(read_ns - waits_ns));
   ge::platform::poll_input(*window, input, *devices, queue);
   r.early.freeze.read(1e-6 * static_cast<double>(ge::platform::now_ns() - read_ns));
-  if (ge::platform::alt_enter(input, console))  // not the menu's ENTER too
+  // The player's controls recorded or played back, and the game's clock (main_controls.cpp).
+  const uint64_t now = r.deck.frame(ge::platform::now_ns(), input, queue);
+  const int64_t ahead_ns = static_cast<int64_t>(now) - static_cast<int64_t>(ge::platform::now_ns());
+  const bool replayed = r.deck.playing();
+  if (std::exchange(r.late.play_begins, false)) last = now;  // no time before its first picture
+  if (ge::platform::alt_enter(input, console))               // not the menu's ENTER too
     input.pressed[static_cast<size_t>(ge::platform::Key::enter)] = false;
-  const uint64_t now = ge::platform::now_ns();
   const double frame_s = static_cast<double>(now - last) * 1e-9;
-  // The game's time: whole refreshes at vsync (vid_steady: even motion); a timedemo's measured.
-  const double wall = vsync ? ge::platform::game_dt(pacing, frame_s) : frame_s;
+  // The game's time: whole refreshes at vsync (vid_steady: even motion); a timedemo's measured, and
+  // so is a frame of controls recorded or played: the same lengths, whatever screen shows them.
+  const double wall =
+      vsync && !replayed && !r.deck.recording() ? ge::platform::game_dt(pacing, frame_s) : frame_s;
   game_t += wall;
   const double t = game_t;
   last = now;
@@ -380,8 +386,8 @@ FrameEnd main_frame(MainRun& r) {
                                                 return e.type == ge::input::EventType::mouse_motion;
                                               }),
            .events = queue.events.size()});
-      !froze.empty())
-    console.print(froze);  // the frame before this one stood still
+      !froze.empty() && !replayed)  // a play-back's frames are as long as the recorded ones
+    console.print(froze);           // the frame before this one stood still
   // The lobby's keys every frame, a server's joined as the window's own: F1 ready or break, F2
   // the other team, F4 the warmup or the screen, there F5 and F6 a bot more or less, ENTER start.
   {
@@ -393,7 +399,8 @@ FrameEnd main_frame(MainRun& r) {
     cl::lobby_keys(listen, k, to_server);
   }
   const bool captured = mouse.held;  // a recipe (-recipes) plays with the pointer free too
-  const bool playing = !(con_keys.held || (!captured && !args.recipes) || was_open || page_up);
+  const bool playing =
+      !(con_keys.held || (!captured && !args.recipes && !replayed) || was_open || page_up);
   const ge::input::InputState& played = playing ? held : idle;
   // The mouse's buttons and wheel to the game's binds (the keyboard's went with the console's
   // keys above); the moves let go while the menu or the console has the keys.
@@ -428,7 +435,8 @@ FrameEnd main_frame(MainRun& r) {
       game_start, con_view, t,
       (attract && bench.active && demo_shown) || listen.map || game_menu.open() || tv_watch.on);
   mic_frame(r, t);  // the microphone, read into a server joined or the match here
-  cl::local_frame(cl::local_server(), console);  // the game's own server in the window, if any
+  cl::local_frame(cl::local_server(), console,
+                  ahead_ns);  // the game's own server in the window, if any
   auto joined = sn::RemoteStep::waiting;
   if (remote.active || (bench_map && !bench.active)) {
     const bool hands = playing && !game_menu.open();

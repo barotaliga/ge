@@ -52,6 +52,7 @@
 #include "shooters_edge/games/q2/server/q2_native.hpp"
 #include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "temp_dir.hpp"
@@ -416,4 +417,29 @@ TEST(spectator_is_a_setting_a_player_types_before_joining) {
   CHECK(info.spectator == "1");
   con.execute("spectator watchers");  // a server's spectators' password
   CHECK(info.spectator == "watchers");
+}
+
+// Recorded controls start where he stood (client/window/main_controls.cpp): the rules stand him
+// there as he moved, his view the one the window sends.
+TEST(a_player_is_stood_where_a_recording_began) {
+  cl::Listen l;
+  if (!start(l)) return;
+  for (int i = 0; i < 80; i++) cl::listen_frame(l, {});
+  const shooters_edge::server::GameModule* m = shooters_edge::server::rules_module(*l.rules);
+  CHECK(m != nullptr && m->place_player != nullptr);
+  if (m == nullptr || m->place_player == nullptr) return;
+  shooters_edge::server::PlayerPlace at;
+  at.origin = cl::player_state(l).origin + sh::Vec3f{24, 0, 0};
+  at.view = {10, 45, 0};
+  at.velocity = {100, 0, 0};
+  CHECK(m->place_player(*l.rules, 0, at));
+  const cl::PlayerState there = cl::player_state(l);
+  CHECK(there.origin.x == at.origin.x && there.velocity.x == 100);
+  l.view = at.view;
+  sh::MoveCmd cmd;
+  cmd.angles = l.view;
+  cl::listen_frame(l, cmd);
+  CHECK(cl::player_state(l).origin.x > at.origin.x);
+  CHECK(l.view.x == 10 && l.view.y == 45);
+  CHECK(!m->place_player(*l.rules, 7, at));  // nobody plays there
 }

@@ -22,6 +22,14 @@
 // with the page's items: a row out of sight has an empty box (no width, no height) at the end it is
 // past, which nothing hits or draws.
 //
+// THE PLAYER'S SIZE (`MenuStyle::size`, menu_size.hpp) scales everything drawn, the small print
+// too. With `fill` the page still has the whole screen: more rows stand before it scrolls and the
+// column keeps the width it had at size 1, so values get the room the smaller words leave. Without
+// it the page is the size-1 page made smaller, in the middle of the screen. The size is the one the
+// player asked for down to where a long page's words stop being readable; there it scrolls instead.
+//
+// An advanced row the menu does not show (`Menu::shown`) takes no room; its box is empty.
+//
 // `layout_problems` names what a reader of a screenshot would flag: an item's words wider than
 // its slab, a slab off the screen or out of the safe area, two slabs overlapping. The `menu` lab
 // fails on any of them at every reference viewport.
@@ -29,6 +37,7 @@
 // ge:summary A menu laid out (landscape column, portrait sheet) and drawn: slabs, focus, hints
 // ge:keywords ui menu view layout responsive landscape portrait column slab focus highlight
 // ge:keywords long-page scroll scrolling rows-in-sight more-mark readable smallest-size
+// ge:keywords menu_scale menu_fill
 // ge:keywords hint footer help logo safe-area scale style theme accent animation glide
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
@@ -41,6 +50,7 @@
 #include "ui/draw.hpp"
 #include "ui/font.hpp"
 #include "ui/menu.hpp"
+#include "ui/menu_size.hpp"
 
 namespace ge::ui {
 
@@ -61,6 +71,8 @@ struct MenuStyle {
   float item_height = 52, prominent_height = 72, gap = 8, radius = 6;
   float column_width = 440, margin = 64, pad = 20;
   float tracking = 1.5f;  // letter spacing of the slabs' words, px at the reference
+
+  MenuSize size;  // the player's menu_scale and menu_fill
 
   Color text = hex(0xffffff);
   Color text_dim = hex(0xffffff, 0.68f);

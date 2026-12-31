@@ -52,6 +52,7 @@
 #include "input/state.hpp"
 #include "net/voice_codec.hpp"
 #include "platform/audio.hpp"
+#include "platform/controls_deck.hpp"
 #include "platform/devices.hpp"
 #include "platform/menu_keys.hpp"
 #include "platform/pacing.hpp"
@@ -402,6 +403,8 @@ struct MainLate {
   shooters_edge::client::GameContent game_content;
   // The saves (the campaign's whole game: listen.hpp's `listen_save`), `<game>/saves/<name>.save`.
   std::string load_ask;  // a save the console asked to load (loaded where a map change is made)
+  std::vector<uint8_t> load_bytes;  // that save itself, when no file holds it (main_controls.cpp)
+  bool play_begins = false;         // recorded controls start on this frame (main_controls.cpp)
   // The held weapons (held.hpp): a classic game's own, else ours (the folder given, or the tree's).
   std::vector<ge::viewmodel::HeldModel> weapons;
   bool weapons_at_eye = false;  // `weapons` is a classic game's own (held.hpp's load_held_set)
@@ -545,6 +548,8 @@ struct MainRun {
   ge::console::CommandsFeed& commands;
   ge::server::RouterKeep& router;
   ge::platform::DevicesPtr& devices;
+  ge::platform::ControlsDeck&
+      deck;  // the player's controls recorded and played (main_controls.cpp)
   uint64_t& frame_start_ns;
   double& game_t;
   ge::gpu::FrameGate& gate;
@@ -802,6 +807,10 @@ std::string start_folders(DataSwitch& data, Args& args, const std::string& prefs
                           std::vector<std::filesystem::path>& series, BaseGame& base);
 void data_frame(MainRun& r);
 std::string setup_note(MainRun& r);  // SELECT GAME's note with no game open: a folder not there
+
+// The player's controls recorded and played back (main_controls.cpp): what the window answers the
+// deck's questions with (platform/controls_deck.hpp). `stages`: the frame's state, once it is set.
+ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stages);
 
 // Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
 void wire_discord(MainEarly& early);

@@ -158,6 +158,9 @@ constexpr auto kMtflLocks = join(kOurs, kOursInQuake,
 constexpr std::array kStrictRefused{
     RuleRefusal{.command = "+rjump"},
     RuleRefusal{.command = "+rrjump"},
+    // His own hands played back from a recording.
+    RuleRefusal{.command = "controls_play"},
+    RuleRefusal{.command = "controls_play_here"},
     // The recipe commands (a window started with -recipes drives itself with them): never a hand
     // that plays for the player, whatever the ruleset.
     RuleRefusal{.command = "sleep"},
@@ -213,6 +216,9 @@ constexpr std::array<std::string_view, 30> kTeamMacroCommands{"if",
 constexpr std::array kAidsRefused{
     RuleRefusal{.command = "+rjump"},
     RuleRefusal{.command = "+rrjump"},
+    // His own hands played back from a recording.
+    RuleRefusal{.command = "controls_play"},
+    RuleRefusal{.command = "controls_play_here"},
     // The recipe commands (a window started with -recipes drives itself with them): never a hand
     // that plays for the player, whatever the ruleset.
     RuleRefusal{.command = "sleep"},
