@@ -1,10 +1,10 @@
 // A set of textures made into the cache (games/shooters_edge/enhance/texture_set.hpp), on
 // pictures painted here: several at once write the same files, index and counts as one at a time,
 // never report two items at once, and a run stopped part way goes on from its journal; two names
-// of one folder are made once; a picture's own alpha is written beside its maps.
+// of one folder are made once; a picture keeps its own alpha.
 //
 // ge:summary Tests a set of textures: several at once as one by one, resumed, one a folder, alpha
-// ge:keywords test enhance texture-set enhance_set workers one_a_folder journal alpha glow
+// ge:keywords test enhance texture-set enhance_set workers one_a_file journal alpha glow
 // ge:skill enhance testing
 #include <atomic>
 #include <cstdint>
@@ -20,6 +20,7 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/enhance/pipeline.hpp"
 #include "shooters_edge/enhance/stage_run.hpp"
 #include "shooters_edge/enhance/texture.hpp"
@@ -108,7 +109,7 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
     ce::Journal journal;
     journal.open(root / name, "set", "key", false);
     ce::Reports rep{o, ce::Stage::textures, &journal};
-    ce::TextureSet set{root / name, "walls", textures, &pal, [&](const ce::PackTexture& t) {
+    ce::TextureSet set{root / name, "walls", ge::classic::texture_file, textures, &pal, [&](const ce::PackTexture& t) {
                          return ce::enhance_texture(t.name, ce::Material::stone, t.indexed, t.width,
                                                     t.height, pal, o.textures);
                        }};
@@ -123,8 +124,8 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
   CHECK(one.files == four.files);
   CHECK(bytes_of(root / "one/walls/index.txt") == bytes_of(root / "four/walls/index.txt"));
   for (const ce::PackTexture& t : textures)
-    for (const char* map : {"albedo.png", "relief.png"}) {
-      const fs::path file = fs::path("walls") / t.name / map;
+    for (const fs::path& file : {ge::classic::texture_file(t.name),
+                                 ge::classic::relief_file(ge::classic::texture_file(t.name))}) {
       const std::string got = bytes_of(root / "four" / file);
       CHECK_MSG(!got.empty() && got == bytes_of(root / "one" / file), file.string());
     }
@@ -140,9 +141,9 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
   ge::test::clear_dir(root);
 }
 
-TEST(two_names_of_one_folder_are_made_once) {
+TEST(two_names_of_one_file_are_made_once) {
   std::vector<ce::PackTexture> textures = {blocks("Wall1"), blocks("rock"), blocks("wall1")};
-  ce::one_a_folder(&textures);
+  ce::one_a_file(&textures);
   CHECK(textures.size() == 2 && textures[0].name == "Wall1" && textures[1].name == "rock");
 }
 
@@ -166,21 +167,21 @@ TEST(those_someone_waits_for_are_made_first) {
     order += t.name;
     return ce::enhance_texture(t.name, t.indexed, t.width, t.height, pal, o.textures);
   };
-  CHECK_MSG(ce::enhance_set({root, "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
             error);
   CHECK_MSG(order == "bdac", order);
   // Those alone: no index yet.
   order.clear();
   o.only_sooner = true;
   CHECK_MSG(
-      ce::enhance_set({root / "alone", "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+      ce::enhance_set({root / "alone", "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
       error);
   CHECK_MSG(order == "bd", order);
   CHECK(!fs::exists(root / "alone/walls/index.txt"));
   ge::test::clear_dir(root);
 }
 
-TEST(a_picture_s_own_alpha_is_written_beside_its_maps) {
+TEST(a_picture_keeps_its_own_alpha) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_alpha";
   ge::test::clear_dir(root);
   const std::vector<ce::PackTexture> textures = {coloured("grate"), blocks("wbrick1")};
@@ -195,13 +196,12 @@ TEST(a_picture_s_own_alpha_is_written_beside_its_maps) {
                ? ce::enhance_texture(t.name, ce::Material::metal, t.rgba, t.glow, options())
                : ce::enhance_texture(t.name, t.indexed, t.width, t.height, palette(), options());
   };
-  CHECK_MSG(ce::enhance_set({root, "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
             error);
-  CHECK(!fs::exists(root / "walls/wbrick1/alpha.png"));
-  const auto alpha = ge::lab::read_png((root / "walls/grate/alpha.png").string());
+  const auto alpha = ge::lab::read_png((root / ge::classic::texture_file("grate")).string());
   CHECK(alpha && alpha->width == kSide * kScale && alpha->height == kSide * kScale);
   if (alpha) {
-    const auto at = [&](int x) { return alpha->rgba[size_t(20 * alpha->width + x) * 4]; };
+    const auto at = [&](int x) { return alpha->rgba[size_t(20 * alpha->width + x) * 4 + 3]; };
     CHECK(at(kScale * 6) == 0 && at(kScale * 24) == 255);  // cut where the picture is cut
   }
   ge::test::clear_dir(root);

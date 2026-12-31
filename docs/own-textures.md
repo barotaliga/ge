@@ -112,3 +112,26 @@ take them all.
 the maps, `kits/bsp/surface_maps.hpp` lays them into a map's atlas, `client/world/own_thing_maps.hpp` puts
 them on the models of a game drawn by materials, and `enhance/own_maps.hpp` makes the missing ones (`client/world/own_maps_job.hpp` runs it beside the
 game). The rows are in [`docs/goals/M152.md`](goals/M152.md).
+
+## The upscaled graphics in ezQuake, or for a friend
+
+Everything Shooter's Edge upscales of a game can be taken out as one file:
+
+```
+secli upscale quake --out=quake-upscaled.pak
+```
+
+A name ending in `.pak` or `.pk3` gives one file, any other name a folder. It takes what is upscaled
+already, makes the rest and says how far it is. It can be stopped and run again: it goes on where it
+was. It writes over nothing unless you add `--replace`. `quakeworld`, `quake2` and `quake3` work the
+same way.
+
+- **In ezQuake**: put the file in the `qw` folder (or in `id1`) and start it. For the new letters,
+  type `gl_consolefont conchars` in its console.
+- **To a friend**: send them the file. They need their own Quake: none of the game's own files are in
+  it, and nothing about your computer.
+- `--no-sounds` leaves the sounds out. ezQuake tells other players about changed sounds of weapons
+  and items (`f_modified`), and some leagues do not allow them.
+
+The same files lie loose in the cache folder (`secli path enhanced`), in each game's `upscaled/`, under
+the names ezQuake looks for: that folder can be copied as it is, but it is several times larger.

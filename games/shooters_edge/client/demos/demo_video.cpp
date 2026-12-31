@@ -32,6 +32,7 @@
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/map_load.hpp"
@@ -102,7 +103,7 @@ void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Imag
     const std::filesystem::path cache = content_cache(files);
     // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
     if (!cache.empty() &&
-        (caption_glyphs_from_png(cache / "pictures" / "enhanced" / "conchars.png", &glyphs) ||
+        (caption_glyphs_from_png(cache / ge::classic::picture_file("conchars"), &glyphs) ||
          caption_glyphs_from_png(cache / "pictures" / "conchars.png", &glyphs))) {
       from = "cache";
       return;

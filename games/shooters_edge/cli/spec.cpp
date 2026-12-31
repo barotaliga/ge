@@ -604,9 +604,10 @@ gc::Spec make() {
   s.demo_words = demo_words;
 #if SE_CLASSIC_ENHANCE
   s.commands = ge::enhance::cli::commands();  // classic enhance's group, when built
+  s.command_flags = ge::enhance::cli::command_flags();
 #endif
   for (const ge::gamecli::Command& c : ge::bsp::cli::commands()) s.commands.push_back(c);
-  s.command_flags = ge::bsp::cli::command_flags();
+  for (const gc::CommandFlags& f : ge::bsp::cli::command_flags()) s.command_flags.push_back(f);
   // The toolkit's qc and map rows, their tools run in this process, and its mod rows: the game
   // loads C++ mod packages.
   s.offers = ge::quakec::cli::tools();

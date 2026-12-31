@@ -33,7 +33,9 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 - **Ship the pipeline, never its output.** The shareware pack may be passed on only unchanged;
   its textures, sounds and maps stay its authors'. Everything this plugin derives (upscaled
   textures, generated maps, rebaked light) is written to the player's cache and nowhere else.
-  Nothing derived from the pack is ever committed, attached to a PR or put in a release.
+  Nothing derived from the pack is ever committed, attached to a PR or put in a release. A player
+  may take their own out (`upscale`, `share.hpp`): that is theirs to do, and it holds only what
+  another client reads, none of the pack's own files.
   Pictures for a PR come from the tests' own fixtures. The user may ask to see the real pack's
   results: those go on a PRIVATE Artifact page for them alone, never linked from the PR.
 - **Read any pack that reads; name the ones that are known.** `source.hpp`'s `kKnownPacks` lists
@@ -71,18 +73,20 @@ A new piece a game must read goes in `games/shooters_edge/classic/enhance/`, nev
 | `shooters_edge/classic/content/profile.hpp/.cpp` (the classic plugin's, read here) | The content profiles (`kProfiles`): a classic game's base folder, numbered packs, asset kinds (maps, sounds, models, sprites, pictures) and named files (palette, wad, start map, full-game marker); `q1_profile`, `find_profile`, `asset_name`, `assets_of`, `read_palette`. Every stage finds its files through `Source::profile`, never a path of its own |
 | `enhance/texture.hpp/.cpp` | One texture enhanced, from palette indices or from a full-colour picture and its glow bytes, by the engine's texture grower (`engine/blueprint/picture.hpp`): the options (`EnhanceOptions`: the scale, the relief, whether it tiles), `fitted_scale` (no side past 4096), `grow_large` (the wait for memory when several are drawn at once), `material_of`, `never_drawn` |
 | `enhance/texture_set.hpp/.cpp`, `stage_run.hpp` | A set of textures made into one folder, several at once (`enhance_set`; how many: `beside_a_game` in `texture.hpp`, over `core::run_pieces`), and what a stage keeps while it runs (its journal, its reports, whether the run was given up: `RunOptions::leg`) |
+| `shooters_edge/classic/enhance/layout.hpp/.cpp`, `layout_move.cpp` | Where every enhanced file lies, for the stages and the readers alike: `upscaled/` under the names other clients (ezQuake) look for, so that folder is a drop-in as it is, and what only we read beside it (`relief/`, the indexes, `models/*.glb`). `settle_layout` moves a cache of the earlier layout over by renames. Never build one of these paths by hand |
+| `enhance/share.hpp/.cpp` | `share_upscaled`: the pipeline run, then `upscaled/` as one folder, .pak or .pk3 for another client or a friend, the walls JPEG and the rest packed PNG; `share_words`, what to tell whoever gets it |
 | `shooters_edge/classic/enhance/cache.hpp/.cpp` | The cache's root (`GE_CLASSIC_CACHE`, else the per-user cache folder), the per-pack layout, stage records, whole-file writes, `safe_name` |
 | `enhance/lightmaps.hpp/.cpp` | The lightmap stage: `texture_means` (the enhanced albedo's means, else the pack's pixels) and `light_map`, each map rebaked by `bsp::rebake_map` into `lightmaps/<map>.gerb` |
 | `enhance/sound.hpp/.cpp` | The sound enhancer: `read_wav`, `write_wav` (the loop start in a `cue ` chunk), `reduce_noise`, `extend_band`, `enhance_sound` |
 | `enhance/models.hpp/.cpp` | The models stage: `enhance_models` (every model as glTF with enhanced skins, sprites' frames as PNGs, the index and `replaced.txt`), `drop_glowing` |
 | `shooters_edge/classic/enhance/replace.hpp` | `kReplacements`: the pack files the engine draws its own effect in place of (file, effect id, keep the glowing parts, why) |
 | `enhance/pictures.hpp/.cpp` | The pictures stage: `pack_pictures` (the wad's pictures and font sheet, the `gfx/` pictures; the palette and colour map left out), `picture_rgba` (index 255 see-through, index 0 in the font sheet), `enhance_picture` (drawn by the same grower as a drawing: no grain, no wrap, the see-through outline drawn too, the font sheet's cells set apart); read back by `cached_picture` under `scr_upscale` |
-| `enhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a full-colour game runs every stage in place: its maps rebaked, its WAVs, its model skins into `skins/`, its 2D pictures with their alpha into `pictures/enhanced/` |
+| `enhance/pipeline.hpp/.cpp` | `run_pipeline`: the stages pack → textures → lightmaps → sounds → models → pictures, each skipped when its recorded key is current; `pack_textures` (a palette game's merged packs), `files_textures` (a full-colour game's maps' face pictures and glows through its search path); a full-colour game runs every stage in place: its maps rebaked, its WAVs, its model skins and its 2D pictures under their own paths |
 | `shooters_edge/classic/enhance/weapons.hpp/.cpp` | The held weapons (M48b): `held_from_morph` (the eye frame into the held frame, wound back out, the fullbright skin texels as glow), `classic_weapon_row`, `probe_under` (the lightmap under the player, 128 = 1), `muzzle_flash_light`, `flame_lights`, `pack_weapons`, `classic_fire_of` and `classic_fire_frame` (each weapon's muzzle-fire look and rate, the firing frames); the labs `classic-weapons` and `classic-weapons-fire` (GPU) |
 | `shooters_edge/classic/enhance/stored_png.hpp/.cpp` | `StoredPng`: the cache's own uncompressed PNGs read row by row with no checksum, what `cached.cpp` reads first; any other PNG goes to `lab::read_png`. Keep the stages writing with `lab::encode_png` |
 | `shooters_edge/classic/enhance/cached.hpp/.cpp` | The cache read back by a game: `find_cache`, `cached_texture` (the albedo, glow in alpha), `cached_surface` (normal x, y, height and roughness in one texel, for the BSP scene's surface atlas: `r_relief`, `r_parallax`), `cached_skins`, `cached_picture`, `cached_rebake`, `cached_sound` (a sound's WAV, played in place of the pack's under `s_upscale`) |
 | `shooters_edge/classic/enhance/shells.hpp/.cpp` | The spent cases (`r_shells`): the hull, brass and heavy brass; which of the engine's cases each is drawn as and its size (`casing_size`, `render/casing.hpp`), its landing sound by the surface's class (`casing_sound`, named `ce/shell/<case>/<class>/<variant>`); which gun throws which is each game's |
-| `enhance/tool/main.cpp` | The `enhance` executable (`verify`, `run`, `status`), one JSON object an answer |
+| `enhance/tool/main.cpp` | The `enhance` executable (`verify`, `run`, `share`, `status`), one JSON object an answer |
 
 Beside it in the engine: `engine/vfs/zip.hpp` (the zip reader, also the `.pk3` container),
 `engine/assets/inflate.hpp`'s `inflate_raw`, `engine/assets/sha256.hpp`, and for the sounds
@@ -95,6 +99,7 @@ ge tool enhance -- verify <path>      # where the pack is, its digest, which rel
 ge tool enhance -- manifest <path>    # the packs' files as a known set's rows
 ge tool enhance -- run <path>         # every stage into the cache
 ge tool enhance -- run <path> --only=textures --scale=2 --limit=20   # a quick look
+ge tool enhance -- share <path> --out=up.pak   # everything upscaled as one pack for ezQuake
 ge tool enhance -- status             # the cache's packs and their stages
 ge tool enhance -- setup <path|https-url> --basedir=<dir>   # a --game folder in one step
 make lab LAB=enhance                         # the fixtures before and after, every map

@@ -261,8 +261,9 @@ TEST(q2_models_keep_their_own_names_and_their_outside_skins_and_frames) {
   CHECK(fs::exists(dir / "models" / "items_armor_tris.glb"));
   CHECK(fs::exists(dir / "models" / "items_health_tris.glb"));
   // The armour's skin came from its picture; the health's names one the pack lacks: no skin.
-  CHECK(fs::exists(dir / "models" / "items_armor_tris" / "skin0.png"));
-  CHECK(!fs::exists(dir / "models" / "items_health_tris" / "skin0.png"));
+  // The first is kept under the picture's own path, and listed there.
+  CHECK(fs::exists(dir / "upscaled/models/items/armor/skin.png"));
+  CHECK(!fs::exists(dir / "upscaled/models/items/health/skin.png"));
   std::vector<ge::assets::Image> big;
   CHECK(ge::classic::cached_skins(dir, ge::classic::model_name("models/items/armor/tris.md2"),
                                   uint32_t(skin.width), uint32_t(skin.height), &big) &&

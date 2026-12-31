@@ -789,7 +789,7 @@ shape it.
 whose eyes it is and their frags (a single-player level: the kills and secrets out of its totals),
 and the match: the teams' frags summed, best first, or a free-for-all's leader. The words are in the
 packs' own console font when they carry one (`conchars` in `gfx.wad`, or classic-enhance's copy in
-the pack's cache, `pictures/enhanced/conchars.png` first, which wins, so an enhanced font is what a
+the pack's cache, `upscaled/textures/charsets/conchars.png` first, which wins, so an enhanced font is what a
 video shows), else the engine's charset, a whole number of screen pixels to a font pixel (8 px a
 line at 360 lines, 24 at 1080). The status bar is drawn in the packs' pictures when they have them
 (enhanced when `scr_upscale` is on and the cache has them), as in the window.

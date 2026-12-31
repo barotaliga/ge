@@ -94,17 +94,17 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   CHECK(ge::classic::write_record(dir, "textures", "k"));
   CHECK(ge::classic::find_cache(pack, root) == dir);
 
-  picture(dir / "textures" / "wall1" / "albedo.png", 32, 16, 100);
-  picture(dir / "textures" / "lamp" / "albedo.png", 16, 16, 90);
+  picture(dir / "upscaled/textures/wall1.png", 32, 16, 100);
+  picture(dir / "upscaled/textures/lamp.png", 16, 16, 90);
   {
     // The lamp's glow: its left half lit.
     ge::lab::Picture g{16, 16, std::vector<uint8_t>(size_t{16} * 16 * 4, 0)};
     for (int y = 0; y < 16; y++)
       for (int x = 0; x < 8; x++) g.rgba[(size_t(y) * 16 + size_t(x)) * 4] = 200;
-    CHECK(ge::lab::write_png((dir / "textures" / "lamp" / "emissive.png").string(), g));
+    CHECK(ge::lab::write_png((dir / "upscaled/textures/lamp_luma.png").string(), g));
   }
   std::vector<uint8_t> rgba;
-  CHECK(ge::classic::cached_texture(dir, "WALL1", 16, 8, &rgba));  // 2x, by its folder's name
+  CHECK(ge::classic::cached_texture(dir, "WALL1", 16, 8, &rgba));  // 2x, in any case
   CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 100 && rgba[3] == 0);
   CHECK(ge::classic::cached_texture(dir, "lamp", 4, 4, &rgba));  // 4x
   CHECK(rgba[3] == 255 && rgba[(15 * 4) + 3] == 0);
@@ -117,47 +117,32 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
 
   // The relief: the normal's x, y, the height and the roughness in one texel, at the albedo's size.
   CHECK(!ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));  // no maps yet
-  picture(dir / "textures" / "wall1" / "normal.png", 32, 16, 128);
-  picture(dir / "textures" / "wall1" / "height.png", 32, 16, 200);
-  CHECK(!ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));  // no roughness
-  picture(dir / "textures" / "wall1" / "roughness.png", 32, 16, 190);
+  picture(dir / "relief/textures/wall1.png", 32, 16, 77);
   CHECK(ge::classic::cached_surface(dir, "WALL1", 32, 16, &rgba));
-  CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 128 && rgba[1] == 128 && rgba[2] == 200 &&
-        rgba[3] == 190);
-  // One file holds all four where it was made: read before the three.
-  picture(dir / "textures" / "wall1" / "relief.png", 32, 16, 77);
-  CHECK(ge::classic::cached_surface(dir, "wall1", 32, 16, &rgba));
   CHECK(rgba.size() == size_t{32} * 16 * 4 && rgba[0] == 77 && rgba[2] == 77);
   CHECK(!ge::classic::cached_surface(dir, "wall1", 16, 8,
                                      &rgba));  // the albedo's size, not the pack's
   CHECK(!ge::classic::cached_surface(dir, "*water", 32, 16, &rgba));
 
-  picture(dir / "models" / "soldier" / "skin0.png", 64, 32, 10);
-  picture(dir / "models" / "soldier" / "skin1.png", 64, 32, 20);
+  picture(dir / "upscaled/textures/models/soldier_0.png", 64, 32, 10);
+  picture(dir / "upscaled/textures/models/soldier_1.png", 64, 32, 20);
   std::vector<ge::assets::Image> skins;
   CHECK(ge::classic::cached_skins(dir, "soldier", 16, 8, &skins));
   CHECK(skins.size() == 2 && skins[1].width == 64 && skins[1].rgba[0] == 20);
   CHECK(!ge::classic::cached_skins(dir, "soldier", 15, 8, &skins));
   CHECK(!ge::classic::cached_skins(dir, "dog", 16, 8, &skins));
 
-  // A model's picture by its path (a Quake III figure's): the albedo, its alpha the glow, with the
-  // picture's own see-through beside it in alpha.png.
+  // A model's picture by its path (a Quake III figure's), its own see-through in its alpha.
   {
     ge::lab::Picture a{32, 32, std::vector<uint8_t>(size_t{32} * 32 * 4, 60)};
-    for (size_t i = 3; i < a.rgba.size(); i += 4) a.rgba[i] = 0;
-    a.rgba[3] = 220;  // its first texel glows
-    const fs::path at = dir / "skins" / ge::classic::safe_name("models/players/sarge/band");
-    fs::create_directories(at);
-    CHECK(ge::lab::write_png((at / "albedo.png").string(), a));
+    a.rgba[3] = 30;
+    fs::create_directories(dir / "upscaled/models/players/sarge");
+    CHECK(ge::lab::write_png((dir / "upscaled/models/players/sarge/band.png").string(), a));
   }
-  ge::assets::Image skin, glow;
-  CHECK(ge::classic::cached_skin(dir, "models/players/sarge/band.tga", 16, 16, &skin, &glow) == 2);
-  CHECK(skin.width == 32 && skin.rgba[0] == 60 && skin.rgba[3] == 255);  // no alpha.png: solid
-  CHECK(glow.width == 32 && glow.rgba[0] == 220 && glow.rgba[4] == 0);
-  picture(dir / "skins" / ge::classic::safe_name("models/players/sarge/band") / "alpha.png", 32, 32,
-          30);
+  ge::assets::Image skin;
+  CHECK(ge::classic::cached_skin(dir, "models/players/sarge/band.tga", 16, 16, &skin) == 2);
+  CHECK(skin.width == 32 && skin.rgba[0] == 60 && skin.rgba[3] == 30 && skin.rgba[7] == 60);
   CHECK(ge::classic::cached_skin(dir, "models/players/sarge/band", 16, 16, &skin) == 2);
-  CHECK(skin.rgba[3] == 30);
   CHECK(ge::classic::cached_skin(dir, "models/players/sarge/band.tga", 15, 16, &skin) == 0);
   CHECK(ge::classic::cached_skin(dir, "models/players/doom/band.tga", 16, 16, &skin) == 0);
   ge::test::clear_dir(root);

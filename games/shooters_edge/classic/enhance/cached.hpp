@@ -8,27 +8,27 @@
 // (cache.hpp's `pack_dir` of their `set_key` under the root),
 //   when its textures' stage has finished there.
 //   In a browser, what the hub sent of that game (sent.hpp), its pictures packed small.
-// - `cached_texture`: textures/<name>/albedo.png at 1, 2, 4 or 8 times the pack's size, as sRGB
-//   RGBA with alpha 255 where emissive.png glows (the classic's fullbright texels: lit by nothing
+// Where each file lies is layout.hpp's.
+//
+// - `cached_texture`: a texture's colours at 1, 2, 4 or 8 times the pack's size, as sRGB
+//   RGBA with alpha 255 where its `_luma` glows (the classic's fullbright texels: lit by nothing
 //   but themselves). The liquids' and the sky's textures are left to the pack: the renderers
 //   draw those their own way. The BSP scene never asks for them (draw_data.cpp, by the kinds the
 //   map marks: a 38 map's warp and sky flags); this reader also refuses Quake's by name ('*' or
 //   "sky"), for a caller with no map.
 // - `cached_surface`: the same texture's relief for a modern renderer to light it with, packed into
 //   one RGBA picture the albedo's size: the normal's x and y (tangent space, +Y up the picture),
-//   the height (255 the top) and the roughness, as relief.png holds them (an earlier cache's
-//   normal.png, height.png and roughness.png are read too).
-// - `cached_skins`: models/<name>/skin<k>.png, each skin of a model, the same size rule.
-// - `cached_picture`: pictures/enhanced/<name>.png, a 2D picture of the pack's (the status bar's,
+//   the height (255 the top) and the roughness.
+// - `cached_skins`: each skin of a model, the same size rule.
+// - `cached_picture`: a 2D picture of the pack's (the status bar's,
 //   the menus', the font sheet; pictures.hpp's names) upscaled with its see-through texels at alpha
 //   0, the same size rule; a HUD or a menu draws it at that many picture pixels a pixel.
-// - `cached_skin`: skins/<the picture's path without its ending, as a folder name>/albedo.png, a
-//   picture a model is painted with (Quake III's figures and things), its alpha the glow; alpha.png
-//   beside it when the picture has see-through texels of its own. The same size rule.
+// - `cached_skin`: a picture a model is painted with (Quake III's figures and things), by its path,
+//   its own see-through in its alpha. The same size rule.
 // - `cached_rebake`: lightmaps/<map>.gerb, the map's light rebaked (lightmaps.hpp), when it is
 //   whole and made for a map of the same vertices; lightmaps/<map>.src.gerb the same light made
 //   from the sources the player sees (`sourced`: bsp/light_sources.hpp, r_light_sources 2).
-// - `cached_sound`: sounds/<name> (its letter case ignored), a sound cleaned and brought to 48 kHz
+// - `cached_sound`: a sound (its letter case ignored) cleaned and brought to 48 kHz
 //   (sound.hpp), as the WAV the sounds' stage wrote; a game plays it in place of the pack's under
 //   s_upscale.
 //
@@ -112,10 +112,6 @@ class GameCaches {
   std::map<std::string, std::filesystem::path> found_;  // by "<game id>/<pack>"
 };
 
-// The folder texture `name`'s maps are read from: the second program's own when `dir` is its folder
-// and it holds the texture, else the pack's.
-std::filesystem::path texture_folder(const std::filesystem::path& dir, std::string_view name);
-
 // The enhanced copy of texture `name` (the pack's w x h) into `rgba`: (w k) x (h k) x 4, k the
 // cache's scale. False (and `rgba` untouched) when there is none of a size that fits.
 bool cached_texture(const std::filesystem::path& dir, std::string_view name, uint32_t w, uint32_t h,
@@ -140,11 +136,10 @@ uint32_t cached_picture(const std::filesystem::path& dir, std::string_view name,
                         uint32_t h, assets::Image* out);
 
 // The enhanced copy of the model picture at `path` ("models/players/sarge/band.tga"; the pack's
-// `w` x `h`) into `*out`: the albedo, its alpha the picture's own see-through (alpha.png; 255 with
-// none); the glow (the albedo's alpha) into `*glow` when it is given. The multiple of `w` x `h` it
-// is at (1, 2, 4 or 8), 0 (and both untouched) when the cache has none of a size that fits.
+// `w` x `h`) into `*out`, its alpha the picture's own see-through. The multiple of `w` x `h` it is
+// at (1, 2, 4 or 8), 0 (and `*out` untouched) when the cache has none of a size that fits.
 uint32_t cached_skin(const std::filesystem::path& dir, std::string_view path, uint32_t w,
-                     uint32_t h, assets::Image* out, assets::Image* glow = nullptr);
+                     uint32_t h, assets::Image* out);
 
 // The ending before ".gerb" of a map's light made from the sources the player sees.
 inline constexpr const char* kSourcedRebake = ".src";
