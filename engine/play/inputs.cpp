@@ -105,7 +105,7 @@ const LogReaderSpec* registered_log_reader() { return log_reader_slot(); }
 LogReaderRegister::LogReaderRegister(const LogReaderSpec& spec) { log_reader_slot() = &spec; }
 
 std::optional<InputLog> parse_log_bytes(std::span<const uint8_t> bytes, std::string& error) {
-  static constexpr std::string_view kStream = "gereplay";
+  static constexpr std::string_view kStream = "demofile";
   if (bytes.size() >= kStream.size() &&
       std::string_view(reinterpret_cast<const char*>(bytes.data()), kStream.size()) == kStream) {
     const LogReaderSpec* reader = registered_log_reader();

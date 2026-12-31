@@ -112,7 +112,10 @@ struct Config {
   int64_t delay_ms = 0;     // game time held back
   int max_viewers = 0;      // 0: no cap
   std::string game;         // "": any; else a source of another game is refused
-  bool relay = false;       // its source is another node: chat goes up, not down
+  // For a TV that shows several games: whether it shows this one (`game` then only names the TV's
+  // own in the refusal). Null: `game` decides.
+  bool (*shows)(std::string_view game) = nullptr;
+  bool relay = false;  // its source is another node: chat goes up, not down
 };
 
 struct Held {

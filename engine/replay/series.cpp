@@ -8,85 +8,18 @@
 
 #include <cstring>
 
+#include "replay/pictures.hpp"
+#include "replay/stream_numbers.hpp"
+
 namespace ge::replay {
+
+using namespace wire;
 
 namespace {
 
-constexpr uint8_t kMagic[8] = {'g', 'e', 's', 'e', 'r', 'i', 'e', 's'};
-constexpr uint8_t kSync[4] = {'G', 'S', 'E', 'N'};
+constexpr uint8_t kMagic[8] = {'d', 'e', 'm', 'o', 'l', 'i', 's', 't'};
+constexpr uint8_t kSync[4] = {'D', 'E', 'M', 'O'};
 constexpr size_t kHeaderFixed = sizeof kMagic + 2;
-
-void put_u(std::vector<uint8_t>& o, uint64_t v) {
-  while (v >= 0x80) {
-    o.push_back(static_cast<uint8_t>(v | 0x80));
-    v >>= 7;
-  }
-  o.push_back(static_cast<uint8_t>(v));
-}
-void put_bytes(std::vector<uint8_t>& o, std::span<const uint8_t> b) {
-  put_u(o, b.size());
-  o.insert(o.end(), b.begin(), b.end());
-}
-void put_text(std::vector<uint8_t>& o, std::string_view s) {
-  put_bytes(o, {reinterpret_cast<const uint8_t*>(s.data()), s.size()});
-}
-void put_meta(std::vector<uint8_t>& o, const Meta& m) {
-  put_u(o, m.size());
-  for (const auto& [k, v] : m) {
-    put_text(o, k);
-    put_text(o, v);
-  }
-}
-
-uint32_t fnv1a32(std::span<const uint8_t> b) {
-  uint32_t h = 2166136261u;
-  for (const uint8_t c : b) h = (h ^ c) * 16777619u;
-  return h;
-}
-
-struct In {
-  std::span<const uint8_t> b;
-  size_t at = 0;
-  bool bad = false;
-  uint64_t u() {
-    uint64_t v = 0;
-    for (int shift = 0; shift < 64; shift += 7) {
-      if (at >= b.size()) {
-        bad = true;
-        return 0;
-      }
-      const uint8_t c = b[at++];
-      v |= static_cast<uint64_t>(c & 0x7F) << shift;
-      if ((c & 0x80) == 0) return v;
-    }
-    bad = true;
-    return 0;
-  }
-  std::span<const uint8_t> take(uint64_t n) {
-    if (n > b.size() - at) {
-      bad = true;
-      at = b.size();
-      return {};
-    }
-    const auto r = b.subspan(at, static_cast<size_t>(n));
-    at += static_cast<size_t>(n);
-    return r;
-  }
-  std::span<const uint8_t> bytes() { return take(u()); }
-  std::string text() {
-    const auto t = bytes();
-    return {reinterpret_cast<const char*>(t.data()), t.size()};
-  }
-  Meta meta() {
-    Meta m;
-    const uint64_t n = u();
-    for (uint64_t i = 0; i < n && !bad; i++) {
-      std::string k = text();
-      m.emplace_back(std::move(k), text());
-    }
-    return m;
-  }
-};
 
 void put_entry(std::vector<uint8_t>& out, std::string_view name, const Meta& meta,
                std::span<const uint8_t> ged) {
@@ -117,7 +50,7 @@ Meta ged_meta(std::span<const uint8_t> ged) {
   for (const auto& kv : r.header.meta) out.push_back(kv);
   if (const std::optional<Trailer> t = read_trailer(ged))
     for (const auto& kv : t->meta)
-      if (kv.first != "report") out.push_back(kv);
+      if (kv.first != "report" && kv.first != kPicturesWord) out.push_back(kv);
   return out;
 }
 

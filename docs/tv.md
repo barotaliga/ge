@@ -74,7 +74,7 @@ a demo.
 fight's maps and rounds, a campaign run's levels, a night of matches between the same sides. Each
 entry is a whole `.ged`, unchanged, so splitting a series gives back the very files merged into it.
 
-- **Header.** Magic `geseries`, the version, the series' meta (`kind`: `matches` or `campaign`;
+- **Header.** Magic `demolist`, the version, the series' meta (`kind`: `matches` or `campaign`;
   `title`; `lineup`).
 - **Entries.** A sync marker, the entry's name, its meta (the replay file's header meta and final
   meta, read once when it was added, so listing a series opens no replay file), the replay file's

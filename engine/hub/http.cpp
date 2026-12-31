@@ -427,7 +427,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         dress_page(rs, p, spec, s.stills, req.target);
         show_busy(rs, shown_jobs());
         send(c, http_response(rs, req.method == "HEAD"));
-      } else if (Answer st; stats_answer(spec, s.accounts, req.target, s.unix_s, st)) {
+      } else if (Answer st; stats_answer(spec, s.accounts, req.target, s.unix_s, st, s.archive)) {
         s.stats.answered++;
         dress_page(st, p, spec, s.stills, req.target);
         show_busy(st, shown_jobs());

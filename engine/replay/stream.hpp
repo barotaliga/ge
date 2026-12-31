@@ -2,12 +2,12 @@
 // for a kept match and a live broadcast, the same bytes on disk and on the wire. A TV stream is a
 // file being written: a viewer that joins reads the header, then blocks from a keyframe on.
 //
-//   header   magic "gereplay", u16 version 2, the game, its behaviour version, the meta (key and
+//   header   magic "demofile", u16 version 2, the game, its behaviour version, the meta (key and
 //            value text pairs: map, mode, start, players...), the game's blob, the track table
-//   block*   sync "GBLK", index, start time (ms), flags (1 = keyframe), then per track present:
+//   block*   sync "BLCK", index, start time (ms), flags (1 = keyframe), then per track present:
 //            track id, codec, packed size, packed bytes; and a 32-bit FNV-1a of the block's body
-//   trailer  "GEND", the final meta, the index (each block's offset, time and flags), the
-//            trailer's offset and "GEIX" as the file's last 12 bytes
+//   trailer  "LAST", the final meta, the index (each block's offset, time and flags), the
+//            trailer's offset and "INDX" as the file's last 12 bytes
 //
 // Numbers are LEB128 varints unless a size is given. A track's bytes in a block are its chunks,
 // each (ms since the chunk before it, or the block's start, then length, bytes), packed by the

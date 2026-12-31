@@ -19,6 +19,7 @@
 #include "hub/archive.hpp"
 #include "hub/board.hpp"
 #include "hub/content.hpp"
+#include "hub/demo_pictures.hpp"
 #include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
@@ -567,7 +568,10 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
     h += "</li>";
   }
-  h += "</ul></aside></main>" + foot(true);
+  h += "</ul></aside>";
+  if (const std::string shots = pictures_html(*r); !shots.empty())
+    h += "<section class=\"pictures\">" + shots + "</section>";
+  h += "</main>" + foot(true);
   return worn(skin, game,
               gate.refresh_s > 0 ? loading_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), gate.html.empty() ? 3600 : 0));

@@ -10,108 +10,21 @@
 #include <algorithm>
 #include <cstring>
 
+#include "replay/stream_numbers.hpp"
 #include "vfs/zstd.hpp"
 
 namespace ge::replay {
 
+using namespace wire;
+
 namespace {
 
-constexpr uint8_t kMagic[8] = {'g', 'e', 'r', 'e', 'p', 'l', 'a', 'y'};
-constexpr uint8_t kSync[4] = {'G', 'B', 'L', 'K'};
-constexpr uint8_t kEnd[4] = {'G', 'E', 'N', 'D'};
-constexpr uint8_t kIndexTail[4] = {'G', 'E', 'I', 'X'};
+constexpr uint8_t kMagic[8] = {'d', 'e', 'm', 'o', 'f', 'i', 'l', 'e'};
+constexpr uint8_t kSync[4] = {'B', 'L', 'C', 'K'};
+constexpr uint8_t kEnd[4] = {'L', 'A', 'S', 'T'};
+constexpr uint8_t kIndexTail[4] = {'I', 'N', 'D', 'X'};
 // A track's packed bytes in one block may unpack to at most this much (a damaged size refused).
 constexpr size_t kMostTrackBytes = size_t{64} << 20;
-
-void put_u(std::vector<uint8_t>& o, uint64_t v) {
-  while (v >= 0x80) {
-    o.push_back(static_cast<uint8_t>(v | 0x80));
-    v >>= 7;
-  }
-  o.push_back(static_cast<uint8_t>(v));
-}
-void put_s(std::vector<uint8_t>& o, int64_t v) {
-  put_u(o, (static_cast<uint64_t>(v) << 1) ^ static_cast<uint64_t>(v >> 63));
-}
-void put_bytes(std::vector<uint8_t>& o, std::span<const uint8_t> b) {
-  put_u(o, b.size());
-  o.insert(o.end(), b.begin(), b.end());
-}
-void put_text(std::vector<uint8_t>& o, const std::string& s) {
-  put_bytes(o, {reinterpret_cast<const uint8_t*>(s.data()), s.size()});
-}
-void put_meta(std::vector<uint8_t>& o, const Meta& m) {
-  put_u(o, m.size());
-  for (const auto& [k, v] : m) {
-    put_text(o, k);
-    put_text(o, v);
-  }
-}
-
-uint32_t fnv1a32(std::span<const uint8_t> b) {
-  uint32_t h = 2166136261u;
-  for (const uint8_t c : b) h = (h ^ c) * 16777619u;
-  return h;
-}
-
-struct In {
-  std::span<const uint8_t> b;
-  size_t at = 0;
-  bool bad = false;
-  uint64_t u() {
-    uint64_t v = 0;
-    for (int shift = 0; shift < 64; shift += 7) {
-      if (at >= b.size()) {
-        bad = true;
-        return 0;
-      }
-      const uint8_t c = b[at++];
-      v |= static_cast<uint64_t>(c & 0x7F) << shift;
-      if ((c & 0x80) == 0) return v;
-    }
-    bad = true;
-    return 0;
-  }
-  int64_t s() {
-    const uint64_t z = u();
-    return static_cast<int64_t>(z >> 1) ^ -static_cast<int64_t>(z & 1);
-  }
-  uint8_t byte() {
-    if (at >= b.size()) {
-      bad = true;
-      return 0;
-    }
-    return b[at++];
-  }
-  std::span<const uint8_t> take(size_t n) {
-    if (n > b.size() - at) {
-      bad = true;
-      at = b.size();
-      return {};
-    }
-    const auto r = b.subspan(at, n);
-    at += n;
-    return r;
-  }
-  std::span<const uint8_t> bytes() { return take(static_cast<size_t>(u())); }
-  std::string text() {
-    const auto t = bytes();
-    return {reinterpret_cast<const char*>(t.data()), t.size()};
-  }
-  Meta meta() {
-    Meta m;
-    const uint64_t n = u();
-    for (uint64_t i = 0; i < n && !bad; i++) {
-      std::string k = text();
-      m.emplace_back(std::move(k), text());
-    }
-    return m;
-  }
-  bool magic(const uint8_t* want, size_t n) {
-    const auto t = take(n);
-    return !bad && std::memcmp(t.data(), want, n) == 0;
-  }
-};
 
 const TrackInfo* track_of(const StreamHeader& h, uint32_t id) {
   for (const TrackInfo& t : h.tracks)
@@ -248,7 +161,7 @@ bool read_stream_header(std::span<const uint8_t> bytes, StreamReader& r, std::st
   r.bytes = bytes;
   In in{bytes};
   if (!in.magic(kMagic, 8)) {
-    error = "not a version 2 replay file (no \"gereplay\" at its start)";
+    error = "not a version 2 replay file (no \"demofile\" at its start)";
     return false;
   }
   const int low = in.byte();
@@ -327,9 +240,9 @@ bool next_block(StreamReader& r, Block& b, std::string& error) {
                     .append(error);
         return false;
       }
-    } else {
+    } else if (codec == TrackCodec::stored || codec == TrackCodec::field) {
       plain.assign(packed.begin(), packed.end());
-    }
+    }  // a packing added later: its track is passed over, the block's others are read
     if (track_of(r.header, id) == nullptr) {
       error = "the block at offset " + std::to_string(r.at) + " names track " + std::to_string(id) +
               ", which the header does not list";
