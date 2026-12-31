@@ -451,7 +451,8 @@ struct ServerGame {
   // PLAYERS' INPUT IN A RECORDING (replay/commands.hpp, docs/tv.md § Players' input): the commands
   // the game ran for its players in the last frame (each player's buttons, view angles and move,
   // in the order run), appended to `out`. The game keeps one frame's worth: it starts its list
-  // over at each frame, so nothing piles up while no recording runs. With `sv_demo_inputs` 1 a
+  // over at each frame, so nothing piles up while no recording runs. A spectator's client that
+  // asks is sent those of the one player it follows (replay/watched_wire.hpp). With `sv_demo_inputs` 1 a
   // recording keeps them on a commands track whose header names `command_buttons`' bits (from
   // bit 0 up, spaces between: "attack jump use") and the angles' and moves' units (null: the
   // engine's words). Null: the game's recordings hold no input. A game that fills each command's

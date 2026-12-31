@@ -286,6 +286,7 @@ did (`controls_file.hpp`, `controls_tape.hpp`, `platform/controls_deck.hpp`, row
 | Command | What it does |
 | --- | --- |
 | `controls_record [name]` | starts, from where the player stands; again, or `controls_stop`, stops and says where the file is |
+| `+controls_record [name]` | on a key (`bind f7 +controls_record`): records while the key is held, each time to a file of its own |
 | `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>` |
 | `controls_play_here <name>` | the movement alone, from where the player stands on the map they are on: for a key (`bind f6 "controls_play_here jump"`) |
 | `controls_at <s> <command>` | a command that far into the play-back: a screenshot, a `profile` |
@@ -317,6 +318,25 @@ none.
 `poll_input`, and the clock it returns for the frame's length and for how long a key was held;
 `describe` (the map, the skill, the seed), `place`, `sense` (scripts and the log), `load`, `ready`, `put`, `to_game`, `folder` and
 `refuses_play`; `close` before it saves its settings.
+
+## Another player's controls
+
+While one watches a demo, a match as a spectator or a TV stream, `controls_record` and
+`+controls_record` record THE PLAYER BEING WATCHED, into the same kind of file, played by the same
+commands: his run by one's own player (`controls_watch.hpp`, `platform/controls_deck_watch.cpp`, row
+M204). Time is the match's, so a pause adds nothing and slow or fast play-back changes nothing. It
+ends by itself, and keeps what it has, when another player is watched, when time is skipped and when
+he dies.
+
+| What the source tells | What is recorded |
+| --- | --- |
+| His commands: our recordings and TV streams (`docs/tv.md` § Players' input), our servers (`docs/servers.md` § A watched player's commands), a demo a player recorded himself where its format keeps them | what he did, command by command. Commands lost on the way are filled in with the one before and counted |
+| Where he was, and where he looked | the keys worked out: of every way to hold the keys, the one whose steps in the game's own movement stay nearest his way (`controls_fit.hpp`). A blast, a lift or a teleporter is no key's doing: the walk goes on from where he is then, and is counted |
+
+The console and the file say which of the two it is, and how far worked-out keys stray. The binds and
+the mouse's settings in the file are its own, so it plays the same under anyone's settings. A game
+hands in `ControlsHost::watched` (every moment since it was last asked), `hands` and `moves`; a
+server that hides something says so in `Watched::refused`.
 
 ## Movement scripts
 

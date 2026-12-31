@@ -22,6 +22,7 @@
 
 #include "core/safe_path.hpp"
 #include "input/names.hpp"
+#include "platform/controls_deck_words.hpp"
 #include "platform/reveal.hpp"
 
 namespace ge::platform {
@@ -29,25 +30,15 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr std::string_view kEnding = ".controls";
+using deck::kEnding;
+using deck::kLongest;
+using deck::path_of;
+using deck::path_words;
+using deck::words;
+
 constexpr std::string_view kState = ".controls-save";      // the game as it stood, beside it
-constexpr double kLongest = 30 * 60;                       // a recording's length, seconds
 constexpr uint64_t kLoadLimitNs = 120ull * 1'000'000'000;  // a map that never comes up
 constexpr uint16_t kEnterKey = 40, kPadEnterKey = 88, kEscapeKey = 41;
-
-std::string path_words(const fs::path& p) {
-  const auto u8 = p.u8string();
-  return {u8.begin(), u8.end()};
-}
-
-fs::path path_of(std::string_view words) { return {std::u8string(words.begin(), words.end())}; }
-
-template <class... A>
-std::string words(const char* format, A... a) {
-  std::array<char, 256> out{};
-  std::snprintf(out.data(), out.size(), format, a...);
-  return out.data();
-}
 
 std::string stamp() {
   const std::time_t now = std::time(nullptr);
@@ -135,8 +126,26 @@ ControlsDeck::ControlsDeck(console::Console& console, ControlsHost host)
   using console::Console;
   console_.add_command("controls_record",
                        "[name]: records your keys, mouse and controllers from here, with the map "
-                       "and your place on it. Again: stops.",
+                       "and your place on it. While you watch someone: the player you watch. "
+                       "Again: stops.",
                        [this](Console&, const Args& a) { ask_record(a[1]); });
+  // A key's own words come after the name: which key, and when.
+  console_.add_command("+controls_record",
+                       "[name]: records while the key is held, as controls_record does, and saves "
+                       "when it is let go. Bind it to a key; every hold is a file of its own.",
+                       [this](Console&, const Args& a) {
+                         if (recording() || playing() || want_record_) return;
+                         ask_record(a.size() == 3 ? std::string_view() : std::string_view(a[1]));
+                         held_record_ = want_record_;
+                       });
+  console_.add_command("-controls_record", "Ends what +controls_record began.",
+                       [this](Console&, const Args&) {
+                         if (!std::exchange(held_record_, false)) return;
+                         if (want_record_)
+                           want_record_ = false;  // let go before the picture that begins it
+                         else
+                           want_stop_ = recording();
+                       });
   console_.add_command("controls_stop",
                        "Stops recording your controls, or gives them back to you while a "
                        "recording plays.",
@@ -174,11 +183,12 @@ ControlsDeck::ControlsDeck(console::Console& console, ControlsHost host)
                          std::string why;
                          if (!reveal(path_words(folder()), true, &why)) c.print(why);
                        });
-  for (const char* name : {"controls_record", "controls_stop", "controls_play",
+  for (const char* name : {"controls_record", "+controls_record", "controls_stop", "controls_play",
                            "controls_play_here", "controls_at", "controls_folder"})
-    console_.set_command_related(name,
-                                 "controls_record controls_stop controls_play controls_play_here "
-                                 "controls_at controls_folder");
+    console_.set_command_related(
+        name,
+        "controls_record +controls_record controls_stop controls_play controls_play_here "
+        "controls_at controls_folder");
 }
 
 fs::path ControlsDeck::folder() const {
@@ -200,6 +210,22 @@ void ControlsDeck::ask_record(std::string_view name) {
   want_record_ = true;
 }
 
+fs::path ControlsDeck::new_file(const input::ControlsStart& start) const {
+  std::string stem = file_words(name_);
+  std::string who = file_words(start.fact("player"));
+  if (!who.empty()) who += "-";
+  if (stem.empty()) {
+    const std::string map = file_words(start.fact("map"));
+    stem = (map.empty() ? "menu" : map) + "-" + who + stamp();
+  }
+  std::error_code ec;
+  fs::create_directories(folder(), ec);
+  fs::path file = folder() / path_of(stem + std::string(kEnding));
+  for (int n = 2; fs::exists(file, ec); n++)
+    file = folder() / path_of(stem + "-" + std::to_string(n) + std::string(kEnding));
+  return file;
+}
+
 void ControlsDeck::begin_record(uint64_t clock, const InputSnapshot& in) {
   want_record_ = false;
   if (host_.to_game) host_.to_game();
@@ -219,16 +245,7 @@ void ControlsDeck::begin_record(uint64_t clock, const InputSnapshot& in) {
   }
   for (const auto& [name, alias] : console_.aliases()) start.aliases.emplace_back(name, alias.body);
 
-  std::string stem = file_words(name_);
-  if (stem.empty()) {
-    const std::string map = file_words(start.fact("map"));
-    stem = (map.empty() ? "menu" : map) + "-" + stamp();
-  }
-  std::error_code ec;
-  fs::create_directories(folder(), ec);
-  path_ = folder() / path_of(stem + std::string(kEnding));
-  for (int n = 2; fs::exists(path_, ec); n++)
-    path_ = folder() / path_of(stem + "-" + std::to_string(n) + std::string(kEnding));
+  path_ = new_file(start);
   if (!state.empty()) {
     std::ofstream save(fs::path(path_).replace_extension(kState), std::ios::binary);
     save.write(reinterpret_cast<const char*>(state.data()),
@@ -248,6 +265,10 @@ void ControlsDeck::begin_record(uint64_t clock, const InputSnapshot& in) {
 }
 
 void ControlsDeck::end_record() {
+  if (watch_) {
+    end_watch("");
+    return;
+  }
   if (!recording()) return;
   recorder_.end();
   file_ << recorder_.take();
@@ -270,7 +291,11 @@ void ControlsDeck::end_record() {
   if (!whole) console_.print("The disk may be full: the end of the recording is missing.");
   if (recorder_.typed())
     console_.print("It holds everything you typed meanwhile, chat and console too.");
-  // One block to copy out of the terminal the game was started from: it plays as it is.
+  print_whole(text);
+}
+
+// One block to copy out of the terminal the game was started from: it plays as it is.
+void ControlsDeck::print_whole(const std::string& text) const {
   if (host_.terminal ? host_.terminal() : from_terminal()) {
     std::fflush(stdout);
     std::fwrite(text.data(), 1, text.size(), stdout);
@@ -642,10 +667,17 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
   if (phase_ == Phase::off) {
     const uint64_t before = clock_ != 0 ? clock_ : now;
     ran_on();
-    if (recording() && (want_stop_ || recorder_.seconds() > kLongest)) end_record();
+    if (watch_) watch_frame();
+    if (file_.is_open() && (want_stop_ || recorder_.seconds() > kLongest)) end_record();
     want_stop_ = false;
-    if (want_record_) begin_record(before, in);
-    if (recording()) {
+    if (want_record_) {
+      const auto seen = host_.watched ? host_.watched() : std::vector<input::Watched>{};
+      if (seen.empty())
+        begin_record(before, in);
+      else
+        begin_watch(seen.back());
+    }
+    if (file_.is_open()) {
       std::optional<input::ControlsPlace> place;
       if (host_.place) place = host_.place();
       const input::WindowMoment window{in.focus_lost, in.focus_gained, in.resized ? in.width_px : 0,
