@@ -77,7 +77,7 @@ ge::ui::Image PicturedGame::still(ge::gpu::Device& device, const std::string& ma
   if (bytes.empty() ||
       !draw_map_still(device, *from, *adapter, bytes, map, width, height, image.rgba, error)) {
     out::status("demopictures: no picture of the map " + map + ": " + error +
-              "; its scores stand on black");
+                "; its scores stand on black");
     image.rgba.assign(size_t(width) * size_t(height) * 4, 0);
     for (size_t i = 3; i < image.rgba.size(); i += 4) image.rgba[i] = 255;
   }
