@@ -248,6 +248,7 @@ Light shot_glow(const double p[3], const float rgb[3], double radius_m, double l
   l.radius = radius_m;
   for (int k = 0; k < 3; ++k) l.colour[k] = level * rgb[k];
   l.entity = entity;
+  l.group = kLightShot;
   l.casts = true;
   return l;
 }

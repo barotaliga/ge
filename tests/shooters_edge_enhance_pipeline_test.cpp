@@ -320,6 +320,46 @@ TEST(pipeline_reports_every_stage_and_stops_when_cancelled) {
   ge::test::clear_dir(root);
 }
 
+TEST(what_is_waited_for_is_made_alone_and_the_rest_goes_on_from_it) {
+  ce::Source src;
+  src.path = "fixture";
+  src.pack = fixture_pack();
+  const std::string sha = ge::assets::sha256_hex(src.pack);
+  const ce::KnownFile known[] = {{sha.c_str(), uint32_t(src.pack.size()), "the fixture pack"}};
+  std::string error;
+  CHECK_MSG(ce::verify_pack(&src, &error, known), error);
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_alone";
+  ge::test::clear_dir(root);
+  ce::RunOptions opts;
+  opts.textures.draw = ge::test::quick_drawer;
+  opts.textures.scale = 2;
+  opts.only = {ce::Stage::pack, ce::Stage::textures, ce::Stage::models};
+  ce::RunReport report;
+  CHECK_MSG(ce::run_pipeline(src, root / "whole", opts, &report, &error), error);
+
+  opts.sooner = [](const std::string& folder) { return folder == "models/thing"; };
+  opts.only_sooner = true;
+  CHECK_MSG(ce::run_pipeline(src, root / "parts", opts, &report, &error), error);
+  const fs::path whole = ge::classic::pack_dir(root / "whole", sha),
+                 parts = ge::classic::pack_dir(root / "parts", sha);
+  CHECK(fs::exists(parts / "models/thing/skin0.png") && fs::exists(parts / "models.partial"));
+  CHECK(!fs::exists(parts / "sprites") && !fs::exists(parts / "models/index.txt"));
+  CHECK(!fs::exists(parts / "textures/index.txt"));
+  CHECK(ge::classic::recorded_key(parts, "textures").empty());
+  CHECK(ge::classic::recorded_key(parts, "models").empty());
+
+  opts.only_sooner = false;
+  CHECK_MSG(ce::run_pipeline(src, root / "parts", opts, &report, &error), error);
+  CHECK(report.stages.size() == std::size(ce::kStages));
+  for (const ce::StageResult& r : report.stages)
+    if (r.stage == ce::Stage::models)
+      CHECK_MSG(r.note.find("1 kept from a run cut off before") != std::string::npos, r.note);
+  for (const char* file : {"textures/index.txt", "models/index.txt", "replaced.txt"})
+    CHECK(read_text(parts / file) == read_text(whole / file));
+  CHECK(!fs::exists(parts / "models.partial") && !fs::exists(parts / "textures.partial"));
+  ge::test::clear_dir(root);
+}
+
 TEST(a_run_given_up_inside_a_map_s_light_ends_there_and_keeps_no_file_of_it) {
   ce::Source src;
   src.path = "fixture";

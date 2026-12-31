@@ -117,14 +117,14 @@ void liquid_alphas(const Picture& picture, const double map[4], bool allowed, do
   const double water = map[0] >= 0 ? map[0] : picture.water_alpha;
   out[0] = water;
   for (int i = 1; i < 4; ++i) out[i] = map[i] >= 0 ? map[i] : water;
-  const bool clear = allowed && picture.water_clear;
+  const bool clear = allowed && picture.water_clear == 1;
   for (int i = 0; i < 4; ++i) out[i] = clear ? std::clamp(out[i], 0.0, 1.0) : 1.0;
 }
 
-ge::classic::Switches liquids_drawn(const Picture& picture) {
+ge::classic::Switches liquids_drawn(const Picture& picture, bool in_solid) {
   ge::classic::Switches on = picture.ce;
-  if (!picture.water_clear) on.water = on.slime = on.lava = false;
-  if (!picture.mirrors) on.water = false;
+  if (picture.water_clear != 1) on.slime = on.lava = false;
+  if (picture.mirrors == 0 || in_solid) on.water = false;
   return on;
 }
 
@@ -295,7 +295,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.caster_lights = kCastsAt[at] ? casters : 0;
     // Under the lamps' own light (r_living) a figure stands in the light of a few of them alone: a
     // quarter of that many shade it.
-    base.living_shades = stops.shadows == Stop::off ? 0 : (casters + 3) / 4;
+    base.living_shades = stops.shadows == Stop::off ? 1 : (casters + 3) / 4;  // the level's own
     base.overlay_lights = 2 * casters;
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];
@@ -309,7 +309,8 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.flicker = picture.ce.flicker;  // r_flicker: the flames' light and the styles waver
     // r_reflections: the room mirrored in the faces by their gloss (none with r_mirrors 0).
     base.reflections =
-        picture.ce.reflections && picture.mirrors ? std::max(picture.reflect, 0.0) : 0;
+        picture.ce.reflections && picture.mirrors != 0 ? std::max(picture.reflect, 0.0) : 0;
+    base.mirror_level = mirrors_level(picture);  // r_mirrors 2: no moment's light in a mirror
     // r_ao: the corners, creases and the floor under the figures darkened by how little they see.
     base.ao = picture.ce.ao ? std::clamp(picture.ao_strength, 0.0, 1.0) : 0;
     base.ao_radius_m = std::max(picture.ao_radius, 1.0) * ge::bsp::kUnitM;

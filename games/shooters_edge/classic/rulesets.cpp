@@ -24,18 +24,20 @@ using console::Ruleset;
 // is `kOurs` joined with the game's own locks), so a new setting that helps a player is locked in
 // every competition by one line here. A name the loaded game does not register locks nothing.
 constexpr std::array kOurs{
-    // The whole modern picture and sound, and another game's things.
-    RuleLock{.name = "r_enhance", .value = "0"},
+    // Another game's things. (The modern picture itself stays the player's: what of it helps him
+    // is held below, piece by piece.)
     RuleLock{.name = "cr_enabled", .value = "0"},
-    // Nothing shows a player what is not in their view: no far side of a teleporter, no reflection,
-    // no shadow round a corner, no light thrown through a door by who or what is behind it, no
-    // liquid thinner than the game's own, no view from elsewhere.
+    // Nothing shows a player what is not in their view: no far side of a teleporter, no player,
+    // item or shot in a reflection or casting a shadow (the level's own reflections and shadows
+    // show nothing he does not see), no shot's light reaching further than the game's, no liquid
+    // thinner than the game's own, no view from elsewhere.
     RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "r_mirrors", .value = "0"},
+    RuleLock{.name = "r_mirrors", .value = "2"},
+    RuleLock{.name = "r_water_clear", .value = "2"},
     RuleLock{.name = "r_shadows_live", .value = "0"},
     RuleLock{.name = "r_raytrace", .value = "0"},
-    RuleLock{.name = "r_living", .value = "0"},
     RuleLock{.name = "r_fx_lights", .min = 0, .max = 1},
+    RuleLock{.name = "r_fx_lights_reach", .value = "0"},
     RuleLock{.name = "r_wateralpha", .value = "1"},
     RuleLock{.name = "r_viewfrom", .value = "0"},
     // No lamp of his own in a dark corner.
@@ -46,18 +48,25 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_carrier_mark", .value = "0"},
     RuleLock{.name = "r_powerups", .value = "0"},
     RuleLock{.name = "r_player_signs", .value = "0"},
+    // Nor does an effect of ours say what the game does not: an item about to come back, where a
+    // player waded, shot or burned a moment ago, his arrival, the room a sound comes from.
+    RuleLock{.name = "r_respawns", .value = "0"},
+    RuleLock{.name = "r_wade", .value = "0"},
+    RuleLock{.name = "r_shells", .value = "0"},
+    RuleLock{.name = "r_burning", .value = "0"},
+    RuleLock{.name = "r_warps", .value = "0"},
+    RuleLock{.name = "s_acoustics", .value = "0"},
     RuleLock{.name = "loc_draw", .value = "0"},
     // Nothing plays for the player.
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "cl_quickweapon", .value = "0"},
     RuleLock{.name = "cl_aimhelp_turn", .value = "0"},
 };
-// What more of ours Quake lets go of: its original has one figure for every player, no see-through
-// liquid in its maps, no shadow under a figure and no shell or pulse of light on a player or an
-// item. (Quake II and Quake III Arena have some of these of their own: there they are the game.)
+// What more of ours Quake lets go of: its original has one figure for every player, no shadow under
+// a figure and no shell or pulse of light on a player or an item. (Quake II and Quake III Arena
+// have some of these of their own: there they are the game.)
 constexpr std::array kOursInQuake{
     RuleLock{.name = "r_player_model", .value = "classic"},
-    RuleLock{.name = "r_water_clear", .value = "0"},
     RuleLock{.name = "r_shadows", .value = "0"},
     RuleLock{.name = "r_powershells", .value = "0"},
     RuleLock{.name = "r_itempulse", .value = "0"},

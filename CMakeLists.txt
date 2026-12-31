@@ -348,7 +348,8 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   if(GE_MOD_TARGETS)
     add_dependencies(labs ${GE_MOD_TARGETS})
   endif()
-  target_compile_definitions(labs PRIVATE GE_MOD_DIR="${PROJECT_BINARY_DIR}/mods")
+  target_compile_definitions(labs PRIVATE GE_MOD_DIR="${PROJECT_BINARY_DIR}/mods"
+    GE_TEST_CACHE_DIR="${PROJECT_BINARY_DIR}/test-cache")
   if(GE_GPU)
     # A GPU lab's own shader (the eye lab's hall, drawn over its frame).
     ge_embed_wgsl(labs engine/lab/labs/gpu_bright_edges.wgsl)

@@ -1654,6 +1654,17 @@ out at the pixel, every frame, from the lamps as they are now.
   pace (`fire_sway`, `kits/bsp/app/bsp_flames.hpp`): only the eye the figures' shadows are drawn
   from moves, so no wall is asked again. It goes by the frame's own clock, the same in a demo
   watched twice, and stands still with `r_flicker 0`. Glass and panels never stir.
+- **What a fire burns on throws its shadow** (`kits/bsp/app/fire_holders.hpp`): the torch's stick, the
+  bracket, the brazier's bowl, each a figure that names its own flame's lamp alone, so its shadow stirs
+  with that flame on the wall and floor under it. A holder is the map's own small faces round the
+  flame (a strip of the wall or floor is told by the larger face that goes on in its plane), found once
+  a map, and the model the game stands there (`hold_fire`). A stick takes one cone; a bowl, wider than a
+  cone may be, up to seven side by side. The nearest twenty cones within 30 m are drawn a frame, after
+  the figures; farther off the still shadow of the map's light is left. The shadow comes from the
+  middle of the gas (`fire_stand`), not from the map's light entity at the torch's head, and a flame is
+  7 cm wide to it (`kFireWide`), or a stick's shadow has no edge. A flame painted on a face (family 46)
+  is a lamp that shines all round, unlike a panel, so what is under it is lit and casts. It is the level's: it falls with
+  `r_shadows_live 0` too, and on no figure.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
   to that lamp by them, a little softly at the edge. A lamp near no door asks nothing; one with doors
@@ -1741,8 +1752,8 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
 Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein while `r_living` is
 -1, as every level of `r_quality` over 0 sets it; what the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
-shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
-(`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
+shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): no figure casts under 4
+(`r_shadows_live` 0, where only what a fire burns on does), then one, two from 6, three from 8, four at 10.
 
 | Part | Where |
 | --- | --- |
@@ -3840,6 +3851,40 @@ shows the march's jitter as a stipple for longer.
 fast, 0.5 half as fast; `engine/render/explosion_cvars.hpp` registers it for a game, which hands it
 to its blasts as `Blast::smoke_speed`). It hurries only the smoke: the fire burns as long whatever it
 says, and a blast never ends before its fire does.
+
+**No two explosions alike (M173).** A blast is its look, its own nature and what is around it, and
+the last two are settled once, as it goes off.
+
+- **Its nature** (`render/blast_nature.hpp`): `nature_of(seed, vary)` deals how much powder it
+  held (size, heat, flash, sparks, together) and how clean it burned (a dirty one is duller, redder and
+  gives more and blacker smoke), then plain chance on each of the rest: how long the flash holds, how
+  long it burns, the smoke's tone and how long it hangs, the billows' size and depth, which side
+  burns hottest, how long each side reaches, a slow turn, and the way its smoke drifts (most hardly
+  drift at all). `apply_nature` puts it into the look (`made_look`). `Blast::vary` is how much of it
+  shows; 0 draws every blast of a look alike.
+- **The seed** is the whole of the chance, so a demo and every viewer see the same blast if they give
+  the same seed: `blast_seed` makes one from numbers the server sent everyone (the place as sent, the
+  moment, the shot's number). Never a client's own counter or clock.
+- **What is around it** (`render/blast_room.hpp`): the fire cannot go on into a wall. `feel_room`
+  sends 13 rays through the game's own trace at birth and keeps how far the nearest surfaces are along
+  three square directions, the second turned to face the nearest wall, and the nearest body.
+  Each frame `fit_ball` presses the ball flat where a surface is nearer than most of its radius and
+  gives what it lost there to the sides with room: a dome on a floor, out of the open sides of a
+  corner, wide under a low roof. The ball grows and rises, so smoke that reaches the roof a second later
+  spreads along it then. Gas behind a body is thinned while the body stands there (0.9 s). A blast
+  whose room was never felt knows only the surface it went off on.
+- **A part is made of what its whole is made of**: a puff inside a bigger blast (`whole_of`) takes
+  that one's heat, tones and drift (`nature_among`) and keeps its own shape; else a pale puff sits in black
+  smoke.
+- **What it costs:** the ball is worked out once a frame on the CPU, a dozen numbers more a blast go to
+  the GPU, and the march bends its ray once, before the first step; a step costs what it did. On the
+  software adapter at 320 x 180, before and after, the best of three: one blast near by 1.45 and
+  1.42 ms, 32 at once 2.80 and 2.25, one filling the screen 1.82 and 1.59; staging 32 on the CPU
+  0.08 and 0.13 ms in the debug build.
+
+`gpu-explosion`'s `unlike-early`, `unlike-fire` and `unlike-smoke` views show twenty seeds of one
+rocket, and `rooms` one seed on open floor, at a wall's foot, under a roof and beside a body. Held by
+`tests/render_blast_room_test.cpp`.
 
 **The light round it (M47c).** A blast's smoke is lit by what reaches it, `Blast::light`
 (`BlastLight`): the share of the sun and the sky (1 in the open air, the default) and the local

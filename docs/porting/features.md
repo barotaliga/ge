@@ -1,99 +1,183 @@
-# Small features: a catalogue
+# Every shared feature, and where a new game connects it
 
-The small things a player notices: an aid, a filter, an effect that tells them something, a check
-that keeps a match fair. Each is one row: what it is, where its shared part lives, what a game adds,
-which games have it, and its default. A NEW game goes down this list and, for each row, either fills
-the game's hook (the feature then works in it) or names the row a gap in its row file. A feature
-one game had and another did not is on in its own game and off in the others
+THE ONE CHECKLIST for a game being ported. Each row is a feature the games share: what it is, where
+its shared part lives, what the game hands in, and how to see that it works. The new game goes down
+the whole page, big rows and small, and for each row either connects it and has looked at it
+working, or names it a gap with the reason in its own row file (`docs/goals/<row>.md`). A feature
+left out breaks no test: the player only finds a game with less in it than the others.
+
+**How to go down it.** Read it on the first day beside [`hooks.md`](hooks.md) and copy both into the
+ledger: many rows are decided by the first map, figure or recording read ([README](README.md)
+§ From the first day). Go down it again before the port is called done.
+
+**How to read a row.**
+- *A game connects it by*: `Row::member` is a member of a row in [`hooks.md`](hooks.md), left null by
+  default. "Nothing" means that the shared code does it once the steps of the checklist are done;
+  look at it all the same.
+- *See that it works*: the lab, command or test that shows it. Where the cell says "its test", it
+  is the `ge:test` of the shared file: give it the new game's case. Paths without a folder in front
+  (`client/`, `classic/`, `hud/`, `menu/`, `hub/`, `net/`, `server/`) are under
+  `games/shooters_edge/`.
+- Every setting is also a letter in `classic/enhance_games.cpp` when it is a picture or sound switch:
+  a row a switch, a letter a game.
+
+**Whoever builds a shared feature adds its row here in the same pull request**, with the milestone's
+id, even when a new game has nothing to do (§ Nothing to connect). The feature is not done before
+that, nor before every game already in is connected or named as a gap. A feature one game had
+and another did not is on in its own game and off in the others
 (`docs/porting-games.md` § Improvements one game had).
-
-"Both" is the first classic game and Quake II, from before the later games: a new game takes every
-row. "Hook" is what a new game supplies. Which picture switch reaches which game, and why one does
-not, is `games/shooters_edge/classic/enhance_games.cpp`, a row a switch; the new game adds its letter to
-each.
 
 ## Play
 
-| Feature | Shared | Hook | Games | Default |
+| Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| The easy jump (`cl_speedjump`) | `genres/shooter/speedjump_assist.hpp` | its move's air law; the share by `speedjump-share` | both | off |
-| The blast-jump helper (`sv_rjump`) | `genres/shooter/rjump_assist.hpp`, `server/rjump_rules.hpp` | its rocket's numbers | both | off |
-| Aim help (`sv_aimhelp`) | `genres/shooter/aim_help.hpp`, `aim_turn.hpp`, `server/shot_help.hpp` | its hitscan weapons; `aim-bend` | both | off |
-| Player aids granted by vote or admin | `engine/server/aids.hpp` | which aids it has | both | none granted |
-| The quick weapon (`cl_quickweapon`) | `genres/shooter/quick_weapon.hpp`, `client/held/quick_fire.hpp` | its weapon keys (`hud::KeyedWeapons`) | both | off |
-| Weapon groups (`cl_weapongroups`) | `genres/shooter/weapon_groups.hpp`, `client/held/weapon_groups.hpp` | its groups in the game row | both | off |
-| Weapon preselection | `client/held/weapon_choice.hpp` | its weapon commands | both | as the game |
-| Midair scoring | `genres/shooter/midair.hpp` | its blast weapons | both | a mode |
-| Lag compensation (`sv_antilag` 1 or 2, `sv_antilag_projectiles`, `sv_antilag_max`, `sv_antilag_cover`, `cl_antilag`) | `genres/shooter/antilag.hpp` | its bodies by slot, the moment a shot names, its trace; its hitscan and, with 2 and projectiles, its missiles (`lag_place`, the rewound box; Quake III Arena: hitscan, `games/q3/server/q3_antilag.hpp`); its server's frame times, `sv_antilag_interp` | every game | off |
-| Other players run forward (`cl_predict_players`) | `genres/shooter/predict.hpp`, `other-moves` | its move | both | on |
-| Co-op companions | `shooterbots/companion.hpp` | its rules' buttons and exits | both | in co-op |
+| The easy jump (`cl_speedjump`) | `genres/shooter/speedjump_assist.hpp` | its move's air law; the share by `speedjump-share` | its test; `speedjump-share` | off |
+| The blast-jump helper (`sv_rjump`) | `genres/shooter/rjump_assist.hpp`, `server/rjump_rules.hpp` | its rocket's numbers | its test; lab `se-rj` | off |
+| Aim help (`sv_aimhelp`) | `genres/shooter/aim_help.hpp`, `aim_turn.hpp`, `server/shot_help.hpp` | its hitscan weapons; `aim-bend` | lab `se-aimhelp` | off |
+| Player aids granted by vote or admin | `engine/server/aids.hpp` | which aids it has | its test | none granted |
+| The quick weapon (`cl_quickweapon`) | `genres/shooter/quick_weapon.hpp`, `client/held/quick_fire.hpp` | its weapon keys (`hud::KeyedWeapons`) | its test | off |
+| Weapon groups (`cl_weapongroups`) | `genres/shooter/weapon_groups.hpp`, `client/held/weapon_groups.hpp` | `GameProfile::weapon_groups` | its test | off |
+| Weapon preselection | `client/held/weapon_choice.hpp` | its weapon commands (`NetModule::weapon_command`) | its test | as the game |
+| Midair scoring | `genres/shooter/midair.hpp` | its blast weapons | lab `se-midair` | a mode |
+| Lag compensation (`sv_antilag` 1 or 2, `sv_antilag_projectiles`, `sv_antilag_max`, `sv_antilag_cover`, `cl_antilag`) | `genres/shooter/antilag.hpp` | its bodies by slot, the moment a shot names, its trace; its hitscan and, with 2 and projectiles, its missiles (`lag_place`, the rewound box; Quake III Arena: hitscan, `games/q3/server/q3_antilag.hpp`); its server's frame times, `sv_antilag_interp` | its test, on the game's own server | off |
+| Other players run forward (`cl_predict_players`) | `genres/shooter/predict.hpp`, `other-moves` | its move | its test | on |
+| Co-op companions | `bot/brain/companion.hpp` | its rules' buttons and exits | lab `se-coop` | in co-op |
+| A view that turns freely after a teleporter (M157) | `client/window/`, `classic/teleporters.hpp` | `NetModule::pitch_limit`, when its move lets a view look less far than the window does; `NetModule::remote_teleporters` | `shooters_edge_view_turns_test` | always |
+| Remixed monsters as hard as those they replace (`cr_monsters_match`, M159) | `classic/monster_might.hpp` | its monsters' health and attack tables; the sum is counted off them, never written by hand | `shooters_edge_monster_might_test`; a level with `cr_monsters <id>` | on |
+| Controls recorded, played back and written as scripts (`controls_record`, `controls_play`, M186) | `engine/input/controls_*`, `engine/input/move_script.hpp`, `client/window/main_controls.cpp` | `GameModule::place_player`; on its own server `NetModule::served_player`, `NetModule::serve_player_at` | `controls_play <file> log fast quit report=` of a recording made in it (`move-scripts` skill); lab `input-controls` | a command |
 
 ## Seeing
 
-| Feature | Shared | Hook | Games | Default |
+| Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `kits/morph/carry.hpp`, `games/shooters_edge/classic/vweps.hpp`, `client/world/world_models.cpp` | its model list and weapon index; stand-ins from its pack | both | on |
-| Arrivals: spawn, respawn, teleport effects | `client/view/warps.hpp`, `app/effects.hpp`, `render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog); `r_warps` adds dust | both | the game's own |
-| An item's return | `app/effects.hpp` | its item-return event | Quake II (a burst of greens) | the game's own |
-| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/shooters_edge/games/q2/defs/q2_look.hpp` | its powers' bits | both | on in Quake II, off in the first |
-| Powers that change their item and their carrier (`r_powerups`) | `genres/shooter/powers.hpp`, `genres/shooter/app/power_skins.hpp`, `client/world/world_draw_powers.cpp` | a row a power in `classic/power_looks.cpp` (its model's file, the kind of power, two linear colours) and its carriers' bits as `WornPower` (`games/q3/defs/q3_worn_powers.hpp`); a game that draws its own things names them on its casters (`ThingsCaster::powers`, `power`). Its own shells, pulses and power lights stand down while it is drawn | every game but Wolfenstein, whose players hide | the switch |
-| Signs over players' heads (`r_player_signs`) | `genres/shooter/signs.hpp`, `client/hud/signs.hpp` | what its protocol tells of a player: who calls out, types, went quiet, cannot be hurt, waits for help (`demo_signs`, `listen_signs`) | every game (Quake II: calls only) | off; always on in Quake III Arena |
-| A mark over a flag's carrier (`r_carrier_mark`) | `client/hud/signs.hpp` | `ClientModule::carriers`: the effect bit, the picture, its size and height | every game with a flag | off |
-| Blasts, blows and hard landings move the view (`v_jolt`) | `engine/camera/jolt.hpp`, `client/view/view_jolt.hpp`, `client/view/head_knocks.hpp` | its rules' blows and landings told (`knock_blow`, `knock_landing`), its blasts by kind; its own kick and dip left out while `view_jolt_strength()` is above 0 | every game | 1; 0 in classic mode |
-| Your own body in your eyes (`v_body`) | `engine/camera/own_body.hpp`, `client/figures/own_body.hpp` | its figure's build: eyes, neck, chin (`ClientModule::own_body`) | every game | the switch |
-| Bodies that fall limp (`v_ragdoll`) | `engine/ragdoll/`, `client/fallen*.cpp` (`fallen_meshes.hpp`: a game that draws its figures as meshes) | `corpse_marks`, `dying_acts`, `body_sounds` ([models](models.md)) | every game | the switch |
-| Rooms lit by their lamps, lamps hung (`r_living`, `r_lamps`) | `kits/bsp/living.hpp`, `client/world/world_living.hpp`, `client/world/hung_lamps.hpp` | [picture](picture.md) § The rooms' light and their lamps | every game | the switch |
-| The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | both | 0 in Quake |
-| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/figures/model_filters.hpp`, `games/shooters_edge/classic/app/look.hpp` | its gib bit and death frames | both | off |
-| Bodies burning in lava and slime (`r_burning`) | `client/effects/burning.hpp`, `render/body_burn.hpp` | its contents codes through `bsp::cell_at` | both | the switch |
-| A round's hit and its hole, a blast's crater (`r_hits`, `r_decals`) | `engine/render/strike.hpp`, `client/effects/world_fx_strikes.cpp` | its shots' events, the round each stands for (`Effect::round`) | every game | the switches |
-| Trails, energy balls, a barrel's smoke (`r_trails`) | `engine/render/strand.hpp`, `orb.hpp`, `client/effects/world_fx_trails.cpp`, `world_fx_orbs.cpp` | its missiles by kind (`Missile`) | every game | the switch |
-| Spent cases (`r_shells`) | `engine/render/casing.hpp`, `client/effects/shells.hpp` | which gun throws which, and when (`Ejection`) | every game | the switch |
-| Blood on walls and floors (`r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | every game | the switch |
-| A burst body's blood (`r_blood_gibs` under `r_blood`) | `games/shooters_edge/app/gib_blood.hpp`, `client/effects/world_fx_blood.cpp` | its pieces bleeding (a model's trail flag or its gib bit), or its own burst event and marks (Quake III Arena's `games/q3/client/q3_effect_meshes_kept.cpp`) | every game | 1 (a body's worth) |
-| Crosshair, its colour, size, ten shared styles (`r_crosshair`) | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in Quake II) | both | the game's own |
-| Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | both | off |
-| The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | both | its classic bar |
-| Screenshots and the gallery | `engine/capture/screenshot.hpp`, `gallery.hpp` | a key and a folder | both | on |
+| Weapons in other players' hands (`r_drawvweps`, `cl_novweps`) | `kits/morph/carry.hpp`, `classic/vweps.hpp`, `client/world/world_models.cpp` | its model list and weapon index; stand-ins from its pack | labs `se-vweps`, `se-vweps-fit` | on |
+| Arrivals: spawn, respawn, teleport effects | `client/view/warps.hpp`, `app/effects.hpp`, `engine/render/morph.hpp`'s `MorphWarp` | its own arrival effect (Quake II's lattice of specks, never another game's fog; `FxModule::own_arrivals`); `r_warps` adds dust, and builds up whoever comes out on a dry pad once `teleport_exits` (`classic/teleporters.hpp`) tells the exits (M142) | lab `se-teleport` | the game's own |
+| An item's return | `app/effects.hpp` | its item-return event. Now: Quake II (a burst of greens) | its respawn in the window | the game's own |
+| A power's shell, an item's pulse (`r_powershells`, `r_itempulse`) | `games/q2/defs/q2_look.hpp` | its powers' bits | lab `se-stage` | on in Quake II, off in the first |
+| Powers that change their item and their carrier (`r_powerups`, M156) | `genres/shooter/powers.hpp`, `genres/shooter/app/power_skins.hpp`, `client/world/world_draw_powers.cpp` | a row a power in `classic/power_looks.cpp` (its model's file, the kind of power, two linear colours) and its carriers' bits as `WornPower` (`games/q3/defs/q3_worn_powers.hpp`); a game that draws its own things names them on its casters (`ThingsCaster::powers`, `power`). Its own shells, pulses and power lights stand down while it is drawn. Now: every game but Wolfenstein, whose players hide | lab `se-stage`; `shooters_edge_power_looks_test` | the switch |
+| Signs over players' heads (`r_player_signs`) | `genres/shooter/signs.hpp`, `client/hud/signs.hpp` | what its protocol tells of a player: who calls out, types, went quiet, cannot be hurt, waits for help (`demo_signs`, `listen_signs`). Now: every game (Quake II: calls only) | lab `se-signs` | off; always on in Quake III Arena |
+| A mark over a flag's carrier (`r_carrier_mark`) | `client/hud/signs.hpp` | `ClientModule::carriers`: the effect bit, the picture, its size and height. Now: every game with a flag | lab `se-signs` | off |
+| Blasts, blows and hard landings move the view (`v_jolt`) | `engine/camera/jolt.hpp`, `client/view/view_jolt.hpp`, `client/view/head_knocks.hpp` | its rules' blows and landings told (`knock_blow`, `knock_landing`), its blasts by kind; its own kick and dip left out while `view_jolt_strength()` is above 0 | `shooters_edge_view_jolt_test`; a rocket at the feet in `se-client` | 1; 0 in classic mode |
+| Your own body in your eyes (`v_body`) | `engine/camera/own_body.hpp`, `client/figures/own_body.hpp` | its figure's build: eyes, neck, chin (`ClientModule::own_body`) | look down in `se-client`; `shooters_edge_own_body_test` | the switch |
+| Bodies that fall limp (`v_ragdoll`) | `engine/ragdoll/`, `client/figures/fallen*.cpp` (`client/figures/fallen_meshes.hpp`: a game that draws its figures as meshes) | `ClientModule::corpse_marks`, `ClientModule::dying_acts`, `FxModule::body_sounds` ([models](models.md)) | lab `se-deaths` | the switch |
+| Rooms lit by their lamps, lamps hung (`r_living`, `r_lamps`) | `kits/bsp/living.hpp`, `client/world/world_living.hpp`, `client/world/hung_lamps.hpp` | [picture](picture.md) § The rooms' light and their lamps | lab `se-client` at `--quality=10`; `shooters_edge_living_test`, `shooters_edge_lamps_test` | the switch |
+| The landing dip (`v_landdip`) | `engine/camera/first_person.hpp` | its fall kick | its test | 0 in Quake |
+| Gib, body and flame filters (`cl_gibfilter`, `cl_deadbodyfilter`) | `client/figures/model_filters.hpp`, `classic/app/look.hpp` | its gib bit and death frames | its test | off |
+| Bodies burning in lava and slime (`r_burning`) | `client/effects/burning.hpp`, `engine/render/body_burn.hpp` | its contents codes through `bsp::cell_at` | lab `se-burn` | the switch |
+| A round's hit and its hole, a blast's crater (`r_hits`, `r_decals`) | `engine/render/strike.hpp`, `client/effects/world_fx_strikes.cpp` | its shots' events, the round each stands for (`Effect::round`) | lab `se-weapon-fx` | the switches |
+| Trails, energy balls, a barrel's smoke (`r_trails`) | `engine/render/strand.hpp`, `orb.hpp`, `client/effects/world_fx_trails.cpp`, `world_fx_orbs.cpp` | its missiles by kind (`Missile`) | lab `se-weapon-fx` | the switch |
+| Spent cases (`r_shells`) | `engine/render/casing.hpp`, `client/effects/shells.hpp` | which gun throws which, and when (`Ejection`) | lab `se-weapon-fx`; `shooters_edge_shells_test` | the switch |
+| Blood on walls and floors (`r_blood`) | `engine/detail/decals.hpp`, `hits.hpp` | its shots' events | lab `se-blood` | the switch |
+| A burst body's blood (`r_blood_gibs` under `r_blood`) | `app/gib_blood.hpp`, `client/effects/world_fx_blood.cpp` | its pieces bleeding (a model's trail flag or its gib bit), or its own burst event and marks (Quake III Arena's `games/q3/client/q3_effect_meshes_kept.cpp`) | lab `se-blood` | 1 (a body's worth) |
+| Crosshair, its colour, size, ten shared styles (`r_crosshair`) | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in its cvars) and, for the other games, `GameAdapter::crosshairs` | `shooters_edge_menu_crosshair_test`; the preview on its page | the game's own |
+| Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | lab `se-hud` | off |
+| The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | lab `se-hud` | its classic bar |
+| Screenshots and the gallery | `engine/capture/screenshot.hpp`, `gallery.hpp` | a key and a folder | its test; a key press in the window | on |
+
+## The picture above quality 0
+
+| Feature | Shared | A game connects it by | See that it works | Default |
+| --- | --- | --- | --- | --- |
+| The quality ladder, the renderer switch, classic mode (`r_quality`, `vid_ref`, `vid_classic`) | `classic/app/look.hpp`, `classic/enhance_switches.hpp` | 0 pixel-matched first ([picture](picture.md) § The quality setting); its letter for every switch in `classic/enhance_games.cpp` | lab `ce-games`; `shooters_edge_enhance_games_test`; the game's `se-original` comparison | 10 |
+| How its rooms, sky, air and models are lit | `classic/map_look.cpp` (`kMapLooks`) | a row | lab `ce-games` | above 0 |
+| Better skies and real glass (M135, M140, M141) | `engine/render/`, `engine/glass/` | `ClientModule::map_sky`, `ClientModule::sky_rows`, `ClientModule::window_rows` | its windows and skies in `se-client --views` | the switch |
+| Lava, slime and fog that live (M130, M131, M137, M138) | `docs/liquids.md`, `docs/rendering.md` | its contents codes and texture names in the material words (`Profile::words`) | a pool of each, lit and unlit, in `se-client` | the switches |
+| Rings at every step of a wader, and a swimmer's wake (`r_wade`, M24m) | `kits/morph/feet.hpp`, `genres/shooter/footfalls.hpp`, `client/world/world_extras_steps.cpp` | nothing for morph figures; a game that draws its own figures tells their feet on its casters, and every game its own footstep sounds | labs `se-wade` and `se-client --swim=... --watch=12` | the switch |
+| The chest flashlight (`r_flashlight`, M154) | `client/view/flashlight.hpp` | nothing in the shared drawing; a game that draws its own figures or meshes lets them take the moment's lights | `labs se-stage --stand=1 --walk=... --film=... --cvars="r_flashlight 1"`; `shooters_edge_flashlight_test` | auto |
+| Teleporters as standing water (`r_teleports`, M143) | `client/world/`, `classic/teleporters.hpp` | its teleporters' surfaces and exits (`teleport_exits`) | lab `se-teleport` | the switch |
+| No two explosions alike, each shaped by the room it goes off in (`r_explosions`, M173) | `engine/render/blast_nature.hpp`, `engine/render/blast_room.hpp`; the feeling of the room and the shot's seed are the games' half, in `client/effects/` | every blast listed in `FxScene::explosions` at exactly the place the server sent (the seed is made of it), its code in `explosion_codes`, its kind by `FxModule::blast_says`; its players in `FxScene::bodies` (`game_bodies` where it draws its own figures), its monsters AND doors in `FxScene::models`, or its blasts do not feel them. A blast drawn by a list of its own goes through the same call | `labs se-stage --game=<id> --weapon=<rocket launcher> --fire=1`, on open floor and in a corner; one demo watched twice gives the same blasts | the switch |
+| What a fire burns on shades its own light: the stick, the bracket, the bowl (M196) | `kits/bsp/app/`, `client/world/world_draw_shades.cpp` | nothing for torches built into its maps, when its reader marks a painted flame as fire (the texture's `.fire`); a torch that is a model has a particle effect whose name starts with `fire`; hung lamps count by themselves | a torch on a wall in `labs se-client --views` with `r_quality 9`: a shadow that sways with the flame | with `r_living` |
+| Every moving light throws the level's shadows, and how far (M175) | `client/world/`, `classic/enhance_switches.hpp` | a shot, blast or power of its own drawing is told as a `DynamicLight` with its own width (`wide_m`) | a rocket past a pillar in `se-client` | the switch |
+| The player's own textures, with bumps, shine and glow (M152) | `classic/content/own_pictures.hpp`, `classic/content/own_maps.hpp`, `client/world/own_thing_maps.hpp` | its pictures opened through `classic/content/open.hpp`; a game that draws its own meshes says their light (`PlacedMesh::light`) | a picture put in `textures/` and seen on a wall, a model and the HUD (`docs/own-textures.md`); `shooters_edge_own_thing_maps_test` | on |
+| Another game's things whole, at home and lent (M144, M145) | `docs/porting-games.md` § Remix | one function a part, played by the game itself: `ClientModule::item_turns`, `ClientModule::item_glows`, `ClientModule::q2_look_bits`, `ClientModule::told_own`, `ClientModule::told_round`, `FxModule::lends`, `FxModule::lend_things` | its home-against-borrowed test; labs `se-remix-items`, `se-remix-hits` | itself |
+| Its weapon follows the lens and the sway (M48d) | `client/held/`, `engine/viewmodel/` | nothing for the shared hand; a weapon it draws itself takes the same lens and sway | lab `se-viewmodel` | the game's own |
+
+## Menus, settings and pointers
+
+| Feature | Shared | A game connects it by | See that it works | Default |
+| --- | --- | --- | --- | --- |
+| One modern menu (`menu_modern`; `menu_scale`, `menu_fill`, `menu_padding`, `menu_align`, M169) | `menu/modern/` (`modern_menu.hpp`, the `*_pages.cpp`) | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`menu/modern/modern_parts.hpp`): its own rows and keys, the shared rows it does without, its own pages kept. Its look draws it (`docs/menu-modern.md` § Where it lives) | lab `se-menu`; `shooters_edge_menu_modern_test`; each page once in the window (`window-recipes` skill) | on |
+| Its classic menus in its own look, in every game (`cr_menu`) | `menu/own_look.hpp` | `GameAdapter::menu`, `OwnLook::load`, `OwnLook::draw`, `OwnLook::lists` | lab `se-menu` | its own |
+| Mouse pointers in its style (`m_pointer`, M151) | `menu/pointers.hpp` | `OwnLook::pointers`; a game whose original drew one also `OwnLook::pointer` and `GameScreen::pointer_worn` | lab `pointers`; `shooters_edge_menu_pointers_test` | 1; 0 where the original drew one |
+| The loading and connecting screens (M176) | `client/window/loading_screen.hpp`, `menu/loading_page.hpp` | nothing for ours; its original's at quality 0 by `GameScreen::draw_loading`, `GameScreen::draw_joining` | lab `se-loading` | ours above 0 |
+| Settings each game keeps for itself (M153) | `client/content/install_configs.cpp` (`kPerGame`) | its own settings registered in its module (`ClientModule::add_cvars`, `ClientModule::preset`), each meeting declared `same` or `own` | `shooters_edge_install_configs_test`; change one, load another game, come back | - |
+| Its settings in our names, its own words kept as spellings | `docs/porting/settings.md` | its spellings, defaults and commands; `NetModule::release_defaults` | a config of the original's runs with no unknown name; the shared settings are found in the menu under one name | - |
+| Its bar worn in another game (`cr_items`) | `client/module/game_screen.hpp` | `GameScreen::worn_over`, `GameScreen::draw_over`, `GameScreen::worn_art` | lab `se-remix` | its own |
 
 ## Talking
 
-| Feature | Shared | Hook | Games | Default |
+| Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| Place names (`loc_dist`) | `games/shooters_edge/classic/locs.hpp`, `client/chat/place_names.hpp` | its loc files, else named off its items | both | the game row's reach |
-| Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/chat/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | both | on |
-| What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | both | on |
-| Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | both | empty |
-| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | both on our servers | off |
+| Place names (`loc_dist`) | `classic/locs.hpp`, `client/chat/place_names.hpp` | its loc files, else named off its items | its test; lab `se-said-places` | the game row's reach |
+| Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/chat/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | its test; lab `se-talk` | on |
+| What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
+| Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
+| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
 
 ## Fair play
 
-| Feature | Shared | Hook | Games | Default |
+| Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| The speed check and its score | `genres/shooter/client.hpp`, `games/q1/net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
-| Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
-| Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges | engine protocol | on |
-| The map's checksums | `games/q1/net/qw_mapsum.hpp`, `kits/bsp/md4.hpp` | its checksum rule | first | on |
-| A flagged player named in the match report, banned by account | `engine/account/matches.hpp` | its report | both | on trusted servers |
-| Chat floods, rename limits, idle drops, IP limits | `engine/server/guards.hpp`, `names.hpp`, `idle.hpp`, `admission.hpp` | nothing | both | the game's |
+| Rulesets: `competition` and the leagues' (M175) | `classic/rulesets.cpp` (`kOurs`: the level alone is mirrored and throws shadows) | its RULESET row, its server's `sv_ruleset`, the ruleset in its player's info, its own leagues' lists (`NetModule::rulesets`; [settings](settings.md) § Rulesets). An effect of its own that shows a player, an item or a shot asks `r_mirrors`, `r_water_clear` and `r_shadows_live` first | `rulesets competition` in the console names no unknown setting; `classic_rulesets_test`; a player behind a corner seen in no mirror and by no shadow | off |
+| The speed check and its score | `genres/shooter/client.hpp`, `games/q1/net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | lab `se-cheats` | on |
+| Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | its test | the game's |
+| Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges. Now: engine protocol | its test; lab `se-cheats` | on |
+| The map's checksums | `games/q1/net/qw_mapsum.hpp`, `kits/bsp/md4.hpp` | its checksum rule | a join on a stock server that checks maps | on |
+| A flagged player named in the match report, banned by account | `engine/account/matches.hpp` | its report | its test | on trusted servers |
+| Chat floods, rename limits, idle drops, IP limits | `engine/server/guards.hpp`, `names.hpp`, `idle.hpp`, `admission.hpp` | nothing | its test; lab `se-admin` | the game's |
 
 ## Watching
 
-| Feature | Shared | Hook | Games | Default |
+| Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
-| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/bsp/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities; its module's `sample_recording`, which proves its players show (`client/demos/demo_players.hpp`) | every game | on TV and demos |
-| Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demos/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview | both | on |
-| Autotrack | `client/demos/demo_autotrack.hpp` | the same stats | both | on in multiview |
-| Action replays (`demo_replays`), a live match rewound | `engine/replay/live_view.hpp`, `moment_feed.hpp`, `action_replay.hpp` | moments from the match's state, when each began, two weights a kind, a live recording it can seek (`demos.md` § Action replays and autotrack) | none yet (M146) | on |
-| JOIN A GAME over the whole window: the servers, their columns, the selected one's players and settings | `engine/serverlist/server_browser.hpp`, `menu/servers_page.hpp`, `menu/servers_letters.hpp`, `menu/letter_sheet.hpp` | its status query, filters and whether its matches can be watched in its network row; its scoreboard for SPACE (`GameAdapter::hub_board`); its letters as a `LetterKit`, its map pictures and mode names as a `ServersSheet`'s hooks, from its own look (`OwnLook::servers`) | every game | on |
-| DEMOS: every recording by map, mode, players, teams and final score | `engine/replay/library.hpp`, `engine/replay/recordings_page.hpp`, `client/demos/demo_board.hpp` | what its shared state lacks: `ClientModule::demo_board`; the page in its own look (`OwnLook::letters`) | every game | on |
-| Its look and its scoreboard on the hub | `engine/hub/`, `hub/looks.hpp`, `client/hud/hub_board.hpp` | a `HubLook` row, `GameAdapter::hub_board` ([online](online.md)) | every game | on |
-| The hub's radar | `engine/replay/radar.hpp`, `client/demos/demo_radar.hpp` | its multiview read | both | on |
-| Following the top player as a spectator | `games/q1/net/qw_follow.hpp` | its spectator commands | first | a command |
-| A demo as a video, captions | `engine/capture/`, `client/demos/demo_video.hpp`, `demo_caption.hpp` | its recording | both | a command |
-| The demo benchmark | `client/demos/timedemo.hpp` | its recording | both | a command |
+| The live map (`demo_map_timers`) | `engine/overview/`, `livemap/live_map.hpp`, `kits/bsp/app/overview_floors.hpp`, `kits/morph/overview_mesh.hpp` | items and respawn times, players' colours, a demo's entities; `ClientModule::sample_recording`, which proves its players show (`client/demos/demo_players.hpp`) | lab `se-live-map`; `shooters_edge_live_map_games_test` | on TV and demos |
+| Kill highlights on the seek bar | `engine/replay/highlights.hpp`, `client/demos/demo_highlights.hpp`, `demo_scan.hpp` | every player's stats in its multiview; `ClientModule::demo_power`, the power whose run is worth watching | lab `se-highlights` | on |
+| Autotrack | `client/demos/demo_autotrack.hpp` | the same stats | its test | on in multiview |
+| Action replays (`demo_replays`), a live match rewound (M146) | `engine/replay/live_view.hpp`, `moment_feed.hpp`, `action_replay.hpp` | moments from the match's state, when each began, two weights a kind, a live recording it can seek ([demos](demos.md) § Action replays and autotrack) | lab `se-replays` | on |
+| JOIN A GAME over the whole window: the servers, their columns, the selected one's players and settings (M150) | `engine/serverlist/server_browser.hpp`, `menu/servers_page.hpp`, `menu/servers_letters.hpp`, `menu/letter_sheet.hpp` | `ServerAsks::query`, `ServerAsks::filters`, `ServerAsks::watchable`, `ServerAsks::plays`, `ServerAsks::lan_first`; `GameAdapter::hub_board` for SPACE; `OwnLook::servers` and `OwnLook::server_preview` for its letters, map pictures and mode names. Joining from another game opens the server's (`net/join_game.hpp`); a game of two programs also `NetModule::remote_multiplayer` | lab `se-browser`; `shooters_edge_join_game_test`; one live server joined | on |
+| DEMOS: every recording by map, mode, players, teams and final score (M149) | `engine/replay/library.hpp`, `engine/replay/recordings_page.hpp`, `client/demos/demo_board.hpp` | what its shared state lacks: `ClientModule::demo_board`; the page in its own look: `OwnLook::letters` | labs `recordings`, `se-demos` | on |
+| Its look and its scoreboard on the hub (M148, M170, M172) | `engine/hub/`, `hub/looks.hpp`, `client/hud/hub_board.hpp` | a row in `hub/looks.hpp`, `GameAdapter::hub_board` ([online](online.md)) | labs `hub-pages`, `se-hub-cards` | on |
+| The hub's radar | `engine/replay/radar.hpp`, `client/demos/demo_radar.hpp` | its multiview read | its test | on |
+| Following the top player as a spectator | `games/q1/net/qw_follow.hpp` | its spectator commands | its test | a command |
+| A demo as a video, captions | `engine/capture/`, `client/demos/demo_video.hpp`, `demo_caption.hpp` | its recording | lab `se-demo-video` | a command |
+| The demo benchmark | `client/demos/timedemo.hpp` | its recording | lab `se-timedemo` | a command |
+| What a recording says about itself, in the file or beside it (M164, M165, M166, M184) | `engine/replay/metadata.hpp`, `client/demos/demo_metadata.hpp`, `demo_facts.hpp`, `demo_beside.hpp`, `demo_embed.hpp` | `ClientModule::metadata_readers`, `ClientModule::metadata_games`, `ClientModule::metadata_words`; its server's statistics by `ServerGame::demo_match`; its own format carrying it by an `<id>_metadata_embed` ([demos](demos.md) § Adding a game) | `replay metadata <demo>`, `replay index <folder>`; `shooters_edge_demo_metadata_test`, `shooters_edge_demo_embed_test` | on |
+| Recordings merged and trimmed (`replay merge --trim`, M161) | `client/demos/demo_trim.hpp` | `ClientModule::demo_trim` | lab `se-replay-merge`; `shooters_edge_demo_trim_test` | a command |
+| A jump in time that leaves nobody frozen, the scores at the end (M161) | `client/demos/` | a drawer of its own that keeps a figure's state forgets it when the count of jumps moves | a demo sought back and forward in `se-demos` | always |
+| Watched on the hub, live and recorded (M162) | `net/tv_pages.hpp`, `hub/plays.hpp` | `NetModule::tv_open`, `NetModule::tv_watch_web`; `GameAdapter::page_files`; `ServerGame::fill_status`; on our server and on a stock one | lab `hub-viewer` | on |
+| Sharper graphics on the hub (M185) | `hub/enhancer.hpp`, `hub/fine.hpp`, `hub/finer.hpp`, `web/finer_look.hpp` | its pictures through the shared readers; its own drawing takes the finer ones as they come | lab `hub-viewer` with the hub's cache filled; `shooters_edge_hub_finer_test` | on |
+| Playing in the browser: settings, bots and ready by a button, its own scoreboard (M171, M179) | `hub/settings.hpp`, `client/window/page_settings.hpp`, `client/hud/page_letters.hpp`, `client/tv/watched_player.hpp` | its settings' names in the page's list, its bots' command, its letters | lab `hub-viewer`; `shooters_edge_page_settings_test`, `shooters_edge_watched_player_test` | on |
+
+## Servers, services and files
+
+| Feature | Shared | A game connects it by | See that it works | Default |
+| --- | --- | --- | --- | --- |
+| Its master servers, shared by every program (M155) | `net/shared_masters.hpp` | `ServerAsks::shipped` (a table in its `defs/`), `ServerAsks::install_masters`, `ServerAsks::master_port` | lab `server-browser`; `shooters_edge_shared_masters_test` | on |
+| Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/download_cvars.cpp` | `ClientModule::map_version`, and a server's refusal of the map read by its client. Now: QuakeWorld | a join on a server that hands out no map | on |
+| Its own data folder (`fs_data`, `fs_data_game`) | `client/content/data_folders.hpp` | nothing: `Profile::id` names it | `shooters_edge_data_folders_test` | the library |
+| Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
+| Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
+| The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
+
+## Nothing to connect: look, and tick it off
+
+These reach a game by themselves once the steps before them are done. Open each once in the new game.
+
+- The console shows the work going on in the background, and finds a name by any part of it (M180).
+- Theatre and full screen on the hub's pages (M179).
+- Search in the menu's settings (M187): its rows are found by the words the menu already has.
+- The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
+  shared drawing, seen in the rows above.
+- The pointer hides with the play bar (M161).
+- Quake II's capture the flag (M147): one game's own mode. A game with flags has its own rows above
+  (the mark over a carrier, the signs).
+- The games' folder under `games/shooters_edge/games/` (M163): where the module is put.
 
 ## Gaps (rows a game lacks today)
 
 - Quake: footsteps (it ships no step sounds; remix carries them).
-- Both: an item's return as an event in Quake II's recordings.
+- Quake II: an item's return as an event in its recordings.
+- Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its finer
+  pictures on the hub's pages (M185).
+- Quake III Arena: blasts that feel its doors (M173).
+- Every game: maps from the web outside QuakeWorld (M181).

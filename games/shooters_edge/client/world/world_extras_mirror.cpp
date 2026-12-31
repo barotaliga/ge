@@ -31,8 +31,9 @@ void create_mirrored(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldE
 }
 
 bool mirrors_figures(const WorldExtras& x) {
-  return std::ranges::any_of(x.figures.at,
-                             [](const ba::WaterFigures::Pool& p) { return p.mirror.on; });
+  return x.mirrors != 2 && std::ranges::any_of(x.figures.at, [](const ba::WaterFigures::Pool& p) {
+           return p.mirror.on;
+         });
 }
 
 void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& view,
@@ -44,7 +45,9 @@ void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
     if (!x.figures.at[k].mirror.on) continue;
     const double level = x.views[k].level;
     std::vector<gr::Flame> over;
-    for (const gr::Flame& fire : x.fires)
+    // r_mirrors 2: the map's own fires, not a hot mark's a shot left (the last of them).
+    const size_t fires = x.fires.size() - (x.mirrors == 2 ? x.mark_fires.size() : 0);
+    for (const gr::Flame& fire : std::span(x.fires).first(fires))
       if (fire.base[1] > level) over.push_back(fire);
     if (over.empty()) continue;
     gr::FrameView image = view;
@@ -60,16 +63,19 @@ void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
 void encode_mirrored(const WorldExtras& x, const WorldModels& models,
                      const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
                      wgpu::CommandEncoder& e) {
+  const int figures = x.mirrors == 2 ? 0 : 2;  // r_mirrors 2: the level's fires alone
   int parts = 0;
   for (size_t k = 0; k < x.views.size(); ++k)
-    if (x.figures.at[k].mirror.on) parts += 2 + (x.mirror_flames[k].count > 0 ? 2 : 0);
+    if (x.figures.at[k].mirror.on) parts += figures + (x.mirror_flames[k].count > 0 ? 2 : 0);
   if (parts == 0) return rec.idle(e, kPass);
   int part = 0;
   for (size_t k = 0; k < x.views.size(); ++k) {
     if (!x.figures.at[k].mirror.on) continue;
-    draw_mirrored_models(models, pipelines, rec, e, x.figures.picture, x.figures.at[k].frame, kPass,
-                         part++, parts, false);
-    ba::lay_water_figures(x.figures, k, x.views[k], pipelines, rec, e, kPass, part++, parts);
+    if (figures > 0) {
+      draw_mirrored_models(models, pipelines, rec, e, x.figures.picture, x.figures.at[k].frame,
+                           kPass, part++, parts, false);
+      ba::lay_water_figures(x.figures, k, x.views[k], pipelines, rec, e, kPass, part++, parts);
+    }
     if (x.mirror_flames[k].count == 0) continue;
     const gr::FrameTargets into = ba::fire_targets(x.figures, x.views[k]);
     wgpu::RenderPassColorAttachment colours[2]{};

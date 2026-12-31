@@ -56,7 +56,10 @@ void add_panels(const Map& map, std::span<const SurfaceLight> by_texture,
   for (const Panel& p : lit_panels(map, lit, kStripUnits)) {
     const SurfaceLight& sl = by_texture[p.texture];
     bake::Light b;
-    b.kind = bake::LightKind::spot;  // lit in front only, less toward its edge-on
+    // A panel lights in front only, less toward its edge-on; a flame drawn on a face shines all
+    // round, on the wall behind it and on what it burns on.
+    const bool flame = p.texture < map.textures.size() && map.textures[p.texture].fire;
+    b.kind = flame ? bake::LightKind::point : bake::LightKind::spot;
     b.cone_cos[0] = 1;
     b.cone_cos[1] = 0;
     float at[3], way[3];

@@ -533,6 +533,8 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   l.light = std::move(light);
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   l.fires = lamp_fires(l.light->world.scene.lights, d.scene->lights);
+  for (size_t i = 0; i < std::min(l.fires.size(), l.relight.still.size()); ++i)
+    if (l.fires[i] >= 0) l.relight.still[i].radius = std::min(l.relight.still[i].radius, kFireWide);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   mark_lamp_models(*d.scene, places);
@@ -599,19 +601,23 @@ void living_options(Options& o) {
   o.ao = 0;
 }
 
-// The shadows a fire throws stir with its flame; r_flicker off, it stands still as its light does.
+// The shadows a fire throws come from its gas and stir with it; r_flicker off, it stands still as
+// its light does.
 static void sway_fires(BspDraw& d, const Options& o, double t_s) {
   BspLiving& l = *d.living;
+  l.stand.clear();
   l.sway.clear();
-  if (o.flicker) {
-    FireLook look;
-    look.bonfires = o.bonfires;
-    look.pace = o.fire_pace;
-    for (size_t i = 0; i < l.fires.size(); ++i) {
-      if (l.fires[i] < 0) continue;
-      l.sway.resize(l.fires.size());
-      fire_sway(d.scene->lights[size_t(l.fires[i])], t_s, look, l.sway[i].data());
-    }
+  FireLook look;
+  look.bonfires = o.bonfires;
+  look.pace = o.fire_pace;
+  for (size_t i = 0; i < l.fires.size(); ++i) {
+    if (l.fires[i] < 0) continue;
+    l.stand.resize(l.fires.size());
+    l.sway.resize(l.fires.size());
+    const PointLight& fire = d.scene->lights[size_t(l.fires[i])];
+    fire_stand(fire, l.light->world.scene.lights[i].pos, o.bonfires, l.stand[i].data());
+    if (o.flicker) fire_sway(fire, t_s, look, l.sway[i].data());
+    for (size_t k = 0; k < 3; ++k) l.sway[i][k] += l.stand[i][k];
   }
   r::set_relight_sway(l.relight, l.sway);
 }
@@ -644,6 +650,7 @@ void stage_bsp_living(BspDraw& d, const r::FrameView& view, const Options& o) {
   }
   l.relight.settings.bright = float(o.living_bright);
   l.relight.settings.dark = float(o.living_dark);
+  l.relight.settings.still_view = o.mirror_level;  // what a mirror of the level alone reads
   l.relight.settings.pairs_a_figure = uint32_t(std::max(o.living_shades, 0));
   r::set_relight_levels(l.relight, l.levels);
   r::set_relight_glows(l.relight, l.glows);
@@ -671,14 +678,14 @@ void encode_bsp_living(const BspDraw& d, const gpu::PipelineSet& pipelines, r::F
 
 void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
                        wgpu::RenderPassEncoder& pass, const r::FrameGroup& frame, bool culled,
-                       const BspShare* share) {
+                       const BspShare* share, bool still) {
   if (d.range[kSolid][1] == 0) return;
   const BspLiving& l = *d.living;
   pass.SetPipeline(pipelines.render(l.p_solid[d.options.clear_air ? 1 : 0]));
   pass.SetBindGroup(0, frame.walls);
   if (d.pages) pass.SetBindGroup(1, d.pages->group());
   pass.SetBindGroup(2, l.group);
-  pass.SetBindGroup(3, l.relight.group);
+  pass.SetBindGroup(3, still ? l.relight.still_group : l.relight.group);
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetVertexBuffer(1, l.places);
   pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);

@@ -34,7 +34,7 @@ std::vector<TextureGlow> atlas_glows(const Scene& scene) {
     double sum[3] = {0, 0, 0}, lit = 0, n = 0;
     for (uint32_t y = y0; y < y1; ++y)
       for (uint32_t x = x0; x < x1; ++x) {
-        const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
+        const uint8_t* t = a.texel(x, y);
         n += 1;
         if (t[3] != 255) continue;
         lit += 1;

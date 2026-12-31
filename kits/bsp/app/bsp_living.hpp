@@ -73,7 +73,8 @@ struct BspLiving {
   float rooms_sky = -1;                      // its light when `rooms` were last begun afresh
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<int32_t> fires;                // the scene's light each lamp burns in (lamp_fires)
-  std::vector<std::array<float, 3>> sway;    // how far each lamp's flame stands off, this frame
+  std::vector<std::array<float, 3>> stand;   // from each lamp to the middle of its gas (fire_stand)
+  std::vector<std::array<float, 3>> sway;    // and to where its flame stands, this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
   std::vector<relight::BodyLight> movers;    // the seated brush models' lights of the moment
@@ -116,9 +117,10 @@ void encode_bsp_living(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        render::FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 // The solid faces in encode_bsp's pass, over the depth drawn before them; leaves the groups its
 // own (`frame`: the view's, of which these faces read `walls`, few enough for a browser). `share`:
-// those of one view alone (bsp_views.hpp), in place of `culled`.
+// those of one view alone (bsp_views.hpp), in place of `culled`. `still`: without the moment's
+// lights, for a mirror of the level alone (Options::mirror_level).
 void draw_living_faces(const BspDraw& draw, const gpu::PipelineSet& pipelines,
                        wgpu::RenderPassEncoder& pass, const render::FrameGroup& frame, bool culled,
-                       const BspShare* share = nullptr);
+                       const BspShare* share = nullptr, bool still = false);
 
 }  // namespace ge::bsp::app

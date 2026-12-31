@@ -1618,7 +1618,9 @@ and the new game's file is a file of its own in its module beside that example's
 with its test and its lab. The game's source is read directly for code in the GPL directories of
 its own tier, and through the clean room for anything bound for the engine (§ Licensing and the
 clean room). The `port-game` skill walks these steps and routes each to the skill that owns it.
-[`docs/porting/hooks.md`](porting/hooks.md) names every hook the steps fill, one by one.
+[`docs/porting/hooks.md`](porting/hooks.md) names every hook the steps fill, one by one, and
+[`docs/porting/features.md`](porting/features.md) every feature the games share: read both before
+step 0, and end on step 18.
 
 0. **The ledger and the module.** The game's ledger, in four halves (client, client game and
    menus, rules, server), before its first line of code (`port-from-ledger` skill;
@@ -1713,6 +1715,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    moment began, what it is worth to see twice and to have the camera on, and a live recording it
    can seek ([demos](porting/demos.md) § Action replays and autotrack). Planned from the first
    recording it reads: each point there is hard to add under a finished scan.
+18. **Every shared feature connected**: [`docs/porting/features.md`](porting/features.md) gone down from
+   top to bottom, each row connected and looked at in this game, or named a gap in its row file
+   with the reason. Features are added there after this list was written, so read the page, not
+   your memory of it. A port is not done before this.
 
 ## Licensing and the clean room
 
@@ -2063,7 +2069,8 @@ every pass, and judged by captioned screenshots:
   fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a player who sets
-  `r_water_clear` 0 has every liquid solid and drawn with the game's own surface; a server
+  `r_water_clear` 0 has every liquid solid (2: all but those the map paints see-through), the
+  water still with its waves and what it mirrors; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world
