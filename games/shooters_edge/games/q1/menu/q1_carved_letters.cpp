@@ -437,8 +437,36 @@ ui::Image resize_letter(const ui::Image& img, bool grow) {
 
 // --- Drawn large ---
 
-constexpr float kFace = 70;  // how light the copper's face is
+// How light the copper is: its face at the middle, how much lighter at a letter's top than at its
+// foot, its grain (strokes of a brush, longer than wide, and blots), and an edge's light and dark.
+constexpr float kFace = 66, kFall = 22, kGrain = 13, kBlot = 13, kGold = 78, kShaded = 26;
 
+// Even noise in -1 .. 1 off a lattice `w` x `h` texels a cell.
+float grain(int x, int y, float w, float h, uint32_t seed) {
+  const auto at = [seed](int a, int b) {
+    uint32_t n = static_cast<uint32_t>(a) * 0x9e3779b1u ^ static_cast<uint32_t>(b) * 0x85ebca77u;
+    n = (n ^ seed) * 0xc2b2ae3du;
+    n = (n ^ (n >> 15)) * 0x27d4eb2fu;
+    return static_cast<float>((n >> 13) & 1023u) / 511.5f - 1;
+  };
+  const float fx = static_cast<float>(x) / w, fy = static_cast<float>(y) / h;
+  const int cx = static_cast<int>(fx), cy = static_cast<int>(fy);
+  const float u = fx - static_cast<float>(cx), v = fy - static_cast<float>(cy);
+  const float s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v);
+  return (at(cx, cy) * (1 - s) + at(cx + 1, cy) * s) * (1 - t) +
+         (at(cx, cy + 1) * (1 - s) + at(cx + 1, cy + 1) * s) * t;
+}
+
+// The copper's own light over a letter: lighter toward the top, with a worn metal's grain.
+void paint(ge::classic::ReliefLetter* letter, uint32_t seed) {
+  letter->light.reserve(letter->in.size());
+  for (int y = 0; y < letter->h; y++)
+    for (int x = 0; x < letter->w; x++) {
+      const float down = static_cast<float>(y) / static_cast<float>(letter->h) - 0.5f;
+      letter->light.push_back(kFace - kFall * down + kGrain * grain(x, y, 5, 18, seed) +
+                              kBlot * grain(x, y, 22, 26, seed + 1));
+    }
+}
 // The letter `c` drawn `d` times larger in relief, its outline our own (q1_copper_letters.hpp) and
 // its room that of `made`, the same letter at the pack's pixels.
 ui::Image large(char c, const ui::Image& made, const ge::classic::ReliefLook& look, int d) {
@@ -454,7 +482,7 @@ ui::Image large(char c, const ui::Image& made, const ge::classic::ReliefLook& lo
   const char capital = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
   ge::classic::ReliefLetter letter = copper_letter(capital);
   if (right < 0 || letter.in.empty()) return {};
-  letter.tone = kFace;
+  paint(&letter, static_cast<uint32_t>(c));
   // Room for the rim where a cut left the metal at the picture's side.
   const float from = std::max(static_cast<float>(left), 0.7f);
   const float to = std::min(static_cast<float>(right + 1), static_cast<float>(made.width) - 0.7f);
@@ -486,6 +514,9 @@ void cut_letters(ClassicArt* art, const ClassicArt& pack) {
       for (int x = 0; x < img.width; x++)
         if (metal(img, x, y) && !patina(px(img, x, y))) look.metal.take(px(img, x, y));
   look.rim = {kRim[0], kRim[1], kRim[2]};
+  look.painted = 1;
+  look.lit = kGold;
+  look.dark = kShaded;
   for (const Drawn& d : kDrawn) own.emplace(d.c, draw_letter(d, look.metal));
   if (own.contains('e') && own.contains('i')) own.emplace('f', make_f(own.at('e'), own.at('i')));
   const int d = std::max(1, static_cast<int>(art->letter_density()));
