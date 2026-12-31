@@ -495,8 +495,10 @@ void MovieDeck::take_map() {
       if (whole) map_left_.push_back({span, title, name});
       for (const ShotsSpan& s : by_shots(*plan_, span)) {
         const std::string from = std::to_string(s.first), to = std::to_string(s.last);
-        map_left_.push_back(
-            {s.span, title + ", shots " + from + " to " + to, name + "-shots-" + from + "-" + to});
+        std::string says = title, file = name;
+        says.append(", shots ").append(from).append(" to ").append(to);
+        file.append("-shots-").append(from).append("-").append(to);
+        map_left_.push_back({s.span, says, file});
       }
     };
     const int scenes = static_cast<int>(plan_->scenes.size());

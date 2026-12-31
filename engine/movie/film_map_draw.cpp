@@ -341,9 +341,11 @@ class FilmMap::Drawing {
     // From the south the far ones are north; from the east, west.
     const double from = turned_ ? all_.lo[0] : all_.hi[1], way = turned_ ? 1 : -1;
     const double deep = all_.size(v), rows = std::min(700.0, deep * fr.scale);
-    for (double r = 0; r < rows; r++) {
+    const int steps = static_cast<int>(std::ceil((along_.hi[u] - along_.lo[u]) / step));
+    for (int r = 0; r < rows; r++) {
       const double depth = from + way * deep * (r + 0.5) / rows, near = (r + 0.5) / rows;
-      for (double a = along_.lo[u]; a < along_.hi[u]; a += step) {
+      for (int i = 0; i < steps; i++) {
+        const double a = along_.lo[u] + i * step;
         const double x = turned_ ? depth : a, y = turned_ ? a : depth;
         const int px = int(std::floor(fr.px(x))), py = int(std::floor(fr.py(y)));
         if (px < 0 || py < 0 || px >= fr.width || py >= fr.height) continue;
@@ -369,7 +371,9 @@ class FilmMap::Drawing {
     const int across = side && turned_ ? 1 : 0, up = side ? 2 : 1;
     const auto lines = [&](int q, bool upright) {
       const double step = round_step((upright ? 90 : 46) / k);
-      for (double v = std::ceil(b.lo[q] / step) * step; v <= b.hi[q]; v += step) {
+      const int first = static_cast<int>(std::ceil(b.lo[q] / step));
+      for (int i = first; i * step <= b.hi[q]; i++) {
+        const double v = i * step;
         const std::string number = std::to_string(std::lround(v));
         if (upright) {
           const float x = r.x + float((v - b.lo[q]) * k);
@@ -432,7 +436,7 @@ class FilmMap::Drawing {
         continue;
       const bool cast = w.kind == Route::Kind::cast;
       const Vec2 from = at(spot(w.dots[0].at), side);
-      list_.arc(from, cast ? 8 : 5, 2.5f, 0, float(core::kTau),
+      list_.arc(from, cast ? 8.0f : 5.0f, 2.5f, 0, float(core::kTau),
                 ui::solid(cast ? c : faded(c, 0.7f)));
       labels_.put(from, w.name, cast ? kDark : c, cast ? c : faded(kDark, 0.75f));
     }
@@ -464,7 +468,7 @@ class FilmMap::Drawing {
         last = p;
         continue;
       }
-      if (!end && std::hypot(p.x - last.x, p.y - last.y) < 2.5f) continue;
+      if (!end && core::hypot(p.x - last.x, p.y - last.y) < 2.5) continue;
       list_.line(last, p, rim ? width + 3 : width, rim ? faded(kDark, 0.8f * c.a) : c);
       last = p;
     }
@@ -530,7 +534,7 @@ class FilmMap::Drawing {
     const Vec2 tip = at(spot(w.dots.back().at), side);
     for (size_t i = w.dots.size(); i-- > 0;) {
       const Vec2 p = at(spot(w.dots[i].at), side);
-      const float dx = tip.x - p.x, dy = tip.y - p.y, far = std::hypot(dx, dy);
+      const float dx = tip.x - p.x, dy = tip.y - p.y, far = static_cast<float>(core::hypot(dx, dy));
       if (far > 8) {
         const float ux = dx / far, uy = dy / far;
         const std::array<Vec2, 3> head{{{tip.x + ux * 9, tip.y + uy * 9},

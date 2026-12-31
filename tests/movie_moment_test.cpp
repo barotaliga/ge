@@ -104,7 +104,8 @@ TEST(evenly_is_one_pace_from_end_to_end) {
   CHECK(planned(
       std::string(kStart) + "  r moves to b over 2 evenly\n  r moves to a over 2 evenly\n", p));
   CHECK(std::fabs(p.seconds - 4) < 1e-9);
-  for (double t = 0; t < 2; t += 0.1) {
+  for (int i = 0; i < 20; i++) {
+    const double t = i * 0.1;
     const mv::Moment m = mv::moment_at(p, t);
     CHECK(std::fabs(m.actors[0].pos.x - (100 + 150 * t)) < 1e-6);
     CHECK(std::fabs(m.actors[0].vel.x - 150) < 1e-6);
@@ -116,7 +117,8 @@ TEST(a_jump_falls_as_things_fall) {
   CHECK(planned(std::string(kStart) + "  r jumps to b high 100\n", p));
   // Up 100 units and down again under 800 units a second a second: half a second each.
   CHECK(std::fabs(p.seconds - 1) < 1e-6);
-  for (double t = 0; t < 1; t += 0.05) {
+  for (int i = 0; i < 20; i++) {
+    const double t = i * 0.05;
     const mv::ActorMoment r = mv::moment_at(p, t).actors[0];
     CHECK(std::fabs(r.pos.x - (100 + 300 * t)) < 1e-6);
     CHECK(std::fabs(r.pos.y - (400 * t - 400 * t * t)) < 1e-6);
