@@ -1196,17 +1196,17 @@ TEST(a_served_player_is_read_and_stood_where_a_recording_began) {
   c.rules["sv_protocol"] = "classic";
   Table t;
   if (!t.open(c)) return;
-  server::PlayerPlace was;
+  shooters_edge::server::PlayerPlace was;
   CHECK(!q3_served_player(t.server.state, 0, was));  // nobody has joined
   t.connect();
   t.run(3);
   CHECK(q3_served_player(t.server.state, 0, was));
-  server::PlayerPlace to = was;
+  shooters_edge::server::PlayerPlace to = was;
   to.origin.x += 16;
   to.view = {10, 45, 0};
   to.velocity = {};
   CHECK(q3_serve_player_at(t.server.state, 0, to));
-  server::PlayerPlace now;
+  shooters_edge::server::PlayerPlace now;
   CHECK(q3_served_player(t.server.state, 0, now));
   CHECK(now.origin.x == to.origin.x && now.velocity.x == 0);
   CHECK(std::abs(now.view.y - 45) < 0.02f && std::abs(now.view.x - 10) < 0.02f);

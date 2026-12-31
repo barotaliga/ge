@@ -562,7 +562,10 @@ namespace {
 server::Q3Ent* alive_in(server::Q3Game& g, int slot) {
   if (slot < 0 || slot >= g.set.max_clients) return nullptr;
   const server::Q3Client* const c = server::q3_player(g, slot);
-  return c != nullptr && c->ps.move_type == ge::classic::kQ3MoveNormal ? &g.ents[slot] : nullptr;
+  return c != nullptr && c->pers.connected == server::Q3Connected::yes &&
+                 c->ps.move_type == ge::classic::kQ3MoveNormal
+             ? &g.ents[slot]
+             : nullptr;
 }
 
 }  // namespace
