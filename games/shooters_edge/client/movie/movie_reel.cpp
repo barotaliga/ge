@@ -1,0 +1,535 @@
+// Recordings played for a film (movie_reel.hpp).
+//
+// ge:summary MovieReel: a recording stood at a film's time and drawn and heard from its camera
+// ge:keywords movie-reel film-cut open-recording seek-to-cut footage-camera film-sound
+// ge:skill shooter replay render
+// ge:test tests/shooters_edge_movie_footage_test.cpp
+#include "shooters_edge/client/movie/movie_reel.hpp"
+#include "shooters_edge/client/movie/movie_hand.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <system_error>
+#include <utility>
+
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
+#include "camera/first_person.hpp"
+#include "shooters_edge/client/content/map_load.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+
+namespace shooters_edge::client {
+
+namespace gm = ge::movie;
+
+namespace {
+
+constexpr double kHandLens = 75;  // degrees
+constexpr double kDegrees = 180 / 3.14159265358979323846;
+constexpr float kWallGap = 8;            // units a camera keeps from the wall it stops at
+constexpr double kSetAtS = 1.2;          // the moment of a set's recording that stands
+constexpr double kWarmStepS = 1.0 / 30;  // a cut's effects are run up to it in such steps
+constexpr float kFeet = 24;              // a body's place over its feet, units
+constexpr float kDrop = 512;             // it is let down no further than this
+
+std::string set_name(const std::string& map) { return "set:" + map; }
+
+// A place on the engine's axes as the map has it, units.
+sh::Vec3f map_place(const ge::core::Vec3& p) {
+  return {static_cast<float>(p.x), static_cast<float>(p.z), static_cast<float>(p.y)};
+}
+
+// The screen's own tints and shakes of whoever recorded it: a film's camera has none of them.
+void nobodys_eyes(FxFrame& fx) {
+  for (int k = 0; k < 4; k++) fx.blend[k] = fx.blend_dry[k] = fx.apart[k] = fx.damage[k] = 0;
+  fx.screen = fx.screen_dry = {};
+  fx.rules_blend = false;
+  fx.arrival_s = fx.held_built_s = -1;
+  fx.own_powers = 0;
+}
+
+}  // namespace
+
+// One recording, open.
+// What stops a film's figures and cameras: walls and floors, and the panes and clips the
+// families of brushes hold beside them (their contents' first two bits).
+constexpr int32_t kStops = 3;
+
+struct Reach {
+  bool inside = false;  // it starts in a solid
+  float share = 1;      // how far it gets
+};
+
+// A recording or a set stood at a moment.
+struct MovieReel::Stood {
+  Open* o = nullptr;
+  double at_s = 0;  // its own time
+  int slot = -1;    // whose eyes
+  bool jumped = false;
+  double since_s = -1, new_from = -1;  // what began after these is new
+  const DemoState* read = nullptr;     // the frame it is drawn towards
+  const DemoState* seen = nullptr;     // as drawn
+};
+
+struct MovieReel::Open {
+  std::string file;
+  Timedemo t;
+  DemoFolder program;                // the packs of the program that made it
+  const SearchPath* from = nullptr;  // those, or the window's
+  std::string map_name;
+  std::unique_ptr<LoadedMap> map;
+  std::unique_ptr<ge::bsp::BrushTracer> brushes;  // over `map`, when it has no clip hulls
+  WorldDrawPtr world;
+  size_t models = 0;  // the model list's length the world was made with
+  uint32_t width = 0, height = 0;
+  wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
+  MapLoad made;
+  FxState fx_state;
+  DemoFx demo_fx;
+  FxFrame fx;
+  ge::particles::Book book;
+  uint32_t jumps = 0;
+  double shown_s = -1;  // the recording's time drawn last (-1: none)
+  uint64_t frame = 0;
+  bool ended = false;
+  std::unique_ptr<MovieSet> set;  // a level the film puts its own figures on
+  MovieHand hand;                 // the weapon of whoever's eyes the camera is
+  view::ViewSettings hand_look;
+  ThingsTrace trace;
+  int hand_of = -1;  // his slot, or the film's actor
+  bool hand_read = false;
+  DemoState outside;  // the match as nobody's eyes see it
+
+  std::unique_ptr<DemoSounds> sounds;
+  const ge::audio::Synth* heard_on = nullptr;
+  int heard_level = -1;
+  size_t heard_statics = 0;
+  double heard_s = -1;
+
+  const DemoState& read() const { return t.demo.state; }
+};
+
+MovieReel::MovieReel(ReelGame game) : game_(std::move(game)) {}
+MovieReel::~MovieReel() {
+  open_.clear();
+  std::error_code ec;
+  for (const std::string& f : made_) std::filesystem::remove(f, ec);
+}
+
+const ReadCast& MovieReel::cast() {
+  if (!std::exchange(cast_read_, true))
+    read_cast(game_.module, *game_.adapter, *game_.files, cast_);
+  return cast_;
+}
+
+bool MovieReel::set(const std::string& map, std::string& error) {
+  const std::string name = own_ = set_name(map);
+  if (known(name) == nullptr) {
+    std::error_code ec;
+    const std::string file = (std::filesystem::temp_directory_path(ec) /
+                              ("se-set-" + std::to_string(reinterpret_cast<uintptr_t>(this)) + "-" +
+                               std::to_string(made_.size()) + ".ged"))
+                                 .string();
+    if (!record_set(game_.id, game_.basedir, game_.folder, map, file, error)) return false;
+    made_.push_back(file);
+    auto k = std::make_unique<Known>();
+    k->name = name, k->path = file;
+    known_.push_back(std::move(k));
+  }
+  Open* const o = open(name, error);
+  if (o == nullptr) return false;
+  if (o->set != nullptr) return true;
+  bool jumped = false;
+  if (!read_to(*o, kSetAtS, -1, jumped, error)) return false;
+  o->demo_fx = {};
+  o->shown_s = -1;
+  o->set = std::make_unique<MovieSet>(cast(), o->read(), game_.adapter->pitch_down);
+  return true;
+}
+
+const MovieReel::Known* MovieReel::known(const std::string& name) const {
+  for (const std::unique_ptr<Known>& k : known_)
+    if (k->name == name) return k.get();
+  return nullptr;
+}
+
+bool MovieReel::footage(const std::string& name, const std::string& path, gm::Footage& footage,
+                        std::string& error) {
+  if (const Known* k = known(name); k != nullptr && k->path == path) {
+    footage = k->footage;
+    return true;
+  }
+  auto k = std::make_unique<Known>();
+  k->name = name, k->path = path;
+  if (!read_footage(game_, path, k->footage, k->slots, error)) return false;
+  footage = k->footage;
+  // Another film's of the same name: the one open is not this one.
+  std::erase_if(known_, [&](const std::unique_ptr<Known>& o) { return o->name == name; });
+  for (const std::unique_ptr<Open>& o : open_)
+    if (o->file == name) let_go(*o);
+  std::erase_if(open_, [&](const std::unique_ptr<Open>& o) { return o->file == name; });
+  known_.push_back(std::move(k));
+  return true;
+}
+
+MovieReel::Open* MovieReel::open(const std::string& name, std::string& error) {
+  const auto it = std::find_if(open_.begin(), open_.end(),
+                               [&](const std::unique_ptr<Open>& o) { return o->file == name; });
+  if (it != open_.end()) {
+    std::rotate(it, it + 1, open_.end());  // the one drawn last at the end
+  } else {
+    auto o = std::make_unique<Open>();
+    o->file = name;
+    const Known* k = known(name);
+    if (!timedemo_start(*game_.files, k != nullptr ? k->path : name, o->t, error, *game_.adapter))
+      return nullptr;
+    std::vector<std::string> said;
+    o->from = &demo_program(o->program, game_.basedir, game_.folder, o->t.demo, *game_.files, said);
+    o->t.demo.named_effects = o->t.start.named_effects = true;
+    o->t.smooth = o->t.lerp.curve = true;
+    o->t.hear = true;
+    o->t.snap_every_s = kReelSnapS;
+    o->fx_state.on = fx_switches(*game_.picture);
+    read_fx_palette(*o->from, o->fx_state.palette);
+    std::vector<std::string> faults;
+    load_effects(*o->from, o->book, faults);
+    o->fx_state.book = &o->book;
+    open_.push_back(std::move(o));
+  }
+  // The worlds of those drawn longest ago let go: each holds a map's textures.
+  size_t kept = 0;
+  for (size_t i = open_.size(); i-- > 0;)
+    if (open_[i]->world != nullptr && i + 1 < open_.size() && ++kept >= kReelWorlds)
+      open_[i]->world.reset();
+  return open_.back().get();
+}
+
+bool MovieReel::read_to(Open& o, double at_s, int track, bool& jumped, std::string& error) {
+  const auto level = [&]() -> bool {
+    if (o.map != nullptr && o.map_name == o.read().map) return true;
+    o.world.reset();
+    o.map = load_named_map(*o.from, o.read().map, error);
+    o.map_name = o.read().map;
+    if (o.map == nullptr) {
+      error = "the recording's map " + o.map_name + ": " + error;
+      return false;
+    }
+    jumped = true;
+    return true;
+  };
+  o.t.demo.track = o.t.start.track = track;
+  jumped = o.shown_s < 0 || at_s < o.shown_s - 1e-9 || at_s > o.shown_s + kReelJumpS;
+  if (jumped && (o.shown_s >= 0 || at_s > kReelLeadS)) {
+    const TimedemoStep st = demo_seek(o.t, std::max(0.0, at_s - kReelLeadS), error);
+    if (st == TimedemoStep::error) return false;
+    o.ended = st == TimedemoStep::end;
+  }
+  if (jumped) o.demo_fx = {};
+  while (!o.ended && (o.t.timeline.t < at_s || o.read().map.empty())) {
+    const TimedemoStep st = timedemo_step(o.t, error);
+    if (st == TimedemoStep::error) return false;
+    if (st == TimedemoStep::end) {
+      o.ended = true;
+      break;
+    }
+    if (st == TimedemoStep::new_level && !level()) return false;
+    demo_fx_frame(o.read(), o.demo_fx);
+  }
+  return level();
+}
+
+bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eyes, Stood& at,
+                         std::string& error) {
+  const gm::Source& source = moment.source;
+  if (source.footage == nullptr && !set(plan.script.map, error)) return false;
+  Open* const o =
+      open(source.footage != nullptr ? source.footage->file : set_name(plan.script.map), error);
+  if (o == nullptr) return false;
+  at.o = o;
+  MovieSet* const own = o->set.get();
+  at.at_s = own != nullptr ? moment.t : source.at_s;
+  if (const Known* k = known(o->file);
+      k != nullptr && eyes >= 0 && static_cast<size_t>(eyes) < k->slots.size())
+    at.slot = k->slots[static_cast<size_t>(eyes)];
+  o->t.heard.clear();
+  at.new_from = at.since_s = o->shown_s;
+  if (own != nullptr) {
+    at.jumped = o->shown_s < 0 || at.at_s < o->shown_s - 1e-9 || at.at_s > o->shown_s + kReelJumpS;
+    if (at.jumped) {
+      o->demo_fx = {};
+      at.since_s = at.at_s > kSetWarmS ? at.at_s - kSetWarmS : -1;
+    }
+    own->prepare(plan);
+    at.read = at.seen = &own->level();
+    return true;
+  }
+  if (!read_to(*o, at.at_s, at.slot, at.jumped, error)) return false;
+  at.read = &o->read();
+  at.seen = &lerp_at(o->t.lerp, *at.read, o->t.time - std::max(0.0, o->t.timeline.t - at.at_s));
+  if (at.slot < 0 && cast().cast.outside != nullptr) {
+    o->outside = *at.seen;
+    cast_.cast.outside(o->outside);
+    at.seen = &o->outside;
+  }
+  return true;
+}
+
+bool MovieReel::things(const gm::Plan& plan, const gm::Moment& moment, int eyes,
+                       std::vector<gm::Drawn>& out, std::string& error) {
+  out.clear();
+  Stood at;
+  if (!bring_to(plan, moment, eyes, at, error)) return false;
+  Open& o = *at.o;
+  if (at.jumped) o.trace.cut();
+  if (o.set != nullptr) {
+    std::vector<DemoSound> unheard;
+    at.read = at.seen = &o.set->frame(
+        plan, moment, at.since_s, moment.eyes,
+        [this](const ge::core::Vec3& a, const ge::core::Vec3& b) { return clear(a, b, nullptr); },
+        unheard);
+  }
+  o.trace.take(*at.seen, *at.read, at.at_s, at.slot, cast().cast, *game_.adapter, *o.from, out);
+  o.shown_s = at.at_s;
+  return true;
+}
+
+bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Moment& moment,
+                     int eyes, const ge::ui::DrawList& overlay, const ReelTarget& to,
+                     std::string& error) {
+  Stood at;
+  if (!bring_to(plan, moment, eyes, at, error)) return false;
+  Open* const o = at.o;
+  MovieSet* const own = o->set.get();
+  const double at_s = at.at_s;
+  const int slot = at.slot;
+  const bool jumped = at.jumped;
+  double since_s = at.since_s;  // what began after it is new in this picture
+  const double new_from = at.new_from;
+  const auto clearly = [this](const ge::core::Vec3& a, const ge::core::Vec3& b) {
+    return clear(a, b, nullptr);
+  };
+  const DemoState& read = *at.read;
+  const DemoState& s = *at.seen;
+
+  if (o->world == nullptr || s.models.size() != o->models || o->format != to.format ||
+      figures_due(o->world.get(), o->made, read, true)) {
+    o->world.reset();
+    if (!std::exchange(o->hand_read, true)) o->hand.open(*game_.adapter, *o->from);
+    o->world =
+        create_world_draw(device, *o->from, *o->map, to.width, to.height, to.format, *game_.picture,
+                          o->hand.models(), error, demo_models(read, o->made), *game_.adapter);
+    if (o->world == nullptr) return false;
+    o->models = s.models.size();
+    o->width = to.width, o->height = to.height, o->format = to.format;
+  }
+  if (o->width != to.width || o->height != to.height) {
+    resize_world(device, *o->world, to.width, to.height);
+    o->width = to.width, o->height = to.height;
+  }
+
+  ge::render::FrameView view;
+  const double unit = static_cast<double>(ge::bsp::kUnitM);
+  view.eye[0] = moment.pose.eye.x * unit;
+  view.eye[1] = moment.pose.eye.y * unit;
+  view.eye[2] = moment.pose.eye.z * unit;
+  view.heading = moment.pose.yaw;
+  view.pitch = moment.pose.pitch;
+  view.roll = moment.pose.roll;
+  view.fov_y = moment.pose.fov_y;
+  view.time_s = at_s;
+  view.frame = o->frame++;
+
+  o->demo_fx.draw_own = slot < 0;
+  if (jumped) demo_fx_jump(++o->jumps, read, o->demo_fx, o->fx_state, o->fx);
+  o->demo_fx.draw_own = slot < 0;
+  o->fx_state.models = &world_models(*o->world);
+  thread_local FxScene scene;
+  const auto step = [&](const DemoState& now, double t, double dt) {
+    demo_fx_scene(now, o->demo_fx, o->map.get(), view, scene);
+    if (std::exchange(o->fx_state.begin_within, false)) fx_begin_within(scene, o->fx_state);
+    step_fx(scene, o->fx_state, t, dt, o->fx);
+    demo_frame_things(now, o->fx);
+  };
+  // A held weapon drawn with the game's own scene hangs as in a picture this wide of the usual
+  // shape: a film's wide ones would leave it under the edge.
+  o->hand_look = *game_.hand;
+  if (o->hand.models().empty() && o->hand_look.fov_deg <= 0) o->hand_look.fov_deg = kHandLens;
+  o->fx_state.held = own != nullptr ? (moment.eyes >= 0 ? &o->hand_look : nullptr)
+                                    : (slot >= 0 ? &o->hand_look : nullptr);
+  double dt = jumped || o->shown_s < 0 ? 0.0 : at_s - o->shown_s;
+  if (own != nullptr) {
+    // A cut into the middle of a blast: the effects run up to it, unseen and unheard.
+    std::vector<DemoSound> unheard;
+    for (double t = std::max(0.0, since_s + kWarmStepS); jumped && t < at_s - 1e-9;
+         t += kWarmStepS) {
+      const DemoState& then =
+          own->frame(plan, gm::moment_at(plan, t), since_s, moment.eyes, clearly, unheard);
+      demo_fx_frame(then, o->demo_fx);
+      step(then, t, since_s < 0 ? 0 : t - since_s);
+      dt = at_s - t;
+      since_s = t;
+    }
+    const DemoState& now =
+        own->frame(plan, moment, since_s, moment.eyes, clearly, o->t.heard.started);
+    demo_fx_frame(now, o->demo_fx);
+    step(now, at_s, dt);
+  } else {
+    step(s, at_s, dt);
+  }
+  const int through = own != nullptr ? moment.eyes : slot;
+  if (jumped || through != o->hand_of) o->hand.cut();
+  o->hand_of = through;
+  const view::HandFrame* hand = nullptr;
+  if (through >= 0 && own != nullptr)
+    hand = o->hand.staged(plan, moment, through, cast_.cast, read.format == DemoFormat::q2,
+                          new_from, *game_.hand, view, at_s, jumped ? 0 : dt, o->fx_state, o->fx);
+  else if (through >= 0)
+    hand = o->hand.recorded(s, *game_.hand, view, at_s, dt, o->fx_state, o->fx);
+  if (slot < 0) nobodys_eyes(o->fx);
+  o->shown_s = at_s;
+  // The lens: what stands before and behind its focus blurred (0: everything sharp).
+  o->fx.lens = {.strength = moment.blur, .focus_m = moment.lens.focus * unit};
+  draw_world(device, *o->world, view, o->fx, hand, dt, overlay, to.view);
+  return true;
+}
+
+void MovieReel::sound(const gm::Moment& moment, ge::audio::Synth& synth, bool live) {
+  retired_.prune();
+  if (open_.empty()) return;
+  Open& o = *open_.back();
+  const gm::Footage* const footage = moment.source.footage;
+  if (o.map == nullptr || (footage != nullptr ? o.file != footage->file : o.set == nullptr)) return;
+  const double at = footage != nullptr ? moment.source.at_s : moment.t;
+  // A saved film's synth goes with its save: those of the save before are let go without a word.
+  if (!live && saving_ != &synth) {
+    saved_.clear();
+    for (const std::unique_ptr<Open>& other : open_)
+      if (other->sounds != nullptr && other->heard_on == saving_) other->sounds.reset();
+    saving_ = &synth;
+  }
+  // Another recording's sounds stop where the film cuts away from it.
+  for (const std::unique_ptr<Open>& other : open_)
+    if (other.get() != &o) let_go(*other);
+  // A film saved is another synth, or one begun again (the time went back) at the same place.
+  if (o.heard_on != &synth || (!live && at < o.heard_s - 1e-9)) let_go(o);
+  if (o.sounds == nullptr) {
+    o.sounds = std::make_unique<DemoSounds>(synth, *o.from, kDemoVolume, ge::audio::kBusEffects,
+                                            *game_.adapter);
+    o.sounds->drawn_from(game_.adapter->drawn);
+    o.sounds->enhance_from(&game_.picture->ce.sounds);
+    o.heard_on = &synth;
+    o.heard_level = -1;
+    o.heard_s = -1;
+  }
+  DemoState& s = o.set != nullptr ? o.set->shown() : o.t.demo.state;
+  if (o.heard_level != s.levels || o.heard_statics != s.statics.size()) {
+    o.sounds->level(s, &o.map->bsp.map);
+    o.heard_level = s.levels, o.heard_statics = s.statics.size();
+  }
+  // Heard where the camera is, by nobody in the match.
+  const sh::Vec3f eye = std::exchange(s.eye, map_place(moment.pose.eye));
+  const sh::Vec3f angles =
+      std::exchange(s.angles, sh::Vec3f{static_cast<float>(-moment.pose.pitch * kDegrees),
+                                        static_cast<float>(90 - moment.pose.yaw * kDegrees), 0});
+  const double dt = o.heard_s < 0 ? 0 : std::clamp(at - o.heard_s, 0.0, kMostPlayStep);
+  o.sounds->frame(s, o.t.heard.started, o.t.heard.stopped, -1, static_cast<float>(dt));
+  s.eye = eye, s.angles = angles;
+  o.t.heard.clear();
+  o.heard_s = at;
+}
+
+// A line through the level, by the clip hulls it has or else by its brushes.
+static Reach reach(const LoadedMap& map, std::unique_ptr<ge::bsp::BrushTracer>& brushes,
+                   const sh::Vec3f& a, const sh::Vec3f& b) {
+  if (!map.spec.models.empty()) {
+    const sh::Hull& hull = map.spec.models[0].hulls[0];
+    if (hull.nodes == nullptr || hull.planes == nullptr) return {};
+    const sh::HullTrace tr = sh::trace_hull(hull, a, b);
+    return {tr.startsolid, tr.fraction};
+  }
+  const ge::bsp::Map& level = map.bsp.map;
+  if (level.models.empty()) return {};
+  if (brushes == nullptr) brushes = std::make_unique<ge::bsp::BrushTracer>(level);
+  const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, none[3] = {};
+  const ge::bsp::Trace tr = brushes->trace(from, to, none, none, kStops);
+  return {tr.start_solid, tr.fraction};
+}
+
+// The recording or the set whose walls are asked about, its map read; the one drawn last stays
+// last. Null when it has none.
+MovieReel::Open* MovieReel::walls(const gm::Footage* footage) {
+  const std::string& name = footage != nullptr ? footage->file : own_;
+  if (name.empty()) return nullptr;
+  for (const std::unique_ptr<Open>& o : open_)
+    if (o->file == name && o->map != nullptr) return o.get();
+  const bool alone = open_.empty();
+  std::string error;
+  Open* const o = open(name, error);
+  if (o == nullptr) return nullptr;
+  bool jumped = false;
+  const bool read = o->map != nullptr || read_to(*o, 0, -1, jumped, error);
+  if (!alone) std::rotate(open_.begin(), open_.end() - 1, open_.end());
+  return read ? o : nullptr;
+}
+
+double MovieReel::clear(const ge::core::Vec3& from, const ge::core::Vec3& to,
+                        const gm::Footage* footage) {
+  return clear_in(walls(footage), from, to);
+}
+
+double MovieReel::clear(const ge::core::Vec3& from, const ge::core::Vec3& to) {
+  return clear_in(open_.empty() ? nullptr : open_.back().get(), from, to);
+}
+
+double MovieReel::clear_in(Open* in, const ge::core::Vec3& from, const ge::core::Vec3& to) {
+  if (in == nullptr || in->map == nullptr) return 1;
+  Open& o = *in;
+  const sh::Vec3f a = map_place(from), b = map_place(to);
+  const Reach tr = reach(*o.map, o.brushes, a, b);
+  if (tr.inside || tr.share >= 1) return 1;
+  const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
+  return std::max(0.0, static_cast<double>(tr.share - kWallGap / std::max(length, kWallGap)));
+}
+
+ge::core::Vec3 MovieReel::stand(const ge::core::Vec3& at) {
+  Open* const in = walls(nullptr);
+  if (in == nullptr) return at;
+  Open& o = *in;
+  // Let down from a little over the place: a mark on the floor itself, or just under it, counts.
+  for (const float lift : {kFeet, 2 * kFeet, 1.0f, 0.0f}) {
+    sh::Vec3f from = map_place(at);
+    from.z += lift;
+    const Reach tr = reach(*o.map, o.brushes, from, {from.x, from.y, from.z - kDrop});
+    if (tr.inside || tr.share >= 1) continue;
+    return {at.x, static_cast<double>(from.z - kDrop * tr.share + kFeet), at.z};
+  }
+  return at;
+}
+
+// Its sounds stopped, and kept while their synth may still read them.
+void MovieReel::let_go(Open& o) {
+  if (o.sounds == nullptr) return;
+  if (o.heard_on != saving_) return retired_.retire(std::move(o.sounds));
+  o.sounds->silence();
+  saved_.push_back(std::move(o.sounds));
+}
+
+void MovieReel::silence() {
+  // A save that has ended took its synth with it: its sounds are freed and nothing told to them.
+  for (const std::unique_ptr<Open>& o : open_)
+    if (o->sounds != nullptr && o->heard_on == saving_) o->sounds.reset();
+  saved_.clear();
+  saving_ = nullptr;
+  for (const std::unique_ptr<Open>& o : open_) let_go(*o);
+  retired_.prune();
+}
+
+}  // namespace shooters_edge::client

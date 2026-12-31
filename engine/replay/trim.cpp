@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "replay/metadata_own.hpp"
+#include "replay/pictures.hpp"
 #include "replay/stream.hpp"
 
 namespace ge::replay {
@@ -87,10 +88,14 @@ bool trim_stream(std::span<const uint8_t> file, int64_t from_ms, int64_t to_ms,
   metadata::Demo own;
   const bool told = metadata::take_own(fin, own);
   std::erase_if(fin, [](const auto& word) { return word.first == metadata::kMetadataWord; });
+  std::vector<int> places;
   if (told) {
-    metadata::cut_to(own, cut.from_ms, cut.to_ms);
+    metadata::cut_to(own, cut.from_ms, cut.to_ms, &places);
     metadata::put_own(fin, own);
   }
+  std::vector<Picture> pictures = pictures_of(fin);
+  cut_pictures(pictures, cut.from_ms, cut.to_ms, places);
+  set_pictures(fin, pictures);
   for (auto& [key, value] : fin)
     if (key == "duration_ms") value = std::to_string(cut.to_ms - cut.from_ms);
   stream_finish(w, fin);
