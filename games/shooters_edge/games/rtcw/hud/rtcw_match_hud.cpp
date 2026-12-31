@@ -552,9 +552,10 @@ void draw_watcher_help(const RtcwHudInput& in, RtcwHudOps& out) {
            rtcw_say("- Press %s to follow next player", {key_for(in, "+attack")}), kRtcwWhite);
 }
 
-// Dead, and not yet in the queue for the next wave.
+// Dead, and not yet in the queue for the next wave. Told to him alone: who watches him can press no
+// jump for him, and reads whom he follows in the same place.
 void draw_waiting(const RtcwHudInput& in, RtcwHudOps& out) {
-  if (alive(in) || in_limbo(in) || !fights(side_of(in))) return;
+  if (alive(in) || in_limbo(in) || follows(in) || !fights(side_of(in))) return;
   constexpr float kLeft = 42;
   const RtcwTint tint{1, 1, 1, in.on.alpha};
   put_text(out, kLeft, 68, kRtcwSmall, rtcw_say("You are wounded and waiting for a medic."), tint);
