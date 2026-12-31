@@ -1,4 +1,6 @@
 ---
+title: One match is told by its time and its people, so made-up matches must not overlap
+date: 2026-12-31
 scope: engine/replay/library_groups.cpp, tests/replay_library_groups_test.cpp
 concepts: [copies, joined-demos, same-match, overlap, recorder, made-up-matches]
 ---
