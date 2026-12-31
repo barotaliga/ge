@@ -64,6 +64,7 @@
 #include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/enhance/pipeline.hpp"
 #include "shooters_edge/enhance/texture.hpp"
+#include "shooters_edge/enhance/texture_set.hpp"
 #include "shooters_edge/games/q1/client/q1_campaign.hpp"
 #include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/games/q1/net/qw_game.hpp"
