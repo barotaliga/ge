@@ -3,7 +3,8 @@
 // one more joins while the match runs. With the warmup the page asks for, the match waits for the
 // player's `ready`, `break` takes it back, and the countdown restarts the map as the match.
 //
-// ge:summary Test: Quake II's bots added to a match a page hosts, one while it runs; the warmup waits for ready
+// ge:summary Test: Quake II's bots added to a match a page hosts, one while it runs; the warmup
+// ge:summary waits for ready
 // ge:keywords test page_bots q2 quake-ii addbot play-in-browser ready break warmup
 // ge:skill bots net testing
 // test-links: bot_page bot_games
