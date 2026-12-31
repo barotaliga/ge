@@ -33,6 +33,13 @@ namespace shooters_edge::net {
 
 inline constexpr uint16_t kPortRtcw = 27960;
 
+// What a recording or a broadcast of ours calls the game in its opening, and whether one that says
+// `game` is ours. The older ones name the program that served them.
+inline constexpr std::string_view kRtcwRecorded = "rtcw";
+constexpr bool rtcw_names_recording(std::string_view game) {
+  return game == kRtcwRecorded || game == "sesv";
+}
+
 const ge::server::ServerGame& rtcw_campaign_game();
 // The served level behind a game `rtcw_campaign_game().create` made (a test's and a lab's look).
 RtcwSpServe& rtcw_campaign_serve(void* game);
