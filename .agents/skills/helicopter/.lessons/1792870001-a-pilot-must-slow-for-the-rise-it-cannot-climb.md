@@ -1,7 +1,7 @@
 ---
 title: A pilot holding its height over the snow must slow for a rise it cannot climb at speed
 date: 2026-10-22
-scope: kits/helicopter/pilot.cpp, kits/helicopter/spec.hpp
+scope: games/fall_line/kits/helicopter/pilot.cpp, games/fall_line/kits/helicopter/spec.hpp
 concepts: [pilot, terrain-following, climb-rate, look-ahead, descent, speed-cap, outing]
 ---
 

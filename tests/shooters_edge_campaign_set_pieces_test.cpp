@@ -1,16 +1,17 @@
 // Tests: the set pieces of our campaign
-// (games/shooters_edge/q1/server/rules_campaign_set_pieces.cpp) and the words at an episode's end
-// (campaign_world.cpp), on the campaign host in the arena's west room. A train rides its path of
-// corners and back; a secret door shot moves back, then aside, and closes again; an exploding box
-// shot blows and hurts a player beside it, the shotgun hits it, and a box in another's blast goes
-// up in the same blow; a single-player setmodel sizes a brush model file; a spike trap used fires
-// at the player; a fireball spout throws; bubbles rise; an ambient sound leaves nothing behind; a
-// rune taken holds its episode's closing words, and the intermission shows them before it leaves.
+// (games/shooters_edge/games/q1/server/rules_campaign_set_pieces.cpp) and the words at an episode's
+// end (campaign_world.cpp), on the campaign host in the arena's west room. A train rides its path
+// of corners and back; a secret door shot moves back, then aside, and closes again; an exploding
+// box shot blows and hurts a player beside it, the shotgun hits it, and a box in another's blast
+// goes up in the same blow; a single-player setmodel sizes a brush model file; a spike trap used
+// fires at the player; a fireball spout throws; bubbles rise; an ambient sound leaves nothing
+// behind; a rune taken holds its episode's closing words, and the intermission shows them before it
+// leaves.
 //
 // ge:summary Tests: our campaign mod's set pieces and an episode's closing words
 // ge:keywords test campaign-mod set-pieces func-train func-door-secret explobox trap-spikeshooter
 // ge:keywords misc-fireball air-bubbles ambient-sound item-sigil finale episode-end
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <algorithm>
 #include <cmath>
 #include <string>

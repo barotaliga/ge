@@ -1,4 +1,4 @@
-// Quake III Arena's arena lists (games/shooters_edge/q3/menu/q3_arenas.hpp): blocks read into
+// Quake III Arena's arena lists (games/shooters_edge/games/q3/menu/q3_arenas.hpp): blocks read into
 // arenas, remarks and loose words passed over, and the games a map was made for.
 //
 // ge:summary Tests Quake III Arena's arena lists: blocks, quoted values, remarks, games made for
@@ -7,7 +7,7 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/q3/menu/q3_arenas.hpp"
+#include "shooters_edge/games/q3/menu/q3_arenas.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 

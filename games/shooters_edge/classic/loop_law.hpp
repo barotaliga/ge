@@ -1,6 +1,7 @@
 // HOW FAR A GAME'S LOOPS CARRY, AND THEIR COPIES HEARD AS ONE: the law a classic game's looping
 // sounds (a fire, a machine, a rocket's roar) are heard by when it states one
-// (client/game_adapter.hpp's `GameAdapter::loops`), and the sum of every copy of one recording.
+// (client/module/game_adapter.hpp's `GameAdapter::loops`), and the sum of every copy of one
+// recording.
 //
 // - THE FALL-OFF: whole within `full_units` of the ear, then down by `fall_per_unit` a unit to
 //   nothing at `loop_reach`.

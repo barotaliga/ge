@@ -1,7 +1,7 @@
 ---
 title: Bots on a served match hear through `Q3Serve::bots_hear`; a lab on the plain server cannot show them deaf
 date: 2026-12-23
-scope: games/shooters_edge/q3/net/q3_serve_bots.cpp, games/shooters_edge/q3/server/q3_brain_chat.cpp, kits/gen3/serve_impl.hpp
+scope: games/shooters_edge/games/q3/net/q3_serve_bots.cpp, games/shooters_edge/games/q3/server/q3_brain_chat.cpp, kits/gen3/serve_impl.hpp
 concepts: [q3-bots, dedicated-bots, team-leader, heard-lines, serve-carry]
 ---
 

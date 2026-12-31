@@ -1,7 +1,7 @@
 ---
 title: A stopped sample is silent only 7.5 fade constants later; a drawn sound goes through drawn_sounds
 date: 2026-12-23
-scope: games/shooters_edge/client/drawn_sounds.hpp, engine/audio/synth.hpp, tests/shooters_edge_drawn_sounds_test.cpp
+scope: games/shooters_edge/client/sound/drawn_sounds.hpp, engine/audio/synth.hpp, tests/shooters_edge_drawn_sounds_test.cpp
 concepts: [sample-stop, fade, hum, drawn-sounds, test-silence, voice-budget]
 ---
 

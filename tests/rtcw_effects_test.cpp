@@ -1,9 +1,9 @@
-// Return to Castle Wolfenstein's effect settings (rtcw/client/rtcw_effects.hpp).
+// Return to Castle Wolfenstein's effect settings (games/rtcw/client/rtcw_effects.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's effect settings and what -1 leaves the game
 // ge:keywords test rtcw rtcw_effects add_rtcw_effect_cvars cg_brasstime cg_marktime
 // ge:skill testing console
-#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_effects.hpp"
 
 #include "check.hpp"
 #include "console/console.hpp"

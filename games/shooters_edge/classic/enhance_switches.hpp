@@ -14,14 +14,14 @@
 //   them without linking the pipeline.
 //
 // ge:summary Every classic-enhance effect a switch: the catalog, the values, the cvars
-// ge:keywords classicenhance switches settings toggle cvar r_decals decals flames skies water lava
+// ge:keywords enhance switches settings toggle cvar r_decals decals flames skies water lava
 // ge:keywords muzzle teleports fog bloom reflections sounds models options menu
 // ge:keywords relief parallax bonfires r_bonfires scr_upscale pictures hud-art r_trails r_hits
 // ge:keywords trails hits heathaze heat-haze fumes burning r_heathaze r_fumes r_burning
 // ge:keywords wade wading r_wade r_missiles monster-attacks r_blood blood gore splatter
 // ge:keywords r_respawns respawns item-respawn hologram v_ragdoll ragdolls limp-bodies
 // ge:skill classic
-// ge:test tests/shooters_edge_classicenhance_switches_test.cpp
+// ge:test tests/shooters_edge_enhance_switches_test.cpp
 #pragma once
 
 #include <cstdint>

@@ -21,7 +21,7 @@ namespace shooters_edge::menu {
 
 namespace {
 
-namespace br = ge::browser;
+namespace br = ge::serverlist;
 namespace gn = ge::net;
 namespace ui = ge::ui;
 

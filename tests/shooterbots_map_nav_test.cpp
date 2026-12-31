@@ -25,8 +25,8 @@
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/way_parts.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
@@ -307,20 +307,20 @@ struct View {
 TEST(a_climb_under_a_turning_leaf_waits_for_the_leaf) {
   namespace lb = ge::test::loop;
   constexpr int kLadder = 0x20000000;
-  ge::brush::BrushWorld world;
+  ge::bsp::BrushWorld world;
   world.models.resize(1);
   const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int contents) {
     const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
-    world.models[0].push_back(ge::brush::box_brush(a, b, contents, "world/wall"));
+    world.models[0].push_back(ge::bsp::box_brush(a, b, contents, "world/wall"));
   };
   add({-512, -512, -64}, {512, 512, 0}, 1);
   add({64, -512, 0}, {512, 512, 256}, 1);
   add({60, -32, 0}, {64, 32, 256}, kLadder);
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
-  ge::brush::Map map;
-  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+  CHECK_MSG(ge::bsp::write_brush_world(world, &bytes, &error), error);
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::read_bsp(bytes, &map, &error), error);
 
   lb::Bench bench;
   bench.start({lb::box({-512, -512, -64}, {512, 512, 0}), lb::box({64, -512, 0}, {512, 512, 256})},
@@ -363,15 +363,15 @@ TEST(a_climb_under_a_turning_leaf_waits_for_the_leaf) {
 TEST(a_ladder_that_begins_in_mid_water_is_climbed_by_a_swimmer) {
   namespace lb = ge::test::loop;
   constexpr int kLadder = 0x20000000;
-  ge::brush::BrushWorld world;
+  ge::bsp::BrushWorld world;
   world.models.resize(1);
   const float a[3] = {60, -32, -200}, b[3] = {64, 32, 256};
-  world.models[0].push_back(ge::brush::box_brush(a, b, kLadder, "world/wall"));
+  world.models[0].push_back(ge::bsp::box_brush(a, b, kLadder, "world/wall"));
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
-  ge::brush::Map map;
-  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+  CHECK_MSG(ge::bsp::write_brush_world(world, &bytes, &error), error);
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::read_bsp(bytes, &map, &error), error);
   lb::Bench bench;
   bench.start(
       {lb::box({-512, -512, -464}, {512, 512, -400}), lb::box({64, -512, -400}, {512, 512, 256})});
@@ -423,11 +423,11 @@ TEST(a_version_46_ladder_is_told_by_its_side_and_not_by_its_contents) {
   g.nodes[0].origin = {20, 0, 24};
   g.nodes[1].origin = {96, 0, 280};
   const auto climbs = [&](int32_t contents, int32_t side) {
-    ge::brush::BrushWorld world;
+    ge::bsp::BrushWorld world;
     world.models.resize(1);
     const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int32_t c, int32_t flags) {
       const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
-      auto brush = ge::brush::box_brush(a, b, c, "world/wall" + std::to_string(flags));
+      auto brush = ge::bsp::box_brush(a, b, c, "world/wall" + std::to_string(flags));
       for (auto& s : brush.sides) s.flags = flags;
       world.models[0].push_back(brush);
     };
@@ -436,9 +436,9 @@ TEST(a_version_46_ladder_is_told_by_its_side_and_not_by_its_contents) {
     add({60, -32, 0}, {64, 32, 256}, contents, side);
     std::vector<uint8_t> bytes;
     std::string error;
-    CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error, ge::brush::Family::v46), error);
-    ge::brush::Map map;
-    CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+    CHECK_MSG(ge::bsp::write_brush_world(world, &bytes, &error, ge::bsp::Family::v46), error);
+    ge::bsp::Map map;
+    CHECK_MSG(ge::bsp::read_bsp(bytes, &map, &error), error);
     std::vector<int32_t> doors;
     std::vector<sb::MapNav::LidClimb> lids;
     return sb::map_nav_parts::ladder_links(sb::BotView(view), g, map, {}, doors, lids).size();
@@ -452,20 +452,20 @@ TEST(a_version_46_ladder_is_told_by_its_side_and_not_by_its_contents) {
 TEST(a_door_narrower_than_the_grid_is_walked_through_in_a_version_46_map) {
   namespace lb = ge::test::loop;
   for (const float at : {0.f, 8.f, 16.f, 24.f}) {
-    ge::brush::BrushWorld world;
+    ge::bsp::BrushWorld world;
     world.models.resize(1);
     const auto add = [&](sh::Vec3f lo, sh::Vec3f hi) {
       const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
-      world.models[0].push_back(ge::brush::box_brush(a, b));
+      world.models[0].push_back(ge::bsp::box_brush(a, b));
     };
     add({-256, -256, -16}, {256, 256, 0});
     add({-8, -256, 0}, {8, at - 24, 256});
     add({-8, at + 24, 0}, {8, 256, 256});
     std::vector<uint8_t> bytes;
     std::string error;
-    CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error, ge::brush::Family::v46), error);
-    const auto map = std::make_shared<ge::brush::Map>();
-    CHECK_MSG(ge::brush::read_bsp(bytes, map.get(), &error), error);
+    CHECK_MSG(ge::bsp::write_brush_world(world, &bytes, &error, ge::bsp::Family::v46), error);
+    const auto map = std::make_shared<ge::bsp::Map>();
+    CHECK_MSG(ge::bsp::read_bsp(bytes, map.get(), &error), error);
     sh::MapSpec spec;
     spec.brushes = map;
     lb::Bench bench;
@@ -497,7 +497,7 @@ TEST(a_door_narrower_than_the_grid_is_walked_through_in_a_version_46_map) {
 // open side, not over the rail. A plain door that rises has no floor of its own: the way through
 // where it stands is the way through it once it is open, and stays.
 TEST(a_lift_cars_railing_is_no_way_in_and_its_open_side_is) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const auto box = [](sh::Vec3f a, sh::Vec3f b) {
     const float lo[3] = {a.x, a.y, a.z}, hi[3] = {b.x, b.y, b.z};
     return br::box_brush(lo, hi, 1, "world/floor");
@@ -558,20 +558,20 @@ TEST(a_lift_cars_railing_is_no_way_in_and_its_open_side_is) {
 TEST(a_ladder_with_no_floor_at_its_top_is_left_onto_the_ledge_beside_it) {
   namespace lb = ge::test::loop;
   constexpr int kLadder = 0x20000000;
-  ge::brush::BrushWorld world;
+  ge::bsp::BrushWorld world;
   world.models.resize(1);
   const auto add = [&](sh::Vec3f lo, sh::Vec3f hi, int contents) {
     const float a[3] = {lo.x, lo.y, lo.z}, b[3] = {hi.x, hi.y, hi.z};
-    world.models[0].push_back(ge::brush::box_brush(a, b, contents, "world/wall"));
+    world.models[0].push_back(ge::bsp::box_brush(a, b, contents, "world/wall"));
   };
   add({-512, -512, -64}, {512, 512, 0}, 1);
   add({64, -512, 0}, {512, 512, 512}, 1);
   add({60, -20, 0}, {64, 20, 256}, kLadder);
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(ge::brush::write_brush_world(world, &bytes, &error), error);
-  ge::brush::Map map;
-  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+  CHECK_MSG(ge::bsp::write_brush_world(world, &bytes, &error), error);
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::read_bsp(bytes, &map, &error), error);
 
   sb::NavGraph g;
   g.nodes.resize(2);

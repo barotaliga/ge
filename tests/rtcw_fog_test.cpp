@@ -1,10 +1,10 @@
-// Return to Castle Wolfenstein's view fog (rtcw/defs/rtcw_fog.hpp): what a map, its water and its
-// fog changers ask for, the server's words there and back, and one fog turning into another.
+// Return to Castle Wolfenstein's view fog (games/rtcw/defs/rtcw_fog.hpp): what a map, its water and
+// its fog changers ask for, the server's words there and back, and one fog turning into another.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's view fog: its sources, its words, its turns
 // ge:keywords test rtcw rtcw_fog fog-fade target_fog fog-words underwater-fog
 // ge:skill testing classic
-#include "shooters_edge/rtcw/defs/rtcw_fog.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_fog.hpp"
 
 #include "check.hpp"
 

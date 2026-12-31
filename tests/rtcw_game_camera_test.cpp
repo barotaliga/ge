@@ -1,5 +1,6 @@
-// Return to Castle Wolfenstein's player watching a scene (rtcw/server/rtcw_game_camera.hpp): held
-// and unharmed, shown what the camera sees, free to skip it, and saved after it where he began.
+// Return to Castle Wolfenstein's player watching a scene (games/rtcw/server/rtcw_game_camera.hpp):
+// held and unharmed, shown what the camera sees, free to skip it, and saved after it where he
+// began.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's scene cameras in the single player rules
 // ge:keywords rtcw camera cutscene startcam stopcam skip current save test
@@ -11,10 +12,10 @@
 
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
-#include "shooters_edge/rtcw/server/rtcw_save.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_opening.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_save.hpp"
 
 namespace {
 

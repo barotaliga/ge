@@ -10,8 +10,8 @@
 // ge:skill shooter testing
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/weapon_choice.hpp"
+#include "shooters_edge/client/held/weapon_choice.hpp"
+#include "shooters_edge/client/window/controls.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

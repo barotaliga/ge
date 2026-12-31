@@ -1,7 +1,7 @@
 ---
 title: A pack of configs that exec each other runs with only its own files, and lays over a full save once
 date: 2026-12-04
-scope: engine/console/console.cpp, games/shooters_edge/q1/client/nquake.cpp, games/shooters_edge/client/install_configs.cpp
+scope: engine/console/console.cpp, games/shooters_edge/games/q1/client/nquake.cpp, games/shooters_edge/client/content/install_configs.cpp
 concepts: [with-files, preset, cfg-nquake, under-player, keep-defaults, full-save, branding]
 ---
 

@@ -9,22 +9,22 @@
 // ge:keywords test qc messages writebyte writecoord writeangle writestring multicast sound
 // ge:keywords stuffcmd bprint sprint centerprint sv_specprint lightstyle particle ambientsound
 // ge:keywords particleeffectnum pointparticles trailparticles qw_temp_entity
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/assembler.hpp"
-#include "progs/localized.hpp"
-#include "shooters_edge/q1/server/catalogue.hpp"
+#include "quakec/assembler.hpp"
+#include "quakec/localized.hpp"
+#include "shooters_edge/games/q1/server/catalogue.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

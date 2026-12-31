@@ -1,7 +1,7 @@
 ---
 title: How to film somebody coming out of a teleporter in each classic game
 date: 2026-12-24
-scope: games/shooters_edge/labs/warp_film.hpp, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp
+scope: games/shooters_edge/labs/warp_film.hpp, games/shooters_edge/games/q3/labs/gpu_se_q3_world_lab.cpp
 concepts: [teleport, film, dry-pad, portal-water, lab, act]
 ---
 

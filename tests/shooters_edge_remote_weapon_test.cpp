@@ -16,13 +16,13 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_remote_weapon.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_remote_weapon.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace cn = shooters_edge::net;
@@ -223,7 +223,7 @@ TEST(a_session_hears_the_predicted_shot_a_round_trip_before_the_server_s) {
   // Quake's: a client that knows none of them is told to predict nothing, ours predicts them.
   int heard_at[4] = {-1, -1, -1, -1};
   for (int on = 0; on < 4; on++) {
-    ge::progs::Progs progs;
+    ge::quakec::Progs progs;
     std::string error;
     CHECK(sv::baseline_mod(progs, error));
     sv::QcServerOptions so;

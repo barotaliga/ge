@@ -1,5 +1,5 @@
-// WHAT THE DEATH LABS SAY OF A FALLEN BODY (client/fallen.hpp), whichever game's it is: read off
-// the bodies after every frame drawn.
+// WHAT THE DEATH LABS SAY OF A FALLEN BODY (client/figures/fallen.hpp), whichever game's it is:
+// read off the bodies after every frame drawn.
 //
 // - THE SKIN: the worst any edge of a whole body's mesh is stretched against the pose it fell in.
 // - THE GROUND: how far its deepest vertex lies under the lowest ball of its flesh, which rests on
@@ -23,8 +23,8 @@
 #include <vector>
 
 #include "lab/lab.hpp"
-#include "shooters_edge/client/fallen_shape.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/figures/fallen_shape.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 
 namespace shooters_edge::labs {
 

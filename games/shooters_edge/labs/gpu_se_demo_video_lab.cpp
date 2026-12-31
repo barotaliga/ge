@@ -1,9 +1,10 @@
 // LAB `se-demo-video`: RECORDED GAMES TURNED INTO VIDEOS, WITH THEIR VOICES. By default a match is
-// played on the fixture halls (kits/brush) by four scripted clients of the classic protocol in
+// played on the fixture halls (kits/bsp) by four scripted clients of the classic protocol in
 // two teams, each talking in turn, on our server with voice relayed by team; client 0 records the
 // client voice format (`.qwdv`) and the server the multiview voice format (`.mvdv`)
-// (q1/net/qw_record.hpp). Each recording is read back for who is heard in it, then turned into a
-// video with its sound and voices (client/demo_video.hpp). `--basedir` (with `--game` and
+// (games/q1/net/qw_record.hpp). Each recording is read back for who is heard in it, then turned
+// into a video with its sound and voices (client/demos/demo_video.hpp). `--basedir` (with `--game`
+// and
 // `--demo`) turns a real game folder's demo into a video instead, `demo1` by default (`--from`,
 // `--track`, `--lerp=0` for each frame as read, `--view=recorded` for the eye without the classic
 // bob, roll and kick); with `--map`
@@ -34,7 +35,7 @@
 #include <iterator>
 
 #include "audio/pcm.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "charset/charset.hpp"
 #include "console/console.hpp"
 #include "core/output.hpp"
@@ -48,14 +49,14 @@
 #include "net/voice_codec.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
 #include "shooters_edge/labs/staged.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 
@@ -119,15 +120,14 @@ bool play_match(int ticks, const cl::SearchPath* files, const std::string& map_n
   if (files) {
     map = cl::load_named_map(*files, map_name, error);
   } else {
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &out.bsp,
-                              &error))
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &out.bsp, &error))
       return false;
     map = cl::map_from_bytes(out.bsp, "halls", error);
   }
   if (!map) return false;
   std::vector<float> speech[kClients];
   for (int i = 0; i < kClients; i++) speech[i] = speech_of(voices, kNames[i]);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) return false;
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;
@@ -439,7 +439,7 @@ void run(gl::Lab& lab) {
                                                                        {"match.mvdv", m.mvdv}};
   if (!m.bsp.empty()) entries.push_back({"maps/halls.bsp", m.bsp});
   // The words' type: a stand-in console font in the pack as a real pack carries its own
-  // (client/demo_caption.hpp); without it (--font=charset) the engine's charset.
+  // (client/demos/demo_caption.hpp); without it (--font=charset) the engine's charset.
   if (lab.arg("font") == "packs" && !stand_in_font(entries, error)) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;
@@ -460,7 +460,8 @@ const gl::LabSpec kSpec{
     "se-demo-video",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_video, q1/net/qw_record (demos with voice, as video)",
+    "games/shooters_edge/client/demos/demo_video, games/q1/net/qw_record (demos with voice, as "
+    "video)",
     "shooter",
     "Does a recorded game, voices and all, become a video that shows and sounds as it was played?",
     {{"size", "640,360", "the video's width and height, px"},

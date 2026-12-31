@@ -1,7 +1,7 @@
 ---
 title: A game that draws its own things hands over what a liquid meets, or its bodies and shots never touch it
 date: 2026-12-22
-scope: games/shooters_edge/client/acid_things.hpp, games/shooters_edge/client/world_things.hpp, games/shooters_edge/q3/client/q3_strikes.cpp
+scope: games/shooters_edge/client/world/acid_things.hpp, games/shooters_edge/client/world/world_things.hpp, games/shooters_edge/games/q3/client/q3_strikes.cpp
 concepts: [slime, acid, contacts, strikes, things-drawn, quake3, drops, light, lab]
 ---
 

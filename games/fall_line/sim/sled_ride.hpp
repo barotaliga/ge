@@ -1,5 +1,5 @@
-// THE FREE RIDE'S SNOWMOBILE: a deep-snow mountain sled (`kits/snowmobile`) waiting parked at
-// the bottom of the mountain, the player's way up the faces the lifts never reach.
+// THE FREE RIDE'S SNOWMOBILE: a deep-snow mountain sled (`games/fall_line/kits/snowmobile`) waiting
+// parked at the bottom of the mountain, the player's way up the faces the lifts never reach.
 //
 // - THE SPOT (`sled_spot`): a level patch of open snow beside the village, `kBeside` m from it if
 //   it can, clear of every trunk, every lift's line and bottom station and the wind tunnels'

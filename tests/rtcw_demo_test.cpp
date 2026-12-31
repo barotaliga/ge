@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's recording read (games/shooters_edge/rtcw/client/
+// Tests: Return to Castle Wolfenstein's recording read (games/shooters_edge/games/rtcw/client/
 // rtcw_demo.hpp). A recording written here in each release (a game state past the kit's default
 // config strings, then snapshots each against the one before) reads whole with its facts; a lost
 // message leaves the snapshots after it unusable until a whole one comes; a file cut inside a
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 
 namespace {
 

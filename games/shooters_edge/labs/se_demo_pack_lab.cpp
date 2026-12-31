@@ -1,10 +1,10 @@
 // LAB `se-demo-pack`: RECORDINGS PACKED, AND PLAYED OUT OF ARCHIVES. A team match of bots on the
 // fixture halls (bot/q1/match.hpp) is recorded twice, once plainly as a multiview recording and
-// once packed as it goes (`.mvdz`: q1/net/qw_record.hpp over engine/vfs/zstd.hpp); the packed
+// once packed as it goes (`.mvdz`: games/q1/net/qw_record.hpp over engine/vfs/zstd.hpp); the packed
 // file must unpack to the plain one's bytes exactly. The plain recording is then wrapped every way
 // a player may hand it over (gzip, zstd, xz, tar.gz, tar.xz, zip, zip of zstd, 7z, bzip2, tar.bz2,
 // LHA, Dzip, each with a readme beside it where an archive can hold two) and played by the demo
-// reader to its end out of each (client/demo.hpp over engine/vfs/unpack.hpp). Last, the codec
+// reader to its end out of each (client/demos/demo.hpp over engine/vfs/unpack.hpp). Last, the codec
 // table: each recording (the match's, and every `--file`, unpacked first) packed by zstd at several
 // levels with and without the long window and by xz, with the size, the ratio, the pack and unpack
 // speeds and the packer's memory. That table is how the packed formats' setting (ZstdLevel's
@@ -28,15 +28,15 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 #include "vfs/bzip2.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"
@@ -111,11 +111,11 @@ void run(gl::Lab& lab) {
 
   // The match, recorded plainly and packed.
   std::vector<uint8_t> halls;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &halls, &error)) {
-    lab.fail("se-demo-pack: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &halls, &error)) {
+    lab.fail("se-demo-pack: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-demo-pack: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -150,7 +150,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-demo-pack: the packed recording does not unpack to the plain one's bytes" +
                  (unpacked ? std::string() : " (" + error + ")"),
              "next: run tests/shooters_edge_qw_record_test.cpp; check feed() in "
-             "q1/net/qw_record.cpp. Skill: net.");
+             "games/q1/net/qw_record.cpp. Skill: net.");
 
   // Played out of every wrapper.
   const std::vector<uint8_t>& mvd = plain.mvd;
@@ -317,7 +317,8 @@ const gl::LabSpec kSpec{
     "se-demo-pack",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "q1/net/qw_record.hpp (recordings packed as they go) and client/demo.hpp's open_demo over "
+    "games/q1/net/qw_record.hpp (recordings packed as they go) and client/demos/demo.hpp's "
+    "open_demo over "
     "engine/vfs/unpack.hpp and zstd.hpp: packed recordings, archives, the codec's setting",
     "vfs",
     "Does a recording packed as it is written give back the plain one's bytes, does a recording "

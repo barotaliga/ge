@@ -28,7 +28,7 @@
 // ge:summary what an eye sees, the areas' mask a client is sent
 // ge:keywords sight visibility pvs cluster area area-portal door flood group area-bits areamask
 // ge:keywords sight_start sight_join sight_reach sight_eye sight_sees sight_show
-// ge:skill gen3 net brush
+// ge:skill gen3 net bsp
 // ge:test tests/gen3_sight_test.cpp
 #pragma once
 
@@ -36,7 +36,7 @@
 #include <span>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/vec.hpp"
 
 namespace ge::gen3 {
@@ -44,7 +44,7 @@ namespace ge::gen3 {
 constexpr int kSightClusters = 16;
 
 struct Sight {
-  const ge::brush::Map* map = nullptr;  // none: everything is seen
+  const ge::bsp::Map* map = nullptr;  // none: everything is seen
   bool use_areas = false;
   int areas = 0;
   std::vector<int32_t> joins;  // areas x areas: how many open doors join the pair
@@ -65,7 +65,7 @@ struct SightEye {
 };
 
 // `map` may be null; it must outlive the sight. Every door starts shut.
-void sight_start(Sight& sight, const ge::brush::Map* map);
+void sight_start(Sight& sight, const ge::bsp::Map* map);
 // A door between `a` and `b` opened or shut. Nothing for an area below 0 or past the map's.
 void sight_join(Sight& sight, int32_t a, int32_t b, bool open);
 bool sight_joined(const Sight& sight, int32_t a, int32_t b);

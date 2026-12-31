@@ -8,19 +8,19 @@
 // ge:summary Tests the content layer's material book: listing order, pictures, videos, no script
 // ge:keywords test classic content open_materials material_files listing-order has_picture
 // ge:keywords has_video shader-scripts
-// ge:skill classic brush testing
+// ge:skill classic bsp testing
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "vfs/zip.hpp"
 
 namespace ct = ge::classic::content;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace {
 

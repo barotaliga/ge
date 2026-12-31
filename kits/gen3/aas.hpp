@@ -19,7 +19,7 @@
 // - **The writer** (`aas_bytes`), the same bytes again: tests build small bot maps with it.
 //
 // A map's bot file is only good for the map it was made from: `map_checksum` is the map file's
-// checksum (`ge::brush::md4_word` of the whole map), which the server compares before taking it.
+// checksum (`ge::bsp::md4_word` of the whole map), which the server compares before taking it.
 //
 // ge:summary The bot map (.aas): areas, faces, ways between areas, a point's area
 // ge:keywords aas bot-map areas reachability clusters portals aas_read aas_area_at

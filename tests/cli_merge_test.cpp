@@ -1,5 +1,5 @@
-// `ge merge-main` (engine/cli/merge.hpp), the part that needs no repository: the unmerged paths of
-// `git status --porcelain` sorted into the retired, the lab digests and the ones left by hand.
+// `ge merge-main` (engine/cli/ge/merge.hpp), the part that needs no repository: the unmerged paths
+// of `git status --porcelain` sorted into the retired, the lab digests and the ones left by hand.
 //
 // ge:summary Test: ge merge-main's plan for each unmerged path
 // ge:keywords test cli merge-main plan_merge porcelain unmerged retired digests
@@ -7,7 +7,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/merge.hpp"
+#include "cli/ge/merge.hpp"
 
 using namespace ge::cli;
 
@@ -16,8 +16,8 @@ TEST(a_file_main_deleted_takes_the_deletion_and_a_lab_digest_is_rerun) {
       "UD tests/labs_digests.txt\n"
       "UU tests/digests/world.txt\n"
       "AA tests/digests/cli-loop.txt\n"
-      "UU engine/cli/main.cpp\n"
-      "M  engine/cli/merge.cpp\n"
+      "UU engine/cli/ge/main.cpp\n"
+      "M  engine/cli/ge/merge.cpp\n"
       "DU docs/labs.md\n"
       "UU tests/digests/sub/odd.txt\n";
   const MergePlan p = plan_merge(status);
@@ -27,7 +27,7 @@ TEST(a_file_main_deleted_takes_the_deletion_and_a_lab_digest_is_rerun) {
   // A staged change is not a conflict; a file this branch deleted and main changed, and a path
   // that is not one lab's digest file, are left by hand.
   CHECK(p.manual.size() == 3);
-  CHECK(p.manual[0] == "engine/cli/main.cpp" && p.manual[1] == "docs/labs.md");
+  CHECK(p.manual[0] == "engine/cli/ge/main.cpp" && p.manual[1] == "docs/labs.md");
   CHECK(p.manual[2] == "tests/digests/sub/odd.txt");
 }
 

@@ -11,7 +11,7 @@
 
 namespace {
 
-using ge::brush::Family;
+using ge::bsp::Family;
 using ge::classic::content::struck_surface;
 using ge::detail::SurfaceClass;
 
@@ -45,14 +45,14 @@ TEST(quake_iiis_folders_say_the_place_and_its_names_the_stuff) {
 }
 
 TEST(a_textures_own_marks_go_before_its_name) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.family = Family::v38;
-  ge::brush::Texture t;
+  ge::bsp::Texture t;
   t.name = "e1u1/metal1_1";
   CHECK(struck_surface(map, t) == SurfaceClass::metal);
-  t.liquid = ge::brush::Liquid::water;
+  t.liquid = ge::bsp::Liquid::water;
   CHECK(struck_surface(map, t) == SurfaceClass::liquid);
-  t.liquid = ge::brush::Liquid::none;
+  t.liquid = ge::bsp::Liquid::none;
   t.sky = true;
   CHECK(struck_surface(map, t) == SurfaceClass::sky);
 }

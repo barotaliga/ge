@@ -16,9 +16,9 @@
 #include "audio/wav.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/take_in.hpp"
-#include "shooters_edge/q3/client/q3_music.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/games/q3/client/q3_music.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

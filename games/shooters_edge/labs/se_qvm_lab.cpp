@@ -11,7 +11,7 @@
 // ge:summary Lab: a compiled-module mod's match: exports, system calls, entities, console, faults
 // ge:keywords lab se-qvm qvm compiled-module exports system-calls entities-by-class faults
 // ge:keywords mod-folder qwprogs-qvm module-server
-// ge:skill progs shooter labs
+// ge:skill quakec shooter labs
 // ge:test tests/shooters_edge_qvm_server_test.cpp
 #include <algorithm>
 #include <cstdio>
@@ -24,20 +24,20 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "progs/layout.hpp"
+#include "quakec/layout.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qvm_server.hpp"
-#include "shooters_edge/q1/server/qvm_test_mod.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qvm_server.hpp"
+#include "shooters_edge/games/q1/server/qvm_test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 namespace sim = shooters_edge::sim;
 namespace cl = shooters_edge::client;
@@ -299,12 +299,13 @@ void run(gl::Lab& lab) {
   lab.metric("run.faults", static_cast<double>(s.q.faults), "count");
 
   if (s.q.faults > 0)
-    lab.fail("se-qvm: the module faulted " + std::to_string(s.q.faults) +
-                 " times; the last: " + s.q.last_fault,
-             "next: read the system call it names in games/shooters_edge/q1/server/qvm_calls.cpp");
+    lab.fail(
+        "se-qvm: the module faulted " + std::to_string(s.q.faults) +
+            " times; the last: " + s.q.last_fault,
+        "next: read the system call it names in games/shooters_edge/games/q1/server/qvm_calls.cpp");
   if (players > 0 && !s.world.clients[0].active)
     lab.fail("se-qvm: the first client is not in the game after connecting",
-             "next: read qvm_connect in games/shooters_edge/q1/server/qvm_server.cpp");
+             "next: read qvm_connect in games/shooters_edge/games/q1/server/qvm_server.cpp");
 
   // The entities from above, a dot each, by class.
   gl::LineChart above;
@@ -370,9 +371,9 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "games/shooters_edge/server (the module server: qvm_server, qvm_calls) and "
-    "games/shooters_edge/sim/qvm_program over kits/progs' compiled-module VM, driving the "
+    "games/shooters_edge/sim/qvm_program over kits/quakec' compiled-module VM, driving the "
     "hand-assembled test mod or a mod folder's qwprogs.qvm",
-    "progs",
+    "quakec",
     "Does a mod shipped as a compiled module run a match on the module server: its game data "
     "block bound, its entities spawned from the map's text, its exports called in order, its "
     "system calls answered, no faults?",

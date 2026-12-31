@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's character files (games/shooters_edge/rtcw/defs/
+// Tests: Return to Castle Wolfenstein's character files (games/shooters_edge/games/rtcw/defs/
 // rtcw_figure_files.hpp). A skeletal figure from its body skin, a figure in two halves, the head
 // and its hat and mouths, accessories through their own skins, the scale's two decimals, the
 // loper's upper skin with no surfaces, the fallbacks, path cuts and the gibs list. The game's 34
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_files.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_files.hpp"
 
 using namespace ge::classic;
 

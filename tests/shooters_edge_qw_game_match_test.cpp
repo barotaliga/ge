@@ -1,4 +1,4 @@
-// games/shooters_edge/q1/net/qw_game: the dedicated server's match. The lobby warms up until
+// games/shooters_edge/games/q1/net/qw_game: the dedicated server's match. The lobby warms up until
 // everyone is ready; a timeout stops it; votes change a rule, restart on the move, move to a map,
 // kick, grant the easy jump or the aim help; sv_intermission; a client joins the window's own match
 // and is heard talking; overtime, prewar, a spectator announced; setmaster; the move's settings
@@ -21,8 +21,8 @@
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/beside.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
@@ -30,20 +30,20 @@
 #include "net/directory.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
-#include "progs/assembler.hpp"
-#include "progs/layout.hpp"
+#include "quakec/assembler.hpp"
+#include "quakec/layout.hpp"
 #include "server/config.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_browse.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_endpoint_cfg.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -352,7 +352,7 @@ TEST(classic_game_sv_intermission_holds_the_next_map) {
 }
 
 TEST(classic_game_a_client_joins_the_window_s_own_match) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(shooters_edge::client::baseline_progs(progs, error), error);
   gn::LinkConditions lan;
@@ -428,7 +428,7 @@ TEST(sv_modern_turns_on_each_games_own_modern_network) {
 
 TEST(classic_game_the_window_s_player_hears_a_visitor_and_is_heard_on_its_own_match) {
   namespace cl = shooters_edge::client;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   gn::LinkConditions lan;
@@ -535,7 +535,7 @@ TEST(classic_game_a_spectator_is_announced_under_quakes_rules) {
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
   {

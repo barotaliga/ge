@@ -3,7 +3,7 @@ Milestone: **A way through any level felt out with the game's own body, no bot m
 Exit: `kits/shooterbots` finds the cheapest way from a body to a box or a trigger's own shape by sweeping the player's body over the level as it stands, with a gait for each leg (walk, crouch, jump, climb up, climb down, slide, fall, swim) and a cost for each; it remembers what it felt and feels again near what moved; it says what shuts a way off; a map with no bot map gets bots that can walk it (Return to Castle Wolfenstein's own finder goes in M77fj)
 Labs: `se-q3-botmap --ways=30` (the same trips by a bot map and felt out without one, and the time each takes), `se-way`
 
-What stands in `games/shooters_edge/rtcw/server/rtcw_tester_way.*` is under version 3 of the
+What stands in `games/shooters_edge/games/rtcw/server/rtcw_tester_way.*` is under version 3 of the
 licence: a clean session builds this one through the clean room. What was learnt there: places are
 kept on a grid of 12 units and a step's height; what may move (a door, a lift, a body) makes a place
 doubtful, and those are felt again every few seconds; doors that open and boards that break are left

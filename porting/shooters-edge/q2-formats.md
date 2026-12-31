@@ -61,7 +61,7 @@ the light's brightness for the compiler and unused at run time.
 ## The collision lumps (read)
 
 The move and the shots collide with **brushes**, not the first game's clip hulls (`formats.md`
-lumps 8, 10, 14, 15 of BSP 38; `kits/brush` reads the surfaces today, and M18t4 adds the
+lumps 8, 10, 14, 15 of BSP 38; `kits/bsp` reads the surfaces today, and M18t4 adds the
 brushes to its view):
 
 - A **brush** is a convex solid: a run of brush sides (first side, count) and a contents. A
@@ -99,7 +99,7 @@ header is 100 bytes, then four mip levels of 8-bit palette indices:
 | next | 32 | the next frame of an animation, a texture name, or empty |
 | flags, contents, value | 3 i32 | the surface flags, contents and value the compiler copies into the texinfo |
 
-At run time the texinfo's own flags and `nexttexinfo` chain are what count (`kits/brush`
+At run time the texinfo's own flags and `nexttexinfo` chain are what count (`kits/bsp`
 reads both); the WAL's copies are the compiler's input. A map's texture sizes are only in the WAL
 files, so a reader that lays out lightmaps or texture coordinates opens them.
 
@@ -255,7 +255,7 @@ A server frame is 100 ms; every frame number below is an index into the model's 
 Each monster model's frames, grouped by the stem of their names (the frames sharing a name in
 order), read from the full game's first pack by a scratch script (measured). Which run plays which
 action is derived from the names where the reader's note gives no table (all but the soldier):
-`q2/server/q2_poses.cpp` holds the runs it uses. Notable bends: the infantry's and the gunner's
+`games/q2/server/q2_poses.cpp` holds the runs it uses. Notable bends: the infantry's and the gunner's
 `stand` run is one long run (its fidget and its stand are not told apart by name); the boss2
 model's stand begins with stand30–50 before stand1–29; the flyer has no death run (it explodes);
 the flipper's swim is `flphor`, its bite `flpbit`; the hover's move is `forwrd`; the mutant's

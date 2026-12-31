@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's airstrike and artillery called and falling
 // ge:keywords test rtcw match lieutenant airstrike smoke-grenade artillery binoculars
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_strikes.hpp"
 
 #include <cmath>
 #include <string>
@@ -13,13 +13,13 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_arms.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_arms.hpp"
 
 namespace {
 

@@ -1,9 +1,9 @@
 // Every classic-enhance switch against every classic game (enhance_games.hpp).
 //
 // ge:summary The table of every classic-enhance switch against every classic game
-// ge:keywords classicenhance switches matrix every-game m107 game-reach
-// ge:skill classicenhance
-// ge:test tests/shooters_edge_classicenhance_games_test.cpp
+// ge:keywords enhance switches matrix every-game m107 game-reach
+// ge:skill enhance
+// ge:test tests/shooters_edge_enhance_games_test.cpp
 #include "shooters_edge/classic/enhance_games.hpp"
 
 namespace ge::classic {
@@ -26,7 +26,7 @@ constexpr GameReach kReach[] = {
     {"r_flicker", "WWWNN",
      "q2: its light styles glide between steps as Quake's (base1's flickering lamps); q3: no light "
      "styles, its torches' light is baked; rtcw: no light styles, its lamps' light is baked"},
-    {"r_shadows_live", "WWWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
+    {"r_shadows_live", "WWWWW", ""},  // q2: its lamp panels cast (bsp/lights.hpp)
     {"r_ao", "WWWWW", ""},
     {"r_decals", "WWWWW",
      "q3: scorches, holes, nail holes, the lightning's burn and the rail's, plasma's and BFG's "

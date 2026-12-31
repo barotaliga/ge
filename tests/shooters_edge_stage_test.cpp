@@ -1,5 +1,5 @@
-// The staged packs (games/shooters_edge/client/stage.hpp): `fixture` fills an empty search path
-// with stand-in players and what a match throws, each a model file that reads back; it stages
+// The staged packs (games/shooters_edge/client/content/stage.hpp): `fixture` fills an empty search
+// path with stand-in players and what a match throws, each a model file that reads back; it stages
 // only what the path lacks, so a game folder's own model wins; an unknown name is refused with the
 // names there are.
 //
@@ -13,7 +13,7 @@
 #include "check.hpp"
 #include "morph/read.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/client/stage.hpp"
+#include "shooters_edge/client/content/stage.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;

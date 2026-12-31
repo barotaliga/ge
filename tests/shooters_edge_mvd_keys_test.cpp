@@ -1,8 +1,8 @@
-// Every player's keys off a multiview recording (client/mvd_keys.hpp): a scripted walk written as
-// a multiview recording and as its player's client recording is read into tracks and paired, the
-// search names the keys of a run made with known keys, the keys rows file's header, a keys model
-// guesses a track into row samples with their sureness, `rows_of_track` keeps only the sure ones,
-// and `bots keys` pairs recordings by name.
+// Every player's keys off a multiview recording (client/demos/mvd_keys.hpp): a scripted walk
+// written as a multiview recording and as its player's client recording is read into tracks and
+// paired, the search names the keys of a run made with known keys, the keys rows file's header, a
+// keys model guesses a track into row samples with their sureness, `rows_of_track` keeps only the
+// sure ones, and `bots keys` pairs recordings by name.
 //
 // ge:summary Tests: multiview tracks, pairing a client recording, the search, keys rows, the guess
 // ge:keywords test mvd multiview keys-model pairing keys_view guess_track keys-rows keys_games
@@ -10,16 +10,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/net.hpp"
 #include "shooters_edge/cli/bots_keys.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/mvd_keys.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/mvd_keys.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;
@@ -28,7 +28,7 @@ namespace sh = ge::shooter;
 namespace {
 
 struct Halls {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
 };
@@ -36,8 +36,8 @@ struct Halls {
 void load_halls(Halls& h) {
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
-  CHECK(ge::brush::read_bsp(bytes, &h.map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error));
+  CHECK(ge::bsp::read_bsp(bytes, &h.map, &error));
   CHECK(sh::bsp_world(h.map, &h.bsp, &error));
   sb::map_world(h.bsp.models[0], h.world);
 }

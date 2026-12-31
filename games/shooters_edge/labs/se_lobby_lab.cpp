@@ -1,11 +1,11 @@
 // LAB `se-lobby`: the lobby before the match, played on the listen server the window runs
-// (client/listen.hpp with the lobby on, client/lobby_room.hpp). The furnished halls, the baseline
-// mod, the player in slot 0 on the lobby's screen and three sebot clients (a novice, an average
-// and an expert fighter; bot/q1/listen_beside.hpp) seated and fighting in the warmup. On a script
-// of the player's console words: `warmup` (F4: he joins them on the map, running a slow circle),
-// `team switch` (red to blue), `sitout` (back to the lobby's screen), `ready` (the countdown
-// starts), `break` (it stops), `warmup` and `ready` again, the countdown runs out and the map
-// restarts for the match with everyone on it, which is played for `--match` seconds.
+// (client/listen/listen.hpp with the lobby on, client/listen/lobby_room.hpp). The furnished halls,
+// the baseline mod, the player in slot 0 on the lobby's screen and three sebot clients (a novice,
+// an average and an expert fighter; bot/q1/listen_beside.hpp) seated and fighting in the warmup. On
+// a script of the player's console words: `warmup` (F4: he joins them on the map, running a slow
+// circle), `team switch` (red to blue), `sitout` (back to the lobby's screen), `ready` (the
+// countdown starts), `break` (it stops), `warmup` and `ready` again, the countdown runs out and the
+// map restarts for the match with everyone on it, which is played for `--match` seconds.
 //
 // The pictures: the lobby's screen (hud/lobby_page.hpp) over a painted stand-in for the title's
 // night, or the banner on the map (hud/lobby_panel.hpp) over a painted stand-in for the game, at
@@ -25,17 +25,17 @@
 #include <vector>
 
 #include "bot/q1/listen_beside.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -74,8 +74,8 @@ ui::Image backdrop(int w, int h) {
   return img;
 }
 
-// The night the lobby's screen sits on: a stand-in for the title's (client/title.hpp, drawn by
-// the GPU in the `se-lobby-view` lab), a dark red sky over a black horizon and a low moon.
+// The night the lobby's screen sits on: a stand-in for the title's (client/window/title.hpp, drawn
+// by the GPU in the `se-lobby-view` lab), a dark red sky over a black horizon and a low moon.
 ui::Image night(int w, int h) {
   ui::DrawList dl;
   dl.begin(w, h);
@@ -110,8 +110,8 @@ gl::Picture panel_picture(const shooters_edge::hud::LobbyView& v, int w, int h, 
 }
 
 float frags(const cl::Listen& l, int slot) {
-  return ge::progs::as_float(
-      *ge::progs::entity_field(*cl::program_vm(l), slot + 1, ge::progs::kFFrags));
+  return ge::quakec::as_float(
+      *ge::quakec::entity_field(*cl::program_vm(l), slot + 1, ge::quakec::kFFrags));
 }
 
 struct Step {
@@ -124,10 +124,10 @@ struct Step {
 void run(gl::Lab& lab) {
   const double countdown = lab.arg_num("countdown");
   const double match_s = lab.arg_num("match");
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-lobby: " + error, "next: fix the QC sources it names. Skill: progs.");
+    lab.fail("se-lobby: " + error, "next: fix the QC sources it names. Skill: quakec.");
     return;
   }
   namespace sn = shooters_edge::net;
@@ -294,10 +294,10 @@ void run(gl::Lab& lab) {
               in);
   }
   // From above: the halls' rooms.
-  const ge::brush::Fixture halls = ge::brush::sample_fixture();
+  const ge::bsp::Fixture halls = ge::bsp::sample_fixture();
   for (int part = 0; part < 2; part++) {
     gl::Trace walls{"walls", {}, {}};
-    for (const ge::brush::FixtureRoom& room : halls.rooms) {
+    for (const ge::bsp::FixtureRoom& room : halls.rooms) {
       const sh::Vec3f lo{float(room.min[0]), float(room.min[1]), float(room.min[2])};
       const sh::Vec3f hi{float(room.max[0]), float(room.max[1]), float(room.max[2])};
       sl::rect(walls, lo, hi, 0, 1);

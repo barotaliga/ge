@@ -1,7 +1,7 @@
 ---
 title: A shared effect judged at the wrong moment looks broken
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/client/rtcw_shared_fx.cpp
+scope: games/shooters_edge/games/rtcw/client/rtcw_shared_fx.cpp
 concepts: [shared-effects, explosion, muzzle-flame, picture, se-rtcw-level, back]
 ---
 

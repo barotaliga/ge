@@ -1,5 +1,5 @@
 // THE PLUGIN CONTRACT's check (docs/architecture.md § Plugins; run by `make agents-check`).
-// Reads each genres/<name>/ and kits/<name>/CMakeLists.txt's one `ge_add_genre(<name> ENGINE ... PLUGINS ...)`
+// Reads each genres/<name>/, kits/<name>/ and games/<game>/kits/<name>/CMakeLists.txt's one `ge_add_genre(<name> ENGINE ... PLUGINS ...)`
 // call (and its APP list, the engine targets the plugin's app/ half links) and holds the tree to
 // it:
 //   - the name is one lower-case word, equal to the directory, and shadows no engine/ directory;
@@ -7,7 +7,7 @@
 //     names that skill in its ge:skill line;
 //   - every #include "<root>/..." in a plugin reaches only itself, an engine directory whose
 //     target it lists under ENGINE, or a plugin it lists under PLUGINS (and from app/, an engine
-//     directory whose target it lists under APP; from cli/, the game CLI's engine/gamecli too);
+//     directory whose target it lists under APP; from cli/, the game CLI's engine/cli/game too);
 //     never games/ or tools/;
 //   - the PLUGINS graph has no cycle;
 //   - nothing under engine/ includes a plugin, and no plugin's name is a games/ directory;
@@ -17,14 +17,14 @@
 //   - THE LICENCE TIERS: every file's tier is its nearest LICENSE.md's (MPL-2.0 below
 //     GPL-2.0-or-later below GPL-3.0-or-later; no LICENSE.md, or one naming neither GPL, is
 //     MPL-2.0), and no file includes a file of a higher tier, so nothing GPL-2.0-or-later depends on
-//     GPL-3.0 code. A GAME MODULE is a directory games/<game>/<id>/ with a LICENSE.md of its own
+//     GPL-3.0 code. A GAME MODULE is a directory games/<game>/games/<id>/ with a LICENSE.md of its own
 //     (one classic game's code, picked at build time: cmake/Licence.cmake), and no module
 //     includes another module's files, its defs/ excepted (a module's numbers and pure functions,
 //     which remix reads from another game);
-//   - A GAME'S LOWER LAYER: games/<game>/classic/ and every games/<game>/<id>/defs/ include
+//   - A GAME'S LOWER LAYER: games/<game>/classic/ and every games/<game>/games/<id>/defs/ include
 //     nothing else of the game.
 //   - ONE MODULE SHAPE (warnings for now, row M93e): every classic game's folder
-//     games/shooters_edge/<id>/ (one with a defs/) is held to docs/porting-games.md § One shape for
+//     games/shooters_edge/games/<id>/ (one with a defs/) is held to docs/porting-games.md § One shape for
 //     every game: its LICENSE.md, its folders, a `<id>_module.cpp` in each folder that registers
 //     rows, its cvars files, its menu on the `OwnLook` seam, its classic-enhance effects file, its
 //     recordings' conversion and TV in net/. `--shape-table` prints the seams by game as a table.
@@ -49,13 +49,18 @@ const files = (p) =>
   execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", p], { cwd: ROOT, encoding: "utf8" })
     .split("\n")
     .filter((f) => f && existsSync(join(ROOT, f)));
-const includes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"/]+)\//gm)].map((m) => m[1]);
+// The folders of engine/ that hold several modules each (cli/, the command lines; hops/, forward
+// and proxy): a module there is named "<group>/<module>", as its headers are.
+const ENGINE_GROUPS = dirs("engine").filter((d) => !existsSync(join(ROOT, "engine", d, "module.cmake")) &&
+  dirs(`engine/${d}`).some((c) => existsSync(join(ROOT, "engine", d, c, "module.cmake"))));
+const includes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"/]+)\/(?:([^"/]+)\/)?/gm)]
+  .map((m) => (m[2] && ENGINE_GROUPS.includes(m[1]) ? `${m[1]}/${m[2]}` : m[1]));
 
 // Which engine target each engine/ directory is built into: each engine/<module>/module.cmake's
 // ge_module(ge_<target> [DIRS <dir>...]) calls (cmake/Modules.cmake), the file's own directory
 // when it names none.
 const ENGINE_TARGET = {};
-const engineDirs = dirs("engine");
+const engineDirs = dirs("engine").flatMap((d) => (ENGINE_GROUPS.includes(d) ? dirs(`engine/${d}`).map((c) => `${d}/${c}`) : [d]));
 for (const d of engineDirs) {
   const mc = join("engine", d, "module.cmake");
   if (!existsSync(join(ROOT, mc))) continue;
@@ -74,11 +79,12 @@ for (const d of engineDirs) {
 }
 
 const plugins = new Map();
-// A plugin is genres/<name>/ (a genre: shooter, racing) or kits/<name>/ (a kit).
-const PLUGIN_ROOTS = ["genres", "kits"];
+// A plugin is genres/<name>/ (a genre: shooter, racing), kits/<name>/ (a kit) or
+// games/<game>/kits/<name>/ (a kit one game owns).
+const PLUGIN_ROOTS = ["genres", "kits", ...dirs("games").map((g) => `games/${g}/kits`)];
 const pluginDirs = PLUGIN_ROOTS.flatMap((top) => dirs(top).map((name) => ({ name, dir: `${top}/${name}` })));
 for (const { name, dir } of pluginDirs) {
-  if (pluginDirs.filter((p) => p.name === name).length > 1 && dir.startsWith("kits/")) err(`${dir} has the same name as genres/${name}/: "${name}/x.hpp" would be ambiguous. Rename one.`);
+  if (pluginDirs.find((p) => p.name === name).dir !== dir) err(`${dir} has the same name as ${pluginDirs.find((p) => p.name === name).dir}/: "${name}/x.hpp" would be ambiguous. Rename one.`);
   const cm = join(dir, "CMakeLists.txt");
   if (!existsSync(join(ROOT, cm))) {
     err(`${dir}/ has no CMakeLists.txt. Add one ge_add_genre(${name} ENGINE core) call (skill: plugins).`);
@@ -101,7 +107,7 @@ for (const { name, dir } of pluginDirs) {
   }
   if (decl.name !== name) err(`${cm} declares '${decl.name}'; a plugin's name is its directory's ('${name}').`);
   if (!/^[a-z][a-z0-9]*$/.test(name)) err(`${dir}: a plugin name is one lower-case word (skill: plugins).`);
-  if (engineDirs.includes(name)) err(`${dir} shadows engine/${name}/: "${name}/x.hpp" would be ambiguous. Rename the plugin.`);
+  if (engineDirs.includes(name) || ENGINE_GROUPS.includes(name)) err(`${dir} shadows engine/${name}/: "${name}/x.hpp" would be ambiguous. Rename the plugin.`);
   if (existsSync(join(ROOT, "games", name))) err(`${dir} has the same name as games/${name}/. Rename the plugin.`);
   plugins.set(name, decl);
 }
@@ -112,7 +118,7 @@ for (const [name, decl] of plugins) {
     if (!engineTargets.has(t)) err(`${decl.dir} lists ENGINE ${t}, which is not an engine target (${[...engineTargets].join(", ")}).`);
   }
   for (const p of decl.plugins) {
-    if (!plugins.has(p)) err(`${decl.dir} lists PLUGINS ${p}, which is not a directory in genres/ or kits/.`);
+    if (!plugins.has(p)) err(`${decl.dir} lists PLUGINS ${p}, which is not a directory in genres/, kits/ or games/<game>/kits/.`);
   }
   if (!existsSync(join(ROOT, ".agents/skills", name, "SKILL.md"))) {
     err(`${decl.dir} has no skill: add .agents/skills/${name}/SKILL.md (skill: plugins, § Add a plugin).`);
@@ -127,18 +133,18 @@ for (const [name, decl] of plugins) {
       const isLab = f.startsWith(`${decl.dir}/labs/`);
       const isAsset = f.startsWith(`${decl.dir}/assets/`);
       const isApp = f.startsWith(`${decl.dir}/app/`);
-      // Its cli/ is built into ge_<name>_cli, which links the game CLI's module (engine/gamecli).
+      // Its cli/ is built into ge_<name>_cli, which links the game CLI's module (engine/cli/game).
       const isCli = f.startsWith(`${decl.dir}/cli/`);
       const may = isApp || isLab || isAsset ? appAllowed : allowed;
       for (const root of includes(f)) {
         if (!may.has(root) && !(isLab && root === "lab") && !(isAsset && root === "assets") &&
-            !(isCli && root === "gamecli")) {
+            !(isCli && root === "cli/game")) {
           err(`${f} includes "${root}/...", which ${decl.dir} does not declare. Add it to ENGINE, ` +
             `PLUGINS or (for app/) APP in ${decl.dir}/CMakeLists.txt if the dependency is right; a plugin never ` +
             `includes a game (skill: plugins).`);
         }
       }
-      const skills = readFileSync(join(ROOT, f), "utf8").split("\n", 60).filter((l) => /ge:skill\s/.test(l)).join(" ");
+      const skills = readFileSync(join(ROOT, f), "utf8").split("\n", 64).filter((l) => /ge:skill\s/.test(l)).join(" ");
       if (skills && !new RegExp(`ge:skill\\b.*\\b${name}\\b`).test(skills)) {
         err(`${f}: ge:skill must name the plugin's skill '${name}' (first), so make find and the index route here.`);
       }
@@ -202,12 +208,12 @@ const tierOf = (dir) => {
 };
 const moduleOf = (dir) => {
   const at = licenceFile(dir);
-  return /^games\/[^/]+\/[^/]+$/.test(at) ? at : "";
+  return /^games\/[^/]+\/games\/[^/]+$|^games\/[^/]+\/(?!games\/|kits\/)[^/]+$/.test(at) ? at : "";
 };
 const dirOf = (f) => (f.includes("/") ? f.slice(0, f.lastIndexOf("/")) : "");
 const fullIncludes = (f) => [...readFileSync(join(ROOT, f), "utf8").matchAll(/^\s*#\s*include\s+"([^"]+\/[^"]+)"/gm)].map((m) => m[1]);
 const resolveInclude = (from, inc) => {
-  for (const base of [dirOf(from), "engine", "genres", "kits", "games", ""]) {
+  for (const base of [dirOf(from), "engine", ...PLUGIN_ROOTS, "games", ""]) {
     const p = base ? `${base}/${inc}` : inc;
     if (existsSync(join(ROOT, p))) return p;
   }
@@ -227,40 +233,41 @@ for (const f of [...files("engine"), ...files("genres"), ...files("kits"), ...fi
 }
 
 // A GAME'S LOWER LAYER: games/<game>/classic/ (what its game modules share) and every
-// games/<game>/<id>/defs/ (a module's numbers and pure functions) sit below the rest of the game,
+// games/<game>/games/<id>/defs/ (a module's numbers and pure functions) sit below the rest of the game,
 // so they include the engine, the genre modules, the layer and the defs, and nothing else of the game.
 for (const f of files("games")) {
   if (!/\.(cpp|hpp|h)$/.test(f)) continue;
-  const m = f.match(/^games\/([^/]+)\/(classic\/|[^/]+\/defs\/)/);
+  const m = f.match(/^games\/([^/]+)\/(classic\/|games\/[^/]+\/defs\/)/);
   if (!m || f.includes("/labs/")) continue;
   for (const inc of fullIncludes(f)) {
     if (!inc.startsWith(`${m[1]}/`)) continue;
-    if (!new RegExp(`^${m[1]}/(classic/|[^/]+/defs/)`).test(inc)) err(`${f} includes "${inc}": the game's classic layer and a module's defs/ sit below the rest of the game and include only the engine, the genre modules, the layer and the defs. Move the piece it needs down, or the caller up (docs/architecture.md § Plugins).`);
+    if (!new RegExp(`^${m[1]}/(classic/|games/[^/]+/defs/)`).test(inc)) err(`${f} includes "${inc}": the game's classic layer and a module's defs/ sit below the rest of the game and include only the engine, the genre modules, the layer and the defs. Move the piece it needs down, or the caller up (docs/architecture.md § Plugins).`);
   }
 }
 
 // ONE MODULE SHAPE: what each classic game's module holds, by the pattern each area follows
 // (docs/porting-games.md § One shape for every game), held by KNOWN_GAPS below (M93e).
 const SE = "games/shooters_edge";
+const MODULES = `${SE}/games`;  // the game modules' folder
 const ls = (p) => (existsSync(join(ROOT, p)) ? readdirSync(join(ROOT, p)) : []);
 const SHAPE = [
-  ["licence", "a LICENSE.md of its own", (id) => ls(`${SE}/${id}`).includes("LICENSE.md")],
+  ["licence", "a LICENSE.md of its own", (id) => ls(`${MODULES}/${id}`).includes("LICENSE.md")],
   ...["defs", "net", "server", "client", "hud", "menu", "bots"].map((d) => [
-    `${d}/`, `its ${d}/ folder`, (id) => ls(`${SE}/${id}/${d}`).length > 0]),
+    `${d}/`, `its ${d}/ folder`, (id) => ls(`${MODULES}/${id}/${d}`).length > 0]),
   ...["net", "server", "client", "bots"].map((d) => [
     `${d} rows`, `${d}/${"<id>"}_module.cpp registering the folder's rows`,
-    (id) => ls(`${SE}/${id}/${d}`).some((f) => f.startsWith(`${id}_`) && f.endsWith("_module.cpp"))]),
-  ["cvars", "client/<id>_cvars.cpp", (id) => ls(`${SE}/${id}/client`).includes(`${id}_cvars.cpp`)],
+    (id) => ls(`${MODULES}/${id}/${d}`).some((f) => f.startsWith(`${id}_`) && f.endsWith("_module.cpp"))]),
+  ["cvars", "client/<id>_cvars.cpp", (id) => ls(`${MODULES}/${id}/client`).includes(`${id}_cvars.cpp`)],
   ["net cvars", "<id>_net_cvars.cpp apart from the other cvars",
-    (id) => ["client", "net"].some((d) => ls(`${SE}/${id}/${d}`).includes(`${id}_net_cvars.cpp`))],
+    (id) => ["client", "net"].some((d) => ls(`${MODULES}/${id}/${d}`).includes(`${id}_net_cvars.cpp`))],
   ["OwnLook", "a menu/ page drawn through the OwnLook seam (menu/own_look.hpp)",
-    (id) => ls(`${SE}/${id}/menu`).some((f) => readFileSync(join(ROOT, SE, id, "menu", f), "utf8").includes("OwnLook"))],
-  ["effects row", "client/<id>_world_fx.cpp: its row of the effect loop's table (client/world_fx.hpp's FxModule), what only it draws",
-    (id) => ls(`${SE}/${id}/client`).includes(`${id}_world_fx.cpp`) &&
-      readFileSync(join(ROOT, SE, id, "client", `${id}_world_fx.cpp`), "utf8").includes("FxModule")],
+    (id) => ls(`${MODULES}/${id}/menu`).some((f) => readFileSync(join(ROOT, MODULES, id, "menu", f), "utf8").includes("OwnLook"))],
+  ["effects row", "client/<id>_world_fx.cpp: its row of the effect loop's table (client/effects/world_fx.hpp's FxModule), what only it draws",
+    (id) => ls(`${MODULES}/${id}/client`).includes(`${id}_world_fx.cpp`) &&
+      readFileSync(join(ROOT, MODULES, id, "client", `${id}_world_fx.cpp`), "utf8").includes("FxModule")],
   ["TV in net/", "all of TV in net/ (served, relayed, the face), none in client/",
-    (id) => ls(`${SE}/${id}/net`).some((f) => /_tv[._]/.test(f)) &&
-      !ls(`${SE}/${id}/client`).some((f) => /_tv[._]/.test(f))],
+    (id) => ls(`${MODULES}/${id}/net`).some((f) => /_tv[._]/.test(f)) &&
+      !ls(`${MODULES}/${id}/client`).some((f) => /_tv[._]/.test(f))],
 ];
 // THE KNOWN GAPS: each gap a game has today, with the row that closes it. A gap not listed here
 // fails the check (a game may not fall behind the shape); a listed gap that now passes fails too,
@@ -282,7 +289,7 @@ const KNOWN_GAPS = {
 // The games being ported now: a line left behind for a closed gap warns. A game leaves this set with
 // its last line in KNOWN_GAPS (held below), and from then on is held like the others.
 const STILL_FILLING = new Set(["rtcw"]);
-const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
+const games = ls(MODULES).filter((id) => ls(`${MODULES}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {
   console.log(`| Seam | ${games.map((g) => `\`${g}\``).join(" | ")} |`);
@@ -297,18 +304,18 @@ games.forEach((id, g) => SHAPE.forEach(([name, what], i) => {
   const lacks = what.replaceAll("<id>", id);
   if (shape[g][i]) {
     if (!known) return;
-    const closed = `${SE}/${id} now has ${lacks}: take "${name}" out of ${id}'s KNOWN_GAPS in tools/check-plugins.mjs and mark the cell in ${shapeDoc}.`;
+    const closed = `${MODULES}/${id} now has ${lacks}: take "${name}" out of ${id}'s KNOWN_GAPS in tools/check-plugins.mjs and mark the cell in ${shapeDoc}.`;
     if (!STILL_FILLING.has(id)) return void err(closed);
     shapeWarnings++;
     console.warn(`warn  check-plugins: ${closed} Only a warning while ${id} is in STILL_FILLING: a later pull request may do it.`);
     return;
   }
   if (!known) {
-    err(`${SE}/${id} lacks ${lacks} (${shapeDoc}). Every game module holds the whole shape: add it, following the area's Best example; only a gap with a roadmap row closing it may be listed in KNOWN_GAPS.`);
+    err(`${MODULES}/${id} lacks ${lacks} (${shapeDoc}). Every game module holds the whole shape: add it, following the area's Best example; only a gap with a roadmap row closing it may be listed in KNOWN_GAPS.`);
     return;
   }
   shapeWarnings++;
-  console.warn(`warn  check-plugins: ${SE}/${id} lacks ${lacks} (${shapeDoc}); known gap, row ${known}`);
+  console.warn(`warn  check-plugins: ${MODULES}/${id} lacks ${lacks} (${shapeDoc}); known gap, row ${known}`);
 }));
 for (const [id, gaps] of Object.entries(KNOWN_GAPS)) {
   for (const name of Object.keys(gaps)) {
@@ -338,13 +345,13 @@ const GAME_DEFAULTS = [
 // A function's last word naming a game (its `return` right before the function's closing brace):
 // what every other case falls back to.
 const LAST_RETURN = new RegExp(`^\\s*return\\s+(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*;`);
-const SHARED_SKIP = new Set(["q1", "q2", "q3", "rtcw", "labs", "bots", "assets", "content", "mods"]);
+const SHARED_SKIP = new Set(["games", "labs", "bots", "assets", "content", "mods"]);
 const KNOWN_DEFAULTS = [
   ["classic/flash_blend.hpp", "game = FlashGame::quake", "not a default: the flash is Quake's and QuakeWorld's alone (its enum names only those two)"],
   ["classic/weapon_predict.hpp", "WeaponRules::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],
   ["classic/weapon_predict.cpp", "R::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],
-  ["client/remix.cpp", 'kVoice = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
-  ["client/remix_voice.cpp", 'kVoiceGame = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
+  ["client/remix/remix.cpp", 'kVoice = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
+  ["client/remix/remix_voice.cpp", 'kVoiceGame = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
 ];
 const knownSeen = new Set();
 for (const f of files(SE)) {
@@ -367,7 +374,7 @@ KNOWN_DEFAULTS.forEach(([p, snip], k) => {
 
 // A FILE THAT BUILDS WITHOUT A MODULE NAMES NONE OF ITS HEADERS, GUARDED OR NOT (M121). A single-game
 // build (SE_GAMES) drops every source that includes a left-out module's headers
-// ("shooters_edge/<id>/...", its defs/ excepted), whatever #if is round the include
+// ("shooters_edge/games/<id>/...", its defs/ excepted), whatever #if is round the include
 // (CMakeLists.txt's ge_without_off_modules greps the lines, it does not preprocess). So a test or a
 // lab that guards with SE_BUILT_<ID> because it means to build without the game, and registers a
 // TEST or GE_LAB where the game may be off (outside a positive guard), must not include the
@@ -379,7 +386,7 @@ for (const f of files(".").filter((p) => /\.cpp$/.test(p) && !p.startsWith("buil
   if (!/\bSE_BUILT_[A-Z0-9]+\b/.test(text)) continue;
   for (const id of GUARDED_IDS) {
     const macro = `SE_BUILT_${id.toUpperCase()}`;
-    if (f.startsWith(`${SE}/${id}/`) || !new RegExp(`\\b${macro}\\b`).test(text)) continue;
+    if (f.startsWith(`${MODULES}/${id}/`) || !new RegExp(`\\b${macro}\\b`).test(text)) continue;
     // Walk the conditionals: a registration is built only with the module on when some enclosing
     // block is the positive branch of a test of the macro (`#if SE_BUILT_Q3`, or the #else of
     // `#if !SE_BUILT_Q3`).
@@ -401,7 +408,7 @@ for (const f of files(".").filter((p) => /\.cpp$/.test(p) && !p.startsWith("buil
       if (!stack.some((s) => s.names && s.neg === s.inElse)) loose = i + 1;
     });
     if (!loose) continue;
-    const header = new RegExp(`^#include "shooters_edge/${id}/(?!defs/)[^"]*"`, "m");
+    const header = new RegExp(`^#include "shooters_edge/games/${id}/(?!defs/)[^"]*"`, "m");
     const own = f.replace(/\.cpp$/, ".hpp");
     const hit = [f, own].filter((p) => existsSync(join(ROOT, p))).map((p) => readFileSync(join(ROOT, p), "utf8").match(header)).find(Boolean);
     if (hit) err(`${f}:${loose} registers a test or lab where ${macro} may be off, yet names the module's header (${hit[0]}). A single-game build leaves out every file that names a left-out module's header, guarded or not (CMakeLists.txt's ge_without_off_modules), so it vanishes from that build without a word: reach the game through a shared seam, or move the part that needs the module into a file of its own.`);

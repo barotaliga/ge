@@ -235,7 +235,7 @@ jobs:
           # and templates/ are compiled into ge, so their Markdown is code.
           PROSE='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$)'
           # What `ge new` writes and grows a repo with, and the build it grows it on.
-          SCAFFOLD='^(engine/cli/|engine/play/|engine/lab/|scaffold/|templates/|consumer-skills/|cmake/|CMakeLists\.txt$|\.github/workflows/)'
+          SCAFFOLD='^(engine/cli/ge/|engine/play/|engine/lab/|scaffold/|templates/|consumer-skills/|cmake/|CMakeLists\.txt$|\.github/workflows/)'
           if CHANGED=$(git diff --name-only "$BASE" HEAD 2> /dev/null); then
             CODE=$(echo "$CHANGED" | grep -Evq "$PROSE" && echo true || echo false)
             SCAFFOLD=$(echo "$CHANGED" | grep -Eq "$SCAFFOLD" && echo true || echo false)

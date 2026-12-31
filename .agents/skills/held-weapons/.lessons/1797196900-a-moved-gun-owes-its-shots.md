@@ -1,7 +1,7 @@
 ---
 title: A drawn weapon owes the player's own shots a start at its muzzle; nudge the picture, never the shot
 date: 2026-12-13
-scope: games/shooters_edge/client/own_shots.cpp, games/shooters_edge/view/hand.cpp, games/shooters_edge/q3/client/q3_things.cpp
+scope: games/shooters_edge/client/held/own_shots.cpp, games/shooters_edge/view/hand.cpp, games/shooters_edge/games/q3/client/q3_things.cpp
 concepts: [held-weapon, viewmodel-offset, own-shots, muzzle, missile, rail, quake3, quality-table]
 ---
 

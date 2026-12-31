@@ -8,7 +8,7 @@
 #include <fstream>
 
 #include "check.hpp"
-#include "cli/tool.hpp"
+#include "cli/ge/tool.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

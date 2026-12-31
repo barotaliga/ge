@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's recordings played (games/shooters_edge/rtcw/client/
+// Tests: Return to Castle Wolfenstein's recordings played (games/shooters_edge/games/rtcw/client/
 // rtcw_demo_play.hpp). A level told in each release becomes the drawn state: the eye, the lists,
 // the map's moving parts, the player's own body; what happens is heard once and never for what
 // stood there before; the server's words reach the HUD, the pages and the screen; and two
@@ -21,18 +21,18 @@
 #include "check.hpp"
 #include "gen3/server_message.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
-#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
-#include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/client/sound/drawn_sounds.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_loops_heard.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
 

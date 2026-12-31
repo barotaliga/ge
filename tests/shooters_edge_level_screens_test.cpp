@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/draw.hpp"
 
 namespace {

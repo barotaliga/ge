@@ -21,19 +21,19 @@ lives once, in the engine or a plugin:
 | Family | Reader (shared) | First game | Quake II |
 | --- | --- | --- | --- |
 | Packs, zips, folders, the search path | `engine/vfs` | `pak`, `pk3` | `pak` (packs win over loose files: M18v5) |
-| Maps | `kits/brush` (one `Map` view) | BSP 29, BSP2 | BSP 38 (read since M18t; brushes, areas) |
-| Wall textures | `kits/brush` (`MapPicture`) | inside the map | `textures/*.wal` (`brush/wal.hpp`, M18v1) |
+| Maps | `kits/bsp` (one `Map` view) | BSP 29, BSP2 | BSP 38 (read since M18t; brushes, areas) |
+| Wall textures | `kits/bsp` (`MapPicture`) | inside the map | `textures/*.wal` (`bsp/wal.hpp`, M18v1) |
 | Pictures | `engine/assets` (pcx, tga, png), the wad reader | `gfx.wad`, `.lmp` | `pics/*.pcx` |
-| The palette | `classicenhance::palette_of` | `gfx/palette.lmp` | the tail of `pics/colormap.pcx` (M18v1) |
+| The palette | `enhance::palette_of` | `gfx/palette.lmp` | the tail of `pics/colormap.pcx` (M18v1) |
 | Vertex-animated models | `kits/morph` (one `Model`, every frame a morph target) | MDL, SPR | MD2, SP2 (M18v3) |
 | Sounds | `engine/audio` (`read_wav`) | `sound/*.wav` | `sound/*.wav`, players' `*` sounds (M18v4) |
 | Configs | `engine/console` | cfg | cfg (same language) |
 
-A **game's adapter** (`games/shooters_edge/client/game_adapter.hpp`) is a table of calls; the calls
-every game shares are `client/adapter_parts.hpp` (lifted out of the first game's adapter in M18v1),
+A **game's adapter** (`games/shooters_edge/client/module/game_adapter.hpp`) is a table of calls; the calls
+every game shares are `client/module/adapter_parts.hpp` (lifted out of the first game's adapter in M18v1),
 and a game's own file (`qw_adapter.cpp`, `q2_adapter.cpp`) holds only what is truly its
 own (its HUD and menu pictures, its menu pages, its held weapons, its demos). A game's DATA is its
-two profile rows (`games/shooters_edge/classicenhance/profile.hpp`: where its files are and their kinds;
+two profile rows (`games/shooters_edge/enhance/profile.hpp`: where its files are and their kinds;
 `games/shooters_edge/profiles/game_profile.hpp`: its programs, items, arsenal, words, episodes).
 
 Consequences, each held by a test as it lands:
@@ -56,7 +56,7 @@ with a shared shape, never as Quake II's code wired to Quake II's other parts:
 
 | Part (slot) | The shared shape every game fills | What makes it swappable |
 | --- | --- | --- |
-| Maps | `brush::Map` (any family) and its pictures | already one view; the wall textures read in any folder (M18v1) |
+| Maps | `bsp::Map` (any family) and its pictures | already one view; the wall textures read in any folder (M18v1) |
 | Collision | one trace a move and a rule ask (a box through the world: clip hulls or brushes) | M18v2: the 29 family's hulls and the 38 family's brushes behind one trace call, so any move runs on any map |
 | Movement | `sv_playermove` values (`arena`, `original`, `q2`) over that trace | Quake II's move as a value, the first game's moves on the 38 family's maps (M18v2) |
 | Weapons and armour | the arsenal rows (`profiles/arsenal.hpp`) | Quake II's set as rows (M18v7), `sv_weapons`, `sv_armour` (M18t6c) |
@@ -73,13 +73,13 @@ offers it to the player.
 
 ## What the first game's port gives for free
 
-The renderer (`kits/brush/app`: classic and modern looks, lights and shadows, water, lava,
+The renderer (`kits/bsp/app`: classic and modern looks, lights and shadows, water, lava,
 skies, fog, weather, decals, the cull), the effects, the HUD kit, the console and cvars, the
 search path, classic-enhance, the server core, the lobby, the dedicated server, the demos'
 playback machinery, the video export, voice, the bots, the menus' kit, the save system, the
 runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's runner,
-`q2/server/q2_server.hpp`), the brush trace (`kits/brush/trace.hpp`) and Quake II's move
-(`games/shooters_edge/q2/defs/q2_move.hpp`).
+`games/q2/server/q2_server.hpp`), the brush trace (`kits/bsp/trace.hpp`) and Quake II's move
+(`games/shooters_edge/games/q2/defs/q2_move.hpp`).
 
 ## The steps (the row's M18v1..M18v12)
 
@@ -108,7 +108,7 @@ runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's run
    the fallbacks); the held weapons (`models/weapons/v_*/tris.md2`) behind `held_weapons`. Niclas,
    2026-11-11 15:28: animation must work (it has been a problem in the first game): every model
    animated at the server's 10 Hz frames with the client's blend from the last frame
-   (`client/model_lerp.hpp` reused), and a lab that films items, players (run, fire, pain, death),
+   (`client/figures/model_lerp.hpp` reused), and a lab that films items, players (run, fire, pain, death),
    monsters and held weapons frame by frame and fails a frame that jumps or freezes.
 4. **M18v4, pictures and sounds**: the status bar (the layout language: needs a clean-room note),
    the console font, the menus as Quake II's own `MenuTable` pages, the sky box (`env/`, six
@@ -134,7 +134,7 @@ runner seam for rules (`server/rules_runner.hpp`, already holding Quake II's run
 9. **M18v9, recordings and the network**: the `.dm2` client recording and the multi-view server
    recording (MVD2, as its modern servers write: Niclas, 2026-11-11 15:07, wants MVDs supported)
    and protocol 34, clean-room notes first (none is specified yet). Each is a new FORMAT READER
-   under the demo player that exists (`client/demo.hpp`, told by its first bytes, into the same
+   under the demo player that exists (`client/demos/demo.hpp`, told by its first bytes, into the same
    demo state): the highlights, rewinding, speeds, multi-view and video export are reused, never
    written again. Then joining its servers and its clients joining ours (as the first game's
    interop row did).

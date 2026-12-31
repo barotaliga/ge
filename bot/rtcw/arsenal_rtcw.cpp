@@ -8,9 +8,9 @@
 
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 
 namespace shooters_edge::bots {
 

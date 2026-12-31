@@ -10,7 +10,7 @@
 // quarters above (`draw_figure`), its origin at the picture's middle, so a figure animates and
 // turns in place without its size jumping from frame to frame. The drawing is the engine's
 // (engine/overview/mesh_picture.hpp), a model's frame as a mesh the morph plugin's
-// (kits/morph/overview_mesh.hpp), a box's the brush plugin's; this file holds only what the
+// (kits/morph/overview_mesh.hpp), a box's the bsp plugin's; this file holds only what the
 // game's things and colours mean.
 //
 // ge:summary The map picture's item icons: the pack's models drawn on the CPU, cut out
@@ -26,11 +26,11 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "morph/model.hpp"
 #include "overview/mesh_picture.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "ui/image.hpp"
 
 namespace shooters_edge::livemap {
@@ -72,7 +72,7 @@ struct ItemKind {
 };
 
 // What the entity is (nullptr: not an item drawn, or one kept out of deathmatch).
-const ItemKind* item_of(const ge::brush::Entity& e);
+const ItemKind* item_of(const ge::bsp::Entity& e);
 // The icon's size on the picture, px.
 int icon_size(Tier t);
 

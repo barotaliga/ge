@@ -3,8 +3,8 @@ Milestone: **A frame that shows a map without its laid-on light**: any classic g
 Exit: with `FrameThings::unlit` a frame of a map of shader-scripted surfaces reads the white picture for every stage's lightmap, lays no moving light and no fog volume, in the classic picture, in the materials drawn over the modern frame and on the modern look's own faces; with it off every game's pictures are what they were
 Labs: none
 
-**Built (2026-12-23).** `FrameThings::unlit` (`client/client_module.hpp`) is what a game sets for the
-frame; it goes through `FxFrame` to `MaterialView::unlit` (`kits/brush/app/material_draw.hpp`) in both
+**Built (2026-12-23).** `FrameThings::unlit` (`client/module/client_module.hpp`) is what a game sets for the
+frame; it goes through `FxFrame` to `MaterialView::unlit` (`kits/bsp/app/material_draw.hpp`) in both
 pictures, and to `Options::unlit` (`bsp_draw.hpp`) for the faces the modern look lights itself.
 
 **What stays.** Distance fog, vertex colours, a surface with no lightmap, and a model's own light: a
@@ -16,6 +16,6 @@ where it does not), with no lamp, sun, sky, moving light or air fog volume over 
 vertices alone is white there too, where the classic picture keeps its vertex colours. Only a map whose
 surfaces are scripted has this; the older families' maps are drawn as ever.
 
-**Held by** `tests/brush_material_unlit_test.cpp`: a floor of two stages under a dark lightmap, a moving
+**Held by** `tests/bsp_material_unlit_test.cpp`: a floor of two stages under a dark lightmap, a moving
 light and a fog volume, shown unlit, is byte for byte the same floor made with a white lightmap, no light
 and no fog; shown again without, it is the lit one byte for byte.

@@ -4,7 +4,7 @@
 # GPL-2.0-or-later (the shooter kit's plugins, Shooter's Edge and its classic games' modules) and
 # GPL-3.0-or-later (a game module whose source is under version 3, such as Doom 3's). A game goes out
 # under the highest tier among its own directory and the modules it builds; Shooter's Edge builds
-# the modules `SE_GAMES` lists (each `games/shooters_edge/<id>/`), every module when it is not
+# the modules `SE_GAMES` lists (each `games/shooters_edge/games/<id>/`), every module when it is not
 # set. `tools/check-plugins.mjs` holds that no lower tier includes a higher one, so this line
 # is the whole story.
 #
@@ -39,9 +39,9 @@ function(ge_licence_max a b out)
   endif()
 endfunction()
 
-# The game modules under `game_dir`: its subdirectories that hold a LICENSE.md of their own.
+# The game modules under `game_dir`: the subdirectories of its games/ that hold a LICENSE.md of their own.
 function(ge_game_modules game_dir out)
-  file(GLOB children LIST_DIRECTORIES true "${game_dir}/*")
+  file(GLOB children LIST_DIRECTORIES true "${game_dir}/games/*")
   set(found "")
   foreach(child IN LISTS children)
     if(IS_DIRECTORY "${child}" AND EXISTS "${child}/LICENSE.md")
@@ -71,7 +71,7 @@ function(ge_build_licence)
     endif()
     set(detail "")
     foreach(id IN LISTS picked)
-      ge_dir_licence("${game_dir}/${id}" module_tier)
+      ge_dir_licence("${game_dir}/games/${id}" module_tier)
       ge_licence_max("${tier}" "${module_tier}" tier)
       list(APPEND detail "${id} ${module_tier}")
     endforeach()

@@ -1,7 +1,7 @@
 ---
 title: How far a game's loops carry is one row in its adapter; a loop is silent unless its entity is present
 date: 2026-12-24
-scope: games/shooters_edge/classic/loop_law.hpp, games/shooters_edge/client/demo_sound.cpp
+scope: games/shooters_edge/classic/loop_law.hpp, games/shooters_edge/client/demos/demo_sound.cpp
 concepts: [loop, loop-law, fall-off, reach, speaker, present, merged-loops]
 ---
 

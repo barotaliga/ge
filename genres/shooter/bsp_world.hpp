@@ -1,5 +1,5 @@
 // A BRUSH MAP'S MODELS AS THE SERVER TRACES THEM: a version 29 or BSP2 map read by the brush
-// plugin (brush/map.hpp) turned into the clip hulls a trace walks, one `BrushModel` a model.
+// plugin (bsp/map.hpp) turned into the clip hulls a trace walks, one `BrushModel` a model.
 //
 // - **Hull 0** (points) is the map's node tree: each node's plane, and a child that is a leaf
 //   becomes that leaf's contents number. A model whose head is a leaf gets one node whose two
@@ -19,7 +19,7 @@
 // ge:summary A brush map's models as the server traces them: hull 0 from the tree, hulls 1 and 2
 // ge:keywords bsp map world brush-model clip-hull hull0 hull1 hull2 clipnodes nodes leaf contents
 // ge:keywords bsp_world load inline-model planes plane-type
-// ge:skill shooter brush
+// ge:skill shooter bsp
 // ge:test tests/shooter_bsp_world_test.cpp
 #pragma once
 
@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/brush_hull.hpp"
 
 namespace ge::shooter {
@@ -42,6 +42,6 @@ struct BspWorld {
 };
 
 // Fills `out` from `map`; false with the reason (and the next step) in `*error`.
-bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error);
+bool bsp_world(const bsp::Map& map, BspWorld* out, std::string* error);
 
 }  // namespace ge::shooter

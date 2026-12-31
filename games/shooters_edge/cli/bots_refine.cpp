@@ -20,7 +20,7 @@
 #include "core/num_text.hpp"
 #include "shooters_edge/cli/archive_source.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/client/net_refine.hpp"
+#include "shooters_edge/client/demos/net_refine.hpp"
 
 namespace shooters_edge::cli {
 

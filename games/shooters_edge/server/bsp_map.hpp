@@ -1,4 +1,4 @@
-// A MAP FILE AS THE MOD SERVER PLAYS IT: a version 29 or BSP2 map read (kits/brush), its brush
+// A MAP FILE AS THE MOD SERVER PLAYS IT: a version 29 or BSP2 map read (kits/bsp), its brush
 // models built as the server traces them (genres/shooter/bsp_world.hpp), its entity lump as the
 // entity text, and its visibility and hearing sets answering the server's `vis` hook.
 //
@@ -11,12 +11,12 @@
 //
 // A map of a family that carries brushes instead of clip hulls (version 38) builds no hulls: the
 // spec's `brushes` views the map in the BspMap, and the rules that trace brushes (Quake II's
-// runner, q2/server/q2_server.hpp) play it.
+// runner, games/q2/server/q2_server.hpp) play it.
 //
 // ge:summary A map file as the mod server plays it: read, its hulls and entities, its PVS and PHS
 // ge:keywords bsp map load read_bsp_map use_map_sets pvs phs vis hearing entity-text models
 // ge:keywords mapspec cluster leaf bsp_file_bounds model-bounds brushes version-38
-// ge:skill shooter progs brush
+// ge:skill shooter quakec bsp
 // ge:test tests/shooters_edge_bsp_map_test.cpp
 #pragma once
 
@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -60,7 +60,7 @@ struct EyeMemo {
 };
 
 struct BspMap {
-  ge::brush::Map map;  // the PHS built
+  ge::bsp::Map map;  // the PHS built
   ge::shooter::BspWorld world;
   // The vis hooks', one server's thread at a time.
   ClusterMemo memo;

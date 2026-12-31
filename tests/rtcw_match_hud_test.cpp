@@ -8,11 +8,11 @@
 
 #include "check.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_match_board.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_match_deaths.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_match_hud.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_match_screen.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_match_board.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_match_deaths.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_match_hud.hpp"
 
 namespace {
 

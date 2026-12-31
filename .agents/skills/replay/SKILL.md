@@ -85,7 +85,7 @@ Each line there cost someone a round.
   `make lab LAB=capture-run` too (the sound never silence, every picture and sample in the file).
 - **Highlights are the engine's, moments are the game's.** `finish_highlights` knows no kind: a game
   hands it its rules' findings and a `HighlightKind` a kind. Shooter's Edge's are
-  `games/shooters_edge/client/demo_highlights.hpp`; a change there or in the scan runs `make lab
+  `games/shooters_edge/client/demos/demo_highlights.hpp`; a change there or in the scan runs `make lab
   LAB=se-highlights` before and after (every scripted moment found: `highlights.<kind>` counts), and
   once with `--file=<a real recording>` to see what it finds in a real match. The play bar keeps no
   clock: the app hands it the playhead and acts on what `play_bar_pointer` answers.
@@ -125,7 +125,7 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - The instant replay lends the live keeper and starts from its first copy. (engine/replay/live.cpp, engine/replay/player.cpp, games/fall_line/labs/replay_file_lab.cpp)
 - A reel played off a fresh player steps the whole race again at its first cut. (games/fall_line/labs/replay_cut_lab.cpp, engine/replay/live.hpp, engine/replay/director.hpp)
 - A click's onset is its first non-silent sample, not its first loud one. (tests/capture_av_export_test.cpp, engine/lab/labs/capture_lab.cpp, engine/capture/sync_fixture.hpp)
-- An export's time is the game's CPU view, not the muxer or the sound. (engine/play/record.cpp, games/fall_line/sim/play.cpp, kits/mountain/picture/map_picture.cpp)
+- An export's time is the game's CPU view, not the muxer or the sound. (engine/play/record.cpp, games/fall_line/sim/play.cpp, games/fall_line/kits/mountain/picture/map_picture.cpp)
 - Pick the codec whose library builds with CMake everywhere. (cmake/Codecs.cmake, engine/capture/codecs.cpp)
 - A picture fed to an encoder is still to come until its packet comes out. (engine/capture/interleave.cpp, engine/capture/live.cpp)
 - A real-time lab's timing checks hold on a starved machine, or they flake. (engine/lab/labs/gpu_capture_live_lab.cpp)
@@ -133,13 +133,13 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - A timing test bounds the typical call, never the slowest one. (tests/capture_live_test.cpp)
 - The screenshot gallery and its page are the engine's; a game opens it with its menu's style. (engine/capture/gallery.hpp, engine/capture/gallery_page.hpp)
 - An encoder that names its parameter sets only with a packet is probed at open. (engine/capture/videotoolbox.cpp, engine/capture/video.hpp)
-- A keyframe's cost is the models learning again, so make them learn fast. (engine/replay/codec.cpp, games/shooters_edge/client/demo_v2.cpp)
+- A keyframe's cost is the models learning again, so make them learn fast. (engine/replay/codec.cpp, games/shooters_edge/client/demos/demo_v2.cpp)
 - A player's view off a recording is checked against the live game's bytes at every frame. (engine/server/playback.cpp, engine/server/sample.cpp, tests/server_record_test.cpp, engine/lab/labs/server_record_lab.cpp)
-- A stream that already has a late viewer's catch-up has its keyframe for free. (games/shooters_edge/q1/net/qw_game_tv.cpp, games/shooters_edge/q1/net/qw_mv_state.hpp, engine/server/record.cpp)
+- A stream that already has a late viewer's catch-up has its keyframe for free. (games/shooters_edge/games/q1/net/qw_game_tv.cpp, games/shooters_edge/games/q1/net/qw_mv_state.hpp, engine/server/record.cpp)
 - The tree's libaom is realtime only, so a still is a realtime keyframe. (cmake/Codecs.cmake, engine/capture/codecs.cpp, engine/capture/still.cpp)
-- A new game's demo reader sets the state's module and keeps its own state in the demo's box. (games/shooters_edge/client/demo.hpp, games/shooters_edge/client/demo.cpp, games/shooters_edge/CMakeLists.txt)
-- Speed a demo up through its speed, never by scaling the frame's wall time. (games/shooters_edge/client/demo_playback.hpp)
-- Text that repeats the state is predicted from the state, not from the text. (games/shooters_edge/client/demo_v2.cpp)
+- A new game's demo reader sets the state's module and keeps its own state in the demo's box. (games/shooters_edge/client/demos/demo.hpp, games/shooters_edge/client/demos/demo.cpp, games/shooters_edge/CMakeLists.txt)
+- Speed a demo up through its speed, never by scaling the frame's wall time. (games/shooters_edge/client/demos/demo_playback.hpp)
+- Text that repeats the state is predicted from the state, not from the text. (games/shooters_edge/client/demos/demo_v2.cpp)
 - A recording's description of itself is `put_own` and `own_of_file`; a new `kVersion` of the metadata standard adds a folder to `tests/golden/demo_metadata/` and changes none. (engine/replay/metadata_own.hpp, tests/replay_metadata_own_test.cpp)
 - The demo metadata standard (`docs/demo-metadata/`) is anyone's: it names nothing of this repository (a test holds it). What is true of `.ged` alone goes in `docs/ged.md`. An example in the standard is read by a test as it stands: that is how a member our writer added against the text was found.
 - These files also build for the browser, where `long` is 32 bits and precheck does not look: cast an `int64_t` handed to a stream or a size, and check a new file with `.cache/deps/emsdk/upstream/emscripten/em++ -fsyntax-only -Wconversion -Wno-sign-conversion -Werror` where that compiler is there. (engine/replay/metadata_own.cpp)

@@ -33,7 +33,7 @@
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "bot/squad/team_nav.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
@@ -41,14 +41,14 @@
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -161,7 +161,7 @@ Run run_once(const cl::LoadedMap& map, const std::string& entities, cn::TeamNav&
              std::shared_ptr<const sb::Net> net, double seconds, uint32_t seed,
              double ease_s = sb::kNetTurnEaseS) {
   Run r;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!sv::baseline_mod(progs, r.error)) return r;
   sv::QcServerOptions so;
   so.seed = seed;
@@ -241,9 +241,8 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   std::string name = "halls";
   if (basedir.empty()) {
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                              &error)) {
-      lab.fail("se-botnet: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+      lab.fail("se-botnet: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
       return;
     }
     file = bytes;
@@ -271,7 +270,7 @@ void run(gl::Lab& lab) {
   // The nav, built once on a server of its own (the runs' servers start from the same map).
   cn::TeamNav tn;
   {
-    ge::progs::Progs progs;
+    ge::quakec::Progs progs;
     sv::QcServerOptions so;
     so.loop.max_edicts = 1024;
     std::unique_ptr<sv::QcServer> qc;

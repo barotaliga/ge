@@ -9,12 +9,12 @@
 #include <string>
 
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_past.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_past.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 
 namespace {
 

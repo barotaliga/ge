@@ -1,10 +1,11 @@
-// One player's recording cut to a stretch of its time (client/demo_trim.hpp), each game's: the
-// shorter one plays from its first frame and shows at each moment what the whole one showed then.
+// One player's recording cut to a stretch of its time (client/demos/demo_trim.hpp), each game's:
+// the shorter one plays from its first frame and shows at each moment what the whole one showed
+// then.
 //
 // ge:summary Tests a recording cut to a stretch: every kept frame shows what it did in the whole
 // ge:keywords trim cut trim_ged recordings frames equal opening delta start moved
 // ge:skill replay shooter testing
-#include "shooters_edge/client/demo_trim.hpp"
+#include "shooters_edge/client/demos/demo_trim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,13 +14,13 @@
 
 #include "check.hpp"
 #include "replay/series.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_script.hpp"
 
 namespace cl = shooters_edge::client;
 

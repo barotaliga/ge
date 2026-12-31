@@ -7,7 +7,7 @@ description: "Use for kits/shooterbots in gameengine2: the bots any shooter on t
 
 `kits/shooterbots/` (`ge_shooterbots`, namespace `ge::shooterbots`) holds the bots that play
 through the shooter kit: `ge_add_genre(shooterbots ENGINE core ai PLUGINS shooter brush)`. It
-sits above `genres/shooter` (the move, the hulls, the server's world; `brush` for a map's
+sits above `genres/shooter` (the move, the hulls, the server's world; `bsp` for a map's
 entities and brushes) and on `engine/ai` (the
 decision record, the hands, sight, memory, paths, choosing). The kit never includes it, so a
 shooter of our own can link the kit without bots. Everything a bot decides that is no one game's

@@ -22,7 +22,7 @@
 // ge:summary A game's own words: templates with gold digits, red text and padding, filled in
 // ge:keywords words templates fill_words gold-digits red-text redtext brackets padding localinfo
 // ge:keywords classic-messages obituary countdown words-builtin ge_qc_words
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooters_edge_words_test.cpp
 #pragma once
 

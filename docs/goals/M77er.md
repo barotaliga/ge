@@ -11,7 +11,7 @@ bolts and the rockets go straight.
 **Why a row.** It moves every hitscan shot in the game, so the bots' aim and their recorded runs move with
 it, and a server owner may want the honest aim: `aimfix` already means that for the muzzle's offset.
 
-**Built (2026-12-26).** The cut stands in the shared shots (`games/shooters_edge/q2/defs/q2_shots.hpp`:
+**Built (2026-12-26).** The cut stands in the shared shots (`games/shooters_edge/games/q2/defs/q2_shots.hpp`:
 a round's spread goes about `turned` of the aim, and so do a grenade's loft and scatter) with the angles in
 `q2_whole_aim.hpp`, so Quake II's guns shoot so at home and lent to Quake and Quake III Arena; the hand
 grenade and The Reckoning's trap leave the same way. (A grenade itself was cut too at first; the original
@@ -25,6 +25,6 @@ the machinegun's shake of 0.7 degrees goes with the cut, so held at a whole degr
 38 thousandths off at most, not 49.
 
 Return to Castle Wolfenstein's rules firing Quake II's guns take the same cut
-(`rtcw/server/rtcw_worn_q2_shots.cpp`).
+(`games/rtcw/server/rtcw_worn_q2_shots.cpp`).
 
 Quake II's monsters take the same cut (M77fq).

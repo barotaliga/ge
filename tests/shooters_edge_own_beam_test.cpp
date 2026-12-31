@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/own_beam.hpp"
+#include "shooters_edge/client/held/own_beam.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {

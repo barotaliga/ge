@@ -1,5 +1,5 @@
-// Demos and moments saved as videos from the game (client/video_save.hpp): the command line that
-// makes one, what its program tells the window, the files' names, the moment V saves, and the
+// Demos and moments saved as videos from the game (client/demos/video_save.hpp): the command line
+// that makes one, what its program tells the window, the files' names, the moment V saves, and the
 // queue run on a stand-in program (a shell script), so no GPU and no pack is needed.
 //
 // ge:summary Tests videos saved from the game: arguments, lines, names, moments, queue, stop
@@ -15,8 +15,8 @@
 
 #include "check.hpp"
 #include "replay/highlights.hpp"
-#include "shooters_edge/client/args.hpp"
-#include "shooters_edge/client/video_save.hpp"
+#include "shooters_edge/client/demos/video_save.hpp"
+#include "shooters_edge/client/window/args.hpp"
 
 namespace {
 

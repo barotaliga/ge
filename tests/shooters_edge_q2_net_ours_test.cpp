@@ -1,9 +1,9 @@
-// games/shooters_edge/q2/net: what our Quake II server tells our own client and not a stock one.
-// An item taken reaches the window with when it comes back; the easy jump strafes at its share;
-// name, skin, hand, fov and msg are heard at once; the rate holds frames back; at sv_fps 40 our
-// client gets every frame; hit reports, the match's phase and every player's frags; a rate out of
-// bounds is set back; the feel the server tells is predicted on; voice reaches whom the rules say;
-// lag compensation rewinds to the shooter's frame; the server is listed under the game's id.
+// games/shooters_edge/games/q2/net: what our Quake II server tells our own client and not a stock
+// one. An item taken reaches the window with when it comes back; the easy jump strafes at its
+// share; name, skin, hand, fov and msg are heard at once; the rate holds frames back; at sv_fps 40
+// our client gets every frame; hit reports, the match's phase and every player's frags; a rate out
+// of bounds is set back; the feel the server tells is predicted on; voice reaches whom the rules
+// say; lag compensation rewinds to the shooter's frame; the server is listed under the game's id.
 //
 // ge:summary Test: what our Quake II server tells our client and not a stock one: items, rate,
 // ge:summary feel, voice
@@ -21,36 +21,36 @@
 #include <span>
 #include <string>
 #include <vector>
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/conditions.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_hidden.hpp"
+#include "shooters_edge/games/q2/client/q2_record.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_browse.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_native_ents.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q2/client/q2_demo_hidden.hpp"
-#include "shooters_edge/q2/client/q2_record.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_browse.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_native_ents.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge_q2_rig.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -60,7 +60,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

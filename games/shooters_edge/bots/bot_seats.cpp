@@ -8,7 +8,7 @@
 
 #include "shooters_edge/bots/bot_module.hpp"
 #if SE_BUILT_Q1
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 #endif
 
 namespace shooters_edge::bots {

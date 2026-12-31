@@ -1,8 +1,8 @@
 // THE CONSOLE LANGUAGE'S GUIDE: how a config's lines are written (docs/console.md § Scripting and §
 // Functions, conditions, variables and game values), in a player's words, stated once for every
-// place that teaches it: a game CLI's `script help` (gamecli/script.cpp) and the reference manual's
-// page (manual_page.hpp). The lists of commands, values and functions are never written here: each
-// reader takes them from a live console.
+// place that teaches it: a game CLI's `script help` (cli/game/script.cpp) and the reference
+// manual's page (manual_page.hpp). The lists of commands, values and functions are never written
+// here: each reader takes them from a live console.
 //
 // ge:summary The console language's guide in a player's words, for script help and the manual
 // ge:keywords script-guide scripting-guide console-language autoexec var func cond bindif

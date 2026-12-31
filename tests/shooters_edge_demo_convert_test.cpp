@@ -1,25 +1,24 @@
-// Tests: demo formats converted as they are read (games/shooters_edge/client/demo_convert.hpp). A
-// single-player demo written in code (demo_write.hpp) converts to a multiview recording that
-// reads back frame for frame: the same map, the eye on the same path, the same view angles, the
-// same status, the rocket renumbered past the player slots where the source had it; fed a few
-// bytes at a time, the stream gives the same bytes as the whole file, every take whole records;
-// the loop's form leaves the end out; the same demo converts to a client recording the oldest
-// clients play (packets within their size, the header's two words one rising sequence, a command
-// record leading each frame's packet with its angles, the commands one sequence ahead, a
-// disconnect at the end) that reads back frame for frame, and a frame of more entities than the
-// oldest client holds keeps the 64 nearest the view; a multiview recording converts to one
-// player's view the same way, read back frame for frame, and a view chosen partway or switched
-// starts with a whole signon and plays to the end; a client recording (written in code, or
-// converted from a single-player demo) converts to a multiview recording that reads back frame for
-// frame; a multiview recording converts to a single-player demo of one view (blocks within the
-// oldest client's size, a disconnect at the end) whose eye rides that player frame for frame, and
-// a client recording to one of its recorder's view that reads back as it does; the intermission
-// views from its spot, the way its message looks, in either; a protocol 26 client recording reads
-// and converts as the same recording in 28 does; what the target
-// cannot hold is counted; a pair
-// a demo of the larger limits becomes protocol 15 with what it cannot hold named; a pair
-// that does not exist and a damaged demo are refused with the reason; a file's format is told by
-// its name.
+// Tests: demo formats converted as they are read
+// (games/shooters_edge/client/demos/demo_convert.hpp). A single-player demo written in code
+// (demo_write.hpp) converts to a multiview recording that reads back frame for frame: the same map,
+// the eye on the same path, the same view angles, the same status, the rocket renumbered past the
+// player slots where the source had it; fed a few bytes at a time, the stream gives the same bytes
+// as the whole file, every take whole records; the loop's form leaves the end out; the same demo
+// converts to a client recording the oldest clients play (packets within their size, the header's
+// two words one rising sequence, a command record leading each frame's packet with its angles, the
+// commands one sequence ahead, a disconnect at the end) that reads back frame for frame, and a
+// frame of more entities than the oldest client holds keeps the 64 nearest the view; a multiview
+// recording converts to one player's view the same way, read back frame for frame, and a view
+// chosen partway or switched starts with a whole signon and plays to the end; a client recording
+// (written in code, or converted from a single-player demo) converts to a multiview recording that
+// reads back frame for frame; a multiview recording converts to a single-player demo of one view
+// (blocks within the oldest client's size, a disconnect at the end) whose eye rides that player
+// frame for frame, and a client recording to one of its recorder's view that reads back as it does;
+// the intermission views from its spot, the way its message looks, in either; a protocol 26 client
+// recording reads and converts as the same recording in 28 does; what the target cannot hold is
+// counted; a pair a demo of the larger limits becomes protocol 15 with what it cannot hold named; a
+// pair that does not exist and a damaged demo are refused with the reason; a file's format is told
+// by its name.
 //
 // ge:summary Tests: a .dem converted to .mvd as a stream, read back frame for frame
 // ge:keywords test demo-convert dem mvd stream whole-records no-end dropped format_of_name
@@ -33,13 +32,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/q1/client/q1_convert_client.hpp"
-#include "shooters_edge/q1/client/q1_demo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/games/q1/client/q1_convert_client.hpp"
+#include "shooters_edge/games/q1/client/q1_demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
 #include "shooters_edge_demo_single_fixture.hpp"
 
 namespace {

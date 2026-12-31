@@ -10,23 +10,23 @@
 #include <string>
 #include <tuple>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_archive.hpp"
-#include "shooters_edge/client/game_screen.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/shells.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
+#include "shooters_edge/client/effects/shells.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_screen.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/client/q2_game_screen.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/net/game_browse.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/client/q2_game_screen.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace sv = shooters_edge::server;
@@ -42,13 +42,13 @@ TEST(a_map_with_brushes_runs_on_quake_iis_rules_and_one_without_on_a_programs) {
   sv::MapSpec hulls;
   CHECK(sv::module_for_map(hulls) == nullptr);
   sv::MapSpec brushes;
-  brushes.brushes = std::make_shared<const ge::brush::Map>();
+  brushes.brushes = std::make_shared<const ge::bsp::Map>();
   CHECK(sv::module_for_map(brushes) == sv::game_module("q2"));
 }
 
 TEST(a_map_of_family_46_runs_on_quake_iii_arenas_rules) {
-  auto own = std::make_shared<ge::brush::Map>();
-  own->family = ge::brush::Family::v46;
+  auto own = std::make_shared<ge::bsp::Map>();
+  own->family = ge::bsp::Family::v46;
   sv::MapSpec map;
   map.brushes = own;
   const sv::GameModule* q3 = sv::game_module("q3");
@@ -63,7 +63,8 @@ TEST(a_map_of_family_46_runs_on_quake_iii_arenas_rules) {
 }
 
 // A game whose rules keep their own match says its phase to the window (a match hosted here then
-// records itself, client/match_auto.hpp): Quake III's warm-up first, before the rules start it.
+// records itself, client/demos/match_auto.hpp): Quake III's warm-up first, before the rules start
+// it.
 TEST(quake_iii_arenas_rules_say_their_match_s_phase) {
   const sv::GameModule* q3 = sv::game_module("q3");
   if (q3 == nullptr) return;
@@ -87,7 +88,7 @@ TEST(quakes_row_makes_a_programs_rules) {
   sv::MapSpec hulls;
   CHECK(!q1->takes_map(hulls));
   CHECK(!q1->make_rules({}));
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(shooters_edge::client::baseline_progs(progs, error), error);
   sv::ModuleRules opt;
@@ -118,8 +119,8 @@ TEST(a_build_of_every_game_serves_quake_ii_on_its_own_protocol) {
 
 // Each game serves on its own port, the one its players' clients and server lists expect: Quake's
 // window speaks QuakeWorld's protocol on 27500, Quake II 27910, Quake III Arena 27960. The window's
-// host page reads these (client/main_setup.cpp's `game_port`), so a game switched to never takes
-// the last one's port.
+// host page reads these (client/window/main_setup.cpp's `game_port`), so a game switched to never
+// takes the last one's port.
 TEST(each_game_serves_on_its_own_port) {
   const auto port = [](std::string_view id) {
     const shooters_edge::net::NetModule* m = shooters_edge::net::net_module(id);

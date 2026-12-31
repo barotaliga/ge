@@ -1,7 +1,7 @@
 ---
 title: A world's GPU half is many small costs, built a step a frame and warmed offscreen before it is shown
 date: 2026-11-04
-scope: games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_extras.cpp, engine/render/moon_maps.cpp, engine/gpu/pipeline.cpp
+scope: games/shooters_edge/client/world/world_draw.cpp, games/shooters_edge/client/world/world_extras.cpp, engine/render/moon_maps.cpp, engine/gpu/pipeline.cpp
 concepts: [hitch, begin-world, shader-module, moon-maps, build-steps, warm-up, shadow-cubes, first-all, acquire-wait]
 ---
 

@@ -1,9 +1,9 @@
 // Tests: the marks a Quake II entity's effect bits leave in the world as the window draws them
-// (games/shooters_edge/q2/client/q2_world_fx.cpp's q2_mark_fx, fed by client/demo_fx.hpp's
-// q2_missile): the mission packs' ion ripper's specks and light, the blue hyperblaster's blue
-// light, the phalanx's plasma, the trap's glow over it, the tracker's dark strands, and spinning
-// lights' red light turning ahead; the flags' columns beside them. And the BFG's burst: the wall
-// its ball stopped short of burns, and one in the open air burns nothing.
+// (games/shooters_edge/games/q2/client/q2_world_fx.cpp's q2_mark_fx, fed by
+// client/demos/demo_fx.hpp's q2_missile): the mission packs' ion ripper's specks and light, the
+// blue hyperblaster's blue light, the phalanx's plasma, the trap's glow over it, the tracker's dark
+// strands, and spinning lights' red light turning ahead; the flags' columns beside them. And the
+// BFG's burst: the wall its ball stopped short of burns, and one in the open air burns nothing.
 //
 // ge:summary Tests: Quake II's effect-bit marks (ion ripper, trap, tracker) drawn in the world
 // ge:keywords test q2 ef_ionripper ef_trap ef_tracker ef_plasma ef_spinninglights mission-pack
@@ -14,21 +14,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q2/client/q2_missile.hpp"
-#include "shooters_edge/q2/client/q2_temp_fx.hpp"
-#include "shooters_edge/q2/client/q2_world_fx.hpp"
-#include "shooters_edge/q2/defs/q2_look.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q2/client/q2_missile.hpp"
+#include "shooters_edge/games/q2/client/q2_temp_fx.hpp"
+#include "shooters_edge/games/q2/client/q2_world_fx.hpp"
+#include "shooters_edge/games/q2/defs/q2_look.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
-constexpr double kU = ge::brush::kUnitM;
+constexpr double kU = ge::bsp::kUnitM;
 
 struct Marked {
   cl::FxFrame out;
@@ -114,9 +114,8 @@ TEST(the_flags_and_the_tag_leave_their_columns_in_their_colours) {
 std::vector<cl::RoundHit> bfg_burst(cl::sh::Vec3f seen, cl::sh::Vec3f dir, cl::sh::Vec3f at) {
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(
-      ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error),
-      error);
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error),
+            error);
   const std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, "halls", error);
   CHECK_MSG(map != nullptr, error);
   if (map == nullptr) return {};

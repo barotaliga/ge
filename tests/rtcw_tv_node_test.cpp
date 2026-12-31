@@ -1,7 +1,8 @@
-// A Return to Castle Wolfenstein match watched by others (rtcw/net/rtcw_tv_node.hpp,
-// rtcw_tv_eye.hpp, rtcw/client/rtcw_match_eyes.hpp): a server's file opens in the window as one
-// player's eye and changes to another's over a change of map; the TV node passes a live match on to
-// the game's own program and to our window, each shown a player where the server had that player.
+// A Return to Castle Wolfenstein match watched by others (games/rtcw/net/rtcw_tv_node.hpp,
+// rtcw_tv_eye.hpp, games/rtcw/client/rtcw_match_eyes.hpp): a server's file opens in the window as
+// one player's eye and changes to another's over a change of map; the TV node passes a live match
+// on to the game's own program and to our window, each shown a player where the server had that
+// player.
 //
 // ge:summary Test: a Return to Castle Wolfenstein match watched in the window and through the node
 // ge:keywords test rtcw tv node eye replay-file follow viewer window live-eye relay face board
@@ -21,17 +22,17 @@
 #include "rtcw_watched.hpp"
 #include "server/record.hpp"
 #include "server/spectators.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_match_eyes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_tv_eye.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_tv_node.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
 #include "shooters_edge/net/tv_pages.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/net/rtcw_tv_eye.hpp"
-#include "shooters_edge/rtcw/net/rtcw_tv_node.hpp"
 #include "tv/net_link.hpp"
 
 namespace {

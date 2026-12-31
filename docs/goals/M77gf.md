@@ -16,7 +16,7 @@ root mean square of the playback's output for the game's own three recordings, a
 
 The original counts in whole steps of 1 in 45 and rounds down, which is the 0.02 between them.
 
-**What changed**, all in `games/shooters_edge/rtcw/client`:
+**What changed**, all in `games/shooters_edge/games/rtcw/client`:
 
 - `rtcw_loops_heard.hpp` works out how loud each loop is at the eye and hands the playback that
   loudness with no fall-off of its own.

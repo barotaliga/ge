@@ -2,7 +2,7 @@
 //
 // ge:summary Fills a game's word templates: gold digits, red text, padding, the local info lookup
 // ge:keywords fill_words red_text gold_digits words_of say_words words_fault
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooters_edge_words_test.cpp
 #include "shooters_edge/server/words.hpp"
 

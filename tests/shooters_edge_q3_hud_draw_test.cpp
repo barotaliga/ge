@@ -1,8 +1,8 @@
-// Tests: Quake III Arena's HUD drawn (games/shooters_edge/q3/client/q3_hud_draw.cpp): the field
-// stretched over the screen each way by its own factor, a picture tinted or added as light, a fill,
-// a figure drawn as its flat picture, a head the files lack, a line cut letter by letter from the
-// sheet, names the files lack, and classic-enhance's copy read in the pack's place only while its
-// cache is named.
+// Tests: Quake III Arena's HUD drawn (games/shooters_edge/games/q3/client/q3_hud_draw.cpp): the
+// field stretched over the screen each way by its own factor, a picture tinted or added as light, a
+// fill, a figure drawn as its flat picture, a head the files lack, a line cut letter by letter from
+// the sheet, names the files lack, and classic-enhance's copy read in the pack's place only while
+// its cache is named.
 //
 // ge:summary Tests: Quake III Arena's HUD list drawn: stretch, tint, fills, letters off the sheet
 // ge:keywords test q3 hud draw_q3_hud q3_hud_picture letters stretch fallback enhanced cache
@@ -17,7 +17,7 @@
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/q3/client/q3_hud_draw.hpp"
+#include "shooters_edge/games/q3/client/q3_hud_draw.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 

@@ -4,16 +4,16 @@
 // ge:summary Tests of Return to Castle Wolfenstein's event sounds and the shakes with them
 // ge:keywords test rtcw rtcw_event_sounds event-sounds footsteps echo blast ricochet voice
 // ge:skill audio classic testing
-#include "shooters_edge/rtcw/client/rtcw_event_sounds.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_event_sounds.hpp"
 
 #include <set>
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace gc = ge::classic;
 namespace se = shooters_edge::client;

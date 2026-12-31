@@ -25,7 +25,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_detours.hpp"
 #include "gen3/aas_move.hpp"
@@ -42,7 +42,7 @@ struct BotModel {
 };
 
 // The brush models of `map`: bounds and kinds, by inline model number.
-std::vector<BotModel> bot_models(const ge::brush::Map& map);
+std::vector<BotModel> bot_models(const ge::bsp::Map& map);
 // The box of model `n` turned by `angles` (a turned model: the cube of its farthest corner).
 void bot_model_box(const std::vector<BotModel>& models, int32_t n, sh::Vec3f angles,
                    sh::Vec3f& mins, sh::Vec3f& maxs);

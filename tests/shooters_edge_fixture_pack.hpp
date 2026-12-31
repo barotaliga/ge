@@ -3,18 +3,18 @@
 // picture under gfx/. `shade` is the font sheet's ink: another one is another pack.
 //
 // ge:summary A fixture classic pack (maps, sound, models, pictures) for classic enhance's tests
-// ge:keywords test fixture classicenhance pack fixture_pack
-// ge:skill classicenhance testing
+// ge:keywords test fixture enhance pack fixture_pack
+// ge:skill enhance testing
 #pragma once
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/classicenhance/sound.hpp"
+#include "shooters_edge/enhance/sound.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 
@@ -25,10 +25,10 @@ inline std::vector<uint8_t> fixture_pack(uint8_t shade = 9) {
   for (size_t i = 0; i < pal.size(); i++) pal[i] = uint8_t((i * 37) >> 3);
   std::vector<uint8_t> map;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &map, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &map, &error),
             error);
   // A tone at the classic 11 025 Hz, 8 bits, looping from its 1000th sample.
-  classicenhance::Pcm tone;
+  enhance::Pcm tone;
   tone.rate = 11025;
   tone.loop_start = 1000;
   for (int i = 0; i < 4000; i++) tone.samples.push_back(float((i % 50) - 25) / 50.0f);
@@ -52,7 +52,7 @@ inline std::vector<uint8_t> fixture_pack(uint8_t shade = 9) {
                  {"gfx/colormap.lmp", std::vector<uint8_t>(16385, 3)},
                  {"maps/b_hall.bsp", map},
                  {"maps/a_copy.bsp", map},
-                 {"sound/ambience/hum1.wav", classicenhance::write_wav(tone)},
+                 {"sound/ambience/hum1.wav", enhance::write_wav(tone)},
                  {"progs/thing.mdl", ge::morph::write_model(ge::morph::sample_model())},
                  {"progs/s_light.spr", ge::morph::write_sprite(ge::morph::sample_sprite())}},
                 &out, &error),

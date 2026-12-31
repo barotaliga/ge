@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/args.hpp"
+#include "shooters_edge/client/window/args.hpp"
 
 namespace {
 
@@ -83,7 +83,7 @@ TEST(the_first_command_needs_no_plus) {
 
 TEST(the_game_is_a_setting_and_a_mod_its_folder) {
   // The game and its install are settings (`fs_basegame`, `fs_basedir_<id>`) like any other: a
-  // console line, read by client/installs.hpp. A mod's folder is still a flag.
+  // console line, read by client/content/installs.hpp. A mod's folder is still a flag.
   cl::Args a;
   std::string why;
   CHECK(parse_words({"+set", "fs_basegame", "q2", "-game", "ctf"}, a, why));

@@ -19,10 +19,10 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/rtcw/client/gpu_rtcw_worn_things.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_pictures.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_worn_things.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_pictures.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "temp_dir.hpp"
 #include "vfs/wad.hpp"
 #include "vfs/zip.hpp"
@@ -145,14 +145,14 @@ TEST(the_other_games_materials_win_even_from_a_script_of_the_same_name) {
        script({"things/cross", "things/both"}, "{\nmap $lightmap\n}\n{\nmap $whiteimage\n}\n"));
   path.guest_sources = path.vfs.sources.size();
   pack(path, "ours.pk3", script({"things/crate", "things/both"}, "{\nmap $whiteimage\n}\n"));
-  const ge::brush::MaterialBook level = cc::open_materials(path).book;
+  const ge::bsp::MaterialBook level = cc::open_materials(path).book;
   CHECK(level.find("things/crate") != nullptr);
-  const ge::brush::MaterialBook worn = cl::rtcw_worn_materials(path, level);
-  const ge::brush::Material* cross = worn.find("things/cross");
-  const ge::brush::Material* both = worn.find("things/both");
+  const ge::bsp::MaterialBook worn = cl::rtcw_worn_materials(path, level);
+  const ge::bsp::Material* cross = worn.find("things/cross");
+  const ge::bsp::Material* both = worn.find("things/both");
   CHECK(cross != nullptr && both != nullptr && worn.find("things/crate") != nullptr);
   if (cross != nullptr && both != nullptr) CHECK(both->stages.size() == cross->stages.size());
-  const ge::brush::Material* before = level.find("things/both");
+  const ge::bsp::Material* before = level.find("things/both");
   CHECK(before != nullptr && both != nullptr && before->stages.size() != both->stages.size());
 }
 

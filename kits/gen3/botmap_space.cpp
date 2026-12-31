@@ -1,6 +1,6 @@
 // ge:summary A bot map's space from any map file: solids grown by each box, a tree, leaves judged
 // ge:keywords bot-map aas-build botmap grown-brushes presence-box bevels botmap_space
-// ge:skill gen3 bots brush
+// ge:skill gen3 bots bsp
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #include "gen3/botmap_space.hpp"
 
@@ -11,9 +11,9 @@
 #include <span>
 #include <string_view>
 
-#include "brush/cells.hpp"
-#include "brush/patch_solid.hpp"
-#include "brush/trace.hpp"
+#include "bsp/cells.hpp"
+#include "bsp/patch_solid.hpp"
+#include "bsp/trace.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/bot_walls.hpp"
 #include "gen3/contents.hpp"
@@ -21,7 +21,7 @@
 
 namespace ge::gen3 {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 using mapc::PlaneD;
 using mapc::V3;

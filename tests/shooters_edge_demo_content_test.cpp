@@ -1,26 +1,26 @@
-// games/shooters_edge/client/demo_content.hpp: the files a demo draws from: its map, the models
-// and sounds its lists name (the map's inline models left out), the basics every picture needs,
-// lower case and sorted; the same names from the recording and from its replay file; a file that
-// is not a demo refused; Quake II's: its maps, models' folders and pictures, and a map's
+// games/shooters_edge/client/demos/demo_content.hpp: the files a demo draws from: its map, the
+// models and sounds its lists name (the map's inline models left out), the basics every picture
+// needs, lower case and sorted; the same names from the recording and from its replay file; a file
+// that is not a demo refused; Quake II's: its maps, models' folders and pictures, and a map's
 // textures.
 //
 // ge:summary Test: a demo's content names: map, precached models and sounds, basics, refusals
 // ge:keywords test demo content files precache models sounds content-pack demo_files
 // ge:skill shooter net testing
-#include "shooters_edge/client/demo_content.hpp"
+#include "shooters_edge/client/demos/demo_content.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
 #include "vfs/pak.hpp"
 
 namespace se = shooters_edge::client;
@@ -87,10 +87,10 @@ TEST(a_q2_demo_names_its_map_model_folders_and_pictures) {
 }
 
 TEST(a_q2_map_names_its_texture_files) {
-  // A version 38 map (the brush plugin's fixture).
+  // A version 38 map (the bsp plugin's fixture).
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v38, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v38, &bsp, &error),
             error);
   std::vector<std::string> more;
   se::content_needs("maps/yard.bsp", bsp, {}, more);
@@ -102,12 +102,12 @@ TEST(a_q2_map_names_its_texture_files) {
 }
 
 TEST(a_map_of_materials_names_the_pictures_its_scripts_draw_with) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v46, &bsp, &error), error);
-  ge::brush::Map map;
-  CHECK_MSG(ge::brush::read_bsp(bsp, &map, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(f, ge::bsp::Family::v46, &bsp, &error), error);
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::read_bsp(bsp, &map, &error), error);
   CHECK(map.textures.size() > 1);
   if (map.textures.size() < 2) return;
   // The first name has a script (a glow over a wall, both elsewhere), the second none.

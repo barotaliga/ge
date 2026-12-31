@@ -1,7 +1,7 @@
 ---
 title: A relay reading a growing replay stream keeps its header, and a test holds it to the step
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_tv_relay.cpp
+scope: games/shooters_edge/games/q3/net/q3_tv_relay.cpp
 concepts: [tv-relay, replay-stream, stream-header, peek-block, late-joiner, delay, rules-step, viewer-check]
 ---
 

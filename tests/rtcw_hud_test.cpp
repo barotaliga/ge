@@ -4,7 +4,7 @@
 // ge:summary Tests: Return to Castle Wolfenstein's HUD items, crosshair, scopes, messages, fades
 // ge:keywords rtcw hud ammo clip akimbo stamina hint crosshair scope centre-print fade fire test
 // ge:skill ui testing
-#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,10 +12,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
 

@@ -29,20 +29,20 @@
 #include "net/conditions.hpp"
 #include "net/file_server.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooter/map_repo.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/client/match_auto.hpp"
-#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/demos/match_auto.hpp"
+#include "shooters_edge/client/hud/scores.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "temp_dir.hpp"
@@ -61,7 +61,7 @@ bool talk(int, int) { return true; }
 
 // The test arena served on a LAN of the simulated network, and one remote client on it.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;  // over `qc`
   gn::SimNetwork net;

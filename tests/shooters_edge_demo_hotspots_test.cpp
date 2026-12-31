@@ -1,7 +1,7 @@
-// A demo read into hot spots (games/shooters_edge/client/demo_hotspots.hpp) on the scripted match
-// (demo_write.hpp's `highlight_match`): its map told off the first frames, its kills kept with
-// the killer's place and weapon, the stack lost before a kill read as hits by the player who shot
-// it, the time every player stood counted once, the recording named as the map's source; the
+// A demo read into hot spots (games/shooters_edge/client/demos/demo_hotspots.hpp) on the scripted
+// match (demo_write.hpp's `highlight_match`): its map told off the first frames, its kills kept
+// with the killer's place and weapon, the stack lost before a kill read as hits by the player who
+// shot it, the time every player stood counted once, the recording named as the map's source; the
 // same match as one player's client recording still gives that player's part.
 //
 // ge:summary Tests: a scripted match read into hot spots: map, kills, hits, time spent, source
@@ -11,9 +11,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_hotspots.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_hotspots.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;

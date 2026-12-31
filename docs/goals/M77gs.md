@@ -6,7 +6,7 @@ Labs: `rtcw-play`, before and after
 For a session on the GPL-3.0-or-later side, best after M77gp (the shared player's habits), since some of
 these fights are lost by habits it mends. Since the bot runs on the shared player (M77gk) these four
 levels cost more than before: castle 234, chateau 162, sfm 118, dig 152. Where he dies, by the plan's
-step in `games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp`:
+step in `games/shooters_edge/games/rtcw/server/rtcw_tester_plans.hpp`:
 
 - castle: `touch action18` (nazi11, nazi12 and elite5 in the open yard), `touch action12`, and on skill 2
   `touch action14`; on skill 1 also `slay zombie3`.

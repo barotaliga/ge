@@ -1,7 +1,7 @@
 ---
 title: A lab that says "no world of halls" has a shader that did not compile; `from` is reserved in WGSL
 date: 2026-12-24
-scope: kits/brush/app/material.wgsl, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp
+scope: kits/bsp/app/material.wgsl, games/shooters_edge/games/q3/labs/gpu_se_q3_world_lab.cpp
 concepts: [wgsl, reserved-word, shader, shaders-check]
 ---
 

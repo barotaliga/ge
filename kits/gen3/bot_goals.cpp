@@ -33,20 +33,20 @@ constexpr BotField kKindFields[] = {
 };
 
 // A map entity's value of `key`, or nothing when it has no such key.
-std::optional<std::string> value(const ge::brush::Entity& e, std::string_view key) {
+std::optional<std::string> value(const ge::bsp::Entity& e, std::string_view key) {
   for (const auto& [k, v] : e.pairs)
     if (k == key) return v;
   return std::nullopt;
 }
-float number(const ge::brush::Entity& e, std::string_view key) {
+float number(const ge::bsp::Entity& e, std::string_view key) {
   const auto v = value(e, key);
   return v ? std::strtof(v->c_str(), nullptr) : 0.0f;
 }
-int32_t whole(const ge::brush::Entity& e, std::string_view key) {
+int32_t whole(const ge::bsp::Entity& e, std::string_view key) {
   const auto v = value(e, key);
   return v ? static_cast<int32_t>(std::strtol(v->c_str(), nullptr, 10)) : 0;
 }
-std::optional<sh::Vec3f> point(const ge::brush::Entity& e, std::string_view key) {
+std::optional<sh::Vec3f> point(const ge::bsp::Entity& e, std::string_view key) {
   const auto v = value(e, key);
   if (!v) return std::nullopt;
   sh::Vec3f p{};
@@ -165,11 +165,11 @@ int32_t goal_area(const BotLib& lib, sh::Vec3f origin, sh::Vec3f mins, sh::Vec3f
 }
 
 // The jump pad area a throw from passes through the box at `origin`, 0 when none does.
-int32_t pad_area(const BotLib& lib, std::span<const ge::brush::Entity> map, sh::Vec3f origin,
+int32_t pad_area(const BotLib& lib, std::span<const ge::bsp::Entity> map, sh::Vec3f origin,
                  sh::Vec3f mins, sh::Vec3f maxs) {
   const Aas& aas = *lib.aas;
   for (size_t n = 1; n < map.size(); ++n) {
-    const ge::brush::Entity& pad = map[n];
+    const ge::bsp::Entity& pad = map[n];
     if (pad.get("classname") != "trigger_push") continue;
     // The pad's box, the spot a body starts from on it, and the speed it throws at.
     const std::string& model = pad.get("model");
@@ -181,7 +181,7 @@ int32_t pad_area(const BotLib& lib, std::span<const ge::brush::Entity> map, sh::
                                   kAasPresenceCrouch, nullptr, -1);
     sh::Vec3f start = down.start_solid ? middle : down.end;
     start.z += 0.125f;
-    const ge::brush::Entity* aim = nullptr;
+    const ge::bsp::Entity* aim = nullptr;
     const std::optional<std::string> target = value(pad, "target");
     for (size_t k = 1; k < map.size() && aim == nullptr; ++k) {
       const std::optional<std::string> name = value(map[k], "targetname");
@@ -391,8 +391,7 @@ bool bot_read_item_kinds(const ScriptOpen& open, const std::string& file,
   return true;
 }
 
-void bot_items_for_level(BotItems& items, const BotLib& lib,
-                         std::span<const ge::brush::Entity> map) {
+void bot_items_for_level(BotItems& items, const BotLib& lib, std::span<const ge::bsp::Entity> map) {
   const Aas& aas = *lib.aas;
   items.level.clear();
   items.places.clear();
@@ -400,7 +399,7 @@ void bot_items_for_level(BotItems& items, const BotLib& lib,
   items.from_map = 0;
   // Places and camp spots: the last in the map first.
   for (size_t n = 1; n < map.size(); ++n) {
-    const ge::brush::Entity& e = map[n];
+    const ge::bsp::Entity& e = map[n];
     const std::string& cls = e.get("classname");
     if (cls != "target_location" && cls != "info_camp") continue;
     BotSpot s;
@@ -424,7 +423,7 @@ void bot_items_for_level(BotItems& items, const BotLib& lib,
   }
   if (items.kinds.empty()) return;
   for (size_t n = 1; n < map.size(); ++n) {
-    const ge::brush::Entity& e = map[n];
+    const ge::bsp::Entity& e = map[n];
     if (value(e, "classname") == std::nullopt) continue;
     const std::string& cls = e.get("classname");
     const auto kind = std::find_if(items.kinds.begin(), items.kinds.end(),

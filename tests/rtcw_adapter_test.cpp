@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein in the window (games/shooters_edge/rtcw/client/
+// Tests: Return to Castle Wolfenstein in the window (games/shooters_edge/games/rtcw/client/
 // rtcw_adapter.hpp): its game row and adapter, its console and crosshairs read off packs written
 // here, its recordings found where the game keeps them, and a file that is none refused in a
 // player's words.
@@ -20,12 +20,12 @@
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/game_folder.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;
@@ -108,12 +108,12 @@ TEST(the_menu_is_told_a_match_s_maps_while_the_campaign_is_mounted) {
 
 TEST(a_maps_scripts_are_read_with_the_games_words_and_its_compressed_pictures) {
   const cl::GameAdapter& a = cl::rtcw_adapter();
-  const auto has = [](const ge::brush::MaterialOptions& o, std::string_view word) {
-    for (const ge::brush::SurfaceWord& w : o.surface_words)
+  const auto has = [](const ge::bsp::MaterialOptions& o, std::string_view word) {
+    for (const ge::bsp::SurfaceWord& w : o.surface_words)
       if (w.word == word) return true;
     return false;
   };
-  ge::brush::MaterialOptions single, multi;
+  ge::bsp::MaterialOptions single, multi;
   a.material_options(a, cl::SearchPath{}, "escape1", single);
   a.material_options(a, cl::SearchPath{}, "mp_beach", multi);
   CHECK(has(single, "carpetsteps") && has(multi, "carpetsteps"));

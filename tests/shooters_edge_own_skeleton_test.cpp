@@ -1,22 +1,23 @@
-// The player figure of our own falls on the skeleton it was built with (client/own_skeleton.hpp):
-// a man's parts between its own joints, its flesh where its limbs are, its weapons gear he lets go.
+// The player figure of our own falls on the skeleton it was built with
+// (client/figures/own_skeleton.hpp): a man's parts between its own joints, its flesh where its
+// limbs are, its weapons gear he lets go.
 //
 // ge:summary The warden's bones as a body: its parts at its joints, whole limbs, weapons as gear
 // ge:keywords own_skeleton ragdoll skeleton warden player-model makeup gear gun axe test
 // ge:skill shooter testing
-#include "shooters_edge/client/own_skeleton.hpp"
+#include "shooters_edge/client/figures/own_skeleton.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
-#include "shooters_edge/client/fallen_draw.hpp"
-#include "shooters_edge/client/fallen_makeup.hpp"
+#include "shooters_edge/client/figures/fallen_draw.hpp"
+#include "shooters_edge/client/figures/fallen_makeup.hpp"
 #include "shooters_edge_fallen_support.hpp"
 
 namespace {
@@ -36,7 +37,7 @@ const cl::OwnFigure& warden() {
 
 Vec3 in_body(const float* p) {
   double w[3];
-  ge::brush::to_engine(p, w);
+  ge::bsp::to_engine(p, w);
   return se::mirrored({w[0], w[1], w[2]});
 }
 

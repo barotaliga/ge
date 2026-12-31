@@ -122,11 +122,11 @@ games/shooters_edge/labs/gpu_se_way_lab.cpp: no resemblance. (read)
 
 ## 20
 
-games/shooters_edge/q3/labs/q3_lab_ways.hpp: no resemblance. (read)
+games/shooters_edge/games/q3/labs/q3_lab_ways.hpp: no resemblance. (read)
 
 ## 21
 
-games/shooters_edge/q3/labs/q3_lab_ways.cpp: no resemblance. (read)
+games/shooters_edge/games/q3/labs/q3_lab_ways.cpp: no resemblance. (read)
 
 ## 22
 
@@ -152,7 +152,7 @@ tests/classic_way_map_test.cpp: no resemblance. (read)
 
 ## 27
 
-The header and the code of q2_step in games/shooters_edge/q2/defs, two files: no resemblance. (read)
+The header and the code of q2_step in games/shooters_edge/games/q2/defs, two files: no resemblance. (read)
 
 ## 28
 

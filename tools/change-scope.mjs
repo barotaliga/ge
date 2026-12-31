@@ -5,10 +5,11 @@
 // only what it names; `make build` and main's runs build everything.
 //
 // A change is cut into UNITS, the directories whose code can only be reached by including them:
-//   - a game module, games/<game>/<id>/ with a LICENSE.md of its own, less its defs/ (which
+//   - a game module, games/<game>/games/<id>/ with a LICENSE.md of its own, less its defs/ (which
 //     other modules may read): Quake II's, Quake III Arena's;
 //   - a game, games/<game>/ (its shared code, a module's defs/, a folder with no LICENSE.md);
-//   - a plugin, genres/<name>/ or kits/<name>/; an engine module, engine/<module>/;
+//   - a plugin, genres/<name>/, kits/<name>/ or games/<game>/kits/<name>/; an engine module,
+//     engine/<module>/ or engine/<group>/<module>/ (cli/, hops/);
 //   - a test, tests/<topic>_test.cpp, alone; another C++ file in tests/ (a rig), alone;
 //   - test data (tests/golden/, tests/digests/): nothing to compile.
 // The change is NARROW when every changed file a build reads is C++ source in one of those; then
@@ -45,6 +46,9 @@ const CXX = /\.(cpp|hpp|h)$/;
 // Offline programs no build, test or package reads: the bots' net trainer (PyTorch, run by hand).
 const OFFLINE = /^kits\/shooterbots\/train\//;
 
+// The folders of engine/ that hold several modules each: a unit there is engine/<group>/<module>.
+const ENGINE_GROUPS = new Set(["cli", "hops"]);
+
 // The unit a changed file belongs to: {unit, kind} or {wide: why}. `isModule(dir)` says whether a
 // directory holds a LICENSE.md of its own.
 export function unitOf(path, isModule) {
@@ -58,12 +62,13 @@ export function unitOf(path, isModule) {
     return { kind: path.endsWith("_test.cpp") ? "test" : "rig", unit: path };
   }
   if (parts[0] === "games" && parts.length > 2) {
-    const module = parts.slice(0, 3).join("/");
-    if (parts.length > 3 && parts[3] !== "defs" && isModule(module)) return { kind: "module", unit: module };
+    if (parts[2] === "kits" && parts.length > 4) return { kind: "plugin", unit: parts.slice(0, 4).join("/") };
+    const module = parts.slice(0, 4).join("/");
+    if (parts[2] === "games" && parts.length > 4 && parts[4] !== "defs" && isModule(module)) return { kind: "module", unit: module };
     return { kind: "game", unit: parts.slice(0, 2).join("/") };
   }
   if ((parts[0] === "genres" || parts[0] === "kits" || parts[0] === "engine") && parts.length > 2)
-    return { kind: parts[0] === "engine" ? "engine" : "plugin", unit: parts.slice(0, 2).join("/") };
+    return { kind: parts[0] === "engine" ? "engine" : "plugin", unit: parts.slice(0, ENGINE_GROUPS.has(parts[1]) && parts[0] === "engine" ? 3 : 2).join("/") };
   // The standalone bots (docs/sebot.md): one unit, as a game is.
   if (parts[0] === "bot" && parts.length > 1) return { kind: "game", unit: "bot" };
   return { wide: `${path} is outside engine/, genres/, kits/, games/, bot/ and tests/` };
@@ -168,7 +173,7 @@ function treeTexts() {
 }
 
 function selftest() {
-  const isModule = (d) => d === "games/shooters_edge/q3" || d === "games/shooters_edge/q2";
+  const isModule = (d) => d === "games/shooters_edge/games/q3" || d === "games/shooters_edge/games/q2";
   const eq = (a, b, what) => {
     if (JSON.stringify(a) !== JSON.stringify(b)) {
       console.error(`change-scope selftest: ${what}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}; next: fix tools/change-scope.mjs`);
@@ -176,12 +181,14 @@ function selftest() {
     }
   };
   const unit = (p) => unitOf(p, isModule).unit ?? (unitOf(p, isModule).wide ? "wide" : "none");
-  eq(unit("games/shooters_edge/q3/server/a.cpp"), "games/shooters_edge/q3", "a module's file");
-  eq(unit("games/shooters_edge/q3/defs/a.hpp"), "games/shooters_edge", "a module's defs are the game's");
-  eq(unit("games/shooters_edge/q1/server/a.cpp"), "games/shooters_edge", "a folder with no LICENSE.md is the game's");
-  eq(unit("games/shooters_edge/q3/LICENSE.md"), "wide", "a module's licence changes the build");
+  eq(unit("games/shooters_edge/games/q3/server/a.cpp"), "games/shooters_edge/games/q3", "a module's file");
+  eq(unit("games/shooters_edge/games/q3/defs/a.hpp"), "games/shooters_edge", "a module's defs are the game's");
+  eq(unit("games/shooters_edge/games/q1/server/a.cpp"), "games/shooters_edge", "a folder with no LICENSE.md is the game's");
+  eq(unit("games/shooters_edge/games/q3/LICENSE.md"), "wide", "a module's licence changes the build");
   eq(unit("engine/core/math.hpp"), "engine/core", "an engine module");
-  eq(unit("kits/brush/read.cpp"), "kits/brush", "a plugin");
+  eq(unit("engine/cli/game/run.cpp"), "engine/cli/game", "a module of an engine group");
+  eq(unit("kits/bsp/read.cpp"), "kits/bsp", "a plugin");
+  eq(unit("games/fall_line/kits/skier/step.cpp"), "games/fall_line/kits/skier", "a kit one game owns");
   eq(unit("bot/q1/team.cpp"), "bot", "the standalone bots");
   eq(unit("tests/core_math_test.cpp"), "tests/core_math_test.cpp", "a test");
   eq(unit("tests/main.cpp"), "wide", "the tests' runner");
@@ -191,32 +198,32 @@ function selftest() {
   eq(unit("cmake/Fp.cmake"), "wide", "a build file");
   eq(unit("engine/render/sky.wgsl"), "wide", "a shader");
   eq(
-    scopeOf(["games/shooters_edge/q3/a.cpp", "games/shooters_edge/sim/b.cpp", "docs/x.md"], isModule).units.map((u) => u.unit),
+    scopeOf(["games/shooters_edge/games/q3/a.cpp", "games/shooters_edge/sim/b.cpp", "docs/x.md"], isModule).units.map((u) => u.unit),
     ["games/shooters_edge"],
     "a game's change takes its module's",
   );
-  eq(!!scopeOf(["games/shooters_edge/q3/a.cpp", "Makefile"], isModule).wide, true, "one wide file is wide");
+  eq(!!scopeOf(["games/shooters_edge/games/q3/a.cpp", "Makefile"], isModule).wide, true, "one wide file is wide");
   const texts = new Map([
-    ["games/g/q3/a.hpp", ""],
-    ["games/g/q3/a.cpp", '#include "g/q3/a.hpp"\n'],
-    ["games/g/q3/defs/n.hpp", ""],
-    ["games/g/app/draw.hpp", '#include "g/q3/a.hpp"\n'],
+    ["games/g/games/q3/a.hpp", ""],
+    ["games/g/games/q3/a.cpp", '#include "g/games/q3/a.hpp"\n'],
+    ["games/g/games/q3/defs/n.hpp", ""],
+    ["games/g/app/draw.hpp", '#include "g/games/q3/a.hpp"\n'],
     ["games/g/app/draw.cpp", '#include "draw.hpp"\n'],
-    ["games/g/q2/b.cpp", '#include "g/q3/defs/n.hpp"\n'],
+    ["games/g/games/q2/b.cpp", '#include "g/games/q3/defs/n.hpp"\n'],
     ["tests/g_q3_rig.hpp", '  #  include "g/app/draw.hpp"\n'],
     ["tests/g_q3_a_test.cpp", '#include "g_q3_rig.hpp"\n'],
     ["tests/g_q2_b_test.cpp", '#include "g/q2/b.hpp"\n'],
   ]);
-  const seeds = [...texts.keys()].filter((f) => inUnit(f, "games/g/q3", "module"));
-  eq(seeds, ["games/g/q3/a.hpp", "games/g/q3/a.cpp"], "a module's own files leave its defs out");
+  const seeds = [...texts.keys()].filter((f) => inUnit(f, "games/g/games/q3", "module"));
+  eq(seeds, ["games/g/games/q3/a.hpp", "games/g/games/q3/a.cpp"], "a module's own files leave its defs out");
   eq(
     [...includers(seeds, texts)].sort(),
-    ["games/g/app/draw.cpp", "games/g/app/draw.hpp", "games/g/q3/a.cpp", "games/g/q3/a.hpp", "tests/g_q3_a_test.cpp", "tests/g_q3_rig.hpp"],
+    ["games/g/app/draw.cpp", "games/g/app/draw.hpp", "games/g/games/q3/a.cpp", "games/g/games/q3/a.hpp", "tests/g_q3_a_test.cpp", "tests/g_q3_rig.hpp"],
     "the includers, through headers and a test's rig, and no other module",
   );
   const commands = [
-    { file: `${ROOT}/games/g/q3/a.cpp`, output: "games/g/CMakeFiles/g_server.dir/q3/a.cpp.o" },
-    { file: `${ROOT}/games/g/q2/b.cpp`, output: "games/g/CMakeFiles/g_server.dir/q2/b.cpp.o" },
+    { file: `${ROOT}/games/g/games/q3/a.cpp`, output: "games/g/CMakeFiles/g_server.dir/games/q3/a.cpp.o" },
+    { file: `${ROOT}/games/g/games/q2/b.cpp`, output: "games/g/CMakeFiles/g_server.dir/games/q2/b.cpp.o" },
     { file: `${ROOT}/tests/g_q3_a_test.cpp`, output: "tests/CMakeFiles/g_q3_a_test.dir/g_q3_a_test.cpp.o" },
     { file: `${ROOT}/tests/g_q2_b_test.cpp`, output: "tests/CMakeFiles/g_q2_b_test.dir/g_q2_b_test.cpp.o" },
   ];

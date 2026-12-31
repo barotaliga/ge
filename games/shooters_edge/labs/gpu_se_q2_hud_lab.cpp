@@ -1,11 +1,11 @@
 // LAB `se-q2-hud`: QUAKE II'S STATUS BAR. Quake II's rules write their own bar program,
-// each player's stats and the pictures and item names they point at (q2/server/q2_bar.hpp); the
-// window runs the program (q2/hud/q2_layout.hpp) and draws it in the game's own pictures
-// (q2/client/q2_bar.hpp). Moments are staged on the player: a fresh start (health, the
+// each player's stats and the pictures and item names they point at (games/q2/server/q2_bar.hpp);
+// the window runs the program (games/q2/hud/q2_layout.hpp) and draws it in the game's own pictures
+// (games/q2/client/q2_bar.hpp). Moments are staged on the player: a fresh start (health, the
 // blaster selected), armed (a shotgun just picked up, its shells, combat armour), hurt (low health
 // flashing, the blow's background behind the numbers), the quad running (its timer, the help icon
 // flashing), a deathmatch (the frags in the corner, power armour's cells), a centre print, the
-// scoreboard, the help computer and the inventory (q2/server/q2_screens.hpp) over the bar.
+// scoreboard, the help computer and the inventory (games/q2/server/q2_screens.hpp) over the bar.
 //
 // Without `--game` the moments are staged on a hall built here and each is pictured as a plan of
 // what the program draws (a box per picture, its name, the text), with the stats as deterministic
@@ -19,7 +19,7 @@
 //
 // ge:summary Lab: Quake II's status bar: stats, program and pictures over the player's view
 // `--letters=<install>` writes the bar's words in Quake's letters there, as classic
-// remix's `cr_menu q1` does (client/remix_pictures.hpp).
+// remix's `cr_menu q1` does (client/remix/remix_pictures.hpp).
 //
 // ge:keywords cr_menu original compare-original hold_to_original
 // ge:keywords lab se-q2-hud q2 status-bar stats layout pickup timer flash deathmatch
@@ -31,42 +31,42 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix_pictures.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix_pictures.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/client/q2_bar.hpp"
+#include "shooters_edge/games/q2/client/q2_game_screen.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/hud/q2_layout.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/hud_original.hpp"
 #include "shooters_edge/labs/q2_bar_plan.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
-#include "shooters_edge/q2/client/q2_game_screen.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/hud/q2_layout.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "ui/draw.hpp"
 #include "ui/raster.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
 namespace hud = shooters_edge::hud;
@@ -218,9 +218,9 @@ void report(gl::Lab& lab, const sv::Q2Server& s, const Moment& m) {
   }
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -313,7 +313,7 @@ void run(gl::Lab& lab) {
   if (lab.arg("game").empty()) {
     const auto map = hall(error);
     if (!map) {
-      lab.fail(error, "The hall should write and read. Skill: brush.");
+      lab.fail(error, "The hall should write and read. Skill: bsp.");
       return;
     }
     for (int m = 0; m < int(std::size(kMoments)); m++) {
@@ -375,7 +375,7 @@ void run(gl::Lab& lab) {
     lab.note("No GPU adapter on this machine: no pictures.");
     return;
   }
-  const ge::progs::Progs& progs = baseline();
+  const ge::quakec::Progs& progs = baseline();
   const std::string map_name = lab.arg("map");
   cl::ClassicPictures letters;  // `--letters`: Quake's glyph sheet, as cr_charset q1 sets
   if (const std::string& other = lab.arg("letters"); !other.empty()) {
@@ -389,7 +389,8 @@ void run(gl::Lab& lab) {
     letters.letters_swapped = !letters.menu.glyphs.empty();
   }
   // The crosshair as the player sets it (--hudcvars) with Quake II loaded: the engine's settings,
-  // then Quake II's layer over them (client/cvar_layers.hpp), so `crosshair N` is its picture N.
+  // then Quake II's layer over them (client/window/cvar_layers.hpp), so `crosshair N` is its
+  // picture N.
   ge::hud::CrosshairSettings crosshair;
   ge::console::Console crosshair_con;
   ge::hud::add_crosshair_cvars(crosshair_con.cvars(), crosshair);
@@ -487,8 +488,9 @@ const gl::LabSpec kSpec{
     "se-q2-hud",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "Quake II's status bar: q2/server/q2_bar.cpp's stats and program, q2/hud/q2_layout.cpp's "
-    "language and q2/client/q2_bar.cpp's drawing",
+    "Quake II's status bar: games/q2/server/q2_bar.cpp's stats and program, "
+    "games/q2/hud/q2_layout.cpp's "
+    "language and games/q2/client/q2_bar.cpp's drawing",
     "ui",
     "Does Quake II's own status bar show health, ammo, armour, pickups, timers and frags in the "
     "game's own pictures, where its program puts them?",

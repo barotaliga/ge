@@ -1,4 +1,4 @@
-// `ge use` and `ge add` (engine/cli/add.hpp) on a freshly scaffolded repo: a system, every lab
+// `ge use` and `ge add` (engine/cli/ge/add.hpp) on a freshly scaffolded repo: a system, every lab
 // kind and a test are written with every placeholder filled and pass `ge doctor`; a file that
 // exists is never written over; a dry run writes nothing; `ge use` links the plugin once and
 // syncs its skill and the skills of the plugins it brings; `ge add water` lays a lake, links
@@ -12,10 +12,10 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/add.hpp"
-#include "cli/doctor.hpp"
-#include "cli/scaffold.hpp"
-#include "cli/skills.hpp"
+#include "cli/ge/add.hpp"
+#include "cli/ge/doctor.hpp"
+#include "cli/ge/scaffold.hpp"
+#include "cli/ge/skills.hpp"
 #include "temp_dir.hpp"
 
 using namespace ge::cli;

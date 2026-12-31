@@ -1,7 +1,7 @@
 ---
 title: A trial run's data goes to a folder of its own with XDG_DATA_HOME
 date: 2026-12-27
-scope: games/shooters_edge/client/data_folders.cpp, .agents/skills/window-recipes/scripts/run.sh
+scope: games/shooters_edge/client/content/data_folders.cpp, .agents/skills/window-recipes/scripts/run.sh
 concepts: [trial-run, data-folder, recipe, first-frame]
 ---
 

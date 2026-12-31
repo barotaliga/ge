@@ -13,35 +13,35 @@ companions, and saves.
 | Engine | `engine/save/` | The save file: chunks, the state described once (`docs/saves.md`) |
 | Shooter kit | `genres/shooter/program.hpp`, `entity.hpp`, `physics.hpp`, `push.hpp`, `area.hpp` | The game-program seam (hooks by function number, the globals the loop sets), the entity pool, the physics frame, pushers, the area tree |
 | Shooter kit | `genres/shooter/rules_world.hpp`, `bot_view.hpp` | The rules' world every game's rules fill (lists, clients, rows); what a bot sees of it |
-| Progs plugin | `kits/progs/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
-| Progs plugin | `kits/progs/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
-| Progs plugin | `kits/progs/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
+| Progs plugin | `kits/quakec/vm.hpp`, `file.hpp`, `layout.hpp`, `extensions.hpp`, `stdlib.hpp`, `qc_strings.hpp` | THE QC VM for community mods' bytecode: loader and checker, the layouts by program form, the extension registry, builtins |
+| Progs plugin | `kits/quakec/qvm.hpp` | The compiled-module VM: a mod shipped as a module, run sandboxed |
+| Progs plugin | `kits/quakec/native.hpp`, `qc_compile.hpp`, `tool.hpp` | A native program (a progs whose functions are C++); the QC compiler for tests and fixtures; `ge qc` |
 | Classic plugin | `games/shooters_edge/classic/item_tables.hpp`, `item_roles.hpp`, `coop.hpp` | The item tables' shapes; items as shared roles (remix lays one game's as another's); the co-op settings both games share |
-| Classic plugin | `games/shooters_edge/q2/defs/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
-| Classic plugin | `games/shooters_edge/q1/defs/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
-| Classic plugin | `games/shooters_edge/q1/defs/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
-| Classic plugin | `games/shooters_edge/q3/defs/q3_arms.hpp`, `q3_trajectory.hpp` | Quake III Arena's weapons as rows and steps: the clock a shot adds, damage, reach and spread, the missiles' rows, the muzzle, the game's random numbers, a bullet's end, the shotgun's pattern from a seed, a missile launched and bounced; a trajectory's place and rate at a time |
-| Classic plugin | `games/shooters_edge/q3/defs/q3_body.hpp` | Quake III Arena's body: a hit's take, push and armour, the battle suit, blasts by distance, what an item gives and when it returns, the second's regeneration and decay, the spawn's loadout |
-| Classic plugin | `games/shooters_edge/q3/defs/q3_item_roles.hpp` | Quake III Arena's map items as shared roles, both ways |
-| Classic plugin | `games/shooters_edge/q3/defs/q3_arms_cases.hpp` | The recorded cases that hold the three rows above and the item table to the game's own code |
-| Shell | `games/shooters_edge/q2/server/q2_quake_arms.hpp` | Quake's eight weapons fired whole by Quake II's rules (`cr_items q1`): the kit, the items by role, the shots, the missiles, the view model's frame, the obituaries |
+| Classic plugin | `games/shooters_edge/games/q2/defs/q2_arms.hpp` | Quake II's weapons as data and steps: the hand, the frames, damage, spreads, knockback, samples, effect names, obituary words; stepped by Quake II's rules and by the classic rules under remix |
+| Classic plugin | `games/shooters_edge/games/q1/defs/q1_arms.hpp` | Quake's weapons' numbers that live in their shots (the axe's delay, pellets and spreads, spikes and barrels, the grenade's throw and fuse, the rocket's hit, the beam and the discharge), the view models' fire runs, the hits' look names; read by Quake's own rules and by Quake II's rules under remix |
+| Classic plugin | `games/shooters_edge/games/q1/defs/q1_body.hpp`, `q2_body.hpp` | Each game's armour (shares, counts, the take rule), health and ammunition amounts, carry limits; read by its own rules and by the other's under remix |
+| Classic plugin | `games/shooters_edge/games/q3/defs/q3_arms.hpp`, `q3_trajectory.hpp` | Quake III Arena's weapons as rows and steps: the clock a shot adds, damage, reach and spread, the missiles' rows, the muzzle, the game's random numbers, a bullet's end, the shotgun's pattern from a seed, a missile launched and bounced; a trajectory's place and rate at a time |
+| Classic plugin | `games/shooters_edge/games/q3/defs/q3_body.hpp` | Quake III Arena's body: a hit's take, push and armour, the battle suit, blasts by distance, what an item gives and when it returns, the second's regeneration and decay, the spawn's loadout |
+| Classic plugin | `games/shooters_edge/games/q3/defs/q3_item_roles.hpp` | Quake III Arena's map items as shared roles, both ways |
+| Classic plugin | `games/shooters_edge/games/q3/defs/q3_arms_cases.hpp` | The recorded cases that hold the three rows above and the item table to the game's own code |
+| Shell | `games/shooters_edge/games/q2/server/q2_quake_arms.hpp` | Quake's eight weapons fired whole by Quake II's rules (`cr_items q1`): the kit, the items by role, the shots, the missiles, the view model's frame, the obituaries |
 | Shell | `games/shooters_edge/server/rules_runner.hpp` | THE RUNNER: `RunnerCalls`, a table a program form fills, and `RulesCommon` every runner keeps; C++ mods laid over any runner |
-| Shell | `games/shooters_edge/q1/server/qc_server.hpp`, `catalogue.hpp`, `builtins.hpp`, `rules_world.hpp` | The QC runner: the full builtin catalogue, `checkextension`, the rules' world filled |
-| Shell | `games/shooters_edge/q1/server/qvm_server.hpp` | The compiled-module runner |
-| Shell | `games/shooters_edge/q1/server/` (`arena.hpp`, `campaign.hpp`) | OUR OWN RULES in C++ as native programs: the arena's deathmatch and the campaign, over the classic server's calls typed for C++ (`server/rules_calls.hpp`) |
-| Shell | `games/shooters_edge/q1/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
+| Shell | `games/shooters_edge/games/q1/server/qc_server.hpp`, `catalogue.hpp`, `builtins.hpp`, `rules_world.hpp` | The QC runner: the full builtin catalogue, `checkextension`, the rules' world filled |
+| Shell | `games/shooters_edge/games/q1/server/qvm_server.hpp` | The compiled-module runner |
+| Shell | `games/shooters_edge/games/q1/server/` (`arena.hpp`, `campaign.hpp`) | OUR OWN RULES in C++ as native programs: the arena's deathmatch and the campaign, over the classic server's calls typed for C++ (`server/rules_calls.hpp`) |
+| Shell | `games/shooters_edge/games/q1/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
 | Shell | `games/shooters_edge/sim/mod_api.hpp`, `mod_host.hpp` | A C++ mod's hooks and services over the program seam |
 | Shell | `games/shooters_edge/profiles/arsenal.hpp`, `items.hpp`, `words.hpp` | A game's weapons and armour, items and server words as data rows |
-| Shell | `client/coop_mode.hpp` | Co-op: the mode; companions are standalone bots (`bot/`, `docs/sebot.md` § Co-op) |
+| Shell | `client/listen/coop_mode.hpp` | Co-op: the mode; companions are standalone bots (`bot/`, `docs/sebot.md` § Co-op) |
 
 ## Each game's
 
 | | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
-| Our rules | `rules/arena.hpp`, `rules/campaign.hpp` (C++ native programs) | `q2/server/q2_server.hpp` and its `q2_*` files (items, combat, fight, map, targets, monsters, poses, campaign, screens, gibs, save) | `q3/server/q3_rules.hpp` and its files: the arenas, the team modes, the single-player ladder | its rules in C++ |
-| Community mods | QC bytecode on the VM (`qc_server.hpp`); compiled modules (`qvm_server.hpp`) | its native game library hosted unchanged (`q2/server/q2_native.hpp`) | its compiled modules on the module VM; native libraries | none (its mods are data) |
-| C++ mods | the program seam (`sim/mod_host.hpp`) | laid over its own entities (`q2/server/q2_mods.hpp`) | the seam | the seam |
-| Saves | `campaign_save.hpp`, the classic text save | `q2/server/q2_save.hpp`; a game library's own by its files (`q2/server/q2_native_save.cpp`) | | |
+| Our rules | `rules/arena.hpp`, `rules/campaign.hpp` (C++ native programs) | `games/q2/server/q2_server.hpp` and its `q2_*` files (items, combat, fight, map, targets, monsters, poses, campaign, screens, gibs, save) | `games/q3/server/q3_rules.hpp` and its files: the arenas, the team modes, the single-player ladder | its rules in C++ |
+| Community mods | QC bytecode on the VM (`qc_server.hpp`); compiled modules (`qvm_server.hpp`) | its native game library hosted unchanged (`games/q2/server/q2_native.hpp`) | its compiled modules on the module VM; native libraries | none (its mods are data) |
+| C++ mods | the program seam (`sim/mod_host.hpp`) | laid over its own entities (`games/q2/server/q2_mods.hpp`) | the seam | the seam |
+| Saves | `campaign_save.hpp`, the classic text save | `games/q2/server/q2_save.hpp`; a game library's own by its files (`games/q2/server/q2_native_save.cpp`) | | |
 
 ## Adding a game
 
@@ -65,9 +65,9 @@ companions, and saves.
 | Co-op with companions who follow, defend and press buttons | ours, over both campaigns | `shooterbots/companion.hpp` |
 | Saves of the whole running game, bit for bit | ours | `engine/save` |
 | Quake II's monsters in Quake's campaign and back | ours | `rules/campaign_q2.hpp`, header-only rosters |
-| Quake II's weapons whole in Quake's rules | ours | `games/shooters_edge/q2/defs/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
+| Quake II's weapons whole in Quake's rules | ours | `games/shooters_edge/games/q2/defs/q2_arms.hpp`, `rules/common_q2_arms.cpp` |
 | C++ mods stacking on any game's rules | ours | `engine/mod`, the seam |
-| Mod extensions checked by name | Quake's later engines | `kits/progs/extensions.hpp` |
+| Mod extensions checked by name | Quake's later engines | `kits/quakec/extensions.hpp` |
 
 | Drawback left behind | How |
 | --- | --- |
@@ -97,7 +97,7 @@ Quake and QuakeWorld as a whole: `porting/shooters-edge/q1-ledger-*.md` (four ha
 setting, builtin, message, menu page, entity, item, weapon and deathmatch rule of the stock
 releases, marked done, missing or not taken, and is THE gap list (its missing count only goes
 down). Quake's deathmatch without a mod of its own plays the arena's rules in C++ with Quake's
-own on top (`q1/server/rules_common_quake.cpp`), switched on by the local info `rules q1` that the game's
+own on top (`games/q1/server/rules_common_quake.cpp`), switched on by the local info `rules q1` that the game's
 profile writes (`GameProfile::arena_rules`): the body's pain, firing and death frames, the cries,
 gibs and the four corpses kept, the spawn drawn at random with its flash, the kill command, the
 damage order and the teamplay modes, each mode's respawn times and weapon stay, the weapons'
@@ -113,16 +113,16 @@ The arena's own rules, its digests and its pins are unchanged without the switch
 plays both from one seed.
 
 Quake II's mission packs play their rules in C++ beside the base game's, behind the pack switch
-(`q2/server/q2_pack.hpp`: the game folder picks it). A pack's items, weapons, shots, monsters and
+(`games/q2/server/q2_pack.hpp`: the game folder picks it). A pack's items, weapons, shots, monsters and
 map things are rows that carry their pack, and only that pack registers their models and sounds,
 so the base game's lists, goldens and digests do not move. What two games share is one table:
-the timed powers (`q2/server/q2_powers.hpp`: the quad, The Reckoning's dual fire, invulnerability,
+the timed powers (`games/q2/server/q2_powers.hpp`: the quad, The Reckoning's dual fire, invulnerability,
 the suit and the rebreather, each with its tint, warning, shell and drop rule) feed the timer, the
 view's tint, the shell, the drops and `use` alike. The Reckoning's rules are in
-`q2/server/q2_reckoning.hpp` (its map things, its thinking shots, the trap) and `q2/server/q2_choose.cpp`
+`games/q2/server/q2_reckoning.hpp` (its map things, its thinking shots, the trap) and `games/q2/server/q2_choose.cpp`
 (its weapon cycle and the hyperblaster and railgun toggles); the item and ammunition tables are
 saved length first, so a pack's rows never break an older save. Ground Zero's deathmatch modes are
-in `q2/server/q2_gz_tag.cpp`: tag (`gamerules 2`: one token, its holder scoring 3 a kill and his
+in `games/q2/server/q2_gz_tag.cpp`: tag (`gamerules 2`: one token, its holder scoring 3 a kill and his
 killer 5, blows without him a quarter less) and `randomrespawn` (a taken item back as another of
 its kind). Each is a hook the shared rules call (the kill's score, a blow, an item's touch and
 return, the scoreboard) that does nothing outside the pack. Dissolution of Eternity's tag runs in

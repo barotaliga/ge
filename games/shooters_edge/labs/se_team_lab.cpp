@@ -1,7 +1,7 @@
 // LAB `se-team`: does a team game of bots play like a team game? Two teams of four fighters
 // (bot/q1/match.hpp: a client each over our server, the team's plan shooterbots/team.hpp) play the
 // baseline mod with `teamplay 1` for `--minutes`, recorded as a multiview demo. By default on the
-// fixture halls (kits/brush, a map written in code); `--basedir` with `--map` plays a map of a
+// fixture halls (kits/bsp, a map written in code); `--basedir` with `--map` plays a map of a
 // game folder's instead (the classic small team map is `e1m2` of the shareware pack).
 //
 // Pictured: the map from above (the nav graph's floor shaded by height) with every player's trail
@@ -10,7 +10,7 @@
 // player's frags, deaths, shots, shots held for a teammate, backpacks, his share of time in each
 // role and the weapon he held most; the teams' rows their totals, rushes and quads. The recording
 // is attached (`match.mvd`); `--save` writes it to a path as well, packed as it is recorded when
-// the path ends in `z` (`.mvdz`: q1/net/qw_record.hpp).
+// the path ends in `z` (`.mvdz`: games/q1/net/qw_record.hpp).
 //
 // ITEM CONTROL (`team.lying.<item>`): each key item's share of the time it lay on its spot, and of
 // that time by what the bots made of it (bot/q1/match.hpp `kLyingWhy`): nobody alive believed it
@@ -40,7 +40,7 @@
 #include "bot/brain/team.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -51,15 +51,15 @@
 #include "shooterbots/where.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/team_report.hpp"
 #include "shooters_edge/labs/team_set.hpp"
 #include "shooters_edge/labs/team_watch.hpp"
 #include "shooters_edge/labs/why_log.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -160,12 +160,11 @@ void run(gl::Lab& lab) {
     // The map's place names, when the game's files hold them (Quake's locs/<map>.loc).
     const cl::GameAdapter& game = cl::qw_adapter();
     if (locs.points.empty()) game.open_locations(game, files, name, locs);
-  } else if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                                   &error)) {
-    lab.fail("se-team: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  } else if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+    lab.fail("se-team: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-team: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");

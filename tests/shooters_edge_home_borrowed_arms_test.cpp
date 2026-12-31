@@ -1,6 +1,6 @@
 // A WEAPON AT HOME AGAINST THE SAME WEAPON BORROWED: each of Quake II's and Quake's weapons is
 // played by its own game's hand and by the hand Quake III Arena's window holds it in
-// (client/worn_hand.hpp), the same pulls of the trigger given to both, and the frames of its
+// (client/held/worn_hand.hpp), the same pulls of the trigger given to both, and the frames of its
 // view model compared tenth by tenth: raised, resting, fired, let go and put away. The times Quake
 // III Arena's rules keep for it (between shots, up, down) are the home hand's own. The classic
 // rules' hand on Quake II's weapons is held to the same by shooters_edge_remix_q2_arms_test.cpp.
@@ -14,12 +14,12 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
-#include "shooters_edge/client/item_motion.hpp"
-#include "shooters_edge/q1/defs/q1_arms.hpp"
-#include "shooters_edge/q2/defs/q2_arms.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q3/client/q3_worn_arm_of.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/client/world/item_motion.hpp"
+#include "shooters_edge/games/q1/defs/q1_arms.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_arm_of.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

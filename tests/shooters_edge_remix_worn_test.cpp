@@ -15,32 +15,32 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "progs/entity_text.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/entity_text.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_pictures.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_bar_stats.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_bar_stats.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -49,7 +49,7 @@ namespace cl = shooters_edge::client;
 
 namespace pf = shooters_edge::profiles;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace sh = ge::shooter;
 
@@ -62,7 +62,7 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
 
 // Quake II's hall with its things lying about: the super shotgun, combat armour, shells and the
 // large health, and the start.
-std::shared_ptr<const ge::brush::Map> things_hall() {
+std::shared_ptr<const ge::bsp::Map> things_hall() {
   br::BrushWorld world;
   world.models.resize(1);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
@@ -197,8 +197,8 @@ TEST(the_classic_games_map_plays_on_q2_rules_with_q2_items) {
     rail = rail || e.get("classname") == "weapon_railgun";
   CHECK(rail);  // the rules read the rewritten blocks
 
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -255,7 +255,7 @@ TEST(an_arena_map_plays_on_q2_rules) {
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
   CHECK(map->from_game == "q3" && map->played_by == "q2" && !map->program_rules);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::Listen l;
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), shooters_edge::net::listen_options(), error),

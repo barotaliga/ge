@@ -1,7 +1,8 @@
-// Tests: Ground Zero's plat that goes either way (games/shooters_edge/q2/server/q2_gz_plat.cpp) in
-// a hall built here: called from the bottom it rises and comes back down, a rider at the bottom is
-// carried up, a toggle stays where it is sent, one resting at the top waits there, a named one
-// idles at the top until a use sends it down, and its targets fire at each end.
+// Tests: Ground Zero's plat that goes either way
+// (games/shooters_edge/games/q2/server/q2_gz_plat.cpp) in a hall built here: called from the bottom
+// it rises and comes back down, a rider at the bottom is carried up, a toggle stays where it is
+// sent, one resting at the top waits there, a named one idles at the top until a use sends it down,
+// and its targets fire at each end.
 //
 // ge:summary Tests: Ground Zero's func_plat2 called, ridden, toggled, resting at the top, named
 // ge:keywords test q2 ground-zero func-plat2 plat2 plat-toggle plat-top called-plat
@@ -11,17 +12,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

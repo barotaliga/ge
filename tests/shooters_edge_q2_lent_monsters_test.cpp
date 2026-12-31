@@ -1,11 +1,11 @@
 // Tests: another game's monsters in Quake II's campaign (classic remix's `cr_monsters rtcw`,
-// games/shooters_edge/q2/server/q2_lent_monster*.cpp), run by the rows both campaigns' tests share
-// (shooters_edge_lent_rows.hpp) in a hall built here. A lent one counts, stands in its row's box
-// with its row's health by the skill and shows its row's frames; it notices the player and hurts
-// him, or comes to where it can; each strike does its harm and is told as its row says; a killed
-// riser lies, gets up whole and is counted once, dead for good after; a blow its row takes nothing
-// of leaves it whole; two of one side never fight; a game saved with them in it goes on the same;
-// and one nobody lends is the level's own it stood for.
+// games/shooters_edge/games/q2/server/q2_lent_monster*.cpp), run by the rows both campaigns' tests
+// share (shooters_edge_lent_rows.hpp) in a hall built here. A lent one counts, stands in its row's
+// box with its row's health by the skill and shows its row's frames; it notices the player and
+// hurts him, or comes to where it can; each strike does its harm and is told as its row says; a
+// killed riser lies, gets up whole and is counted once, dead for good after; a blow its row takes
+// nothing of leaves it whole; two of one side never fight; a game saved with them in it goes on the
+// same; and one nobody lends is the level's own it stood for.
 //
 // ge:summary Tests: lent monsters in Quake II's rules: spawn, think, every strike, rising, saves
 // ge:keywords test q2 lent-monsters cr_monsters monster_lent strikes rises obituary save remix
@@ -16,23 +16,23 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_fight_kit.hpp"
-#include "shooters_edge/q2/server/q2_lent_monsters.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/games/q2/server/q2_lent_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge_lent_rows.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using lentrows::kStrikers;

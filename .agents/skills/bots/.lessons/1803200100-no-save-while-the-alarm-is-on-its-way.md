@@ -1,7 +1,7 @@
 ---
 title: A save made while an alarm is on its way is lost before it is loaded
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/server/rtcw_tester.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester.cpp
 concepts: [save, alarm, script, campaign, rtcw, playthrough]
 ---
 

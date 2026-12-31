@@ -6,7 +6,7 @@
 // ge:summary call groups
 // ge:keywords botlib chat console-lines match-variable script-source read-token setup-calls
 // ge:keywords area-calls
-// ge:skill gen3 bots progs
+// ge:skill gen3 bots quakec
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #include "gen3/mod_bots_internal.hpp"
 

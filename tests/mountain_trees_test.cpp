@@ -1,7 +1,7 @@
-// kits/mountain/app/trees.hpp: the trees as drawn. Every form's every variant builds at every
-// LOD inside its unit box with whole triangles and unit normals, each LOD lighter than the one
-// before, the loaded forms carry snow on their upper faces, every kind has a mesh and its parts'
-// colours, and an instance stands its tree at its foot, scaled to its crown and height.
+// games/fall_line/kits/mountain/app/trees.hpp: the trees as drawn. Every form's every variant
+// builds at every LOD inside its unit box with whole triangles and unit normals, each LOD lighter
+// than the one before, the loaded forms carry snow on their upper faces, every kind has a mesh and
+// its parts' colours, and an instance stands its tree at its foot, scaled to its crown and height.
 //
 // ge:summary Tests for the trees as drawn: meshes in bounds, LODs lighter, snow, kinds, instances
 // ge:keywords test trees tree-mesh lod variant snow-load tree_instance tree_materials tree_form

@@ -1,11 +1,11 @@
-// Tests: the client's record of a campaign (games/shooters_edge/client/campaign_view.hpp): every
-// message a single-player program writes for its clients read off a stream (the intermission, the
-// finale and the cutscene with their text, the sell screen, the music's track recorded, a kill and
-// a secret, the view turned), a message it does not know ending the read, the text typed out at
+// Tests: the client's record of a campaign (games/shooters_edge/client/listen/campaign_view.hpp):
+// every message a single-player program writes for its clients read off a stream (the intermission,
+// the finale and the cutscene with their text, the sell screen, the music's track recorded, a kill
+// and a secret, the view turned), a message it does not know ending the read, the text typed out at
 // eight characters a second, the completed time; and the listen client running the campaign host
-// on the campaign stub (games/shooters_edge/q1/server/test_mod.hpp): its clock, the statistics a
-// joining client is sent, the messages read after a frame, the next map read ahead and entered
-// when the program changes level, and which game the server's lines ask for.
+// on the campaign stub (games/shooters_edge/games/q1/server/test_mod.hpp): its clock, the
+// statistics a joining client is sent, the messages read after a frame, the next map read ahead and
+// entered when the program changes level, and which game the server's lines ask for.
 //
 // ge:summary Tests: the campaign's client messages, typed text, and the listen client's campaign
 // ge:keywords test campaign intermission finale cutscene sellscreen cdtrack killedmonster
@@ -18,19 +18,19 @@
 
 #include "check.hpp"
 #include "core/math.hpp"
-#include "shooters_edge/client/campaign_view.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/listen/campaign_view.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 
@@ -161,7 +161,7 @@ TEST(the_completed_time_is_whole_minutes_and_seconds) {
 }
 
 TEST(the_listen_client_plays_a_single_player_program_on_the_campaign_host) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   CHECK(cl::single_player(stub));
@@ -220,7 +220,7 @@ TEST(the_listen_client_plays_a_single_player_program_on_the_campaign_host) {
 // the player in `angles` with `fixangle`, which the server copies to `v_angle` only at a frame's
 // end.
 TEST(a_map_entered_is_seen_from_the_spawn_s_facing_before_its_first_frame) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   cl::Listen l;
@@ -235,7 +235,7 @@ TEST(a_map_entered_is_seen_from_the_spawn_s_facing_before_its_first_frame) {
 }
 
 TEST(a_campaigns_next_map_that_cannot_be_read_is_told_and_the_level_goes_on) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   cl::Listen l;
@@ -269,7 +269,7 @@ TEST(the_server_lines_say_which_game_a_map_starts) {
 // Classic remix's `cr_items q2` (Quake II's weapons in the campaign's slots) steps Quake II's hand,
 // and the intermission still takes the weapon out of view, as it does for Quake's own.
 TEST(the_intermission_hides_q2_s_weapon_held_in_the_campaign) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   cl::Listen l;
@@ -297,7 +297,7 @@ TEST(the_intermission_hides_q2_s_weapon_held_in_the_campaign) {
 // The rows the window has when the campaign changes map (`cr_items` changed during the last one)
 // are the next map's server's, over the settings it carried.
 TEST(a_campaign_s_next_map_runs_the_rows_the_window_has_then) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   cl::Listen l;
@@ -324,7 +324,7 @@ TEST(a_campaign_s_next_map_runs_the_rows_the_window_has_then) {
 // stood empty), the next map runs the engine's own campaign rules; with the remix's parts the
 // game's own again, the packs' program comes back. A mod's rules or a mission pack keep theirs.
 TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
-  ge::progs::Progs pack, own;
+  ge::quakec::Progs pack, own;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(pack, error), error);
   CHECK_MSG(sv::build_campaign_stub(own, error), error);
@@ -371,7 +371,7 @@ TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
 // v_gunkick is one setting wherever a shot kicks the view: on a map played here the program's
 // punch moves the eye only while it is on (as a server's kicks and a recording's do).
 TEST(the_program_s_punch_moves_the_view_only_with_v_gunkick) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   cl::Listen l;

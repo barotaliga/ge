@@ -36,16 +36,16 @@ ct::SearchPath with(const std::vector<std::pair<std::string, std::vector<uint8_t
   return files;
 }
 
-ge::brush::SurfaceMaps maps_of(const ct::SearchPath& files) {
+ge::bsp::SurfaceMaps maps_of(const ct::SearchPath& files) {
   return ct::own_maps(files, std::vector<std::string>{"textures/dm3/w", "textures/w"});
 }
 
 }  // namespace
 
 TEST(a_textures_maps_are_read_by_their_endings) {
-  const ge::brush::SurfaceMaps m = maps_of(with({{"w_norm", flat(4, {200, 90, 240, 60})},
-                                                 {"dm3/w_gloss", flat(2, {255, 255, 255, 255})},
-                                                 {"w_luma", flat(8, {0, 250, 0, 255})}}));
+  const ge::bsp::SurfaceMaps m = maps_of(with({{"w_norm", flat(4, {200, 90, 240, 60})},
+                                               {"dm3/w_gloss", flat(2, {255, 255, 255, 255})},
+                                               {"w_luma", flat(8, {0, 250, 0, 255})}}));
   CHECK(m.normal && m.tall && m.rough && m.width == 4 && m.height == 4);
   CHECK(m.rgba.size() == 64 && m.rgba[0] == 200 && m.rgba[1] == 90 && m.rgba[2] == 60);
   CHECK(m.rgba[3] <= 1);  // all gloss: no roughness
@@ -53,10 +53,10 @@ TEST(a_textures_maps_are_read_by_their_endings) {
 }
 
 TEST(the_other_spellings_are_the_same_maps) {
-  const ge::brush::SurfaceMaps m = maps_of(with({{"w_normal", flat(4, {200, 90, 240, 255})},
-                                                 {"w_roughness", flat(4, {80, 80, 80, 255})},
-                                                 {"w_gloss", flat(4, {80, 80, 80, 255})},
-                                                 {"w_glow", flat(4, {9, 9, 9, 255})}}));
+  const ge::bsp::SurfaceMaps m = maps_of(with({{"w_normal", flat(4, {200, 90, 240, 255})},
+                                               {"w_roughness", flat(4, {80, 80, 80, 255})},
+                                               {"w_gloss", flat(4, {80, 80, 80, 255})},
+                                               {"w_glow", flat(4, {9, 9, 9, 255})}}));
   CHECK(m.normal && !m.tall && m.rough);  // a whole alpha is no height
   CHECK(m.rgba[2] == 255 && m.rgba[3] == 80 && m.glow.size() == 64);
 }
@@ -66,7 +66,7 @@ TEST(a_height_picture_makes_the_normals) {
   ge::assets::Image ridge{8, 8, std::vector<uint8_t>(256, 255)};
   for (size_t i = 0; i < 64; ++i)
     for (size_t c = 0; c < 3; ++c) ridge.rgba[i * 4 + c] = i % 8 == 4 ? 255 : 0;
-  const ge::brush::SurfaceMaps m = maps_of(with({{"w_bump", ge::assets::encode_tga(ridge, true)}}));
+  const ge::bsp::SurfaceMaps m = maps_of(with({{"w_bump", ge::assets::encode_tga(ridge, true)}}));
   CHECK(m.normal && m.tall && !m.rough);
   CHECK(m.rgba[12] < 60 && m.rgba[20] > 195 && m.rgba[18] == 255);
   CHECK(m.rgba[4] == 128 && m.rgba[5] == 128);

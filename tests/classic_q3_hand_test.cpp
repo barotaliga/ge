@@ -1,4 +1,4 @@
-// Tests: the weapon a Quake III Arena player's commands name (games/shooters_edge/q3/defs/
+// Tests: the weapon a Quake III Arena player's commands name (games/shooters_edge/games/q3/defs/
 // q3_hand.hpp). A new life takes the weapon the rules put in hand; a weapon picked up is taken
 // when autoswitch is on, the machinegun never, and nothing with it off; a trigger pulled on an
 // empty weapon moves to the highest weapon with rounds; a key takes a weapon carried, empty or
@@ -8,10 +8,10 @@
 // ge:keywords test q3 q3-hand autoswitch weapnext weapprev out-of-ammo weapon-key event-ring
 // ge:skill classic testing
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_hand.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_hand.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
 
 namespace {
 

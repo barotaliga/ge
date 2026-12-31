@@ -1,7 +1,7 @@
-// WHAT A FIGHT DOES TO THE VIEW (games/shooters_edge/client/view_jolt.hpp, v_jolt) as the games
-// tell it: a blast is felt by how near it is and by its kind; a blow tips a watched player's head
-// AWAY from where it came from, a fall's or slime's harm (from the middle of the map) not at all,
-// and at a strength of 0 the view is the game's own, bit for bit; dead or cut, all is still.
+// WHAT A FIGHT DOES TO THE VIEW (games/shooters_edge/client/view/view_jolt.hpp, v_jolt) as the
+// games tell it: a blast is felt by how near it is and by its kind; a blow tips a watched player's
+// head AWAY from where it came from, a fall's or slime's harm (from the middle of the map) not at
+// all, and at a strength of 0 the view is the game's own, bit for bit; dead or cut, all is still.
 // Quake II's own kick, taken out of its view: tests/shooters_edge_q2_own_kick_test.cpp.
 //
 // ge:summary Tests: blasts, blows and landings on a game's view
@@ -13,10 +13,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_eyes.hpp"
-#include "shooters_edge/client/told_shots.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/view_jolt.hpp"
+#include "shooters_edge/client/demos/demo_eyes.hpp"
+#include "shooters_edge/client/effects/told_shots.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/view/view_jolt.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

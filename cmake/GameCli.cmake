@@ -1,11 +1,11 @@
-# A GAME'S PLAYER CLI (engine/gamecli, docs/gamecli.md, skill: agent-interface): `ge_add_game_cli`
+# A GAME'S PLAYER CLI (engine/cli/game, docs/gamecli.md, skill: agent-interface): `ge_add_game_cli`
 # makes the executable a game's `<game>_cli` runs as, at the build's root (build/<preset>/<name>)
 # beside the window and the dedicated server, which it starts from there:
 #
 #   ge_add_game_cli(<target> OUTPUT_NAME <name> SOURCES <main.cpp...> LINK <the game's libraries...>)
 #
 # The main is the game's Spec and one call:
-#   #include "gamecli/gamecli.hpp"
+#   #include "cli/game/gamecli.hpp"
 #   int main(int argc, char** argv) { return ge::gamecli::main(argc, argv, my_cli()); }
 include_guard(GLOBAL)
 function(ge_add_game_cli target)

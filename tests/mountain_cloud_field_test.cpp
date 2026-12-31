@@ -1,11 +1,12 @@
-// kits/mountain/app/cloud_field.hpp: a clear sky and a fog stand no layers and every lid one
-// full sheet; a lid picked by hand turns the weather to a deck; each broken sky its own (heaps
-// under high streaks; taller heaps under a rippled sheet; streaks over a veil), each within its
-// bands over the valley floor; the same map deals the same sky and another seed another; the wind
-// aloft grows and turns with height, drifts the layers downwind and ages them; and with the layers
-// drawn a broken sky takes nothing off the sun on the whole; a layer carries its kind's light round
-// the disc (its particles, its halo, its deck); dusk winds up the low-level jet and sends scud
-// racing under the sky; a sky picked by hand stands at its height and drifts at its speed.
+// games/fall_line/kits/mountain/app/cloud_field.hpp: a clear sky and a fog stand no layers and
+// every lid one full sheet; a lid picked by hand turns the weather to a deck; each broken sky its
+// own (heaps under high streaks; taller heaps under a rippled sheet; streaks over a veil), each
+// within its bands over the valley floor; the same map deals the same sky and another seed another;
+// the wind aloft grows and turns with height, drifts the layers downwind and ages them; and with
+// the layers drawn a broken sky takes nothing off the sun on the whole; a layer carries its kind's
+// light round the disc (its particles, its halo, its deck); dusk winds up the low-level jet and
+// sends scud racing under the sky; a sky picked by hand stands at its height and drifts at its
+// speed.
 //
 // ge:summary Tests for the cloud field: the stacks, the deal, the wind aloft, the drift
 // ge:keywords test mountain cloud field cloud_layers_for wind_aloft veer_aloft drift sky_at

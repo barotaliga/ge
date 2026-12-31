@@ -1,10 +1,10 @@
 // Quake III Arena's own guns as held models, drawn as glass while the player is unseen
-// (q3/client/q3_glass_guns.hpp).
+// (games/q3/client/q3_glass_guns.hpp).
 //
 // ge:summary The third game's guns joined as held models, their barrels' turns, their placement
 // ge:keywords q3_glass_guns q3_gun_placement q3_barrel_frames glass-gun invisibility barrel-spin
 // ge:skill shooter held-weapons
-#include "shooters_edge/q3/client/q3_glass_guns.hpp"
+#include "shooters_edge/games/q3/client/q3_glass_guns.hpp"
 
 #include <array>
 #include <cmath>
@@ -13,11 +13,11 @@
 #include <vector>
 
 #include "assets/tga.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "vfs/zip.hpp"
 
 namespace cc = ge::classic::content;
@@ -111,6 +111,6 @@ TEST(a_gun_is_placed_in_the_view_where_the_game_holds_it_in_the_world) {
   const float in[3] = {0.1f, 0.2f, 0.3f};
   float out[3];
   ge::viewmodel::place_point(p, in, out);
-  const double u = ge::brush::kUnitM;
+  const double u = ge::bsp::kUnitM;
   CHECK(near(out[0], 8 * u + 0.1) && near(out[1], -6 * u + 0.2) && near(out[2], 20 * u + 0.3));
 }

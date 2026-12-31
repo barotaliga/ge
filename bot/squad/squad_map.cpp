@@ -7,13 +7,13 @@
 
 #include <memory>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 
 namespace shooters_edge::net {
 
 bool read_squad_map(std::span<const uint8_t> bytes, const std::string& name, SquadMap& out,
                     std::string& error) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   out = SquadMap{};
   out.name = name;
   out.file.assign(bytes.begin(), bytes.end());

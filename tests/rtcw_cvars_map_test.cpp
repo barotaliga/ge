@@ -1,10 +1,10 @@
-// Return to Castle Wolfenstein's map light settings (rtcw/client/rtcw_cvars_map.hpp): the
+// Return to Castle Wolfenstein's map light settings (games/rtcw/client/rtcw_cvars_map.hpp): the
 // display's share of the light is none until its ramp is used, and another game's values go.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's map light settings
 // ge:keywords test rtcw add_rtcw_map_cvars r_overbrightbits r_ignorehwgamma r_ambientscale
 // ge:skill testing console
-#include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_cvars_map.hpp"
 
 #include "check.hpp"
 #include "console/console.hpp"

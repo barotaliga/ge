@@ -1,7 +1,7 @@
 ---
 title: A model's feet are found from its frames, never listed by model
 date: 2026-12-27
-scope: kits/morph/feet.hpp, genres/shooter/footfalls.hpp, games/shooters_edge/client/figure_boxes.cpp
+scope: kits/morph/feet.hpp, genres/shooter/footfalls.hpp, games/shooters_edge/client/figures/figure_boxes.cpp
 concepts: [feet, step, gait, frames]
 ---
 

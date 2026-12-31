@@ -11,7 +11,7 @@
 //   city4_2_rough   (or _roughness)  the same the other way: white dull; wins over `_gloss`
 //   city4_2_luma    (or _glow)       the light it gives by itself, in its colours, black none
 //
-// Any may be left out. The first spelling found wins. They are read as brush::SurfaceMaps, the
+// Any may be left out. The first spelling found wins. They are read as bsp::SurfaceMaps, the
 // relief's channels at the size of the largest given.
 //
 // ge:summary The normal, height, gloss, roughness and glow pictures a player puts beside a texture
@@ -25,13 +25,13 @@
 #include <string>
 #include <string_view>
 
-#include "brush/surface_maps.hpp"
+#include "bsp/surface_maps.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::classic::content {
 
 // The maps at `places` (stems, the most wanted first); `over` as in own_pictures.hpp.
-brush::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string> places,
-                            std::string_view over = {});
+bsp::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string> places,
+                          std::string_view over = {});
 
 }  // namespace ge::classic::content

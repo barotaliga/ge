@@ -1,7 +1,7 @@
 ---
 title: A new ge command needs its line in consumer-skills/ge/SKILL.md and a consumer skill in its catalog row
 date: 2026-12-03
-scope: engine/cli/commands.cpp, consumer-skills/ge/SKILL.md
+scope: engine/cli/ge/commands.cpp, consumer-skills/ge/SKILL.md
 concepts: [cli, catalog, consumer-skills, cli-commands-test]
 ---
 

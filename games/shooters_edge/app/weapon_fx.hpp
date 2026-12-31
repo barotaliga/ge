@@ -16,9 +16,9 @@
 //   Its LIGHT (`blast_light`) follows the main ball's flash: white-hot for a moment, then an orange
 //   glow that falls away, reaching as far as the classic's.
 // - THE ROCKET (`exhaust`): a short hot flame out of its motor each frame (the muzzle fire's march,
-//   stretched back along its flight); its smoke is a strand (client/world_fx_trails.cpp). Its
-//   motor's fire lights the world round it as it flies (`motor_light`): a warm flame's colour at
-//   the nozzle, a little behind the rocket, wavering as a flame does, where the classic rocket's
+//   stretched back along its flight); its smoke is a strand (client/effects/world_fx_trails.cpp).
+//   Its motor's fire lights the world round it as it flies (`motor_light`): a warm flame's colour
+//   at the nozzle, a little behind the rocket, wavering as a flame does, where the classic rocket's
 //   light is a steady white one on it.
 // - THE BOLT (`bolt_look`): one look, the same for every player: render/beam.hpp's lightning
 //   channel as thin as the classic's bolt (a hair-thin white-hot core in a narrow blue sheath,
@@ -29,7 +29,7 @@
 //   flickering with every strike and reaching as far as the classic's; the light where it lands
 //   casts the walls' shadows at the high shadow stop (DynamicLight::casts, a fresh cube a frame).
 //   Where it lands, blue-white sparks (`bolt_hit`) and a scorch.
-// A round's hit on a wall is the client's strike (client/world_fx_strikes.cpp).
+// A round's hit on a wall is the client's strike (client/effects/world_fx_strikes.cpp).
 //
 // Each is a pure function of where, when and a seed (ge::core::Rng, the engine's pure looks), so a
 // replay throws the same fire. Every number is our own, in metres, seconds and kelvin.
@@ -230,7 +230,7 @@ int bolt_lights(const gr::BeamShot& shot, double t_s, Light* out);
 // the RAIL's spiral of blue specks round a white core (`rail_spiral`); and the BFG's burst, a green
 // ball of shining motes (`bfg_burst`, `motes` of them) round its blast of plasma (`blast` throws
 // them itself). Their bodies in the modern look are the
-// engine's orbs and strands (client/world_fx_orbs.cpp, world_fx_trails.cpp).
+// engine's orbs and strands (client/effects/world_fx_orbs.cpp, world_fx_trails.cpp).
 inline constexpr float kBoltRgb[3] = {1.0f, 0.75f, 0.25f};
 inline constexpr float kBfgRgb[3] = {0.35f, 1.0f, 0.35f};
 inline constexpr double kBoltGlowM = 3.5, kBoltGlowLevel = 1.2;

@@ -12,28 +12,28 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/hud/scores.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q2/client/q2_listen.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_screens.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/window_words.hpp"
-#include "shooters_edge/q2/client/q2_listen.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/messages.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace sn = shooters_edge::net;
@@ -248,9 +248,9 @@ TEST(a_setting_of_the_match_hosted_is_set_with_set_too) {
 }
 
 TEST(a_line_the_window_does_not_know_goes_to_q2_rules) {
-  // As the window wires it (client/main.cpp): `players`, which no console command takes, reaches
-  // the rules; a word the rules do not know either is said to everyone, as Quake II's rules
-  // take any line (q2/server/q2_commands.hpp).
+  // As the window wires it (client/window/main.cpp): `players`, which no console command takes,
+  // reaches the rules; a word the rules do not know either is said to everyone, as Quake II's rules
+  // take any line (games/q2/server/q2_commands.hpp).
   Window w(true);
   w.con.set_unknown([&w](const ge::console::Args& a) { return cl::listen_rules_word(w.l, a.raw); });
   w.con.run_now("players");

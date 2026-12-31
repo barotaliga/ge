@@ -38,12 +38,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
-#include "shooters_edge/rtcw/net/rtcw_net.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_net.hpp"
 
 namespace shooters_edge::net {
 
@@ -160,7 +160,7 @@ struct RtcwHands {
   bool yields = false;  // a fight comes first
 };
 
-void rtcw_work_learn(RtcwWork& w, const ge::brush::Map& map, ge::brush::BrushTracer& tracer);
+void rtcw_work_learn(RtcwWork& w, const ge::bsp::Map& map, ge::bsp::BrushTracer& tracer);
 // The player's side and class, as its own state says.
 int32_t rtcw_side_of(const ge::classic::RtcwPlayerState& ps);
 // Alive on a side, and nobody else's eyes.

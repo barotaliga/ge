@@ -1,8 +1,8 @@
 // LAB `se-timedemo`: THE DEMO BENCHMARK WITHOUT A WINDOW. A recorded game played flat out the
-// way the window's `timedemo` command plays it (client/timedemo.hpp: one demo frame a drawn
+// way the window's `timedemo` command plays it (client/demos/timedemo.hpp: one demo frame a drawn
 // frame, every frame timed but the first after a level start), drawn into an offscreen target by
 // the window's own world frame and HUD. By default the demo is written in code (demo_write.hpp):
-// a walk round the fixture halls (kits/brush) in the format `--format` names, in a pack on
+// a walk round the fixture halls (kits/bsp) in the format `--format` names, in a pack on
 // the search path; `--format=match` is the highlight finder's four-player match instead (with
 // `--stage-pak=fixture`, the other players drawn as the window draws them). `--basedir` (and
 // `--game`) opens a game folder instead and `--demo` names its demo (`demo1`), so the same lab
@@ -52,7 +52,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/map_fog.hpp"
+#include "bsp/map_fog.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -66,14 +66,14 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/demo_ahead.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/demos/demo_ahead.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/labs/timedemo_fixture.hpp"
@@ -238,8 +238,8 @@ bool play(Rig& rig, const shooters_edge::look::Picture& asked, bool no_hud, bool
   ge::gpu::Device* device = rig.device;
   const uint64_t first_ns = now_ns();
   double demo_s = 0, last_s = -1;  // the demo's time played, on over its levels
-  // At most one frame in flight, as the window keeps it (client/main.cpp): the frame before this
-  // one is waited for after this one is submitted, so the CPU's part overlaps the GPU's.
+  // At most one frame in flight, as the window keeps it (client/window/main.cpp): the frame before
+  // this one is waited for after this one is submitted, so the CPU's part overlaps the GPU's.
   wgpu::Future in_flight{};
   const auto settle = [&] {
     if (device && in_flight.id != 0) ge::gpu::wait(*device, in_flight);
@@ -598,8 +598,8 @@ cl::PriceRun price_run(const std::string& name, const Played& p) {
 }
 
 void run(gl::Lab& lab) {
-  // As the window does at its start (client/main.cpp): the renderer's CPU tables baked on their
-  // own thread, so the level's load is timed as a player meets it.
+  // As the window does at its start (client/window/main.cpp): the renderer's CPU tables baked on
+  // their own thread, so the level's load is timed as a player meets it.
   ge::render::start_bakes();
   const auto size = lab.arg_nums("size");
   const uint32_t w = size.size() > 0 ? static_cast<uint32_t>(size[0]) : 960;
@@ -700,13 +700,13 @@ void run(gl::Lab& lab) {
   rig.game = game;
   rig.demo_clock = lab.arg("clock") != "wall";
   if (!lab.arg("fog").empty()) {
-    ge::brush::MapFog typed;
-    if (!ge::brush::parse_fog(lab.arg("fog"), &typed)) {
+    ge::bsp::MapFog typed;
+    if (!ge::bsp::parse_fog(lab.arg("fog"), &typed)) {
       lab.fail("--fog=" + lab.arg("fog") + " is no fog",
-               "Give a density and a colour: --fog=\"0.03 0.4 0.4 0.45\". Skill: brush.");
+               "Give a density and a colour: --fog=\"0.03 0.4 0.4 0.45\". Skill: bsp.");
       return;
     }
-    rig.fog = ge::brush::fog_words(typed);
+    rig.fog = ge::bsp::fog_words(typed);
   }
   Played base;
   base.zones = true;

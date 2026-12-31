@@ -1,6 +1,6 @@
 // LAB `se-hotspots`: A MAP'S HOT SPOTS FROM RECORDED GAMES, as `secli hotspots build` makes them
 // (docs/goals/M80.md): every demo in `--dir` (or `--file`; by default scripted matches written in
-// code on the fixture halls) read into its map's hot spot file (client/demo_hotspots.hpp,
+// code on the fixture halls) read into its map's hot spot file (client/demos/demo_hotspots.hpp,
 // kits/shooterbots/hotspots.hpp) and drawn over the live map's plate (livemap/hot_map.hpp).
 //
 // What it shows, a map: the counts (hits, kills, hurts, deaths, deaths in a liquid, rocket
@@ -26,16 +26,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_hotspots.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_hotspots.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/livemap/hot_map.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -144,8 +144,7 @@ void run(gl::Lab& lab) {
     if (!folder.empty()) {
       bsp = cl::find_file(files, "maps/" + name + ".bsp", bsp_store);
     } else if (name == "halls") {
-      if (ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp_store,
-                               &error))
+      if (ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp_store, &error))
         bsp = bsp_store;
     }
     lv::Plate plate;
@@ -248,7 +247,7 @@ const gl::LabSpec kSpec{
     "se-hotspots",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_hotspots.hpp over recordings, "
+    "games/shooters_edge/client/demos/demo_hotspots.hpp over recordings, "
     "kits/shooterbots/hotspots.hpp, "
     "games/shooters_edge/livemap/hot_map.hpp",
     "bots",

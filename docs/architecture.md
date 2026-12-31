@@ -226,7 +226,7 @@ Fall Line's needs decide WHAT is built (G4); § Plugins decides WHERE it goes (G
 
 ## Plugins
 
-The engine is genre-agnostic. Every piece of code has one of three homes (a plugin is a genre
+The engine is genre-agnostic. Every piece of code has one of these homes (a plugin is a genre
 or a kit, one contract for both), decided before its
 first line is written (the `plugins` skill has the questions):
 
@@ -234,7 +234,8 @@ first line is written (the `plugins` skill has the questions):
 | --- | --- | --- |
 | `engine/<module>/` | What a game of any genre would use unchanged | The mechanism's only (vehicle, checkpoint, track) |
 | `genres/<name>/` | A genre (shooter, racing): what any game of that kind would use unchanged | Its genre's, never one game's |
-| `kits/<name>/` | A kit: a part some games use unchanged that is not a genre (a map format, a body's move, the ski mountain, the skier, the bots) | Its world's (a ski kit says skier, piste, gate), never one game's |
+| `kits/<name>/` | A kit: a part some games use unchanged that is not a genre (a map format, a body's move, a VM, the bots) | Its world's, never one game's |
+| `games/<game>/kits/<name>/` | A kit one game owns: written to the plugin contract, but no other game links it (Fall Line's ski mountain, skier and vehicles). It moves to `kits/` the day a second game needs it | Its world's (skier, piste, gate) |
 | `games/<game>/` | What makes this game this game: modes, rules, the order of the step, the bot, pinned maps, strings, the HUD, its look | Its own |
 
 One program stands beside the homes: **`bot/`**, the standalone bots (`sebot`, `docs/sebot.md`). It
@@ -247,7 +248,7 @@ that game's module.
 
 - **Layout.**
   ```
-  genres/<name>/ or kits/<name>/ (written <root>/<name>/ below)
+  genres/<name>/, kits/<name>/ or games/<game>/kits/<name>/ (written <root>/<name>/ below)
   <root>/<name>/CMakeLists.txt          ge_add_genre(<name> ENGINE core PLUGINS racing)
   <root>/<name>/[<module>/]*.{hpp,cpp} the simulation half, a directory per module
   <root>/<name>/app/                    the presentation half, built as ge_<name>_app when the
@@ -261,7 +262,7 @@ that game's module.
   `engine/` or `games/` directory, and no genre and kit share one. Headers are included as `"<name>/<file>.hpp"` or, when the plugin
   has more than one module, `"<name>/<module>/<file>.hpp"`.
 - **Build.** `cmake/Genres.cmake` defines `ge_add_genre`; the root `CMakeLists.txt` adds every
-  `genres/*/CMakeLists.txt` and `kits/*/CMakeLists.txt` it finds, so there is no list to register in. A test links the
+  `genres/*/CMakeLists.txt`, `kits/*/CMakeLists.txt` and `games/*/kits/*/CMakeLists.txt` it finds, so there is no list to register in. A test links the
   plugins its includes reach (`cmake/TestLinks.cmake`). The plugin's targets carry the same FP flags as the core, through `ge_core`.
 - **Dependencies.** A plugin's `ENGINE` and `PLUGINS` lists are its whole dependency contract,
   and its `APP` list names the engine targets only its `app/` half (and its labs) may reach
@@ -273,15 +274,15 @@ that game's module.
   include roots it links.
 - **A game's modules, built in or left out.** A game may own modules it can do without, each a
   directory of the game's, listed by a CMake list of the game's own: Shooter's Edge's
-  `SE_MODULES` (every module when it is not set; `-DSE_MODULES=` none), today `classicenhance`
-  (`games/shooters_edge/classicenhance/`). A module left out is not added, its name goes in the
+  `SE_MODULES` (every module when it is not set; `-DSE_MODULES=` none), today `enhance`
+  (`games/shooters_edge/enhance/`). A module left out is not added, its name goes in the
   global `GE_MODULES_OFF`, and every lab and test under it or including one of its headers is left
   out with it (`ge_without_off_modules`). The game tells its code by a definition of its own
   (`SE_CLASSIC_ENHANCE`); what the game reads whether or not the module is there lives below it
   (classic enhance's readers are `games/shooters_edge/classic/enhance/`). Genre modules are always built.
 - **A game's lower layer.** What a game's modules share and no other game on the engine links
   is the game's own, not a genre module: Shooter's Edge's `games/shooters_edge/classic/` (the
-  classic layer, built as `ge_classic`) and each game module's `defs/` (`<id>/defs/`: its numbers
+  classic layer, built as `ge_classic`) and each game module's `defs/` (`games/<id>/defs/`: its numbers
   and pure functions, built into the same library whatever `SE_GAMES` names). They include the
   engine, the genre modules, the layer and the defs, never the rest of the game; a module's
   `defs/` is the one part of it another module may include, which is how remix reads one game's
@@ -338,7 +339,7 @@ The simulation never sees the frame rate, and the renderer never writes `GameSta
 - **Stated once.** Each answer (the sign conventions, what the snow does, which
   generator built a map) is written in one function, and `AGENTS.md` lists where.
   A second copy is a bug.
-- **One name for a module everywhere.** `kits/mountain/mapgen/forest.{hpp,cpp}`, its
+- **One name for a module everywhere.** `games/fall_line/kits/mountain/mapgen/forest.{hpp,cpp}`, its
   test `tests/mountain_forest_test.cpp`, its golden `tests/golden/mountain_forest.txt`.
   Names are `snake_case`, so `create_game` is a search key for the function, its callers
   and its test.
@@ -364,7 +365,7 @@ ge: golden: core_math_test row 1834: hypot3 got 0x41fc7f55b85cfc98 want 0x41fc7f
 channel every such line goes through; the host attaches the sink that prints it, and core
 itself does no I/O. Tests print in the same shape through `tests/check.hpp`.
 
-The convention is held by a test: `engine/cli/diagnostic.hpp` finds every `output::error` and
+The convention is held by a test: `engine/cli/ge/diagnostic.hpp` finds every `output::error` and
 `output::warn`, `GE_ASSERT`, lab `fail` and CMake `message(FATAL_ERROR|WARNING ...)` and requires
 its text to say what failed in three words or more and to carry a next-action marker (`next:`,
 `skill:`, `make `, `run `, `rerun`, `see `, `docs/`). `tests/cli_diagnostics_test.cpp` holds the
@@ -377,7 +378,7 @@ centre print, a server's or a vote's refusal, a menu's hint) reads like a game's
 sentence, and when it helps what to type instead, quoted (`Type "coopgame" to start one.`). It
 never carries `next:`, `skill:`, backtick marks, source paths or code identifiers. The log
 channels keep the prompt shape, so a failure reaches an agent in both voices: the player's line in
-the console, the prompt in the log. `engine/cli/diagnostic.hpp`'s `player_text_problem` states the
+the console, the prompt in the log. `engine/cli/ge/diagnostic.hpp`'s `player_text_problem` states the
 rule, `player_text_sites` finds the literals outside the log and diagnostic calls, and
 `tests/cli_diagnostics_test.cpp` holds every game's own directories (bar labs, cli, play, assets,
 content, mods, qc), `engine/console`, `engine/server` and `engine/hud` to it. A file only agents
@@ -387,7 +388,7 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 
 - Only `core/libm` provides transcendentals to simulation code. `<cmath>`'s `sin`, `exp`,
   `pow` and the rest are forbidden in `engine/core`, `engine/loop`, `genres/*` and `kits/*` (bar a plugin's `app/`) and
-  a game's simulation folders, a game module's own included (`games/*/sim`, `games/*/<id>/server` and
+  a game's simulation folders, a game module's own included (`games/*/sim`, `games/*/games/<id>/server` and
   the others the script's header lists); `tools/check-libm.sh` (`make libm-check`, CI's `agents` job) fails a call.
 - FP flags: `-ffp-contract=off -fno-fast-math` (GCC: `-fexcess-precision=standard`;
   MSVC: `/fp:strict`), set once on `ge_fp` in `cmake/Fp.cmake`

@@ -3,7 +3,7 @@ Milestone: **A server's greeting while its level loads, in every game**: its mes
 Exit: the shared loading page takes the server's name and greeting from the join, whatever the game's protocol calls them
 Labs: none (a test of the loading page)
 
-`games/shooters_edge/client/join_greeting.hpp` reads the server's name, greeting and the level's title from
+`games/shooters_edge/client/join/join_greeting.hpp` reads the server's name, greeting and the level's title from
 any join (`hostname` or `sv_hostname`, `motd`, or what the protocol sends apart) and draws them over the
 loading page of a game with no picture of its own; Quake III Arena writes them over its level's picture.
 A joined server's level now loads under that page, where the last frame used to stand still. Our servers

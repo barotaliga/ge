@@ -15,9 +15,9 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/swim.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/brush_hull.hpp"
@@ -549,7 +549,7 @@ TEST(a_bobbing_swimmer_under_a_bank_is_not_out_of_the_water) {
 
 TEST(a_well_that_runs_up_is_swum_up_and_across_but_not_down) {
   // city1's: he swam at its top with the down key held till the map's time was out.
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const auto solid = [](float x0, float x1, float z0, float z1, int32_t contents) {
     const float lo[3] = {x0, -48, z0}, hi[3] = {x1, 48, z1};
     return br::box_brush(lo, hi, contents, "world/floor");
@@ -590,7 +590,7 @@ TEST(a_well_that_runs_up_is_swum_up_and_across_but_not_down) {
 
 TEST(a_current_off_a_bank_keeps_a_swimmer_from_climbing_out_and_walking_the_floor_to_it) {
   // cool1's stepped pool: he swam at its bank for the rest of the map.
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const auto solid = [](float x0, float x1, float z0, float z1, int32_t contents) {
     const float lo[3] = {x0, -48, z0}, hi[3] = {x1, 48, z1};
     return br::box_brush(lo, hi, contents, "world/floor");

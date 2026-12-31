@@ -180,7 +180,7 @@ false`, so one row's golden failure shows alongside the others.
   precheck`'s, run in the container before every push, so a pull request runs the gates, the audits and `clang-syntax` only and the
   merge queue adds `linux-gcc` and `se-alone`; a push to main runs `windows`, the macOS and Linux GCC release
   rows and `packaging` when the push reaches
-  `engine/cli`, `engine/play`, `engine/lab`, the templates or the build. A change to prose alone
+  `engine/cli/ge`, `engine/play`, `engine/lab`, the templates or the build. A change to prose alone
   runs `gates` only. `full-ci` on a pull request runs everything the daily run does. The daily run's test rows run two at a time (`max-parallel`), so the queue keeps its runners. `required` passes when every job passed or was
   skipped by the rules, so a skipped row never leaves a check pending: a new job joins its
   `needs:`, never the ruleset. A failure only the queue sees ejects the pull request from the

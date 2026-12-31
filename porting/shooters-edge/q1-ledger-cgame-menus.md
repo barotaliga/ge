@@ -15,7 +15,7 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 | --- | --- | --- | --- | --- | --- |
 | C380 | Main (q1, qw) | SINGLE PLAYER, MULTIPLAYER, OPTIONS, HELP, QUIT | done | menu/main_menu.cpp, classic_view.cpp (the pack's own pictures); ours adds SELECT GAME and DEMOS |  |
 | C381 | Single player: NEW GAME (q1) | start the campaign on start (asks first when a game runs) | done | menu/main_menu.cpp (newgame question, q1-sp-gaps.md B18) |  |
-| C382 | Single player: LOAD, SAVE (q1) | twelve slots with the level name and kills | done | menu/main_menu.cpp, client/game_folder.cpp (B17 landed) |  |
+| C382 | Single player: LOAD, SAVE (q1) | twelve slots with the level name and kills | done | menu/main_menu.cpp, client/content/game_folder.cpp (B17 landed) |  |
 | C383 | QW single player and multiplayer notices (qw) | pages that say QuakeWorld is for Internet play and where to find servers | not-taken | our pages do the real thing (servers page, host page) |  |
 | C384 | Multiplayer: JOIN A GAME (q1) | the transport page, then the LAN or serial page, then the found games | done | menu/servers_page.cpp (LAN, masters and named servers) |  |
 | C385 | Multiplayer: NEW GAME (q1) | host a game | done | menu/main_menu.cpp host page |  |
@@ -43,19 +43,19 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 
 | id | item (the name a player, mapper or mod sees) | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| C456 | spike, superspike (0, 1) (both) | a nail hits a wall: sparks and a ricochet sound | done | q1/net/qw_client.cpp, world_draw.cpp |  |
-| C457 | gunshot (2) (both) | bullet puffs (qw: with a count) | done | q1/net/qw_client.cpp |  |
-| C458 | explosion (3) (both) | a rocket blast: particles, light, sound | done | client/world_draw.cpp |  |
-| C459 | tarexplosion (4) (both) | the spawn's blast | done | client/world_draw.cpp |  |
-| C460 | lightning1, lightning2, lightning3 (5, 6, 9) (both) | a bolt from an entity between two points (the shambler, the gun, Chthon) | done | client/world_draw.cpp (beams) |  |
-| C461 | wizspike, knightspike (7, 8) (both) | the scrag's and the death knight's hits | done | client/world_draw.cpp |  |
-| C462 | lavasplash (10) (both) | Chthon's lava splash | done | client/world_draw.cpp |  |
-| C463 | teleport (11) (both) | the teleport sparkle | done | client/world_draw.cpp |  |
-| C464 | explosion2 (12) (q1) | a blast in a range of palette colours (mission packs) | done | 512 specks taking the colour run in turn for 0.3 s and the blast's light, no sprite; in a .dem and the campaign (app/effects.cpp `explosion2`, client/world_fx.cpp; tests as C423) | 3 |
-| C465 | beam (13) (q1) | a grappling beam between two points | done | read in a .dem and the campaign and drawn as a bolt of the game's own `progs/beam.mdl` when its model list has it (a mission pack's), else the lightning's (client/world_fx.cpp) | 3 |
+| C456 | spike, superspike (0, 1) (both) | a nail hits a wall: sparks and a ricochet sound | done | games/q1/net/qw_client.cpp, world_draw.cpp |  |
+| C457 | gunshot (2) (both) | bullet puffs (qw: with a count) | done | games/q1/net/qw_client.cpp |  |
+| C458 | explosion (3) (both) | a rocket blast: particles, light, sound | done | client/world/world_draw.cpp |  |
+| C459 | tarexplosion (4) (both) | the spawn's blast | done | client/world/world_draw.cpp |  |
+| C460 | lightning1, lightning2, lightning3 (5, 6, 9) (both) | a bolt from an entity between two points (the shambler, the gun, Chthon) | done | client/world/world_draw.cpp (beams) |  |
+| C461 | wizspike, knightspike (7, 8) (both) | the scrag's and the death knight's hits | done | client/world/world_draw.cpp |  |
+| C462 | lavasplash (10) (both) | Chthon's lava splash | done | client/world/world_draw.cpp |  |
+| C463 | teleport (11) (both) | the teleport sparkle | done | client/world/world_draw.cpp |  |
+| C464 | explosion2 (12) (q1) | a blast in a range of palette colours (mission packs) | done | 512 specks taking the colour run in turn for 0.3 s and the blast's light, no sprite; in a .dem and the campaign (app/effects.cpp `explosion2`, client/effects/world_fx.cpp; tests as C423) | 3 |
+| C465 | beam (13) (q1) | a grappling beam between two points | done | read in a .dem and the campaign and drawn as a bolt of the game's own `progs/beam.mdl` when its model list has it (a mission pack's), else the lightning's (client/effects/world_fx.cpp) | 3 |
 | C466 | implosion, railtrail (14, 15) (q1) | effects behind a build switch the stock release leaves off | not-taken | not in the stock build |  |
-| C467 | blood (12) (qw) | blood with a count | done | q1/net/qw_client.cpp |  |
-| C468 | lightningblood (13) (qw) | blood where the bolt hits | done | q1/net/qw_client.cpp |  |
+| C467 | blood (12) (qw) | blood with a count | done | games/q1/net/qw_client.cpp |  |
+| C468 | lightningblood (13) (qw) | blood where the bolt hits | done | games/q1/net/qw_client.cpp |  |
 
 ## 5. The screen and the view
 
@@ -63,19 +63,19 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 | --- | --- | --- | --- | --- | --- |
 | C469 | Status bar (both) | health with the face and its pain and power looks, armour, ammo, the weapons owned with the one in hand lit, the four ammo counts, keys, powerups, the sigils | done | games/shooters_edge/hud (hud_style classic, the pack's pictures) |  |
 | C470 | Status bar in deathmatch (both) | the frag boxes of the top players beside the bar | done | games/shooters_edge/hud |  |
-| C471 | Solo panel on TAB (q1) | monsters, secrets, time and level name in single player | done | client/scores.cpp (q1-sp-gaps.md B10, B16) |  |
+| C471 | Solo panel on TAB (q1) | monsters, secrets, time and level name in single player | done | client/hud/scores.cpp (q1-sp-gaps.md B10, B16) |  |
 | C472 | Deathmatch scoreboard (both) | every player's colours, frags and name (qw: ping, loss, time, team, spectators) | done | menu/scoreboard.cpp, score_modern.cpp |  |
 | C473 | Team scoreboard (qw) | teams with their total frags and players | done | menu/scoreboard.cpp (+showteamscores) |  |
 | C474 | Intermission screen (both) | COMPLETED, time, secrets and kills pictures; the scoreboard in deathmatch | done | menu/level_screens.cpp (B7 landed) |  |
-| C475 | Intermission camera (both) | the view at the level's camera with the idle sway, no weapon | done | client/listen.cpp (B9 landed) |  |
+| C475 | Intermission camera (both) | the view at the level's camera with the idle sway, no weapon | done | client/listen/listen.cpp (B9 landed) |  |
 | C476 | Finale screen (both) | the episode's text typed out over the view, the finale title | done | menu/level_screens.cpp (B8 landed) |  |
 | C477 | Centre print (both) | centred lines, a third of the way down, held scr_centertime | done | games/shooters_edge/classic/app/look.cpp (B11 landed) |  |
 | C478 | Notify lines (both) | the newest console lines at the top for con_notifytime | done | engine/console/view.cpp |  |
 | C479 | Chat input line (both) | say: or say_team: typed at the top | done | engine/console/talk.cpp |  |
 | C480 | Console (both) | slides down, scrollback with Page Up and Down, history, Tab completion, the pack's console background and version | done | engine/console/view.cpp, menu/classic_console.cpp |  |
-| C481 | Loading plaque (both) | LOADING over the screen while a map loads | done | client/campaign_view.cpp (B21 landed) |  |
-| C482 | Pause picture (both) | PAUSED in the middle | done | client/scores.cpp (showpause) |  |
-| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/trouble_icons.cpp: the turtle and the net picture in the view's corner; net/remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
+| C481 | Loading plaque (both) | LOADING over the screen while a map loads | done | client/listen/campaign_view.cpp (B21 landed) |  |
+| C482 | Pause picture (both) | PAUSED in the middle | done | client/hud/scores.cpp (showpause) |  |
+| C483 | Net and turtle icons (both) | a warning when the server is silent, and a slow-frame turtle | done | client/hud/trouble_icons.cpp: the turtle and the net picture in the view's corner; net/remote.cpp remote_net_trouble (Quake 0.3 s silent, QuakeWorld 63 unacknowledged) | 3 |
 | C484 | Disc icon (q1) | shown while reading files | not-taken | files load in the background |  |
 | C485 | Crosshair (both) | a plus in the middle | done | engine/hud/crosshair.cpp |  |
 | C486 | Frame rate (qw) | show_fps in the corner | done | scr_showfps |  |
@@ -87,21 +87,21 @@ SINGLE PLAYER and MULTIPLAYER pages are only notices that it plays on the Intern
 | C492 | Powerup tints (both) | quad blue, pentagram red, ring grey, suit green | done | games/shooters_edge/classic/app/effects.cpp (B2 landed) |  |
 | C493 | View bob, roll, kick (both) | the stride's bob, the side roll, the hit kick | done | engine/camera/cvars.cpp |  |
 | C494 | Idle sway (both) | the view drifts in three axes by v_idlescale (the intermission's too) | done | engine/camera/cvars.cpp (the shape fixed, see the v_i rows) |  |
-| C495 | Weapon bob and drift (both) | the held weapon bobs and lags the turn | done | engine/viewmodel, client/present.cpp |  |
+| C495 | Weapon bob and drift (both) | the held weapon bobs and lags the turn | done | engine/viewmodel, client/view/present.cpp |  |
 | C496 | Step smoothing (both) | the eye eases up a stair instead of jumping | done | engine/camera (first-person rig) |  |
 | C497 | Pitch drift (q1) | walking with keys levels the view toward the slope | done | genres/shooter/controls.cpp (B20 landed) |  |
-| C498 | Death view (both) | the view rolls 80 and drops, the weapon gone | done | client/present.cpp (B10 landed) |  |
+| C498 | Death view (both) | the view rolls 80 and drops, the weapon gone | done | client/view/present.cpp (B10 landed) |  |
 | C499 | Chase camera (q1) | chase_active behind yourself | done | cam_thirdperson |  |
-| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: q1/net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
-| C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world_draw.cpp, games/shooters_edge/classic/app/effects.cpp |  |
-| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | games/shooters_edge/classic/app/look.cpp, q1/net/qw_client.cpp |  |
+| C500 | Spectator tracking (qw) | a spectator rides a player (jump cycles), tracks the top fragger | done | client/demos/demo_eyes.cpp, demo_autotrack.hpp; joined to a server, attack and jump pick by hand: games/q1/net/qw_follow.cpp `follow_by_hand` (M64 B95) |  |
+| C501 | Dynamic lights and trails (both) | rocket, grenade and blood trails; muzzle, quad and pentagram glows; flag glows (qw) | done | client/world/world_draw.cpp, games/shooters_edge/classic/app/effects.cpp |  |
+| C502 | Skins (qw) | player skins downloaded, colour-translated by top and bottom colour | done | games/shooters_edge/classic/app/look.cpp, games/q1/net/qw_client.cpp |  |
 | C503 | Prediction (qw) | your own move predicted, the others' run ahead | done | net/remote.cpp |  |
 | C504 | Ambient sound (both) | water and sky loops by the leaf you stand in | done | games/shooters_edge/sound/ambience.cpp |  |
-| C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/main.cpp (B15 landed) |  |
-| C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | q1/client/q1_convert_single.cpp, q1_convert_single_out.cpp |  |
-| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/match_record.hpp, client/demo_playback.cpp |  |
+| C505 | Demo loop at start (q1) | demo1 to demo3 played full screen until a key brings the menu | done | client/window/main.cpp (B15 landed) |  |
+| C506 | Demos: .dem recorded and played (q1) | a single-player recording with its signon | done | games/q1/client/q1_convert_single.cpp, q1_convert_single_out.cpp |  |
+| C507 | Demos: .qwd recorded and played (qw) | a client recording of a QuakeWorld game | done | net/match_record.hpp, client/demos/demo_playback.cpp |  |
 | C508 | Screenshot files (both) | quakeNN.pcx (GL: .tga) in the game folder | done | engine/capture/screenshot.cpp (our own format and folder) |  |
-| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demo_sound.cpp, games/shooters_edge/q1/defs/q1_static_merge.hpp (q1_static_merge) |  |
-| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | q1/net/qw_client.cpp (`to_run`), net/remote.cpp (`remote_run_stuffed`) |  |
+| C509 | Static loops of one file merged (both) | every torch or hum of one sound heard as one voice, its ears summed and each held to full | done | client/demos/demo_sound.cpp, games/shooters_edge/games/q1/defs/q1_static_merge.hpp (q1_static_merge) |  |
+| C510 | Stuffed lines run in the console (qw) | what a server stuffs that the client does not answer itself (an alias, `echo`, a setting) runs in the console as the server's: only the commands a game lets a server run and the server's own settings; found while C414 read done with the lines dropped | done | games/q1/net/qw_client.cpp (`to_run`), net/remote.cpp (`remote_run_stuffed`) |  |
 
 Count: 510 rows, 349 done, 0 missing, 161 not-taken.

@@ -1,6 +1,6 @@
-// games/shooters_edge/client/shells.hpp: each game's guns throw the cases they should (Quake's
-// shotguns hulls, a pump one and a break two later; Quake II's machine guns brass at once, the
-// chain gun as many as its flash says, its soldiers' shotguns hulls and its tanks' guns heavy
+// games/shooters_edge/client/effects/shells.hpp: each game's guns throw the cases they should
+// (Quake's shotguns hulls, a pump one and a break two later; Quake II's machine guns brass at once,
+// the chain gun as many as its flash says, its soldiers' shotguns hulls and its tanks' guns heavy
 // brass; the guns that throw none, none); a case leaves the gun's port to its right and up, long
 // axis along the gun; a tumbling body's model angles turn it as its flight does; the sounds' names
 // are the cases'; each case is one of the engine's cases, drawn a little larger than life.
@@ -16,8 +16,8 @@
 #include "render/casing.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
-#include "shooters_edge/client/shells.hpp"
-#include "shooters_edge/q2/client/q2_shells.hpp"
+#include "shooters_edge/client/effects/shells.hpp"
+#include "shooters_edge/games/q2/client/q2_shells.hpp"
 #include "shooters_edge/view/weapons.hpp"
 
 namespace {

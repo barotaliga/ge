@@ -105,7 +105,7 @@ function(ge_wgsl_spirv target src entry)
 endfunction()
 
 # The shaders_check target, once every ge_embed_wgsl call has run (the root CMakeLists.txt calls
-# this last): every shader through `ge shader check` (engine/cli/shader.hpp). Each SET a shader
+# this last): every shader through `ge shader check` (engine/cli/ge/shader.hpp). Each SET a shader
 # declares (`#set`, engine/shader/features.hpp; one empty set when it declares none) is cut from
 # the resolved text and compiled by Tint entry point by entry point, to SPIR-V or, on macOS, MSL:
 # the whole cut text, then the text pruned to what the entry reaches, the two forms a pipeline

@@ -1,7 +1,7 @@
 ---
 title: Move a ski area's grids out once and stand every course up on them in place
 date: 2026-10-21
-scope: kits/mountain/mapgen/resort_level.cpp
+scope: games/fall_line/kits/mountain/mapgen/resort_level.cpp
 concepts: [resort-level, set-course, analyze-course, memory, course-map]
 ---
 

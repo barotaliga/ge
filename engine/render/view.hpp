@@ -25,7 +25,7 @@
 // the light the clear day would put on the ground, so it follows the hour and the night), and
 // the visual range of a fog or a fall, which closes every surface into the sky behind it. The
 // default is a clear sky: nothing changes. What a world's weather kinds mean in these numbers is
-// the world's (kits/mountain/app/weather_look.hpp); wgsl/frame.wgsl reads them.
+// the world's (games/fall_line/kits/mountain/app/weather_look.hpp); wgsl/frame.wgsl reads them.
 //
 // THE REACH a frame is drawn to is `FrameView::reach_m`: past half of it a mist closes every
 // surface but the cloud into the sky behind its pixel (the sky under the horizon drawn as the
@@ -375,7 +375,7 @@ struct FrameView {
   // brightness.
   double sun_size = 1;
   double moon_size = 1;
-  // THE SKY'S LIFT through a map's sky faces (brush/app/bsp_draw.hpp's veil: a night lifted to
+  // THE SKY'S LIFT through a map's sky faces (bsp/app/bsp_draw.hpp's veil: a night lifted to
   // read against lit rooms), multiplied into the sky after it is drawn: the moon's disc, already
   // worked out as the eye sees it, is drawn over it so as to come out as it was. 1: no lift.
   double sky_lift = 1;

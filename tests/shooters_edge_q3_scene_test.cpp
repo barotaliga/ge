@@ -1,15 +1,16 @@
-// Tests: Quake III Arena's frame sorted for a drawer (games/shooters_edge/q3/client/q3_scene.cpp):
-// each kind lands in its list at its place on its path, hidden things in none, a carried light
-// read off its four bytes, and the viewer's own figure off the player state.
+// Tests: Quake III Arena's frame sorted for a drawer
+// (games/shooters_edge/games/q3/client/q3_scene.cpp): each kind lands in its list at its place on
+// its path, hidden things in none, a carried light read off its four bytes, and the viewer's own
+// figure off the player state.
 //
 // ge:summary Tests: Quake III Arena's snapshot entities sorted into figures, items, shots, lights
 // ge:keywords test q3 scene q3_scene_add q3_scene_own figure item missile light
 // ge:skill shooter testing
 // ge:test tests/shooters_edge_q3_scene_test.cpp
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_held.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_held.hpp"
 
 namespace {
 

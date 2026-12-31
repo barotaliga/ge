@@ -1,4 +1,4 @@
-// games/shooters_edge/q2/net: Quake II's live protocol over real links. A lossy link still
+// games/shooters_edge/games/q2/net: Quake II's live protocol over real links. A lossy link still
 // plays; a client plays through two forwarders; the window joins a server of Quake II, walks and
 // leaves; a recording of a server joined late plays; a client fetches what it lacks and ours keeps
 // it in a partial of its pak, and a download cut short resumes; each client is sent only what it
@@ -20,34 +20,34 @@
 #include <span>
 #include <string>
 #include <vector>
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/conditions.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q2/client/q2_record.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_browse.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q2/client/q2_record.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_browse.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge_q2_rig.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -57,7 +57,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace cn = shooters_edge::net;

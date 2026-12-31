@@ -1,6 +1,6 @@
 // THE CLIENT'S WORLD ON QUAKE II: a fighter's world rebuilt from what a bot's Quake II client was
-// sent (q2/net/q2_client.hpp, read into its own recording, `client::Demo`), so a bot plays a server
-// of Quake II it cannot read, as it plays QuakeWorld's (bot/q1/mirror.hpp).
+// sent (games/q2/net/q2_client.hpp, read into its own recording, `client::Demo`), so a bot plays a
+// server of Quake II it cannot read, as it plays QuakeWorld's (bot/q1/mirror.hpp).
 //
 // WHAT IS FILLED, each update (one a client tick, before its move is asked for):
 // - THE MAP traced as Quake II's server traces it (sh::Server's `brushes` and `world_trace`): the
@@ -10,8 +10,8 @@
 // - THE PLAYERS of the newest frame by slot (entities 1 to the slots): place, angles, model;
 //   another player's health is not sent: 100, or 0 when the frame packs him no box (dead).
 // - THE CLIENT'S OWN PLAYER run ahead of the newest frame by the moves sent since (Quake II's own
-//   move over the level's brushes and its movers, q2/net/q2_predict.hpp), with its velocity, its
-//   footing and its depth in water; its view the server's (the client's view with the server's
+//   move over the level's brushes and its movers, games/q2/net/q2_predict.hpp), with its velocity,
+//   its footing and its depth in water; its view the server's (the client's view with the server's
 //   turn of it). `predict false` takes the frame's place.
 // - ITS NUMBERS: health, armour (its kind off the bar's armour picture), the weapon in hand off the
 //   view model, and on our server (which tells it, `ask_arsenal`) the weapons carried and every
@@ -38,10 +38,10 @@
 
 #include "bot/brain/blow_look.hpp"
 #include "bot/squad/squad_client.hpp"
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/world.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_predict.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_predict.hpp"
 
 namespace shooters_edge::net {
 
@@ -72,8 +72,8 @@ struct Q2ClientMirror : SquadMirror {
   int64_t updates = 0, predicted = 0;
 
   // Kept for the update.
-  const ge::brush::Map* map = nullptr;
-  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  const ge::bsp::Map* map = nullptr;
+  std::unique_ptr<ge::bsp::BrushTracer> tracer;
   sh::Solid world_solid;
   std::vector<sh::Solid> movers;  // the brush entities of the newest frame, at their places
   std::vector<int> mover_ents;    // each one's entity number

@@ -1,4 +1,4 @@
-// The ge command catalog and its answer (engine/cli/commands.hpp, outcome.hpp, json.hpp): every
+// The ge command catalog and its answer (engine/cli/ge/commands.hpp, outcome.hpp, json.hpp): every
 // command has its summary, stage, example and skill; the parser matches two-word commands and
 // refuses what the catalog does not allow; `ge help --json` lists every command; an outcome's
 // JSON carries every field and its exit code follows its findings.
@@ -13,10 +13,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/commands.hpp"
-#include "cli/finding.hpp"
-#include "cli/json.hpp"
-#include "cli/skills.hpp"
+#include "cli/ge/commands.hpp"
+#include "cli/ge/finding.hpp"
+#include "cli/ge/json.hpp"
+#include "cli/ge/skills.hpp"
 
 using namespace ge::cli;
 
@@ -173,7 +173,7 @@ TEST(every_qc_row_is_in_ges_catalog_with_the_builds_flags) {
     const CommandSpec* c = find_command(name);
     CHECK_MSG(c != nullptr, std::string(name) + " is not in the catalog");
     if (c == nullptr) continue;
-    CHECK(c->skill == "progs");
+    CHECK(c->skill == "quakec");
     CHECK(c->example.rfind("ge qc ", 0) == 0);
     bool preset = false, function = false, out = false;
     for (const FlagSpec& f : c->flags) {

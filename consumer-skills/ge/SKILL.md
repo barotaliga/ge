@@ -66,7 +66,7 @@ ge server --replay=<log>         # that log run again: its digest, or the frame 
 ge server cfg [<prefix>]         # each server setting with the file and line that set it
 ge snow show <file.snow>         # a saved snow layer: tiles, pressed samples, mass, maps (skill: snow)
 ge snow column <file.snow> --at=x,z  # the snow's column at a point
-ge qc disasm <progs>             # a QC program's functions as statements, operands named (skill: progs)
+ge qc disasm <progs>             # a QC program's functions as statements, operands named (skill: quakec)
 ge qc run <progs> --function=f   # one function run headless: its return, or its fault and QC stack
 ge qc trace <progs> --function=f # every call with its arguments and return; --statements for more
 ge qc profile <progs> --function=f  # statements and calls per function, the builtins hit

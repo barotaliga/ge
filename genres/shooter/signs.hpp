@@ -15,7 +15,7 @@
 //   whatever already hangs there (a carried objective's mark), which it clears too.
 //
 // How the pictures look and how they are drawn is the game's
-// (games/shooters_edge/client/signs.hpp).
+// (games/shooters_edge/client/hud/signs.hpp).
 //
 // ge:summary Signs over players' heads: calling, typing, quiet, unhurtable, waiting; who sees each
 // ge:keywords signs player-signs overhead sign_over sign_marks sign_lift call-out typing balloon

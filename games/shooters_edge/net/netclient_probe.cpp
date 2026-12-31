@@ -16,13 +16,13 @@
 #include "net/address.hpp"
 
 #if SE_PROBE_Q1
-#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
 #endif
 #if SE_PROBE_Q2
-#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
 #endif
 #if SE_PROBE_Q3
-#include "shooters_edge/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
 #endif
 
 namespace {

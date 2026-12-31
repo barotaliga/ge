@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 #include "audio/music_console.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/cvars.hpp"
 #include "capture/screenshot.hpp"
 #include "check.hpp"
@@ -24,25 +24,25 @@
 #include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/game_start.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/window_log.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/window/game_start.hpp"
+#include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/client/window/window_log.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "temp_dir.hpp"
 
 // Its window starts as Quake and changes game from there: the test goes with Quake's module.
-// needs-module: shooters_edge/q1
+// needs-module: shooters_edge/games/q1
 
 namespace {
 
@@ -52,7 +52,7 @@ namespace pr = shooters_edge::profiles;
 
 namespace con = ge::console;
 
-// The window's settings, registered in client/main.cpp's order and layers (less the window's
+// The window's settings, registered in client/window/main.cpp's order and layers (less the window's
 // and the pacing's own, which link the platform: engine settings no game declares).
 struct Window {
   con::Console console{false};
@@ -219,9 +219,9 @@ TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
   CHECK(w.picture.light_intensity == 3 && w.picture.light_modulate == 2);
   CHECK(shooters_edge::look::light_scale(w.picture) == 3);  // 3 x 2 / 2
   namespace look = shooters_edge::look;
-  const ge::brush::app::Options o = look::world_options(look::Look::classic, {}, w.picture);
+  const ge::bsp::app::Options o = look::world_options(look::Look::classic, {}, w.picture);
   CHECK(o.classic_light == 3);
-  const ge::brush::app::Options m = look::world_options(look::Look::modern, {}, w.picture);
+  const ge::bsp::app::Options m = look::world_options(look::Look::modern, {}, w.picture);
   CHECK(m.painted_gain == 3);  // the modern look scales the light where the classic does
   v.set("intensity", "9", con::Source::local);  // held to 1..5
   CHECK(w.picture.light_intensity <= 5);
@@ -245,9 +245,9 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   v.add({.name = "vid_vsync", .fallback = "0"});       // the window's (platform/pacing.cpp)
   v.add({.name = "scr_showfps", .fallback = "0"});     // the window's too
   v.add({.name = "sv_maxclients", .fallback = "32"});  // the listen server's (listen_console)
-  w.console.add_command("playdemo", "the window's (client/demo_playback.cpp)",
+  w.console.add_command("playdemo", "the window's (client/demos/demo_playback.cpp)",
                         [](con::Console&, const con::Args&) {});
-  w.console.add_command("snd_restart", "the window's (client/menu_sound.cpp)",
+  w.console.add_command("snd_restart", "the window's (client/sound/menu_sound.cpp)",
                         [](con::Console&, const con::Args&) {});
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], {});  // read again with them
   CHECK(w.console.has_command("s_restart"));     // QuakeWorld's spelling of the sound restart

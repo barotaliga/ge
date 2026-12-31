@@ -24,7 +24,7 @@
 #include <string_view>
 
 #include "assets/image.hpp"
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::classic {
@@ -36,7 +36,7 @@ struct ShotGlow {
   float spin = 0;  // degrees a second, counter-clockwise as seen
 };
 
-std::optional<ShotGlow> shot_glow(const content::SearchPath& files, const brush::MaterialBook& book,
+std::optional<ShotGlow> shot_glow(const content::SearchPath& files, const bsp::MaterialBook& book,
                                   std::string_view name);
 
 }  // namespace ge::classic

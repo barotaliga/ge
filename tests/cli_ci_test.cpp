@@ -1,4 +1,4 @@
-// `ge ci`'s log reader (engine/cli/ci.hpp), the part that needs no network: a CI job's log, with
+// `ge ci`'s log reader (engine/cli/ge/ci.hpp), the part that needs no network: a CI job's log, with
 // GitHub's prefixes on each line, read back as findings: ge's own error lines first, then a
 // compiler's and the tests' lines, then the log's last words.
 //
@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/ci.hpp"
+#include "cli/ge/ci.hpp"
 
 using namespace ge::cli;
 

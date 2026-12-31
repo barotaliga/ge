@@ -15,8 +15,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/app/classic_models.hpp"
@@ -295,9 +295,9 @@ TEST(a_sprites_origin_and_clear_index_land_where_the_file_puts_them) {
 TEST(the_light_under_a_point_is_the_floors_lightmap) {
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
-  ge::brush::Map map;
-  CHECK(ge::brush::read_bsp(bsp, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
+  ge::bsp::Map map;
+  CHECK(ge::bsp::read_bsp(bsp, &map, &error));
   const md::LightProbe probe = md::make_probe(map);
   CHECK(!probe.tris.empty());
   float rgb[3] = {0, 0, 0};
@@ -311,9 +311,9 @@ TEST(the_light_under_a_point_is_the_floors_lightmap) {
 TEST(an_item_boxs_skin_is_painted_from_its_enhanced_textures_in_the_packs_layout) {
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
-  ge::brush::Map map;
-  CHECK(ge::brush::read_bsp(bsp, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
+  ge::bsp::Map map;
+  CHECK(ge::bsp::read_bsp(bsp, &map, &error));
   const gr::MorphSkin own = md::morph_from_brush(map, grey_palette()).skin;
   const md::BrushSkin layout = md::brush_skin(map);
   CHECK(!layout.faces.empty() && layout.width == own.width && layout.height == own.height);

@@ -1,10 +1,9 @@
-// games/shooters_edge/q3/client/q3_effect_meshes.hpp: a strip's side and corners, a picture wound
-// to face its eye, a ball of fire's
-// and a puff's size and fade, a line met by a body's box and cut at a wall; and on the fixture
-// set a frame's effects as meshes: a ball of fire off its wall, a bullet's flash turned to it,
-// blood, a rail's strip, the teleport's flash, a bolt cut at a body with its crackle, a pellet's
-// burst kept for its life, smoke behind a rocket, an item growing as it comes back, a grenade
-// along the way it left and lying still.
+// games/shooters_edge/games/q3/client/q3_effect_meshes.hpp: a strip's side and corners, a picture
+// wound to face its eye, a ball of fire's and a puff's size and fade, a line met by a body's box
+// and cut at a wall; and on the fixture set a frame's effects as meshes: a ball of fire off its
+// wall, a bullet's flash turned to it, blood, a rail's strip, the teleport's flash, a bolt cut at a
+// body with its crackle, a pellet's burst kept for its life, smoke behind a rocket, an item growing
+// as it comes back, a grenade along the way it left and lying still.
 //
 // ge:summary Tests for Quake III's effects in the classic picture: shapes, cuts, a frame's meshes
 // ge:keywords test q3 q3-effect-meshes strip burst blood rail bolt crackle pellet smoke item-grow
@@ -18,24 +17,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/app/material_draw.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/material_draw.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q3/client/q3_effect_meshes.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/sound/drawn_sounds.hpp"
+#include "shooters_edge/games/q3/client/q3_effect_meshes.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 #include "shooters_edge_q3_stage.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace sc = shooters_edge::client;
 using ge::shooter::Vec3f;
 using q3_stage::Stage;
@@ -209,9 +208,9 @@ TEST(a_line_meets_a_bodys_box_where_it_enters_it) {
 }
 
 TEST(a_line_is_cut_at_the_first_wall_or_the_first_body_not_its_shooters) {
-  ge::brush::Map hall;
+  ge::bsp::Map hall;
   CHECK(Stage::solid_hall(&hall));
-  ge::brush::BrushTracer world(hall);
+  ge::bsp::BrushTracer world(hall);
   sc::Q3Scene scene = at_time(5000);
   const sc::Q3SceneLine line{
       .weapon = gc::kQ3LightningGun, .owner = 0, .from = {100, 100, 100}, .to = {100, -300, 100}};
@@ -243,16 +242,16 @@ TEST(a_line_is_cut_at_the_first_wall_or_the_first_body_not_its_shooters) {
 TEST(a_map_without_brushes_is_dry_in_the_open_and_solid_at_its_walls) {
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
-  ge::brush::Map map;
-  CHECK(ge::brush::read_bsp(bytes, &map, &error));
-  const std::unique_ptr<ge::brush::Map> solids = sc::q3_effect_solids(map);
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error));
+  ge::bsp::Map map;
+  CHECK(ge::bsp::read_bsp(bytes, &map, &error));
+  const std::unique_ptr<ge::bsp::Map> solids = sc::q3_effect_solids(map);
   CHECK(solids != nullptr);
   if (solids == nullptr) return;
   CHECK(sc::q3_effect_solids(*solids) == nullptr);  // brushes of its own: none are made
-  ge::brush::BrushTracer world(*solids);
-  const ge::brush::Fixture fixture = ge::brush::sample_fixture();
-  const ge::brush::FixtureRoom& room = fixture.rooms[0];
+  ge::bsp::BrushTracer world(*solids);
+  const ge::bsp::Fixture fixture = ge::bsp::sample_fixture();
+  const ge::bsp::FixtureRoom& room = fixture.rooms[0];
   float mid[3];
   for (int k = 0; k < 3; ++k) mid[k] = float(room.min[k] + room.max[k]) / 2;
   CHECK(world.contents(mid) == 0);
@@ -498,9 +497,9 @@ TEST(a_laser_is_a_red_six_sided_tube_added_in_white_and_a_hook_line_is_not_cut) 
     CHECK(near(std::hypot(v.pos[0] - 100, v.pos[2] - 100), 4, 0.01f));
     CHECK(near(v.pos[1], 100) || near(v.pos[1], -300));
   }
-  const ge::brush::Material& m = stage.scene.materials[tube.material].material;
-  CHECK(m.stages.size() == size_t{1} && m.stages[0].src == ge::brush::Factor::one &&
-        m.stages[0].dst == ge::brush::Factor::one);
+  const ge::bsp::Material& m = stage.scene.materials[tube.material].material;
+  CHECK(m.stages.size() == size_t{1} && m.stages[0].src == ge::bsp::Factor::one &&
+        m.stages[0].dst == ge::bsp::Factor::one);
 
   // A hook's line runs end to end through the wall: a bolt, no crackle.
   scene.beams.clear();

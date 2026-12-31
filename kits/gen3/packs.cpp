@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cctype>
 
-#include "brush/md4.hpp"
+#include "bsp/md4.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/server_message.hpp"
 #include "gen3/text.hpp"
@@ -26,7 +26,7 @@ uint32_t fold_sums(std::span<const uint32_t> sums, const int32_t* lead) {
   };
   if (lead != nullptr) put(uint32_t(*lead));
   for (const uint32_t sum : sums) put(sum);
-  return ge::brush::md4_word(bytes);
+  return ge::bsp::md4_word(bytes);
 }
 
 std::string number(uint32_t v) { return std::to_string(int32_t(v)); }

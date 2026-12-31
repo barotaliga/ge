@@ -57,7 +57,7 @@ struct ClassicArt {
   bool worn = false;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
   // The sheet text is written in while the menu wears another game's letters: `glyphs` with the
-  // played game's gold figures (client/remix_pictures.hpp). Empty: `glyphs`.
+  // played game's gold figures (client/remix/remix_pictures.hpp). Empty: `glyphs`.
   ge::ui::Image text_glyphs;
   const ge::ui::Image& text_sheet() const { return text_glyphs.empty() ? glyphs : text_glyphs; }
   // A game that draws its own menus and screen (Quake III) still writes its console in its own
@@ -146,7 +146,7 @@ struct ClassicArt {
 };
 
 // A picture's enhanced copy by classic-enhance's name for it (`conchars`, `num_0`, `gfx/qplaque`):
-// the HUD's hook (q1/hud/q1_hud_art.hpp).
+// the HUD's hook (games/q1/hud/q1_hud_art.hpp).
 using PictureUpgrade = hud::PictureUpgrade;
 
 // A pack's indexed picture coloured by its palette: the classic layer's (palette_picture.hpp).

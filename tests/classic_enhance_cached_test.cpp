@@ -6,9 +6,9 @@
 // cache of the game it came from.
 //
 // ge:summary Tests reading the enhanced cache back: textures, glow in alpha, skins, refusals
-// ge:keywords test classicenhance cache cached_texture cached_skins find_cache glow alpha
+// ge:keywords test enhance cache cached_texture cached_skins find_cache glow alpha
 // ge:keywords cached_surface relief normal height roughness
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include <filesystem>
 #include <fstream>
 #include <span>
@@ -38,7 +38,7 @@ void picture(const fs::path& path, int w, int h, uint8_t v) {
 }  // namespace
 
 TEST(a_packs_digest_is_kept_by_its_file_for_the_next_run) {
-  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_kept";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_kept";
   ge::test::clear_dir(root);
   fs::create_directories(root);
   const fs::path file = root / "pak0.pk3";
@@ -86,7 +86,7 @@ TEST(a_packs_digest_is_kept_by_its_file_for_the_next_run) {
 }
 
 TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
-  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_cached";
   ge::test::clear_dir(root);
   const std::vector<uint8_t> pack = {1, 2, 3, 4};
   CHECK(ge::classic::find_cache(pack, root).empty());
@@ -165,23 +165,23 @@ TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
 
 // A map's rebake comes back only whole and made for a map of the same vertices.
 TEST(a_rebake_comes_back_for_its_own_map_only) {
-  const fs::path dir = fs::temp_directory_path() / "shooters_edge_classicenhance_rebake";
+  const fs::path dir = fs::temp_directory_path() / "shooters_edge_enhance_rebake";
   ge::test::clear_dir(dir);
-  ge::brush::Rebaked r;
+  ge::bsp::Rebaked r;
   r.width = 2;
   r.height = 1;
   r.rgb9e5 = {1, 2};
   r.bounce = {3, 4};
   r.dir.assign(8, 128);
   r.lm = {0.25f, 0.5f, -1, -1, 0.75f, 0.5f};  // three vertices
-  ge::brush::Rebaked back;
+  ge::bsp::Rebaked back;
   CHECK(!ge::classic::cached_rebake(dir, "e1m1", 3, &back));  // none yet
-  CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m1.gerb", ge::brush::write_rebaked(r)));
+  CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m1.gerb", ge::bsp::write_rebaked(r)));
   CHECK(!ge::classic::cached_rebake(dir, "e1m1", 4, &back));  // another map's
   CHECK(back.rgb9e5.empty());
   CHECK(ge::classic::cached_rebake(dir, "e1m1", 3, &back));
   CHECK(back.bounce == r.bounce && back.lm == r.lm);
-  std::vector<uint8_t> cut = ge::brush::write_rebaked(r);
+  std::vector<uint8_t> cut = ge::bsp::write_rebaked(r);
   cut.pop_back();
   CHECK(ge::classic::write_whole(dir / "lightmaps" / "e1m2.gerb", cut));
   CHECK(!ge::classic::cached_rebake(dir, "e1m2", 3, &back));
@@ -191,7 +191,7 @@ TEST(a_rebake_comes_back_for_its_own_map_only) {
 // Classic remix: a file's enhanced copy is in the cache of the game it came from.
 TEST(with_two_games_mounted_a_file_finds_its_own_games_cache) {
   namespace cl = ge::classic::content;
-  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_two_games";
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_two_games";
   ge::test::clear_dir(root);
   cl::SearchPath files;
   // Mounts a pack holding `name` in `folder`, with a cache of its own made for it.

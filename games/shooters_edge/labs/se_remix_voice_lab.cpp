@@ -1,9 +1,9 @@
 // LAB `se-remix-voice`: QUAKE III ARENA'S ANNOUNCER IN QUAKE (classic remix's `cr_announcer q3`,
-// client/remix_voice.hpp). Bots play a deathmatch under Quake's own rules (`rules q1`) on the test
-// arena with a frag limit and a time limit; every server frame each bot's standing (its frags, the
-// best of the others', the limits, the clock) is told to a voice of its own, as the window tells
-// its player's, and every word the voice starts is kept with its time. Then a lobby's count down
-// of six seconds is told to one more voice. Tables: every word each bot heard, why, and when;
+// client/remix/remix_voice.hpp). Bots play a deathmatch under Quake's own rules (`rules q1`) on the
+// test arena with a frag limit and a time limit; every server frame each bot's standing (its frags,
+// the best of the others', the limits, the clock) is told to a voice of its own, as the window
+// tells its player's, and every word the voice starts is kept with its time. Then a lobby's count
+// down of six seconds is told to one more voice. Tables: every word each bot heard, why, and when;
 // the count down's words. Each bot's frags are judged as Quake III Arena's awards too (`cr_awards
 // q3`): a frag within three seconds of the last says "excellent". Picture: the frags against the
 // clock, the words of the bot that ended with the most frags marked on it. The lab fails when no
@@ -29,12 +29,12 @@
 #include "core/num_text.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/remix_medals.hpp"
-#include "shooters_edge/client/remix_voice_q3.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/rules_arena.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/remix/remix_medals.hpp"
+#include "shooters_edge/client/remix/remix_voice_q3.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/rules_arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "ui/raster.hpp"
 
@@ -401,7 +401,7 @@ const gl::LabSpec kSpec{
     "se-remix-voice",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/client/remix_voice.cpp (classic remix's cr_announcer q3: Quake III "
+    "games/shooters_edge/client/remix/remix_voice.cpp (classic remix's cr_announcer q3: Quake III "
     "Arena's announcer) over a Quake deathmatch played by bots on the test arena",
     "shooter",
     "Does Quake III Arena's announcer speak in Quake when and as it does in its own game: the lead "

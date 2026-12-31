@@ -1,7 +1,7 @@
 ---
 title: Stray see-through wedges on a joined map were a figure the eye stood inside
 date: 2026-11-23
-scope: games/shooters_edge/client/demo_video.cpp, games/shooters_edge/client/entity_debug.cpp
+scope: games/shooters_edge/client/demos/demo_video.cpp, games/shooters_edge/client/view/entity_debug.cpp
 concepts: [recipe, entlist, enthide, translucent, spawn-marker, encloses-eye]
 ---
 

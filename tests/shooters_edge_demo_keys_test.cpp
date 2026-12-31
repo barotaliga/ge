@@ -12,10 +12,10 @@
 
 #include "check.hpp"
 #include "replay/keys_trail.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_commands.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_commands.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace rp = ge::replay;

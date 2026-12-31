@@ -102,7 +102,7 @@ bool leaves_lip(const sh::Solid& rests, const sh::Solid& hangs) {
 
 }  // namespace
 
-void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTracer* tracer,
+void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::bsp::BrushTracer* tracer,
                    const std::vector<EntityBlock>& blocks, sh::MoveWorld& world,
                    std::vector<NavBridge>& bridges, std::vector<int32_t>& rest_ramps,
                    std::vector<int32_t>& trap_lips) {
@@ -178,7 +178,7 @@ void turned_floors(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTr
   }
 }
 
-void walls_put_up(const BotView& s, const sh::MapSpec& spec, ge::brush::BrushTracer* tracer,
+void walls_put_up(const BotView& s, const sh::MapSpec& spec, ge::bsp::BrushTracer* tracer,
                   const std::vector<EntityBlock>& blocks, sh::MoveWorld& world,
                   std::vector<NavBridge>& bridges) {
   constexpr int kAppears = 1, kToggle = 2, kStartOn = 4;
@@ -238,7 +238,7 @@ void turned_floor_nodes(const sh::MoveWorld& world, const NavGraph& g, NavBridge
 }
 
 std::vector<MapNav::Hatch> swung_spans(const BotView& s, const sh::MapSpec& spec,
-                                       ge::brush::BrushTracer* tracer,
+                                       ge::bsp::BrushTracer* tracer,
                                        const std::vector<EntityBlock>& blocks,
                                        const sh::MoveWorld& world,
                                        const std::vector<int32_t>& ramps, const NavGraph& g,

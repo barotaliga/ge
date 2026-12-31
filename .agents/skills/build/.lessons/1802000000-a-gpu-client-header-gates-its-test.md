@@ -7,7 +7,7 @@ concepts: [ge-gpu, no-gpu, webgpu, test-gate, client-gpu, packaging, arm-row]
 
 The rows that build without the GPU (`-DGE_GPU=OFF`: the arm test row, the packaging rows) run
 only daily and under `full-ci`, so a test whose header reaches `gpu/device.hpp` breaks them a day
-after it lands (`shooters_edge_death_view_test` through `client/death_view.hpp` and
+after it lands (`shooters_edge_death_view_test` through `client/view/death_view.hpp` and
 `client/ragdolls.hpp`). The gate used to be a regex of a few header names; it now reads
 `GE_CLIENT_GPU_SOURCES`, the GPU client's files listed with or without the GPU: a test that
 includes `<game>/X.hpp` whose `games/<game>/X.cpp` is in it links `<game>_client_gpu` and is built

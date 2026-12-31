@@ -1,7 +1,7 @@
 // What the window's join of a server is told: the player's info, the files it may fetch and keep,
 // its voice, the routes it may take and the switches the player's settings set. Every game's row
 // reads it (net/net_module.hpp `remote_start`), each the fields its protocol carries; Quake's own
-// client takes it as the base of its config (q1/net/qw_client.hpp `ClientConfig`).
+// client takes it as the base of its config (games/q1/net/qw_client.hpp `ClientConfig`).
 //
 // ge:summary The window's join config every game's network row reads: info, files, voice, routes
 // ge:keywords join-config client-config userinfo setinfo fetch keep_file read_file map_versions
@@ -155,7 +155,8 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   std::string voice_to;
   ge::classic::content::WebConfig web;  // `cl_http_*`: downloads from a web address
   int seed = 1;
-  // Join through the server's node when it offers the native bit (cl_native; q1/net/qw_ext.hpp).
+  // Join through the server's node when it offers the native bit (cl_native;
+  // games/q1/net/qw_ext.hpp).
   bool native = false;
   // A server behind a home router joined by its session's id at this rendezvous (net/reach.hpp):
   // with `native`, the node is opened through the rendezvous at the start, punched straight or

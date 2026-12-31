@@ -7,7 +7,7 @@ Found by M77de's tour, 2026-12-23. The 3D-card look placed the clouds at every p
 original places them at the corners of pieces of the sky's faces and slides between them. A sky is
 now cut on the grid its liquids are cut on (128 units, `TextureSource::warp_grid`) and that look reads
 the clouds' texel from the corners. The software look finds it every 32 pixels along a face's run and
-steps between, through a pixel's corner (`soft_sky` in `kits/brush/app/bsp.wgsl`).
+steps between, through a pixel's corner (`soft_sky` in `kits/bsp/app/bsp.wgsl`).
 
 | View, `vid_ref gl` | Within 4 levels, now | Within 16, now |
 | --- | --- | --- |

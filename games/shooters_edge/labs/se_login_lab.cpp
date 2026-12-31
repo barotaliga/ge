@@ -28,24 +28,24 @@
 
 #include "account/service.hpp"
 #include "account/ticket.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "core/num.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_login.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_login.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 
@@ -346,7 +346,7 @@ Session run_session(uint32_t seed, double seconds, double login_time_s) {
 // QUAKE II'S SERVER: its own accounts, a stock client of Quake II on it. The client enters as a
 // guest (its client forwards an unknown word only once in the game), types the login line and is
 // shown by its account's name; a second joins as a registered name and plays as "player".
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sv = shooters_edge::server;
 
 std::shared_ptr<const br::Map> q2_hall(std::string& error) {
@@ -473,7 +473,7 @@ void run(gl::Lab& lab) {
   if (b.error.empty()) q2_session(seed, b);
   if (!a.error.empty()) {
     lab.fail("the dedicated servers did not open: " + a.error,
-             "Fix what the error names (games/shooters_edge/q1/net/qw_login.cpp, "
+             "Fix what the error names (games/shooters_edge/games/q1/net/qw_login.cpp, "
              "engine/server/login.cpp), then run the lab again; skill: net.");
     return;
   }
@@ -506,7 +506,7 @@ void run(gl::Lab& lab) {
   if (a.ranked_seats < 0)
     lab.fail("the community's server never offered its seats to the matchmaker (sv_ranked 1on1)",
              "Look at logins_offer (engine/server/login.cpp) and ranked_offer "
-             "(games/shooters_edge/q1/net/qw_login.cpp); skill: net.");
+             "(games/shooters_edge/games/q1/net/qw_login.cpp); skill: net.");
   if (a.presence.rfind("playing ", 0) != 0 || a.invites != 1)
     lab.fail("our client's presence or its friend's invite did not arrive (seen as '" + a.presence +
                  "', " + std::to_string(a.invites) + " invites said)",
@@ -581,7 +581,7 @@ const gl::LabSpec kSpec{
     "se-login",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_login, q2_login and engine/server/login (logging in "
+    "games/shooters_edge/games/q1/net/qw_login, q2_login and engine/server/login (logging in "
     "from a stock client)",
     "net",
     "Does a stock classic client (either game's) log in on our servers with a one-time code, by "

@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's animation script (games/shooters_edge/rtcw/defs/
+// Tests: Return to Castle Wolfenstein's animation script (games/shooters_edge/games/rtcw/defs/
 // rtcw_anim_script.hpp). Defines and the bits of a condition's values, value conditions and
 // marks, commands with one part or two, durations and sounds, what a command marks on the table,
 // the four kinds of list and how each is looked up, the shipped game's quirks (values that gather,
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_anim_script.hpp"
 
 using namespace ge::classic;
 

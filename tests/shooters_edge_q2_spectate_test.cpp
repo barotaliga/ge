@@ -1,5 +1,5 @@
-// Quake II's spectators (games/shooters_edge/q2/server/q2_spectate.hpp): the switch mid-match with
-// its hold, password, limit and words, the respawn that takes the wish, and the chase camera.
+// Quake II's spectators (games/shooters_edge/games/q2/server/q2_spectate.hpp): the switch mid-match
+// with its hold, password, limit and words, the respawn that takes the wish, and the chase camera.
 //
 // ge:summary Tests Quake II's spectators: the switch, its checks and words, the chase camera
 // ge:keywords q2 spectator spectating chase chase-camera sidelines password maxspectators test
@@ -9,15 +9,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_spectate.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_spectate.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

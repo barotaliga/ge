@@ -1,7 +1,7 @@
 ---
 title: Looking at every page missed a dead one; pressing its START found it
 date: 2026-12-27
-scope: games/shooters_edge/rtcw/menu/, .agents/skills/window-recipes
+scope: games/shooters_edge/games/rtcw/menu/, .agents/skills/window-recipes
 concepts: [recipe, menu-select, menu-list, dimmed-row, start-server, two-programs, map-list]
 ---
 
