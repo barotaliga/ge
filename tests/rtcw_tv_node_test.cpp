@@ -91,8 +91,8 @@ std::vector<uint8_t> empty_match() {
     if (level)
       g3::write_game_state(w, g3::GameState<cn::RtcwMpRecords>{});
     else
-      g3::write_snapshot<cn::RtcwMpRecords>(w, {.server_time = 900, .areas = {}, .player = &nobody, .entities = {}}, nullptr, 0,
-                                            {});
+      g3::write_snapshot<cn::RtcwMpRecords>(
+          w, {.server_time = 900, .areas = {}, .player = &nobody, .entities = {}}, nullptr, 0, {});
     w.write_byte(g3::kSvcEnd);
     g3::demo_append(file, level ? 1 : 2, std::span(room).first(w.size()));
   }

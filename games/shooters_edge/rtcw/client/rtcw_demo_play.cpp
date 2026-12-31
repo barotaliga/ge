@@ -734,8 +734,8 @@ std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std
   return DemoRead::frame;
 }
 
-// Whether `bytes` are a recording of `release`: the first level that names its protocol says so. One
-// that names none (a level not told yet) is the release whose messages after it read.
+// Whether `bytes` are a recording of `release`: the first level that names its protocol says so.
+// One that names none (a level not told yet) is the release whose messages after it read.
 template <class R>
 bool opens_as(std::span<const uint8_t> bytes, gc::RtcwRelease release) {
   RtcwDemoReader<R> r;
