@@ -11,7 +11,9 @@
 //   (40 x 8: the top colour over the bottom, each the palette's index colour x 16 + 8, the colour
 //   clamped to 0..13) with the frags in three characters inside it and gold brackets round the
 //   player's own, then the team's four characters and the name. A spectator's row is its ping,
-//   its loss, `(spectator)` and its name. The left edge is x 16, or x 4 with teams.
+//   `(spectator)` and its name; the original draws the loss under the word, so it is there only in
+//   the classic look (`BoardView::as_made`), and a ping of 0 too: elsewhere it means
+//   that nobody told it. The left edge is x 16, or x 4 with teams.
 // - THE TEAMS' BOARD (teamplay on, dead): the picture, the header `low/avg/high team total
 //   players` from x 36, a row a team (its pings' lowest, mean and highest, its name, its frags,
 //   its players; the player's own bracketed), a blank line, then the players' board with teams.

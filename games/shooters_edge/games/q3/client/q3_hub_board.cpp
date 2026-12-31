@@ -51,6 +51,7 @@ bool layout(const gn::Status& s, const HubBoardArt& /*art*/, ge::hub::BoardSheet
              : p.team == "red"                     ? kRed
              : p.team == "blue"                    ? kBlue
                                                    : kFree;
+    if (r.team == kWatching && r.ping == 0) r.ping = -2;  // a record without his ping
     playing = playing || r.team != kWatching;
     sides = sides && r.team != kFree;
     in.rows.push_back(std::move(r));

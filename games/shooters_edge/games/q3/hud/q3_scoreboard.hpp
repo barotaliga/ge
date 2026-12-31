@@ -36,7 +36,8 @@ inline constexpr int kQ3BoardFadeMs = 200;
 // One player's line, as the server's scores and the player's own settings give it.
 struct Q3BoardRow {
   int client = 0;
-  int score = 0, ping = 0, minutes = 0;  // ping -1: still connecting
+  int score = 0, ping = 0, minutes = 0;  // ping -1: still connecting,
+                                         // -2: watching, and nobody told it
   int team = 0;                          // 0 free, 1 red, 2 blue, 3 watching
   std::string name, head_model, head_icon;
   int bot_skill = 0;         // 1..5 a bot's, 0 a person
