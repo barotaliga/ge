@@ -164,6 +164,9 @@ bool program_input(TvProgram& p, const Timedemo& t, const PlaybackInput& in, int
 // (demo_replays.hpp): it waits for quiet however long, and the viewer is back at the broadcast's
 // moment after it.
 void program_replays(TvProgram& p, const Timedemo& t, DemoPlayback& playback, double now_s);
+// Whether the whole strip shows at `now_s` (the mouse pointer with it): a while after the pointer
+// moved or a key, and while the playlist or the Playlists page is up. Else the badge alone.
+bool program_strip_shown(const TvProgram& p, double now_s);
 // The strip (live or not, what plays, the buttons) and the playlist when it is up.
 void program_draw(ge::ui::DrawList& overlay, const TvProgram& p, const Timedemo& t, int w, int h,
                   double now_s);

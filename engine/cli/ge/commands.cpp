@@ -925,7 +925,7 @@ const CommandSpec kCommands[] = {
      "assets"},
     {"demo pack", "<file>", 1, 1, "create",
      "a recording packed as one zstd frame, as a game packs what it records (match.mvd to "
-     "match.mvdz), checked to unpack to the same bytes: the sizes, the ratio and the times",
+     "match.mvd.zst), checked to unpack to the same bytes: the sizes, the ratio and the times",
      kDemoPackFlags, "ge demo pack demos/match.mvd", "assets"},
     {"demo unpack", "<file>", 1, 1, "create",
      "the one recording inside a packed or archived file (zstd, gzip, xz, tar, zip, 7z, stacked "

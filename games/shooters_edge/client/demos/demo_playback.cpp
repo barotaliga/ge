@@ -449,15 +449,20 @@ bool playback_bar_shown(const DemoPlayback& p, double now_s) {
 }
 
 bool playback_pointer_shown(const DemoPlayback& p, double now_s) {
-  return now_s <= p.shown_until || p.paused || p.pointer.dragging;
+  return now_s <= p.shown_until || p.pointer.dragging || (p.paused && bar_mode(p) != 0);
+}
+
+bool playback_pointer_seen(DemoPlayback& p, float x, float y, double now_s) {
+  if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
+  p.pointer_x = x;
+  p.pointer_y = y;
+  return now_s <= p.shown_until;
 }
 
 void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length,
                        double now_s, bool live) {
   const float x = in.x, y = in.y;
-  if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
-  p.pointer_x = x;
-  p.pointer_y = y;
+  playback_pointer_seen(p, x, y, now_s);
   if (playback_bar_shown(p, now_s)) {
     gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
     if (live) gu::play_bar_add_live(l);

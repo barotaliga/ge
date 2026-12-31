@@ -24,6 +24,7 @@
 #include "movie/film.hpp"
 #include "movie/moment.hpp"
 #include "movie/practice.hpp"
+#include "movie/trace.hpp"
 
 namespace {
 
@@ -280,6 +281,11 @@ void run(gl::Lab& lab) {
   lab.metric("camera.turn", eye_turn * 180 / ge::core::kPi, "deg/s");
   lab.metric("camera.turn-at", worst_t, "s");
   lab.metric("camera.jolt", eye_jolt, "units");
+  mv::Trace trace(plan, 0, plan.seconds);
+  while (!trace.finished()) trace.next();
+  lab.metric("trace.faults", double(trace.faults().size()), "count");
+  for (const mv::Fault& f : trace.faults())
+    lab.note("LOOKS WRONG at " + sk::num(f.from_s, 2) + ": " + f.who + " " + f.says);
   if (differ > 0)
     lab.fail(std::to_string(differ) + " moments differ by the way they were come to",
              "next: find what keeps state in engine/movie/moment.cpp; skill: movie");

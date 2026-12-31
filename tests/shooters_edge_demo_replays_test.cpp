@@ -235,6 +235,18 @@ TEST(the_pointer_goes_with_the_bar_and_comes_back_with_a_move) {
   p.paused = false;
   p.bar = 2;  // a bar that always shows leaves the pointer to rest all the same
   CHECK(cl::playback_bar_shown(p, 60) && !cl::playback_pointer_shown(p, 60));
+  p.bar = 0;  // no bar: a pause has nothing to show the way back with, so it rests too
+  p.paused = true;
+  CHECK(!cl::playback_bar_shown(p, 60) && !cl::playback_pointer_shown(p, 60));
+}
+
+TEST(a_spectators_pointer_rests_until_it_moves) {
+  cl::DemoPlayback p;
+  p.paused = true;  // left over from a demo: a server's match has no pause of his
+  CHECK(cl::playback_pointer_seen(p, 50, 50, 10));
+  CHECK(cl::playback_pointer_seen(p, 50, 50, 10 + cl::kBarShowS - 0.1));
+  CHECK(!cl::playback_pointer_seen(p, 50, 50, 10 + cl::kBarShowS + 0.1));
+  CHECK(cl::playback_pointer_seen(p, 51, 50, 60));
 }
 
 // A dead man's view is the floor: the one he killed shows it.

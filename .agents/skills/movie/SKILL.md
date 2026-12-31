@@ -38,3 +38,7 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 `make lab LAB=movie` (`--film=cuts` the one from a recording, `--file=` your own on the practice
 stage): jumps, sliding feet, camera jolts, a storyboard. `--save=/tmp/x.mov --size=640x360@30` saves it
 as `movie_save` would; `ffprobe` and `ffmpeg -v warning -i x.mov -f null -` read it back.
+
+`movie_trace <film>` in a game (`Trace`, trace.hpp) says what looks wrong before anyone watches: run it
+on a film before showing it, and after every change to moment.cpp. Its rows come from `moment_at` and
+the game's `MovieHost::drawn`; a fault it cannot see yet is a new kind there, with a test that has it.

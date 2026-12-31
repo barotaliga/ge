@@ -66,7 +66,11 @@ class RecordingMarks {
   // A mark left empty is dropped. False: it could not be written, and `trouble()` says why; the
   // change stands in memory.
   bool change(const RecordingFacts& facts, const std::function<void(RecordingMark&)>& how);
-  // The mark of every row, null where none is; empty when there are no marks at all. Worked out
+  // A row's, where the copies of one match (library_groups.hpp) share what is kept of them: any
+  // one's favourite, tags, note and having been seen are the match's. How far is the file's own.
+  // Null: nothing is kept.
+  std::unique_ptr<RecordingMark> of_row(const RecordingRows& rows, size_t row) const;
+  // That of every row, null where none is; empty when there are no marks at all. Worked out
   // once for a list and good until the next change or the next list asked about.
   std::span<const RecordingMark* const> over(const RecordingRows& rows) const;
 
