@@ -16,6 +16,7 @@
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/tv_seat.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "temp_dir.hpp"
 
@@ -92,6 +93,33 @@ TEST(each_later_games_servers_are_marked_as_theirs) {
               id);
     CHECK_MSG(sh::hub_game_of(ge::hub::status_of(info)) == id, id);
   }
+}
+
+// Our TV sits on a server it watches as a spectator, and Quake II's and Quake III Arena's answers
+// list it like a player with the followed player's score: on the hub it is one who watches.
+TEST(our_tvs_seat_on_a_watched_server_is_no_player) {
+  const std::string words[][2] = {
+      {"q2",
+       "\xff\xff\xff\xffprint\n\\hostname\\dm\\mapname\\q2dm1\\maxclients\\8\n"
+       "12 40 \"anna\"\n12 31 \"ShootersEdge TV\"\n"},
+      {"q3",
+       "\xff\xff\xff\xffstatusResponse\n\\sv_hostname\\ffa\\mapname\\q3dm17\n"
+       "12 40 \"anna\"\n12 31 \"Shooter's Edge TV\"\n"}};
+  for (const auto& [id, answer] : words) {
+    const ge::net::ServerQuery q = sh::hub_browse_query(id);
+    if (q.read_status == nullptr) continue;  // left out of this build
+    ge::net::ServerInfo info;
+    CHECK_MSG(q.read_status(reinterpret_cast<const uint8_t*>(answer.data()), answer.size(), info),
+              id);
+    CHECK_MSG(info.players == 1 && info.spectators == 1, id);
+    const ge::net::Status s = ge::hub::status_of(info);
+    CHECK_MSG(s.players.size() == 2, id);
+    if (s.players.size() != 2) continue;
+    CHECK_MSG((s.players[0].flags & ge::net::kPlayerSpectator) == 0, id);
+    CHECK_MSG((s.players[1].flags & ge::net::kPlayerSpectator) != 0, id);
+  }
+  // Whole on a server that keeps 15 letters of a name.
+  CHECK(sn::is_tv_seat(sn::kTvSeatNameShort) && sn::kTvSeatNameShort.size() <= 15);
 }
 
 TEST(a_games_files_are_found_from_the_loaded_games_then_the_folder) {
