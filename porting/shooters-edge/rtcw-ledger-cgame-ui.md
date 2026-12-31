@@ -166,9 +166,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cl_waitForFire | cl_waitForFire "0" (rom) | set while the loading screen waits for "press fire to continue" | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_loadWeaponSelect | SP: cg_loadWeaponSelect "0" (rom) | weapon to select after loading a saved game | game | done | games/rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cvar.com_expectedhunkusage | com_expectedhunkusage "0" (rom) | expected memory use of the map for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
-| cvar.mp_playerType | mp_playerType "0" (none) | limbo choice: class | game | done | no setting: the picks are kept by games/rtcw/menu/rtcw_match_pages |
-| cvar.mp_team | mp_team "0" (none) | limbo choice: team | game | done | no setting: the picks are kept by games/rtcw/menu/rtcw_match_pages |
-| cvar.mp_weapon | mp_weapon "0" (none) | limbo choice: primary weapon | game | done | no setting: the picks are kept by games/rtcw/menu/rtcw_match_pages |
+| cvar.mp_playerType | mp_playerType "0" (none) | limbo choice: class | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
+| cvar.mp_team | mp_team "0" (none) | limbo choice: team | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
+| cvar.mp_weapon | mp_weapon "0" (none) | limbo choice: primary weapon | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
 | cvar.mp_pistol | mp_pistol "0" (none) | limbo choice: pistol | game | done | no setting: the picks are kept by games/rtcw/menu/rtcw_match_pages |
 | cvar.mp_item1 | mp_item1 "0" (none) | limbo choice: grenade/item | game | done | no setting: the picks are kept by games/rtcw/menu/rtcw_match_pages |
 | cvar.mp_item2 | SP: mp_item2 "0" (none) | limbo choice: second item | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |

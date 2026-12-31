@@ -91,6 +91,7 @@ JoinGreeting rtcw_play_greeting(std::string_view map);
 // The player begins the level that waits (`RtcwDemoView::waits`): its picture comes up over three
 // seconds from the next snapshot on. On a playback of a recording nobody is asked.
 void rtcw_play_starts();
+int32_t rtcw_play_started();  // how many times it was told
 
 // The pages a level opens for the player: a book, a paper, the briefing.
 struct RtcwPagesTold {

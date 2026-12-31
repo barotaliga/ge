@@ -126,9 +126,12 @@ void RtcwWindowPages::follow(const RtcwDemoView& view, std::string_view map, int
   pages.notebook.held |= told.held;
   if (std::exchange(told_, told.told) < told.told) pages.notebook.news = told.news;
   if (std::exchange(closed_, told.closed) < told.closed) pages.close();
+  // Begun by something other than its own button: the page has nothing left to wait for.
+  if (pages.showing() == menu::RtcwPage::briefing && started_ != rtcw_play_started()) pages.close();
   if (std::exchange(opened_, told.opened) >= told.opened) return;
   const std::string& name = told.page;
   if (name == kBriefing) {
+    started_ = rtcw_play_started();
     if (view.waits && !pages.open_briefing()) rtcw_play_starts();
   } else if (g3::same_text(std::string_view(name).substr(0, kBook.size()), kBook)) {
     pages.open_book(g3::read_int(std::string_view(name).substr(kBook.size())));

@@ -141,14 +141,14 @@ TEST(jump_goes_from_player_to_player_and_the_match_goes_on_where_one_demo_ends) 
   cl::together_begin(p.together, t, {files[1]});
   std::vector<std::string> say;
   double now = 0;
-  p.speed = 0.01;  // while the other is read
+  p.paused = true;  // while the other is read, however long that takes
   while (p.together.match == nullptr && p.together.job != nullptr && say.empty())
     play(p, t, {}, now, say, [&, n = 0]() mutable { return n++ > 0; });
   CHECK_MSG(p.together.match != nullptr, say.empty() ? "" : say.back());
   if (p.together.match == nullptr) return;
   const double length = p.together.match->length_s;
   CHECK(length > p.scan.length_s * 1.4);
-  p.speed = 1;
+  p.paused = false;
   const uint32_t jumps = p.jumps;
   cl::PlaybackInput jump;
   jump.jump = true;

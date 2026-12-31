@@ -76,46 +76,34 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   colours[1].writeMask = wgpu::ColorWriteMask::Blue;
   wgpu::FragmentState fragment{};
   fragment.module = draw;
-  fragment.entryPoint = "fs_main";
+  fragment.entryPoint = "fs_march";
   fragment.targetCount = 2;
-  fragment.targets = colours;
+  // The march goes into targets of its own, the fire and where each ray stopped ...
+  wgpu::ColorTargetState marched[2]{};
+  marched[0] = colours[0];
+  marched[1].format = kStopFormat;
+  fragment.targets = marched;
   // The march clips itself against the depth it reads, so the quad is never depth tested (a
   // ball the floor cuts still shows its upper half, a wall before it hides it pixel by pixel).
-  wgpu::DepthStencilState depth{};
-  depth.format = kDepthFormat;
-  depth.depthWriteEnabled = false;
-  depth.depthCompare = wgpu::CompareFunction::Always;
   wgpu::RenderPipelineDescriptor desc{};
-  desc.label = "explosions.draw";
-  desc.layout = make_pipeline_layout(device, "explosions.draw", {frame, ex.layout});
+  desc.label = "explosions.march";
+  desc.layout = make_pipeline_layout(device, "explosions.march", {frame, ex.layout});
   desc.vertex.module = draw;
   desc.vertex.entryPoint = "vs_main";
   desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
-  desc.depthStencil = &depth;
   desc.fragment = &fragment;
   wgpu::ConstantEntry steps{};
   steps.key = "kSteps";
   steps.value = ex.settings.steps;
   fragment.constantCount = 1;
   fragment.constants = &steps;
-  ex.p_draw = pipelines.add_render(device, desc);
+  ex.p_march = pipelines.add_render(device, desc);
 
-  // Coarse: the same march into targets of its own, the fire and where each ray stopped ...
-  wgpu::FragmentState coarse_fragment = fragment;
-  coarse_fragment.entryPoint = "fs_coarse";
-  wgpu::ColorTargetState coarse[2]{};
-  coarse[0] = colours[0];
-  coarse[1].format = kStopFormat;
-  coarse_fragment.targets = coarse;
-  wgpu::RenderPipelineDescriptor march = desc;
-  march.label = "explosions.coarse";
-  march.depthStencil = nullptr;
-  march.fragment = &coarse_fragment;
-  ex.p_coarse = pipelines.add_render(device, march);
   // ... and laid over the picture by depth.
-  ex.up_layout =
-      make_layout(device, "explosions.up", {Slot::texture_raw, Slot::texture_raw, Slot::depth},
-                  wgpu::ShaderStage::Fragment);
+  ex.point = device.device.CreateSampler();
+  ex.up_layout = make_layout(device, "explosions.up",
+                             {Slot::texture, Slot::texture_raw, Slot::depth, Slot::sampler_point},
+                             wgpu::ShaderStage::Fragment);
   const wgpu::ShaderModule up = gpu::create_shader(device, wgsl::explosions_up, "explosions_up");
   wgpu::FragmentState up_fragment{};
   up_fragment.module = up;
@@ -128,6 +116,10 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   lay.vertex.module = up;
   lay.vertex.entryPoint = "vs_full";
   lay.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  wgpu::DepthStencilState depth{};
+  depth.format = kDepthFormat;
+  depth.depthWriteEnabled = false;
+  depth.depthCompare = wgpu::CompareFunction::Always;
   lay.depthStencil =
       &depth;  // never tested nor written: it shares its pass with depth-tested draws
   lay.fragment = &up_fragment;
@@ -144,10 +136,6 @@ void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTarg
   ex.group =
       make_group(device, "explosions", ex.layout, {ex.params, ex.blasts, targets.depth_view});
   ex.coarse = march_block(ex.settings, targets.width);
-  ex.fire = ex.stop = {};
-  ex.fire_view = ex.stop_view = {};
-  ex.up_group = {};
-  if (ex.coarse == 1) return;
   const uint32_t w = (targets.width + ex.coarse - 1) / ex.coarse;
   const uint32_t h = (targets.height + ex.coarse - 1) / ex.coarse;
   constexpr auto kUse = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
@@ -156,7 +144,7 @@ void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTarg
   ex.fire_view = ex.fire.CreateView();
   ex.stop_view = ex.stop.CreateView();
   ex.up_group = make_group(device, "explosions.up", ex.up_layout,
-                           {ex.fire_view, ex.stop_view, targets.depth_view});
+                           {ex.fire_view, ex.stop_view, targets.depth_view, ex.point});
 }
 
 namespace {
@@ -445,7 +433,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     ex.order.resize(kMaxExplosions);
   }
   ex.drawn = static_cast<uint32_t>(ex.order.size());
-  // What the staged balls cover on the screen (half size lays the fire over that alone).
+  // What the staged balls cover on the screen (the fire is laid over that alone).
   ex.rect_count = 0;
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
@@ -506,12 +494,12 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     }
     double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
     cover(g, cam, width, height, lo, hi);
-    // Two pixels more each way: the laying over reads the half-size texels round a pixel.
-    const double w = width, h_px = height;
-    const ScreenRect r{static_cast<uint32_t>(std::clamp(std::floor(lo[0]) - 2, 0.0, w)),
-                       static_cast<uint32_t>(std::clamp(std::floor(lo[1]) - 2, 0.0, h_px)),
-                       static_cast<uint32_t>(std::clamp(std::ceil(hi[0]) + 2, 0.0, w)),
-                       static_cast<uint32_t>(std::clamp(std::ceil(hi[1]) + 2, 0.0, h_px))};
+    // Two texels of the march more each way: the laying over averages that far round a pixel.
+    const double w = width, h_px = height, m = 2.0 * ex.coarse;
+    const ScreenRect r{static_cast<uint32_t>(std::clamp(std::floor(lo[0]) - m, 0.0, w)),
+                       static_cast<uint32_t>(std::clamp(std::floor(lo[1]) - m, 0.0, h_px)),
+                       static_cast<uint32_t>(std::clamp(std::ceil(hi[0]) + m, 0.0, w)),
+                       static_cast<uint32_t>(std::clamp(std::ceil(hi[1]) + m, 0.0, h_px))};
     if (r.x1 > r.x0 && r.y1 > r.y0) ex.rect_count = add_rect(ex.rects, ex.rect_count, r);
   }
 }
@@ -534,17 +522,15 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 
 namespace {
 
-// Whether this frame's fire is marched coarse and laid over the picture in `ex.rects`.
-bool marches_coarse(const Explosions& ex) {
-  return ex.drawn > 0 && ex.coarse > 1 && ex.rect_count > 0;
-}
+// Whether this frame has fire on the screen: marched, then laid over the picture in `ex.rects`.
+bool burns(const Explosions& ex) { return ex.drawn > 0 && ex.rect_count > 0; }
 
 }  // namespace
 
 void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipelines,
                             FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                             const wgpu::BindGroup& frame) {
-  if (!marches_coarse(ex)) return;
+  if (!burns(ex)) return;
   wgpu::RenderPassColorAttachment into[2]{};
   into[0].view = ex.fire_view;
   into[1].view = ex.stop_view;
@@ -557,7 +543,7 @@ void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipeli
   march.colorAttachmentCount = 2;
   march.colorAttachments = into;
   wgpu::RenderPassEncoder pass = rec.render(encoder, march, "explosions");
-  pass.SetPipeline(pipelines.render(ex.p_coarse));
+  pass.SetPipeline(pipelines.render(ex.p_march));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, ex.group);
   pass.Draw(6, ex.drawn);
@@ -567,16 +553,9 @@ void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipeli
 
 void draw_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, OverPass& over,
                      const wgpu::BindGroup& frame) {
-  if (ex.drawn == 0) return;
+  if (!burns(ex)) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetBindGroup(0, frame);
-  if (!marches_coarse(ex)) {
-    pass.SetPipeline(pipelines.render(ex.p_draw));
-    pass.SetBindGroup(1, ex.group);
-    pass.Draw(6, ex.drawn);
-    ++over.rec.current().draws;
-    return;
-  }
   pass.SetPipeline(pipelines.render(ex.p_up));
   pass.SetBindGroup(1, ex.up_group);
   for (uint32_t k = 0; k < ex.rect_count; ++k) {
@@ -592,7 +571,7 @@ void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, 
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame) {
   encode_explosion_march(ex, pipelines, rec, encoder, frame);
-  OverPass over{rec, encoder, targets, marches_coarse(ex) ? "explosions.up" : "explosions"};
+  OverPass over{rec, encoder, targets, "explosions.up"};
   draw_explosions(ex, pipelines, over, frame);
   over.end();
 }

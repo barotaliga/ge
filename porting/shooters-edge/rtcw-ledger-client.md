@@ -195,9 +195,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.model | model | Userinfo: player model (SP "bj2", MP "american") (default SP bj2, USERINFO ARCHIVE; MP american, USERINFO ARCHIVE) | engine | done | games/shooters_edge/client/window/settings.cpp (verify: matched by name) |
 | cvar.mp_currentplayertype | MP: mp_currentPlayerType | the class currently played (default 0) | game | not-taken | read-only state between the original's modules |
 | cvar.mp_currentteam | MP: mp_currentTeam | the team currently on (default 0) | game | not-taken | read-only state between the original's modules |
-| cvar.mp_playertype | MP: mp_playerType | the class chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by games/rtcw/menu/rtcw_match_pages |
-| cvar.mp_team | MP: mp_team | the team chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by games/rtcw/menu/rtcw_match_pages |
-| cvar.mp_weapon | MP: mp_weapon | the weapon chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by games/rtcw/menu/rtcw_match_pages |
+| cvar.mp_playertype | MP: mp_playerType | the class chosen in the limbo menu (default 0) | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
+| cvar.mp_team | MP: mp_team | the team chosen in the limbo menu (default 0) | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
+| cvar.mp_weapon | MP: mp_weapon | the weapon chosen in the limbo menu (default 0) | game | done | the setting of that name (games/rtcw/client/rtcw_cvars_play), kept by rtcw_match_window |
 | cvar.name | name | Userinfo: player name (SP "Player", MP "WolfPlayer") (default SP Player, USERINFO ARCHIVE; MP WolfPlayer, USERINFO ARCHIVE) | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cvar.password | password | Userinfo: password to join a private server (default "", USERINFO) | engine | done | games/shooters_edge/client/window/settings.cpp (verify: matched by name) |
 | cvar.r_ingamevideo | r_inGameVideo | Play cinematics on in-game surfaces (default 1, ARCHIVE) | engine | done | `games/shooters_edge/classic/gen3_map_switches` (shared), registered by `games/rtcw/client/rtcw_cvars_map.cpp` |
