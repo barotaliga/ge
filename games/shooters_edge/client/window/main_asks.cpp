@@ -396,6 +396,17 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
       cl::demo_event(console, chat, true);
       if (play_ask && !cl::playback_begin(playback, bench, error))
         console.print("playdemo: no highlights: " + error);
+      // More players' demos of its match: joined to it while it plays.
+      std::vector<cl::TogetherFile> others;
+      for (const std::string& name : r.early.with_ask) {
+        cl::TogetherFile& other = others.emplace_back();
+        other.name = name;
+        std::string at, why;
+        if (play_ask && adapter.find_demo(adapter, files, name, other.bytes, at, why)) continue;
+        if (!why.empty()) console.print("playdemo: " + why);
+        others.pop_back();
+      }
+      if (play_ask && !for_attract) cl::together_begin(playback.together, bench, std::move(others));
       // Picked on DEMOS by a highlight or a player: from there, through his eyes.
       if (const auto from = std::exchange(r.early.demo_start, {}); play_ask) {
         if (from.eyes >= 0) bench.demo.track = from.eyes;
@@ -409,7 +420,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     }
     args.timedemo.clear();
     args.playdemo.clear();
-    bench_ask.clear(), play_ask = false;
+    bench_ask.clear(), r.early.with_ask.clear(), play_ask = false;
     sn::remote_disconnect(remote);  // a demo is not played over a game joined
   }
   return kGoOn;

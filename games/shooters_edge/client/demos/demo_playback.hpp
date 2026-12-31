@@ -38,6 +38,10 @@
 // fragger instead, moving only to someone with strictly more frags. Picking a player with
 // `demo_track` turns both off; neither works on a demo of one player's view.
 //
+// SEVERAL PLAYERS' DEMOS OF ONE MATCH (together_play.hpp; `playdemo <demo> <demo> ...`, or a merged
+// series) play as one: jump goes to the next player who has a demo of the moment, `demo_view
+// <name>` to that one, and everything above runs on the match's clock.
+//
 // While a demo plays the pointer is free, so the bar can be pointed at. A seek stops where the
 // timeline reaches its time (`demo_seek`); the step after it loads the level it crossed into.
 //
@@ -50,7 +54,7 @@
 // ge:keywords demo_wait demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end
 // ge:keywords cam_autotrack autotrack cam_hightrack top-fragger demo_jump_skip_messages
 // ge:keywords cam_lockpos cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_status
-// ge:keywords demo_keys keys-overlay demo_video save-video
+// ge:keywords demo_keys keys-overlay demo_video save-video demo_view
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
@@ -75,6 +79,7 @@
 #include "shooters_edge/client/demos/demo_scan.hpp"
 #include "shooters_edge/client/demos/record_cvars.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/demos/together_play.hpp"
 #include "shooters_edge/client/demos/video_cfg.hpp"
 #include "shooters_edge/client/tv/xray.hpp"
 #include "ui/play_bar.hpp"
@@ -151,8 +156,9 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   AutotrackPlan plan;  // autotrack's, worked out the first time it is on
   // The recording's matches (`demo_match`), read the first time they are asked for.
   std::optional<std::vector<ge::shooter::DemoMatch>> matches;
-  int plan_state = 0;   // 0 not tried, 1 made, -1 refused (the reason said once)
-  DemoReplays replays;  // the action replays, and a broadcast's way back (demo_replays.hpp)
+  int plan_state = 0;     // 0 not tried, 1 made, -1 refused (the reason said once)
+  TogetherPlay together;  // the other players' demos of this match
+  DemoReplays replays;    // the action replays, and a broadcast's way back (demo_replays.hpp)
   // The jumps made so far: a seek, a replay begun or left, another eye's recording taken. What is
   // drawn off the frames before lets go of them when it changes (demo_video.hpp's demo_fx_jump).
   uint32_t jumps = 0;
@@ -190,6 +196,7 @@ struct PlaybackInput {
   float x = -1, y = -1;           // px
   bool button = false;            // the left button held
   int zoom = 0;                   // +forward held (1) or +back (-1): cam_dist in or out
+  bool jump = false;              // +jump went down: the next player of a joined match
   bool tapped(int scancode) const {
     return scancode >= 0 && static_cast<size_t>(scancode) < pressed.size() &&
            pressed[static_cast<size_t>(scancode)];
@@ -209,7 +216,9 @@ double playback_fx_step(DemoPlayback& p, bool demo, double dt);
 // `timedemo <demo>` (into `ask`) and `playdemo <demo>` (into `ask`, with `paced` set unless
 // `timedemo 1` was given: then every demo played is timed until `timedemo 0`); the window starts
 // what they ask for at its next frame. Both must outlive `console`.
-void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced);
+// `others`: the further demos `playdemo` named, more players' of the same match.
+void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced,
+                       std::vector<std::string>* others = nullptr);
 
 // The demo `t` just started: scanned for its highlights. False with the reason (the demo still
 // plays, with no markers).
@@ -252,8 +261,12 @@ void playback_record(DemoPlayback& p, const Demo& d);
 // and for kBarShowS after the pointer moved or a key.
 bool playback_bar_shown(const DemoPlayback& p, double now_s);
 // Whether the mouse pointer shows over what is watched: as the bar of `demo_bar 1` does, also where
-// the bar never shows or, as Quake II's (`scr_demobar`), always.
+// the bar never shows (then no pause holds it) or, as Quake II's (`scr_demobar`), always.
 bool playback_pointer_shown(const DemoPlayback& p, double now_s);
+// The pointer at `x`, `y` px this frame: a move shows it for kBarShowS. Whether it shows by that
+// alone, which is all a joined server's spectator has (no bar, no pause); `playback_controls` reads
+// it for what is played.
+bool playback_pointer_seen(DemoPlayback& p, float x, float y, double now_s);
 
 // The play bar into `overlay` when it shows, and the demo clock when it is on.
 void playback_draw(ge::ui::DrawList& overlay, const DemoPlayback& p, const Timedemo& t, int w,

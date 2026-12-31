@@ -21,6 +21,7 @@
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/modern/modern_menu.hpp"
+#include "shooters_edge/menu/page_room.hpp"
 
 namespace shooters_edge::menu {
 
@@ -63,7 +64,10 @@ constexpr ui::Rect kShot{385, 189, 148, 110};
 constexpr ui::Rect kBackPlace{30, 450, 64, 16};
 // How far down a longer page its window is, beside the rows (the modern menu's pages).
 constexpr float kScrollRight = 10, kScrollWide = 4;
-constexpr float kFootLeft = 30, kFootLine = 466;  // where a smaller menu's foot stays
+// What a smaller menu shrinks and stands as one block, under the banner: the title, the window and
+// the foot.
+constexpr ui::Rect kBlock{0, 112, kFieldWide, 358};
+constexpr float kBlockMidX = kBlock.x + kBlock.w / 2, kBlockMidY = kBlock.y + kBlock.h / 2;
 constexpr float kHintLeft = 110, kHintFoot = 462, kHintPitch = 14;
 
 MenuColour ink(const ui::Item& it, bool focus, const MenuColour& lit = kGold) {
@@ -188,18 +192,26 @@ void row(Page& p, const ui::Item& it, const ui::Rect& box, float middle, bool fo
   p.words(p.cut(value, kRowScale, box.x + box.w - x), x, foot, kRowScale, c);
 }
 
-// The focused row's hint at the foot: on one line, or broken between words onto two.
-void hint_words(Page& p, const std::string& hint) {
-  const float kWide = (kFieldWide - kRootEdge - kFootLeft) / p.shrunk() + kFootLeft - kHintLeft;
+// The focused row's hint on the line `foot`: on one line, or broken between words onto two.
+void hint_words(Page& p, const std::string& hint, float foot) {
+  const float kWide = (kFieldWide - kRootEdge - kBlockMidX) / p.shrunk() + kBlockMidX - kHintLeft;
   const std::string whole = p.cut(hint, kRowScale, kWide);
   const size_t gap = whole.size() < hint.size() ? hint.rfind(' ', whole.size()) : hint.npos;
   if (gap == hint.npos) {
-    p.words(whole, kHintLeft, kHintFoot, kRowScale, kPale);
+    p.words(whole, kHintLeft, foot, kRowScale, kPale);
     return;
   }
-  p.words(hint.substr(0, gap), kHintLeft, kHintFoot - kHintPitch / 2, kRowScale, kPale);
-  p.words(p.cut(hint.substr(gap + 1), kRowScale, kWide), kHintLeft, kHintFoot + kHintPitch / 2,
+  p.words(hint.substr(0, gap), kHintLeft, foot - kHintPitch / 2, kRowScale, kPale);
+  p.words(p.cut(hint.substr(gap + 1), kRowScale, kWide), kHintLeft, foot + kHintPitch / 2,
           kRowScale, kPale);
+}
+
+// The room a page gets whose rows are `needs` field units taller than the window's own. It is taken
+// down only: the rows are a column of words, no longer for being more.
+PageRoom room_for(float needs, const ui::MenuSize& size, int width, int height) {
+  const float full =
+      std::min(static_cast<float>(width) / kFieldWide, static_cast<float>(height) / kFieldHigh);
+  return page_room(height, full, full * size.clamped(), kBlock.w, kBlock.h, needs, size);
 }
 
 void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnLookFrame& frame,
@@ -227,18 +239,19 @@ void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnL
       rows.push_back(i);
     }
   }
-  // A smaller menu's window stands on the ground it has and so holds more and longer rows, or
-  // stands smaller in its middle (`menu_fill`): `spread` puts a box of the full size on that
-  // ground.
-  const float by = frame.size.clamped(), grow = frame.size.fill ? 1 / by : 1;
-  constexpr float kMidX = kWindow.x + kWindow.w / 2, kMidY = kWindow.y + kWindow.h / 2;
-  const auto spread = [grow](const ui::Rect& r) -> ui::Rect {
-    return {kMidX + (r.x - kMidX) * grow, kMidY + (r.y - kMidY) * grow, r.w * grow, r.h * grow};
+  const float by = frame.size.clamped();
+  const PageRoom room =
+      room_for((static_cast<float>(rows.size()) - static_cast<float>(kRowsShown)) * kRowPitch,
+               frame.size, frame.width, frame.height);
+  const auto lifted = [&room](const ui::Rect& r) -> ui::Rect {
+    return {r.x, r.y - room.lift, r.w, r.h};
   };
-  const ui::Rect window = spread(kWindow), shot = spread(kShot);
-  const float rows_top = window.y + (kRowsTop - kWindow.y);
-  p.shrink(by, kMidX, kMidY);
-  const size_t fit = kRowsShown + static_cast<size_t>((window.h - kWindow.h) / kRowPitch);
+  ui::Rect window = lifted(kWindow);
+  window.h += room.down;
+  const ui::Rect shot = lifted(kShot);
+  const float rows_top = kRowsTop - room.lift;
+  p.shrink(by, kBlockMidX, kBlockMidY);
+  const size_t fit = kRowsShown + static_cast<size_t>(room.down / kRowPitch);
   const size_t count = std::min(rows.size(), fit);
   const size_t first =
       std::min(focus > count / 2 ? focus - count / 2 : size_t{0}, rows.size() - count);
@@ -246,9 +259,8 @@ void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnL
   p.fill(window, frame.in_level ? kShadeInLevel : kShade);
   p.frame(window, kEdge);
   p.words(page.title, window.x + (window.w - p.width(page.title, kRowScale, kShadowed)) / 2,
-          window.y + (kTitleFoot - kWindow.y), kRowScale, kPale, kShadowed);
-  ui::Rect strip = spread(kTabs);
-  strip.y = window.y + (kTabs.y - kWindow.y), strip.h = kTabs.h;
+          kTitleFoot - room.lift, kRowScale, kPale, kShadowed);
+  const ui::Rect strip = lifted(kTabs);
   if (!tabs.empty()) p.fill(strip, kTabStrip);
   const bool shots =
       std::ranges::any_of(page.items, [](const ui::Item& it) { return it.picture != nullptr; });
@@ -261,9 +273,10 @@ void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnL
   spread_words(p, page, tabs, strip, strip.y + (kTabFoot - kTabs.y), kRowScale, 0, boxes);
   for (size_t k = first; k < first + count; ++k) {
     const size_t i = rows[k];
-    ui::Rect box = spread({shots ? kSavesLeft : kRowsLeft, 0, shots ? kSavesWide : kRowsWide, 0});
-    box.y = rows_top + static_cast<float>(k - first) * kRowPitch, box.h = kRowTall;
-    row(p, page.items[i], box, spread({kRowsMiddle, 0, 0, 0}).x,
+    const ui::Rect box{shots ? kSavesLeft : kRowsLeft,
+                       rows_top + static_cast<float>(k - first) * kRowPitch,
+                       shots ? kSavesWide : kRowsWide, kRowTall};
+    row(p, page.items[i], box, kRowsMiddle,
         static_cast<int>(i) == page.focus && page.items[i].stop(), modern, frame.t);
     boxes[i] = p.at(box);
   }
@@ -275,17 +288,16 @@ void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnL
             tall * static_cast<float>(count) / all},
            kEdge);
   }
-  p.shrink(by, kFootLeft, kFootLine);
+  const float lower = room.down - room.lift;
   if (back < page.items.size()) {
     const ui::Item& it = page.items[back];
-    p.words(it.text, kBackPlace.x + 6, kBackPlace.y + 12, kWordScale,
-            ink(it, static_cast<int>(back) == page.focus), kShadowed);
-    boxes[back] = p.at(kBackPlace);
+    const ui::Rect at{kBackPlace.x, kBackPlace.y + lower, kBackPlace.w, kBackPlace.h};
+    p.words(it.text, at.x + 6, at.y + 12, kWordScale, ink(it, static_cast<int>(back) == page.focus),
+            kShadowed);
+    boxes[back] = p.at(at);
   }
-  if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
-    const std::string& hint = page.items[static_cast<size_t>(page.focus)].hint;
-    hint_words(p, hint);
-  }
+  if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size())
+    hint_words(p, page.items[static_cast<size_t>(page.focus)].hint, kHintFoot + lower);
 }
 
 // A label in the language spoken: in capitals where the English one is.
@@ -337,11 +349,11 @@ ui::Page told(ui::Page page) {
 
 }  // namespace
 
-ui::Rect rtcw_window_box(const ui::Rect& box, const ui::MenuSize& size) {
-  if (size.fill) return box;
-  const float by = size.clamped();
-  const float x = kWindow.x + kWindow.w / 2, y = kWindow.y + kWindow.h / 2;
-  return {x + (box.x - x) * by, y + (box.y - y) * by, box.w * by, box.h * by};
+ui::Rect rtcw_window_box(const ui::Rect& box, const OwnLookFrame& frame) {
+  const PageRoom room = room_for(0, frame.size, frame.width, frame.height);
+  const float by = frame.size.clamped();
+  return {kBlockMidX + (box.x - kBlockMidX) * by,
+          kBlockMidY + (box.y - room.lift - kBlockMidY) * by, box.w * by, box.h * by};
 }
 
 RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,

@@ -58,10 +58,6 @@ int bar_mode(const DemoPlayback& p) {
   return g < 0 ? p.bar : (g == 0 ? 0 : 2);
 }
 
-double length_of(const DemoPlayback& p, const Timedemo& t) {
-  return std::max(p.scan.length_s, t.timeline.t);
-}
-
 // The highlights and markers for the player the view rides, when that changed.
 void mark(DemoPlayback& p, const Timedemo& t) {
   const int subject = t.demo.state.format == DemoFormat::single ? -1 : t.demo.state.player;
@@ -183,7 +179,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   // $cl_demopos: how far the demo playing is, to the tenth ("3:07.4"; "0:00.0" with none).
   console.add_macro(
       "cl_demopos",
-      [&bench] { return ge::console::tenths_clock(bench.active ? bench.timeline.t : 0); },
+      [&bench, &p] { return ge::console::tenths_clock(bench.active ? playback_now(p, bench) : 0); },
       ge::console::MacroKind::plain,
       "How far the recording playing is, to the tenth: 3:07.4 (0:00.0 with none).");
   {
@@ -354,17 +350,31 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                         c.print(p.autotrack != 0 ? "Autotrack on." : "Autotrack off.");
                       });
   console.set_command_related("autotrack", "cam_autotrack demo_track");
+  console.add_command("demo_view",
+                      "demo_view <name>: Goes to that player's view when several players' demos of "
+                      "one match play as one; alone, it lists the players.",
+                      [&p, &bench](ge::console::Console& c, const ge::console::Args& a) {
+                        if (a.size() > 1)
+                          p.together.player_ask = a[1];
+                        else
+                          for (const std::string& line : together_lines(p, bench)) c.print(line);
+                      });
+  console.set_command_related("demo_view", "playdemo demo_track");
   ge::shooter::add_demo_transport(
       console, p,
       {.matches =
            [&bench, &p] {
              if (!p.matches) p.matches = demo_matches(bench.start);
-             return *p.matches;
+             std::vector<ge::shooter::DemoMatch> out = *p.matches;
+             for (ge::shooter::DemoMatch& m : out) m.start_s += playback_shift(p, bench);
+             return out;
            },
-       .now_s = [&bench] { return bench.timeline.t; },
+       .now_s = [&bench, &p] { return playback_now(p, bench); },
        .tracked =
            [&bench, &console, &p](int track) {
              bench.demo.track = track;
+             if (p.together.match != nullptr && track >= 0)  // in that player's own demo
+               p.together.player_ask = player_name(bench.demo.state.names, track);
              hook_event(console, "f_trackspectate");  // the camera locked on a player
              if (p.autotrack != 0)
                console.cvars().set("cam_autotrack", "0", ge::console::Source::code);
@@ -395,6 +405,7 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.keys_state = 0;
   p.keys_read = nullptr;
   replays_reset(p.replays);
+  together_reset(p.together);
   const bool ok = scan_demo(t.start, p.scan, error);
   if (!ok) p.scan = DemoScan{};
   return ok;
@@ -438,15 +449,20 @@ bool playback_bar_shown(const DemoPlayback& p, double now_s) {
 }
 
 bool playback_pointer_shown(const DemoPlayback& p, double now_s) {
-  return now_s <= p.shown_until || p.paused || p.pointer.dragging;
+  return now_s <= p.shown_until || p.pointer.dragging || (p.paused && bar_mode(p) != 0);
+}
+
+bool playback_pointer_seen(DemoPlayback& p, float x, float y, double now_s) {
+  if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
+  p.pointer_x = x;
+  p.pointer_y = y;
+  return now_s <= p.shown_until;
 }
 
 void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length,
                        double now_s, bool live) {
   const float x = in.x, y = in.y;
-  if (x != p.pointer_x || y != p.pointer_y) p.shown_until = now_s + kBarShowS;
-  p.pointer_x = x;
-  p.pointer_y = y;
+  playback_pointer_seen(p, x, y, now_s);
   if (playback_bar_shown(p, now_s)) {
     gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
     if (live) gu::play_bar_add_live(l);
@@ -464,7 +480,10 @@ void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, d
     key = key || on;
     return on;
   };
-  if (tap(kKeySpace) || tap(kKeyK)) p.paused = !p.paused;
+  const bool next = in.jump && together_on(p.together);  // a joined match's next player
+  if (next) p.together.next_ask++;
+  const bool space = tap(kKeySpace);
+  if ((space && !together_on(p.together)) || tap(kKeyK)) p.paused = !p.paused;
   if (tap(kKeyRight) || tap(kKeyL)) p.skip_ask += p.skip_forward_s;
   if (tap(kKeyLeft) || tap(kKeyJ)) p.skip_ask -= p.skip_back_s;
   if (tap(kKeyUp)) p.speed = step_speed(p.speed, 1);
@@ -487,8 +506,9 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
   t.lerp.curve = p.lerp >= 2;
   t.snap_every_s = p.snap_every_s;
   zoom_third_person(p, in.zoom, wall_dt_s);
-  const double length = length_of(p, t);
-  playback_controls(p, in, w, h, length, now_s, false);
+  playback_controls(p, in, w, h, playback_length(p, t), now_s, false);
+  if (const auto switched = together_step(p, t, say, error)) return *switched;
+  const double length = std::max(p.scan.length_s, t.timeline.t);
 
   playback_follow(p, t, say);
   mark(p, t);
@@ -552,6 +572,8 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
   const TimedemoStep step = playdemo_step(t, wall_dt_s, p.paused ? 0.0 : p.speed * p.rate, error);
   series_entry_begun(p, t, say);
   playback_record(p, t.demo);
+  if (step == TimedemoStep::end)
+    if (const auto on = together_carry_on(p, t, say, error)) return *on;
   if (step != TimedemoStep::end || p.hold_end == 0) return step;
   if (!p.paused) p.shown_until = now_s + kBarShowS;  // held: the bar shows the way back
   p.paused = true;
@@ -597,7 +619,7 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
     const std::string words =
-        demo_clock_text(p.overlays.settings.clock == 2 ? t.demo.state.time : t.timeline.t);
+        demo_clock_text(p.overlays.settings.clock == 2 ? t.demo.state.time : playback_now(p, t));
     const float x = frame.safe.x;  // the left edge, two lines above the HUD's top
     const float top = static_cast<float>(h) - p.bar_bottom_px - 2 * cell;
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
@@ -656,12 +678,17 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     v.percent = true;
     v.clock = g == 2;
   }
-  v.length_s = length_of(p, t);
-  v.position_s = t.timeline.t;
+  v.length_s = playback_length(p, t);
+  v.position_s = playback_now(p, t);
   v.playing = !p.paused;
   v.at_live = p.replays.live && p.replays.view.mode == gr::LiveMode::home;
   v.speed = p.speed;
-  v.markers = p.markers;
+  std::vector<gu::PlayBarMarker> placed;  // a joined match's, on its clock
+  if (const double shift = playback_shift(p, t); shift != 0) {
+    placed = p.markers;
+    for (gu::PlayBarMarker& m : placed) m.at_s += shift, m.from_s += shift, m.to_s += shift;
+  }
+  v.markers = placed.empty() ? p.markers : placed;
   v.pointer_x = p.pointer_x;
   v.pointer_y = p.pointer_y;
   v.drag_s = p.pointer.dragging ? p.pointer.at_s : -1;
@@ -670,6 +697,9 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
   v.title =
       (s.format == DemoFormat::single ? s.map : player_name(s.names, s.player) + "  ·  " + s.map) +
       "  ·  " + std::to_string(n) + (n == 1 ? " highlight" : " highlights");
+  if (p.together.match != nullptr)
+    v.title += "  ·  " + std::to_string(p.together.match->views.size()) +
+               " players' demos: jump for the next";
   gu::PlayBarLayout l = gu::play_bar_layout(w, h, p.bar_bottom_px);
   if (p.replays.live) gu::play_bar_add_live(l);
   gu::draw_play_bar(overlay, l, v);
@@ -690,7 +720,8 @@ std::vector<std::string> highlight_lines(const DemoPlayback& p, bool all) {
   return out;
 }
 
-void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced) {
+void add_demo_commands(ge::console::Console& console, std::string& ask, bool& paced,
+                       std::vector<std::string>* others) {
   using Con = ge::console::Console;
   // `timedemo 1` times the demos `playdemo` plays after it, until `timedemo 0`; a name times that
   // one.
@@ -712,13 +743,19 @@ void add_demo_commands(ge::console::Console& console, std::string& ask, bool& pa
       });
   console.set_command_related("timedemo", "playdemo");
   console.add_command("playdemo",
-                      "playdemo <demo>: Plays a demo at its own pace (timed after timedemo 1).",
-                      [&ask, &paced, timed](Con& c, const ge::console::Args& a) {
+                      "playdemo <demo> [demo ...]: Plays a demo at its own pace (timed after "
+                      "timedemo 1). With several, all of one match by different players, they play "
+                      "as one: jump goes from player to player.",
+                      [&ask, &paced, timed, others](Con& c, const ge::console::Args& a) {
                         if (a.size() < 2) {
                           c.print("playdemo: name a demo (playdemo demo1, playdemo match.mvd)");
                         } else {
                           ask = expand_home(a[1]);
                           paced = !*timed;
+                          if (others == nullptr) return;
+                          others->clear();
+                          for (size_t i = 2; i < a.size(); i++)
+                            others->push_back(expand_home(a[i]));
                         }
                       });
   console.set_command_related("playdemo", "stopdemo timedemo demos");
