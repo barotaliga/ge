@@ -19,14 +19,14 @@
 #include <string>
 #include <utility>
 
-#include "brush/map_fog.hpp"
+#include "bsp/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
 
 namespace ge::classic::look {
 
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace gr = ge::render;
 namespace gc = ge::console;
 
@@ -361,12 +361,12 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
                       : "The fog was last set to " + picture.fog + ".");
           return;
         }
-        ge::brush::MapFog f;
-        if (!ge::brush::parse_fog(a.rest(0), &f)) {
+        ge::bsp::MapFog f;
+        if (!ge::bsp::parse_fog(a.rest(0), &f)) {
           k.print("fog: fog <density> <red> <green> <blue> [alpha] [bias], each a number");
           return;
         }
-        picture.fog = ge::brush::fog_words(f);
+        picture.fog = ge::bsp::fog_words(f);
         ++picture.fog_serial;
       },
       gc::kStuffable);  // a level's program changes it as the player walks
@@ -391,7 +391,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
                   "the default)",
         .related = "vid_hwgamma r_modulate"},
        &picture.gamma);
-  ge::brush::app::add_air_cvars(cv, picture.air);
+  ge::bsp::app::add_air_cvars(cv, picture.air);
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"cl_deadbodyfilter", "cl_gibfilter"},

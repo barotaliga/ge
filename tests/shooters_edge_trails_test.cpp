@@ -1,6 +1,6 @@
-// WHAT A SHOT LEAVES IN THE AIR (client/world_fx_trails.cpp, world_fx_orbs.cpp): which strand each
-// missile lays and which ball of light each glowing shot flies as, a line cut at the water's
-// surface, one round in three leaving its line, the wisp of a barrel just fired, and the
+// WHAT A SHOT LEAVES IN THE AIR (client/effects/world_fx_trails.cpp, world_fx_orbs.cpp): which
+// strand each missile lays and which ball of light each glowing shot flies as, a line cut at the
+// water's surface, one round in three leaving its line, the wisp of a barrel just fired, and the
 // lightning's bolt that lands on a wall or ends in the air.
 //
 // ge:summary Tests: missiles' strands and orbs, rounds' lines, a barrel's wisp, where a bolt lands
@@ -12,16 +12,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/fuse.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx_internal.hpp"
+#include "shooters_edge/client/held/fuse.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {

@@ -2,7 +2,7 @@
 
 Many classic maps light a room from a point in the air: there is light, and nothing the player sees
 gives it. The modern look bolts one of these where the light should come from
-(`kits/brush/fittings.hpp` finds the places). It holds only what the window needs: names, places,
+(`kits/bsp/fittings.hpp` finds the places). It holds only what the window needs: names, places,
 sizes. The look is `../STYLE.md`'s iron, brass and glass; nothing of any game's own is read.
 
 There is a set a game, in the tone, the wear and the time of its places, told in words alone:

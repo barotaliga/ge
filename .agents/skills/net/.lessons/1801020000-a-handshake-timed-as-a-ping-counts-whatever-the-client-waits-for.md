@@ -1,7 +1,7 @@
 ---
 title: A handshake timed as a ping counts whatever the client waits for between the two packets
 date: 2026-12-23
-scope: games/shooters_edge/q1/net, games/shooters_edge/q2/net, engine/server
+scope: games/shooters_edge/games/q1/net, games/shooters_edge/games/q2/net, engine/server
 concepts: [join-ping, challenge, token-wait, ping-limit, download-chunks, download-rate]
 ---
 

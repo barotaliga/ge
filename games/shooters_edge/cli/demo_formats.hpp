@@ -4,12 +4,12 @@
 //   se_demo_formats()   a replay file cut into each player's own recording: a game module's
 //                       replay file by the module's hook (`NetModule::demo_export`: one a player
 //                       a level), then a multiview recording, packed or plain, through the
-//                       converters (client/demo_export.hpp: a client recording or a
+//                       converters (client/demos/demo_export.hpp: a client recording or a
 //                       single-player demo, by the extension asked for)
 //   se_view_readers()   one player's recording read as a view of a match: the recording packed
-//                       as a replay file, its level and its timeline (client/demo_timeline.hpp:
-//                       the server's clock marks, printed lines and frags as events, every seen
-//                       player's path)
+//                       as a replay file, its level and its timeline
+//                       (client/demos/demo_timeline.hpp: the server's clock marks, printed lines
+//                       and frags as events, every seen player's path)
 //
 // Each function of a format is asked of the same bytes in turn, so the last file's answer is
 // kept and the work is done once.

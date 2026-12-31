@@ -11,21 +11,21 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_arms.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

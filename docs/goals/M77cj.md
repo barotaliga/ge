@@ -3,7 +3,7 @@ Milestone: **Return to Castle Wolfenstein's own programs and ours play together*
 Exit: `se-rtcw-interop` joins the original's server and ours on all eight maps by one script and says where the two differ; the original's client plays the same on our server; every fault found is fixed or listed here
 Labs: `se-rtcw-interop`
 
-**Built (2026-12-22).** `games/shooters_edge/rtcw/labs/se_rtcw_interop_lab.cpp`: up to a handful of
+**Built (2026-12-22).** `games/shooters_edge/games/rtcw/labs/se_rtcw_interop_lab.cpp`: up to a handful of
 our own clients play a script (a time, a player, a word a line) on a server named by `--server`, and
 the transcript lists what each was told and where he stood. The same script on the original's server
 and on ours is compared line by line. Without a server it says so and counts nothing.

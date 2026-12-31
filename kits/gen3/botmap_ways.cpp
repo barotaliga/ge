@@ -13,8 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/side_work.hpp"
@@ -28,7 +28,7 @@ namespace ge::gen3 {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 using namespace spots;
 
 // The routing's costs (hundredths).
@@ -806,7 +806,7 @@ void keep(Build& b, const std::vector<BotWayMade>& found) {
 // Where each step ends, of the ways' whole time.
 constexpr double kJumpsEnd = 0.6, kBlastEnd = 0.62, kLedgesEnd = 0.8, kMoversEnd = 0.82;
 
-bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
+bool botmap_ways(Aas& aas, const ge::bsp::Map& map, const BotSettings& settings,
                  const BlastGear& gear, BotWays& out, const core::Leg& leg,
                  const core::SideThreads& how) {
   out = {};

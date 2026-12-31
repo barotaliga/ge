@@ -595,7 +595,7 @@ void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const 
   }
 }
 
-void remote_teleporters(Remote& r, const ge::brush::Map* level) {
+void remote_teleporters(Remote& r, const ge::bsp::Map* level) {
   if (level != nullptr)
     r.tele.fill(ge::classic::level_teleporters(*level), ge::classic::level_pushers(*level));
   else
@@ -604,8 +604,8 @@ void remote_teleporters(Remote& r, const ge::brush::Map* level) {
   for (const NetModule* m : net_modules()) m->remote_teleporters(r, level);
 }
 
-void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
-                  const ge::brush::Map* brushes, const ge::brush::Map* level) {
+void remote_world(Remote& r, const std::vector<sh::BrushModel>* models, const ge::bsp::Map* brushes,
+                  const ge::bsp::Map* level) {
   if (level != nullptr) remote_teleporters(r, level);
   r.world = models;
   r.smooth = sh::Smoothing{};

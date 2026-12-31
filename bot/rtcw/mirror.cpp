@@ -13,20 +13,20 @@
 #include "gen3/text.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_grounds.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_mover.hpp"
 
 namespace shooters_edge::net {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 using Ground = RtcwAheadGame<RtcwRelease::kMulti>;
 

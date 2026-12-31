@@ -10,7 +10,7 @@
 #include <cstdlib>
 #include <string>
 
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "hub/browse.hpp"
 
 namespace ge::hub {

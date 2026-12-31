@@ -1,7 +1,7 @@
 ---
 title: Follow a bot to see what a fight sets off
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/client
+scope: games/shooters_edge/games/rtcw/client
 concepts: [recipe, follow, hits, kills, blows, hosted-match, bots]
 ---
 

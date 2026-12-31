@@ -1,0 +1,388 @@
+// A chat line's sound, filter, stamp and mark (chat_lines.hpp).
+//
+// ge:summary The settings of a chat line's extras and the extras on each kept line
+// ge:keywords chat-sound msg_filter con_timestamps con_highlight chat_line_extras
+// ge:skill net shooter
+// ge:test tests/shooters_edge_chat_ignore_test.cpp
+#include "shooters_edge/client/chat/chat_lines.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <ctime>
+
+#include "console/cvar.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/net/chat_queries.hpp"
+
+namespace shooters_edge::client {
+
+namespace con = ge::console;
+
+namespace {
+
+constexpr int kChatLevel = 3;
+constexpr const char* kTalk = "misc/talk.wav";
+constexpr const char* kTalk1 = "misc/talk1.wav";
+constexpr size_t kSeenKept = 16;  // the addresses followip remembers
+constexpr int kMostHudLines = 32;
+
+std::string info(const DemoState& s, const char* key) {
+  for (const auto& [k, v] : s.serverinfo)
+    if (k == key) return v;
+  return {};
+}
+
+bool lower_is(std::string a, const char* b) {
+  for (char& c : a)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return a == b;
+}
+
+int kind_of(const con::ChatLine& line) {
+  switch (line.kind) {
+    case con::ChatKind::everyone:
+      return kChatFirst;
+    case con::ChatKind::team:
+      return kChatTeam;
+    case con::ChatKind::spectator:
+    case con::ChatKind::spectator_team:
+      return kChatSpec;
+    default:
+      return kChatOther;
+  }
+}
+
+std::string two(int n, char pad) {
+  return std::string(1, n < 10 ? pad : static_cast<char>('0' + n / 10)) +
+         static_cast<char>('0' + n % 10);
+}
+
+}  // namespace
+
+void add_chat_extras(con::Console& c, ChatExtras& x) {
+  con::CvarLayer classic(c.cvars(), kLayerClassic);
+  con::Cvars& v = c.cvars();
+  v.bind({.name = "s_chat",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Which chat lines play a sound.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: none; 1: every chat line (the default); 2: team lines only"},
+         &x.sound);
+  v.add_synonym("cl_chatsound", "s_chat");
+  {
+    con::CvarLayer engine(c.cvars(), kLayerEngine);
+    con::add_chat_shape(c, x.shape);
+    ge::hud::add_chat_hud_cvars(c, x.hud);
+  }
+  c.add_macro(
+      "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
+      con::MacroKind::plain, "The last address a game line named.");
+  c.add_command("clearchathud", "clearchathud: Takes the chat lines off the screen.",
+                [&x](con::Console&, const con::Args&) { x.feed.clear(); });
+  c.set_command_related("clearchathud", "con_notify");
+  c.add_command("followip",
+                "followip [n]: Joins the server whose address a chat line named last, or the one "
+                "named before that.",
+                [&x](con::Console& cc, const con::Args& a) {
+                  int n = 1;
+                  if (a.size() > 1) n = std::atoi(a[1].c_str());
+                  if (n < 1 || static_cast<size_t>(n) > x.seen.size()) {
+                    cc.print(x.seen.empty() ? "No address has been seen in chat yet."
+                                            : "Only " + std::to_string(x.seen.size()) +
+                                                  " addresses have been seen in chat.");
+                    return;
+                  }
+                  const std::string& to = x.seen[x.seen.size() - static_cast<size_t>(n)];
+                  cc.print("Following " + to + "...");
+                  cc.append("connect " + to);
+                });
+  c.set_command_related("followip", "connect");
+  c.add_command("trigger",
+                "trigger [<command> <match>]: Runs a command when a server message matches. Alone, "
+                "it lists them.",
+                [&x](con::Console& cc, const con::Args& a) {
+                  if (a.size() < 3) {
+                    if (x.triggers.empty()) cc.print("No message triggers are set.");
+                    for (const ChatExtras::Trigger& t : x.triggers)
+                      cc.print("\"" + t.command + "\" for \"" + t.match + "\"");
+                    return;
+                  }
+                  for (const ChatExtras::Trigger& t : x.triggers)
+                    if (t.command == a[1] && t.match == a[2]) return;  // set already
+                  x.triggers.push_back({a[1], a[2]});
+                });
+  c.set_command_related("trigger", "untrigger");
+  c.add_command("untrigger",
+                "untrigger <command> <match>: Takes away a message trigger, or every one with all.",
+                [&x](con::Console& cc, const con::Args& a) {
+                  if (a[1] == "all") {
+                    x.triggers.clear();
+                    return;
+                  }
+                  if (a.size() < 3) {
+                    cc.print("Give the command and the match, or all.");
+                    return;
+                  }
+                  const auto n = std::erase_if(x.triggers, [&](const ChatExtras::Trigger& t) {
+                    return t.command == a[1] && t.match == a[2];
+                  });
+                  if (n == 0) cc.print("No such message trigger.");
+                });
+  c.set_command_related("untrigger", "trigger");
+}
+
+void add_q2_chat_sound(con::Console& c, ChatExtras& x) {
+  c.cvars().bind({.name = "cl_chat_sound",
+                  .fallback = "1",
+                  .flags = con::kArchive,
+                  .help = "The sound a chat line plays.",
+                  .kind = con::CvarKind::text,
+                  .values = "0: none; 1: misc/talk.wav (the default); 2: misc/talk1.wav; a sound's "
+                            "name: that one"},
+                 &x.named_sound);
+}
+
+void add_q2_chat_place(con::Console& c, ChatExtras& x) {
+  c.cvars().bind({.name = "scr_chathud_x",
+                  .fallback = "8",
+                  .flags = con::kArchive,
+                  .help = "How far from the left the chat lines on screen start, in the 2D "
+                          "drawing's pixels.",
+                  .min = -4096,
+                  .max = 4096,
+                  .values = "8: eight pixels (the default); PIXELS: that many from the left"},
+                 &x.hud_x);
+  c.cvars().bind({.name = "scr_chathud_y",
+                  .fallback = "-64",
+                  .flags = con::kArchive,
+                  .help = "Where the chat lines on screen sit, in the 2D drawing's pixels.",
+                  .min = -4096,
+                  .max = 4096,
+                  .values = "-64: their foot 64 pixels up from the bottom (the default); a "
+                            "negative number: that far up from the bottom; 0 or more: their top "
+                            "that far down from the top"},
+                 &x.hud_y);
+}
+
+const char* q2_chat_sound(const std::string& named) {
+  if (named.empty() || named == "0") return nullptr;
+  if (named == "1") return kTalk;
+  if (named == "2") return kTalk1;
+  return named.find("..") == std::string::npos ? named.c_str() : kTalk;
+}
+
+std::vector<std::string> addresses_in(std::string_view text) {
+  std::vector<std::string> out;
+  const auto digit = [&](size_t i) { return i < text.size() && text[i] >= '0' && text[i] <= '9'; };
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (!digit(i) || (i > 0 && (digit(i - 1) || text[i - 1] == '.'))) continue;
+    size_t at = i;
+    int parts = 0;
+    bool ok = true;
+    for (; parts < 4; ++parts) {
+      size_t n = 0;
+      int value = 0;
+      while (digit(at) && n < 4) value = value * 10 + (text[at++] - '0'), ++n;
+      if (n == 0 || n > 3 || value > 255) {
+        ok = false;
+        break;
+      }
+      if (parts < 3) {
+        if (at >= text.size() || text[at] != '.') {
+          ok = false;
+          break;
+        }
+        ++at;
+      }
+    }
+    if (!ok || digit(at) || (at + 1 < text.size() && text[at] == '.' && digit(at + 1))) continue;
+    if (at + 1 < text.size() && text[at] == ':' && digit(at + 1)) {
+      size_t n = 0;
+      ++at;
+      while (digit(at) && n < 6) ++at, ++n;
+    }
+    out.emplace_back(text.substr(i, at - i));
+    i = at;
+  }
+  return out;
+}
+
+void run_triggers(ChatExtras& x, std::string_view text) {
+  if (x.relay || x.con == nullptr || x.triggers.empty()) return;
+  std::string plain;
+  for (char ch : text) {
+    const auto c = static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);
+    if (c != '\n' && c != '\r') plain += c;
+  }
+  for (const ChatExtras::Trigger& t : x.triggers)
+    if (con::chat_text_matches(t.match, plain)) x.con->append(t.command);
+}
+
+void tell_feeds(ChatExtras& x, ge::hud::Feed& notify, std::string_view line, bool chat,
+                ge::ui::Color ink, double at, const ge::console::ConsoleView::NotifySettings* ns) {
+  if (chat && x.hud.mode != 0) {
+    x.feed.configure(static_cast<size_t>(std::clamp(x.hud.lines, 1, kMostHudLines)),
+                     x.hud.time_s > 0 ? std::max(0.0, x.hud.time_s - 1) : -1);
+    x.feed.push(line, x.hud.mode == 2 ? ge::ui::Color{0.45f, 1, 0.45f, 1} : ink, at);
+  }
+  if (ns != nullptr && (!ns->on || ns->lines <= 0)) return;
+  if (ns != nullptr) notify.configure(static_cast<size_t>(ns->lines), ns->time_s);
+  if (!chat || x.shape.notify) notify.push(line, ink, at);
+}
+
+ChatClock chat_clock_now() {
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#if defined(_WIN32)
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  return {local.tm_hour, local.tm_min, local.tm_sec};
+}
+
+bool chat_line_extras(ChatExtras& x, DemoState& s, const con::ChatLine& line, DemoPrint& p,
+                      const ChatClock& now) {
+  const bool watching =
+      s.following || (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
+                      s.spectator[static_cast<size_t>(s.player)]);
+  const std::string me = s.player >= 0 && static_cast<size_t>(s.player) < s.names.size()
+                             ? s.names[static_cast<size_t>(s.player)]
+                             : std::string();
+  if ((x.shape.highlight & 2) != 0 && con::names_player(p.text, me)) p.text = x.shape.mark + p.text;
+  if (p.level != kChatLevel) return true;
+  if (x.shape.filter) p.text = con::chat_filtered(p.text) + "\n";  // cl_chat_filter
+  for (std::string& a : addresses_in(p.text)) {                    // followip's
+    std::erase(x.seen, a);
+    x.seen.push_back(std::move(a));
+    if (x.seen.size() > kSeenKept) x.seen.erase(x.seen.begin());
+  }
+  const int kind = kind_of(line);
+  if (x.shape.stamps != 0) {
+    const bool seconds =
+        x.shape.stamps == 2 && (watching || lower_is(info(s, "status"), "standby"));
+    p.text = two(now.hour, ' ') + ":" + two(now.minute, '0') +
+             (seconds ? ":" + two(now.second, '0') : std::string()) + " " + p.text;
+  }
+  if (!x.named_sound.empty()) {  // Quake II's cl_chat_sound rules while it is loaded
+    if (const char* name = q2_chat_sound(x.named_sound)) {
+      DemoSound d;
+      d.entity = s.player + 1;
+      d.name = name;
+      d.volume = 1;
+      d.attenuation = 0;
+      s.started.push_back(d);
+    }
+    return true;
+  }
+  if (x.sound == 0 || (x.sound == 2 && kind != kChatTeam)) return true;
+  DemoSound d;
+  d.entity = s.player + 1;
+  d.name = kTalk;
+  d.volume = 1;
+  d.attenuation = 0;  // heard everywhere
+  s.started.push_back(d);
+  return true;
+}
+
+void chat_line_teamplay(ChatExtras& x, DemoState& s, const con::ChatLine& line, DemoPrint& p,
+                        double now_s, bool triggers_on, std::string_view version) {
+  const bool chat = p.level == kChatLevel;
+  const size_t colon = chat && line.place >= 0 ? p.text.find(": ") : std::string::npos;
+  const size_t words_at = colon == std::string::npos ? 0 : colon + 2;
+  const bool own_team = line.kind == con::ChatKind::team;
+  if (chat && (x.nofake == 1 || (x.nofake == 2 && !own_team))) {
+    for (size_t i = words_at; i < p.text.size(); ++i)
+      if (p.text[i] == '\r' || (p.text[i] == '\n' && i + 1 < p.text.size())) p.text[i] = ' ';
+  }
+  const bool sounds_quiet = x.con != nullptr && x.con->sound_triggers_quiet();  // a ruleset's
+  if (chat && own_team && !x.sound_trigger.empty() && !sounds_quiet) {
+    // The sound word: the line's last run of name characters after a trigger character.
+    size_t end = p.text.size();
+    while (end > words_at && (p.text[end - 1] == '\n' || p.text[end - 1] == '\r')) --end;
+    size_t at = end;
+    const auto name_char = [](char ch) {
+      const auto u = static_cast<unsigned char>(ch);
+      return u > ' ' && u < 127 &&
+             std::string_view("\"&'*,:;<>?|").find(ch) == std::string_view::npos;
+    };
+    while (at > words_at && name_char(p.text[at - 1]) &&
+           x.sound_trigger.find(p.text[at - 1]) == std::string::npos)
+      --at;
+    if (at > words_at && x.sound_trigger.find(p.text[at - 1]) != std::string::npos && at < end &&
+        end - at <= 63) {
+      std::string name = p.text.substr(at, end - at);
+      std::replace(name.begin(), name.end(), '\\', '/');
+      p.text.erase(at - 1, end - at + 1);
+      if (name.find("..") == std::string::npos) {
+        if (name.find('.') == std::string::npos) name += ".wav";
+        std::string& kept = x.sound_names[x.sound_next++ % x.sound_names.size()];
+        kept = name;
+        // In place of the chat sound this line started (chat_line_extras added it last).
+        if (!s.started.empty() && s.started.back().name != nullptr &&
+            s.started.back().entity == s.player + 1 && s.started.back().attenuation == 0)
+          s.started.pop_back();
+        DemoSound d;
+        d.entity = s.player + 1;
+        d.name = kept.c_str();
+        d.attenuation = 0;
+        s.started.push_back(d);
+      }
+    }
+  }
+  const std::string words = p.text.substr(std::min(words_at, p.text.size()));
+  const bool asking = chat && shooters_edge::net::chat_asks_or_answers(words);
+  const bool watching =
+      s.following || (s.player >= 0 && static_cast<size_t>(s.player) < s.spectator.size() &&
+                      s.spectator[static_cast<size_t>(s.player)]);
+  const bool spoken = line.kind == con::ChatKind::everyone || line.kind == con::ChatKind::spectator;
+  const bool q2 = s.format == DemoFormat::q2;
+  if (q2 && chat && x.queries && x.con != nullptr && line.place != s.player && x.reply_due < 0 &&
+      now_s - x.answered_at[0] >= kQ2ReplyEveryS) {
+    std::string plain;  // the words' end, high bits off, newlines and blanks after dropped
+    for (const char ch : words) plain += static_cast<char>(static_cast<unsigned char>(ch) & 0x7f);
+    while (!plain.empty() && (plain.back() == '\n' || plain.back() == '\r' || plain.back() == ' '))
+      plain.pop_back();
+    if (plain.ends_with("!version")) {
+      x.answered_at[0] = now_s;
+      // 1 to 2 s on, spread by the moment it was asked (no two clients answer as one).
+      const double spread = now_s * 1000 - std::floor(now_s * 1000 / 997) * 997;
+      x.reply_due = now_s + kQ2ReplyLeastS + (kQ2ReplyMostS - kQ2ReplyLeastS) * spread / 997;
+    }
+  }
+  if (!q2 && chat && x.queries && x.con != nullptr && spoken && line.place != s.player &&
+      !watching) {
+    namespace sn = shooters_edge::net;
+    const sn::ChatQuery q = sn::chat_query(words);
+    const auto qi = static_cast<size_t>(q);
+    if (q != sn::ChatQuery::none && now_s - x.answered_at[qi] >= sn::kQueryAnswerEvery_s) {
+      x.answered_at[qi] = now_s;
+      std::string server = x.con->expand_text("$cl_server");
+      if (server == "$cl_server") server.clear();
+      const ge::console::Cvar* shaft = x.con->cvars().find("cl_fakeshaft");
+      std::string answer;
+      if (q == sn::ChatQuery::version)
+        answer = "say \"" + std::string(version) + "\"";
+      else if (q != sn::ChatQuery::fakeshaft || shaft != nullptr)  // the beam's, as it is set
+        answer = sn::chat_query_answer(q, server, shaft ? std::atof(shaft->value.c_str()) : 1);
+      if (!answer.empty()) x.con->append(answer);
+    }
+  }
+  if (triggers_on && x.con != nullptr && !asking) {
+    const int level = p.level < 0 ? 0 : p.level > kChatLevel ? kChatLevel : p.level;
+    x.con->fire_triggers(words, level, own_team);
+  }
+}
+
+void chat_reply_due(ChatExtras& x, double now_s, std::string_view version) {
+  if (x.reply_due < 0 || now_s < x.reply_due) return;
+  x.reply_due = -1;
+  if (x.con != nullptr) x.con->append("say \"" + std::string(version) + "\"");
+}
+
+}  // namespace shooters_edge::client

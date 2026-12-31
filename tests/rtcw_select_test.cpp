@@ -1,8 +1,8 @@
 // Tests: what weapon and held item the player wants, and the zoom of scopes and binoculars
-// (games/shooters_edge/rtcw/client/rtcw_select.hpp, rtcw_zoom.hpp). The keys go along the ring and
-// inside a group over what is held with rounds; a scope is left first; the silencer keeps the
-// luger's place; an empty clip, a pickup, a reload, running and a level's first frame change the
-// choice as the header says; the bar shows the group in hand; each lens keeps its range.
+// (games/shooters_edge/games/rtcw/client/rtcw_select.hpp, rtcw_zoom.hpp). The keys go along the
+// ring and inside a group over what is held with rounds; a scope is left first; the silencer keeps
+// the luger's place; an empty clip, a pickup, a reload, running and a level's first frame change
+// the choice as the header says; the bar shows the group in hand; each lens keeps its range.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's weapon and item choice and its zoom
 // ge:keywords test rtcw rtcw_select rtcw_zoom weapon-select weaponbank weapalt out-of-ammo
@@ -12,12 +12,12 @@
 #include <initializer_list>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_select.hpp"
-#include "shooters_edge/rtcw/client/rtcw_zoom.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_select.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_zoom.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
 
 using namespace shooters_edge::client;
 using namespace ge::classic;

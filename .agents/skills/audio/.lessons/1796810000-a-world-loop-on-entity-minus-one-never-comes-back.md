@@ -1,7 +1,7 @@
 ---
 title: A loop played as the world (entity -1) that loses its slot never comes back; give it an entity
 date: 2026-11-20
-scope: engine/audio/channels.hpp, games/shooters_edge/client/demo_sound.cpp
+scope: engine/audio/channels.hpp, games/shooters_edge/client/demos/demo_sound.cpp
 concepts: [channels, static-sound, loop, steal, pseudo-entity, slot]
 ---
 

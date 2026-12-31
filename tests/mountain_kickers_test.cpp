@@ -1,7 +1,7 @@
-// `on_kicker` and `on_cliff` (kits/mountain/mapgen/kickers.cpp, cliffs.cpp) against the long
-// way: every point turned into each box's own frame with its heading's sine and cosine. The two
-// pass over a box whose reach on either axis cannot touch the point before they turn it, and that
-// must never change an answer: points thrown all round each box, and right on its edges.
+// `on_kicker` and `on_cliff` (games/fall_line/kits/mountain/mapgen/kickers.cpp, cliffs.cpp) against
+// the long way: every point turned into each box's own frame with its heading's sine and cosine.
+// The two pass over a box whose reach on either axis cannot touch the point before they turn it,
+// and that must never change an answer: points thrown all round each box, and right on its edges.
 //
 // ge:summary Test: the kicker and cliff footprint tests agree with the long way, early-outs and all
 // ge:keywords test kicker cliff footprint on_kicker on_cliff early-out bounding-box

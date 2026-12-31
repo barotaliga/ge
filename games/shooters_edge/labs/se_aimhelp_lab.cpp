@@ -37,14 +37,14 @@
 #include "server/server.hpp"
 #include "shooter/server.hpp"
 #include "shooter/trace.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
@@ -61,7 +61,7 @@ namespace gs = ge::server;
 namespace se = shooters_edge::net;
 namespace sv = shooters_edge::server;
 namespace sh = ge::shooter;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace con = ge::console;
 namespace la = shooters_edge::labs;
 

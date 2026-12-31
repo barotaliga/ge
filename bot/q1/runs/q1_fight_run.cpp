@@ -9,14 +9,14 @@
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_fight_test.cpp
 #include "bot/q1/runs/q1_fight_run.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 #include <cstring>
 
 #include "bot/runs/pilot_run.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sb = ge::shooterbots;
@@ -70,7 +70,7 @@ FightReport run_fight(const FightOptions& opt) {
     r.error = "run_fight: 1..32 fighters; next: pass fewer skills";
     return r;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!server::baseline_mod(progs, r.error)) return r;
   server::QcServerOptions so;
   so.seed = opt.seed;

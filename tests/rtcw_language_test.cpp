@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's translations read, texts said and keys named
 // ge:keywords rtcw language translation read_rtcw_translations rtcw_say_told rtcw_key_name test
 // ge:skill ui testing
-#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_language.hpp"
 
 #include <array>
 #include <map>

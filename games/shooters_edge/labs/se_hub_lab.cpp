@@ -1,10 +1,10 @@
 // LAB `se-hub`: SHOOTER'S EDGE'S HUB LISTING THE CLASSIC SERVERS ALREADY OUT THERE (docs/hub.md §
 // The classic adapter, engine/hub/browse.hpp). Five of the game's own dedicated servers on the
-// classic protocol (q1/net/qw_game.hpp on the engine's server core) run on the simulated network,
-// classic clients on four of them; none of them speaks the engine's status record or knows the
-// engine's master. A stand-in classic master lists four of them and one that is not running; the
-// fifth is named by hand. The hub reads them the way the game's server browser does (the classic
-// status query, `qw_query()`), and its index fills:
+// classic protocol (games/q1/net/qw_game.hpp on the engine's server core) run on the simulated
+// network, classic clients on four of them; none of them speaks the engine's status record or knows
+// the engine's master. A stand-in classic master lists four of them and one that is not running;
+// the fifth is named by hand. The hub reads them the way the game's server browser does (the
+// classic status query, `qw_query()`), and its index fills:
 //
 //   listed     every running server in the index with its record: name, map, mode, slots, the
 //              players with their teams and the team game's totals, the match's phase
@@ -40,9 +40,9 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_browse.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -400,7 +400,7 @@ const gl::LabSpec kSpec{
     "se-hub",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "engine/hub/browse (the classic adapter) with games/shooters_edge/q1/net/qw_browse",
+    "engine/hub/browse (the classic adapter) with games/shooters_edge/games/q1/net/qw_browse",
     "net",
     "Does Shooter's Edge's hub list the classic servers already running, found by a classic master "
     "and by name and read by the classic status query, with their players and teams, and drop one "

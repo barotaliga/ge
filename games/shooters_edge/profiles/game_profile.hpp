@@ -5,8 +5,8 @@
 // here and a second there (docs/shooters-edge.md § Profiles).
 //
 // - **Programs**: each mode's program files, looked for in order through the game's search path
-//   (client/files.hpp: a mod's folder over the base) by the game's adapter
-//   (client/game_adapter.hpp). Each file names its FORM (what kind of program it is: QC
+//   (client/content/files.hpp: a mod's folder over the base) by the game's adapter
+//   (client/module/game_adapter.hpp). Each file names its FORM (what kind of program it is: QC
 //   bytecode, a native game library, a sandboxed bytecode, the engine's own C++ mod) and its SIDE
 //   (the server's rules, the client's half, the menus), because the classic games differ in both:
 //   Quake's mod is one QC program for the server; Quake II's a native library for the
@@ -14,22 +14,22 @@
 //   for is named when it is found and passed over, never read as another. For Quake the
 //   multiplayer form's own name comes first, then the one name the single-player form also uses,
 //   so a multiplayer mod that ships either name runs; a QC file of the other mode's layout (the
-//   header's CRC, kits/progs/layout.hpp) is passed over, never run in the wrong mode.
+//   header's CRC, kits/quakec/layout.hpp) is passed over, never run in the wrong mode.
 // - **Demos**: the extensions a demo of this game is listed by and tried with when named without
 //   one, in order (a recording of another extension is still found by its bare name: the files'
-//   top level is searched for that name with any extension, client/timedemo.hpp), and the folder
-//   its packs keep them in (`demo_folder`: Quake II's `demos/`), where a bare name is looked for
-//   too.
+//   top level is searched for that name with any extension, client/demos/timedemo.hpp), and the
+//   folder its packs keep them in (`demo_folder`: Quake II's `demos/`), where a bare name is looked
+//   for too.
 // - **The fallback map**: where the window starts when the content holds no start map (the
 //   content row's `start_map`); empty: nowhere, the title and its menu (Quake's: Shooter's Edge
 //   has no game of its own, so the built-in arena is never a player's fallback).
 // - **The full game** is the content row's `full_game` file being in the packs.
 // - **The weapon groups**: what each number key picks with cl_weapongroups 1
-//   (client/weapon_groups.hpp), one list of the game's weapon keys a group, best first.
+//   (client/held/weapon_groups.hpp), one list of the game's weapon keys a group, best first.
 // - **The episodes**: each one's first map, in the order the start map opens them.
 // - **Items, their words and the sounds** a bot reads (items.hpp).
 // - **Place names**: how far one reaches by default (`loc_dist`) and whether its client's place
-//   macros (`$loc_here`, `$loc_there`) are there (client/place_names.hpp).
+//   macros (`$loc_here`, `$loc_there`) are there (client/chat/place_names.hpp).
 // - **The server's words** (words.hpp): the obituaries, the clock, the lobby and its countdown in
 //   the game's own words; empty: the mod's and the lobby's own.
 //
@@ -56,7 +56,7 @@ namespace shooters_edge::profiles {
 
 // What kind of program a file is: which runner it needs.
 enum class ProgramForm : uint8_t {
-  qc,                  // QC bytecode, run by kits/progs
+  qc,                  // QC bytecode, run by kits/quakec
   game_library,        // a native library exporting a game's rules (no runner yet)
   sandboxed_bytecode,  // a bytecode for a sandboxed machine of its own (no runner yet)
   cpp_mod,             // the engine's own C++ mod package (engine/mod)
@@ -103,9 +103,9 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   Arsenal arsenal;  // its weapons and armour as data, which our programs read (arsenal.hpp)
   std::span<const WordRow> words;  // what its server prints (words.hpp)
   // Each episode's first map, in order: the start map opens them one at a time, each once the
-  // one before is done (q1/server/campaign_episodes.hpp).
+  // one before is done (games/q1/server/campaign_episodes.hpp).
   std::span<const std::string_view> episode_maps;
-  // The number keys' weapon groups with cl_weapongroups 1 (client/weapon_groups.hpp): key 1's
+  // The number keys' weapon groups with cl_weapongroups 1 (client/held/weapon_groups.hpp): key 1's
   // first, each the game's weapon keys best first ("7 6").
   std::span<const std::string_view> weapon_groups;
   // Its maps carry their own single-player rules (Quake II's runner keeps the campaign: the
@@ -113,25 +113,25 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // the runner is kept from level to level, when no single-player program is found.
   bool rules_campaign = false;
   // With nothing loaded (no level, no server, no demo) its main menu stays up: closed, it opens
-  // again at once (client/main_menu.cpp); the console opened then drops over it.
+  // again at once (client/window/main_menu.cpp); the console opened then drops over it.
   bool menu_stays = false;
-  // The recordings played in turn behind its main menu (client/main.cpp's `menu_attract` auto),
-  // by name as `playdemo` takes them; "" none (the title's night stays).
+  // The recordings played in turn behind its main menu (client/window/main.cpp's `menu_attract`
+  // auto), by name as `playdemo` takes them; "" none (the title's night stays).
   std::string_view attract;
   // The sound played in place of one its packs lack, by name in the sound folder ("" none:
   // silence).
   std::string_view default_sound = {};
-  // Its own deathmatch rules on our arena (q1/server/rules_common_quake.cpp), named to the arena by
-  // the local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's
-  // own.
+  // Its own deathmatch rules on our arena (games/q1/server/rules_common_quake.cpp), named to the
+  // arena by the local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the
+  // arena's own.
   std::string_view arena_rules;
-  // How far a place name reaches by default, units (client/place_names.hpp's `loc_dist`): a point
-  // farther from the player than this is no place they are in (500 in every classic game); 0, no
-  // limit.
+  // How far a place name reaches by default, units (client/chat/place_names.hpp's `loc_dist`): a
+  // point farther from the player than this is no place they are in (500 in every classic game); 0,
+  // no limit.
   std::string_view place_range = "500";
   // Its classic look picks every colour of the picture from its palette's 256, as its own drawing
-  // did (client/world_draw.cpp's grade: Quake's); false, full colour (Quake II's renderer drew the
-  // textures' colours times their light with nothing picked).
+  // did (client/world/world_draw.cpp's grade: Quake's); false, full colour (Quake II's renderer
+  // drew the textures' colours times their light with nothing picked).
   bool palette_look = false;
   // Its model skins' last palette rows (app/classic_models.hpp's kFullbrightFirst up) light
   // themselves, as Quake's colour map keeps them; false, every texel lit as the rest of the skin
@@ -143,7 +143,7 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // The share of its maps' light on the water in them (bsp_liquids.hpp's `water_lit`).
   float water_lit = 1;
   // A bank of mist its maps paint (one unlit picture blended by its alpha) lies over the modern
-  // look's frame as the classic picture shows it (brush/app/material_scene.hpp's `mist_as_shown`).
+  // look's frame as the classic picture shows it (bsp/app/material_scene.hpp's `mist_as_shown`).
   bool mist_as_shown = false;
   // The same for its skies of thin clouds over a layer that covers (`sky_as_shown`).
   bool sky_as_shown = false;
@@ -151,10 +151,11 @@ struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one
   // plain (Quake's); false, frags bare and the words in the glyph sheet's second (green) set.
   bool board_frag_boxes = false;
   // Its rules are its game module's own and its matches its own server's: no program file is
-  // looked for, and the window's own server starts no map of it (client/map_load.cpp says so).
+  // looked for, and the window's own server starts no map of it (client/content/map_load.cpp says
+  // so).
   bool module_rules = false;
-  // How fast its console slides by default (`scr_conspeed`, client/game_start.hpp), and how much
-  // of that is a whole screen: lines a second of a 200-line screen (Quake's 300), or screens a
+  // How fast its console slides by default (`scr_conspeed`, client/window/game_start.hpp), and how
+  // much of that is a whole screen: lines a second of a 200-line screen (Quake's 300), or screens a
   // second.
   std::string_view conspeed = "3";
   double conspeed_screen = 1;
@@ -194,7 +195,8 @@ inline constexpr std::string_view kQ1Groups[] = {"7 6", "8", "3 2", "5 4", "1"};
 inline constexpr std::string_view kQ1Episodes[] = {"e1m1", "e2m1", "e3m1", "e4m1"};
 
 // Quake II's rules are a native library for one platform, which this build never loads: each
-// is named when found and passed over (our own runner plays its maps: q2/server/q2_server.hpp).
+// is named when found and passed over (our own runner plays its maps:
+// games/q2/server/q2_server.hpp).
 inline constexpr ProgramFile kQ2Programs[] = {
     {.name = "gamex86.dll", .form = ProgramForm::game_library},
     {.name = "gamex86_64.so", .form = ProgramForm::game_library},
@@ -208,7 +210,7 @@ inline constexpr std::string_view kQ2Demos[] = {".dm2",     ".mvd2", ".dm2.gz",
 // 1 the explosives (rockets, the grenade launcher, hand grenades), 2 the railgun, 3 the shotguns,
 // 4 the rapid fire guns (hyperblaster, chaingun, machinegun), 5 the blaster, 6 the BFG.
 // Quake II's held weapons' models, in its weapon order (its rules' table): each fires as its
-// model's folder names it (classicenhance's `classic_fire_of`).
+// model's folder names it (enhance's `classic_fire_of`).
 inline constexpr std::string_view kQ2Held[] = {
     "models/weapons/v_blast/tris.md2",  "models/weapons/v_shotg/tris.md2",
     "models/weapons/v_shotg2/tris.md2", "models/weapons/v_machn/tris.md2",

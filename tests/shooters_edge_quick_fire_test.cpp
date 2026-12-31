@@ -14,20 +14,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/quick_fire.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/held/quick_fire.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -50,7 +50,7 @@ std::vector<uint8_t> halls_pack() {
 }
 
 bool start(cl::Listen& l) {
-  static ge::progs::Progs progs;
+  static ge::quakec::Progs progs;
   std::string error;
   if (progs.statements.empty()) CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::SearchPath files;

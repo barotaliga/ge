@@ -10,7 +10,7 @@
 
 #include "check.hpp"
 #include "gen3/bot_settings.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_move.hpp"
 
 namespace {
 

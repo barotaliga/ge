@@ -1,5 +1,5 @@
-// Tests: the mod server's hooks and their order (games/shooters_edge/q1/server/commands.hpp and
-// qc_server.hpp). An assembled mod logs every hook it has with dprint: connecting (SetNewParms,
+// Tests: the mod server's hooks and their order (games/shooters_edge/games/q1/server/commands.hpp
+// and qc_server.hpp). An assembled mod logs every hook it has with dprint: connecting (SetNewParms,
 // ClientConnect, PutClientInServer; a spectator's SpectatorConnect), a frame (each player's
 // pre-think and post-think as its packet is read, then StartFrame; a spectator's think),
 // leaving, ClientKill; StartFrame once as a map loads, before its entities spawn; the client
@@ -12,18 +12,18 @@
 // ge:summary Tests: every hook's order and arguments, client command routing, chat, info, console
 // ge:keywords test qc hooks order client-command usercmd ge_clientcommand chatmessage
 // ge:keywords userinfo_changed localinfochanged consolecmd ge_shouldpause ge_pausedtic routing
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/assembler.hpp"
+#include "quakec/assembler.hpp"
 #include "shooter/client.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

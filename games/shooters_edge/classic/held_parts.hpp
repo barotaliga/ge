@@ -40,7 +40,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "morph/skin_file.hpp"
 #include "morph/tags.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -63,18 +63,18 @@ struct JoinedPart {
 // drawn.
 bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> parts,
                 std::span<const std::string> names, content::OpenedModel& out, std::string& error,
-                const brush::MaterialBook* book = nullptr);
+                const bsp::MaterialBook* book = nullptr);
 
 // Whether `name` is a weapon this joins (a third-family model, `.md3` or `.mdc`).
 bool joins_parts(std::string_view name);
 
 // The rules the scripts of a weapon's game are read by, from its file's kind: the compressed kind's
 // use words the other kind's reader refuses, and a refused material leaves its surface grey.
-brush::MaterialOptions joined_material_options(std::string_view name);
+bsp::MaterialOptions joined_material_options(std::string_view name);
 
 // The picture a surface naming `material` is drawn with: its script's first stage's (`book`, when
 // given, defines it), else the name as it stands.
-std::string surface_picture(const brush::MaterialBook* book, const std::string& material);
+std::string surface_picture(const bsp::MaterialBook* book, const std::string& material);
 
 // The weapon `name` ("models/weapons2/railgun/railgun.md3") and its hands, and its barrel when the
 // files hold one, joined at the eye into `out` (form morph, the rest and then the shot's frames
@@ -82,7 +82,7 @@ std::string surface_picture(const brush::MaterialBook* book, const std::string& 
 // `book` the game's materials, or null). False with `error` empty when the files do not
 // hold the weapon, else with why it was not joined (its hands missing, a part that does not read).
 bool held_parts(const content::SearchPath& files, std::string_view name, content::OpenedModel& out,
-                std::string& error, const brush::MaterialBook* book = nullptr,
+                std::string& error, const bsp::MaterialBook* book = nullptr,
                 double* fire_fps = nullptr);
 
 }  // namespace ge::classic

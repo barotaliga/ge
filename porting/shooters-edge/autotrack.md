@@ -199,7 +199,7 @@ switch as soon as the best changes.
 ## 5. What a reader gets from the MVD
 
 The per-player data a rating needs is all in the stream (our reader,
-`games/shooters_edge/client/demo.hpp`, already keeps the first three):
+`games/shooters_edge/client/demos/demo.hpp`, already keeps the first three):
 
 - **Stats per player**: mvdsv writes `svc_updatestat` (a byte value) or `svc_updatestatlong` in a
   record addressed to that player's stats, whenever a value changes: health, armour amount,

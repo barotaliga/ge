@@ -4,7 +4,7 @@ Exit: a campaign level and a match played with each game's items at their own nu
 Labs: `se-rtcw-match --wear=q1`, `rtcw-play --wear=q1`, `se-rtcw-level --map=village1 --wear=q1 --remix=<install>`
 
 Done 2026-12-24. With `sv_wear` naming a game (from `cr_items`), what lies about in Return to Castle Wolfenstein is
-that game's: which item stands for which is the table at the head of `rtcw/defs/rtcw_worn_items.hpp`, with each game's own
+that game's: which item stands for which is the table at the head of `games/rtcw/defs/rtcw_worn_items.hpp`, with each game's own
 points, rounds and limits. The server gives by it, the window draws and names by it.
 
 - **Armour** follows the worn game's rule on a player alone, its tier in `kRtcwStatWornArmour`: Quake's
@@ -16,7 +16,7 @@ points, rounds and limits. The server gives by it, the window draws and names by
   gun and the hyperblaster. Quake has no BFG: there the Tesla gun is a lightning gun too. Quake II's ball strikes
   what it passes and what its owner sees where it bursts (`RtcwCharge`'s `rays` and `sweeps`).
 - **The bots** and the campaign's tester weigh every worn weapon at the distance they stand at
-  (`rtcw/defs/rtcw_worn_choice.hpp`): from its own numbers alone, with no table of ranges. They lead what
+  (`games/rtcw/defs/rtcw_worn_choice.hpp`): from its own numbers alone, with no table of ranges. They lead what
   flies, aim a rocket at the feet, go nearer with what is worth more there, and do not reload.
 - **The other game's materials come first** for what is worn: both games name `scripts/models.shader` and some
   health and armour in it, and this game's are left over, their pictures in none of its packs

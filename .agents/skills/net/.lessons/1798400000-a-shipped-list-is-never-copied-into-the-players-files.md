@@ -1,7 +1,7 @@
 ---
 title: A list the game ships is asked beside the player's files, never copied into them
 date: 2026-12-27
-scope: engine/net/shared_servers.cpp, engine/browser/browser_shared.cpp
+scope: engine/net/shared_servers.cpp, engine/serverlist/browser_shared.cpp
 concepts: [shipped-masters, default-masters, servers-folder, upgrade, switched-off]
 ---
 

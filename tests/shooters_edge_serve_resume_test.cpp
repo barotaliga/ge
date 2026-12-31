@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "gen3/serve_impl.hpp"
-#include "shooters_edge/q3/net/q3_net_server.hpp"
+#include "shooters_edge/games/q3/net/q3_net_server.hpp"
 
 using namespace shooters_edge::net;
 

@@ -8,7 +8,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_free_look.hpp"
+#include "shooters_edge/client/demos/demo_free_look.hpp"
 
 namespace cl = shooters_edge::client;
 

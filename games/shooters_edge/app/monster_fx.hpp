@@ -19,8 +19,8 @@
 // - FLESH (`flesh`): what a zombie throws. Classic: a thin trail of blood specks.
 //
 // In the modern look each flies as a glob of its stuff or a ball of light, leaves a strand along
-// its way and a splat on the wall (client/world_fx_creatures.cpp, world_fx_orbs.cpp); here are the
-// lights they carry and land with, and what the hot ones throw.
+// its way and a splat on the wall (client/effects/world_fx_creatures.cpp, world_fx_orbs.cpp); here
+// are the lights they carry and land with, and what the hot ones throw.
 //
 // Every look is a pure function of where, when and a seed (ge::core::Rng), so a replay throws the
 // same. Every number is our own, in metres, seconds and kelvin.

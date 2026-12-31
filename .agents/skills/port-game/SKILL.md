@@ -1,12 +1,12 @@
 ---
 name: port-game
-description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit (tech kit) a game on an already ported technology links (kits/gen3) and the pattern for it: what the kit holds, what the game holds, how it plugs in, how a missing part is asked for (§ 7), its module for the standalone bots (bot/<id>), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, classicenhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
+description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit (tech kit) a game on an already ported technology links (kits/gen3) and the pattern for it: what the kit holds, what the game holds, how it plugs in, how a missing part is asked for (§ 7), its module for the standalone bots (bot/<id>), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, enhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
 ---
 
 # Port a game: the whole port, in one shape
 
 Shooter's Edge loads classic games and remixes them. Every game is one module,
-`games/shooters_edge/<id>/`, with the same folders, the same seams and the same shared features
+`games/shooters_edge/games/<id>/`, with the same folders, the same seams and the same shared features
 (the quality ladder, classic enhance, remix, the common settings), so a player, a remix and the
 next agent find each game's piece in the same place. **No earlier game is the template.** Each
 area's pattern comes from the game that does it best, and every game moves to it.
@@ -46,7 +46,7 @@ Decide this first, because it binds the whole session (AGENTS.md § THREE LICENC
 
 | You write | You may read directly | Otherwise |
 | --- | --- | --- |
-| The game's module (`<id>/`, GPL-2.0-or-later) | Its own source and community sources under v2 or later | |
+| The game's module (`games/<id>/`, GPL-2.0-or-later) | Its own source and community sources under v2 or later | |
 | A GPL-3.0-or-later game's module | Its own v3 source, for that module only | |
 | `engine/` or any MPL directory | nothing GPL | `clean-room` skill: a reader in another session |
 | Another tier, or a source no tier can take | nothing | `clean-room` skill |
@@ -67,7 +67,7 @@ link them and writes only to its own module.
 | 0. The ledger, then the module folder, `LICENSE.md`, `SE_GAMES`, the one-game build | `port-from-ledger` § 5, `plugins`, `build` | The ledger is committed in four halves with the reference's commit pinned, each row marked engine (the kit's) or game, its source in `lift/gpl-sources.json` before the first read, and `make build:<game>` links the module alone |
 | 0b. The generation kit linked (or started, for a new engine) | `gen3` (or a new kit's skill), `layering`, `lift` | The module includes nothing of the kit's first game; a build with the new game and without the first one links |
 | 1–2. The content row, the install and its load order | `classic`, `vfs` | The packs are named by SHA-256, and the game is told apart from every other row |
-| 3. The readers | `brush`, `morph` | A damaged file is refused with what is wrong |
+| 3. The readers | `bsp`, `morph` | A damaged file is refused with what is wrong |
 | 4. The adapter | `classic` | The window, console, menus and labs ask through it alone |
 | 5. The move and physics, its own copy in `defs/` | `move`, `shooter`, `determinism` | A golden over recorded steps holds it |
 | 6. The picture: quality 0 pixel-matched, 1 to 10, `vid_ref`; its rooms lit by their lamps, lamps hung in its style | `render`, `classic-compare`, `game-pictures` | Its comparison against the original's own frames passes at quality 0 (the original's reference checkout first: `classic-compare` § Quake III Arena's original, and the games after it) |
@@ -75,11 +75,11 @@ link them and writes only to its own module.
 | 8. Its settings, each `same` or `own`; the shared `competition` ruleset (`docs/porting/settings.md` § Rulesets) | `console`, `variables` | No undeclared clash, its cvars file is in its module, and its menu row and its server's `sv_ruleset` take `competition` |
 | 9. HUD and menus through `OwnLook`, over the engine's baseline pages; every page as rows, so `cr_menu se` draws it too; its mouse pointers as a table (`OwnLook::pointers`) | `ui`, `layering` § The baseline | Its `-hud` and `-menu` labs; no page the engine has (settings rows, config, controls, screenshots, recordings, server browser) written again |
 | 9b. Its place on the hub: its look, its own scoreboard's code on a server's record | `ui`, `net` | The hub's front page shows a match of it beside the others' (`docs/porting/online.md` step 5) |
-| 10. Classic enhance on every stage | `classicenhance` | No stage reports zero on the full packs |
+| 10. Classic enhance on every stage | `enhance` | No stage reports zero on the full packs |
 | 11–12. Rules in C++ in `server/`, and mods hosted | `progs`, `shooter`, `mod` | Bots play a match with a golden digest |
 | 13. Its own bots behind the game seam; its `sebot` module | `bots`, `shooterbots`, `gen3` | Its bots lab; `cr_bots <id>` seats its original's bots in another game; `sebot connect --game=<id>` plays it (`docs/sebot.md` § A game's module) |
 | 14. Recordings and network, black-box against the original; its recordings on DEMOS with mode, teams and scores (`demo_board`) | `net`, `replay` | Its interop lab: our client on its server, and its client on ours; on the third generation a table of the game's words over the shared script player (`games/shooters_edge/labs/gen3_interop.hpp`), one script on the original's server and on ours |
-| 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `classicenhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
+| 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `enhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players: the module has a `sample_recording` and `shooters_edge_live_map_games_test` passes with it |
 | 17. Action replays and autotrack: its events off the match's state, each moment's start, beats and two weights | `replay` | `docs/porting/demos.md` § Action replays and autotrack, every point; a launched kill and a hot streak found and replayed in a test |
 
@@ -173,7 +173,7 @@ that was asked for turned out to do nothing.
 5. The level, its characters, then events with their effects and sounds.
 6. The packs' own menu files on the kit's reader; the shell's pages stand in for the original's
    servers, saves, picture and sound pages. Read the hooks a game's screen has
-   (`client/game_screen.hpp`) before planning a page.
+   (`client/module/game_screen.hpp`) before planning a page.
 7. Settings: ask the window about each name in the original's list (`help <name>`: there, a
    spelling of a shared one, or missing), and only then write the game's own.
 

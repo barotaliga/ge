@@ -21,10 +21,10 @@
 #include "gpu/target.hpp"
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/warps.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/view/warps.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 
 namespace shooters_edge::labs {
 

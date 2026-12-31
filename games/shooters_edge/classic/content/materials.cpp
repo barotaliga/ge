@@ -2,7 +2,7 @@
 //
 // ge:summary Reads a game's material scripts from its search path into one material book
 // ge:keywords open_materials material_files materials scripts has_picture has_video
-// ge:skill classic brush
+// ge:skill classic bsp
 // ge:test tests/classic_content_materials_test.cpp
 #include "shooters_edge/classic/content/materials.hpp"
 
@@ -68,8 +68,8 @@ void add_pack_scripts(const SearchPath& files, std::string_view map,
 
 }  // namespace
 
-brush::MaterialFiles material_files(const SearchPath& files) {
-  brush::MaterialFiles out;
+bsp::MaterialFiles material_files(const SearchPath& files) {
+  bsp::MaterialFiles out;
   out.has_picture = [&files](std::string_view name) {
     // The mounted files, then the map pack open now, whose pictures fill in what they lack.
     const auto held = [&files](std::string_view file) {
@@ -78,14 +78,14 @@ brush::MaterialFiles material_files(const SearchPath& files) {
       const std::scoped_lock lock(slot.lock);
       return !slot.map.empty() && ge::vfs::find(slot.vfs, file) != nullptr;
     };
-    return !brush::picture_file(name, held).empty();
+    return !bsp::picture_file(name, held).empty();
   };
   out.has_video = [&files](std::string_view name) { return plays(files, name); };
   return out;
 }
 
-MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options,
-                           std::string_view map, const brush::MaterialOptions* guests) {
+MaterialSet open_materials(const SearchPath& files, const bsp::MaterialOptions& options,
+                           std::string_view map, const bsp::MaterialOptions* guests) {
   MaterialSet out;
   // A guest's script is its own file of the name, also where the played game has one of the same
   // name over it (two games of one family share a dozen: "sky", "liquid", "common").
@@ -98,14 +98,14 @@ MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions
     return std::string(bytes.begin(), bytes.end());
   };
   const auto read = [&](std::span<const std::string> scripts, bool guest,
-                        const brush::MaterialOptions& as) {
-    std::vector<brush::ScriptFile> texts;
+                        const bsp::MaterialOptions& as) {
+    std::vector<bsp::ScriptFile> texts;
     texts.reserve(scripts.size());
     for (const std::string& path : scripts) {
       std::vector<uint8_t> store;
       texts.push_back({path, text_of(path, guest, store)});
     }
-    return brush::read_materials(texts, material_files(files), as);
+    return bsp::read_materials(texts, material_files(files), as);
   };
   out.scripts = files_as_listed(files, "scripts/", ".shader", files.guest_sources);
   add_pack_scripts(files, map, out.scripts);
@@ -120,9 +120,9 @@ MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions
   return out;
 }
 
-brush::MaterialRules material_rules_of(const Profile& content, bool multiplayer) {
-  if (content.id != "rtcw") return brush::MaterialRules::q3;
-  return multiplayer ? brush::MaterialRules::rtcw_multi : brush::MaterialRules::rtcw_single;
+bsp::MaterialRules material_rules_of(const Profile& content, bool multiplayer) {
+  if (content.id != "rtcw") return bsp::MaterialRules::q3;
+  return multiplayer ? bsp::MaterialRules::rtcw_multi : bsp::MaterialRules::rtcw_single;
 }
 
 bool multiplayer_map(std::string_view map) {
@@ -132,7 +132,7 @@ bool multiplayer_map(std::string_view map) {
          map[2] == '_';
 }
 
-brush::MaterialRules material_rules_of_map(const Profile& content, std::string_view map) {
+bsp::MaterialRules material_rules_of_map(const Profile& content, std::string_view map) {
   return material_rules_of(content, multiplayer_map(map));
 }
 

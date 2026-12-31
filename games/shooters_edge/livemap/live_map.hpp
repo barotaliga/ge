@@ -4,7 +4,7 @@
 // off it.
 //
 // THE PLATE (`build_plate`, once a level, on any thread): the map drawn straight down from its
-// own faces (the engine's overview, engine/overview/plate.hpp, over the brush plugin's floors),
+// own faces (the engine's overview, engine/overview/plate.hpp, over the bsp plugin's floors),
 // the void a blueprint; the items the map places (`Spot`, with the seconds
 // each takes to come back), its teleporters joined to where they lead, its liquids' pixels kept for
 // the glints.
@@ -56,8 +56,8 @@
 #include <vector>
 
 #include "overview/plate.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/livemap/icons.hpp"
 #include "ui/draw.hpp"
 #include "ui/image.hpp"
@@ -103,7 +103,7 @@ struct Plate : ge::overview::Picture {
   std::vector<Link> links;
 };
 
-// The map file `bytes` (`maps/<name>.bsp`, any family the brush plugin reads) as a plate `max_px`
+// The map file `bytes` (`maps/<name>.bsp`, any family the bsp plugin reads) as a plate `max_px`
 // px on its long side; false with the reason when it does not read. A map that keeps its textures
 // outside (38, 46) takes them from `files` (read from any thread: the archives are held in
 // memory), a 46 map's scripts by the rules of `game`, the content row it belongs to (null: the
@@ -220,7 +220,7 @@ std::span<const uint8_t> recording_palette(const client::SearchPath& files,
                                            const client::DemoState& s, std::vector<uint8_t>& store);
 
 // The next slot to follow after `from` (each way by `dir`): a player playing (named, not a
-// spectator; client/demo_players.hpp's `can_follow`) in slot
+// spectator; client/demos/demo_players.hpp's `can_follow`) in slot
 // order, round the end; -1 when nobody plays.
 int next_followed(const client::DemoState& s, int from, int dir);
 

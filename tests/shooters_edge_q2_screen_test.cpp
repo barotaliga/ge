@@ -1,7 +1,8 @@
-// Tests: what the window draws round Quake II's bar (games/shooters_edge/q2/client/q2_bar.cpp):
-// the bar's whole-number scale, the centre print's lines (centred, cut at 40 letters, placed at
-// 35% of the screen or at 48 for a long message) and the crosshair left out when the packs hold
-// no picture of it; `aadump` and `dumpclients`, two asked in one frame, both answered.
+// Tests: what the window draws round Quake II's bar
+// (games/shooters_edge/games/q2/client/q2_bar.cpp): the bar's whole-number scale, the centre
+// print's lines (centred, cut at 40 letters, placed at 35% of the screen or at 48 for a long
+// message) and the crosshair left out when the packs hold no picture of it; `aadump` and
+// `dumpclients`, two asked in one frame, both answered.
 //
 // ge:summary Tests: Quake II's centre print and crosshair round its bar, and the bar's scale
 // ge:keywords test q2 centre-print crosshair status-bar scale add_q2_screen aadump dumpclients
@@ -17,8 +18,8 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/games/q2/client/q2_bar.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 

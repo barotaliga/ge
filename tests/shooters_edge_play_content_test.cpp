@@ -1,6 +1,6 @@
-// client/play_content.hpp: the files a match on a map draws from, named after a headless start
-// the map, the server's models and sounds, the basics and the pictures; a map the
-// files lack refused.
+// client/content/play_content.hpp: the files a match on a map draws from, named after a headless
+// start the map, the server's models and sounds, the basics and the pictures; a map the files lack
+// refused.
 //
 // ge:summary Test: the files a match on a map needs, for the hub's Play page
 // ge:keywords test play content files play_files map hub
@@ -9,26 +9,26 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/play_content.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/play_content.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 
 namespace {
 
-ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }
 
 // The fixture halls with four deathmatch spots and a rocket launcher, as `maps/halls.bsp`.
 cl::SearchPath halls() {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   for (const char* at : {"128 192 40", "400 96 40", "700 256 40", "544 700 40"})
     f.entities.push_back(
         entity({{"classname", "info_player_deathmatch"}, {"origin", at}, {"angle", "0"}}));
@@ -36,7 +36,7 @@ cl::SearchPath halls() {
   std::vector<uint8_t> bsp, pak;
   std::string error;
   cl::SearchPath files;
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error) ||
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error) ||
       !ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error) ||
       !cl::add_archive(files, "pak0.pak", std::move(pak), error))
     std::fprintf(stderr, "the fixture did not build: %s\n", error.c_str());

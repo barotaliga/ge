@@ -1,8 +1,8 @@
 // Spent cases: their kinds and landing sounds (shells.hpp).
 //
 // ge:summary Spent cases: sizes, looks and the landing sounds from their modes
-// ge:keywords classicenhance shells casing look sound modes
-// ge:skill classic classicenhance
+// ge:keywords enhance shells casing look sound modes
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_shells_test.cpp
 #include "shooters_edge/classic/enhance/shells.hpp"
 

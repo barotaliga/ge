@@ -3,7 +3,7 @@
 // ge:summary plan_map_pack and loose_maps: a map's needs resolved against the search path
 // ge:keywords map-pack plan_map_pack loose_maps map_needs repack material-needs shader-scripts
 // ge:keywords write_planned_map_pack pk3
-// ge:skill classic vfs brush
+// ge:skill classic vfs bsp
 // ge:test tests/classic_content_map_pack_build_test.cpp
 #include "shooters_edge/classic/content/map_pack_build.hpp"
 
@@ -13,10 +13,10 @@
 #include <set>
 #include <system_error>
 
-#include "brush/map.hpp"
-#include "brush/map_needs.hpp"
-#include "brush/material.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/map_needs.hpp"
+#include "bsp/material.hpp"
+#include "bsp/read.hpp"
 
 namespace ge::classic::content {
 namespace {
@@ -103,20 +103,20 @@ std::vector<std::string> picture_places(std::string_view name) {
 // script that defines it and every picture that definition draws (its stages' frames, its sky
 // box's sides), or, with no definition, the plain picture of that name. The scripts are the
 // game's listing, then (`own_pack`) the map's own pack's, as the game reads them.
-std::vector<MaterialNeed> material_needs(const SearchPath& files, const ge::brush::Map& bsp,
+std::vector<MaterialNeed> material_needs(const SearchPath& files, const ge::bsp::Map& bsp,
                                          bool own_pack) {
   std::vector<MaterialNeed> out;
-  if (bsp.family != ge::brush::Family::v46) return out;
+  if (bsp.family != ge::bsp::Family::v46) return out;
   std::vector<std::string> names;
   std::set<std::string> named;
   const auto name = [&](std::string_view n) {
-    const std::string key = ge::brush::material_key(n);
+    const std::string key = ge::bsp::material_key(n);
     if (!key.empty() && key != "noshader" && named.insert(key).second) names.push_back(key);
   };
-  for (const ge::brush::Texture& t : bsp.textures) name(t.name);
-  for (const ge::brush::Fog& f : bsp.fogs) name(f.material);
+  for (const ge::bsp::Texture& t : bsp.textures) name(t.name);
+  for (const ge::bsp::Fog& f : bsp.fogs) name(f.material);
   if (names.empty()) return out;
-  std::vector<ge::brush::ScriptFile> scripts;
+  std::vector<ge::bsp::ScriptFile> scripts;
   std::set<std::string> listed;
   for (const std::string& path : files_as_listed(files, "scripts/", ".shader")) {
     std::vector<uint8_t> store;
@@ -130,23 +130,23 @@ std::vector<MaterialNeed> material_needs(const SearchPath& files, const ge::brus
       if (low.starts_with("scripts/") && low.ends_with(".shader") && listed.insert(low).second)
         scripts.push_back({low, std::string(bytes.begin(), bytes.end())});
     }
-  const ge::brush::MaterialBook book = ge::brush::read_materials(scripts);
+  const ge::bsp::MaterialBook book = ge::bsp::read_materials(scripts);
   for (const std::string& key : names) {
-    const ge::brush::Material* m = book.find(key);
+    const ge::bsp::Material* m = book.find(key);
     if (m == nullptr || m->file.empty()) {  // a plain material: the picture of its name
       out.push_back({"picture", key, picture_places(key)});
       continue;
     }
     out.push_back({"material", key, {lower(m->file)}});
-    for (const ge::brush::Stage& stage : m->stages)
-      for (const ge::brush::Layer& layer : stage.layers)
-        for (const ge::brush::Picture& p : layer.frames)
-          if (p.kind == ge::brush::PictureKind::file && !p.name.empty())
+    for (const ge::bsp::Stage& stage : m->stages)
+      for (const ge::bsp::Layer& layer : stage.layers)
+        for (const ge::bsp::Picture& p : layer.frames)
+          if (p.kind == ge::bsp::PictureKind::file && !p.name.empty())
             out.push_back({"picture", key, picture_places(p.name)});
     for (const std::string* base : {&m->sky_outer, &m->sky_inner})
       if (!base->empty())
         for (int side = 0; side < 6; side++)
-          out.push_back({"picture", key, picture_places(ge::brush::sky_side(*base, side))});
+          out.push_back({"picture", key, picture_places(ge::bsp::sky_side(*base, side))});
   }
   return out;
 }
@@ -173,9 +173,9 @@ bool plan_map_pack(const SearchPath& files, const Profile& content, std::string_
             "; next: put the map in the game folder's maps folder";
     return false;
   }
-  ge::brush::Map bsp;
+  ge::bsp::Map bsp;
   std::string why;
-  if (!ge::brush::read_bsp(self.bytes, &bsp, &why)) {
+  if (!ge::bsp::read_bsp(self.bytes, &bsp, &why)) {
     error = out.map_file + " does not read: " + why;
     return false;
   }
@@ -196,9 +196,9 @@ bool plan_map_pack(const SearchPath& files, const Profile& content, std::string_
     bool optional = false, beside = false;
   };
   std::vector<Asked> asked;
-  for (const ge::brush::MapNeed& need : ge::brush::map_needs(bsp, out.map_file))
-    asked.push_back({std::string(ge::brush::need_name(need.kind)), need.from, need.any_of,
-                     need.optional, need.kind == ge::brush::NeedKind::beside});
+  for (const ge::bsp::MapNeed& need : ge::bsp::map_needs(bsp, out.map_file))
+    asked.push_back({std::string(ge::bsp::need_name(need.kind)), need.from, need.any_of,
+                     need.optional, need.kind == ge::bsp::NeedKind::beside});
   std::set<std::string> lined;  // a file many materials draw gets one line
   for (MaterialNeed& need : material_needs(files, bsp, own_pack))
     if (lined.insert(need.any_of.front()).second)

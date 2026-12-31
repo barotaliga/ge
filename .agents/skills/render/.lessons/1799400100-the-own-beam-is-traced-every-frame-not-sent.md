@@ -1,7 +1,7 @@
 ---
 title: The own lightning beam is traced every frame; the server's end jumps at the fire rate
 date: 2026-11-23
-scope: games/shooters_edge/client/own_beam.cpp
+scope: games/shooters_edge/client/held/own_beam.cpp
 concepts: [lightning, beam, fakeshaft, burn-line, marks, aim, own-beam, chords, corner, edge]
 ---
 

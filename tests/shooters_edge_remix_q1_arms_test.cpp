@@ -12,19 +12,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
-#include "shooters_edge/q1/defs/q1_arms.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_fight_kit.hpp"
-#include "shooters_edge/q2/server/q2_quake_arms.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q1/defs/q1_arms.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/games/q2/server/q2_quake_arms.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace sv = shooters_edge::server;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {

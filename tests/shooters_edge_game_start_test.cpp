@@ -1,6 +1,6 @@
-// A game started from SELECT GAME (games/shooters_edge/client/game_start.hpp): scr_conspeed in each
-// game's own unit turned into the console's speed, a switched game's default taken only when the
-// player kept the old one's, and the console held over the screen until the game is up.
+// A game started from SELECT GAME (games/shooters_edge/client/window/game_start.hpp): scr_conspeed
+// in each game's own unit turned into the console's speed, a switched game's default taken only
+// when the player kept the old one's, and the console held over the screen until the game is up.
 //
 // ge:summary Tests a game started from SELECT GAME: scr_conspeed per game, the console held, let go
 // ge:keywords test shooters-edge game-start scr_conspeed con_speed loading console
@@ -11,7 +11,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
-#include "shooters_edge/client/game_start.hpp"
+#include "shooters_edge/client/window/game_start.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pr = shooters_edge::profiles;

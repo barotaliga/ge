@@ -14,13 +14,13 @@
 // ge:keywords pause server-is-paused pause-released suicide-refused item_sigil rune serverflags
 // ge:keywords func_episodegate func_bossgate trigger_onlyregistered misc_teleporttrain
 // ge:keywords body-gibs corpse-burst death-frames bodyque
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/file.hpp"
-#include "progs/native.hpp"
+#include "quakec/file.hpp"
+#include "quakec/native.hpp"
 #include "shooters_edge/profiles/words.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge_qc_fixture.hpp"
@@ -28,7 +28,7 @@
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 namespace pf = shooters_edge::profiles;
 

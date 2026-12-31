@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's character cover and the hunt along a trail
 // ge:keywords test rtcw cast cover hunt trail ambush
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_cast_cover.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_cover.hpp"
 #include "check.hpp"
 
 namespace sv = shooters_edge::server;

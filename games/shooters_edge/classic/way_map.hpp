@@ -33,10 +33,10 @@
 #include "shooter/world.hpp"
 #include "shooterbots/way_world.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 class BrushTracer;
 struct Map;
-}  // namespace ge::brush
+}  // namespace ge::bsp
 
 namespace ge::classic {
 
@@ -53,10 +53,10 @@ struct WayMap {
     bool start = false;
   };
 
-  ge::shooter::BspWorld hulls;                     // 29 and BSP2
-  std::unique_ptr<ge::brush::BrushTracer> tracer;  // 38, 46: reads the map it was made of
-  ge::shooter::MoveWorld world, unbarred;          // with the shut doors, and without
-  std::vector<ge::shooterbots::WayZone> zones;     // a thing is an entity's index in the map
+  ge::shooter::BspWorld hulls;                   // 29 and BSP2
+  std::unique_ptr<ge::bsp::BrushTracer> tracer;  // 38, 46: reads the map it was made of
+  ge::shooter::MoveWorld world, unbarred;        // with the shut doors, and without
+  std::vector<ge::shooterbots::WayZone> zones;   // a thing is an entity's index in the map
   std::vector<ge::shooterbots::WayCarry> carries;
   std::vector<ge::shooterbots::WayThing> shut;  // the doors that stand shut
   std::vector<Spot> spots;
@@ -79,7 +79,7 @@ struct WayMapMode {
 };
 
 // `map` must outlive `out`. False with `error`: a family without a player's hull or brushes.
-bool way_map(const ge::brush::Map& map, const ge::shooterbots::WayWalker& body, WayMap* out,
+bool way_map(const ge::bsp::Map& map, const ge::shooterbots::WayWalker& body, WayMap* out,
              std::string* error, const WayMapMode& mode = {});
 // The door of entity `thing` has opened (or shut again).
 void way_map_door(WayMap& m, int32_t thing, bool open);

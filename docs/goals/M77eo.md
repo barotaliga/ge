@@ -14,5 +14,5 @@ out here, so no game has a setting the others lost.
 walk), `add_gen3_button` any other by its number, and `take_gen3_buttons` gives a join's move those held
 and those tapped since the last move. Quake III Arena's join reads them; its own copy is gone.
 
-Return to Castle Wolfenstein's join reads them the same way (`rtcw/net/rtcw_remote.cpp`), held by
+Return to Castle Wolfenstein's join reads them the same way (`games/rtcw/net/rtcw_remote.cpp`), held by
 `tests/rtcw_remote_test.cpp`.

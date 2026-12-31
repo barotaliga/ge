@@ -18,11 +18,12 @@ read. This skill decides the rung. The build contract (targets, includes, the ch
 | 1. Engine | `engine/<module>/` | any game would use it unchanged: a racer, a puzzle game and a shooter alike |
 | 2. Genre | `genres/<name>/` (`shooter`, `racing`) | every game of the genre would, as part of what the genre is (frags, the player move, the record book) |
 | 3. Kit | `kits/<name>/` | some games share it across genres and it is no genre: a map or model format, a body, the bots, a VM; an engine generation's technology every game on it needs (`kits/gen3`: the wire, the entity space, the bot library), its game's numbers handed in |
-| 4. Classic layer | `games/shooters_edge/classic/`, `<id>/defs/` | what the classic games share and nothing newer would: their packs and palette pictures, the glyph-sheet console over its backdrop, their protocol family, item roles; `defs/` holds one game's numbers that remix reads |
+| 4. Classic layer | `games/shooters_edge/classic/`, `games/<id>/defs/` | what the classic games share and nothing newer would: their packs and palette pictures, the glyph-sheet console over its backdrop, their protocol family, item roles; `defs/` holds one game's numbers that remix reads |
 | 5. Shell | `games/shooters_edge/` shared folders | only Shooter's Edge's own: the moon backdrop menu, the modern-corners HUD, the modern scoreboard, SELECT GAME, remix's pages, the first run, and the glue that hosts each game's rows |
-| 6. Game module | `games/shooters_edge/<id>/` | one game's own: its look, letters, words, rules, HUD and scoreboard drawing, protocol, recordings' format |
+| 6. Game module | `games/shooters_edge/games/<id>/` | one game's own: its look, letters, words, rules, HUD and scoreboard drawing, protocol, recordings' format |
 
-Fall Line sits beside Shooter's Edge at rungs 5 and 6 (`games/fall_line/`).
+Fall Line sits beside Shooter's Edge at rungs 5 and 6 (`games/fall_line/`); the kits only it links are
+in `games/fall_line/kits/`.
 
 ## The checklist: before the first edit of any piece
 
@@ -73,9 +74,9 @@ Where the baseline's newer pieces live, to copy from (M106h):
 | Config and controls pages | `engine/ui/menu_config_pages.hpp`, `engine/ui/menu_controls.hpp` |
 | Screenshots page | `engine/capture/gallery_page.hpp` |
 | A page of many rows: columns, the panel, the look at one row, in a game's letters | `engine/ui/list_page.hpp` (`docs/console.md` § The list page) |
-| Maps' pictures for such a page | `engine/browser/map_pictures.hpp` |
+| Maps' pictures for such a page | `engine/serverlist/map_pictures.hpp` |
 | Recordings page | `engine/replay/recordings_page.hpp` |
-| Server browser page | `engine/browser/server_browser.hpp` |
+| Server browser page | `engine/serverlist/server_browser.hpp` |
 | Scoreboard model, keys overlay | `engine/hud/scoreboard.hpp`, `engine/hud/keys_overlay.hpp` |
 | A long job shown to the player (the console's top right) | hold a `core::Busy`, `engine/core/busy.hpp` |
 | Letter kit | `engine/ui/letter_kit.hpp`, `engine/charset/letter_walk.hpp` |
@@ -90,9 +91,9 @@ Run it per area (one feature: recordings, TV, the menu, the HUD), or when a seco
 write what another has.
 
 1. List the area's files by rung: `make find Q="<area words>"`, then
-   `git ls-files games | grep -i <area>` split into shell folders and `<id>/` modules.
+   `git ls-files games | grep -i <area>` split into shell folders and `games/<id>/` modules.
 2. For each file above rung 1, ask the checklist again. Signs it sits too high: its body names no
-   game; two modules hold files of one shape (`q2/net/q2_tv*`, `q3/net/q3_tv*`); the area is on
+   game; two modules hold files of one shape (`games/q2/net/q2_tv*`, `games/q3/net/q3_tv*`); the area is on
    the baseline; the shell holds it but every game uses it.
 3. Each finding becomes a lift row in the area's goals file (`docs/goals/<row>.md`): what moves,
    from where, to which rung, and the licence path that

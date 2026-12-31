@@ -1,7 +1,7 @@
 ---
 title: A server's own recording ends in the middle of its broadcast; id 69 is the E of EndOfDemo
 date: 2026-12-30
-scope: games/shooters_edge/q1/net/qw_mv_state.cpp, games/shooters_edge/q1/net/qw_watch.cpp, games/shooters_edge/q1/net/qw_watch_tv.cpp
+scope: games/shooters_edge/games/q1/net/qw_mv_state.cpp, games/shooters_edge/games/q1/net/qw_watch.cpp, games/shooters_edge/games/q1/net/qw_watch_tv.cpp
 concepts: [relay, multiview, broadcast, disconnect, end-of-demo, late-viewer, map-check, watcher]
 ---
 

@@ -1,13 +1,13 @@
 // THE FORWARDER'S WEBTRANSPORT FACE (docs/hub.md § Playing in a browser): a game in a browser page
 // cannot send UDP, so it opens a WebTransport session here, naming its server in the path
 // (`/play?to=host:port`), and every datagram on that session goes on to the server as UDP, one
-// for one, as engine/forward copies any client's. The answers come back the same way onto the
+// for one, as engine/hops/forward copies any client's. The answers come back the same way onto the
 // session. The game on the page and the server never know the hop is there: the server sees the
 // forward's own socket as the player, as it would behind any forwarder.
 //
-// One `Forward` (engine/forward) does the copying, the allow list, the limit and the idle drop;
-// its client socket is a pipe transport (net/transport.hpp) over the WebTransport server, each
-// session a client at an address of its own (`session_address`: the simulated network's form,
+// One `Forward` (engine/hops/forward) does the copying, the allow list, the limit and the idle
+// drop; its client socket is a pipe transport (net/transport.hpp) over the WebTransport server,
+// each session a client at an address of its own (`session_address`: the simulated network's form,
 // never a routable one). A session opened to a destination the forward refuses is closed with the
 // refusal's words; a session that closes drops its client, and a client the forward drops closes
 // its session. An open session is its own keepalive (QUIC closes it when the page is gone), so a
@@ -36,7 +36,7 @@
 #include <string_view>
 #include <vector>
 
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/address.hpp"
 #include "net/pieces.hpp"
 #include "net/transport.hpp"

@@ -1,5 +1,5 @@
 // QUAKE II'S ROW FOR THE SQUAD (bot/squad/squad_client.hpp): a bot's seat is a Quake II client
-// (q2/net/q2_client.hpp) reading into its own recording, its world the Quake II mirror
+// (games/q2/net/q2_client.hpp) reading into its own recording, its world the Quake II mirror
 // (bot/q2/mirror.hpp), its nav walked by Quake II's move at the air acceleration the server states.
 //
 // What a Quake II server is told and read differently from QuakeWorld's:
@@ -23,7 +23,7 @@
 #pragma once
 
 #include "bot/squad/squad_client.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
 
 namespace shooters_edge::net {
 

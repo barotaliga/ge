@@ -1,4 +1,4 @@
-// Quake III Arena's multi-view broadcast (q3/net/q3_tv.hpp) and its server hooks
+// Quake III Arena's multi-view broadcast (games/q3/net/q3_tv.hpp) and its server hooks
 // (q3_serve_tv.hpp): a state written whole and as what changed reads back the same, an entity
 // shown to one client reaches that player's view alone, and a dedicated server's match recorded
 // by the server core plays back as every player saw it, from the start and from a seek; the
@@ -11,18 +11,18 @@
 #include <fstream>
 #include <memory>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/autorecord.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_tv.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -31,7 +31,7 @@ namespace {
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 std::vector<std::vector<uint8_t>> views(const Q3TvState& s) {
   std::vector<std::vector<uint8_t>> out(s.players.size());

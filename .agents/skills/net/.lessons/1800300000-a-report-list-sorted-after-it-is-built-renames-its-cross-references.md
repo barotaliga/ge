@@ -1,7 +1,7 @@
 ---
 title: A report field that names another player by place must be filled before the sort and moved with it; use report_sort_players
 date: 2026-12-09
-scope: engine/net/report.hpp, games/shooters_edge/net/tally.cpp, games/shooters_edge/q2/net/q2_match.cpp
+scope: engine/net/report.hpp, games/shooters_edge/net/tally.cpp, games/shooters_edge/games/q2/net/q2_match.cpp
 concepts: [match-report, rivals, report-sort-players, player-index, most-damaged]
 ---
 

@@ -3,13 +3,13 @@
 // ge:summary Test: a guest is read off its body, eased between frames, and its lines laid once
 // ge:keywords test rtcw classic-remix sv_monsters guest scene frame-between rail bolt
 // ge:skill classic render testing
-#include "shooters_edge/rtcw/client/rtcw_guest_scene.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_guest_scene.hpp"
 
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_guest_gibs.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_guest_gibs.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_casts.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

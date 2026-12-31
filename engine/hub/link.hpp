@@ -1,7 +1,7 @@
 // THE HUB'S LINKS (docs/hub.md § Open in the game): the Join, Spectate, Watch and Play buttons on
 // a hub's pages are links in the game's own scheme (its HubSpec's id, `link_scheme`), which the
-// player's machine hands to the game's CLI (`<game>_cli link open <link>`, engine/gamecli) once the
-// CLI has registered the scheme (`<game>_cli link register`):
+// player's machine hands to the game's CLI (`<game>_cli link open <link>`, engine/cli/game) once
+// the CLI has registered the scheme (`<game>_cli link register`):
 //
 //   <scheme>://join/<host[:port]>             start the game on that server
 //   <scheme>://spectate/<host[:port]>         ... as a spectator

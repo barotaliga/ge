@@ -3,7 +3,7 @@
 //
 // ge:summary The records and calls a hosted client game and menu module share
 // ge:keywords screen-module refdef refentity glconfig stretch-pic name-handle tag
-// ge:skill gen3 progs ui
+// ge:skill gen3 quakec ui
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #include "gen3/screen_module.hpp"
 
@@ -12,11 +12,11 @@
 #include <utility>
 
 #include "gen3/text.hpp"
-#include "progs/qvm.hpp"
+#include "quakec/qvm.hpp"
 
 namespace ge::gen3 {
 
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 namespace vm3 = hosted;
 
 void ScreenFrame::clear() {
@@ -162,7 +162,7 @@ int32_t register_font(ScreenModule& m, int32_t points, int32_t to) {
   if (!m.host.read || !m.host.read("fonts/fontImage_" + std::to_string(points) + ".dat", bytes) ||
       bytes.size() != kFont)
     return 0;
-  uint8_t* p = ge::progs::qvm_ptr(m.vm, to, static_cast<uint32_t>(kFont), "a font's record");
+  uint8_t* p = ge::quakec::qvm_ptr(m.vm, to, static_cast<uint32_t>(kFont), "a font's record");
   if (p == nullptr) return 0;
   std::memcpy(p, bytes.data(), kFont);
   for (size_t g = 0; g < kGlyphs; g++) {

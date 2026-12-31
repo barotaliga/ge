@@ -10,7 +10,7 @@
 // ge:test tests/shooter_slide_test.cpp tests/shooter_pmove_test.cpp
 #include "shooter/slide.hpp"
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 
 namespace ge::shooter {
 
@@ -168,7 +168,7 @@ void set_find_ground(CollideBody& b) {
 
 constexpr CollisionSet kSet{
     .id = "q1",
-    .trace_rules = ge::brush::TraceRules::q2,
+    .trace_rules = ge::bsp::TraceRules::q2,
     .options = kCollideSamePlane,
     .step = kStepHeight,
     .reach = kReach,

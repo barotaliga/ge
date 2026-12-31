@@ -44,7 +44,7 @@ std::string ServersPage::setting(std::string_view name) const {
 
 bool ServersPage::open() {
   if (previewing()) {  // joined from the look at a server last time: the page opens on the list
-    ge::browser::BrowserInput back;
+    ge::serverlist::BrowserInput back;
     back.back = true;
     ServerBrowser::input(back);
   }
@@ -55,7 +55,7 @@ bool ServersPage::open() {
 }
 
 void ServersPage::take_sheet(std::vector<ge::ui::Rect> rows,
-                             std::vector<ge::browser::LookButton> buttons,
+                             std::vector<ge::serverlist::LookButton> buttons,
                              const ge::ui::Rect& heads, std::vector<ge::ui::Rect> column_cells) {
   heads_ = heads;
   column_cells_ = std::move(column_cells);
@@ -66,7 +66,7 @@ std::string ServersPage::said() const {
   if (!columns_note_.empty()) return columns_note_;
   if (!watch_note_.empty()) return watch_note_;
   if (!note().empty()) return note();
-  const std::optional<ge::browser::WaitingFor> w = waiting();
+  const std::optional<ge::serverlist::WaitingFor> w = waiting();
   if (!w) return "";
   return "Waiting for a place on " + w->name + " (" + std::to_string(w->people) + "/" +
          std::to_string(w->slots) + "). Q stops waiting.";
@@ -78,15 +78,15 @@ int ServersPage::picked() const {
              : -1;
 }
 
-ge::browser::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
+ge::serverlist::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
   // What it said of a server stands until the next key.
   if (in.letter != 0 || in.up || in.down || in.left || in.right || in.accept || in.back || in.click)
     watch_note_.clear();
   if (columns_.up()) {
     columns_.input(in, column_cells_, columns_note_);
-    return ge::browser::BrowserResult::none;
+    return ge::serverlist::BrowserResult::none;
   }
-  ge::browser::BrowserInput keys;
+  ge::serverlist::BrowserInput keys;
   keys.back = in.back;
   keys.join = in.accept && in.letter != ' ';  // a recipe's SPACE is ENTER on the menu's own pages
   keys.up = in.up;
@@ -101,9 +101,9 @@ ge::browser::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
     return ServerBrowser::input(keys);
   }
   const bool on_heads = in.click && heads_.contains(in.pointer_x, in.pointer_y);
-  if (view() == ge::browser::BrowserView::list && (in.letter == 'c' || on_heads)) {
+  if (view() == ge::serverlist::BrowserView::list && (in.letter == 'c' || on_heads)) {
     columns_.arrange();
-    return ge::browser::BrowserResult::none;
+    return ge::serverlist::BrowserResult::none;
   }
   // The page's letters as fields, none of them one of the menu's own keys (W, A, S, D and R:
   // engine/platform/menu_keys.hpp), which the browser's reading of typed text would take.
@@ -130,7 +130,7 @@ ge::browser::BrowserResult ServersPage::input(const ge::ui::MenuInput& in) {
     watch_note_ = !e.answered && !stale(picked()) ? "No answer from it yet."
                   : e.info.max_spectators > 0     ? "Its places for spectators are taken."
                                                   : "It takes no spectators.";
-    return ge::browser::BrowserResult::none;
+    return ge::serverlist::BrowserResult::none;
   }
   if (in.letter >= '1' && in.letter <= '9') keys.saved = in.letter - '1';
   return ServerBrowser::input(keys);

@@ -1,16 +1,16 @@
 // LAB `se-models`: THE THINGS ON A MAP AS THE WINDOW DRAWS THEM. A map under the baseline mod as
 // a listen server, its items dropped to the floor, then each kind of thing it placed seen from a
-// little way off in both looks, drawn as the window draws them (client/world_draw.hpp with
-// client/world_models.hpp): the ARMOUR, a HEALTH box, an AMMO box, a WEAPON lying about, a
+// little way off in both looks, drawn as the window draws them (client/world/world_draw.hpp with
+// client/world/world_models.hpp): the ARMOUR, a HEALTH box, an AMMO box, a WEAPON lying about, a
 // TORCH or a FLAME (static: the server forgot them), and the view from the spawn. Then the
-// player WARPING (client/warps.hpp, client/world_fx.hpp, labs/warp_film.hpp): blown in as ash
-// from ahead of him at three moments, then crumbling into ash the wind takes at three; and the
-// player with a rocket's glow beside him (the dynamic lights on the models). The armour and the
+// player WARPING (client/view/warps.hpp, client/effects/world_fx.hpp, labs/warp_film.hpp): blown in
+// as ash from ahead of him at three moments, then crumbling into ash the wind takes at three; and
+// the player with a rocket's glow beside him (the dynamic lights on the models). The armour and the
 // weapon also COMING BACK (r_respawns): taken, then their last half second as a blue hologram
 // filling in to solid.
 //
 // With `--pak` (a pack holding the map, its models and `gfx/palette.lmp`) it is the pack's own
-// map (`--map`, default e1m1); without one, the fixture halls (kits/brush) with the fixture
+// map (`--map`, default e1m1); without one, the fixture halls (kits/bsp) with the fixture
 // model (kits/morph) under the names the mod asks for (`--models=iqm`: the test limb as a
 // skeletal model instead, assets/iqm.hpp), so the loader and the passes run on any machine. The
 // models loaded by kind and the things placed by kind are deterministic metrics; the pictures are
@@ -34,9 +34,9 @@
 #include "assets/iqm.hpp"
 #include "assets/test_model.hpp"
 #include "assets/tga.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -47,16 +47,16 @@
 #include "morph/write.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/effects.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/qc_world.hpp"
 #include "shooters_edge/labs/gpu_se_models.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "vfs/pak.hpp"
@@ -66,15 +66,15 @@ namespace {
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace ls = ge::lab::liquid_scene;
 namespace es = ge::lab::explosion_scene;
 namespace lm = ge::core::libm;
 namespace models_lab = shooters_edge::labs::models_lab;
 
-ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }
@@ -195,7 +195,7 @@ void run(gl::Lab& lab) {
   const int settle = static_cast<int>(lab.arg_num("settle"));
   std::string error;
   cl::SearchPath files;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   const bool own = lab.arg("pak").empty();
   std::string map_name = own ? "halls" : lab.arg("map");
   if (own) {
@@ -212,8 +212,8 @@ void run(gl::Lab& lab) {
       return;
     }
   } else {
-    ge::brush::app::Pack pack;
-    if (!ge::brush::app::read_pack(lab.arg("pak"), &pack, &error) ||
+    ge::bsp::app::Pack pack;
+    if (!ge::bsp::app::read_pack(lab.arg("pak"), &pack, &error) ||
         !cl::add_archive(files, lab.arg("pak"), std::move(pack.bytes), error)) {
       lab.fail(error, "Pass --pak=<a pack with maps, progs and gfx/palette.lmp>. Skill: shooter.");
       return;
@@ -224,13 +224,13 @@ void run(gl::Lab& lab) {
   cl::ListenOptions opt = shooters_edge::net::listen_options();
   if (const std::string& which = lab.arg("progs"); !which.empty()) {
     if (!shooters_edge::server::own_mod(which, progs, error)) {
-      lab.fail("se-models: " + error, "next: pass --progs=campaign. Skill: progs.");
+      lab.fail("se-models: " + error, "next: pass --progs=campaign. Skill: quakec.");
       return;
     }
     opt.console = {"deathmatch 0"};
     opt.files = &files;
   } else if (!cl::baseline_progs(progs, error)) {
-    lab.fail(error, "The baseline mod should compile. Skill: progs.");
+    lab.fail(error, "The baseline mod should compile. Skill: quakec.");
     return;
   }
   cl::Listen l;
@@ -247,7 +247,7 @@ void run(gl::Lab& lab) {
   }
   br::Map world;
   if (!br::read_bsp(l.map->file, &world, &error)) {
-    lab.fail(error, "The map read for the server should read again. Skill: brush.");
+    lab.fail(error, "The map read for the server should read again. Skill: bsp.");
     return;
   }
 
@@ -530,10 +530,10 @@ void run(gl::Lab& lab) {
     if (k == kPowered) {
       // Both powers handed to him and a frame run, so the mod lights him with both.
       for (const char* f : {"super_damage_finished", "invincible_finished"}) {
-        const ge::progs::Def* def = ge::progs::find_field(progs, f);
+        const ge::quakec::Def* def = ge::quakec::find_field(progs, f);
         if (def != nullptr)
-          *ge::progs::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, me.entity,
-                                   def->offset) =
+          *ge::quakec::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, me.entity,
+                                    def->offset) =
               std::bit_cast<uint32_t>(float(l.server->sv.time + 30));
       }
       cl::listen_frame(l, {});
@@ -592,7 +592,8 @@ const gl::LabSpec kSpec{
     "se-models",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/world_models (the packs' models, sprites and items in the world)",
+    "games/shooters_edge/client/world/world_models (the packs' models, sprites and items in the "
+    "world)",
     "shooter",
     "Do the items, weapons, armour, health and ammo boxes, the torches' flames, the globes and the "
     "bubbles a map places "

@@ -1,4 +1,4 @@
-// How `ge bench`, `ge profile`, `ge mem` and `ge leaks` read what they measured (engine/cli/
+// How `ge bench`, `ge profile`, `ge mem` and `ge leaks` read what they measured (engine/cli/ge/
 // perf.hpp): a bench answer becomes a line a seed and, beside a tagged run, a warning on a step
 // that got slower past the noise; a profile lists every zone and notes a step with no zone; mem
 // warns on a hot path that allocates and names its zone; and a leak report, LeakSanitizer's or
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/perf.hpp"
+#include "cli/ge/perf.hpp"
 #include "play/load.hpp"
 #include "prof/zones.hpp"
 

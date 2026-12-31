@@ -5,7 +5,7 @@ Labs: `campaign-play`, before and after
 
 Seen while Return to Castle Wolfenstein's 22 levels were played on the shared player (M77gk). It is told
 as behaviour only: the shared part is under version 2 or later and that game's side under version 3, so
-whoever takes this row reads this list and the shared part, never `games/shooters_edge/rtcw/`.
+whoever takes this row reads this list and the shared part, never `games/shooters_edge/games/rtcw/`.
 
 **Finding his way on**
 

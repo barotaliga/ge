@@ -22,10 +22,10 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 
 namespace {
 

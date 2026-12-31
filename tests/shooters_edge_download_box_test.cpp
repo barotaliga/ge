@@ -1,5 +1,6 @@
-// The file coming in the game's letters (games/shooters_edge/client/download_box.hpp): the box's
-// lines, and when it is drawn: with a file coming, outside classic mode, once the glyphs are read.
+// The file coming in the game's letters (games/shooters_edge/client/join/download_box.hpp): the
+// box's lines, and when it is drawn: with a file coming, outside classic mode, once the glyphs are
+// read.
 //
 // ge:summary Tests: the download box's lines, and when it is drawn
 // ge:keywords test download download-box joining-screen classic-mode
@@ -9,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/download_box.hpp"
+#include "shooters_edge/client/join/download_box.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "ui/draw.hpp"
 

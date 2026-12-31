@@ -1,7 +1,7 @@
 ---
 title: Measure a carried game's bytes on the socket, and suspect the pump rate before the traffic
 date: 2026-12-02
-scope: engine/net/tunnel.hpp, engine/net/connection.cpp, games/shooters_edge/q3/net/q3_host.hpp
+scope: engine/net/tunnel.hpp, engine/net/connection.cpp, games/shooters_edge/games/q3/net/q3_host.hpp
 concepts: [tunnel, node, ack, pump-rate, flush, bytes-a-second, native-link, socket-counters]
 ---
 

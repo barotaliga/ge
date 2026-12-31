@@ -4,8 +4,8 @@
 // ge:summary Test: serverstatus's block for both games' answers and refusals; download's checks
 // ge:keywords test serverstatus status-response players score ping
 // ge:skill net testing
+#include "shooters_edge/games/q1/net/q1_join.hpp"
 #include "shooters_edge/net/serverstatus.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
 
 #include <chrono>
 #include <string>
@@ -14,9 +14,9 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_downloads.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_downloads.hpp"
 
 namespace cn = shooters_edge::net;
 

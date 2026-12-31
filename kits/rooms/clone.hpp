@@ -22,7 +22,7 @@
 // it, unless the clone is asked for placeholders: then it is drawn plain and reported. The one
 // thing read from the pixels is a texture's mean colour, the flat colour a far face is drawn in.
 //
-// COORDINATES go through `brush::to_engine` (metres, y up); a projection is recovered from the
+// COORDINATES go through `bsp::to_engine` (metres, y up); a projection is recovered from the
 // surface lying on a face (the texel coordinates of its largest triangle solved for the axes in
 // the face's plane), so the face's texels land where the map put them. An ENTITY's `origin` is
 // written in metres in the engine's frame and its `angle` (degrees anticlockwise from the map's
@@ -37,7 +37,7 @@
 // ge:summary Clones a version 29 or BSP2 map into a room level: tree cells to brushes, texture map
 // ge:keywords clone cloner bsp convert brush cell leaf node-tree merge subtree texture-map texmap
 // recipe ge:keywords placeholder entity origin angle heading model group liquid sky smooth arch
-// ge:skill rooms brush
+// ge:skill rooms bsp
 // ge:test tests/rooms_clone_test.cpp
 #pragma once
 
@@ -48,7 +48,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "rooms/level.hpp"
 
 namespace ge::rooms {
@@ -95,7 +95,7 @@ struct CloneReport {
 // `map` cloned into `*out` (linked). False, with what failed and what to do in `*error`, for a
 // family the cloner does not read yet, a texture the map does not name (without placeholders),
 // or more textures than a level's 255 materials.
-bool clone_map(const brush::Map& map, const TextureMap& textures, const CloneOptions& options,
+bool clone_map(const bsp::Map& map, const TextureMap& textures, const CloneOptions& options,
                Level* out, CloneReport* report, std::string* error);
 
 }  // namespace ge::rooms

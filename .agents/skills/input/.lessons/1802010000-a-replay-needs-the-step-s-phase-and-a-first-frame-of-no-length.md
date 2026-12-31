@@ -1,7 +1,7 @@
 ---
 title: A replay needs the step's phase, and a first frame of no length
 date: 2026-12-31
-scope: games/shooters_edge/client/main_controls.cpp, games/shooters_edge/client/main_frame.cpp
+scope: games/shooters_edge/client/window/main_controls.cpp, games/shooters_edge/client/window/main_frame.cpp
 concepts: [controls-recording, play-back, fixed-step, drift, step-phase]
 ---
 

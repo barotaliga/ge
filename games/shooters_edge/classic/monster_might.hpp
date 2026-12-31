@@ -54,8 +54,8 @@ constexpr MonsterMatch match_might(const MonsterMight& own, const MonsterMight& 
   return m;
 }
 
-// The keys of a map's entity that say it (client/remix.hpp's `remix_monsters` writes them, the
-// games' rules read them as the monster is spawned); an entity without them is its own.
+// The keys of a map's entity that say it (client/remix/remix.hpp's `remix_monsters` writes them,
+// the games' rules read them as the monster is spawned); an entity without them is its own.
 inline constexpr std::string_view kMatchHealthKey = "match_health";
 inline constexpr std::string_view kMatchHarmKey = "match_harm";
 

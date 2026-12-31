@@ -13,7 +13,7 @@
 //
 // ge:summary Damages one script of a list by a seeded stream for the material parity check
 // ge:keywords parity material shader-scripts damaged mutate seeded working-area
-// ge:skill brush
+// ge:skill bsp
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 

@@ -15,12 +15,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/toolkit/replay.hpp"
 #include "replay/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "replay_merge_sample.hpp"
 #include "replay_sample_format.hpp"
-#include "toolkit/replay.hpp"
 
 using namespace ge::toolkit;
 namespace fs = std::filesystem;

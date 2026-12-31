@@ -1,6 +1,6 @@
-// `ge find` and `ge explain` (engine/cli/index.hpp) over this tree: a file's tag block and header
-// are read, the engine's tree is found, a search ranks the file that lists a word as a keyword
-// first, and explain resolves a path, an include-style path, a function and a word.
+// `ge find` and `ge explain` (engine/cli/ge/index.hpp) over this tree: a file's tag block and
+// header are read, the engine's tree is found, a search ranks the file that lists a word as a
+// keyword first, and explain resolves a path, an include-style path, a function and a word.
 //
 // ge:summary Tests: tag blocks read; ge find ranks keyword hits first; ge explain resolves
 // ge:keywords test cli ge find explain tags ranking engine-root declaration
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/index.hpp"
+#include "cli/ge/index.hpp"
 
 using namespace ge::cli;
 

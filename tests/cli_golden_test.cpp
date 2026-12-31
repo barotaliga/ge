@@ -1,4 +1,4 @@
-// `ge digest` and `ge golden` (engine/cli/golden.hpp), the parts that need no build: a golden's
+// `ge digest` and `ge golden` (engine/cli/ge/golden.hpp), the parts that need no build: a golden's
 // two versions compared column by column under its header's names, a header of prose naming no
 // column, rows added and gone, a double's bits shown as the double, and the golden files a test's
 // source names.
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/golden.hpp"
+#include "cli/ge/golden.hpp"
 
 using namespace ge::cli;
 
@@ -176,10 +176,11 @@ TEST(a_labs_program_that_never_started_is_an_error_with_its_first_line) {
 
 TEST(a_changed_asset_reaches_the_labs_that_read_it_by_path) {
   const auto a =
-      asset_changes({"kits/skier/assets/skier/skier.glb", "kits/skier/assets/skier/build.py",
-                     "kits/skier/assets/skier/data.cpp", "engine/core/math.hpp"});
-  CHECK(a.size() == 1 && a[0].root == "kits/skier" && a[0].name == "skier");
-  CHECK(reads_asset("kits/skier/labs/anim_lab.cpp", "", a[0]));
+      asset_changes({"games/fall_line/kits/skier/assets/skier/skier.glb",
+                     "games/fall_line/kits/skier/assets/skier/build.py",
+                     "games/fall_line/kits/skier/assets/skier/data.cpp", "engine/core/math.hpp"});
+  CHECK(a.size() == 1 && a[0].root == "games/fall_line/kits/skier" && a[0].name == "skier");
+  CHECK(reads_asset("games/fall_line/kits/skier/labs/anim_lab.cpp", "", a[0]));
   CHECK(reads_asset("games/g/labs/views_lab.cpp", "load(\"skier.glb\")", a[0]));
   CHECK(!reads_asset("games/g/labs/sled_lab.cpp", "#include \"sled.hpp\"", a[0]));
 }
@@ -187,6 +188,7 @@ TEST(a_changed_asset_reaches_the_labs_that_read_it_by_path) {
 TEST(changed_data_reaches_the_labs_that_name_its_directory) {
   const auto d =
       data_dirs({"games/g/qc/common/items.qc", "games/g/qc/README.md", "games/g/server/mod.cpp",
-                 "kits/skier/assets/skier/skier.glb", "tests/digests/glide.txt", "games/g/top.qc"});
+                 "games/fall_line/kits/skier/assets/skier/skier.glb", "tests/digests/glide.txt",
+                 "games/g/top.qc"});
   CHECK((d == std::set<std::string>{"games/g/qc/", "games/g/qc/common/"}));
 }

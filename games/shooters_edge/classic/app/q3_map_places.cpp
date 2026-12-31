@@ -2,7 +2,7 @@
 //
 // ge:summary Entities read into placed brush models and portal places
 // ge:keywords q3 map-places q3_rest_models q3_rest_portals entities origin camera direction
-// ge:skill classic brush
+// ge:skill classic bsp
 #include "shooters_edge/classic/app/q3_map_places.hpp"
 
 #include <algorithm>
@@ -14,7 +14,7 @@
 
 namespace ge::classic::app {
 
-namespace ba = brush::app;
+namespace ba = bsp::app;
 
 namespace {
 
@@ -28,9 +28,9 @@ void three(const std::string& text, float out[3]) {
   }
 }
 
-const brush::Entity* named(const brush::Map& map, const std::string& name) {
+const bsp::Entity* named(const bsp::Map& map, const std::string& name) {
   if (name.empty()) return nullptr;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     if (e.get("targetname") == name) return &e;
   }
   return nullptr;
@@ -38,9 +38,9 @@ const brush::Entity* named(const brush::Map& map, const std::string& name) {
 
 // The way a camera looks before it is sent: at its own target, else round the compass by its
 // angle, −1 straight up and −2 straight down.
-void camera_aim(const brush::Map& map, const brush::Entity& camera, const float from[3],
+void camera_aim(const bsp::Map& map, const bsp::Entity& camera, const float from[3],
                 float look[3]) {
-  if (const brush::Entity* aim = named(map, camera.get("target")); aim != nullptr) {
+  if (const bsp::Entity* aim = named(map, camera.get("target")); aim != nullptr) {
     float at[3];
     three(aim->get("origin"), at);
     for (int k = 0; k < 3; ++k) look[k] = at[k] - from[k];
@@ -56,9 +56,9 @@ void camera_aim(const brush::Map& map, const brush::Entity& camera, const float 
 
 }  // namespace
 
-std::vector<ba::PlacedModel> q3_rest_models(const brush::Map& map) {
+std::vector<ba::PlacedModel> q3_rest_models(const bsp::Map& map) {
   std::vector<ba::PlacedModel> out;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
     ba::PlacedModel at;
@@ -70,13 +70,13 @@ std::vector<ba::PlacedModel> q3_rest_models(const brush::Map& map) {
   return out;
 }
 
-std::vector<ba::PortalPlace> q3_rest_portals(const brush::Map& map) {
+std::vector<ba::PortalPlace> q3_rest_portals(const bsp::Map& map) {
   std::vector<ba::PortalPlace> out;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     if (e.get("classname") != "misc_portal_surface") continue;
     ba::PortalPlace place;
     three(e.get("origin"), place.origin);
-    if (const brush::Entity* camera = named(map, e.get("target")); camera != nullptr) {
+    if (const bsp::Entity* camera = named(map, e.get("target")); camera != nullptr) {
       place.mirror = false;
       three(camera->get("origin"), place.camera);
       float look[3] = {1, 0, 0};
@@ -114,7 +114,7 @@ constexpr std::string_view kTeamTextures[] = {"textures/ctf2/redteam01", "textur
 
 }  // namespace
 
-std::vector<std::string> q3_swap_targets(const brush::Map& map,
+std::vector<std::string> q3_swap_targets(const bsp::Map& map,
                                          std::span<const std::string> team_pictures) {
   std::vector<std::string> out;
   const auto add = [&out](std::string_view name) {
@@ -122,7 +122,7 @@ std::vector<std::string> q3_swap_targets(const brush::Map& map,
     if (!held.empty() && std::find(out.begin(), out.end(), held) == out.end())
       out.push_back(std::move(held));
   };
-  for (const brush::Entity& e : map.entities) add(e.get_any_case("targetShaderNewName"));
+  for (const bsp::Entity& e : map.entities) add(e.get_any_case("targetShaderNewName"));
   const bool teams = std::any_of(map.textures.begin(), map.textures.end(), [](const auto& t) {
     return std::find(std::begin(kTeamTextures), std::end(kTeamTextures), looked_up(t.name)) !=
            std::end(kTeamTextures);
@@ -132,9 +132,9 @@ std::vector<std::string> q3_swap_targets(const brush::Map& map,
   return out;
 }
 
-std::vector<uint32_t> q3_swap_sources(const brush::Map& map) {
+std::vector<uint32_t> q3_swap_sources(const bsp::Map& map) {
   std::vector<std::string> named;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     std::string name = looked_up(e.get_any_case("targetShaderName"));
     if (!name.empty()) named.push_back(std::move(name));
   }

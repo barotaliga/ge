@@ -1,7 +1,7 @@
 ---
 title: When he waits for something that never happens, ask what bars it and compare its box with the original's
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_game_rules.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_game_rules.cpp
 concepts: [stuck, trigger, counter, zombie, absmin, linked-box, angle, entity-dump, campaign, rtcw]
 ---
 

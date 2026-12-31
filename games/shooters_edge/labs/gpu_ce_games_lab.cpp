@@ -19,7 +19,7 @@
 // ge:summary Classic enhance in every game: each game's spot at quality 0/5/10, each switch off
 // ge:keywords ce-games classic-enhance every-game switches r_quality matrix quality-0 quality-10
 // ge:keywords enhanced-textures relief rebake switch-off feature-check m107
-// ge:skill classicenhance labs
+// ge:skill enhance labs
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -33,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "console/console.hpp"
@@ -46,16 +46,16 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "vfs/zip.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #endif
 
 namespace {
@@ -125,9 +125,9 @@ bool spots_of(const std::string& games, const std::string& views, std::vector<Sp
 }
 
 // The map's first player start, the eye a standing player's over it.
-void first_start(const ge::brush::Map& map, Spot& s) {
+void first_start(const ge::bsp::Map& map, Spot& s) {
   for (const char* kind : {"info_player_deathmatch", "info_player_start"})
-    for (const ge::brush::Entity& e : map.entities) {
+    for (const ge::bsp::Entity& e : map.entities) {
       if (e.get("classname") != kind) continue;
       std::sscanf(e.get("origin").c_str(), "%f %f %f", &s.eye[0], &s.eye[1], &s.eye[2]);
       s.eye[2] += 24;
@@ -311,7 +311,7 @@ void run(gl::Lab& lab) {
         std::string why = "ce-games: no world of ";
         why.append(s.map).append(" for ").append(what).append(": ").append(error);
         lab.fail(why,
-                 "Read the gpu: lines above (games/shooters_edge/client/world_draw.cpp). "
+                 "Read the gpu: lines above (games/shooters_edge/client/world/world_draw.cpp). "
                  "Skill: render.");
       };
       if (a.off == nullptr) {
@@ -360,7 +360,7 @@ void run(gl::Lab& lab) {
                  "That game never reads the switch: find where Quake reads it "
                  "(make find Q=\"" +
                      std::string(a.label) +
-                     "\") and give the game's frame the same. Skill: classicenhance.");
+                     "\") and give the game's frame the same. Skill: enhance.");
     }
     gl::Picture three = gl::create_picture(int(w) * 3 + 40, int(h) + 30, {24, 26, 30});
     const char* names[3] = {"QUALITY 0", "QUALITY 5", "QUALITY 10"};
@@ -384,9 +384,9 @@ const gl::LabSpec kSpec{
     "ce-games",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/world_draw.hpp (the world's frame) under classic enhance's "
+    "games/shooters_edge/client/world/world_draw.hpp (the world's frame) under classic enhance's "
     "switches (games/shooters_edge/classic/enhance_switches.hpp)",
-    "classicenhance",
+    "enhance",
     "Is every enhanced feature drawn in every classic game: does each game's spot differ at "
     "quality 5 and 10 from quality 0, and does switching each feature off change the picture?",
     {{"games", "fixture",

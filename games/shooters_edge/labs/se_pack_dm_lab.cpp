@@ -26,15 +26,15 @@
 #include "bot/brain/knowledge.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/q1/runs/q1_pack_fight.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "pack_mod.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -43,10 +43,10 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace fb = shooters_edge::bots;
 namespace sv = shooters_edge::server;
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 using ge::core::num::to_fixed;
 using In = std::vector<std::pair<std::string, std::string>>;
 
@@ -91,9 +91,8 @@ void run(gl::Lab& lab) {
   pg::Progs progs;
   fb::PackFightOptions o;
   if (game.empty()) {
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &maps.halls,
-                              &error)) {
-      lab.fail("se-pack-dm: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &maps.halls, &error)) {
+      lab.fail("se-pack-dm: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
       return;
     }
     if (!shooters_edge::client::baseline_progs(progs, error)) {

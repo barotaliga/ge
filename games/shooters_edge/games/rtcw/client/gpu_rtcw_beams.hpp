@@ -1,0 +1,65 @@
+// A LEVEL'S SEARCHLIGHTS AS MESHES: each lamp's sweep kept, its beam traced on the frame's map, the
+// disc of light cut to what it strikes, and the light and the glare it gives.
+//
+// ge:summary Searchlights drawn: beams, the discs they throw, their light and their glare
+// ge:keywords rtcw return-to-castle-wolfenstein searchlight spotlight beam light-shaft client
+// ge:skill render
+// ge:test tests/rtcw_beams_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <span>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "bsp/mark_cut.hpp"
+#include "bsp/trace.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "render/glows.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+
+namespace shooters_edge::client {
+
+class RtcwBeamsDrawn {
+ public:
+  void read(const ThingsRead& r, ge::classic::RtcwRelease release);
+  static ge::bsp::app::MeshRoom room();
+  void step(const RtcwScene& scene, const ge::bsp::Map& map, ge::bsp::BrushTracer& tracer,
+            const RtcwGlowEye& eye);
+  void add_discs(ge::gen3::MeshList& list) const;
+  void add(ge::gen3::MeshList& list, const RtcwGlowEye& eye);
+
+  std::span<const RtcwTrailLight> lights() const { return lights_; }
+  // The frame's: one for each lamp that shines.
+  std::span<const ge::render::Glow> glares() const { return glares_; }
+  uint32_t glare_material() const { return disc_material_; }
+
+  struct Lamp {
+    float origin[3] = {};
+    bool broken = false;
+    ge::gen3::FigureAxes head{}, foot{};  // the head tips, its foot only turns
+  };
+  std::span<const Lamp> lamps() const { return lamps_; }
+
+ private:
+  struct Disc {
+    float way[3] = {};
+    ge::bsp::MarkCut cut;
+  };
+  std::map<std::string, ge::classic::RtcwCameraPath, std::less<>> paths_;
+  std::unordered_map<int32_t, int32_t> since_;  // by entity: when it began to sweep
+  uint32_t beam_material_ = 0, disc_material_ = 0;
+  int32_t shot_ = 0;  // what stops a beam
+  // The frame's.
+  std::vector<Lamp> lamps_;
+  std::vector<RtcwBeam> beams_;
+  std::vector<Disc> discs_;
+  std::vector<RtcwTrailLight> lights_;
+  std::vector<ge::render::Glow> glares_;
+  std::vector<RtcwBeamSheet> sheets_;
+};
+
+}  // namespace shooters_edge::client

@@ -1,6 +1,7 @@
-// Tests: Quake III Arena's credits on the way out (games/shooters_edge/q3/menu/q3_credits.cpp):
-// the lines laid down the screen, EXIT GAME?'s YES opening them, any key quitting, and the
-// game's other own screens still opened by their words through the same hook.
+// Tests: Quake III Arena's credits on the way out
+// (games/shooters_edge/games/q3/menu/q3_credits.cpp): the lines laid down the screen, EXIT GAME?'s
+// YES opening them, any key quitting, and the game's other own screens still opened by their words
+// through the same hook.
 //
 // ge:summary Tests: Quake III Arena's credits screen: the layout, YES opens it, a key quits
 // ge:keywords test q3 credits exit-game quit menu_own own-screen
@@ -10,12 +11,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/q3/menu/q3_credits.hpp"
+#include "shooters_edge/games/q3/menu/q3_error_box.hpp"
+#include "shooters_edge/games/q3/menu/q3_look.hpp"
+#include "shooters_edge/games/q3/menu/q3_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
-#include "shooters_edge/q3/menu/q3_credits.hpp"
-#include "shooters_edge/q3/menu/q3_error_box.hpp"
-#include "shooters_edge/q3/menu/q3_look.hpp"
-#include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace {
 

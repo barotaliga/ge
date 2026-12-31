@@ -18,8 +18,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "progs/entity_text.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "quakec/entity_text.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -44,8 +44,8 @@ Told told(std::string_view classname, std::string_view played, std::string_view 
   std::string out, error;
   CHECK_MSG(cl::remix_monsters(one(classname), played, to, out, nullptr, error, nullptr, match),
             error);
-  std::vector<ge::progs::EntityBlock> blocks;
-  CHECK(ge::progs::parse_entity_text(out.c_str(), blocks, error) && blocks.size() == 1);
+  std::vector<ge::quakec::EntityBlock> blocks;
+  CHECK(ge::quakec::parse_entity_text(out.c_str(), blocks, error) && blocks.size() == 1);
   Told t;
   for (const auto& [k, v] : blocks[0].pairs) {
     if (k == "classname") t.name = v;

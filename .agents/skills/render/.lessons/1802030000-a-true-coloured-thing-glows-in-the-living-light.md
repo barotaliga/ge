@@ -1,7 +1,7 @@
 ---
 title: A thing of its own true colours glows in the living light unless it takes a share of it
 date: 2026-12-24
-scope: games/shooters_edge/client/world_draw_casings.cpp, games/shooters_edge/client/world_draw_creatures.cpp
+scope: games/shooters_edge/client/world/world_draw_casings.cpp, games/shooters_edge/client/world/world_draw_creatures.cpp
 concepts: [living-light, spent-case, fullbright, albedo, small-things]
 ---
 

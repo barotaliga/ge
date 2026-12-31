@@ -13,7 +13,7 @@
 #include "shooters_edge/classic/rtcw_map.hpp"
 
 namespace cl = ge::classic;
-using ge::brush::Family;
+using ge::bsp::Family;
 
 TEST(a_map_finds_its_games_row_by_its_family_and_version) {
   CHECK(cl::map_look(Family::v29, 29).game == "q1" && cl::map_look(Family::bsp2, 29).game == "q1");

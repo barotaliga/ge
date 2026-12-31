@@ -3,14 +3,14 @@
 #
 # THE PICTURE PARITY CHECK (a working-area tool, porting/README.md): every JPEG picture given,
 # decoded by the decoder Quake III Arena bundles as the game's loader drives it (original.c) and by
-# kits/brush's reader (`brush picture`), and the two lists of sizes and RGBA hashes held to each
+# kits/bsp's reader (`brush picture`), and the two lists of sizes and RGBA hashes held to each
 # other by text.
 #
 #   porting/parity/q3-pictures/run.sh <quake3 checkout> <folder of .jpg files>...
 #
 # The checkout is the reference beside this one (porting/README.md names it); the pictures are the
 # player's own, unpacked from their packs to a scratch folder (every `.jpg` under each folder is
-# read). Needs `brush` built (cmake --build build/debug --target brush; PRESET picks another).
+# read). Needs `bsp` built (cmake --build build/debug --target brush; PRESET picks another).
 # Prints the counts and exits 1 when any picture differs; the two lists stay in the work folder
 # (WORK, a temporary folder by default). A grey picture is left out of the comparison: the game's
 # loader runs past its buffer on one, ours reads it as grey.

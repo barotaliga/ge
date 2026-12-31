@@ -13,15 +13,15 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
 #include "temp_dir.hpp"
 
 namespace rtcw_watched {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;
 namespace gs = ge::server;

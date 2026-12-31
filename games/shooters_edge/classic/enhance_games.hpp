@@ -14,10 +14,10 @@
 //   player against QuakeWorld (docs/goals/M107.md).
 //
 // ge:summary Every classic-enhance switch against every classic game: works, partly, missing
-// ge:keywords classicenhance switches matrix every-game m107 game-reach ce-games q1 qw q2 q3 rtcw
+// ge:keywords enhance switches matrix every-game m107 game-reach ce-games q1 qw q2 q3 rtcw
 // ge:keywords mission-packs team-arena gap
-// ge:skill classicenhance
-// ge:test tests/shooters_edge_classicenhance_games_test.cpp
+// ge:skill enhance
+// ge:test tests/shooters_edge_enhance_games_test.cpp
 #pragma once
 
 #include <cstddef>

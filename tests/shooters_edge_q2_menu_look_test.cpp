@@ -1,6 +1,6 @@
-// Quake II's pages in their own places (games/shooters_edge/q2/menu/q2_menu_look.hpp): GAME's rows
-// centred down the screen and written from 16 px left of the middle, the gap kept; LOAD's slots
-// from 58 px above the middle, the autosave apart; QUIT the quit picture alone with no row to
+// Quake II's pages in their own places (games/shooters_edge/games/q2/menu/q2_menu_look.hpp): GAME's
+// rows centred down the screen and written from 16 px left of the middle, the gap kept; LOAD's
+// slots from 58 px above the middle, the autosave apart; QUIT the quit picture alone with no row to
 // point at; CREDITS climbing from the window's foot; a page it does not place left to the shared
 // layout; the table's own rows (QUIT asks, MULTIPLAYER's three rows then more...).
 //
@@ -16,10 +16,10 @@
 #include "assets/pcx.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/games/q2/menu/q2_pages.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
-#include "shooters_edge/q2/menu/q2_menu_look.hpp"
-#include "shooters_edge/q2/menu/q2_pages.hpp"
 #include "ui/draw.hpp"
 #include "vfs/search.hpp"
 

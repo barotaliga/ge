@@ -1,6 +1,6 @@
-// Your own body in your eyes (games/shooters_edge/client/own_body.hpp): each game's build puts
-// the neck under and behind the eye, and the figure drawn from the eyes stands upright, faces the
-// look, carries nothing and is cut at the neck.
+// Your own body in your eyes (games/shooters_edge/client/figures/own_body.hpp): each game's build
+// puts the neck under and behind the eye, and the figure drawn from the eyes stands upright, faces
+// the look, carries nothing and is cut at the neck.
 //
 // ge:summary Tests v_body's game half (builds, the neck cut) and the breath held under water
 // ge:keywords test v_body own-body own_body_build own_body_figure body-cut
@@ -10,8 +10,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/own_body.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/figures/own_body.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 
 namespace {
 

@@ -1,7 +1,7 @@
-// Quake II's shots as one code over a host (q2/defs/q2_shots.hpp), fired in a world of planes: how
-// many rounds each weapon sends and how wide, a muzzle past a wall, a round into water and out of
-// it, the rail through bodies, a grenade's throw. Every rules that fires Quake II's weapons runs
-// this code, so what holds here holds at home and borrowed.
+// Quake II's shots as one code over a host (games/q2/defs/q2_shots.hpp), fired in a world of
+// planes: how many rounds each weapon sends and how wide, a muzzle past a wall, a round into water
+// and out of it, the rail through bodies, a grenade's throw. Every rules that fires Quake II's
+// weapons runs this code, so what holds here holds at home and borrowed.
 //
 // ge:summary Tests Quake II's shared shots over a world of planes: rounds, water, the rail, a throw
 // ge:keywords test q2_shots q2_fire_rounds q2_round_to q2_rail q2_grenade_throw one-path host
@@ -11,8 +11,8 @@
 
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q2/defs/q2_shots.hpp"
-#include "shooters_edge/q2/defs/q2_whole_aim.hpp"
+#include "shooters_edge/games/q2/defs/q2_shots.hpp"
+#include "shooters_edge/games/q2/defs/q2_whole_aim.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

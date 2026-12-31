@@ -1,7 +1,7 @@
 // LAB `se-q2-models`: QUAKE II'S THINGS AS THE WINDOW DRAWS THEM. Its models are the second
 // triangle-model family (kits/morph read.hpp, magic IDP2) with their skins named as picture
 // files of the game's, and its sprites name a picture a frame (IDS2); Quake II's adapter opens
-// both (client/adapter_parts.cpp `open_model`) into the forms the window's world draws.
+// both (client/module/adapter_parts.cpp `open_model`) into the forms the window's world draws.
 //
 // Without `--game` it is our own: a model and a sprite written by the fixture writers in that
 // family, with their pictures, in a pack, opened through Quake II's adapter, their counts the
@@ -10,9 +10,9 @@
 // listen server as a single-player game; every model the server lists is opened (the counts by
 // kind measured), and each kind of thing it placed (a weapon, armour, health, ammo, another item,
 // a monster, the player as another sees him) is shot from a little way off in both looks. Then the
-// poses (q2/server/q2_poses.hpp): a strip of a monster's runs and one of the player's sequences,
-// each at the frame the rules set for it, a strip of the armour turning where it lies and one of
-// it coming back as a hologram (r_respawns); with
+// poses (games/q2/server/q2_poses.hpp): a strip of a monster's runs and one of the player's
+// sequences, each at the frame the rules set for it, a strip of the armour turning where it lies
+// and one of it coming back as a hologram (r_respawns); with
 // `--looks` the player again in each look named, as another who chose it is seen: PRIVATE
 // pictures only, never committed.
 //
@@ -32,7 +32,7 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -41,24 +41,24 @@
 #include "morph/write.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_look.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_gibs.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_poses.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_look.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_gibs.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_poses.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace gc = ge::classic;
@@ -68,7 +68,7 @@ namespace {
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ls = ge::lab::liquid_scene;
 namespace lm = ge::core::libm;
 namespace pf = shooters_edge::profiles;
@@ -272,8 +272,8 @@ void run(gl::Lab& lab) {
     return;
   }
   const std::string map_name = lab.arg("map");
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -682,7 +682,7 @@ void run(gl::Lab& lab) {
       break;
     }
     // THE SHELLS: the player as another sees him under each power
-    // (games/shooters_edge/q2/defs/q2_look.hpp).
+    // (games/shooters_edge/games/q2/defs/q2_look.hpp).
     float shell_eye[3];
     if (eye_for(me.origin, 72.0f, 16.0f, shell_eye)) {
       const ge::render::FrameView v = view_of(me, shell_eye, true);
@@ -767,7 +767,7 @@ void run(gl::Lab& lab) {
       break;
     }
     // THE GIBS: a body thrown apart where the player stands, the pieces flying, spinning and
-    // lying still (q2/server/q2_gibs.hpp), filmed from one place as the rules move them.
+    // lying still (games/q2/server/q2_gibs.hpp), filmed from one place as the rules move them.
     float gib_eye[3];
     if (eye_for(me.origin, 96.0f, 40.0f, gib_eye)) {
       ge::render::FrameView v = view_of(me, gib_eye, true);
@@ -824,7 +824,7 @@ const gl::LabSpec kSpec{
     "se-q2-models",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "kits/morph's second model family and client/adapter_parts.cpp's open_model (Quake II's "
+    "kits/morph's second model family and client/module/adapter_parts.cpp's open_model (Quake II's "
     "models and sprites in the world)",
     "morph",
     "Do Quake II's models and sprites open with their skin pictures, and do its weapons, "

@@ -19,7 +19,7 @@
 #include <span>
 #include <string_view>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 
 namespace ge::classic {
 
@@ -29,7 +29,7 @@ struct LivingLook {
   double mood = 0;      // r_living_mood
   double bright = 1.2;  // r_living_bright: a version 29 map halfway to how it was first shown
   double dark = 0;      // r_living_dark
-  double shadows = 0;   // r_living_shadows: brush::LivingInput::lean
+  double shadows = 0;   // r_living_shadows: bsp::LivingInput::lean
   // The share of that light a fog in the air gives back (render::FlatFog::tint): as bright as the
   // walls it hides look by it, so a lit hall's fog glows and a dark one's stays dark.
   double fog = 0.24;
@@ -49,7 +49,8 @@ struct LampRow {
   LampSuit suit = LampSuit::told;
   // `walls`: the words of a castle's textures' names, and those of ground that is no wall.
   std::span<const std::string_view> stone = {}, ground = {};
-  bool own_torch = false;  // its files hold a torch of its own (client/hung_lamps.hpp's kGameTorch)
+  bool own_torch =
+      false;  // its files hold a torch of its own (client/world/hung_lamps.hpp's kGameTorch)
 };
 
 // What r_colored_lights 2 ("as the game's own renderer first drew it") shows of a light's colour.
@@ -81,7 +82,7 @@ struct MapLook {  // NOLINT(clang-analyzer-optin.performance.Padding): a row a g
   std::string_view game;  // the content row's id (content/profile.hpp)
   // The maps that are its own: of these families and, where two games share a family, this
   // version (0: any).
-  brush::Family first = brush::Family::v29, last = brush::Family::v29;
+  bsp::Family first = bsp::Family::v29, last = bsp::Family::v29;
   int32_t version = 0;
 
   LivingLook living{};
@@ -110,7 +111,7 @@ struct MapLook {  // NOLINT(clang-analyzer-optin.performance.Padding): a row a g
 // Every game's row, in the order of their families.
 std::span<const MapLook> map_looks();
 // The row of the game whose map is of `family` and `version` (its header's).
-const MapLook& map_look(brush::Family family, int32_t version);
-const MapLook& map_look(const brush::Map& map);
+const MapLook& map_look(bsp::Family family, int32_t version);
+const MapLook& map_look(const bsp::Map& map);
 
 }  // namespace ge::classic

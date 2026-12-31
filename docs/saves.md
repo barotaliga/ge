@@ -108,7 +108,7 @@ index. The engine walks vectors, strings, optionals, fixed arrays, pairs, enums 
 **A field that cannot be forgotten.** A describe may unpack the type into every one of its fields
 first (`auto& [a, b, c] = v;`): a field added to the type and not to its describe then does not
 compile. Return to Castle Wolfenstein's saves do so for every type
-(`games/shooters_edge/rtcw/server/rtcw_save_fields.hpp`, `RTCW_SAVED`); what a save must not hold is
+(`games/shooters_edge/games/rtcw/server/rtcw_save_fields.hpp`, `RTCW_SAVED`); what a save must not hold is
 named there and left unwritten, with the reason beside it.
 
 ## The run saved (M25b)
@@ -208,7 +208,7 @@ file's front. It comes from either source a game has:
   readback ring), when the game has a window: any RGBA goes through `save::put_picture`.
 
 Shooter's Edge's window does the second for every game that saves through its shell
-(`games/shooters_edge/client/save_shot.hpp`): the save is written at once, the next frame of its map
+(`games/shooters_edge/client/window/save_shot.hpp`): the save is written at once, the next frame of its map
 is drawn without the menu and the console and copied back, and the save's file is written again
 with the picture in it. LOAD and SAVE show it on the save's row (`menu/save_pictures.hpp`), before
 any file the game's menu table names; a classic page shows it outside classic mode only.
@@ -294,14 +294,14 @@ reads it back instead of building it again.
 - **The key** names everything the content depends on: the game's words for the setup (the map's
   kind, seed and generator version) and the STAMP of the code that builds it. `ge_source_stamp`
   (`cmake/SourceStamp.cmake`) hashes every source file under the directories named
-  (`kits/mountain` and `engine/core` for Fall Line's maps) into a constant, rebuilt when any
+  (`games/fall_line/kits/mountain` and `engine/core` for Fall Line's maps) into a constant, rebuilt when any
   of them changes. Changed generator code is a new key, so it never reads a stale map.
 - **An entry** is a save file of kind `content`, named by the key's hash. Its meta holds the whole
   key, which is checked, and one chunk holds the value.
 - **A cache is a cache:** a miss, a damaged entry, another key behind the same name, or a chunk
   newer than this build reads makes `get` answer false. The caller builds the content and `put`s
   it, and a bad entry is removed. A full disk costs only the next load's speed.
-- **The map described:** `kits/mountain/mapgen/level_io.hpp` describes every type a `Level`
+- **The map described:** `games/fall_line/kits/mountain/mapgen/level_io.hpp` describes every type a `Level`
   holds. That covers the ski area's runs, lifts, courses and routes, a race course with the map
   it was set over, and a ski jump's venue surface. `tests/mountain_level_io_test.cpp` holds the
   round trip to the map's digest and to the same bytes written again.

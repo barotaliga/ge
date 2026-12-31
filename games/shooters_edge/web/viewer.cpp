@@ -17,14 +17,14 @@
 // viewer says hello as a viewer, the node's messages are turned back into the replay file as it
 // grows (tv/node.hpp's `Watch`), and its whole blocks are unpacked into the recording as they come
 // (`unpack_more`). Until then the canvas says when it starts, in the game's own letters
-// (client/tv_waiting_screen.hpp). Play starts two blocks in, so a block's second of travel is
+// (client/tv/tv_waiting_screen.hpp). Play starts two blocks in, so a block's second of travel is
 // already in hand; when the recording runs out before the next block, the picture holds its last
 // frame.
 //
 // A PLAYLIST ON THE AIR (docs/tv.md § A playlist on the air): a node that broadcasts a playlist
 // answers the viewer's ask with its entries and where the broadcast stands; the entry on the air
 // is fetched over the same WebSocket and played from that moment with the demo's own controls
-// (client/tv_program.hpp: Tab the playlist, `.` and `,` the next and the previous, S shuffle, B
+// (client/tv/tv_program.hpp: Tab the playlist, `.` and `,` the next and the previous, S shuffle, B
 // back to live). The page's address follows what plays (`#demo=<hash>&t=<seconds>`), so the link
 // in the address bar opens that moment; a reload returns to the broadcast.
 //
@@ -47,25 +47,25 @@
 #include "render/moon.hpp"
 #include "shooters_edge/app/effects.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_players.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/map_load.hpp"
-#include "shooters_edge/client/page_settings.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_live.hpp"
-#include "shooters_edge/client/tv_program.hpp"
-#include "shooters_edge/client/tv_waiting_screen.hpp"
-#include "shooters_edge/client/watched_player.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/map_load.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
+#include "shooters_edge/client/tv/tv_program.hpp"
+#include "shooters_edge/client/tv/tv_waiting_screen.hpp"
+#include "shooters_edge/client/tv/watched_player.hpp"
+#include "shooters_edge/client/window/page_settings.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/livemap/watch.hpp"
 #include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/join.hpp"
@@ -149,7 +149,7 @@ bool fetch_map(const ge::web::ViewerArgs& a, const std::string& map, cl::SearchP
 struct Live {
   int socket = -1;
   ge::tv::Watch watch;
-  cl::TvLive live;  // the stream onto the demo (client/tv_live.hpp)
+  cl::TvLive live;  // the stream onto the demo (client/tv/tv_live.hpp)
   bool open = false;
 };
 
@@ -262,19 +262,20 @@ int main(int argc, char** argv) {
   std::unique_ptr<cl::LoadedMap> map;
   cl::WorldDrawPtr world;
   size_t world_models = 0;
-  cl::MapLoad made;  // the figures the world was made with (client/map_load.hpp's `demo_models`)
+  cl::MapLoad
+      made;  // the figures the world was made with (client/content/map_load.hpp's `demo_models`)
   cl::DemoFx demo_fx;
   cl::FxFrame fx;
   cl::FxScene scene;
   cl::OwnHandFire own_hand;
-  cl::WatchedPlayer watched;            // his weapon and his bar (client/watched_player.hpp)
+  cl::WatchedPlayer watched;            // his weapon and his bar (client/tv/watched_player.hpp)
   cl::PageSettings set(watched.hud());  // his HUD and his lens, off the page's settings
   set.run(ge::web::page_config());
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
   cl::TvWaitingScreen not_yet;                       // and the same line on the canvas
-  // A playlist on the air (client/tv_program.hpp), when the node broadcasts one. A link's moment
+  // A playlist on the air (client/tv/tv_program.hpp), when the node broadcasts one. A link's moment
   // is opened in place of the broadcast; a reload returns to the broadcast.
   cl::TvProgram program;
   program.seed = static_cast<uint32_t>(ge::web::next_frame() * 1000) | 1u;

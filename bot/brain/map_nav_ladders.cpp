@@ -17,7 +17,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/way_parts.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/ladder.hpp"
 #include "shooter/trace.hpp"
 #include "shooter/world.hpp"
@@ -80,7 +80,7 @@ struct LadderBox {
 };
 
 // The brushes of brush models `models` of map `m`, a byte each.
-std::vector<uint8_t> brushes_of(const ge::brush::Map& m, const std::vector<size_t>& models) {
+std::vector<uint8_t> brushes_of(const ge::bsp::Map& m, const std::vector<size_t>& models) {
   std::vector<uint8_t> in(m.brushes.size(), 0);
   std::vector<int32_t> stack;
   for (const size_t k : models) {
@@ -97,7 +97,7 @@ std::vector<uint8_t> brushes_of(const ge::brush::Map& m, const std::vector<size_
       }
       const size_t li = static_cast<size_t>(-(at + 1));
       if (li >= m.leaves.size()) continue;
-      const ge::brush::Leaf& lf = m.leaves[li];
+      const ge::bsp::Leaf& lf = m.leaves[li];
       for (uint32_t j = 0; j < lf.brushes; j++) {
         const size_t bi = static_cast<size_t>(lf.first_brush) + j;
         if (bi < m.leaf_brushes.size() && m.leaf_brushes[bi] < in.size())
@@ -118,7 +118,7 @@ bool drawn_aside(const sb::EntityBlock& b) {
 // The brushes in the game: the world's, and those of each brush model an edict of `s` wears (a
 // ladder of a model the mode never spawns, base2's trench ladder for deathmatch only, is none).
 // Those of a door drawn aside are `door_ladders`'.
-std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge::brush::Map& m,
+std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge::bsp::Map& m,
                                      const std::vector<sb::EntityBlock>& blocks) {
   std::vector<size_t> models{0};
   std::vector<int> aside;
@@ -140,8 +140,8 @@ std::vector<uint8_t> brushes_in_game(const ge::shooterbots::BotView& s, const ge
 
 // Whether brush `b` is a ladder: by its contents, but in a version 46 map by a side's surface flag
 // (there the contents bit says only that light passes, as through every window and grate).
-bool ladder_brush(const ge::brush::Map& m, const ge::brush::Brush& b) {
-  if (m.family != ge::brush::Family::v46) return (b.contents & kLadderContents) != 0;
+bool ladder_brush(const ge::bsp::Map& m, const ge::bsp::Brush& b) {
+  if (m.family != ge::bsp::Family::v46) return (b.contents & kLadderContents) != 0;
   for (uint32_t k = 0; k < b.sides; k++) {
     const size_t si = static_cast<size_t>(b.first_side) + k;
     if (si < m.brush_sides.size() && (m.brush_sides[si].flags & kLadderSide) != 0) return true;
@@ -149,10 +149,10 @@ bool ladder_brush(const ge::brush::Map& m, const ge::brush::Brush& b) {
   return false;
 }
 
-std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<uint8_t>& in) {
+std::vector<LadderBox> ladder_boxes(const ge::bsp::Map& m, const std::vector<uint8_t>& in) {
   std::vector<LadderBox> boxes;
   for (size_t bi = 0; bi < m.brushes.size(); bi++) {
-    const ge::brush::Brush& b = m.brushes[bi];
+    const ge::bsp::Brush& b = m.brushes[bi];
     if (!in[bi] || !ladder_brush(m, b)) continue;
     LadderBox box{{-1e9f, -1e9f, -1e9f}, {1e9f, 1e9f, 1e9f}};
     for (uint32_t k = 0; k < b.sides; k++) {
@@ -160,7 +160,7 @@ std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<u
       if (si >= m.brush_sides.size()) break;
       const size_t pi = m.brush_sides[si].plane;
       if (pi >= m.planes.size()) continue;
-      const ge::brush::Plane& pl = m.planes[pi];
+      const ge::bsp::Plane& pl = m.planes[pi];
       for (int i = 0; i < 3; i++) {
         if (pl.n[i] == 1) box.maxs[i] = std::min(box.maxs[i], pl.d);
         if (pl.n[i] == -1) box.mins[i] = std::max(box.mins[i], -pl.d);
@@ -196,7 +196,7 @@ std::vector<LadderBox> ladder_boxes(const ge::brush::Map& m, const std::vector<u
 // tracks' bed up to the hall over them), each where its door stands open: climbed once it is. And
 // those on doors drawn aside (hangar2's, let down in the water), each where the map drew it. A
 // lid the same name opens is no roof over one (hangar2's hatch in the cellar's ceiling).
-std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge::brush::Map& m,
+std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge::bsp::Map& m,
                                     const std::vector<sb::EntityBlock>& blocks) {
   constexpr float kLip = 8;  // a door's lip unless it says, units
   std::vector<LadderBox> out;
@@ -210,7 +210,7 @@ std::vector<LadderBox> door_ladders(const ge::shooterbots::BotView& s, const ge:
     const size_t k = static_cast<size_t>(std::atoi(model + 1));
     const int e = way_parts::edict_of(s, model);
     if (e < 0 || k == 0 || k >= m.models.size()) continue;
-    const ge::brush::Model& bm = m.models[k];
+    const ge::bsp::Model& bm = m.models[k];
     const char* lp = sb::block_value(b, "lip");
     const float lip = lp ? static_cast<float>(std::atof(lp)) : kLip;
     const float up =
@@ -388,7 +388,7 @@ std::vector<uint8_t> highest_swum(const sb::NavGraph& g, const LadderBox& L) {
 namespace map_nav_parts {
 
 std::vector<sb::NavExtraLink> ladder_links(const ge::shooterbots::BotView& s, const sb::NavGraph& g,
-                                           const ge::brush::Map& m,
+                                           const ge::bsp::Map& m,
                                            const std::vector<sb::EntityBlock>& blocks,
                                            std::vector<int32_t>& doors,
                                            std::vector<MapNav::LidClimb>& lids, bool swimmers) {

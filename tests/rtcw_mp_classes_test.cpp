@@ -4,14 +4,14 @@
 // ge:summary Return to Castle Wolfenstein's class outfits: guns, rounds, tools, starting health
 // ge:keywords rtcw rtcw-classes loadout outfit medic engineer lieutenant soldier test
 // ge:skill classic shooter
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
 
 #include <cstdint>
 #include <initializer_list>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
 
 namespace {
 

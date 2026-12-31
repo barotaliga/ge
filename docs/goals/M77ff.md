@@ -1,9 +1,9 @@
 Status: done
 Milestone: **Return to Castle Wolfenstein asks for the kit's cast shadows and its light strength**: `cg_shadows 2` draws what the original draws with a stencil, and a storm's light is one light of the frame
-Exit: at `cg_shadows 2` what a player holds, wears on the head and carries on the back casts through `kits/brush/app/cast_shadows.hpp`, the skeletal body and everything else as the original has it, `gen3-shadows` and a served level's frame matching the original run with `r_stencilbits 8`; `RtcwTrailLight::again` is gone for `MovingLight::times`, the charged loper's picture unchanged; the ledger's three `cg_shadows` rows are done
+Exit: at `cg_shadows 2` what a player holds, wears on the head and carries on the back casts through `kits/bsp/app/cast_shadows.hpp`, the skeletal body and everything else as the original has it, `gen3-shadows` and a served level's frame matching the original run with `r_stencilbits 8`; `RtcwTrailLight::again` is gone for `MovingLight::times`, the charged loper's picture unchanged; the ledger's three `cg_shadows` rows are done
 Labs: gen3-shadows; se-rtcw-level at a charged loper and at a figure, before and after
 
-**Built (2026-12-23).** `rtcw/client/gpu_rtcw_things.cpp` asks for the kit's shadows in a frame at
+**Built (2026-12-23).** `games/rtcw/client/gpu_rtcw_things.cpp` asks for the kit's shadows in a frame at
 `cg_shadows 2`, in the classic picture. What casts is what the original's scene lets cast: each thing
 held or worn (head, hat, pack, gun, a loper's spinner, armour) as a body of its own, items, what lies or
 stands about (a general's model, a locker, a mounted gun), pieces and debris. What does not: the body

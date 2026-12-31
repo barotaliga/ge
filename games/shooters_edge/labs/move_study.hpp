@@ -1,5 +1,5 @@
 // What Shooter's Edge's movement labs (`se-moves`, `se-hop`) share: a map found the way a lab is
-// told to (a `.bsp` path, a game folder and a map name, or the brush plugin's fixture halls), read
+// told to (a `.bsp` path, a game folder and a map name, or the bsp plugin's fixture halls), read
 // and made the move's world, and a recorded game read into every player's track (one point a
 // frame: the clock, the origin, the view, dead or not) with his name and frags. Header-only,
 // beside the labs (a lab's helper never goes into a library: the labs skill).
@@ -19,14 +19,14 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/hops.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace shooters_edge::labs {
 
@@ -49,7 +49,7 @@ inline std::vector<uint8_t> read_whole(const std::string& path) {
 
 struct StudyMap {
   std::string name, from;  // the map's name; where it was read ("fixture" when written in code)
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   std::unique_ptr<sh::MoveWorld> world = std::make_unique<sh::MoveWorld>();
 };
@@ -85,12 +85,12 @@ inline bool load_study_map(const std::string& path, const std::string& basedir,
     out.name = name;
     out.from = basedir + "/" + game;
   } else {
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error))
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error))
       return false;
     out.name = "halls";
     out.from = "fixture";
   }
-  if (!ge::brush::read_bsp(bytes, &out.map, &error)) return false;
+  if (!ge::bsp::read_bsp(bytes, &out.map, &error)) return false;
   if (!sh::bsp_world(out.map, &out.bsp, &error)) return false;
   sb::map_world(out.bsp.models[0], *out.world);
   return true;

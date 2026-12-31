@@ -3,8 +3,8 @@
 // know. A row of the pool is an entity's number and one.
 //
 // - ITSELF: the player of the newest snapshot, moved on by the moves sent since then
-//   (rtcw/net/rtcw_ahead.hpp) under the rules the server told (`RtcwTold`). A watcher, a player in
-//   limbo and one who follows another has no body.
+//   (games/rtcw/net/rtcw_ahead.hpp) under the rules the server told (`RtcwTold`). A watcher, a
+//   player in limbo and one who follows another has no body.
 // - THE OTHERS: where their paths have them now; their health is not sent, so alive is 100.
 // - THINGS that lie about, by their row of the game's item table; grenades and rockets in flight;
 //   the map's moving parts.
@@ -30,9 +30,9 @@
 
 #include "bot/rtcw/work_rtcw.hpp"
 #include "bot/squad/squad_client.hpp"
-#include "brush/trace.hpp"
-#include "shooters_edge/rtcw/net/rtcw_ahead.hpp"
-#include "shooters_edge/rtcw/net/rtcw_net.hpp"
+#include "bsp/trace.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_ahead.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_net.hpp"
 
 namespace shooters_edge::net {
 
@@ -56,7 +56,7 @@ struct RtcwBotSeat {
   ge::classic::RtcwPlayerState me;  // moved on to now
   RtcwTold told;
   RtcwWork work;
-  std::weak_ptr<ge::brush::BrushTracer> level;  // its mirror's: what the hands feel ahead
+  std::weak_ptr<ge::bsp::BrushTracer> level;  // its mirror's: what the hands feel ahead
 };
 
 struct RtcwClientMirror : SquadMirror {
@@ -64,8 +64,8 @@ struct RtcwClientMirror : SquadMirror {
   RtcwBotSeat* seat = nullptr;
 
   // Kept from one update to the next.
-  const ge::brush::Map* map = nullptr;
-  std::shared_ptr<ge::brush::BrushTracer> tracer;
+  const ge::bsp::Map* map = nullptr;
+  std::shared_ptr<ge::bsp::BrushTracer> tracer;
   sh::Solid ground;  // the level's brushes
   RtcwSolids<RtcwRelease::kMulti> solids;
   RtcwAhead<RtcwRelease::kMulti> ahead;

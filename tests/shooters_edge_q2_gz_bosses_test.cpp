@@ -1,5 +1,5 @@
-// Tests: Ground Zero's bosses (games/shooters_edge/q2/server/q2_gz_bosses.cpp and their roster
-// rows): health and power shields by skill, the carrier's attacks and the fliers it launches
+// Tests: Ground Zero's bosses (games/shooters_edge/games/q2/server/q2_gz_bosses.cpp and their
+// roster rows): health and power shields by skill, the carrier's attacks and the fliers it launches
 // within its slots, the widow's stalkers, her answer to a quad, her beam-out and her legs, the
 // second stage killing every stalker at her death and settling into a body that can be gibbed,
 // lasers passing the bosses by.
@@ -14,19 +14,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

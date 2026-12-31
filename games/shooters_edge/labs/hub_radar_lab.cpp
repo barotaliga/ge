@@ -1,10 +1,10 @@
 // LAB `hub-radar`: A BOT MATCH ON THE HUB'S MAP (docs/hub.md § The live map, engine/hub/radar.hpp).
 // A team match of bots on the fixture halls (bot/q1/match.hpp) is recorded as a multiview
 // recording, packed into a replay file version 2 and given its radar track and the level's outline
-// (client/demo_radar.hpp); the hub's archive takes it, and `/radar/{sha256}` draws it. It answers
-// whether every player is on the map four times a second, how little the track adds to the file,
-// and whether the map reads: the match drawn frame by frame (the still view a reader steps through)
-// and the animated minute on a phone.
+// (client/demos/demo_radar.hpp); the hub's archive takes it, and `/radar/{sha256}` draws it. It
+// answers whether every player is on the map four times a second, how little the track adds to the
+// file, and whether the map reads: the match drawn frame by frame (the still view a reader steps
+// through) and the animated minute on a phone.
 //
 // The track, the page and their sizes are deterministic; the pictures are a browser's (headless
 // Chromium, GE_CHROMIUM or the container's), so they are measured.
@@ -21,16 +21,16 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "hub/archive.hpp"
 #include "hub/pages.hpp"
 #include "hub/radar.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/hub_browser.hpp"
 #include "replay/radar.hpp"
-#include "shooters_edge/client/demo_radar.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace {
 
@@ -54,11 +54,11 @@ void run(gl::Lab& lab) {
   const double minutes = lab.arg_num("minutes");
   std::string error;
   std::vector<uint8_t> halls;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &halls, &error)) {
-    lab.fail("hub-radar: the fixture halls: " + error, "run tests/brush_write_test.cpp");
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &halls, &error)) {
+    lab.fail("hub-radar: the fixture halls: " + error, "run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("hub-radar: the baseline mod: " + error,
              "run tests/shooters_edge_baseline_mod_test.cpp");
@@ -121,7 +121,7 @@ void run(gl::Lab& lab) {
   }
   if (r.outline.empty()) {
     lab.fail("the halls gave no outline",
-             "next: check map_outline's slice height (client/demo_radar.cpp)");
+             "next: check map_outline's slice height (client/demos/demo_radar.cpp)");
   }
   std::vector<uint8_t> back;
   if (!cl::unpack_demo(with, back, error) || back != match.mvd) {
@@ -208,7 +208,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::picture,
     "game:shooters_edge",
     "engine/hub/radar (the hub's map), engine/replay/radar (the track) and "
-    "client/demo_radar.hpp (a recording's radar)",
+    "client/demos/demo_radar.hpp (a recording's radar)",
     "net",
     "Does a bots' match's radar put every player on the hub's map four times a second for a "
     "small share of the file, and does the map read frame by frame and on a phone?",

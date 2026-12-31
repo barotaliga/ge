@@ -1,5 +1,5 @@
 // The enemies Return to Castle Wolfenstein lends the other classic games
-// (rtcw/server/rtcw_lent_monsters.hpp): its row of the module table hands over every name the
+// (games/rtcw/server/rtcw_lent_monsters.hpp): its row of the module table hands over every name the
 // monsters' table asks for, each row is whole, its numbers are its own tables', and each mind
 // (rtcw_lent_minds.hpp) does what its kind does: waits, fires in bursts, reloads, hides, holds up
 // its shield, leaps.
@@ -19,13 +19,13 @@
 #include "core/prng.hpp"
 #include "shooters_edge/classic/lent_monsters.hpp"
 #include "shooters_edge/classic/lent_monsters_play.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_charges.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_lent_minds.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_lent_monsters.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_lent_minds.hpp"
-#include "shooters_edge/rtcw/server/rtcw_lent_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace gc = ge::classic;

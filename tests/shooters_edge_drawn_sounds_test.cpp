@@ -1,7 +1,7 @@
-// What only the drawing knows, heard (client/drawn_sounds.hpp): a sound told once plays once; a hum
-// begins, follows its loudness and its place and ends when it is no longer told; the loudest hums
-// have the voices; an entity's loop follows the loudness its server gives it
-// (client/demo_sound.hpp).
+// What only the drawing knows, heard (client/sound/drawn_sounds.hpp): a sound told once plays once;
+// a hum begins, follows its loudness and its place and ends when it is no longer told; the loudest
+// hums have the voices; an entity's loop follows the loudness its server gives it
+// (client/demos/demo_sound.hpp).
 //
 // ge:summary Tests: drawn effects' sounds and hums, loops that follow their loudness
 // ge:keywords test drawn-sounds hum effect-sound loop-loudness burning-sound
@@ -14,9 +14,9 @@
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/demo_sound.hpp"
-#include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/client/sound/drawn_sounds.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

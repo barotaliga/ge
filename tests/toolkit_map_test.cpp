@@ -1,26 +1,26 @@
-// Tests: the map group run through the brush tool in this process, as a game's CLI runs it: `map
+// Tests: the map group run through the bsp tool in this process, as a game's CLI runs it: `map
 // info` counts a fixture map, `map ents` lists by class, `map slice` draws its grid as the text,
 // `map liquids` answers a dry map; a missing map and `map check` without a search path are
 // refusals whose next step is spelled with the calling program's name; the rows hand the tool
-// their words and flags. The tool itself is held by tests/brush_tool_test.cpp; secli offering the
+// their words and flags. The tool itself is held by tests/bsp_tool_test.cpp; secli offering the
 // rows by tests/gamecli_cli_test.cpp.
 //
-// ge:summary Tests: the map group's rows over the brush tool and the reading of its answer
+// ge:summary Tests: the map group's rows over the bsp tool and the reading of its answer
 // ge:keywords test toolkit map bsp brush info ents slice liquids check answer tool-runner
-// ge:skill agent-interface brush testing
+// ge:skill agent-interface bsp testing
 // ge:test tests/toolkit_map_test.cpp
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
-#include "brush/cli/commands.hpp"
-#include "brush/write.hpp"
+#include "bsp/cli/commands.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "toolkit/map.hpp"
+#include "cli/toolkit/map.hpp"
 
 using namespace ge::toolkit;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace fs = std::filesystem;
 
 namespace {
@@ -43,7 +43,7 @@ Outcome run(const std::string& command, std::vector<std::string> words,
   const Row* row = find_row(command);
   CHECK(row != nullptr);
   if (row == nullptr) return {};
-  CHECK(row->tool == "brush");
+  CHECK(row->tool == "bsp");
   Call c;
   c.program = std::move(program);
   c.words = std::move(words);
@@ -105,7 +105,7 @@ TEST(the_rows_hand_the_tool_the_command_words_and_flags) {
   c.flags = {{"z", "64"}, {"step", "32"}};
   std::vector<std::string> seen;
   c.tool = [&](std::string_view, std::string_view tool, const std::vector<std::string>& args) {
-    CHECK(tool == "brush");
+    CHECK(tool == "bsp");
     seen = args;
     ToolRun r;
     r.output =

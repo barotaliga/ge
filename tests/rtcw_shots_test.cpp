@@ -1,5 +1,5 @@
-// Return to Castle Wolfenstein's guns when they fire (rtcw/defs/rtcw_shots.hpp): the damage and
-// stray of each, how steady it is held, where a headshot counts and what it takes, armour, a
+// Return to Castle Wolfenstein's guns when they fire (games/rtcw/defs/rtcw_shots.hpp): the damage
+// and stray of each, how steady it is held, where a headshot counts and what it takes, armour, a
 // scope's sway and a round's mark.
 //
 // ge:summary Test: Return to Castle Wolfenstein's gun damage, stray, shake, headshots, armour
@@ -8,7 +8,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_shots.hpp"
 
 namespace gc = ge::classic;
 using C = gc::RtcwCastCharacter;

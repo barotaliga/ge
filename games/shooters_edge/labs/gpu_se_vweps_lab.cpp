@@ -2,7 +2,8 @@
 // (games/shooters_edge/classic/vweps.hpp): the server's list (the common server mod's, `//vwep
 // vwplayer w_axe
 // ... w_light -`), each player's index into it, and the window drawing the body without its own
-// gun and the listed weapon on the body's frame (client/world_models.hpp's `filtered_models`).
+// gun and the listed weapon on the body's frame (client/world/world_models.hpp's
+// `filtered_models`).
 //
 // With `--game=<base>/<folder>` (a game folder of packs; `--map`, default dm6) it is that map and
 // the pack's own figure, for PRIVATE pictures only: a row of eight players, one with each weapon,
@@ -26,8 +27,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -37,18 +38,18 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "morph/carry.hpp"
 #include "shooters_edge/classic/vweps.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace mo = ge::morph;
 namespace ls = ge::lab::liquid_scene;
 namespace es = ge::lab::explosion_scene;

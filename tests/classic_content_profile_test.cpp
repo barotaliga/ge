@@ -7,9 +7,9 @@
 // the other's packs unmounted.
 //
 // ge:summary Tests the content profile: rows, pack names, asset kinds, the palette
-// ge:keywords test classicenhance profile content-profile asset-kind pack-name palette
+// ge:keywords test enhance profile content-profile asset-kind pack-name palette
 // ge:keywords rtcw release-pack known_release_pack off-prefixes load-order
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -22,7 +22,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/classicenhance/texture.hpp"
+#include "shooters_edge/enhance/texture.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"

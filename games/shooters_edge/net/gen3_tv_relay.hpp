@@ -30,7 +30,7 @@
 // OUR OWN WINDOWS: with `config.wire` every step the face is shown is written again as a
 // broadcast on the engine's TV wire (gen3/tv_wire.hpp, `wire`), already behind by the delay, which
 // the caller's node hands to game windows (`se -tv`) and the window plays through one player's
-// eye of its choosing (client/tv_live.hpp).
+// eye of its choosing (client/tv/tv_live.hpp).
 //
 // EACH STEP is played when its time in the stream, anchored at the first one seen, has come on
 // the relay's clock plus the delay, so a file read at once and a stream that comes in second-long

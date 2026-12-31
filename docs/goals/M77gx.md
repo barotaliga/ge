@@ -5,7 +5,7 @@ Labs: `rtcw-play --monsters=q1`, `se-rtcw-level --map=escape2 --monsters=q1 --re
 
 `sv_monsters q1|q2` on the campaign's server (classic remix's `cr_monsters`, from the next level on)
 puts another game's monster in the place of each enemy. Who stands for whom is the table at the head
-of `rtcw/defs/rtcw_worn_casts.cpp`:
+of `games/rtcw/defs/rtcw_worn_casts.cpp`:
 
 | Enemy | Quake | Quake II |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ of `rtcw/defs/rtcw_worn_casts.cpp`:
 - **A guest is worn over the character**: his place, name, side, targets, script and way of getting about
   stay, so a level's story and its counts go on. Health, speed, the choice of an attack, its wind-up,
   shots and spread, flinches, deaths, cries and frames are the monster's, off the numbers its own game
-  keeps (`games/shooters_edge/q2/defs`, `q1/defs`), at this game's skill.
+  keeps (`games/shooters_edge/games/q2/defs`, `games/q1/defs`), at this game's skill.
 - **They stay themselves**: the player's own side, civilians, Helga and Heinrich, everyone in the story's
   scenes and in the last two levels, the scientists
   (soldiers by their class, with clipboards for guns), and who works a mounted gun or a parachute by his
@@ -62,7 +62,7 @@ other levels with such doors (dam, xlabs), recorded anew.
 
 The other way, for `cr_monsters rtcw` in Quake and Quake II (M77gw plays them):
 
-- **The rows it lends**: `rtcw/server/rtcw_lent_monsters.*`, eleven enemies, each with the figure, clips, weapon,
+- **The rows it lends**: `games/rtcw/server/rtcw_lent_monsters.*`, eleven enemies, each with the figure, clips, weapon,
   sounds and numbers its own campaign gives it, and `rtcw_lent_minds.*`, five ways of deciding: gunmen who
   steady their aim, reload behind cover and throw now and then; the flamethrower's man and the giants, who walk
   on firing; the dead with claws, spirits and the warrior's shield; the loper's leap and shock. Each number of

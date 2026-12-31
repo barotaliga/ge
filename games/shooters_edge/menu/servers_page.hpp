@@ -1,6 +1,6 @@
 // SHOOTER'S EDGE'S SERVER BROWSER (MULTIPLAYER ▸ JOIN A GAME, `menu_servers`): the engine's page
-// (engine/browser/server_browser.hpp: the masters, the LAN, the kept lists, the filters, the sort,
-// the routes and the join) with what the loaded game hands it (`game`, filled off the game's
+// (engine/serverlist/server_browser.hpp: the masters, the LAN, the kept lists, the filters, the
+// sort, the routes and the join) with what the loaded game hands it (`game`, filled off the game's
 // network row by net/game_browse.hpp) and the looks the games draw it in: the engine's own
 // (`draw`), the loaded classic game's letters (`draw_classic`, classic_pages.cpp), or a game's
 // whole look (own_look.hpp's `servers`), which reads the page and gives its boxes back
@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-#include "browser/server_browser.hpp"
+#include "serverlist/server_browser.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/list_columns.hpp"
 #include "shooters_edge/menu/server_preview.hpp"
@@ -33,17 +33,17 @@ struct ServerColumn {
 };
 const ListColumnsSpec& server_columns();
 
-class ServersPage : public ge::browser::ServerBrowser {
+class ServersPage : public ge::serverlist::ServerBrowser {
  public:
   ServersPage() { game.name = "shooters_edge"; }
 
   // What the loaded game gives the page; read at each open.
-  ge::browser::BrowserGame game;
+  ge::serverlist::BrowserGame game;
 
   // What the window gives for SPACE: the selected server's map with its scores over the whole of it
   // (server_preview.hpp).
   ServerPreview preview;
-  bool previewing() const { return view() == ge::browser::BrowserView::preview; }
+  bool previewing() const { return view() == ge::serverlist::BrowserView::preview; }
 
   bool asks_lan() const { return !list().config.lan.empty(); }
   // The page's settings and commands on `con`, which must outlive it.
@@ -51,12 +51,12 @@ class ServersPage : public ge::browser::ServerBrowser {
   bool open();
   // A setting of the player's as it stands on the page's console; "" when there is none.
   std::string setting(std::string_view name) const;
-  ge::browser::BrowserResult input(const ge::ui::MenuInput& in);
-  // The search row has the keyboard: letters typed are its words (engine/browser/server_search.hpp
-  // reads them).
+  ge::serverlist::BrowserResult input(const ge::ui::MenuInput& in);
+  // The search row has the keyboard: letters typed are its words
+  // (engine/serverlist/server_search.hpp reads them).
   bool wants_text() const { return searching() && !columns_.up(); }
   // The filters beside the list, in place of the selected server's facts.
-  bool filtering() const { return view() == ge::browser::BrowserView::filters; }
+  bool filtering() const { return view() == ge::serverlist::BrowserView::filters; }
   // The selected server's entry, -1 when none is listed.
   int picked() const;
   // The columns being arranged (C, or a press on their heads): the keys are then theirs.
@@ -65,7 +65,7 @@ class ServersPage : public ge::browser::ServerBrowser {
   std::string said() const;
   // What a look over the whole window drew (servers_letters.hpp): the rows (the filters', while
   // they are up), its buttons, the columns' heads, and the columns' rows while they are arranged.
-  void take_sheet(std::vector<ge::ui::Rect> rows, std::vector<ge::browser::LookButton> buttons,
+  void take_sheet(std::vector<ge::ui::Rect> rows, std::vector<ge::serverlist::LookButton> buttons,
                   const ge::ui::Rect& heads, std::vector<ge::ui::Rect> column_cells);
   // In the loaded game's own letters (classic_pages.hpp); `t` blinks the cursor.
   void draw_classic(ge::ui::DrawList& list, const ClassicArt& art, int width, int height, double t);

@@ -6,7 +6,7 @@
 //
 // ge:summary Tests: the arena move under our campaign program: one jump a press, the water jump
 // ge:keywords test campaign sv_playermove arena-move program-jumps jump pogo water-jump
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 #include <string>
 
 #include "check.hpp"

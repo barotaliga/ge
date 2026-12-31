@@ -1,6 +1,6 @@
 # Classic content enhanced locally
 
-`games/shooters_edge/classicenhance` (row M41) takes a player's own classic packs (the shareware pack, or
+`games/shooters_edge/enhance` (row M41) takes a player's own classic packs (the shareware pack, or
 the full game they own) and enhances them on their machine into a local cache. The enhanced textures look sharper, and the
 generated maps give a modern renderer normals, height, roughness and glow to light them with.
 
@@ -29,7 +29,7 @@ leaves it; the full game is the player's own copy, for them alone. So the pipeli
   reported as the full game (`"set"` in the tool's answer, `set` in `source.txt`); with no set
   whole, the nearest is named with what of it is missing or changed. The startup script is
   listed by its contents alone, at any path: its name is one this tree does not spell.
-  `ge tool classicenhance -- manifest <path>` prints a source's files as a set's rows;
+  `ge tool enhance -- manifest <path>` prints a source's files as a set's rows;
 - leaves a **release's remade sounds** alone: the remaster's sounds (44.1 kHz 16-bit, against the
   original's 11 kHz 8-bit) are not enhanced. Its textures, models and 2D art are the original's
   byte for byte (its maps are rebuilt and relit around the same textures), so every other stage
@@ -42,16 +42,16 @@ leaves it; the full game is the player's own copy, for them alone. So the pipeli
 
 Only the steps that are about the pack live here. The renderer's own effects (fog, reflections,
 glow, eye adaptation, shadows) belong to the engine and apply to any level; the rebaked light is
-the lightmaps work's (`kits/brush`, M40) and this plugin only calls it.
+the lightmaps work's (`kits/bsp`, M40) and this plugin only calls it.
 
 ## Running it
 
 ```sh
-ge tool classicenhance -- verify <zip|folder|pack>   # which route, each pack's digest, known or not, the set
-ge tool classicenhance -- manifest <zip|folder|pack> # the packs' files as a known set's rows
-ge tool classicenhance -- run <zip|folder|pack>      # every stage, skipping those up to date
-ge tool classicenhance -- run <src> --only=textures --force --scale=4 --limit=8
-ge tool classicenhance -- status <src>               # what the cache holds for this pack
+ge tool enhance -- verify <zip|folder|pack>   # which route, each pack's digest, known or not, the set
+ge tool enhance -- manifest <zip|folder|pack> # the packs' files as a known set's rows
+ge tool enhance -- run <zip|folder|pack>      # every stage, skipping those up to date
+ge tool enhance -- run <src> --only=textures --force --scale=4 --limit=8
+ge tool enhance -- status <src>               # what the cache holds for this pack
 ```
 
 A stage cut off (a cancel, a killed process, a failure) resumes on the next run
@@ -75,7 +75,7 @@ the first row (`classic`), the default of every function that takes a profile, s
 exactly as before. `open_source` finds the profile with the pack: by the base folder an install
 keeps the first pack in, by the path a zip or the installer stores it under, or for a pack on its
 own by the first row whose palette it holds. `Source::profile` carries it through every stage,
-and `ge tool classicenhance -- verify` names it (`"profile"`).
+and `ge tool enhance -- verify` names it (`"profile"`).
 
 A second classic game is a second row, plus a reader for any file kind the engine does not read
 yet (its models, its pictures); no stage changes. The game-side half of a profile (its programs,
@@ -95,7 +95,7 @@ a format that marks them with surface flags feeds the same renderer.
 | `textures` | `textures/<name>/{albedo,relief,emissive}.png` (`relief.png`: the normal's x and y, the height and the roughness in its four channels) | `kTextureStageVersion` or the options move |
 | `models` | `models/<name>.glb` (every model: enhanced skins, smooth normals, a morph target a frame, its clips), `models/<name>/skin<k>.png` and `glow<k>.png` (each skin alone, for a game drawing the pack's own model), `sprites/<name>/<frame>.png`, `models/index.txt`, `replaced.txt` | `kModelStageVersion` or the options move |
 | `sounds` | `sounds/<path>.wav` (48 kHz, 16-bit, the loop start in a `cue ` chunk), `sounds/index.txt` | `kSoundStageVersion` or the options move |
-| `lightmaps` | `lightmaps/<map>.gerb`: each map's light rebaked (`brush::rebake_map`: 0.25 m luxels, two bounces off the textures' mean colours, the light's direction, and the bounce alone); the shareware pack's 21 maps take about 4 minutes on four cores and 53 MB | `kLightmapStageVersion`, the options or the textures' stage move |
+| `lightmaps` | `lightmaps/<map>.gerb`: each map's light rebaked (`bsp::rebake_map`: 0.25 m luxels, two bounces off the textures' mean colours, the light's direction, and the bounce alone); the shareware pack's 21 maps take about 4 minutes on four cores and 53 MB | `kLightmapStageVersion`, the options or the textures' stage move |
 
 **A game of two programs** (a single player and a multiplayer one, each with its own packs) keeps one
 cache. A name both hold is made once, from the first program's file; where the second's file under that
@@ -141,7 +141,7 @@ and a line there says when it is done. The games it borrows from (`cr_menu`, `cr
 rest of classic remix) are enhanced with it, since what is borrowed is drawn from that game's own
 cache: `EnhanceQueue` (`queue.hpp`) makes the played game's pictures first, then the borrowed ones',
 then the walls of a game whose map is played, then the rest, one run at a time, and `borrowed_games`
-(`client/remix_borrowed.hpp`) says which they are. Every start asks for all of it, so a cache an
+(`client/remix/remix_borrowed.hpp`) says which they are. Every start asks for all of it, so a cache an
 older version drew is made again by itself. The rebaked light is made only with `r_living 0`, the
 one look that reads it. New pictures and textures are worn as soon as their stage is written. Its
 only row in the game's menu is QUALITY on VIDEO; every switch is the console's and the config's
@@ -160,14 +160,14 @@ the player's settings), so the console and a config set it as the menu does (`r_
 menu's `switches` pages hold a toggle a switch, a page a group, with every switch of the group on
 or off together and the defaults. A switch changes only what is drawn and played, read by whatever
 draws or plays the thing; none changes the cache. `r_skies` is read by
-the modern look (`brush/app/bsp_draw.hpp`'s `pack_sky`): on, the sky faces show the engine's sky
+the modern look (`bsp/app/bsp_draw.hpp`'s `pack_sky`): on, the sky faces show the engine's sky
 ([The skies](#the-skies)); off, the pack's own (Quake's two scrolling layers, Quake II's box, Quake
 III Arena's sky materials) under the modern look's lights.
 `r_bonfires` burns the braziers (a map's large flames on the floor) as bonfires throwing sparks
-into the wind and the lanterns' caged flames bigger (`brush/app/bsp_flames.hpp`, M41l); off,
+into the wind and the lanterns' caged flames bigger (`bsp/app/bsp_flames.hpp`, M41l); off,
 they burn at the pack's flame sizes. The wall torches are torches either way.
 `r_relief` and `r_parallax` light the enhanced textures with their maps under the modern look
-(`brush/app/bsp_draw.hpp`'s `relief`, `specular` and `parallax`; the game reads the maps beside
+(`bsp/app/bsp_draw.hpp`'s `relief`, `specular` and `parallax`; the game reads the maps beside
 each albedo with `cached.hpp`'s `cached_surface` into the scene's surface atlas). `r_relief` puts
 each texel's normal under every light (the torches, the lamps, the sun and the sky) and gives each
 lamp and torch a highlight by the texel's roughness (GGX, widened for a near flame and dimmed at
@@ -182,13 +182,13 @@ tint for it.
 
 `r_rebake` reads the map's rebake from the cache (`cached.hpp`'s `cached_rebake`, for a map of the
 same vertices only) and, under the modern look, adds the light bounced round the rooms from it
-(`brush/app/bsp_draw.hpp`'s `rebake_bounce`) in place of the stand-in the look otherwise uses (a
+(`bsp/app/bsp_draw.hpp`'s `rebake_bounce`) in place of the stand-in the look otherwise uses (a
 share, `r_bounce`, of the pack's own lightmaps). The bake leaves out the sun and the open sky,
 which the game draws live at the map's own hour. The classic walls are dark (their mean colour is
 about 0.1 in linear light), so their true bounce is about a twentieth of the direct light: rooms
 read a little darker and more contrasted than under the stand-in, with the walls' colour in their
 shadows. Off, the stand-in. It is seen only with the living light off (`r_living 0`): under it the
-game does not read the rebake, and `classicenhance run` makes one only when `--only` names
+game does not read the rebake, and `enhance run` makes one only when `--only` names
 `lightmaps`.
 
 ## The texture enhancer
@@ -218,7 +218,7 @@ It runs on the CPU, needs no download, and takes about 7 s of one core for a 256
 
 **The player's own textures** (`docs/own-textures.md`) keep out of a pack's cache: a cached copy never
 stands over a picture the player put there, and the bumps, roughness and height a picture came
-without are read off it (`classicenhance/own_maps.hpp`) beside the running game into
+without are read off it (`enhance/own_maps.hpp`) beside the running game into
 `own-textures/` in the cache's root, a file a picture, keyed by its pixels, so changing a picture
 makes its file anew and `enhance` never touches them.
 
@@ -274,7 +274,7 @@ local.
 ## The sound enhancer
 
 The pack's sounds are 8-bit or 16-bit mono PCM at 11 025 Hz: band-limited near 5 kHz, with
-quantisation hiss under the quiet ones. `enhance_sound` (`games/shooters_edge/classicenhance/sound.hpp`) brings
+quantisation hiss under the quiet ones. `enhance_sound` (`games/shooters_edge/enhance/sound.hpp`) brings
 each to 48 kHz in four steps, all deterministic:
 
 1. **Noise reduction** at the source rate: a short-time spectrum (256 samples, hop 64), the noise
@@ -298,7 +298,7 @@ the whole set is about 2.5 MB against the original 3.2 MB.
 
 The pack's models (`progs/*.mdl`) are vertex-animated: a few hundred triangles, a skin or a few,
 and every frame a full set of positions. `kits/morph` reads them (and the sprites) into one
-view; the models stage (`games/shooters_edge/classicenhance/models.hpp`) writes each as one binary glTF:
+view; the models stage (`games/shooters_edge/enhance/models.hpp`) writes each as one binary glTF:
 
 - **Skins** go through the texture enhancer at `--scale` (glowing texels as an emissive picture).
 - **Shading** is smooth: each frame's own vertex normals, summed across the skin's seam so the
@@ -324,7 +324,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
 - **As it is**, under `pictures/`: unscaled, for a HUD that draws them at a whole number of screen
   pixels a pixel, sampled nearest (`scr_upscale 0`). Index 255 is see-through in a picture and
   index 0 in the font sheet.
-- **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `games/shooters_edge/classicenhance/pictures.hpp`):
+- **Enhanced**, under `pictures/enhanced/` (`enhance_picture`, `games/shooters_edge/enhance/pictures.hpp`):
   drawn at the textures' scale (4) by the same grower, told that the picture is a drawing: every
   line of it is meant and none is grain, so lettering and faces come out clean. It ends at its sides
   instead of wrapping, what is seen through takes the colour beside it, so no fringe shows, and its
@@ -332,7 +332,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
 - **Letters** are not read by the grower, which takes a small letter for a bumpy surface and rounds
   it off. The font sheets, the menus' fonts and most status bars' numbers (`lettering_of`) are drawn
   by their outlines, each glyph in its own cell
-  (`games/shooters_edge/classicenhance/letters.hpp`). A hard-edged glyph of eight texels a side is
+  (`games/shooters_edge/enhance/letters.hpp`). A hard-edged glyph of eight texels a side is
   traced: a straight stroke stays straight and as wide as it was, a stair becomes a slope, and the
   letter lies over its own shadow. A glyph drawn at a finer size with fading sides keeps its shape
   and gets a side one drawn pixel wide. Lettering that is a painting itself (the first game's big
@@ -345,7 +345,7 @@ Shooter's Edge's window reads them by their names (`cached_picture` in `cached.h
 `scr_upscale` is on (the default): its classic status bar, the counts and the crosshair in the
 glyph sheet, the classic menu's plaque, titles, strips, cursor, help pages and text box, the
 glyph text of the menu pages, the intermission and the scoreboard all come from four times the
-pixels, drawn at their classic sizes and filtered (`client/classic_pictures.hpp`). A picture the
+pixels, drawn at their classic sizes and filtered (`client/content/classic_pictures.hpp`). A picture the
 cache lacks is the pack's own scaled up nearest, so one set never mixes sizes. The demo video's
 status bar is drawn the same way. The `se-menu` lab (`--pack`) adds an `enhanced` set once the
 stage has run on that pack, and the `se-hud` lab reads `--classic=<cache>/pictures/enhanced`.
@@ -366,7 +366,7 @@ level's air and fog by the hour.
 ## The skies
 
 In the modern look each map stands under a new sky that matches the one the game gave it. A sky is a
-**mood** (`brush/app/sky_moods.hpp`): a **painted** sky (`SkyMood::paint`, `render/sky_paint.hpp`), one
+**mood** (`bsp/app/sky_moods.hpp`): a **painted** sky (`SkyMood::paint`, `render/sky_paint.hpp`), one
 for each look the games' own skies have, the same at any hour, with no cloud, land or moon of the
 engine's before it. Quake's are maroon, lavender and moss; Quake II's blaze (and blaze-walls, -cliffs, -stacks, -towers, -city),
 embers, cinders, maw, airless and asteroids; Quake III Arena's murk, smoky-gold, blood, violet-storm,
@@ -377,9 +377,9 @@ and sun light only what is under the sky: the haze, the grass, the water.
 
 Which mood a map gets, first found:
 
-1. The game's own table: `games/shooters_edge/<id>/client/<id>_skies.cpp`, a row for
+1. The game's own table: `games/shooters_edge/games/<id>/client/<id>_skies.cpp`, a row for
    each of its own skies by name, and one for a map whose sky goes by a name another picture has
-   (`brush/sky_row.hpp`); so a player's own map gets the match of the sky it asks for.
+   (`bsp/sky_row.hpp`); so a player's own map gets the match of the sky it asks for.
    `SkyRow::light_yaw` turns the painting's lights together to stand where the game's own light does. It is handed to the window by `ClientModule::sky_rows`. A new game brings its own.
 2. The rule for a map in no table (`mood_for`): one of three moods that suit the colours of the map's
    own sky, dealt off its name.
@@ -398,13 +398,13 @@ In the modern look a map's windows are real panes of glass (`r_glass`; `docs/ren
 mirror the room, the sky and whoever stands before them, glow with the light of the room behind, and are
 gone when the pane is shot out.
 
-- **Which pictures are windows** is each game's table, `games/shooters_edge/<id>/client/<id>_windows.cpp`
+- **Which pictures are windows** is each game's table, `games/shooters_edge/games/<id>/client/<id>_windows.cpp`
   (`ClientModule::window_rows`): a row a picture, `clear` for a pane one sees through, `mirror` for one
   whose picture is a painted reflection, `painted` for a window on a solid wall. A new game brings its own.
-- **Finding them** (`brush/windows.hpp`, `plan_windows`): the faces of those pictures in the world and in
+- **Finding them** (`bsp/windows.hpp`, `plan_windows`): the faces of those pictures in the world and in
   every brush model, where its entity stands it. A sheet belongs to one model, so a pane that breaks or a
   glass door that slides takes its own glass with it. The pictures are the pack's own pixels.
-- **Drawing them** (`brush/app/bsp_glass.hpp`, `client/world_draw_glass.cpp`): the map's own see-through
+- **Drawing them** (`bsp/app/bsp_glass.hpp`, `client/world/world_draw_glass.cpp`): the map's own see-through
   face is left out while glass stands in its place, a 46 map's materials too (`MaterialView::left_out`);
   the rooms the panes keep are second views of the map, a face a frame; the figures are drawn once more
   for the pane that fills the most of the view.
@@ -414,15 +414,15 @@ gone when the pane is shot out.
 **A teleporter's face** is water standing upright under `r_teleports` (`docs/rendering.md` § Portal
 water): seen through, mirroring whoever comes near and reaching out round them.
 
-- **Found** with the windows (`kits/brush/windows.hpp`'s `portal_face`), in a map with no window too: a
+- **Found** with the windows (`kits/bsp/windows.hpp`'s `portal_face`), in a map with no window too: a
   liquid named as a teleporter, or a material's teleporter. An upright round mesh (Quake III Arena's
   teleporters) is a column of it (`column_of`), turned to the eye each frame; a face of any other shape
   keeps the shimmering field, and so does the whole map it stands in.
-- **Stirred** by `FxFrame::portals` (`client/world_fx_portals.cpp`): every round, rail, held bolt and
+- **Stirred** by `FxFrame::portals` (`client/effects/world_fx_portals.cpp`): every round, rail, held bolt and
   missile that goes through, a blast beside it, whoever steps in, and whoever arrives with one at his
   back. What it shows changes no rule: nobody is held by it.
 - **Not drawn** from above (the live map) nor under `r_teleports_view`, whose far end shows in its place.
-- **Coming out** of a teleporter (`client/warps.hpp`'s `WarpWay`) goes by what stands at its end
+- **Coming out** of a teleporter (`client/view/warps.hpp`'s `WarpWay`) goes by what stands at its end
   (`classic/teleporters.hpp`'s `teleport_exits`): water within reach splashes and he is simply there; a
   dry pad builds him up from dust and glowing flakes, feet first in 0.8 s, his own weapon with him, a
   lamp in his middle while he glows (`render/assemble.hpp`, `r_warps`; no flakes without
@@ -455,10 +455,10 @@ already stand at a lamp, a torch or a model the map shows, so few of ours hang t
 No torch burns under water: a light lying in a liquid only softens the room round it, whatever
 `r_lamps` says, and a torch by a pool hangs clear of it. A pool that mirrors the map
 (`r_water_quality high`, the quality steps from 9) mirrors the lamps, the fires, the players and the items
-too (`brush/app/water_figures.hpp`).
-`brush/fittings.hpp` finds a flat, clear place, never lower than a head's height on a wall, and moves
+too (`bsp/app/water_figures.hpp`).
+`bsp/fittings.hpp` finds a flat, clear place, never lower than a head's height on a wall, and moves
 the light into it in the renderer's copy of the map; torches are fewer, each taking the lights within
-5 m, and none hangs within 3 m of one of the map's own. `client/hung_lamps.hpp` draws the nearest 64
+5 m, and none hangs within 3 m of one of the map's own. `client/world/hung_lamps.hpp` draws the nearest 64
 the eye may see and none off the screen, with a lighter model once one is 20 pixels long there. They
 are drawn and nothing more: no one bumps into one, and the server never hears of them. A light by one of the map's own lamp
-textures stays there (`brush/light_sources.hpp`).
+textures stays there (`bsp/light_sources.hpp`).

@@ -1,7 +1,7 @@
 ---
 title: Bytes added to a classic demo are safe only after its normal ending
 date: 2026-12-30
-scope: games/shooters_edge/client/demo_metadata.cpp, games/shooters_edge/classic/recorded_start.cpp
+scope: games/shooters_edge/client/demos/demo_metadata.cpp, games/shooters_edge/classic/recorded_start.cpp
 concepts: [demo, dem, qwd, mvd, dm2, dm68, trailer, disconnect, end-marker, metadata]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Nothing the look depends on may belong to the body the eye is in
 date: 2026-12-25
-scope: engine/render/water_views.cpp, engine/render/underwater.cpp, kits/brush/app/bsp_views.cpp
+scope: engine/render/water_views.cpp, engine/render/underwater.cpp, kits/bsp/app/bsp_views.cpp
 concepts: [water, joined-bodies, tunnel, planar-mirror, jump, occlusion-query, under-waters]
 ---
 

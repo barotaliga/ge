@@ -7,18 +7,18 @@
 //
 // ge:summary Tests: the QC adapter running a think chain and a touch through the shooter loop
 // ge:keywords test qc progs adapter think touch start_frame hooks spawn remove setorigin fault
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #include <string>
 
 #include "check.hpp"
-#include "progs/assembler.hpp"
+#include "quakec/assembler.hpp"
 #include "shooter/physics.hpp"
 #include "shooter_loop_bench.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
 namespace sh = ge::shooter;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 using ge::test::loop::Bench;
 using shooters_edge::sim::QcProgram;
 

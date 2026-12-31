@@ -1,5 +1,5 @@
-// `ge server` (engine/cli/server.hpp): the repo's dedicated binaries found in its CMake files, the
-// arguments a run hands one, what it printed read back, and the sample game's real server
+// `ge server` (engine/cli/ge/server.hpp): the repo's dedicated binaries found in its CMake files,
+// the arguments a run hands one, what it printed read back, and the sample game's real server
 // (gesample) run headless twice to one digest, and a flag it refuses said back.
 //
 // ge:summary Tests ge server: binaries found, arguments, the run read back, runs of gesample
@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/server.hpp"
+#include "cli/ge/server.hpp"
 #include "server/process.hpp"
 #include "temp_dir.hpp"
 

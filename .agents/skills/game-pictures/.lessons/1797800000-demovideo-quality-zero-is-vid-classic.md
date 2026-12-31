@@ -1,7 +1,7 @@
 ---
 title: A demo video at quality 0 needs +set vid_classic 1, since r_quality is a command
 date: 2026-12-19
-scope: games/shooters_edge/client/demo_video.cpp, games/shooters_edge/menu/quality.cpp
+scope: games/shooters_edge/client/demos/demo_video.cpp, games/shooters_edge/menu/quality.cpp
 concepts: [demovideo, quality-zero, classic-mode, classic-look, quake3, original-compare]
 ---
 

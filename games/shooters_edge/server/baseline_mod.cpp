@@ -1,9 +1,9 @@
 // The test arena's entity text for the baseline mod, and the baseline programs' answer in a build
-// without Quake (Quake's module builds them: q1/server/q1_programs.cpp).
+// without Quake (Quake's module builds them: games/q1/server/q1_programs.cpp).
 //
 // ge:summary The test arena's entity text for the baseline mod; no baseline programs without Quake
 // ge:keywords baseline-mod baseline_mod entity-text native-arena
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_baseline_mod_test.cpp
 #include "shooters_edge/server/baseline_mod.hpp"
 
@@ -23,19 +23,19 @@ std::vector<ge::shooter::BrushModel> arena_models(bool movers) {
 }
 
 // Our own programs are Quake's deathmatch and campaign (q1/server): Quake's module builds them
-// (q1/server/q1_programs.cpp). A build without Quake answers that it has none.
+// (games/q1/server/q1_programs.cpp). A build without Quake answers that it has none.
 #if !SE_BUILT_Q1
-bool baseline_mod(ge::progs::Progs&, std::string& error) {
+bool baseline_mod(ge::quakec::Progs&, std::string& error) {
   error = "the baseline mod: this build has no Quake, whose rules it is (SE_GAMES)";
   return false;
 }
 
-bool campaign_mod(ge::progs::Progs&, std::string& error) {
+bool campaign_mod(ge::quakec::Progs&, std::string& error) {
   error = "the campaign: this build has no Quake, whose rules it is (SE_GAMES)";
   return false;
 }
 
-bool own_mod(const std::string& name, ge::progs::Progs&, std::string& error) {
+bool own_mod(const std::string& name, ge::quakec::Progs&, std::string& error) {
   error = "no program of ours is named \"" + name + "\": this build has no Quake (SE_GAMES)";
   return false;
 }

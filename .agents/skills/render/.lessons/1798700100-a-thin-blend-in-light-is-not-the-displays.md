@@ -1,7 +1,7 @@
 ---
 title: A pale thin layer blended in light over the dark is far too bright
 date: 2026-12-23
-scope: kits/brush/app/material_draw.cpp
+scope: kits/bsp/app/material_draw.cpp
 concepts: [mist, alpha-blend, display-space, under-blend, too-bright]
 ---
 

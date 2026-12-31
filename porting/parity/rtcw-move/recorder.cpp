@@ -1,8 +1,8 @@
 // THE MOVE'S RECORDER (porting/parity/rtcw-move/README.md): loads the reference's own move, built
 // natively as a library (build.sh, harness.c), steps the scenarios of
-// games/shooters_edge/rtcw/defs/rtcw_move_scenarios through it, and writes the release's golden
-// table. `hands` steps the weapon's scenarios (rtcw_hands_scenarios) through the single player
-// library's weapon step alone and writes tests/golden/rtcw_hands_sp.txt; `hands-mp` the
+// games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios through it, and writes the release's
+// golden table. `hands` steps the weapon's scenarios (rtcw_hands_scenarios) through the single
+// player library's weapon step alone and writes tests/golden/rtcw_hands_sp.txt; `hands-mp` the
 // multiplayer scenarios through the multiplayer library (rtcw_hands_mp.txt). The library asks this
 // host for every trace and point's contents (the course our own move runs over), every sine,
 // cosine, arc tangent and square root (our libm, in double), and every random number (the
@@ -23,8 +23,8 @@
 
 #include "core/libm/libm.hpp"
 #include "harness_io.h"
-#include "shooters_edge/rtcw/defs/rtcw_hands_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
 
 namespace {
 
@@ -377,7 +377,8 @@ int main(int argc, char** argv) {
   if (hands) {
     out << "# Return to Castle Wolfenstein's " << (multi ? "multiplayer" : "single player")
         << " weapon step and aim spread over the\n"
-           "# recorded scenarios (games/shooters_edge/rtcw/defs/rtcw_hands_scenarios): scenario,\n"
+           "# recorded scenarios (games/shooters_edge/games/rtcw/defs/rtcw_hands_scenarios): "
+           "scenario,\n"
            "# command, the hash of every state so far, weapon, its state, time, delay, fuse, "
            "clip,\n"
            "# reserve, heat, spread, hands' animation, events, entity flags, spin-up, raw "
@@ -388,7 +389,8 @@ int main(int argc, char** argv) {
   }
   out << "# Return to Castle Wolfenstein's " << (multi ? "multiplayer" : "single player")
       << " move over the recorded scenarios\n"
-         "# (games/shooters_edge/rtcw/defs/rtcw_move_scenarios): scenario, command, the hash of\n"
+         "# (games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios): scenario, command, the hash "
+         "of\n"
          "# every state so far, origin, velocity, lean, move flags and time, ground, events, view\n"
          "# height, stamina, weapon, its state, time, clip, heat and spread, touches, water, xy "
          "speed.\n";

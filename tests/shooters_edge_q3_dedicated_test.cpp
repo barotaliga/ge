@@ -1,5 +1,5 @@
-// Quake III Arena's dedicated server (q3/net/q3_dedicated.hpp): the server core opens the game
-// on a port, a client of the game's own protocol joins the map named, the console sets the
+// Quake III Arena's dedicated server (games/q3/net/q3_dedicated.hpp): the server core opens the
+// game on a port, a client of the game's own protocol joins the map named, the console sets the
 // rules' settings and changes the map under him, a vote's map is served, a kick drops him; the
 // game's row in the network's module table.
 //
@@ -9,19 +9,19 @@
 #include <filesystem>
 #include <fstream>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated_internal.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -37,7 +37,7 @@ namespace sv = shooters_edge::server;
 
 // Two maps of the game's family under `root`'s base folder, each with two spawn spots.
 void write_maps(const fs::path& root) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::Fixture halls = br::sample_fixture();
   for (const char* at : {"256 192 64", "700 256 64"}) {
     br::Entity e;
@@ -1066,7 +1066,7 @@ TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
 // Quake's map on Quake III Arena's server: found in the other install while classic remix is on,
 // its cells made brushes and its entities these rules'; with the remix off there is no such map.
 TEST(another_games_map_is_served_with_classic_remix_on) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_remix";
   const fs::path one = root / "one", three = root / "three";
   ge::test::clear_dir(root);
@@ -1184,8 +1184,8 @@ TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
   fs::remove_all(root);
 }
 
-// The window's own match (recorded controls, client/main_controls.cpp): where its player stands is
-// read off the served game, and he is stood there again.
+// The window's own match (recorded controls, client/window/main_controls.cpp): where its player
+// stands is read off the served game, and he is stood there again.
 TEST(a_served_player_is_read_and_stood_where_a_recording_began) {
   const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_place";
   ge::test::clear_dir(root);

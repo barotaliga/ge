@@ -14,21 +14,21 @@
 
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_sound.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_sound.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_sound.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -87,8 +87,8 @@ TEST(cr_sounds_q2_reads_the_jump_as_quake_ii_s_on_quake_s_rules) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -239,8 +239,8 @@ TEST(cr_sounds_q2_gives_quake_s_rules_quake_ii_s_footsteps) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;

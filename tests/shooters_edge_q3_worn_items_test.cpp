@@ -11,12 +11,12 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q1/defs/q1_body.hpp"
-#include "shooters_edge/q2/defs/q2_body.hpp"
-#include "shooters_edge/q3/defs/q3_body.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_worn_items.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/games/q1/defs/q1_body.hpp"
+#include "shooters_edge/games/q2/defs/q2_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_worn_items.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 
 namespace {
 

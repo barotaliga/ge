@@ -1,7 +1,7 @@
 ---
 title: A game that counts its people makes every bots-alone match on a port rest
 date: 2026-12-17
-scope: games/shooters_edge/q1/net/qw_game.cpp, games/shooters_edge/q2/net/q2_game.cpp, games/shooters_edge/labs/, tests/
+scope: games/shooters_edge/games/q1/net/qw_game.cpp, games/shooters_edge/games/q2/net/q2_game.cpp, games/shooters_edge/labs/, tests/
 concepts: [bots-rest, rest, people, bots, lab-digest, sim-network]
 ---
 

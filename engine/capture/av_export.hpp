@@ -20,11 +20,11 @@
 // with none the file has no audio track.
 //
 // A SOUND THE CALLER PLAYS (`AvExportOptions::synth`): an export of something that is not a play
-// contract's run (a recorded game played back, games/shooters_edge/client/demo_video.hpp) hands
-// the export its own synth instead of a `SoundSpec`. The caller plays its events on that synth and
-// calls `sound_to(sample)` first, so each event starts on the sample its time falls on; the export
-// renders the synth between, exactly as it does for a run's steps, and pictures go in through the
-// run-less `frame`.
+// contract's run (a recorded game played back, games/shooters_edge/client/demos/demo_video.hpp)
+// hands the export its own synth instead of a `SoundSpec`. The caller plays its events on that
+// synth and calls `sound_to(sample)` first, so each event starts on the sample its time falls on;
+// the export renders the synth between, exactly as it does for a run's steps, and pictures go in
+// through the run-less `frame`.
 //
 // ge:summary A run exported with its sound: pictures as I420, the synth rendered on the step clock
 // ge:keywords export av-export mkv matroska sound audio sync lockstep click flash frame-clock

@@ -5,8 +5,8 @@
 // folder's and its own install's, and its maps from its own files (hub/installs.hpp).
 //
 // WHAT A MATCH ON A MAP DRAWS FROM (`map_files`): a game with a listen server is run on it and its
-// lists read (client/play_content.hpp); one with none names the page's basics, the figures its
-// players may wear and what the map's own entities name (client/play_content.hpp's
+// lists read (client/content/play_content.hpp); one with none names the page's basics, the figures
+// its players may wear and what the map's own entities name (client/content/play_content.hpp's
 // `watch_files`).
 //
 // ge:summary The hub's row for every game built in: its servers, masters, files and maps

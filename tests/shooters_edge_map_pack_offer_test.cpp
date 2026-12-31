@@ -17,17 +17,17 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
 #include "shooters_edge_q2_rig.hpp"
 #include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
@@ -79,7 +79,7 @@ TEST(a_qw_server_names_its_map_pack_and_only_our_client_fetches_it) {
   cfg.map_pack = [](const std::string& map_file) {
     return map_file == "maps/arena.bsp" ? std::string("maps/arena.pak") : std::string();
   };
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   sv::QcServerOptions so;

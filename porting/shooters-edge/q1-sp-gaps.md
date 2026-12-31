@@ -2,7 +2,7 @@
 
 Niclas, 2026-11-20: Quake's single player must play 1-1 with the original game, alone and in
 co-op. With the player's packs our campaign runs the pack's own single-player program unchanged
-on our VM (`client/game_folder.cpp`'s `load_programs`), so the game's rules are the original's by
+on our VM (`client/content/game_folder.cpp`'s `load_programs`), so the game's rules are the original's by
 construction; every difference is in what the engine gives the program and how the client shows
 it. Two clean-room audits list them, ranked 1 (noticed at once on the stock campaign), 2
 (sometimes) and 3 (rare or cosmetic):
@@ -15,7 +15,7 @@ it. Two clean-room audits list them, ranked 1 (noticed at once on the stock camp
 
 Rows are named `A<n>` and `B<n>` by audit and row. Work goes rank 1 first, many rows to a PR
 (Niclas, 2026-11-20: as much as possible in each). Our own C++ campaign rules
-(`games/shooters_edge/q1/server/rules_campaign*`) run only without a pack program and are not audited here.
+(`games/shooters_edge/games/q1/server/rules_campaign*`) run only without a pack program and are not audited here.
 
 ## Landed
 

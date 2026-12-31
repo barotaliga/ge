@@ -4,13 +4,13 @@
 // ge:summary Test: Return to Castle Wolfenstein's multiplayer items, and which class takes what
 // ge:keywords test rtcw multiplayer item pickup health-pack ammo-pack two-handed objective
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_pickup.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
 
 namespace {
 

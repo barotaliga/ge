@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-#include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_body_anims.hpp"
 
 namespace rtcw_figure {
 

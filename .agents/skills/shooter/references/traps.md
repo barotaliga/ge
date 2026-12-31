@@ -110,7 +110,7 @@ inside a game's folder are examples: a new game meets the same trap in its own.
 
 - **One setting, both paths**: a map played here and a watched stream are drawn by two paths; carry the value in
   `ViewState` and share the drawing.
-- `client/main.cpp` sits at its line cap: a feature goes in its own file, main keeps a call.
+- `client/window/main.cpp` sits at its line cap: a feature goes in its own file, main keeps a call.
 - Loads run beside the frames (`map_load.hpp`); a figure's rig is worked out on its own thread. Views into a
   pack's bytes die with it: open the new folder, let go of the world, then move it in, in place.
 - The window's campaign runs the PACK's program: what remix asks of the campaign goes through

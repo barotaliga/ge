@@ -1,4 +1,4 @@
-// What the player points at for team chat (games/shooters_edge/client/team_point.hpp): the
+// What the player points at for team chat (games/shooters_edge/client/chat/team_point.hpp): the
 // choice by the view's line, sight and the pointing set, the team's words, and the codes and
 // canned messages that read it (team_chat.hpp's %t %x %y %j, tp_msgpoint).
 //
@@ -9,8 +9,8 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/client/team_point.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/team_point.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

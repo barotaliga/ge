@@ -1,7 +1,7 @@
 ---
 title: When every client of a live trial hears nothing, look for the last trial's server and for a shared qport first
 date: 2026-12-27
-scope: games/shooters_edge/labs/gen3_interop.hpp, games/shooters_edge/q3/labs
+scope: games/shooters_edge/labs/gen3_interop.hpp, games/shooters_edge/games/q3/labs
 concepts: [interop, live-trial, qport, port-in-use, bad-line]
 ---
 

@@ -108,7 +108,7 @@ def hook(s):
 
 
 def links(s):
-    """Twelve links of its chain, one step of client/chain.hpp long (30 units): the next twelve reach on."""
+    """Twelve links of its chain, one step of client/effects/chain.hpp long (30 units): the next twelve reach on."""
     half = 15 / 56
     grapnel.chain(s, "links", (0, -half, 0), (0, half, 0), 12, 0.0046, s.iron, light=True)
 

@@ -1,6 +1,6 @@
 // ge:summary A server's visibility: the areas' groups, reach, eyes, the mask
 // ge:keywords sight visibility cluster area group flood reach eye area-bits
-// ge:skill gen3 net brush
+// ge:skill gen3 net bsp
 // ge:test tests/gen3_sight_test.cpp
 #include "gen3/sight.hpp"
 
@@ -11,7 +11,7 @@
 namespace ge::gen3 {
 namespace {
 
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 
 int32_t area_of(const Sight& sight, const gb::Leaf& leaf) {
   if (!sight.use_areas) return 0;
@@ -59,7 +59,7 @@ int32_t last_cluster_of(const gb::Map& map, const float lo[3], const float hi[3]
 
 }  // namespace
 
-void sight_start(Sight& sight, const ge::brush::Map* map) {
+void sight_start(Sight& sight, const ge::bsp::Map* map) {
   sight = {};
   sight.map = map;
   if (!map) return;

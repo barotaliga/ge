@@ -1,9 +1,9 @@
-// Forward (engine/forward/forward.hpp) on the simulated network: a route parses or says why not; a
-// game's client and server talk through a chain of two forwarders, the game's own handshake and
-// messages untouched; a destination off the allow list is refused with the reason; a client whose
-// NAT gives it a new port is followed by its alive; a silent client is dropped; and no answer a
-// forwarder gives is bigger than the datagram that asked for it; a fixed route takes a client that
-// cannot dial and holds its first answers to a budget.
+// Forward (engine/hops/forward/forward.hpp) on the simulated network: a route parses or says why
+// not; a game's client and server talk through a chain of two forwarders, the game's own handshake
+// and messages untouched; a destination off the allow list is refused with the reason; a client
+// whose NAT gives it a new port is followed by its alive; a silent client is dropped; and no answer
+// a forwarder gives is bigger than the datagram that asked for it; a fixed route takes a client
+// that cannot dial and holds its first answers to a budget.
 //
 // ge:summary Tests forward: routes, a two-hop chain with a real game, allow list, rebinding, idle
 // ge:keywords test forward route chain hop allow-list nat-rebinding idle amplification status stun
@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "forward/fixed.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/fixed.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/node.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"

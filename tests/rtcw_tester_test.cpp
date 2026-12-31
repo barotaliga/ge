@@ -1,6 +1,6 @@
-// The tester of Return to Castle Wolfenstein's campaign (rtcw/server/rtcw_tester.hpp) and his ways
-// (rtcw_tester_way.hpp), on a passage that holds one of everything a level puts in the way: a step,
-// a ledge to jump up, a drop, a beam to duck under, a door, boards to break and a ladder.
+// The tester of Return to Castle Wolfenstein's campaign (games/rtcw/server/rtcw_tester.hpp) and his
+// ways (rtcw_tester_way.hpp), on a passage that holds one of everything a level puts in the way: a
+// step, a ledge to jump up, a drop, a beam to duck under, a door, boards to break and a ladder.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's tester finds his way and plays a level through
 // ge:keywords rtcw tester playthrough pathfinding ladder crouch jump door breakable test
@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "rtcw_tester_rig.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_tester_plans.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_tester_plans.hpp"
 
 namespace {
 

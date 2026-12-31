@@ -1,7 +1,7 @@
 // THE ARMY'S SNOWMOBILES: the military over-snow machines the wanted level sends after a man on
 // the snow, two up: a driver and a gunner on the pillion behind him. The machine is the free
-// ride's own (`kits/snowmobile`: `step_sled` on the same snow, the same trunks and the same
-// edge) and the hands on it the bot's (`sled_pilot`). Its numbers are army_sled_rules.hpp.
+// ride's own (`games/fall_line/kits/snowmobile`: `step_sled` on the same snow, the same trunks and
+// the same edge) and the hands on it the bot's (`sled_pilot`). Its numbers are army_sled_rules.hpp.
 //
 // - THE CALL: the roster's `snowmobiles` at his stars, plus what the ground waves keep out on top
 //   (`ArmyState::wave_sleds`). Each machine called waits for its crew to mount up (`kRespondS`,

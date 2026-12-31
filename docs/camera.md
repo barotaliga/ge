@@ -164,7 +164,7 @@ numbers a classic config sets, in that game's units (below).
 ### Shooter's Edge's view
 
 `classic_first_person(unit_m)` is the classic look as a row, in the game's own units, and
-Shooter's Edge frames it on the player (`games/shooters_edge/client/present.hpp`), its camera
+Shooter's Edge frames it on the player (`games/shooters_edge/client/view/present.hpp`), its camera
 cvars bound at the classic defaults (`add_view_camera_cvars`):
 
 | What | The classic look | Cvars (defaults) |
@@ -184,7 +184,7 @@ view through a scripted run and holds it to these formulas, worked out on their 
 server's state, within 0.01 units and degrees.
 
 **On a joined server, in a played demo and in a demo's video** the same rig runs on the eye
-(`games/shooters_edge/client/demo_eyes.hpp`): a recording keeps the player's place and look, never
+(`games/shooters_edge/client/demos/demo_eyes.hpp`): a recording keeps the player's place and look, never
 the view he saw, so the window rebuilds it with the player's own camera cvars. The velocity is a
 joined game's prediction, else the client recording's player state as sent, else (a multiview
 recording, a single-player demo) the change of place between the last two frames read; the
@@ -216,7 +216,7 @@ game's own bob over a scripted run.
 **Quake II's view is the rules'.** On Quake II's rules (a map of brushes) the server works the
 view out once a rules frame (0.1 s) and sends it in the player state, so every client, ours or
 another, shows the same view; the window turns its own bob, roll and kick off and eases what the
-rules sent between their frames. `games/shooters_edge/q2/defs/q2_view.hpp` is the rule, any game on the
+rules sent between their frames. `games/shooters_edge/games/q2/defs/q2_view.hpp` is the rule, any game on the
 Quake II's rules calls it, and its server settings are:
 
 | What | The rules' view | Server cvars (defaults) |
@@ -261,7 +261,7 @@ tunes it with `v_body_ahead`, `v_body_neck` and `v_body_hide` (`own_body_of`).
 The first-person head breathes (`engine/camera/breath.hpp`, `v_breath`): a game steps it each
 frame with the body's speed and adds its offset to the eye, and leaves the offset out while the eye
 is under water (Shooter's Edge fades it out in 0.2 s and back in over 0.6 s, the effort still
-stepped, so a swimmer comes up breathing hard: `client/own_body.hpp`'s `OwnBreath::air`). The EFFORT (0 rest, 1 the hardest)
+stepped, so a swimmer comes up breathing hard: `client/figures/own_body.hpp`'s `OwnBreath::air`). The EFFORT (0 rest, 1 the hardest)
 follows the speed between a walk (1.5 m/s) and a run (7.5 m/s) slowly: it climbs by a 25 s time
 constant, and once the work stops falls in two parts, 60% by 20 s and the rest by 120 s, the way
 breathing recovers after exercise (quickly at first, then over minutes). The effort sets:
@@ -299,16 +299,16 @@ leaves that out while the jolt is on, or the two pull against each other. At `v_
 nothing happened, the pose keeps its bits. `camera-shake` charts it.
 
 Shooter's Edge's games take it on every first-person view (a map played, a game joined, a recording,
-TV, a video): `games/shooters_edge/client/view_jolt.hpp`. `v_jolt` is 1 and classic mode holds it at 0.
+TV, a video): `games/shooters_edge/client/view/view_jolt.hpp`. `v_jolt` is 1 and classic mode holds it at 0.
 
 - **Blasts** come from the shared effects, by what each explosion burns as: a rocket's or a grenade's
   is felt within 12 m, a great one (the BFG10K, a boss) within 25 m, an energy bolt's not at all.
   Quake III Arena's BFG, which fires five a second, is felt as a rocket's.
-- **Blows and landings** are told in `HeadKnocks` (`client/head_knocks.hpp`: `knock_blow`,
+- **Blows and landings** are told in `HeadKnocks` (`client/view/head_knocks.hpp`: `knock_blow`,
   `knock_landing`), except where the view already reads them (Quake's blows; a player whose move it
   follows). Harm with no place of its own (a fall, slime, drowning) tips the head nowhere.
 - **The game's own hit kick and landing dip** stand aside while `view_jolt_strength()` is over 0. Quake
-  II's server sends them mixed into one view, so `q2/client/q2_own_kick.hpp` tells them apart by the
+  II's server sends them mixed into one view, so `games/q2/client/q2_own_kick.hpp` tells them apart by the
   frame that flashes him hurt and the frame his feet touch down.
 - `v_kickpitch 0` with `v_kickroll 0` turns the blows off here too.
 
@@ -376,7 +376,7 @@ tumbles with the body or the gib (`turn_between` makes a gib's turn from its ang
 now). Coordinate free: the game's units and up, forward and up vectors in and out.
 
 Shooter's Edge's `v_deathcam` (0 the classic death view, 1 upright, 2 turning;
-`games/shooters_edge/client/death_view.hpp`) runs it after the view is built, in every mode: a map
+`games/shooters_edge/client/view/death_view.hpp`) runs it after the view is built, in every mode: a map
 played here, a joined server, a demo, TV and `-demovideo`. Dead, his own figure is drawn so it
 falls (`v_ragdoll`), and the eye rides its head, a little out of the face, looking at
 the body's centre of mass; gibbed, it rides his head entity 8 units over its origin, turned by its

@@ -17,17 +17,17 @@ engine's; a game brings only its protocol's few lines.
 | Engine | `engine/net/report.hpp` | A finished match's report with the game's own columns |
 | Engine | `engine/hub/` (`spec.hpp`, `poller.hpp`, `api.hpp`, `pages.hpp`, `watch.hpp`, `radar.hpp`, `archive.hpp`) | The hub: a game's `HubSpec`, the poller, the JSON API, the pages, the archive by hash, watching in a browser (`docs/hub.md`) |
 | Engine | `engine/web/`, `engine/webtransport/` | A game's viewer in the browser; WebTransport sessions |
-| Engine | `engine/forward/`, `engine/proxy/` | Forward and proxy hops (`docs/tv.md`) |
+| Engine | `engine/hops/forward/`, `engine/hops/proxy/` | Forward and proxy hops (`docs/tv.md`) |
 | Engine | `engine/services/` | Platform stores: achievements, stats, cloud, presence, Discord (`docs/services.md`) |
-| Shell | `games/shooters_edge/q1/net/qw_browse.hpp`, `menu/servers_page.hpp` | The classic status query and master list feeding the engine's list; the engine's browser page (`engine/browser`) in the games' letters |
-| Shell | `games/shooters_edge/client/listen.hpp`, `lobby_room.hpp`, `lobby_console.hpp`, `host_dedicated.hpp` | The listen server, its lobby, a dedicated server started from the host page |
+| Shell | `games/shooters_edge/games/q1/net/qw_browse.hpp`, `menu/servers_page.hpp` | The classic status query and master list feeding the engine's list; the engine's browser page (`engine/serverlist`) in the games' letters |
+| Shell | `games/shooters_edge/client/listen/listen.hpp`, `lobby_room.hpp`, `lobby_console.hpp`, `host_dedicated.hpp` | The listen server, its lobby, a dedicated server started from the host page |
 | Shell | `games/shooters_edge/hub/`, `web/` | The game's hub binary with its modes and words; the web viewer |
 
 ## Each game's
 
 | | Quake | Quake II | Next |
 | --- | --- | --- | --- |
-| Login | `q1/net/qw_login.hpp` (`*auth`, the line taken) | `q2/net/q2_login.hpp` (its key tag in a message of its own, `account-key` bit) | its login lines |
+| Login | `games/q1/net/qw_login.hpp` (`*auth`, the line taken) | `games/q2/net/q2_login.hpp` (its key tag in a message of its own, `account-key` bit) | its login lines |
 | Browse | the classic status query | its status query | its query |
 | Match report | `net/tally.hpp`, `qw_stats.hpp` | from its rules' tally | its tally |
 
@@ -45,7 +45,7 @@ engine's; a game brings only its protocol's few lines.
    picture, a tile and its colours from its packs; `render` draws a map from the camera its match
    ends on, aimed at the camera's target when it has one, else from a spawn; `board` lays its
    scoreboard over that picture as the game does (§ The scores on a card there). In
-   Shooter's Edge that is `GameAdapter::hub_board` (`games/shooters_edge/client/hub_board.hpp`): the
+   Shooter's Edge that is `GameAdapter::hub_board` (`games/shooters_edge/client/hud/hub_board.hpp`): the
    game's own scoreboard code run on the server's record, never a second layout, and what a record
    does not tell left out with its heading. Have the game's `fill_status` tell the sides, minutes
    and team scores its board shows. Nothing from a pack
@@ -55,7 +55,7 @@ engine's; a game brings only its protocol's few lines.
 
 ## The server browser
 
-The browser is the engine's (`engine/browser`, docs/networking.md § The server browser page): the
+The browser is the engine's (`engine/serverlist`, docs/networking.md § The server browser page): the
 list kept on disk and shown at once, the masters asked no more often than their answers age, the
 search, the saved filters, favourites, recent servers and friends, waiting for a place, the routes.
 The page over the whole window is the shell's (`menu/servers_page.hpp`, `menu/servers_letters.hpp`).
@@ -95,7 +95,7 @@ a form two games share, and our servers of the game say its id in the `*game` ke
 
 **A look gives back the boxes it drew.** One of them is the search line's (`Press::find`), or UP
 from the first row does not reach it. The page's letters come from its own key list
-(`client/main_menu.cpp`), none of them W, A, S, D or R, which move in every menu.
+(`client/window/main_menu.cpp`), none of them W, A, S, D or R, which move in every menu.
 
 **Be a good guest.** Trials and tests list servers on the simulated network. A server of ours
 started for a trial must not announce itself: point its masters at nothing.

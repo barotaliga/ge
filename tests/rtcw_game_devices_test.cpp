@@ -1,5 +1,5 @@
-// Things a map sets going (rtcw/server/rtcw_game_devices.hpp): turning brushes, a rocket launcher
-// in the wall, and what hangs on a scripted mover.
+// Things a map sets going (games/rtcw/server/rtcw_game_devices.hpp): turning brushes, a rocket
+// launcher in the wall, and what hangs on a scripted mover.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's turning brushes, wall rockets, emitters, trails
 // ge:keywords test rtcw func_rotating shooter_rocket misc_tagemitter misc_firetrails
@@ -11,15 +11,15 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

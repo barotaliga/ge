@@ -30,7 +30,7 @@ is and does not jump to full first, and past 32 lamps they take turns where the 
 
 **Built (2026-12-23).**
 
-- **The numbers and the pictures** are in `rtcw/client/gpu_rtcw_glows`: the law, what makes a lamp, a
+- **The numbers and the pictures** are in `games/rtcw/client/gpu_rtcw_glows`: the law, what makes a lamp, a
   searchlight or a treasure a glow, the line test and the bodies' boxes, and the quads. The module keeps
   its own draw, since the classic picture adds glows in the screen's numbers, and takes `strength` and
   `share` from the set. `rtcw_glow` keeps only its sizes, the treasures' fade and the quad's corners.

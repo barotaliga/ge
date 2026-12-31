@@ -1,4 +1,4 @@
-// Words for one player of a match (rtcw/client/rtcw_match_screen.hpp's `rtcw_target_words`).
+// Words for one player of a match (games/rtcw/client/rtcw_match_screen.hpp's `rtcw_target_words`).
 //
 // ge:summary Tests of the words and the chat line for the player aimed at and the last attacker
 // ge:keywords rtcw tell_target tell_attacker messagemode3 messagemode4 chat-line test
@@ -11,9 +11,9 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "shooters_edge/classic/target_words.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_match_screen.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

@@ -1,7 +1,7 @@
 // Tests: the signs over players' heads and the carrier's mark as the window places them
-// (games/shooters_edge/client/signs.hpp): over whom, how high, never over the viewer or a player
-// out of sight; what a joined game's and a recording's players are up to; whose chat line marks
-// whom; the pictures.
+// (games/shooters_edge/client/hud/signs.hpp): over whom, how high, never over the viewer or a
+// player out of sight; what a joined game's and a recording's players are up to; whose chat line
+// marks whom; the pictures.
 //
 // ge:summary Tests: signs and the carrier's mark placed over players in each classic game
 // ge:keywords test signs place_signs demo_signs note_calls hear_calls carrier-mark crouched
@@ -11,10 +11,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/signs.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/hud/signs.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 
 namespace {
 
