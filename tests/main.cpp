@@ -17,6 +17,7 @@
 #include <string_view>
 
 #include "check.hpp"
+#include "lab/own_caches.hpp"
 
 #if defined(_MSC_VER)
 #include <stdlib.h>
@@ -91,6 +92,7 @@ int main(int argc, char** argv) {
                  argv[i]);
     return 2;
   }
+  ge::lab::own_caches(GE_TEST_CACHE_DIR);
   std::set_terminate(on_terminate);
 #if defined(_WIN32)
   std::signal(SIGSEGV, on_crash);

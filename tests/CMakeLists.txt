@@ -21,7 +21,8 @@ get_property(GE_GAME_TARGETS GLOBAL PROPERTY GE_GAME_TARGETS)
 # The runner every test executable shares, compiled once (and linted once) rather than per test.
 add_library(ge_test_main OBJECT main.cpp)
 target_link_libraries(ge_test_main PRIVATE ge_core)
-target_compile_definitions(ge_test_main PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_compile_definitions(ge_test_main PRIVATE GE_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+  GE_TEST_CACHE_DIR="${PROJECT_BINARY_DIR}/test-cache")
 # The mods the tests load (cmake/Mods.cmake, docs/mods.md): the game's sample mod (its CMake) and
 # a fixture built against a mod ABI this engine does not speak, which the loader must refuse with
 # a message naming the version. A test named *mod_* or *rules_package* depends on them (and on the
