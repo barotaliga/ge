@@ -151,4 +151,18 @@ bool place_sent(const std::filesystem::path& root, std::span<const uint8_t> byte
   return in.ok && stays_below(path) && write_whole(root / kSentFolder / path, bytes);
 }
 
+bool SentRoom::takes(std::string_view name, std::span<const uint8_t> bytes) {
+  if (in_.contains(name)) return true;
+  if (!is_sent(bytes)) return false;
+  Taker in{bytes.subspan(4)};
+  in.bytes(in.number(2));
+  uint64_t w = in.number(2), h = in.number(2);
+  if (!in.ok) return false;
+  for (; side_ > 0 && std::max(w, h) > side_; w = (w + 1) / 2) h = (h + 1) / 2;
+  if (used_ + w * h * 4 > most_) return false;
+  used_ += w * h * 4;
+  in_.emplace(name);
+  return true;
+}
+
 }  // namespace ge::classic

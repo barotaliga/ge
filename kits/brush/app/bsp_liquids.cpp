@@ -228,7 +228,7 @@ water::Rgb paint_of(const Scene& scene, const LiquidPatch& p) {
     const auto y1 = std::min(y0 + uint32_t(dv.rect[3]), a.height);
     for (uint32_t y = y0; y < y1; ++y)
       for (uint32_t x = x0; x < x1; ++x) {
-        const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
+        const uint8_t* t = a.texel(x, y);
         const double c[3] = {srgb_decode(t[0]), srgb_decode(t[1]), srgb_decode(t[2])};
         const double w = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         for (int k = 0; k < 3; ++k) sum[k] += w * c[k];

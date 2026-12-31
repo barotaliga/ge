@@ -404,6 +404,7 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   if (r.classic) {
     ba::create_material_draw(device, pipelines, w->draw, r.scene, 1, 1,
                              r.things ? r.things->room() : ba::MeshRoom{});
+    ba::free_uploaded(r.scene);
     ba::create_material_show(device, pipelines, w->show, format);
     ba::bind_material_show(device, w->show, w->draw.colour.view);
     return w;
@@ -418,6 +419,7 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   ba::create_over(device, pipelines, r.played, r.over,
                   w->portal != nullptr ? &w->portal->view.colour_view : nullptr,
                   r.things ? r.things->room() : ba::MeshRoom{});
+  ba::free_uploaded(r.over.scene);
   if (r.own_sky) {
     w->behind = std::make_unique<ba::SkyBehind>();
     ba::create_sky_behind(device, pipelines, *w->behind);
@@ -456,7 +458,8 @@ void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* 
   for (size_t i = 0; images != nullptr && i < scene.pictures.size(); ++i) {
     const ba::ScenePicture& p = scene.pictures[i];
     uint64_t bytes = 0;
-    for (const std::vector<uint8_t>& level : p.levels) bytes += level.size();
+    for (size_t k = 0; k < p.levels.size(); ++k)  // given back since they were uploaded
+      bytes += uint64_t{std::max(p.width >> k, 1u)} * std::max(p.height >> k, 1u) * 4;
     images->push_back({p.name.empty() ? "(built in " + std::to_string(i) + ")" : p.name, bytes,
                        std::to_string(p.width) + " x " + std::to_string(p.height) +
                            (p.mipmaps ? ", mipmapped" : "") + (p.clamp ? ", clamped" : "")});

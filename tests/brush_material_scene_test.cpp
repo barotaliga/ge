@@ -648,6 +648,20 @@ models/test/shell
   CHECK(r.sign[0] == 0 && r.add[0] == 0 && r.add[1] == 0 && r.add[2] == 0);
 }
 
+TEST(a_picture_on_the_gpu_is_given_back_and_keeps_its_row) {
+  ba::MaterialScene scene;
+  std::string why;
+  CHECK(ba::build_material_scene(hand_map(), book_of(kScript), any_picture, {}, &scene, &why));
+  CHECK(!scene.pictures.empty() && !scene.pictures.front().levels.front().empty());
+  const size_t rows = scene.pictures.size(), levels = scene.pictures.front().levels.size();
+  const uint32_t width = scene.pictures.front().width;
+  ba::free_uploaded(scene);
+  CHECK(scene.pictures.size() == rows && scene.pictures.front().width == width);
+  CHECK(scene.pictures.front().levels.size() == levels);
+  for (const ba::ScenePicture& p : scene.pictures)
+    for (const auto& level : p.levels) CHECK(level.capacity() == 0);
+}
+
 TEST(a_stage_that_fades_by_direction_carries_its_peak_bounds_and_way_up) {
   br::Material m;
   m.stages.resize(1);

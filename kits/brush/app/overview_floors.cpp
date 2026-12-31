@@ -218,16 +218,20 @@ ov::Frame overview_frame(const Scene& scene, int max_px) {
 ov::Mesh overview_box(const Scene& scene) {
   ov::Mesh out;
   if (scene.textures.levels.empty()) return out;
+  // Off the finest level still held (free_finer_textures).
+  size_t held = 0;
+  while (held + 1 < scene.textures.levels.size() && scene.textures.levels[held].empty()) ++held;
+  const float t = 1.0f / float(1u << held);
   const double k = 1 / kUnitM;
   for (const DrawVertex& v : scene.vertices) {
     out.pos.insert(out.pos.end(), {float(v.pos[0] * k), float(v.pos[2] * k), float(v.pos[1] * k)});
-    out.st.insert(out.st.end(), {v.st[0], v.st[1]});
-    out.rect.insert(out.rect.end(), {v.rect[0], v.rect[1], v.rect[2], v.rect[3]});
+    out.st.insert(out.st.end(), {v.st[0] * t, v.st[1] * t});
+    out.rect.insert(out.rect.end(), {v.rect[0] * t, v.rect[1] * t, v.rect[2] * t, v.rect[3] * t});
   }
   out.idx = scene.indices;
-  out.tw = int(scene.textures.width);
-  out.th = int(scene.textures.height);
-  out.tex.assign(scene.textures.levels[0].begin(), scene.textures.levels[0].end());
+  out.tw = int(scene.textures.width >> held);
+  out.th = int(scene.textures.height >> held);
+  out.tex.assign(scene.textures.levels[held].begin(), scene.textures.levels[held].end());
   return out;
 }
 

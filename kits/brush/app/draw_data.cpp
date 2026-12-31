@@ -247,6 +247,11 @@ void free_uploaded(Scene& scene) {
     for (Texels& level : a->levels) Texels().swap(level);
 }
 
+void free_finer_textures(Scene& scene) {
+  Atlas& a = scene.textures;
+  for (uint32_t k = 0; k < a.finer && k + 1 < a.levels.size(); ++k) Texels().swap(a.levels[k]);
+}
+
 SkyColours sky_box_colours(const Scene& scene) {
   SkyColours c;
   const uint32_t n = scene.sky_box_face;
@@ -534,7 +539,7 @@ std::vector<std::array<float, 3>> texture_means(const Scene& scene) {
     double sum[3] = {0, 0, 0}, n = 0;
     for (uint32_t y = y0; y < std::min(y0 + h, a.height); ++y)
       for (uint32_t x = x0; x < std::min(x0 + w, a.width); ++x) {
-        const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
+        const uint8_t* t = a.texel(x, y);
         for (int k = 0; k < 3; ++k) sum[k] += srgb_decode(t[k]);
         n += 1;
       }

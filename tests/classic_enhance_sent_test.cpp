@@ -111,6 +111,21 @@ TEST(what_a_hub_sent_is_the_game_s_cache) {
   CHECK(rgba[4] == 6 && rgba[3] == 255 && rgba[19] == 0);  // lit where the glow is
 }
 
+TEST(a_page_takes_pictures_until_its_room_is_full) {
+  gc::SentPicture wide = packed("q1/wide.png", true, false);
+  wide.width = 1024;
+  wide.height = 256;
+  const std::vector<uint8_t> file = gc::write_sent(wide);
+  gc::SentRoom room(uint64_t{512} * 128 * 4 * 2, 512);  // two of them at half their size
+  CHECK(room.takes("a", file));
+  CHECK(room.used() == uint64_t{512} * 128 * 4);
+  CHECK(room.takes("a", file));  // once in, counted once
+  CHECK(room.takes("b", file));
+  CHECK(!room.takes("c", file));
+  CHECK(room.takes("a", file));
+  CHECK(!room.takes("d", std::vector<uint8_t>{1, 2, 3}));
+}
+
 TEST(a_name_out_of_its_folder_is_not_placed) {
   const fs::path root = fresh_root("out");
   for (const char* path : {"../a.png", "/a.png", "q1/../../a.png", "c:\\a.png", ""})

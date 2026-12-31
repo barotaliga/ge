@@ -25,7 +25,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -58,5 +60,22 @@ std::optional<assets::Image> read_sent(std::span<const uint8_t> bytes, std::stri
 // `bytes`, a packed picture, put where the readers find it under the cache's `root`; false when it
 // is not one, names a place outside its folder, or cannot be written.
 bool place_sent(const std::filesystem::path& root, std::span<const uint8_t> bytes);
+
+// The memory one drawing has for sent pictures, counted as they lie there unpacked: four bytes a
+// texel, a picture wider than `side` at the half it is drawn at.
+class SentRoom {
+ public:
+  SentRoom(uint64_t most_bytes, uint32_t side) : most_(most_bytes), side_(side) {}
+  // Whether the picture `name` is among those there is room for: the first to ask are, until the
+  // room is full, and one that was goes on being.
+  bool takes(std::string_view name, std::span<const uint8_t> bytes);
+  uint64_t used() const { return used_; }
+
+ private:
+  uint64_t most_ = 0;
+  uint64_t used_ = 0;
+  uint32_t side_ = 0;
+  std::set<std::string, std::less<>> in_;
+};
 
 }  // namespace ge::classic

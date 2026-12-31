@@ -673,6 +673,21 @@ game finds.
 | `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures (a game of two programs keeps only what differs in the second's folder, so both are looked in, the second's first), packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed. A wall's bumps, a full-colour game's pictures and a whole screen's carry half the pixels, drawn back out by the page: q3dm6 is 13.6 MB (45.4 with every pixel), q3dm17 8.5 (24.8), dm2 with every figure 4.1 (7.0) |
 | `web/finer_look.hpp` | The page's half: lays them out as a cache in the page's memory, then makes the world and the bar again. That holds the picture for a moment, so no oftener than every 90 s |
 
+**A page's memory** ends at 2 GB, and a page that asks for more stops. So its look (`page_look`,
+`web/finer_look.hpp`) has a budget: a map's walls take at most 32 million texels, past which all of
+the largest are halved (`TextureSource::most_texels`); a picture of a full-colour game is at most
+512 wide; and all of a map's pictures together take at most 384 MB unpacked, the rest staying the
+packs' own (`SentRoom`). A level holds its colours once while it loads, reads each relief as it is
+laid, and gives the finest pictures back once the GPU has them (`free_finer_textures`,
+`free_uploaded`). The page's memory at its largest, in headless Chromium with everything upscaled:
+
+| | Before | Now |
+| --- | --- | --- |
+| q3dm6, 521 pictures kept from an earlier visit | 1199 MB | 568 MB |
+| q3dm6, 249 to 357 pictures taken over in the match | 1231 MB | 663 MB |
+| q2dm1, 215 pictures (now: kept from an earlier visit) | 726 MB | 662 MB |
+| dm2, 378 pictures taken over in the match | 775 MB | 778 MB |
+
 A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
 
 ## Playing in a browser

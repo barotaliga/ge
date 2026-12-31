@@ -284,7 +284,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   const cl::GameAdapter& game = cl::home_adapter();
   FinerLook finer(args, kept);  // what the hub upscaled of these packs
   finer.first();
-  const look::Picture look;
+  const look::Picture look = page_look();
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
   {

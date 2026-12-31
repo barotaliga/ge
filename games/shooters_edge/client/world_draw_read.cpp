@@ -421,6 +421,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   if (picture.ce.textures && !cache.empty()) {
     source.replace = from_cache;
     source.surface = surface_from_cache;
+    source.most_texels = picture.ce.wall_texels;
     source.user = &cache;
     ge::core::output::status("shooters_edge: the enhanced textures from " +
                              (cache / "textures").string());
@@ -451,6 +452,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   const bool foreign = !map.from_game.empty();
   ba::MaterialLook material_look =
       q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
+  material_look.most_side = std::min(material_look.most_side, picture.ce.picture_side);
   material_look.mist_as_shown = map_game.game != nullptr && map_game.game->mist_as_shown;
   material_look.sky_as_shown = map_game.game != nullptr && map_game.game->sky_as_shown;
   r->materials = read_materials(files, map.name, map.file,

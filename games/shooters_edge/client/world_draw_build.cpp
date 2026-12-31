@@ -273,6 +273,8 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       const LivingLook lit = living_look(f.scene.map, *f.picture);
       start_living(f.living, f.scene, lit, living_sky(f, first, lit));
     }
+    // The light's own work reads their colours beside this.
+    if (!f.bsp.pages && !f.living.job.valid()) ba::free_finer_textures(f.scene);
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);

@@ -36,6 +36,8 @@ namespace ge::classic {
 struct Switches {
   // Textures
   bool textures = true, relief = true, parallax = true, glow = true, pictures = true;
+  uint64_t wall_texels = 0;      // the most a map's walls take, upscaled (0: what a GPU takes)
+  uint32_t picture_side = 4096;  // the widest a model's picture is
   // Light
   bool rebake = true, flicker = true, shadows = true, ao = true;
   // World

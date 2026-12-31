@@ -21,6 +21,13 @@ constexpr const char* kFine = "/finer";       // the cache's root with what came
 constexpr const char* kPlain = "/finer-off";  // one that is never there
 }  // namespace
 
+look::Picture page_look() {
+  look::Picture p;
+  p.ce.wall_texels = kPageWallTexels;
+  p.ce.picture_side = kPagePictureSide;
+  return p;
+}
+
 FinerLook::FinerLook(const ge::web::ViewerArgs& args, ge::web::FileStore& kept)
     : kept_(kept), fetch_(ge::web::page_finer_io()), pack_(kept.pack) {
   if (pack_.empty() && !args.packs.empty()) pack_ = ge::web::pack_sha_of(args.packs.front());
@@ -39,10 +46,17 @@ bool FinerLook::lay_out(const std::vector<uint8_t>& bytes) {
     std::fprintf(stderr, "shooters_edge_viewer: the finer files: %s\n", why.c_str());
     return false;
   }
-  size_t n = 0;
-  for (const ge::vfs::PakEntry& e : pak.entries)
-    n += ge::classic::place_sent(kFine, ge::vfs::pak_file(bytes, e)) ? 1 : 0;
+  size_t n = 0, left = 0;
+  for (const ge::vfs::PakEntry& e : pak.entries) {
+    const std::span<const uint8_t> file = ge::vfs::pak_file(bytes, e);
+    if (room_.takes(e.path, file))
+      n += ge::classic::place_sent(kFine, file) ? 1 : 0;
+    else
+      ++left;
+  }
   std::printf("shooters_edge_viewer: %zu upscaled pictures, %zu bytes\n", n, bytes.size());
+  if (left > 0)
+    std::printf("shooters_edge_viewer: %zu more left as they were: the page has no room\n", left);
   have_ = have_ || n > 0;
   return n > 0;
 }
@@ -57,6 +71,7 @@ void FinerLook::first() {
 void FinerLook::map(std::string_view pack_sha) {
   if (pack_sha.empty() || pack_sha == pack_) return;
   pack_ = pack_sha;
+  room_ = {kPagePictureBytes, kPagePictureSide};
   if (on_) fetch_.start(pack_);
 }
 
