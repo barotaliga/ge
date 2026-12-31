@@ -1,4 +1,4 @@
-// Tests: the server's stream port for classic relays (games/shooters_edge/q1/net/qw_qtv.hpp).
+// Tests: the server's stream port for classic relays (games/shooters_edge/games/q1/net/qw_qtv.hpp).
 // SHA3-512 against the standard's vectors; the request, the answer and an up message written and
 // read back; then a match of two clients over the simulated network served to relays over
 // loopback TCP: a relay is let in with BEGIN and sent the match, which the demo reader plays to its
@@ -19,13 +19,13 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_qtv.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_qtv.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -42,7 +42,7 @@ struct Relay {
 };
 
 struct Match {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

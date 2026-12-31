@@ -1,7 +1,7 @@
-// The skier's pilot (kits/skier/pilot.hpp) on the hand-built slope, with no game around it:
-// its plan eases under the kicker's speed up to the lip and never asks for more braking than it
-// planned on; flown down the piste it stays on the snow and on the piste, takes the kicker at
-// the planned speed and holds its lane; and it decides the same with its record on or off,
+// The skier's pilot (games/fall_line/kits/skier/pilot.hpp) on the hand-built slope, with no game
+// around it: its plan eases under the kicker's speed up to the lip and never asks for more braking
+// than it planned on; flown down the piste it stays on the snow and on the piste, takes the kicker
+// at the planned speed and holds its lane; and it decides the same with its record on or off,
 // writing its `line` and `speed` decisions every step.
 //
 // ge:summary Test: the skier's pilot on the slope: its plan, its run, its lane, its record

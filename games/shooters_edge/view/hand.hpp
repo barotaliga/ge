@@ -85,10 +85,11 @@ struct ViewSettings {
   int centre = 1;                   // r_viewmodel_center: 1 middle, 0 right, -1 left
   bool hands = true;                // r_viewmodel_hands
   bool shots = true;                // r_viewmodel_shots: his own shots drawn from its muzzle
-  int hand = 0;       // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
-  int gun = 1;        // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
-  double alpha = 1;   // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
-  bool cloak = true;  // r_viewmodel_cloak: clear glass while he is unseen (client/held_cloak.hpp)
+  int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
+  int gun = 1;       // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
+  double alpha = 1;  // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1
+  bool cloak =
+      true;  // r_viewmodel_cloak: clear glass while he is unseen (client/held/held_cloak.hpp)
   bool last_fired =
       false;         // r_viewmodel_lastfired (every game's): a recording shows the last fired
   bool lerp = true;  // r_lerpmodels (bound with the picture's): a clip's end flows back to rest
@@ -127,7 +128,7 @@ void gun_offset_m(const ViewSettings& s, double out[3]);
 // game holds the gun, game units along the view's right, up and forward: `r_viewmodel_x/y/z`,
 // mirrored with a gun drawn on the left, and widened by the gun's own lens (`lens_k`: the view's
 // lens over the gun's, 1 when they are one). Zero when no gun is drawn (r_viewmodel 0, `hand`
-// 2). What the player sees of his own shots starts there (client/own_shots.hpp).
+// 2). What the player sees of his own shots starts there (client/held/own_shots.hpp).
 void gun_shift_units(const ViewSettings& s, double lens_k, double out[3]);
 // The lens share above for a view of `view_fov_y` rad up and down.
 double gun_lens_k(const ViewSettings& s, double view_fov_y);
@@ -223,7 +224,7 @@ struct Hand {
   // by `eye_row`, never on a look's offset.
   bool at_eye = false;
   // Our own weapons among them (a bit each, by the weapon's index), where `cr_items se` gives a
-  // game some of ours and keeps the rest (client/own_held.hpp): each held on its own look's
+  // game some of ours and keeps the rest (client/held/own_held.hpp): each held on its own look's
   // offset, playing its own fire, as when the whole set is ours.
   uint32_t ours = 0;
   bool is_ours(Weapon w) const {
@@ -245,7 +246,7 @@ struct HandInput {
   int fire_frame = 0;  // the model's frame the game says the shot starts on (0: not said)
   bool dead = false;   // the player is dead: the weapon sinks out of view (kDeathLowerS)
   // How much of the holder's breath the weapon shows (0..1): 0 the breath held under water, eased
-  // in and out with the head's (client/own_body.hpp's `OwnBreath::air`).
+  // in and out with the head's (client/figures/own_body.hpp's `OwnBreath::air`).
   double air = 1;
   bool q2 = false;  // the weapon is Quake II's (its looks: q2_weapon_look)
   // The game sends the gun's own sway (`place.game_turn`, `place.game_shift_m`): ours, the lag

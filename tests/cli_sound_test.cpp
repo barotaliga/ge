@@ -1,4 +1,4 @@
-// engine/cli/sound.hpp's arithmetic, held without ffmpeg on synthetic sounds:
+// engine/cli/ge/sound.hpp's arithmetic, held without ffmpeg on synthetic sounds:
 //
 //   * THE TRIM: silence off both ends; the pieces of one recording found at its gaps.
 //   * THE LOUDNESS: a full-scale 1 kHz sine reads BS.1770's -3.01 LUFS at 48 kHz and at a game's
@@ -17,7 +17,7 @@
 
 #include "audio/wav.hpp"
 #include "check.hpp"
-#include "cli/sound.hpp"
+#include "cli/ge/sound.hpp"
 
 namespace c = ge::cli;
 

@@ -334,7 +334,7 @@ bool parse(std::string_view text, Level* out, std::string* error) {
       b.first_face = uint32_t(level.faces.size());
       level.brushes.push_back(b);
     } else if (kind == "face") {
-      if (level.brushes.empty()) return fail("`face` before any `brush`; start the brush first");
+      if (level.brushes.empty()) return fail("`face` before any `bsp`; start the brush first");
       Face f;
       Projection p;
       if (w.size() < 6 || w.size() > 8 || !floats(w[1], f.n, 3) || !floats(w[2], &f.d, 1) ||

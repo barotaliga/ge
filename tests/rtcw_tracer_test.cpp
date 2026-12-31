@@ -10,15 +10,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_tracer.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_tracer.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
 
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 namespace gc = ge::classic;
 namespace cl = shooters_edge::client;
 

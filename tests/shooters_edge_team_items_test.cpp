@@ -1,4 +1,4 @@
-// games/shooters_edge/client/team_items: the item sets' names, groups and defaults; a list
+// games/shooters_edge/client/chat/team_items: the item sets' names, groups and defaults; a list
 // replaces, + and - keep and change with a sign that holds, `none` empties, a word it does not
 // know is said; deathmatch 4 leaves ammunition and weapons out of a pickup; an item with no
 // classic name always counts; tp_took runs f_took and tp_pickup only remembers.
@@ -11,8 +11,8 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/client/team_items.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/team_items.hpp"
 
 namespace cl = shooters_edge::client;
 

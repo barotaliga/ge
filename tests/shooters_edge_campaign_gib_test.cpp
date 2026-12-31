@@ -6,7 +6,7 @@
 //
 // ge:summary Tests: a quad shotgun's kill gibs a soldier with Quake's, Quake II's and III's guns
 // ge:keywords test gib gibbed quad shotgun pellets one-blow soldier cr_items campaign-mod
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 

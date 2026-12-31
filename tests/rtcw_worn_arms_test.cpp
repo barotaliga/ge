@@ -12,14 +12,14 @@
 #include "check.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_hand.hpp"
+#include "shooters_edge/games/q2/defs/q2_hand.hpp"
 #endif
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_arms.hpp"
 
 namespace gc = ge::classic;
 

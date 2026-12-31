@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's HUD as a list (games/shooters_edge/q3/hud/q3_hud.cpp): the bar's three
-// numbers with their colours and figures, the number field's clamp and place, the corners' rows,
-// the weapon bar and its fade, the crosshair's swell and tint, the centred message's lines, the
-// warm-up, text as letters with colour marks and a shadow, and what the switches turn off.
+// Tests: Quake III Arena's HUD as a list (games/shooters_edge/games/q3/hud/q3_hud.cpp): the bar's
+// three numbers with their colours and figures, the number field's clamp and place, the corners'
+// rows, the weapon bar and its fade, the crosshair's swell and tint, the centred message's lines,
+// the warm-up, text as letters with colour marks and a shadow, and what the switches turn off.
 //
 // ge:summary Tests: Quake III Arena's HUD layout: bar, corners, weapon bar, messages, letters
 // ge:keywords test q3 hud q3_hud_layout number-field weapon-bar crosshair centre-print colour-marks
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/hud/q3_hud.hpp"
+#include "shooters_edge/games/q3/hud/q3_hud.hpp"
 
 namespace {
 

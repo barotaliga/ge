@@ -1,7 +1,7 @@
 ---
 title: A bot that chooses its stance by where its eyes are flips between stances for ever
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/server/rtcw_match_bots.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_match_bots.cpp
 concepts: [crouch, stoop, reach, pliers, flip-flop, dynamite, tools]
 ---
 

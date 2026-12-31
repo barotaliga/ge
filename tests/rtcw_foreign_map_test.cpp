@@ -1,6 +1,6 @@
 // Another game's map rewritten for a match of Return to Castle Wolfenstein
-// (rtcw/server/rtcw_foreign_map.hpp): the starts made two sides, items by role, doors, lifts, pads
-// and chains said in this game's words, and what no match can be played on refused.
+// (games/rtcw/server/rtcw_foreign_map.hpp): the starts made two sides, items by role, doors, lifts,
+// pads and chains said in this game's words, and what no match can be played on refused.
 //
 // ge:summary Tests of a Quake, Quake II or Quake III Arena map's entities as RtCW's
 // ge:summary match reads them
@@ -12,15 +12,15 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_foreign_map.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_foreign_map.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sv = shooters_edge::server;
 
 constexpr std::string_view kWorld =

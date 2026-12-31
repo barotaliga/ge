@@ -16,11 +16,11 @@
 #include "check.hpp"
 #include "rtcw_tape.hpp"
 #include "shooter/match_highlights.hpp"
-#include "shooters_edge/rtcw/client/rtcw_moments.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_moments.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge_replay_watch.hpp"
 
 namespace cl = shooters_edge::client;

@@ -1,11 +1,11 @@
-// A download told in words (games/shooters_edge/client/download_words.hpp): sizes and times, and a
-// file's words from its first bytes to a guessed time left.
+// A download told in words (games/shooters_edge/client/join/download_words.hpp): sizes and times,
+// and a file's words from its first bytes to a guessed time left.
 //
 // ge:summary Tests: a download's words: sizes, times, share, time left and rate
 // ge:keywords test download download_words readable_size time_left_words estimating
 // ge:skill ui testing
 #include "check.hpp"
-#include "shooters_edge/client/download_words.hpp"
+#include "shooters_edge/client/join/download_words.hpp"
 
 namespace client = shooters_edge::client;
 

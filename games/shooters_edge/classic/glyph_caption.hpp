@@ -6,8 +6,9 @@
 // which the charset, lacking them, draws as plain ASCII (`plain_text`).
 //
 // Where the sheet comes from is the game's: its packs (the client row's `caption_glyphs`,
-// client/caption_glyphs.hpp) or classic enhance's copy in the pack's cache
-// (`caption_glyphs_from_png`). The demo video's corner (client/demo_caption.hpp) is the first user.
+// client/hud/caption_glyphs.hpp) or classic enhance's copy in the pack's cache
+// (`caption_glyphs_from_png`). The demo video's corner (client/demos/demo_caption.hpp) is the first
+// user.
 //
 // ge:summary Caption lines drawn in a classic glyph sheet or the charset; plain text; PNG sheets
 // ge:keywords caption glyph-sheet conchars charset plain_text draw_caption draw_centre gold

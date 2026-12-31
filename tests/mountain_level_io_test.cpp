@@ -1,7 +1,8 @@
-// kits/mountain/mapgen/level_io.hpp: a generated map written through its describes and read
-// back is the same map: its digest equal and its bytes written again the same, for a version 1
-// map, a ski area's (with its runs, lifts, courses and routes), a slalom set over one (its base
-// map inside it) and a ski jumping hill (its venue's surface); a damaged chunk is refused.
+// games/fall_line/kits/mountain/mapgen/level_io.hpp: a generated map written through its describes
+// and read back is the same map: its digest equal and its bytes written again the same, for a
+// version 1 map, a ski area's (with its runs, lifts, courses and routes), a slalom set over one
+// (its base map inside it) and a ski jumping hill (its venue's surface); a damaged chunk is
+// refused.
 //
 // ge:summary Test: a generated map round-trips through the save file, every kind of map
 // ge:keywords test level describe save round-trip digest resort slalom ski-jump venue

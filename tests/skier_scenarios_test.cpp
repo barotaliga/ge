@@ -1,5 +1,5 @@
-// THE SKIER, HELD: every ride scenario (kits/skier/scenarios.cpp) run on the reference pair,
-// its trajectory's digest and its key numbers held bit for bit by
+// THE SKIER, HELD: every ride scenario (games/fall_line/kits/skier/scenarios.cpp) run on the
+// reference pair, its trajectory's digest and its key numbers held bit for bit by
 // tests/golden/skier_scenarios.txt, and each scenario that has one right answer held to it: the
 // schusses meet `terminal_speed`, the hard carve holds no more than the edge's grip, the stop
 // stops, the kicker flies, the trunk and the harsh drop wipe him out, a trunk dead ahead is met
@@ -78,10 +78,11 @@ TEST(every_scenario_rides_the_same_twice_and_keeps_its_golden) {
   for (const sk::Scenario& sc : sk::scenarios()) {
     const sk::ScenarioRun a = sk::run_scenario(sc, sk::kReferenceSkis);
     const sk::ScenarioRun b = sk::run_scenario(sc, sk::kReferenceSkis);
-    CHECK_MSG(a.digest == b.digest, std::string(sc.id) +
-                                        ": the same scenario ridden twice differs; something in "
-                                        "kits/skier keeps state between runs (skill: "
-                                        "determinism)");
+    CHECK_MSG(a.digest == b.digest,
+              std::string(sc.id) +
+                  ": the same scenario ridden twice differs; something in "
+                  "games/fall_line/kits/skier keeps state between runs (skill: "
+                  "determinism)");
     got.push_back(row_of(sc, a));
     const size_t i = got.size() - 1;
     if (!write) {

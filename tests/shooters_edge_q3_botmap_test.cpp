@@ -1,7 +1,7 @@
-// A bot map built from a map file, its space (q3/server/q3_botmap_space.hpp): a closed room with a
-// crawlway under a low slab, written as a version 38 map, gives open space where a standing box
-// fits, space only a ducked box fits under the slab, solid inside the slab and nothing outside the
-// walls; a mover's and a pusher's volumes are kept as marks, never walls; the brush reader's
+// A bot map built from a map file, its space (games/q3/server/q3_botmap_space.hpp): a closed room
+// with a crawlway under a low slab, written as a version 38 map, gives open space where a standing
+// box fits, space only a ducked box fits under the slab, solid inside the slab and nothing outside
+// the walls; a mover's and a pusher's volumes are kept as marks, never walls; the brush reader's
 // fixture of rooms builds in both the family that keeps brushes and the one that keeps cells, its
 // start standing in the open; every area beside a curve and a slope that meet the floor edge-on is
 // closed, and a body walks over them; two rooms are parted at their doorway into routing clusters;
@@ -20,23 +20,23 @@
 #include <thread>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "core/busy.hpp"
 #include "core/prng.hpp"
 #include "core/side_work.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_botmap.hpp"
+#include "shooters_edge/games/q3/server/q3_aas.hpp"
+#include "shooters_edge/games/q3/server/q3_aas_move.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/games/q3/server/q3_botmap.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sv = shooters_edge::server;
 
 constexpr int32_t kBoth = sv::kQ3AasPresenceStand | sv::kQ3AasPresenceCrouch;

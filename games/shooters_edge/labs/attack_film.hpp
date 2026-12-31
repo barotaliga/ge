@@ -23,8 +23,8 @@
 #include "core/math.hpp"
 #include "lab/lab.hpp"
 #include "shooter/trace.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/view/view.hpp"
 
 namespace shooters_edge::attack_film {
 

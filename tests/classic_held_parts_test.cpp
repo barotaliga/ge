@@ -23,7 +23,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
-#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
+#include "shooters_edge/games/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace ct = ge::classic::content;

@@ -1,4 +1,4 @@
-// Tests: the watcher (games/shooters_edge/q1/net/qw_watcher.hpp) on the simulated network. A
+// Tests: the watcher (games/shooters_edge/games/q1/net/qw_watcher.hpp) on the simulated network. A
 // spectator joins our classic server, which has no broadcaster of its own here, while a player
 // plays; its recording is broadcast as it grows through a TV node to a viewer there from the start
 // and one who joins half way. Both are given the watcher's whole recording, byte for byte, and it
@@ -15,13 +15,13 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_watcher.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_watcher.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "tv/node.hpp"
 
 namespace cn = shooters_edge::net;
@@ -34,7 +34,7 @@ namespace {
 
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

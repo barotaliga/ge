@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's scoreboard laid out (games/shooters_edge/q3/hud/q3_scoreboard.cpp):
-// when it is up and how it fades, the place in words, tall lines for few players and short for
-// many, the player's own line lit and added when the list has no room, teams over their bands
-// with the leader first, and a line's marker.
+// Tests: Quake III Arena's scoreboard laid out
+// (games/shooters_edge/games/q3/hud/q3_scoreboard.cpp): when it is up and how it fades, the place
+// in words, tall lines for few players and short for many, the player's own line lit and added when
+// the list has no room, teams over their bands with the leader first, and a line's marker.
 //
 // ge:summary Tests: Quake III Arena's scoreboard: up and fading, place words, lines, bands, markers
 // ge:keywords test q3 scoreboard q3_scoreboard_layout q3_place_words fade team-bands own-line
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/hud/q3_scoreboard.hpp"
+#include "shooters_edge/games/q3/hud/q3_scoreboard.hpp"
 
 namespace {
 

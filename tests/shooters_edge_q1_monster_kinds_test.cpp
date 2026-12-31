@@ -1,6 +1,6 @@
-// Quake's monster roster (q1/defs/q1_monster_kinds.hpp): one row a kind, read by the campaign's
-// spawns and by Quake II's rules wearing Quake's monsters. The campaign at work is held by
-// shooters_edge_campaign_rules_test.cpp and the lab digests; here, the rows and their readers.
+// Quake's monster roster (games/q1/defs/q1_monster_kinds.hpp): one row a kind, read by the
+// campaign's spawns and by Quake II's rules wearing Quake's monsters. The campaign at work is held
+// by shooters_edge_campaign_rules_test.cpp and the lab digests; here, the rows and their readers.
 //
 // ge:summary Tests Quake's monster roster: lookups, rows, pain, Quake II's rows built from it
 // ge:keywords q1 monsters roster monster-kinds test cr_monsters remix
@@ -10,9 +10,9 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
-#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_kinds.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_mind.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
 
 namespace gc = ge::classic;
 

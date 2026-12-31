@@ -1,7 +1,8 @@
 // The letters Return to Castle Wolfenstein's menu look lends the engine's own pages
-// (rtcw/menu/rtcw_sheet.hpp `rtcw_page_letters`, ui/list_page.hpp), as DEMOS is drawn with them: a
-// text is as wide as it is drawn, no words leave the window or stand over others at any shape, and
-// what a player's name holds beside letters is left out; BACK and PLAY stand in the foot's corners.
+// (games/rtcw/menu/rtcw_sheet.hpp `rtcw_page_letters`, ui/list_page.hpp), as DEMOS is drawn with
+// them: a text is as wide as it is drawn, no words leave the window or stand over others at any
+// shape, and what a player's name holds beside letters is left out; BACK and PLAY stand in the
+// foot's corners.
 //
 // ge:summary Tests Wolfenstein's menu letters on the engine's list page: widths, shapes, names
 // ge:keywords test rtcw rtcw_page_letters page-letters demos list-page own-look proportional
@@ -15,9 +16,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_language.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_look.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_sheet.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_language.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_sheet.hpp"
 #include "ui/list_page.hpp"
 
 namespace {

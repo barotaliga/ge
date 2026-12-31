@@ -23,7 +23,7 @@ using ge::tests::Hall;
 constexpr gc::ItemKind kKinds[] = {{"weapon_a", 0}, {"weapon_b", 0}, {"item_a", 1}, {"item_b", 1}};
 
 void start_at(Hall& h, const char* origin) {
-  ge::brush::Entity e;
+  ge::bsp::Entity e;
   e.pairs = {{"classname", "info_player_deathmatch"}, {"origin", origin}};
   h.w.entities.push_back(e);
 }

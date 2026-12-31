@@ -43,8 +43,8 @@ Found on the way: a player shot down at a mounted gun by two blows in one frame 
 into the next life and could not walk (`rtcw_match_to_limbo`, `tests/rtcw_match_mounted_test.cpp`).
 
 **What there was to build on.** The game's network client on the kit joins both programs' servers by
-the original's own protocol (`rtcw/net/`, held by the `se-rtcw-interop` lab). The game's own match
-bots (`rtcw/server/rtcw_match_bots*`, M77cd, M77fv) know the classes, the objectives and all eight
+the original's own protocol (`games/rtcw/net/`, held by the `se-rtcw-interop` lab). The game's own match
+bots (`games/rtcw/server/rtcw_match_bots*`, M77cd, M77fv) know the classes, the objectives and all eight
 maps, seated on the server; they stay in its module, as Quake III Arena's do. What `bot/` lacked: the
 `SquadGame` row, a client library with no window (`shooters_edge_rtcw_netclient`, as M100b0 made for
 the others) and the mirror that fills a bot's world from what its client was sent.

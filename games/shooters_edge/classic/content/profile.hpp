@@ -130,15 +130,15 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   std::span<const std::string_view> more_pictures = {};
   // The first palette index the game draws at full brightness (a texture's, a skin's): Quake's
   // last 32 colours; 256 for a game whose texels are all lit by the light (Quake II, whose lamps
-  // are its surface lights, `brush::Texture::lamp`).
+  // are its surface lights, `bsp::Texture::lamp`).
   int fullbright_first = 256;
-  // THE SOFTWARE RENDERER'S LIGHT (brush/app/bsp_draw.hpp's Options::software): a light style's
+  // THE SOFTWARE RENDERER'S LIGHT (bsp/app/bsp_draw.hpp's Options::software): a light style's
   // share of a luxel's 8.8 light for each letter past 'a' (Quake's 22, so 'm' is 264; Quake II's
   // 32, 'm' 384), and whether a luxel's light is the brightest of its three colours (Quake II's:
   // its maps are lit in colour, its software picture is not).
   int light_step = 22;
   bool light_brightest = false;
-  // THE 3D-CARD RENDERER'S LOOK (brush/app/bsp_draw.hpp's Options::gl_*): the gamma its palette
+  // THE 3D-CARD RENDERER'S LOOK (bsp/app/bsp_draw.hpp's Options::gl_*): the gamma its palette
   // was raised to before its texels and specks were uploaded (Quake's 0.7, its own on every card
   // but the 3dfx ones, which showed the palette as painted), a luxel's light against
   // the classic look's (Quake's 264 / 255: its normal style is 264 over a lightmap byte's 256) and
@@ -149,16 +149,16 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // The GL look's texture prescale: an unlit warped or see-through face drawn at its texel times
   // this, clipped at white, then divided by it (0 none; bsp_draw.hpp's Options::gl_intensity).
   double gl_intensity = 0;
-  // The grid the GL look ripples a liquid by, map units (brush/app/warp_grid.hpp; Quake's 128,
+  // The grid the GL look ripples a liquid by, map units (bsp/app/warp_grid.hpp; Quake's 128,
   // Quake II's 64 with each piece fanned from its middle; 0 none).
   double gl_warp_grid = 0;
   // Whether its 3D-card renderer stretched a texture to powers of two up, texels copied as painted
-  // (brush/app/draw_data.hpp's TextureSource::box_stretch).
+  // (bsp/app/draw_data.hpp's TextureSource::box_stretch).
   bool gl_stretch = false;
   bool gl_warp_centre = false;
   double gl_warp_reach = 8;  // the ripple's most, texels (Quake II's 4)
   // Whether its maps mark a liquid's faces see-through one by one (Quake II's third and two
-  // thirds), the classic looks drawing each so (brush/app/bsp_draw.hpp's Options::face_alpha).
+  // thirds), the classic looks drawing each so (bsp/app/bsp_draw.hpp's Options::face_alpha).
   bool face_alpha = false;
   // Whether the game reads every `.tga` as stored from the bottom row up, whatever its header says:
   // one stored from the top is then shown upside down, as the game's players saw it (Return to
@@ -286,7 +286,7 @@ inline constexpr Profile kProfiles[] = {
     },
     {
         // Quake II: its maps keep their textures in wall texture files (`textures/*.wal`,
-        // kits/brush/wal.hpp), its models are the second triangle-model family, its pictures
+        // kits/bsp/wal.hpp), its models are the second triangle-model family, its pictures
         // are PCX files, and its palette is the one at the end of a PCX picture.
         .id = "q2",
         .what = "Quake II",

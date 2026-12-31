@@ -1,10 +1,10 @@
 // A UNIT OF QUAKE II'S CAMPAIGN PLAYED THROUGH: a fighter (fighter.hpp) playing Quake II's
-// single-player game on its own rules (q2/server/q2_server.hpp) from a map's start, finding each
-// map's way out off nothing but its entities (way_through.hpp: the exit, else the button, key or
-// trigger that opens the way, else a place not seen yet), until an exit leads out of the unit (a
+// single-player game on its own rules (games/q2/server/q2_server.hpp) from a map's start, finding
+// each map's way out off nothing but its entities (way_through.hpp: the exit, else the button, key
+// or trigger that opens the way, else a place not seen yet), until an exit leads out of the unit (a
 // `target_changelevel` whose map begins `*`) or the time a map is given runs out. A level change
 // within the unit starts the next map on the same rules, as the window does, so a level left and
-// entered again is kept (q2/server/q2_save.hpp) and what he carries goes with him.
+// entered again is kept (games/q2/server/q2_save.hpp) and what he carries goes with him.
 //
 // THE SCRIPT is the plan alone: no route is written down for a map. God mode (`god`) is on by
 // default, so the run is about the way through and not about the fight; the damage he took is
@@ -34,8 +34,8 @@
 #include "bot/brain/way_through.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/bots/q2_arrival_gear.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {

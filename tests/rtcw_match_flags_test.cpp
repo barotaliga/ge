@@ -4,15 +4,15 @@
 // ge:summary Test: Return to Castle Wolfenstein's checkpoint flags taken, single-sided and counted
 // ge:keywords test rtcw match checkpoint flag capture reinforcement-flag trigger_flagonly
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_flags.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
 
 namespace {
 

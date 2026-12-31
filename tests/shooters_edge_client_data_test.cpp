@@ -1,8 +1,8 @@
 // Tests: a single-player client's own data each frame
-// (games/shooters_edge/q1/server/client_data.hpp) and what the window does with it: the ideal pitch
-// traced off the floor ahead on hand-built worlds (level ground, a ramp down and up, a single step,
-// the air, a drop with no floor); the blow the program reported taken and cleared once, with its
-// source, reaching the listen client, a multiplayer program's too; the punch the program sets
+// (games/shooters_edge/games/q1/server/client_data.hpp) and what the window does with it: the ideal
+// pitch traced off the floor ahead on hand-built worlds (level ground, a ramp down and up, a single
+// step, the air, a drop with no floor); the blow the program reported taken and cleared once, with
+// its source, reaching the listen client, a multiplayer program's too; the punch the program sets
 // carried to the loop and decayed there; and lookspring drifting the pitch only while the player
 // moves on the ground with the mouse still.
 //
@@ -15,22 +15,22 @@
 #include <string>
 
 #include "check.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/client_data.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/client_data.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace {
 
 namespace sh = ge::shooter;
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 using ge::test::loop::Bench;
 using ge::test::loop::box;
 

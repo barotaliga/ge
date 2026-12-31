@@ -1,7 +1,7 @@
 // The loops a game's entities carry, heard by the law the game states (classic/loop_law.hpp)
-// through the window's own playback (client/demo_sound.hpp): how loud at each distance, every copy
-// of one recording one voice, followed as it comes nearer. Quake III Arena's curve is the one read
-// off the original game's mixer.
+// through the window's own playback (client/demos/demo_sound.hpp): how loud at each distance, every
+// copy of one recording one voice, followed as it comes nearer. Quake III Arena's curve is the one
+// read off the original game's mixer.
 //
 // ge:summary Tests: looping sounds fall off by their game's law, copies of one are one voice
 // ge:keywords test loop-law looping-sounds fall-off merged-loop q3 speaker fire doppler
@@ -17,9 +17,9 @@
 #include "audio/wav.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/loop_law.hpp"
-#include "shooters_edge/client/demo_sound.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

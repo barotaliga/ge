@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's own screen (games/shooters_edge/rtcw/client/
+// Tests: Return to Castle Wolfenstein's own screen (games/shooters_edge/games/rtcw/client/
 // rtcw_game_screen.hpp) over a playback: its HUD's file drawn for the watched player, the shared
 // crosshair settings and 2D switch answered, the packs' texts said in the messages, a scripted
 // scene's lens between its bands, and another game's frame left alone.
@@ -16,13 +16,13 @@
 #include "check.hpp"
 #include "hud/crosshair.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/directed_music.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
-#include "shooters_edge/rtcw/server/rtcw_lent.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/sound/directed_music.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_lent.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
 

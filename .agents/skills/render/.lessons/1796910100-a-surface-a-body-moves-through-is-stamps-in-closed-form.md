@@ -1,7 +1,7 @@
 ---
 title: A surface a body moves through is a few dozen closed-form stamps, with a CPU twin for the lab
 date: 2026-11-10
-scope: engine/render/liquid_wade.hpp, engine/render/wgsl/liquid_wade.wgsl, games/shooters_edge/client/world_extras.cpp
+scope: engine/render/liquid_wade.hpp, engine/render/wgsl/liquid_wade.wgsl, games/shooters_edge/client/world/world_extras.cpp
 concepts: [wade, wake, furrow, rings, viscosity, stamps, cpu-twin, uniform, closed-form]
 ---
 

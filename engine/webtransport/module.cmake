@@ -1,5 +1,5 @@
 # WebTransport (engine/webtransport, docs/hub.md § Playing in a browser): the endpoint a game's page
-# in a browser opens a session to, its datagrams going on as UDP through engine/forward. QUIC and
+# in a browser opens a session to, its datagrams going on as UDP through engine/hops/forward. QUIC and
 # TLS come from ngtcp2 and picotls (cmake/Quic.cmake), whose objects are built into
 # ge_webtransport. Native only: a page is the other end, never this.
 if(NOT GE_WEB)

@@ -17,7 +17,7 @@
 #include "shooterbots/way_play.hpp"
 #include "shooterbots/way_world.hpp"
 #include "shooterbots_way_halls.hpp"
-#include "shooters_edge/q1/defs/q1_move.hpp"
+#include "shooters_edge/games/q1/defs/q1_move.hpp"
 #include "shooters_edge/sim/nav_course.hpp"
 
 namespace sh = ge::shooter;

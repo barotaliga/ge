@@ -2,7 +2,7 @@
 //
 // ge:summary The finer pack laid out in the page's memory, and the cache's root pointed at it
 // ge:keywords web viewer finer place_sent cache-root memory-files lay_out
-// ge:skill net classicenhance
+// ge:skill net enhance
 #include "shooters_edge/web/finer_look.hpp"
 
 #include <cstdio>

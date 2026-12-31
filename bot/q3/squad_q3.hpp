@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S ROW FOR THE SQUAD (bot/squad/squad_client.hpp): a bot's seat is a Quake III
-// Arena client end (q3/net/q3_net_client.hpp) on the bot's own socket, its world the Quake III
-// mirror (bot/q3/mirror.hpp), its nav walked by the game's own ground and air. These are the
+// Arena client end (games/q3/net/q3_net_client.hpp) on the bot's own socket, its world the Quake
+// III mirror (bot/q3/mirror.hpp), its nav walked by the game's own ground and air. These are the
 // shared bots joining a Quake III Arena server as players; the game's own bots (`addbot` on its
 // server) are another thing and stay in the game.
 //
@@ -10,7 +10,7 @@
 //   the player (its delta angles); the axes on the game's -127..127, the jump as the up move, fire
 //   and +use as the game's buttons, and anything held as its "any key" (which brings a dead player
 //   back). A weapon key is the weapon the next moves name, when it is carried (the game's own hand,
-//   q3/defs/q3_hand.hpp), as a player's keys are.
+//   games/q3/defs/q3_hand.hpp), as a player's keys are.
 // - TEAMS: a team game's side is asked for once in the level (`team red`, `team blue`); in a game
 //   without sides every player is a foe, the bot's own squad too. A player's side is his info's.
 // - THE PRINTS: the server's `print`, `chat` and `tchat` lines, colours and name marks taken out; a
@@ -28,7 +28,7 @@
 #include <string>
 
 #include "bot/squad/squad_client.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
 
 namespace shooters_edge::net {
 

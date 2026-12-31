@@ -1,5 +1,5 @@
-// `ge goals free` (engine/cli/goals.hpp), the part that needs no git: the roadmap's rows read off
-// `docs/goals.md`'s tables and the status files' names, and the next free number and letter.
+// `ge goals free` (engine/cli/ge/goals.hpp), the part that needs no git: the roadmap's rows read
+// off `docs/goals.md`'s tables and the status files' names, and the next free number and letter.
 //
 // ge:summary Test: ge goals free's rows parsed off the roadmap, and the next free row
 // ge:keywords test cli goals roadmap milestone goal_rows next_free_number next_free_letter
@@ -8,7 +8,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/goals.hpp"
+#include "cli/ge/goals.hpp"
 
 using namespace ge::cli;
 

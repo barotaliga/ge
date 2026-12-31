@@ -1,7 +1,7 @@
 ---
 title: Clouds that sit apart in the two looks are the modern look's slower sky, not a fault
 date: 2026-12-23
-scope: games/shooters_edge/client/world_materials.cpp, kits/brush/app/material_draw_prepare.cpp
+scope: games/shooters_edge/client/world/world_materials.cpp, kits/bsp/app/material_draw_prepare.cpp
 concepts: [sky, clouds, modern-look, classic-picture, compare]
 ---
 

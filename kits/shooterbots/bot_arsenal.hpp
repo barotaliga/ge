@@ -7,12 +7,12 @@
 //
 // - `first_arsenal()`: Quake's eight weapons and four ammunitions (shells, nails, rockets,
 //   cells), held bit-exact to the fighter's play before the seam (the bots' lab digests).
-// - a mission pack's arsenal (games/shooters_edge/q1/bots/q1_arsenal.hpp): the base game's rows and
-// the
+// - a mission pack's arsenal (games/shooters_edge/games/q1/bots/q1_arsenal.hpp): the base game's
+// rows and the
 //   pack's own guns, whose impulses (225, 226) lie past the base numbers: each says its aim slot.
 // - `q2_arsenal()`: Quake II's ten weapons and six ammunitions, off its rules' own weapon
-//   table (q2/server/q2_combat.hpp); a weapon's bit is 1 << its index there, and the impulse that
-//   asks for it is the index + 1, as Quake II's rules take it.
+//   table (games/q2/server/q2_combat.hpp); a weapon's bit is 1 << its index there, and the impulse
+//   that asks for it is the index + 1, as Quake II's rules take it.
 //
 // ge:summary A game's weapons as the bots see them: rows, ammunitions, key weapons; both games
 // ge:keywords bot-arsenal weapon-row ammunition launcher lob beam weapon-curve q2-arsenal

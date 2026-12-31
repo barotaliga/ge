@@ -1,7 +1,7 @@
 ---
 title: Classic remix in a recipe needs the other game taken in by a run of its own, and a figure needs a player in view
 date: 2026-12-21
-scope: games/shooters_edge/client/remix.cpp, .agents/skills/window-recipes
+scope: games/shooters_edge/client/remix/remix.cpp, .agents/skills/window-recipes
 concepts: [recipe, remix, cr-enabled, take-in, cam-chase, hostline]
 ---
 

@@ -1,7 +1,7 @@
-// Tests: Ground Zero's monsters (games/shooters_edge/q2/server/q2_gz_monsters.cpp and their roster
-// rows): the daedalus's green bolts and screen, the medic commander's call for reinforcements and
-// its slots, the turret on a floor and in a wall, the hidden brain that fires a breach, and the
-// stalker on its ceiling and in its false death.
+// Tests: Ground Zero's monsters (games/shooters_edge/games/q2/server/q2_gz_monsters.cpp and their
+// roster rows): the daedalus's green bolts and screen, the medic commander's call for
+// reinforcements and its slots, the turret on a floor and in a wall, the hidden brain that fires a
+// breach, and the stalker on its ceiling and in its false death.
 //
 // ge:summary Tests: Ground Zero's daedalus, medic commander, turret, turret brain and stalker
 // ge:keywords test q2 ground-zero rogue monsters daedalus medic-commander reinforcements
@@ -12,19 +12,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

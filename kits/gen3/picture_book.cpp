@@ -13,7 +13,7 @@ namespace ge::gen3 {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 // The file a stage's first frame names; null when it draws none (white, the lightmap, a film).
 const std::string* file_of(const br::Stage& st) {

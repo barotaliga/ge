@@ -57,10 +57,10 @@ const LEGACY = [
 // names or ships our own product: an executable, a target, a package, an app's bundle or store
 // text. Those live in the build files, so the build files are scanned for the marks.
 const BRANDING_FILES = /(^|\/)(CMakeLists\.txt|CMakePresets\.json|[^/]+\.cmake|[^/]+\.plist(\.in)?|AndroidManifest\.xml)$/;
-const BRANDING = /qua[k]e|\bdo[o]m\b/i;
+const BRANDING = /qua[k]e(?!c)|\bdo[o]m\b/i;
 const ENGINE_TERMS = `Say it in the engine's own terms; a reference belongs in porting/ ` +
   `(${PORTING_MAP} for a file's reference).`;
-const SCAN_LINES = 60;
+const SCAN_LINES = 64;
 const MAX_COLUMN = 100; // .clang-format's ColumnLimit
 
 const errors = [];

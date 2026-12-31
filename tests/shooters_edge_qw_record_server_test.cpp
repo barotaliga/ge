@@ -1,9 +1,9 @@
 // Tests: Shooter's Edge's dedicated server recorded by the server core (engine/server/record.hpp)
 // and played back (engine/server/playback.hpp) through Quake's broadcast and watch
-// hooks (games/shooters_edge/q1/net/qw_game_tv.hpp). A match of sebot clients on the halls, served
-// on the simulated network, is recorded with a keyframe every 2 s; played back, every slot's view
-// equals the live server's at every frame, from the start and after a seek into the middle. Offline
-// (no port, no endpoint) there is no broadcast, and a recording is refused.
+// hooks (games/shooters_edge/games/q1/net/qw_game_tv.hpp). A match of sebot clients on the halls,
+// served on the simulated network, is recorded with a keyframe every 2 s; played back, every slot's
+// view equals the live server's at every frame, from the start and after a seek into the middle.
+// Offline (no port, no endpoint) there is no broadcast, and a recording is refused.
 //
 // ge:summary Tests: the classic dedicated server's match recorded and played back from every view
 // ge:keywords test classic-game record playback player-view seek keyframe multiview server-record
@@ -17,10 +17,10 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gn = ge::net;

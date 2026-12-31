@@ -5,14 +5,14 @@
 // ge:summary Test: Return to Castle Wolfenstein's missiles fly, bounce, rest and are foreseen
 // ge:keywords test rtcw missile grenade dynamite bounce throw underhand predict sky
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_missile_path.hpp"
 
 #include <memory>
 #include <string>
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

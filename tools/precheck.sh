@@ -49,7 +49,7 @@
 #
 # It is CI's Linux half: CI runs no Linux build, test or lint on a pull request or in the queue,
 # only Windows and macOS (what can come out different) and the gates again, so a push that skips
-# this lands untested on Linux. A game repo has `ge precheck` instead (engine/cli/ci.hpp).
+# this lands untested on Linux. A game repo has `ge precheck` instead (engine/cli/ge/ci.hpp).
 #
 #   tools/precheck.sh BUILD_DIR PRESET [BASE_REF]
 #

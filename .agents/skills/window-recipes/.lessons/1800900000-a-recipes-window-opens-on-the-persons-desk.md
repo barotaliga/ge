@@ -1,7 +1,7 @@
 ---
 title: On a person's own machine a recipe's window opens on their desk, with the title's menu over whatever it plays
 date: 2026-12-04
-scope: .agents/skills/window-recipes/, games/shooters_edge/client/main.cpp
+scope: .agents/skills/window-recipes/, games/shooters_edge/client/window/main.cpp
 concepts: [recipe, macos, metal, window, main-menu, playdemo, screenshot, quake3, clang-format]
 ---
 

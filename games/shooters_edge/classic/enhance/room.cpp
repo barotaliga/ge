@@ -2,7 +2,7 @@
 //
 // ge:summary The room for enhanced pictures: what was let in, counted by path
 // ge:keywords enhance picture-room budget memory walls skins picture_fits fresh_world_room
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_room_test.cpp
 #include "shooters_edge/classic/enhance/room.hpp"
 

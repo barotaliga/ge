@@ -1,5 +1,6 @@
-// LAB `se-swim`: DOES A SWIMMING PLAYER RUN? A listen server (client/listen.hpp) with the window's
-// program (the baseline mod; `--progs=pack` the packs' own progs.dat) puts the player in deep water
+// LAB `se-swim`: DOES A SWIMMING PLAYER RUN? A listen server (client/listen/listen.hpp) with the
+// window's program (the baseline mod; `--progs=pack` the packs' own progs.dat) puts the player in
+// deep water
 // (`--at`, else the point of the map's water with the most water round it), swims him forward for
 // `--swim` seconds, lets go for as long again, and reads the frame the program gives his body at
 // every server frame. The classic rule is the one the baseline mod keeps (common/player.qc): a
@@ -10,7 +11,7 @@
 // that map, for PRIVATE pictures only: the swimmer drawn as the window draws another player (its
 // models, its water, its light), from beside him a few metres off, at `--moments` moments through
 // the swim and the drift after it, the frame he shows in each caption. Without `--game` it is the
-// fixture halls (kits/brush, no water), the same run on dry land: the numbers alone (no
+// fixture halls (kits/bsp, no water), the same run on dry land: the numbers alone (no
 // player model in the fixture, so no pictures), so the smoke run checks the cycles everywhere.
 //
 // The numbers (deterministic: the server's state is exact): the run cycle's frames seen while he
@@ -34,34 +35,34 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 constexpr double kTic = 0.013;  // the listen server's frame, s (sv_mintic)
@@ -264,7 +265,7 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   if (folder.empty()) {
     if (!fixture_files(files, error)) {
-      lab.fail("se-swim: the fixture halls: " + error, "Read the reason above. Skill: brush.");
+      lab.fail("se-swim: the fixture halls: " + error, "Read the reason above. Skill: bsp.");
       return;
     }
   } else {
@@ -280,17 +281,18 @@ void run(gl::Lab& lab) {
     run_demo(lab, files);
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (lab.arg("progs") == "pack") {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-swim: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   } else if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-swim: the baseline mod: " + error, "Read the reason above. Skill: progs.");
+    lab.fail("se-swim: the baseline mod: " + error, "Read the reason above. Skill: quakec.");
     return;
   }
   const std::string map_name = folder.empty() ? "halls" : lab.arg("map");
@@ -552,11 +554,11 @@ const gl::LabSpec kSpec{
     "se-swim",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the baseline mod's body cycles (games/shooters_edge/q1/server/rules_common_player.cpp, "
+    "the baseline mod's body cycles (games/shooters_edge/games/q1/server/rules_common_player.cpp, "
     "player_body) "
     "on "
     "the "
-    "listen server (client/listen.hpp), drawn by client/world_models.hpp",
+    "listen server (client/listen/listen.hpp), drawn by client/world/world_models.hpp",
     "shooter",
     "Does a swimming player run? The frame the program gives his body while he swims, lets go and "
     "drifts, on a real map's water, drawn from beside him.",

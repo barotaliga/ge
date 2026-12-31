@@ -3,9 +3,9 @@
 // runner's own state behind it; the host, the campaign and the dedicated server call through the
 // table and read `RulesCommon`, the part every runner keeps alike: the loop the rules step, the
 // lists, the clients' info, the message sink the wire sends from, the console, the map change
-// asked for and the rules' world (rules_world.hpp). Quake's QC server (q1/server/qc_server.hpp,
-// `qc_runner`) was the first runner; each program form is a new table over the same common part, so
-// nothing that holds a runner names QC.
+// asked for and the rules' world (rules_world.hpp). Quake's QC server
+// (games/q1/server/qc_server.hpp, `qc_runner`) was the first runner; each program form is a new
+// table over the same common part, so nothing that holds a runner names QC.
 //
 // A call through the table is one indirect call per entry point (a frame, a connect, a console
 // line), never per entity: the frame's path inside the runner is unchanged.
@@ -25,7 +25,7 @@
 // ge:keywords frame console-line client-command user-info pause carry map-change program-form
 // ge:keywords rules-mods mod-package mods_start rules_hash program-seam own-screens own-words
 // ge:keywords easy-jump speedjump-aid air-law
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_rules_runner_test.cpp
 #pragma once
 
@@ -38,7 +38,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooter/client.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/rjump_assist.hpp"
@@ -47,19 +47,19 @@
 #include "shooters_edge/server/rules_world.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
 
-namespace ge::progs {
+namespace ge::quakec {
 struct Vm;
-}  // namespace ge::progs
+}  // namespace ge::quakec
 
-namespace ge::brush {
+namespace ge::bsp {
 class BrushTracer;
 struct Map;
-}  // namespace ge::brush
+}  // namespace ge::bsp
 
 namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 constexpr int kLightStyles = 64;
 
@@ -208,8 +208,8 @@ struct RulesCommon {
   sh::RjumpSeat rjumps[sh::kMaxClients];
 
   // THE VIEWS THE RULES TURNED this frame (a program's `fixangle`: a teleport, a spawn), for the
-  // protocol's server to send each its `setangle` (q1/net/qw_server.cpp), which clears them. A turn
-  // of a player alive at the last frame's end and still alive is a TELEPORT (the high-lag
+  // protocol's server to send each its `setangle` (games/q1/net/qw_server.cpp), which clears them.
+  // A turn of a player alive at the last frame's end and still alive is a TELEPORT (the high-lag
   // teleport's kind 1, shooters_edge/classic/protocol/lag_turn.hpp), any other a RESPAWN (2).
   struct Turn {
     bool on = false;
@@ -277,7 +277,7 @@ void add_mod_settings(RulesCommon& s, const sh::ServerSettings& loop);
 void settings_from_cvars(const RulesCommon& s, sh::ServerSettings& set, bool live_only);
 // A setting changed between frames: the move's own written into the running server and, on a map of
 // brushes, the trace's rules set to the collision now played (`tracer`, null on a map of hulls).
-void apply_settings(RulesCommon& s, ge::brush::BrushTracer* tracer);
+void apply_settings(RulesCommon& s, ge::bsp::BrushTracer* tracer);
 
 // A QUAKEWORLD SERVER'S STATE ACROSS A MAP CHANGE: what a mod keeps in the server rather than in
 // its own memory survives the change, as a QuakeWorld server keeps it: every setting not at its

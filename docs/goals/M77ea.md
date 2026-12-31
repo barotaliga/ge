@@ -3,11 +3,11 @@ Milestone: **One player's eye of a match's recording in the window, for any game
 Exit: a kit header over a game's traits holds what Quake III Arena's own file did (the recording kept beside the eye taken out of it, the new eye caught up by the level's number and the server's time, the live eye of a TV wire); Quake III Arena keeps only its traits; a game whose scoreboard text carries more than scores (a class, lives left) says when it is told again
 Labs: `se-q3-demo` (its digest unchanged)
 
-**Built (2026-12-23).** `games/shooters_edge/client/gen3_demo_eyes.hpp` is `Gen3DemoEyes<E>`: the
+**Built (2026-12-23).** `games/shooters_edge/client/demos/gen3_demo_eyes.hpp` is `Gen3DemoEyes<E>`: the
 three functions a game's client module row takes as they stand (`unwrap`, `follow`, `live_eye`) and
 the hand-over from its network code. The traits `E` are one function, the server stream behind a
 demo. It is the shell's and not in `kits/gen3`, since it is written over the shell's `Demo`. The
-makers are `gen3_replay_eye<C>` and `gen3_live_eye<C>` (`client/gen3_live_eye.hpp`), over the traits a
+makers are `gen3_replay_eye<C>` and `gen3_live_eye<C>` (`client/tv/gen3_live_eye.hpp`), over the traits a
 game's conversion already has. Quake III Arena's `q3_demo_eyes.cpp` is gone: its traits are three lines
 in `q3_demo_play.hpp`.
 

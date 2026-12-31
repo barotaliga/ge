@@ -4,7 +4,7 @@
 // ge:summary The bot library for a hosted game module: the call groups and entry
 // ge:summary points
 // ge:keywords botlib bot-library hosted-module qagame trap-calls goal-calls move-calls
-// ge:skill gen3 bots progs
+// ge:skill gen3 bots quakec
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #include "gen3/mod_bots.hpp"
 

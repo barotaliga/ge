@@ -111,7 +111,7 @@ fixtures we write (`tests/golden/console_*.txt`):
 - **Team messaging**: message macros expanded at send time (`$health`, `$armor`, `$ammo`, the
   weapon, `$location` from a map's location file), message triggers that run an alias when a
   matching line is printed, and the teamplay filters.
-- **Built for team chat** (`games/shooters_edge/client/team_chat.hpp`): the percent codes from
+- **Built for team chat** (`games/shooters_edge/client/chat/team_chat.hpp`): the percent codes from
   the player's own state, the fun characters as the classic font's glyphs, the `tp_name_*` words
   as plain words by default (a receiving client here draws no colour markup), and the `f_newmap`,
   `f_spawn`, `f_weaponchange`, `f_death` (`f_flagdeath` with a flag carried), `f_respawn`,
@@ -154,12 +154,12 @@ default; `enhance` in the console starts it by hand, and the console says when i
 games it borrows from, and as each part is written the pictures are read again and the world is made
 again from the cache, behind the one drawn. Loading it sets `fs_basegame` and the game's
 `fs_basedir_<id>`, which are kept, so the next start opens it again
-(`client/installs.hpp`, `client/game_folder.hpp`). Then `map dm3` plays that map.
+(`client/content/installs.hpp`, `client/content/game_folder.hpp`). Then `map dm3` plays that map.
 
-**The game and its install** (`client/installs.hpp`). Two kinds of setting pick what the window
+**The game and its install** (`client/content/installs.hpp`). Two kinds of setting pick what the window
 plays and where its files go. The game played is kept in the series config
 (`<data folder>/settings/config.cfg`), and each game's folder in a small file of its own,
-`<data folder>/games/<id>.cfg` (`client/kept_games.hpp`), beside the shared masters, where every
+`<data folder>/games/<id>.cfg` (`client/content/kept_games.hpp`), beside the shared masters, where every
 program finds it: the window, `secli`, the hub, and `sesv` when it is given no folder and starts in
 none that holds the game. Those files are read just before the series config, so a line written there
 by hand still wins, and the next save moves it into the game's file; an older config's folders move
@@ -179,22 +179,22 @@ longer holding the game, the folder chooser asks for it. A dedicated server take
 remix reads the other game's install from its own `fs_basedir_<id>`. There is nothing else: no
 folder detection picks a game, and nothing but these files remembers one.
 
-**The configs, in order** (`client/settings.hpp`): the player's own,
+**The configs, in order** (`client/window/settings.hpp`): the player's own,
 `<data folder>/settings/config.cfg`; then the program's own when there is one,
 `data/settings/config.cfg` beside the program (beside the app on a Mac), whose lines win and to
 which the settings are then written, so a copy of the game on a stick or in a shared folder keeps
 its own (`cfg_save_global` writes them to the player's own instead); then the command line's `+set`
 words.
 
-**Taking a game in** (`client/take_in.hpp`). An install named anywhere outside the data folder is
+**Taking a game in** (`client/content/take_in.hpp`). An install named anywhere outside the data folder is
 copied into it first (`<data folder>/q1`, `<data folder>/q2`) and the copy is what opens; a folder
 holding no game is refused with what it lacks. The copy runs on its own thread with the console
 held down and a bar on its foot, as a map downloading is shown: "Copying Quake" by the share of
 the files' bytes, then "Taking Quake's music" by its tracks. A folder taken in before and unchanged
 since opens at once.
 
-**Data folders of the player's choosing** (`client/data_folders.hpp`, `client/data_move.hpp`,
-`client/data_switch.hpp`). `fs_data` is Shooter's Edge's data folder, with a folder for each game in
+**Data folders of the player's choosing** (`client/content/data_folders.hpp`, `client/content/data_move.hpp`,
+`client/content/data_switch.hpp`). `fs_data` is Shooter's Edge's data folder, with a folder for each game in
 it (`q1`, `q2`, ...); `fs_data_game` is the data folder of the game played alone, used as it is, so
 it may be an install (`fs_data_game "~/Games/Quake"`): the game opens in place and is copied nowhere.
 A game's own folder wins over `fs_data`, and the other games never see it.
@@ -227,7 +227,7 @@ A game's own folder wins over `fs_data`, and the other games never see it.
 under the same game folder in the install instead; `playdemo`, the demos page and `secli demos`
 look there too.
 
-**Dropped into an install, or beside several** (`client/install_search.hpp`). Started inside a
+**Dropped into an install, or beside several** (`client/content/install_search.hpp`). Started inside a
 classic install (the folder the game runs in, or the folder its executable or app was placed in,
 is an install or lies inside one: its base folder, its multiplayer folder, the bundled client's
 folder), the game finds that install. Placed in a folder ABOVE
@@ -240,7 +240,7 @@ listed, never played on their own: `games` in the console lists the games added,
 `games <n>` loads one,
 which sets `fs_basegame` and its `fs_basedir_<id>`.
 
-**An install's configs, in its own order** (`client/install_configs.hpp`). The bundled client's
+**An install's configs, in its own order** (`client/content/install_configs.hpp`). The bundled client's
 configs come with the install: `default.cfg` on disk, then, when the bundled client's folder holds
 `configs/config.cfg`, `autoexec.cfg` and that config, then `autoexec.cfg`, then the window's own
 saved settings (so a change made here sticks), then the command line's `+set` pairs and its other
@@ -252,14 +252,14 @@ counted on one line. Quake II's install runs its bundled client's order: `config
 then the base folder's `autoexec.cfg` and the mod's, `postexec.cfg`, the window's own settings, the
 command line, and `postinit.cfg` last; its `default.cfg` is the one in its packs (the window's
 console keys kept through its `unbindall`). Each game's order lives in one table,
-`client/load_order.hpp`: its files' ranks too, so Quake II's folders rank their packs and zips
+`client/content/load_order.hpp`: its files' ranks too, so Quake II's folders rank their packs and zips
 over their loose files, and the rerelease's archive at the install's root goes under them all, as
 its own client loads them. In every game a folder's `pak0`, `pak1` ... come first by number, then
 every other pack or zip (`.pak`, `.pkz`, `.pk3`) by name, so a pack dropped in under any name is
 read; one whose name starts with `_` is set aside and never read. Loose files and place-name files
 are found in any letter case. Maps' coloured light is also read from `maps/lits/<map>.lit`.
 
-**Place names, made in the game** (`client/place_names.hpp`). Each map's place names are read as
+**Place names, made in the game** (`client/chat/place_names.hpp`). Each map's place names are read as
 it starts (`tp_loadlocs`): the file saved under the game folder first, else the game's own.
 Stand in a place and `addloc <name>`; `removeloc` forgets the nearest, `clearlocs` all of them,
 `saveloc <name>` (or `saveloc $mapname`) writes `<game folder>/locs/<name>.loc` in the shared
@@ -282,14 +282,14 @@ no file needed. `say` and `say_team` talk on the server joined or the window's o
 line becomes the place the player is in before it is sent, so the others read the place's name.
 Quake II's macros name places in any console line: `$loc_here` the place the player is in,
 `$loc_there` the place nearest where the view's line stops (8,192 units ahead or the first wall,
-`client/map_line.hpp`), each `unknown` with none within `loc_dist`.
+`client/world/map_line.hpp`), each `unknown` with none within `loc_dist`.
 
 **The title and the loads.** With no `+map` the window opens at once on the title
-(`client/title.hpp`: a night with the full moon low in a total eclipse, blood red, cloud carried
+(`client/window/title.hpp`: a night with the full moon low in a total eclipse, blood red, cloud carried
 across it) with the main menu up, the start map loading behind it; ESCAPE out of the menu plays it
-once it is in. Every map loads behind the window (`client/map_load.hpp`): its file and its world's
+once it is in. Every map loads behind the window (`client/content/map_load.hpp`): its file and its world's
 textures and models read on threads, its pipelines compiled while frames go on. While there is no
-world to show, the window shows Shooter's Edge's LOADING SCREEN (`client/loading_screen.hpp`,
+world to show, the window shows Shooter's Edge's LOADING SCREEN (`client/window/loading_screen.hpp`,
 `menu/loading_page.hpp`): the logo, the game's name, a bar and a few words saying what is being
 done, over a metal plate made by a texture recipe (`menu/shell_plate.hpp`), which is also the
 background of the console while no game lends its own. A start, or a switch of game, is one run of
@@ -318,7 +318,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
 - **`+set fs_basegame q1`** plays Quake and **`+set fs_basegame q2`** Quake II, each from its
   `fs_basedir_<id>`. With that empty or gone, the folder chooser asks for the folder the game is
   installed in, checks that it is that game's install (asking again, with the reason, when it is
-  not) and sets it, so the next start opens at once (`client/game_folder.hpp`'s `choose_folder`).
+  not) and sets it, so the next start opens at once (`client/content/game_folder.hpp`'s `choose_folder`).
 - **`+set fs_basedir_q1 <dir>`**: the folder holding the game folder; `~` is your home folder, and
   a path with spaces goes in quotes (`+set fs_basedir_q1 "/Volumes/Old Games/classic"`). When the install has the
   multiplayer client's folder (its player skins, its multiplayer program), that folder is
@@ -328,7 +328,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   baseline mod (§ Running your own mod), and **`-models <dir>`** names the held weapons' folder
   (by default the tree's `games/shooters_edge/content/models/view`). Each folder's packs are read in number order (`pak0.pak`, `pak1.pak`,
   ...; any case), then its other packs (a mod's `misc.pak`), zips (`*.pk3`) and unpacked zips (`*.pk3dir`), and a loose file in the
-  folder (`maps/mymap.bsp`) overrides them all (`client/files.hpp`, over `engine/vfs/search.hpp`).
+  folder (`maps/mymap.bsp`) overrides them all (`client/content/files.hpp`, over `engine/vfs/search.hpp`).
 - **`+<command>`**: console lines run at start. `+map dm6` loads that map. With no `+map`, the
   map `start` when the packs have it. With no game's packs open, nothing loads: the window shows
   the title and the menu over the moon, SINGLE PLAYER and MULTIPLAYER dimmed until SELECT GAME
@@ -365,25 +365,25 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   air's (`sv_wind`, `sv_hour`) and `quit`. No weather falls on a classic level.
 - **The campaign** (M18s4): ESCAPE ▸ SINGLE PLAYER ▸ NEW GAME (or `newgame` in the console)
   plays the packs' own single-player program from the map `start`, on the campaign host
-  (`q1/server/campaign.hpp`): the maps in a chain, the next one read when the program changes level,
+  (`games/q1/server/campaign.hpp`): the maps in a chain, the next one read when the program changes level,
   the parms and runes carried, the game paused while the menu or the console is up. Lit when
   the packs carry a `progs.dat` of the single-player form (or `-progs` names one). `map <name>`
   plays it from that map until a match's rules are set, as the classic games' `deathmatch 0` at
   start does (`deathmatch` and `coop` say and set the next map's rules; Quake II's `maxclients`
   is `sv_maxclients`); `deathmatch 1` or MULTIPLAYER ▸ NEW GAME sets a match's rules and goes back
   to the deathmatch program. The level's
-  end is the program's (`client/campaign_view.hpp`, drawn by `menu/level_screens.hpp`): the
+  end is the program's (`client/listen/campaign_view.hpp`, drawn by `menu/level_screens.hpp`): the
   intermission (the pack's `complete` and `inter` pictures, the time, the secrets and the kills
   in the big figures), an episode's text typed out at eight characters a second, and the
   shareware episode's end opening the help pages; TAB held shows the solo scorebar in the
   status bar's place (monsters, secrets, the time, the map's title) and, with `scr_levelstats 1`
   (the default), the level's figures live as the intermission draws them. In a match TAB held
-  shows the scoreboard (`menu/scoreboard.hpp`, read off the server by `client/scores.hpp`): the
+  shows the scoreboard (`menu/scoreboard.hpp`, read off the server by `client/hud/scores.hpp`): the
   pack's `ranking` picture, the players by frags with their ping, loss, minutes, colour box and
   name, spectators last, a team column and the teams' board first with teamplay; the teams'
   board shows by itself while the player is dead. The HUD shows the keys, the runes, the cloak and the suit, each
   read by the program's own item constants. Each frame the server hands the player his own data
-  (`q1/server/client_data.hpp`): a blow he took kicks the view away from where it came from and
+  (`games/q1/server/client_data.hpp`): a blow he took kicks the view away from where it came from and
   flashes the screen (the blood red, what the armour took a duller amber); the weapon's punch
   kicks the view (never the aim) and springs back as the server decays it; and with
   LOOKSPRING on (`lookspring 1`) the pitch drifts, while he walks with the mouse still, to the
@@ -391,11 +391,11 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   temporary entities (gunshots and spikes sparking off the walls, explosions, teleports, lava,
   the beams' ends) and its blood bursts are drawn by the game's effects. `save <name>` in the
   console keeps the game as it is in `<game folder>/saves/<name>.save` and `load <name>` brings
-  it back (`q1/server/campaign_save.hpp`): the whole running game on `engine/save`, the map started
+  it back (`games/q1/server/campaign_save.hpp`): the whole running game on `engine/save`, the map started
   again and the save read over it, so a loaded game plays on exactly as the one never saved did.
   Only a single-player game saves, and not at the level's end or with the player dead.
   `save <name>.sav` writes the classic text save instead, `<game folder>/<name>.sav`, where the
-  classic game keeps its own (`q1/server/q1_save.hpp`), and `load <name>` tries ours first,
+  classic game keeps its own (`games/q1/server/q1_save.hpp`), and `load <name>` tries ours first,
   then `<name>.sav`, so a game saved by another engine loads too (it plays on from the program's
   state, not bit for bit). The menu's LOAD and SAVE pages are twelve slots, `s0` to `s11`, each
   showing its save's line. On a Mac:
@@ -410,9 +410,9 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
 
 What the first slice draws: the map in its classic look (its textures, lightmaps, warped liquids
 and sky) over the engine's sky, from the first-person rig (the view height off the mod's view
-offset, stairs smoothed, a landing's dip); the game's effects (`client/world_fx.hpp`: a rocket's
+offset, stairs smoothed, a landing's dip); the game's effects (`client/effects/world_fx.hpp`: a rocket's
 trail and glow, an explosion's sparks, smoke and light on the walls, the red flash of a hit and
-the tint under water, slime or lava); the things standing in the map (`client/world_models.hpp`,
+the tint under water, slime or lava); the things standing in the map (`client/world/world_models.hpp`,
 M18i3: every model, sprite and brush item on the server's model list loaded from the packs once a
 map, then drawn each frame where the server's entities and its static ones stand: the weapons
 lying about, armour, health and ammo boxes, the torches and their flames, the powers, the other
@@ -420,7 +420,7 @@ players in their own top and bottom colours; a group of frames plays at its inte
 flagged to spin turns, each lit by the lightmap on the floor under it, shaded from above, its
 fullbright texels glowing; with `r_models_upscale` on and the pack enhanced, each skin is the
 cache's upscaled copy, raised to twice the pack's size and then toward the cache's own scale
-while the models' one atlas holds them all, read when the map loads); the weapon in hand (`client/held.hpp`: the game's free
+while the models' one atlas holds them all, read when the map loads); the weapon in hand (`client/held/held.hpp`: the game's free
 models, switched with the number keys, kicked and lit by its muzzle flash as the mod fires it,
 lit by the map's baked light under the player, every shot firing the engine's muzzle flame and
 sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alone); `r_viewmodel`,
@@ -428,7 +428,7 @@ sparks, no smoke (`app/muzzle.hpp`; `r_muzzleflash_smoke 0` leaves the light alo
 default: centred under the crosshair; 0 to the right; -1 to the left, mirrored) and `r_viewmodel_hands` (0: the weapon
 without its hands), `r_viewmodel_reload` (1: a set with reload animations plays one once the weapon has
 been still after firing; seen only, a shot ends it) and `r_viewmodel_cloak` (1: clear glass while
-the player is unseen, `client/held_cloak.hpp`) in the console); the HUD (`hud_style
+the player is unseen, `client/held/held_cloak.hpp`) in the console); the HUD (`hud_style
 classic|modern|compact|arena|tactical|minimal`, the classic status bar by default; `hud_sbar 0`
 its pieces without the panels, `hud_vitals left|right` the side health and armour stand on in every other look, `hud_guns
 ammo|pairs|row`, `hud_guns_all`, `hud_ammo_all`; the weapon in hand raised over the classic bars
@@ -437,8 +437,8 @@ a classic game is loaded, the free art only for Shooter's Edge's own content; `v
 110` drops the inventory bar and `viewsize 120` every bar); the console; the main menu (below). The map's own moving brush
 models (doors, plats, buttons; M18i6) are drawn where the server holds each one's entity, turned
 by its angles about the map's origin (a swinging door, a fan, a rotating train: M63b), and one
-the game removed (a secret wall the mod does not keep) is not drawn: `brush/app/bsp_draw.hpp`'s
-`set_movers`, fed each frame by `client/world_models.hpp`'s `place_brushes`; their shadows in the
+the game removed (a secret wall the mod does not keep) is not drawn: `bsp/app/bsp_draw.hpp`'s
+`set_movers`, fed each frame by `client/world/world_models.hpp`'s `place_brushes`; their shadows in the
 modern look stay where the map built them. Not yet: sounds and the network (the rest of M18h,
 M18i).
 
@@ -519,7 +519,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
 - **Which demo**: a path (absolute, or starting `./` or `../`) is read from disk alone; else the name through the search path (`demo1.dem` in `pak0.pak`, or a loose file
   in the game folder), with `.dem` added when the name has no extension, then any file in the
   packs whose name before its extension matches; else the name as a path on disk.
-- **The formats**, told apart by their first bytes (`client/demo.hpp`), never by the name: the
+- **The formats**, told apart by their first bytes (`client/demos/demo.hpp`), never by the name: the
   single-player demo (protocol 15, `.dem`: the shareware pack's `demo1` to `demo3`), the
   multiplayer client's recording (protocol 28, with the extensions that change how a message
   reads) and the server's **multiview recording** of every player (`.mvd`, below). A gzip file
@@ -543,7 +543,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   or getting busier over the minutes reads as no saving), and the largest gap between neighbouring
   all-on runs is the noise. The lab charts each run's frames as a box and lists what each switch
   saved off the median frame, the most first.
-- **The lights a frame draws** (the modern look, `kits/brush/app/light_pick.hpp`): every light
+- **The lights a frame draws** (the modern look, `kits/bsp/app/light_pick.hpp`): every light
   whose reach can touch what the eye sees, and no other: its reach inside the cone round the look
   that holds a 32:9 picture, and one of the clusters its reach touches (listed once a map) in the
   eye's potentially visible set. Nothing culls a light by distance or by count (up to 512), so a
@@ -569,14 +569,14 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/Games/classic --size=2
   cell is one the pixel would have skipped by its reach, and the rest are summed in the same
   order, so the picture is byte for byte the same (`se-client` on e1m1 and the fixture, on the
   M3 Max). 2 m cells saved another 0.1 ms of GPU and cost more than that in binning.
-- **A pipeline a look** (`brush/app/bsp_draw.hpp`'s `world_entries`): the map's draw is seven
+- **A pipeline a look** (`bsp/app/bsp_draw.hpp`'s `world_entries`): the map's draw is seven
   pipelines from one shader, each compiled from an entry point that reaches only its own look's
   code: the modern look lit in real time with no weather (no lightmap, rebake or weather code:
   92 functions), the modern look whole (113), the OpenGL look (46) and the software look (55),
   with each look's see-through pass. A frame takes its look's from the uniforms it staged
   (`world_look`); the software look's are made only for a map with its palette data. A look is
   never cut by a constant: a constant leaves the folded code in the source a GPU's compiler is
-  handed (`docs/goals/M75.md`; held by `tests/brush_bsp_shader_test.cpp`).
+  handed (`docs/goals/M75.md`; held by `tests/bsp_bsp_shader_test.cpp`).
   A map's load makes the pipelines of the look in force alone (`looks_for`: the modern look's
   three, the OpenGL look's two or the software look's four), each set from the shader pruned to
   its own entries; `r_quality` moved across 0 or `vid_ref` changed inside a map adds the other
@@ -604,15 +604,15 @@ models, skins and maps are found; a `-mod` you pass always wins. A folder that i
 named in the console with what to do.
 
 **Heard and read.** The window's own game, a match on its listen server or the campaign, is heard
-through the same players (`client/listen_sound.hpp`): each sound the server starts for the player
+through the same players (`client/listen/listen_sound.hpp`): each sound the server starts for the player
 (a shot, a door, a lift, a pickup) at its entity, moving with it, the map's loops from its load,
 and the ambience by leaf, for a listener at his eye. The built-in arena, with no classic game's
 folder open, is heard through the game's own recordings: `content/classic.assetmap`'s `sound` rows
-mount each under the classic name the baseline mod plays (`client/own_sounds.hpp`), never over a
+mount each under the classic name the baseline mod plays (`client/sound/own_sounds.hpp`), never over a
 classic game's own folder. A played demo is heard on the window's audio
 device: its sounds (the pack's
 recordings, moving with what makes them, the level's loops and ambience) and the players' voices,
-the same players `-demovideo` renders (`client/demo_heard.hpp`), at `volume` (0..1, 0.7; the
+the same players `-demovideo` renders (`client/demos/demo_heard.hpp`), at `volume` (0..1, 0.7; the
 menu's SOUND VOLUME). The lines the server printed to the player the view rides (the deaths, the
 chat and team chat, the pickups) go to the HUD's feed and the console as plain words (the charset's
 coloured letters and the colour marks clients write into chat taken out), and a centre message to
@@ -648,13 +648,13 @@ a marker names it.
 | B | `demo_live` | in a live match: back to live |
 | SHIFT held | | free look: the mouse turns the view away from the recorded one until SHIFT is let go |
 
-A HIGHLIGHT is a moment of the tracked player's (`client/demo_highlights.hpp`): a MULTI KILL (two
+A HIGHLIGHT is a moment of the tracked player's (`client/demos/demo_highlights.hpp`): a MULTI KILL (two
 or more kills within 0.2 s: one rocket, one blast), a LONG ROCKET (a rocket kill whose rocket flew
 1000 units or more), an AIR KILL or AIR GIB (a rocket or grenade kill of a player in the air), an
 ANNIHILATION (the victim had 150 or more health and armour and lost it all within 2 s), a TELEFRAG
 and a STREAK (three kills or more, each within 6 s of the last, with no death of his own between).
 An air kill opens before the shot that threw the victim up, a streak before its first kill. The kills are read off what every recording
-carries (`client/demo_scan.hpp`): a player's dead bit or his health going to 0 is a death, the
+carries (`client/demos/demo_scan.hpp`): a player's dead bit or his health going to 0 is a death, the
 other player whose frags went up then is the killer, the rockets are followed from where they
 appear to where they go. No obituary text is read. `make lab LAB=se-highlights
 ARGS="--file=<demo>"` lists a demo's highlights and kills and pictures every player's bar.
@@ -685,14 +685,14 @@ the view).
 **Smooth at any rate.** A played demo is drawn between its last two frames: the playback reads a
 frame once its clock passes the one before, and each picture places the players, the entities and
 the eye between the two by the time that passed, angles turned the shortest way round
-(`client/demo_lerp.hpp`). A recording made at 77 frames a second then moves evenly at 60, 120 or
+(`client/demos/demo_lerp.hpp`). A recording made at 77 frames a second then moves evenly at 60, 120 or
 144 pictures a second and in a 30 fps video, instead of repeating one frame and jumping two. A
 teleport, a respawn, a gib and a model change are not drawn across, and a view the server turned
 jumps. `demo_lerp 0` draws each frame as read (`timedemo` always does: one frame a picture).
 `make lab LAB=se-demo-smooth ARGS="--file=<demo> --track=<slot>"` measures it: how far the eye
 moves each picture with and without, charted.
 
-**Models drawn between their frames** (`client/model_lerp.hpp`, every path: your own game, a
+**Models drawn between their frames** (`client/figures/model_lerp.hpp`, every path: your own game, a
 played demo, a joined server). A classic program steps a model's frame ten times a second; when an
 entity's frame changes, the window draws it from the frame it left to the new one over the time its
 frames last (the gap between its last two changes, 20 to 150 ms; at first 0.1 s), the GPU blending
@@ -718,7 +718,7 @@ mask of those left to the server), `cl_predict_weapon_buffer` how many commands 
 weapon is shown, `cl_pext_weaponprediction 0` stops asking for the state. Our own
 weapons (`cr_items se`) are predicted by their own rows in a client that agreed the `ge` set's bit
 524288; any other is told to predict nothing. `make lab
-LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`q2/net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
+LAB=se-weapon-predict` measures the press to the first shot heard, off and on. On a Quake II server, any server, the window predicts the same way from the gun the frames show (`games/q2/net/q2_weapon.hpp`: the shot's flash heard, the gun's frame and the ammunition drawn at the press) under the same three settings; `make lab LAB=se-q2-weapon-predict` measures it. Through a teleporter (or at
 a spawn) the server turns the player with a `setangle` in his next datagram; under the high-lag
 teleport (the demo family's bit 0x02, `cl_pext_lagteleport`, on by default;
 `shooters_edge/classic/protocol/lag_turn.hpp`) it carries its kind, and the moves the player made before the
@@ -750,7 +750,7 @@ A played demo's walking monster glides over its strides too
 
 ### A demo as a video
 
-**From the game** (`client/video_save.hpp`): V on DEMOS saves the selected demo as a video with its
+**From the game** (`client/demos/video_save.hpp`): V on DEMOS saves the selected demo as a video with its
 sound, and the foot of the page says how far it is; V again stops it, E shows the finished file. V
 while a demo is watched saves that moment: the replay on, else the highlight the playhead is in,
 else the ten seconds before it and the five after. The console's `demo_video` does the same,
@@ -768,7 +768,7 @@ them. The files go in the game folder's `videos/`, named for the demo and the mo
   system's temporary folder first and removed after.
 
 **From the command line.** `-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
-opens (`client/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
+opens (`client/demos/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
 `--fps=N` pictures a second (video.cfg's 60 by default; 30, 24, 25 or any rate over 0, fractions too), each
 picture drawn offscreen on the GPU by the window's own world frame: the map
 from the recorded eye, the entities, doors and other players where the demo has them, the level's
@@ -785,7 +785,7 @@ as `WxH` (each side 16 to 8192, an odd side rounded down to even) or a name: `48
 shape it.
 
 **The words and the HUD.** The picture's upper left says what the video shows
-(`client/demo_caption.hpp`): the map and its title in gold, the clock on the play bar's timeline,
+(`client/demos/demo_caption.hpp`): the map and its title in gold, the clock on the play bar's timeline,
 whose eyes it is and their frags (a single-player level: the kills and secrets out of its totals),
 and the match: the teams' frags summed, best first, or a free-for-all's leader. The words are in the
 packs' own console font when they carry one (`conchars` in `gfx.wad`, or classic-enhance's copy in
@@ -803,7 +803,7 @@ or longer for a long text. `playdemo` in the window shows the same in the HUD's 
 and centre message.
 
 **video.cfg.** A video is drawn in the newer look whatever the player plays with
-(`client/video_cfg.hpp`). After the usual startup (`default.cfg`, `config.cfg`, `autoexec.cfg`,
+(`client/demos/video_cfg.hpp`). After the usual startup (`default.cfg`, `config.cfg`, `autoexec.cfg`,
 the `+` lines), `-demovideo` resets `vid_classic` (the modern look), the look's other `r_` cvars and every
 classic-enhance switch to the engine's defaults, then reads the player's own `video.cfg` from the game
 folder (`<basedir>/<game>/video.cfg`), or else the current folder, then runs the `+` lines again,
@@ -853,7 +853,7 @@ With the Discord app running on the same computer, your friends see what you pla
 the game and the map ("Quake III Arena: q3dm17"), the mode with your score and place or the teams'
 scores ("Free for all, 12 frags, 2nd of 8"), how many play, and for how long. A campaign shows its
 level's name, a demo or a broadcast that you are watching one. It works the same in every game
-(`client/discord_presence.hpp`; the talking is `engine/services/discord.hpp`, over the app's local
+(`client/window/discord_presence.hpp`; the talking is `engine/services/discord.hpp`, over the app's local
 pipe, no SDK).
 
 | Setting or command | What it does |
@@ -902,10 +902,10 @@ Only the row starts a stream. No command does, so no cfg, bind or server can sta
 Twitch and YouTube take only pictures and sound that the system's own encoders make, and Linux has
 none for the sound, so from Linux the page says so and streams to a server of your own alone.
 
-**For agents**: `menu/stream_page.hpp` is the page over a `StreamDesk`, `client/window_stream.hpp`
+**For agents**: `menu/stream_page.hpp` is the page over a `StreamDesk`, `client/window/window_stream.hpp`
 the stream's life (the settings, the store, the live capture, the light's words),
-`client/stream_picture.hpp` the GPU half (the finished frame copied, fitted to the stream's size and
-read back; then the light), `client/main_stream.cpp` the window's wiring. A game's module adds the
+`client/window/stream_picture.hpp` the GPU half (the finished frame copied, fitted to the stream's size and
+read back; then the light), `client/window/main_stream.cpp` the window's wiring. A game's module adds the
 OPTIONS row and nothing else. `tests/shooters_edge_window_stream_test.cpp` goes live to the lab's
 service on loopback; no test or lab reaches a real one, which waits for a person with a key.
 
@@ -924,10 +924,10 @@ bit) among their messages. Without the header and the voice messages it is a pla
   own back.
 - **A client's recording (`.qwdv`)** holds what its player was sent: his team's voices, routed to
   him, and his own, spliced in as he spoke. A plain client recording leaves every voice message
-  out (`q1/net/qw_record.hpp`).
+  out (`games/q1/net/qw_record.hpp`).
 - **The server's multiview recording (`.mvdv`)** holds every voice it relayed, whoever heard it:
   all the teams.
-- **Who a voice goes to** is the talker's own choice (`q1/net/qw_talk.hpp`): the client names
+- **Who a voice goes to** is the talker's own choice (`games/q1/net/qw_talk.hpp`): the client names
   it with `voicetarg all|team|near|<slot>` (kept for the connection; a word the server does not
   know means the team), and the window does so by the key held: `+voice` (V) everyone,
   `+voice_team` (B) the team, `+voice_near` (N) the players within `sv_earshot` with no wall
@@ -948,7 +948,7 @@ bit) among their messages. Without the header and the voice messages it is a pla
   (nobody on a team) the team route reaches everyone.
 - **Playing one back** (`playdemo`, `-demovideo`, the labs): the reader finds the header by its
   bytes; each talker's frames play on a stream of their own, a gap of up to three frames
-  concealed by the codec (`client/demo_voice.hpp`).
+  concealed by the codec (`client/demos/demo_voice.hpp`).
 
 `make lab LAB=se-demo-video` plays a match on the fixture halls with two teams of two talking
 in turn, records red 1's `.qwdv` and the server's `.mvdv`, charts who is heard in each and turns
@@ -1016,15 +1016,15 @@ server's frames go on under it). Its pages are Quake's:
 ## Running your own mod
 
 The mod server (`games/shooters_edge/server`, M18p) runs a multiplayer `progs` as a compiler
-wrote it, and a NATIVE program (`kits/progs/native.hpp`) in the same place: a progs whose
+wrote it, and a NATIVE program (`kits/quakec/native.hpp`) in the same place: a progs whose
 functions are C++. The game's own deathmatch, the **baseline mod** (M18d: weapons, ammunition,
 armour, health, deaths and respawns, frags, doors, plats, buttons and triggers), is one: the
-arena's rules in C++ (`games/shooters_edge/q1/server/rules_arena*.cpp`, M52h), which the `se-baseline` lab
+arena's rules in C++ (`games/shooters_edge/games/q1/server/rules_arena*.cpp`, M52h), which the `se-baseline` lab
 plays against bots. The campaign is another (M18s7, carried to C++ in M52h):
-`games/shooters_edge/q1/server/rules_campaign*.cpp`, the classic maps' single-player game on the
+`games/shooters_edge/games/q1/server/rules_campaign*.cpp`, the classic maps' single-player game on the
 single-player program form, on the rules both share (`rules/common_*.cpp`, compiled once for each
 variant), run by the campaign host and played on a pack's maps by `se-campaign --progs=campaign`.
-No QC of our own is left; the tree's QC compiler (`kits/progs/qc_compile.hpp`, `ge qc build`)
+No QC of our own is left; the tree's QC compiler (`kits/quakec/qc_compile.hpp`, `ge qc build`)
 stays for community mods' sources.
 
 - **Point the game at it** with a path: `--progs=<file>` on the command line, or the `sv_progs`
@@ -1044,7 +1044,7 @@ stays for community mods' sources.
 - **Or ship it compiled** (M18p): a mod folder whose packs hold a `qwprogs.qvm` runs that
   module on the dedicated server (`sesv --root=<game> --mod=<folder>
   --map=<map>`) ahead of any `qwprogs.dat`, on the module server
-  (`q1/server/qvm_server.hpp`, the system calls in `q1/server/qvm_calls.cpp`, the adapter to the loop
+  (`games/q1/server/qvm_server.hpp`, the system calls in `games/q1/server/qvm_calls.cpp`, the adapter to the loop
   `sim/qvm_program.hpp`). The module starts the map itself (it reads the map's entity text token
   by token and spawns everything), answers a client's commands before the server's overridable
   ones, reads and writes the console, and reads its own config files through the mod's search
@@ -1065,10 +1065,10 @@ stays for community mods' sources.
   bots go with the map and the mod adds them again. The server prints the mod's console lines as
   they come.
 - **Line numbers in faults**: put the line table beside the file as `<file>.lines` (a line
-  number per statement, the sidecar `ge qc` reads: `parse_lines` in `kits/progs/file.hpp`). Without it a fault names the function and the
+  number per statement, the sidecar `ge qc` reads: `parse_lines` in `kits/quakec/file.hpp`). Without it a fault names the function and the
   statement.
 - **What the server offers**: every standard builtin (1–82), and the extensions in
-  `q1/server/catalogue.hpp`, each answered by `checkextension` (the maths, `tokenize`, `tracebox`,
+  `games/q1/server/catalogue.hpp`, each answered by `checkextension` (the maths, `tokenize`, `tracebox`,
   `randomvec`, `registercvar`, `min`/`max`/`bound`, `cvar_string`, the string extensions and
   `strzone`, `calltimeofday`, pausing, visible weapons, the console's `set`, client commands,
   `items2`, the extra move types, `etos`, `findfloat`, `findchain`, `findchainfloat`, `copyentity`, `vectorvectors`, the inverse
@@ -1129,14 +1129,14 @@ weapons and armour are a fourth choice, § Weapons and armour):
    │     arena host (matches: per-command move, spectators, multicast)
    │     campaign host (spawn parms, serverflags, level changes, skill, saves, autoaim)
    │
-   ├─ program  (kits/progs, engine/mod)  a LAYOUT TABLE per program form
+   ├─ program  (kits/quakec, engine/mod)  a LAYOUT TABLE per program form
    │     multiplayer QC (54730) · single-player QC (5927) · C++ mod (Quake II's rules)
    │
    └─ move     (genres/shooter)  sv_playermove: arena · original · (a profile's own)
 ```
 
 - **A profile is data, not code**: a row naming its game directories (Quake's base
-  directory, Quake II's), the formats it reads (each already a reader in `kits/brush`,
+  directory, Quake II's), the formats it reads (each already a reader in `kits/bsp`,
   `kits/morph`), its default program and movement, and its **content rule** (
   Quake: the full game's second pack opens episodes 2–4, `campaign.md`'s `registered`). Adding the
   Quake II is adding its row and the readers and program it needs; nothing in the shell or the
@@ -1158,19 +1158,19 @@ weapons and armour are a fourth choice, § Weapons and armour):
 
 The profile rows hold what is only names (folders, packs, file names, extensions). What a game
 does with them differs from game to game, so each classic game has an **adapter**
-(`games/shooters_edge/client/game_adapter.hpp`): one table of calls the window, the console,
+(`games/shooters_edge/client/module/game_adapter.hpp`): one table of calls the window, the console,
 the menus and the labs ask a game's files through, implemented once per game in a file of its
-own. Quake's is `q1/client/qw_adapter.cpp`; a later game's is a second file with the
+own. Quake's is `games/q1/client/qw_adapter.cpp`; a later game's is a second file with the
 same calls and nothing of Quake's in it. Below the adapters stay the readers a family of
 files shares: `engine/vfs` (folders, packs, zips, loose files, a mod over the base) and
-`kits/brush` (every map family into one view).
+`kits/bsp` (every map family into one view).
 
 | Call | Quake | Quake II | The third |
 | --- | --- | --- | --- |
 | **mods** (`list_mods`) | folders over the base with numbered packs, zips or loose files | the same folders and the same pack format | folders of zips, read in name order, with a description file each |
 | **programs** (`find_program`) | one QC program for the server (`qwprogs.dat`, then `progs.dat`) | a native library of the server's rules | up to three bytecode programs inside its zips, one a side: the server's rules, the client's half (its HUD and prediction), the menus; or native libraries |
 | **maps** (`list_maps`, `map_info`) | BSP 29 or BSP2, the title the world's message | BSP 38 | BSP 46 |
-| **textures** (`map_textures`) | the map carries its pictures (`kits/brush/pictures.hpp`); a player's PNG, TGA or JPG by the texture's name stands in, alpha and all, with its bumps and shine (`docs/own-textures.md`; `classic/content/own_pictures.hpp`), loose or in a pack in `textures/`, the same in every game | its own picture files beside the map, by the texture's name | shaders over picture files |
+| **textures** (`map_textures`) | the map carries its pictures (`kits/bsp/pictures.hpp`); a player's PNG, TGA or JPG by the texture's name stands in, alpha and all, with its bumps and shine (`docs/own-textures.md`; `classic/content/own_pictures.hpp`), loose or in a pack in `textures/`, the same in every game | its own picture files beside the map, by the texture's name | shaders over picture files |
 | **models** (`open_model`) | `.mdl` into the shared vertex-animated form (`kits/morph`), `.spr` sprites, `.bsp` items; a picture beside a model stands in for a skin, alpha, bumps and all (`progs/player.mdl_0.png`; `docs/own-textures.md`) | its own model files (with `.pcx` skins in a folder a player model) read into the same form | its own model files (a body of head, upper and lower parts, `.skin` files) read into the same form |
 | **pictures** (`pictures`) | the graphics archive's lumps and `gfx/*.lmp` in the palette's colours; a PNG or TGA of a picture's name under `gfx/` stands in, alpha and all, at its size or a whole multiple of it | its own picture files (`.pcx`) | its own picture files and shaders |
 | **sounds** (`open_sound`) | WAV files under `sound/` | WAV files under `sound/` | WAV files and other formats under `sound/` |
@@ -1178,7 +1178,7 @@ files shares: `engine/vfs` (folders, packs, zips, loose files, a mod over the ba
 | **place names** (`open_locations`) | `locs/<map>.loc` (`games/shooters_edge/classic/locs.hpp`'s format) | none of its own: named off the map's items | none of its own: named off the map's items |
 | **menu** and **modes** (`menu`, `modes`) | the classic pages (`menu::classic_menu()`): single player and multiplayer | its own pages: single player and multiplayer | its own pages: multiplayer only, no campaign |
 | **held weapons** (`held_weapons`) | `progs/v_*.mdl`, authored at the eye, the firing frames a `fire` clip | its own weapon models in a folder a weapon | its own weapon models |
-| **demos** (`list_demos`, `find_demo`, `open_demo`) | the single-player, client and multiview recordings (`client/demo.hpp`) | its own recording format | its own |
+| **demos** (`list_demos`, `find_demo`, `open_demo`) | the single-player, client and multiview recordings (`client/demos/demo.hpp`) | its own recording format | its own |
 
 **Every program file names its form and its side** (`ProgramFile` in `profiles/game_profile.hpp`:
 QC bytecode, a native game library, a sandboxed bytecode, the engine's C++ mod; server, client
@@ -1208,7 +1208,7 @@ binds. A map's place names (the teamplay callouts, the bots' talk) come through
 `open_locations` into `ge::shooter::Locs`; with none, the bots name places off the map's items.
 
 **A classic game is played with its own things alone.** With a classic game's folder open, the
-window draws that game's own held weapons through `held_weapons` (`client/held.hpp`'s
+window draws that game's own held weapons through `held_weapons` (`client/held/held.hpp`'s
 `load_held_set`), placed at the eye where its files author them (`view::Hand::at_eye`, the
 classic row with no offset; lab `se-held`); when its files lack one, no weapon is drawn and the
 status line names the missing file. The HUD's pictures are the game's own the same way
@@ -1222,17 +1222,17 @@ remix, a feature of classic-enhance (M18u), shown only when two full games are l
 
 The adapter answers what a game's FILES hold. What its RULES do is the other half: the listen
 server, the dedicated server, the campaign, the bots and the recorder all hold the QC server
-(`q1/server/qc_server.hpp`) itself today. A second program form (Quake II's native rules, a
+(`games/q1/server/qc_server.hpp`) itself today. A second program form (Quake II's native rules, a
 sandboxed bytecode, the engine's C++ mod as the whole game) needs them to hold a **runner**
 instead, of which the QC server is the first implementation. Steps 1 to 4 below have landed
 (`server/rules_world.hpp`, `server/rules_runner.hpp`). Step 5, Quake II's runner (M18t4), is
 under way. Its maps' brushes and the trace its move collides through landed first
-(`kits/brush/trace.hpp`, `docs/levels.md` § The classic BSP families). Then came its player
-move (`games/shooters_edge/q2/defs/q2_move.hpp`): packed integer state, a third of the pitch when walking,
+(`kits/bsp/trace.hpp`, `docs/levels.md` § The classic BSP families). Then came its player
+move (`games/shooters_edge/games/q2/defs/q2_move.hpp`): packed integer state, a third of the pitch when walking,
 the step slide that keeps the farther of two slides, ducking, ladders, currents and the landing
 pause, over any world's trace (`Q2BrushWorld` for a map's brushes). A player at rest stands an
 eighth above a floor: resting on the plane counts as touching it, which the trace calls solid, so
-the packing nudges the origin up. Then the runner itself (`q2/server/q2_server.hpp`, form
+the packing nudges the origin up. Then the runner itself (`games/q2/server/q2_server.hpp`, form
 `"q2"`): a map started from its brushes (`MapSpec::brushes`, the version 38 map read whole),
 its entities spawned as data, players placed at deathmatch spots or the start and moved by every
 command as it arrives, the rules' frame every 100 ms of host time, `kill` and the respawn by
@@ -1240,12 +1240,12 @@ attack, and the world filled in the shape every runner fills. Items, weapons, da
 monsters come next; the move becomes `sv_playermove q2` when the host can pick the runner.
 
 **What holds the QC server today** (counted 2026-11-02, outside `server/`): 31 files, in three
-groups. The host and the wire (`client/listen*`, `client/lobby_room*`, `q1/net/qw_*`) start
+groups. The host and the wire (`client/listen*`, `client/lobby_room*`, `games/q1/net/qw_*`) start
 maps, run frames, connect and drop players and read the model and sound lists, the static
 entities, the clients' info, the server info and the message sink. The bots (`bots/`) read each
 entity's origin, bounds, view angle and health off the loop's entities (`sv.edicts`, about 60 places)
 and a few fields straight out of the VM (`q.vm`, `q.layout`: frags, the weapon frame). The
-scoreboard and the recorder (`client/scores.cpp`, `q1/net/qw_record.cpp`) read the frags and
+scoreboard and the recorder (`client/hud/scores.cpp`, `games/q1/net/qw_record.cpp`) read the frags and
 each entity's model, frame, skin, colours and effects through the program's layout.
 
 **The runner is a table of calls, like the adapter**, chosen by the program form `find_program`
@@ -1292,7 +1292,7 @@ the last):
    VM state and the lobby's team field; each is a candidate for the world when a second runner
    needs it. Every lab's digest is the same.
 5. Quake II's rules as a second runner (M18t4), with its own program form; nothing in steps 1
-   to 4 names it. **Started**: `q2/server/q2_server.hpp` runs the map, the spawns, the move and
+   to 4 names it. **Started**: `games/q2/server/q2_server.hpp` runs the map, the spawns, the move and
    the frame (golden `tests/golden/shooters_edge_q2_server.txt`).
 
 **What stays QC-only**: the QC VM's own tools (`ge qc`, the profile, the fault traces), the
@@ -1335,7 +1335,7 @@ armour, or both, once Quake II's profile lands. The design makes that possible:
 
 Classic remix (M18u, `docs/goals/M18u.md`) is a feature of classic-enhance: one classic game
 played with another's parts. It is off unless the player sets `cr_enabled 1`, and even then does
-nothing unless two classic games are loaded as FULL games (`client/remix.hpp`'s `remix_check`; a
+nothing unless two classic games are loaded as FULL games (`client/remix/remix.hpp`'s `remix_check`; a
 shareware or demo install never counts), so a game loaded on its own keeps its own assets alone.
 
 That is what the player sees. In the code there is one path: a game played as itself is a remix whose
@@ -1348,25 +1348,25 @@ every part is its own, run by the same functions another game borrows (`docs/por
   The low spawnflags bits (an item's variant: the small and mega health, the large boxes) are
   replaced, the bits above (the skills and modes it is left out of) kept; an item with no match
   is left out and counted, so a map never spawns a class the rules do not know.
-- **Another game's map** (`client/remix.hpp`'s `load_remixed_map`): a map the played game's
+- **Another game's map** (`client/remix/remix.hpp`'s `load_remixed_map`): a map the played game's
   packs lack is found in the other game's, read from the other game's packs with the played
   game's mounted over them (`RemixFiles`: its walls and sky its own, in its own palette, every
   model, sound and picture the rules name the played game's), and its items become the played
   game's (M18u2, M18u3). The classic rules run on a Quake II map by tracing its models through
   their brushes (`sh::Server::model_solids`); Quake II's rules run on a classic map by giving its
-  point tree's cells brushes (`brush/cells.hpp`). An item keeps the middle of its floor where it
+  point tree's cells brushes (`bsp/cells.hpp`). An item keeps the middle of its floor where it
   was (`profiles::item_foot`), and the map's textures are read by its own game's adapter.
 - **Quake III Arena's maps and its own server**: its map in Quake or Quake II has its pads turned
   into pushes that reach the same height, its teleporters' landings and its movers written with
-  the played game's words and its own defaults (`client/remix_arena_map.hpp`), and is drawn by its
+  the played game's words and its own defaults (`client/remix/remix_arena_map.hpp`), and is drawn by its
   materials in either look under the played game's own figures. Quake's or Quake II's map in Quake
-  III Arena is read by that game's server (`q3/server/q3_foreign_map.hpp`: pads aimed, doors that
+  III Arena is read by that game's server (`games/q3/server/q3_foreign_map.hpp`: pads aimed, doors that
   touch teamed, landings raised, single-player things left out), which finds it in the install
   `fs_basedir_<id>` names while `cr_enabled` is on, and its players, items and shots are lit from
-  the map's floors (`brush/light_probe.hpp`'s `floor_light_grid`). Quake III Arena's own bots join
+  the map's floors (`bsp/light_probe.hpp`'s `floor_light_grid`). Quake III Arena's own bots join
   there too: their bot map is built from the other game's map file and kept, as for any map
   without one (`kits/gen3/botmap.hpp`). What a brush or a face means (glass, ladders, currents, no
-  marks) is carried between the families' bits by `brush/rule_bits.hpp`.
+  marks) is carried between the families' bits by `bsp/rule_bits.hpp`.
 - **Return to Castle Wolfenstein's maps in the older games** (M77gi): of Quake III Arena's family, told apart by
   the version in the file, and with entities no other game knows. `classic/rtcw_map.hpp` writes them in Quake
   III Arena's plain words, and from there they go that family's way. Both sides' starts are everyone's; a
@@ -1390,7 +1390,7 @@ every part is its own, run by the same functions another game borrows (`docs/por
   game's sizes whose sum comes nearest the total, both ways round: a pool needing more pickups
   than it had spots stacks the rest on them (one of Quake's fifteens on Quake II's rules is a box of
   ten and two stimpacks, fourteen), and a pool nearer nothing than the smallest size is left out.
-- **Changed during a map** (`client/remix_live.hpp`): the movement, the figures, the sounds, the
+- **Changed during a map** (`client/remix/remix_live.hpp`): the movement, the figures, the sounds, the
   announcer, the awards, the blood, the hit beep, the menu and the crosshair switch at once, the
   running server given the lines that differ (`listen_remix`) and telling them to everyone in it: a
   client of ours lays the told settings over those the level started with, so its prediction runs
@@ -1404,10 +1404,10 @@ every part is its own, run by the same functions another game borrows (`docs/por
   says `cr_items se`. Where each thing lies and when it comes back stay the game's.
   - Quake and QuakeWorld: all eight weapons are ours, fired by their rows under Quake's own rules too
     (`arsenal_by_row 1`). A client's weapon prediction is off, since it knows Quake's clocks alone.
-  - Quake II (`sv_wear se`, `q2/server/q2_own_arms.hpp`): the shotgun, the double shotgun for the super
+  - Quake II (`sv_wear se`, `games/q2/server/q2_own_arms.hpp`): the shotgun, the double shotgun for the super
     shotgun, the grenade launcher and the rocket launcher, with shells and rockets; armour, health and
     stims. The launcher throws the game's own grenades, which are its hand grenades too.
-  - Quake III Arena (`sv_wear se`, `q3/server/q3_worn_arms.hpp`): the double shotgun for the shotgun, the
+  - Quake III Arena (`sv_wear se`, `games/q3/server/q3_worn_arms.hpp`): the double shotgun for the shotgun, the
     grenade launcher, the rocket launcher and the lightning gun, with their ammunition; armour and
     health.
   - A weapon with none of ours stays the game's own, with its ammunition: one of ours never stands
@@ -1424,24 +1424,24 @@ every part is its own, run by the same functions another game borrows (`docs/por
     gun. The shells become 9 mm rounds, the nails 7.92 mm, the rockets grenades, the cells stay cells.
     `kArcSlotTakes` names what the lightning gun's place takes, in one word: `flamethrower` fits it too.
   - A row that fires `flame` throws the shooter module's fire (`genres/shooter/flame_stream.hpp`) in
-    Quake's rules (`q1/server/rules_common_flame.cpp`), and the window throws and draws the same fire
-    (`client/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
+    Quake's rules (`games/q1/server/rules_common_flame.cpp`), and the window throws and draws the same fire
+    (`client/effects/thrown_fire.hpp`). Quake itself has no flamethrower and no setting for one.
   - Its view models (`.mdc`) are hands with the gun and its moving pieces on their tags, one frame at rest
     and the shot's frames told by the `weapon.cfg` beside them (`classic/held_parts.hpp`).
   - In Quake II and Quake III Arena (M77gh) the rules wear them by the server's `sv_wear rtcw`, a table made
-    from the records at the map's start. Quake II (`q2/server/q2_lent_arms.hpp`): the blaster's place takes the
+    from the records at the map's start. Quake II (`games/q2/server/q2_lent_arms.hpp`): the blaster's place takes the
     knife, the shotgun's the Luger, the super shotgun's the MP40, the machinegun's the FG42, the chaingun's the
     Venom, the hyperblaster's the arc; its hand steps ten times a second, so a weapon's fire run is as long as
-    its shots, spread evenly, need. Quake III Arena (`q3/server/q3_lent_wear.hpp`): the gauntlet's the knife,
+    its shots, spread evenly, need. Quake III Arena (`games/q3/server/q3_lent_wear.hpp`): the gauntlet's the knife,
     the machinegun's the Luger, the shotgun's the MP40, the plasma gun's the FG42, the railgun's the Venom,
     the lightning gun's the arc. In both the grenade and the Panzerfaust take the launchers', and the BFG, the
     powers, the mega health and Quake II's railgun stay the game's.
 - **What the worn things are called** (`profiles/thing_labels.hpp`, M77gh): a table from each game's models to
   the name and the bar picture that game has for them; lent things carry their own (`title`, `icon`), ours have
-  names alone. Each bar and pickup line reads it: Quake's (`client/remix_names.hpp`: the server's `localinfo`
-  names, the pictures put over the status bar's), Quake II's (`q2/server/q2_bar.cpp`: the item names and
+  names alone. Each bar and pickup line reads it: Quake's (`client/remix/remix_names.hpp`: the server's `localinfo`
+  names, the pictures put over the status bar's), Quake II's (`games/q2/server/q2_bar.cpp`: the item names and
   pictures the server lists, so a joined player sees them too) and Quake III Arena's
-  (`q3/client/q3_worn_names.hpp`: the weapon bar and the pickup line). A picture whose file is not there
+  (`games/q3/client/q3_worn_names.hpp`: the weapon bar and the pickup line). A picture whose file is not there
   leaves the played game's.
 - **Another game's items** (`cr_items`: empty the played game's, `q1` Quake's, `q2`
   Quake II's): a game's own maps played with the other game's items, and the HUD that shows them is
@@ -1462,8 +1462,8 @@ every part is its own, run by the same functions another game borrows (`docs/por
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
   Return to Castle Wolfenstein's rules fire them with nothing renamed (`sv_wear q1`, `q2` or `q3`,
-  set by `cr_items`; `rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
-  remix's packs (`rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
+  set by `cr_items`; `games/rtcw/defs/rtcw_worn_arms.hpp`), and its window draws and sounds each by the arm's name off the
+  remix's packs (`games/rtcw/client/rtcw_worn_looks.hpp`): in every hand, in the air and on the bar.
   The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's, `q3` Quake III Arena's, `rtcw` a soldier of Return to Castle Wolfenstein's, his
   body on bones baked with his head, helmet, pack and gun into one model's runs by
@@ -1482,7 +1482,7 @@ every part is its own, run by the same functions another game borrows (`docs/por
   `pm_landpause`, `sv_waterfriction`, `pm_swimscale`, `pm_waterjump`, `pm_collision` and the
   arena's `sv_falldamage`; Quake II's and Quake III Arena's by `sv_physics`), each move keeping
   its own code, and nothing a weapon does. Return to Castle Wolfenstein's rules take both settings too
-  (`rtcw/defs/rtcw_worn_move.hpp`: its lean, ladder and crouch stay, its sprint and stamina go; lab
+  (`games/rtcw/defs/rtcw_worn_move.hpp`: its lean, ladder and crouch stay, its sprint and stamina go; lab
   `rtcw-worn-moves`). The collision is a game's whole set
   (`shooter/collision.hpp`): how a blocked slide turns, where a step is climbed (Quake II's stair
   jump: a ledge reached still rising climbed and the rise kept), how far under the feet the
@@ -1507,8 +1507,8 @@ every part is its own, run by the same functions another game borrows (`docs/por
 its health on each skill and its damage a second: what an attack does from its
 first moment to its last with every shot landing, over the seconds it lasts, and the mean of its blows
 and its attacks from afar where it has both. Nobody writes the
-damage down: each game's `defs/` counts it off its own attack tables (`q1/defs/q1_monster_might.hpp`,
-`q2/defs/q2_monster_might.hpp`), and a lent monster's comes off its row (`lent_might`), so a changed
+damage down: each game's `defs/` counts it off its own attack tables (`games/q1/defs/q1_monster_might.hpp`,
+`games/q2/defs/q2_monster_might.hpp`), and a lent monster's comes off its row (`lent_might`), so a changed
 attack changes it. When the map is rewritten (`remix_monsters`), a monster that stands in another's
 place is told the health of that one (`match_health`) and the factor between the two damages
 (`match_harm`); the rules that run it set the one as it spawns and scale every hit it deals by the
@@ -1516,7 +1516,7 @@ other, the part of a point carried to its next hit. A monster that is whole agai
 (Quake's zombie) keeps its own health, since what kills it is one hit past it. Its speed, its range
 and what it does stay its own. With `cr_monsters_match 0` it has its own numbers. Wolfenstein's
 campaign rewrites no map: its server matches the guest as it takes the character's place
-(`rtcw/server/rtcw_cast_might.hpp`), by the same count. A new game in the
+(`games/rtcw/server/rtcw_cast_might.hpp`), by the same count. A new game in the
 remix brings a table of might and reads the two keys.
 
 Lab `se-remix` draws a real map of each game from above with its own items and with the other
@@ -1532,13 +1532,13 @@ lower-case letters, digits and underscores: `$map_skill_normal`, `$qc_got_item`)
 words, with values passed as further arguments to the print builtins. Its words are a UTF-8 text
 file of `key = "text"` rows (`localization/loc_english.txt`) in the release's own archive beside
 the game folder (a zip with its own extension), where `{}` or `{N}` mark where argument N goes.
-The client reads the file once (`client/files.hpp`'s `localized_text`; a loose copy on the search
+The client reads the file once (`client/content/files.hpp`'s `localized_text`; a loose copy on the search
 path wins) and hands it to the server (`QcServerOptions::localized`), which puts in the words
-(`kits/progs/localized.hpp`) in bprint, sprint, centerprint, dprint and WriteString and in the
+(`kits/quakec/localized.hpp`) in bprint, sprint, centerprint, dprint and WriteString and in the
 level's name, so no client sees a key. The program's own builtins (the prints that take a key and
 arguments, the finale's end, a local sound, debug drawing, the player's weapon-switch flags, path
 walking, bots' moves) are installed by number in its first form and bound by name in its later one
-(`q1/server/catalogue.hpp` § The re-release's program); all but the prints do nothing and return 0,
+(`games/q1/server/catalogue.hpp` § The re-release's program); all but the prints do nothing and return 0,
 the classic behaviour each falls back to. Its achievement message (52, one string) is stepped over.
 
 ### Single player and multiplayer as variants of our mod
@@ -1557,7 +1557,7 @@ program. Both of ours are C++ (`campaign_mod`, `baseline_mod` in `server/baselin
 
 ### Co-op and its companions
 
-A campaign in coop is the campaign host (`q1/server/campaign.hpp`) with more than one player and
+A campaign in coop is the campaign host (`games/q1/server/campaign.hpp`) with more than one player and
 `coop 1`: every player starts at the map's coop starts, is carried from map to map in his own
 spawn parms, takes keys the others still find, and comes back on a coop start with what he
 entered the map with when he dies, the map going on, on a coop start no one stands on. Teammates are spared:
@@ -1567,7 +1567,7 @@ harm); his own blast still harms himself. Monsters choose among the players. On 
 episodes open one at a time, alone or in coop: the first always, each next once the one before
 is done, and a done one shuts (`sv_episodes_done`, a rune's bit each, recorded by the campaign
 host when an episode is left with its rune and archived by the window from game to game; the
-host keeps the bars of an episode not yet open shut, `q1/server/campaign_episodes.hpp`).
+host keeps the bars of an episode not yet open shut, `games/q1/server/campaign_episodes.hpp`).
 
 A COMPANION (`shooterbots/companion.hpp`) is a fighter that plays beside the player rather than for
 him, an enabler: it keeps at his shoulder, steps out of his way, kills only what has come for him
@@ -1594,18 +1594,18 @@ it is out. He fights what he meets on the way, passing the monsters no weapon he
 `se-coop-episode` plays our campaign in coop on the player's own pack from `e1m1` with a companion
 beside him, map after map, and draws each map with the tracks, the exits and where monsters fell.
 
-In the window, `sv_coop 1` makes the campaign a coop game (`client/coop_mode.hpp`): set in a cfg
+In the window, `sv_coop 1` makes the campaign a coop game (`client/listen/coop_mode.hpp`): set in a cfg
 or on the command line the game starts as one on the start map, set in the console one starts at
 once, with `sv_coop_bots` companions (1 by default, at most seven: eight players); `skill` is the
 monsters' for everyone. `coopgame [bots] [novice|average|expert] [map]` starts one by hand, and
 `addbot` and `removebot` change the party during it; the companions are standalone bots that join
 through the coop door (`sebot --coop=escort`, `docs/sebot.md` § Co-op). `addbot` in a
 single-player game starts a companion too, at any time: the game turns cooperative there and then
-(`q1/server/campaign.hpp`'s `campaign_set_coop`: a death respawns at a coop start instead of
+(`games/q1/server/campaign.hpp`'s `campaign_set_coop`: a death respawns at a coop start instead of
 restarting the map, and a weapon stays for the others: `coop_pickup_weapons`) and turns back to single player when the last
 companion leaves; the game saves again once it has gone. With `sv_port`
 set, others join the coop game over the classic protocol as they would a server
-(`q1/net/qw_coop.hpp`): the window's player is the endpoint's local seat, a
+(`games/q1/net/qw_coop.hpp`): the window's player is the endpoint's local seat, a
 client who joins enters the campaign and is carried from map to map with his parms as the player
 is (every client signs on again on each next map), and the ninth player is refused as the server
 being full.
@@ -1622,7 +1622,7 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
 
 0. **The ledger and the module.** The game's ledger, in four halves (client, client game and
    menus, rules, server), before its first line of code (`port-from-ledger` skill;
-   `porting/shooters-edge/q3-ledger-*.md`). Then its folder `games/shooters_edge/<id>/` with its
+   `porting/shooters-edge/q3-ledger-*.md`). Then its folder `games/shooters_edge/games/<id>/` with its
    `LICENSE.md` and `defs/`, its id among the modules the build knows
    (`games/shooters_edge/CMakeLists.txt`, `SE_GAMES`), and a one-game build target beside
    `make quake3` (`Makefile`'s `ONE_GAMES`). A game on a technology already ported links its
@@ -1634,62 +1634,62 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
    has, and the material words its texture names use. The packs are named by SHA-256 in the
    known releases. Nothing in the shell may branch on the row's id; a difference is a field.
-2. **The install found and its load order** (`client/game_folder.hpp`, `client/install_search.hpp`,
-   `client/load_order.hpp`): the folder checked against the row, the game told apart from the
+2. **The install found and its load order** (`client/content/game_folder.hpp`, `client/content/install_search.hpp`,
+   `client/content/load_order.hpp`): the folder checked against the row, the game told apart from the
    other rows, its files ranked as its own client ranks them (packs over loose files or under,
    a root archive), its startup configs in its order, and its `default.cfg` from its packs.
-3. **The readers** under the adapter: the map family into `kits/brush`'s one view, the model
+3. **The readers** under the adapter: the map family into `kits/bsp`'s one view, the model
    and sprite families into `kits/morph`'s one form, the picture formats into `ge::ui::Image`.
    A damaged file is refused with what is wrong.
-4. **The adapter** (`client/game_adapter.hpp`; the game's own file as `q3/client/q3_adapter.cpp`,
-   the shared helpers in `client/adapter_parts.hpp`): every call in the table above. The window,
+4. **The adapter** (`client/module/game_adapter.hpp`; the game's own file as `games/q3/client/q3_adapter.cpp`,
+   the shared helpers in `client/module/adapter_parts.hpp`): every call in the table above. The window,
    the console, the menus and the labs ask through it alone.
 5. **Its move and physics** in `defs/`, its own copy named by its settings
-   (`q1/defs/q1_move`, `q1_physics`; `docs/porting-games.md` § Own, do not borrow), held by a
+   (`games/q1/defs/q1_move`, `q1_physics`; `docs/porting-games.md` § Own, do not borrow), held by a
    golden over recorded steps.
 6. **The window plays a map**: the map drawn with its light at quality 0 pixel-matched to the
    original, the modern look at 1 to 10, `vid_ref` (`docs/porting/picture.md` § The quality
    setting); its sky, liquids and fog; above quality 0 the light of its own lamps, and lamps hung
    where it shows none (§ The rooms' light and their lamps there). Labs as `se-q3-world` and the game's `se-original`
    comparison.
-7. **Models and their animation** (`client/world_models.cpp`, `client/model_lerp.hpp`): items
+7. **Models and their animation** (`client/world/world_models.cpp`, `client/figures/model_lerp.hpp`): items
    turn, players and monsters pose, the held weapons fire; its dead fall limp once they are done
    acting; blows and landings told to the view ([models](porting/models.md),
    [features](porting/features.md) § Seeing). Its row of stage hooks, so `se-stage` pictures any of
    it. Labs as `se-q2-models` and `se-q2-weapon-fx`.
-8. **Its settings** in its module (`q3/client/q3_cvars`, `q3_net_cvars`): every name that meets a
+8. **Its settings** in its module (`games/q3/client/q3_cvars`, `q3_net_cvars`): every name that meets a
    lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning). The
    `competition` ruleset comes with no code; its menu row and its server's `sv_ruleset` are
    wired (`docs/porting/settings.md` § Rulesets).
 9. **Its HUD, menus, pictures and sounds**: the status bar and scoreboard in `hud/`
-   (`q3/hud/q3_hud`), its pages and look in `menu/` through the `OwnLook` seam
-   (`q3/menu/q3_look`), the console font and background, its sounds by name. The engine's
+   (`games/q3/hud/q3_hud`), its pages and look in `menu/` through the `OwnLook` seam
+   (`games/q3/menu/q3_look`), the console font and background, its sounds by name. The engine's
    baseline is wired, never built again: settings rows bound to the console
    (`engine/ui/menu_settings.hpp`), the config and controls pages (`menu_config_pages.hpp`,
    `menu_controls.hpp`), the screenshots and recordings pages (`engine/capture/gallery_page.hpp`,
-   `engine/replay/recordings_page.hpp`), the server browser (`engine/browser/server_browser.hpp`), the
+   `engine/replay/recordings_page.hpp`), the server browser (`engine/serverlist/server_browser.hpp`), the
    scoreboard model and keys overlay (`engine/hud/scoreboard.hpp`, `keys_overlay.hpp`), the letter
    kit (`engine/ui/letter_kit.hpp`); the `layering` skill's § The baseline. And its place on the hub:
    its look (`hub/looks.hpp`) and its own scoreboard's code run on a server's record
    (`GameAdapter::hub_board`; [online](porting/online.md) step 5), so write the board over plain data
    from the start. Labs as `se-q3-hud` and `se-q3-menu`.
-10. **Classic enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row,
+10. **Classic enhance on it**: every stage of `games/shooters_edge/enhance` run on the row,
    each stage's count checked against the packs (a stage that reports zero is a gap, not a pass:
    Quake II's textures were outside its maps, its models all shared one file name, its palette
    was a picture), what only it draws in the shared effect loop in its row of that loop's table
-   (`q2/client/q2_world_fx`, its looks as data in `q2_enhance_fx`).
+   (`games/q2/client/q2_world_fx`, its looks as data in `q2_enhance_fx`).
    Then the window draws every stage's output under the same classic-enhance switches.
-11. **Its rules** in its `server/` (`q3/server/q3_rules.hpp`; monsters as tables in `defs/`, as
-   `q2/defs`), as C++ on the rules runner, never QC of our own; played by bots with a golden
+11. **Its rules** in its `server/` (`games/q3/server/q3_rules.hpp`; monsters as tables in `defs/`, as
+   `games/q2/defs`), as C++ on the rules runner, never QC of our own; played by bots with a golden
    digest. Labs as `se-q3-fight` and `se-q2-coop`.
 12. **Mods hosted**: every kind of module the original loaded (the rules' program; the client's
-   HUD and menus where the game had them: `q3/client/q3_cgame_host`, `q3_hosted_menus`).
+   HUD and menus where the game had them: `games/q3/client/q3_cgame_host`, `q3_hosted_menus`).
 13. **Its bots**: its rows in `bots/`; the bots its original shipped, in `server/` over its
-   generation kit's bot library behind the game seam `cr_bots` runs them through (`q3/bots`,
-   `q3/server/q3_bot_*`); and its module for the standalone bots, `bot/<id>/` over its headless
+   generation kit's bot library behind the game seam `cr_bots` runs them through (`games/q3/bots`,
+   `games/q3/server/q3_bot_*`); and its module for the standalone bots, `bot/<id>/` over its headless
    network client (`docs/sebot.md` § A game's module). Labs as `se-q3-brain` and `sebot-q3-versus`.
-14. **Its recordings and its network**: readers and playback in `client/` (`q3/client/q3_demo_*`),
-   the protocol, conversion and TV in `net/` (`q3/net/q3_net_client`, `q3_net_server`,
+14. **Its recordings and its network**: readers and playback in `client/` (`games/q3/client/q3_demo_*`),
+   the protocol, conversion and TV in `net/` (`games/q3/net/q3_net_client`, `q3_net_server`,
    `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client
    joins its servers and its clients join ours, measured black-box against an unmodified client
    (`se-q3-interop`). Its recordings on DEMOS with their mode, teams and final scores
@@ -1702,11 +1702,11 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    to it, shown only when both full games are loaded.
 16. **The live map** (M62, `docs/tv.md` § The live map): the overview's drawing is the engine's
    (`engine/overview`: the floors shaded, the liquids a layer, the roofs, a mesh drawn as a
-   figure), a map family's floors the brush plugin's (`kits/brush/app/overview_floors.hpp`)
+   figure), a map family's floors the bsp plugin's (`kits/bsp/app/overview_floors.hpp`)
    and a model's frame the morph plugin's (`kits/morph/overview_mesh.hpp`). The game brings
    only an adapter: its items and their respawn times, its players' colours, its demo's
    entities. A new map or model family adds its reader's overview call beside the others.
-   Its players show without one (`client/demo_players.hpp`, `livemap/pawn.hpp`), and its client
+   Its players show without one (`client/demos/demo_players.hpp`, `livemap/pawn.hpp`), and its client
    module's `sample_recording` proves it: `shooters_edge_live_map_games_test` fails for a game
    without one, or whose players do not show ([demos](porting/demos.md) step 7).
 17. **Its action replays and autotrack**: its events read off the match's state, when each big
@@ -1719,9 +1719,9 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
 **Three tiers.** The engine, Fall Line and the genre plugins are under the Mozilla Public License
 2.0 (`LICENSE`), so a game on the engine keeps its own licence. The classic-game port is under the
 GNU General Public License, version 2 or (at your option) any later version
-(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`kits/brush`, `morph`,
-`move`, `rooms`), the shooter kit (`genres/shooter`, `shooterbots`, `classic`, `progs`,
-`classicenhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
+(`LICENSES/GPL-2.0.txt`): the classic formats and the first-person move (`kits/bsp`, `morph`,
+`move`, `rooms`), the shooter kit (`genres/shooter`, `shooterbots`, `classic`, `quakec`,
+`enhance`) and this game, `games/shooters_edge`, each with a `LICENSE.md` (README §
 License). MPL-2.0 is
 GPL-compatible, so Shooter's Edge links the engine and the whole program is GPL; MPL code never
 depends on GPL code (`tools/check-plugins.mjs`). The third tier is GPL-3.0-or-later: a game module
@@ -1868,12 +1868,12 @@ Decided with the `plugins` skill's questions; dependencies run game → plugin �
 | `engine/platform` | Relative (captured) mouse with raw deltas, every key and mouse button named, the wheel, text input for a console, gamepad | Any first-person game; text input any game with a console |
 | `engine/console` (new) | Cvars (typed, flags: archived, server info, user info, cheat, latched), commands, aliases with arguments, binds in modes, `exec` of scripts, the command buffer and `wait`, `$cvar` expansion, conditionals and arithmetic, triggers, `cfg_save`, completion (§ Configs) | A console is generic: Fall Line's developer page can use it, and a mod's config needs it |
 | `engine/ui` | Bitmap fonts from a sheet, 2D pictures from palette images, the scaled HUD, a drop-down console's text view | The 2D layer M10 builds, given the pieces a classic HUD draws |
-| `engine/render` | A static-geometry pass with lightmap atlases and animated light styles, vertex-animated (morph) meshes with frame interpolation, sprites, a palette-and-colour-map look as a post option, dynamic point lights, scrolling and warped materials, sky layers and boxes, portal-free PVS culling as a visibility input to the existing instance culling | Each is a mechanism; the BSP specifics that feed it are the `brush` plugin's |
+| `engine/render` | A static-geometry pass with lightmap atlases and animated light styles, vertex-animated (morph) meshes with frame interpolation, sprites, a palette-and-colour-map look as a post option, dynamic point lights, scrolling and warped materials, sky layers and boxes, portal-free PVS culling as a visibility input to the existing instance culling | Each is a mechanism; the BSP specifics that feed it are the `bsp` plugin's |
 | `engine/net` | The replication layer (M17f) used by the native protocol; a channel on the classic protocol needs only the sockets, the simulated network and the capture | The native protocol is the engine's own; the compatible one is the game's |
 | `engine/play` | The play contract grown for a first-person game: an angle axis kind on the protocol's grid, a step whose length the input sets (a usercmd's milliseconds), several players a run | Any first-person game an agent plays through `ge` |
-| `kits/brush` (new) | The brush world: BSP29 and BSP2 loading, the PVS and PHS, clip hulls and the trace through them, brush models, the entity lump's parser, the lightmap and texture data with animation sequences; `app/`: feeding the world pass | Any game on this map format (single-player, multiplayer, a mod's own game) |
+| `kits/bsp` (new) | The brush world: BSP29 and BSP2 loading, the PVS and PHS, clip hulls and the trace through them, brush models, the entity lump's parser, the lightmap and texture data with animation sequences; `app/`: feeding the world pass | Any game on this map format (single-player, multiplayer, a mod's own game) |
 | `genres/shooter` (new) | The classic protocol family's wire, net channel and info strings, which both classic games' protocols share (`protocol/`, M60a); the first-person shooter's movement model (ground and air acceleration, friction, stepping, ducking, water, jumping, the strafe and bunny-hop behaviour players rely on), the classic game loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam any program plugs into, the client's commands and prediction, hitscan and projectile helpers over a trace callback, the view's bob and roll, the bot's aim and movement hands on M16 | Any FPS on the engine, whatever its map format |
-| `kits/progs` (built, M18c, M18d) | The QC VM: the progs loader and checker, the interpreter, entity and global memory, strings, the builtin table a game fills, errors with a QC stack trace, the profiler, the extension registry, the tests' assembler and the `qc` tool `ge qc` hands off to; the QC compiler (M18d) | Any game that runs QC bytecode (a single-player game, a multiplayer one, a mod's standalone game) |
+| `kits/quakec` (built, M18c, M18d) | The QC VM: the progs loader and checker, the interpreter, entity and global memory, strings, the builtin table a game fills, errors with a QC stack trace, the profiler, the extension registry, the tests' assembler and the `qc` tool `ge qc` hands off to; the QC compiler (M18d) | Any game that runs QC bytecode (a single-player game, a multiplayer one, a mod's standalone game) |
 | `games/shooters_edge/` | The rules of a match as a game program on the loop's seam (`sim/`: the native program, the test arena and the scripted match, M18o2; the adapter that lets a loaded progs drive the seam, `qc_program.hpp`, M18c), the server (`server/`: the mod server, M18p: the builtins by number, the extensions, the hooks, the clients, the test mod and a match with bots; the dedicated server, M18f), the client (prediction, interpolation, the HUD, menus, the console's commands), the protocol (native and compatible), demos, its labs, its play contract, the dedicated server executable | What makes Shooter's Edge Shooter's Edge |
 
 **The one exception to C++ only.** QC is executed, never written into the engine: the VM
@@ -1888,8 +1888,8 @@ AGENTS.md and the non-goals in `docs/goals.md` state this exception.
 | --- | --- | --- |
 | Fixed-step simulation, deterministic | `loop/run_clock` at 120 Hz; `core/libm`; goldens; labs as determinism tests | The server's frame runs on the run clock at its own rate (77 Hz, the classic tick); each player's move runs on its usercmd's milliseconds, as the protocol defines it. QC floats are 32-bit and its math builtins call `core/libm`, so a server replays to the bit from its input log (M18c, M18f) |
 | Files and archives | Embedded blobs; the labs' inflater | `engine/vfs`, inflate shipped (M18a) |
-| A map format with visibility and collision | A heightfield world (`kits/mountain`) | `kits/brush` (reading: M32b; clip hulls, PHS: M18b), `genres/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
-| Scripting for mods | `kits/progs` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
+| A map format with visibility and collision | A heightfield world (`games/fall_line/kits/mountain`) | `kits/bsp` (reading: M32b; clip hulls, PHS: M18b), `genres/shooter/bsp_world.hpp` (the hulls as the server's brush models) |
+| Scripting for mods | `kits/quakec` (M18c), the stated exception: the VM runs assembled bytecode to the bit and drives the loop's seam through `games/shooters_edge/sim/qc_program.hpp` (`qc` lab) | The builtin catalogue, the map's entity text and the allocate rules (M18p); the compiler (M18d) |
 | Player movement and weapons | `kits/move` (M28): the mover for any genre, the classic arena row among its presets, strafe jumping charted (`docs/movement.md`); `genres/shooter` (M18o1): the classic player move in floats over clip hulls, held to its recordings on every scenario (`pmove` lab); (M18e) the engine's mover and swimmer on the classic numbers (`row.hpp`) over a brush world's hulls (`hull_world.hpp`, its water, slime and lava laid as `engine/water` volumes), held to the same recordings within their own tolerance on 28 of the 35 scenarios (`pmove` lab, `docs/movement.md` § The classic row) | The weapons: `genres/shooter` (M18e) |
 | A server with many clients | `engine/net` links, channels, sessions, NAT, the simulated network, captures; `genres/shooter` (M18o2): the classic loop (the server's frame on the run clock, entities by movetype, thinking, pushers, touches, the area tree, a player's packet and commands) behind a game-program seam, and `games/shooters_edge/sim`'s native program playing a scripted match that replays to the bit (`se-loop` lab) | The bytecode program on that seam (M18p); the server's clients and bots (M18f); the compatible protocol (M18g); the native one on M17f's replication (M18h) |
 | Client prediction and interpolation | Planned in M17f; `genres/shooter` (M18o2): the client's commands (rate, lengths, key shares, the protocol's grids) and its prediction from the protocol's quantized state, with error smoothing and other players run forward | M17f lands the generic layer; the game's interpolation of other entities and its client over `genres/shooter` (M18h) |
@@ -1907,7 +1907,7 @@ AGENTS.md and the non-goals in `docs/goals.md` state this exception.
 
 The two protocols the owner chose: both.
 
-**The compatible protocol** (`games/shooters_edge/q1/net/qw_*`) speaks the classic protocol,
+**The compatible protocol** (`games/shooters_edge/games/q1/net/qw_*`) speaks the classic protocol,
 version 28, and the extensions today's servers and clients negotiate, over `engine/net`'s UDP sockets,
 simulated network and pcap capture (but not its packet format, channels or handshake, which are
 the engine's own):
@@ -1963,7 +1963,7 @@ session (`qw_trial`):
 `se-net` runs the session under every preset. `se-interop` is a stub until the dedicated
 server's classic flag and existing programs are at hand.
 
-**Quake II's protocol** (`games/shooters_edge/q2/net/q2_*`, protocol 34, M18v9) is spoken the
+**Quake II's protocol** (`games/shooters_edge/games/q2/net/q2_*`, protocol 34, M18v9) is spoken the
 same way, beside the classic one and sharing its net channel:
 
 - **Out of band**: the challenge (one number per address), the connect with the protocol, qport,
@@ -1973,7 +1973,7 @@ same way, beside the classic one and sharing its net channel:
   baselines the same way, then `precache`, answered with `begin`. Every prompt carries the
   level's count, and a wrong count starts the signon again.
 - **What a client reads** is Quake II's own recording format: each packet's payload is one
-  block, read by the recording's reader (`q2/client/q2_demo_dm2.cpp`), so a client records as it
+  block, read by the recording's reader (`games/q2/client/q2_demo_dm2.cpp`), so a client records as it
   plays and its state is the demo player's.
 - **Moves** carry the newest frame the client read whole, which the server deltas the next frame
   from, and three commands each delta coded against the one before. The move's checksum uses
@@ -1981,7 +1981,7 @@ same way, beside the classic one and sharing its net channel:
   (`q2_checksum_table.cpp`): a live server names the byte it expected for a move it refuses,
   so one minute of moves solved all 960 non-zero bytes, one candidate each.
 - **Our server** (`q2_net_server.hpp`) serves Quake II's rules through the wire the
-  recordings use (`q2/server/q2_wire.hpp`): the prints, centred prints, stuffed lines and changed
+  recordings use (`games/q2/server/q2_wire.hpp`): the prints, centred prints, stuffed lines and changed
   configstrings reliably, the frame and its sounds unreliably, whole when the client lost the frame
   it would delta from.
 
@@ -2027,7 +2027,7 @@ existing server program and an existing client against ours, run as black boxes 
 Built on the existing frame (`docs/rendering.md`), measured in the container on lavapipe like
 every pass, and judged by captioned screenshots:
 
-- **The world** (`kits/brush/app/bsp_draw.hpp`): one static vertex buffer for the map's
+- **The world** (`kits/bsp/app/bsp_draw.hpp`): one static vertex buffer for the map's
   faces, sorted by kind and drawn a kind a call. **The cull** (`bsp_cull.hpp`, `r_cull`): the
   potentially visible set of the eye's leaf on the CPU (a brush model's faces always in it), then
   on the GPU each face's box against the frustum, compacted in the faces' own order by a scan so a
@@ -2036,16 +2036,16 @@ every pass, and judged by captioned screenshots:
   layer of the lightmap atlas, and the 64 styles' levels are a uniform the frame fills from their
   letter patterns ('a' dark, 'm' as baked, ten letters a second; `set_light_style`), so animated
   light costs no re-upload. Coloured light from a `.lit` file when the game's files hold one
-  (`maps/<name>.lit` beside the map, else `lits/<name>.lit`; `client/files.hpp`'s `map_lit`), over
+  (`maps/<name>.lit` beside the map, else `lits/<name>.lit`; `client/content/files.hpp`'s `map_lit`), over
   the grey light the map carries; one made for another build of the map is refused and the map keeps
   its own.
 - **Materials**: animated texture sequences ("+0" .. "+9", five frames a second, each texture
   starting at its own frame), warped liquids, the two-layer scrolling sky or the map's own sky
   box (the worldspawn's `sky` names six pictures under `env/` or `gfx/env/`, `rt bk lf ft up dn`,
-  as .tga, .png, .jpg or .pcx; `client/files.hpp`'s `sky_box_files`, `brush/app/sky_box.hpp`)
+  as .tga, .png, .jpg or .pcx; `client/content/files.hpp`'s `sky_box_files`, `bsp/app/sky_box.hpp`)
   drawn at infinity on the sky faces, all six or none (`r_skyname` names one for every map),
   fullbright palette colours as emissive.
-- **The map's own fog** (`brush/map_fog.hpp`, M18i13): the worldspawn's `fog` (`_fog`, `airfog`:
+- **The map's own fog** (`bsp/map_fog.hpp`, M18i13): the worldspawn's `fog` (`_fog`, `airfog`:
   density, red, green, blue, then alpha and bias; fewer numbers fill the rest) and `skyfog`; the
   `fog` command takes the same words and holds until the next map (with none, it says what it
   is); `r_skyfog` is the sky's share where the map does not set one (0.5). Drawn in both looks as
@@ -2054,8 +2054,8 @@ every pass, and judged by captioned screenshots:
   z - bias, 0), by its distance from the eye (not its depth along the view, so turning on the
   spot changes nothing); the sky takes its fixed share; a glow added over the scene fades to
   black. **In the modern look it is the living fog** (M138, `docs/rendering.md` § The living fog;
-  `client/world_draw_fog.hpp`): the light in it is the sky's, the lamps' and the rockets' where it
-  lies, leaning to the hue of the map's colour (`client/world_living.hpp`'s `fog_tint`). The map's
+  `client/world/world_draw_fog.hpp`): the light in it is the sky's, the lamps' and the rockets' where it
+  lies, leaning to the hue of the map's colour (`client/world/world_living.hpp`'s `fog_tint`). The map's
   air is worked out beside the frames from its living light, and the light comes into the fog over
   0.6 s; a map lit by its painted light alone, and the classic picture, keep the one colour. No
   setting brings that colour back. **`r_fog_density`** (1: the level's own, 0 clears the air, 2
@@ -2068,7 +2068,7 @@ every pass, and judged by captioned screenshots:
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world
   pass draws a see-through kind after the world, blended over it, testing the depth without
-  writing it, and at 0 not at all (`brush/app/bsp_draw.hpp`'s "bsp.liquids"); the window draws
+  writing it, and at 0 not at all (`bsp/app/bsp_draw.hpp`'s "bsp.liquids"); the window draws
   that pass after the models and the flames (`encode_bsp_over`), which would otherwise be drawn
   over a see-through face from behind it (the `se-see-through` lab). While one is
   see-through the cull leaves the map's potentially visible set out (the frustum and the depth
@@ -2080,7 +2080,7 @@ every pass, and judged by captioned screenshots:
   pants rows take the player's colours and its glowing rows light themselves, as the figure's own
   skin does, its top-left 296x194 stretched over the figure (a picture over 320x200 is refused). A
   .tga or .png is drawn as painted (halved past 1024 a side). The skins are read with the map's
-  models' names (`client/world_models.cpp`'s `read_player_skins`) and read the first time a player
+  models' names (`client/world/world_models.cpp`'s `read_player_skins`) and read the first time a player
   wears one into one of the morph pass's 32 slots (`worn_slot`); a skin that turns up later shows
   at the next map. `baseskin` (base) is worn by a
   player who names none or one not there, else the figure's own; `allskins <name>` puts one on
@@ -2108,7 +2108,7 @@ every pass, and judged by captioned screenshots:
   download, and the level is drawn again once it lands. `noskins 1` fetches nothing. The server
   serves those files out of its own game folder when downloads are on, read when first asked and
   kept (`ServerConfig::read_file`), and answers `listskins` (the console's `serverskins`) with the
-  skins and figures it offers (`q1/net/qw_looks.hpp`).
+  skins and figures it offers (`games/q1/net/qw_looks.hpp`).
 - **A map's extras from the server** (M18i20): after the looks, the same client asks for the
   map's coloured light (`lits/<map>.lit`) only while `r_loadlit` is 1 and it has no `.lit` of the
   map, and its place names (`locs/<map>.loc`) only while `tp_loadlocs` is 1 and it has none. Both
@@ -2124,7 +2124,7 @@ every pass, and judged by captioned screenshots:
   everyone as the default figure in grunt (`app/classic_models.hpp`'s `choose_look`).
 - **Models and sprites**: MDL frames as morph targets in one buffer, interpolated on the GPU;
   the player's colours remapped in the shader; sprites as instanced quads by orientation type.
-- **Effects from the game's files** (`client/world_fx.hpp`, M18l): a file `particles/<any>.fx`
+- **Effects from the game's files** (`client/effects/world_fx.hpp`, M18l): a file `particles/<any>.fx`
   in the game's files (a mod's over its base game's) defines effects as text
   (`engine/particles/effect.hpp`, lengths in map units); one named `explosion`, `gunshot`, `spike`,
   `blood`, `teleport`, `lava`, `rocket_trail` or `grenade_trail` is thrown in place of the classic
@@ -2138,14 +2138,14 @@ every pass, and judged by captioned screenshots:
   bright ramp, half slowing on the second), a rocket's speck every 3 units on the fire ramp rising
   as it greys and a grenade's from the ramp's greys, 20 dark grey specks a pellet and 10 a nail,
   20 dark red ones a wound, a teleport's grid of 896, lava's 1024; all falling at 40 units a
-  second squared. The pack's own models stand in for the rest (`client/world_models.hpp`'s
+  second squared. The pack's own models stand in for the rest (`client/world/world_models.hpp`'s
   `kEffectModels`, loaded by the window whether the program precached them or not): the
   explosion's sprite (its 6 frames at 10 a second) and the lightning bolt's model laid every 30
   units from the player's origin to the end, each segment turned to a fresh roll every frame.
   The classic look also draws each weapon's own flash frames, not the engine's muzzle fire.
 - **The monsters' attacks** (`games/shooters_edge/app/monster_fx.hpp`, roadmap row M47f): the
   pack's shot models named in classic-enhance's replacement table (`missile.<kind>`), or a model's
-  tracer bits, are drawn by `client/world_fx.cpp`'s `monster_missiles`. The classic look lays the
+  tracer bits, are drawn by `client/effects/world_fx.cpp`'s `monster_missiles`. The classic look lays the
   classic tracer specks (green, orange or purple either side of the line, the lava ball the
   rocket's trail) and the spit's coloured splash (codes 7 and 8). The modern look draws them, and
   what every creature does with its body, as THE CREATURES' ATTACKS below (`r_missiles`). Lab
@@ -2169,17 +2169,17 @@ every pass, and judged by captioned screenshots:
   EVERYTHING ELSE A SHOT DOES IS AN EVENT of the engine's, written once and aged by the GPU
   (docs/rendering.md § Strikes, Strands, Energy balls, Cases, Gas globes); the game's part is saying
   which, where and in what light:
-  - A ROUND'S HIT (`client/world_fx_strikes.cpp`, `r_hits` what flies and `r_decals` the hole): which
+  - A ROUND'S HIT (`client/effects/world_fx_strikes.cpp`, `r_hits` what flies and `r_decals` the hole): which
     round each message stands for (`struck_round`), the way it came (its own line, or the missile
     that flew there), the face it broke on the map, its stuff by its texture's name in that game's
     own words (`classic/content/struck.hpp`: Quake's copper, Quake II's world of steel, Quake III's
     folders), its colour from the texels where it went in, its light from the lightmap; a message that stands for a whole shot
     has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
     blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
-  - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
+  - THE TRAILS (`client/effects/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
     one bullet or pellet in three its bubbles under water (nothing in the air), the rail's thread under `r_beams`, and the
     wisp off a barrel just fired; a line is cut where it goes through the water's surface.
-  - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
+  - THE ENERGY BALLS (`client/effects/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
     creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are
     thin green lightning (`bfg_laser_look`), and its burst is a ball of green plasma
     (`BlastOf::plasma`, `great_plasma`: no soot, no crater, its own shining motes).
@@ -2188,14 +2188,14 @@ every pass, and judged by captioned screenshots:
     for a moment (`rail_light`); hits beside each other share one light, so a held gun costs one.
   - WHERE A BEAM OR A THREAD BEGINS: Quake III's lightning and rail leave the tip of the gun its
     holder is drawn with (`materials_beam_muzzle`, `TrailLine::gun_of`), a figure's or the hand's.
-  - THE SPENT CASES (`client/shells.hpp`, `client/world_fx_shells.cpp`, `r_shells`): which gun throws
+  - THE SPENT CASES (`client/effects/shells.hpp`, `client/effects/world_fx_shells.cpp`, `r_shells`): which gun throws
     which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
     its landings are known ahead and heard on time. A nail has no case.
   - A BLAST UNDER WATER (`blast_under_water`): a globe of gas in place of the fireball.
-  - THE CREATURES' ATTACKS (`client/world_fx_creatures.cpp`, `client/world_draw_creatures.cpp`,
+  - THE CREATURES' ATTACKS (`client/effects/world_fx_creatures.cpp`, `client/world/world_draw_creatures.cpp`,
     `r_missiles`; docs/rendering.md § Creatures' attacks), each read three times: before, during and
     where it lands. What a creature does with its BODY is a row of its game's module
-    (`q1/defs/q1_creature_moves.hpp`, `q2/defs/q2_creature_moves.hpp`, the mission packs' own among
+    (`games/q1/defs/q1_creature_moves.hpp`, `games/q2/defs/q2_creature_moves.hpp`, the mission packs' own among
     them): over which of its model's frames it draws its power in, swings something, holds something,
     tears something off itself or reaches out, and where on the model, named as a point of one of its
     frames and followed through every pose (`nearest_corner`, `posed_spot`); a row may wait for a
@@ -2207,7 +2207,7 @@ every pass, and judged by captioned screenshots:
     that has just drawn its charge in (`leave_barrel`). No rule reads any of it.
 
   Under `r_decals` the weapons leave
-  their MARKS too (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,
+  their MARKS too (`client/effects/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,
   the bolt's burns where it lands, and WOUNDS on a body: a hole with blood
   splattered round it, pinned to the triangle of the figure's skin the round's line crossed, riding
   its frames until it comes back to life; a pool of 128, drawn as
@@ -2239,10 +2239,10 @@ every pass, and judged by captioned screenshots:
   light at its brightest colour's level); `r_shadows_live` adds the figures' shadows to that
   light. A room is as dark and as bright at every quality level as at level 0: the levels add
   to the picture and never relight it (the `se-client` lab draws both looks side by side). In the window
-  (`client/world_extras.hpp`) the modern look also draws the water, the lava and the slime as
+  (`client/world/world_extras.hpp`) the modern look also draws the water, the lava and the slime as
   real liquids, the torches' burning gas and the weather through the open sky, and the map's
   textures come from classic-enhance's cache when the pack was enhanced, each behind its
-  switch. A mission pack is enhanced laid over its base game (`ge tool classicenhance -- run
+  switch. A mission pack is enhanced laid over its base game (`ge tool enhance -- run
   <install>/hipnotic` finds `id1` beside it): its cache is keyed by the base game's packs then the
   pack's, the key the window reads with the pack mounted (`content_cache`), falling back to the
   base game's own cache until the pack's is made (M63b);
@@ -2275,7 +2275,7 @@ all, naming the first frame that leaves it. The host on the engine's server core
 (`server/dedicated.hpp`), its slots filled by a seeded stand-in that wanders the arena and fires
 at whoever is ahead, is what the `se-server` lab runs and replays. The headless
 `sesv` binary is the engine's dedicated process (`engine/server`, docs/servers.md)
-over the PLAYABLE server (`q1/net/qw_game.hpp`): the baseline mod's deathmatch served over the
+over the PLAYABLE server (`games/q1/net/qw_game.hpp`): the baseline mod's deathmatch served over the
 classic protocol on the game's port, so a classic client connects and plays; it reads
 `server.cfg` in layers and its flags (the mod's rules among them: `+set fraglimit 20`, or a line
 in `server.cfg`; a map from the game folder under `--root`, loose or in a pack; at a match's end
@@ -2324,7 +2324,7 @@ the glyph sheet's two sets, the countdown in the big figures, as the ESC menu is
 keeps the modern look.
 
 **Hosting from the window (M53a).** The window's match is the dedicated server's game run in the
-window's process (`client/listen.hpp`, `q1/net/qw_game.hpp`): the same server core, the same
+window's process (`client/listen/listen.hpp`, `games/q1/net/qw_game.hpp`): the same server core, the same
 lobby and bots, the player a seat of it. With `sv_port <port>` set before `map <name>`, others join
 it over UDP with a classic client (`connect <address>:<port>`) as they would `sesv`;
 `sv_maxclients` is its slots (32). `sv_port 0`, the default, keeps the match the window's alone.
@@ -2342,7 +2342,7 @@ changes and goes when the player leaves; the player still turns it on with `cl_s
 the window these are console commands for the match it hosts (`sv <line>` too); on a dedicated
 server set `rcon_password` and send `rcon <password> <line>` from a joined window (`rcon secret
 speedjump 3 on`) or any classic client. Without a password the remote console is refused. The
-words and the remote console are `q1/net/qw_admin.hpp`.
+words and the remote console are `games/q1/net/qw_admin.hpp`.
 
 **The rocket jump helpers (M18e).** `+rjump` does a rocket jump for the player: one press asks
 the server, and on the first command the rocket launcher can fire the server fires a real rocket
@@ -2368,7 +2368,7 @@ address, with NATs crossed by hole punching or the relay (M17e). A client speaki
 compatible protocol skips the lobby and joins the match, as it would on an existing server.
 
 **The server browser (M18q, M150).** MULTIPLAYER ▸ JOIN A GAME (`menu_servers`) is the engine's
-browser (`engine/browser`, docs/networking.md § The server browser page) with what the loaded game
+browser (`engine/serverlist`, docs/networking.md § The server browser page) with what the loaded game
 hands it (`net/game_browse.hpp`), over the whole window in the game's own letters
 (`menu/servers_letters.hpp`, on the sheet DEMOS shares: `menu/letter_sheet.hpp`). Beside the list
 stand the selected server's players by team, with scores and pings, and what else it says of
@@ -2376,7 +2376,7 @@ itself; Quake III's look adds its map's picture. The columns are the player's to
 press on their heads; `sb_columns`: name, map, mode, players, ping, and mod, state and address
 when asked for), and a narrow window drops the least needed first. It lists the servers on the
 LAN (the status query broadcast to ports 27500 to 27505, `sb_lan`), at the masters (`sb_masters`,
-the ones each game ships, `<id>/defs/<id>_masters.hpp`, the files of the data folder's
+the ones each game ships, `games/<id>/defs/<id>_masters.hpp`, the files of the data folder's
 `servers/masters`, and the masters the loaded install's own `<folder>/sb/sources.txt` lists), at the community masters
 our own servers announce themselves to (`sb_hubmasters`, the engine's master that `sesv +set
 sv_master <host>` beats to and a hub reads, port 27900 by default; M18q3b) and the player's own
@@ -2421,7 +2421,7 @@ password is set. `connect` takes a host name as well as an address.
 one played. Beside every join the server is asked each built game's status question
 (`net/join_game.hpp`); when another game's reader takes the answer, the window leaves the join,
 opens that game as SELECT GAME does (`fs_basegame` becomes it) and says the same line again
-(`client/main_join.cpp`). The loaded game's own servers are joined without waiting. An address with
+(`client/window/main_join.cpp`). The loaded game's own servers are joined without waiting. An address with
 no port is asked at each game's own port. A game that is not added is said so, SELECT GAME opens to
 add it, and the join goes on once it is there.
 
@@ -2431,36 +2431,36 @@ docs/console.md § The recordings page) over the engine's library of what the pl
 (docs/replays.md § The recordings library). It stands over the whole window, not on the menu's 320 x
 200 screen: no plaque, frame or logo. A game here hands it four things:
 
-- **Its recordings** (`client/demo_library.hpp`). The game's adapter reads each to its last
-  scoreboard (`client/demo_board.hpp`, the same as `secli demos show`), beside the menu and never
+- **Its recordings** (`client/demos/demo_library.hpp`). The game's adapter reads each to its last
+  scoreboard (`client/demos/demo_board.hpp`, the same as `secli demos show`), beside the menu and never
   while a level is played, packed ones too (`match.mvd.gz` is a recording, `maps.zip` is not). They
   lie in the game's own folder, in the player's (`demo_folders`) and in the packs, whose bytes are
   read once the page is opened. A game lists only its own kinds. What was read and what the player
   marked are kept in `recordings/` and `recordings.marks` in the preferences folder. His own matches
   go by `name` and the names in `demo_my_names`.
-- **What is in one** (`client/demo_story.hpp`, `page_story`): the highlights the play bar marks, the
+- **What is in one** (`client/demos/demo_story.hpp`, `page_story`): the highlights the play bar marks, the
   players to watch from, and the match's timeline (`genres/shooter/match_timeline.hpp`: each side's
   score as a line, the powers held as bars, the highlights as ticks).
-- **What the window can do** (`client/main_videos.cpp`, `wire_demos`): the check before anything
-  starts (`client/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map),
+- **What the window can do** (`client/window/main_videos.cpp`, `wire_demos`): the check before anything
+  starts (`client/demos/demo_check.hpp`: the bytes, not the name; unpacked, then read to its level's map),
   videos, a file shown in its folder, and the map's picture behind the scores: the packs' own (Quake
   III Arena's `levelshots`), else one the game's program draws once from the map's intermission
   view, beside the window at the lowest priority (`-mapstill <map> <file>`), kept in `map-pictures/`
-  in the player's data folder (`client/map_pictures.hpp`).
+  in the player's data folder (`client/content/map_pictures.hpp`).
 - **Its look.** `OwnLook::letters` lends the page the game's letters, title, mark and cursor as the
   engine's `PageLetters` (`menu/page_letters.hpp` turns a letter sheet into them; Quake III Arena's
-  is in `q3/menu/q3_look.cpp`). A game with a glyph sheet and no look of its own gets them from
+  is in `games/q3/menu/q3_look.cpp`). A game with a glyph sheet and no look of its own gets them from
   that; the modern look draws in the engine's own letters.
 
 Recordings on the net (`demo_sources`) are the engine's too (docs/replays.md § Recordings on the
-net); `client/demo_sites.hpp` tells it a game's endings, what a file's name says of a match, and the
+net); `client/demos/demo_sites.hpp` tells it a game's endings, what a file's name says of a match, and the
 games' own archives. One fetched lands in `net-demos/` in the game's own folder. Pictures: the
 `se-demos` lab, with `--basedir= --dir=` for a real install and real recordings.
 
 **A classic game in its own look, picked from SELECT GAME (M18k2).** SELECT GAME is the main
 menu's first row, so ENTER on a fresh start goes straight to it (`menu_games`;
 `menu/games_page.hpp`). It lists the classic games whose
-install its `fs_basedir_<id>` names (`client/installs.hpp`), a row of ordinary text each: the
+install its `fs_basedir_<id>` names (`client/content/installs.hpp`), a row of ordinary text each: the
 game's name and the install's edition ("Quake (full game)"; without the profile's `full_game` file,
 Quake's shareware, every other game's demo). ENTER on a game opens its own list: "Original
 Quake", then its mission packs by their names (never its mods, which the console's `gamedir`
@@ -2468,7 +2468,7 @@ plays); ENTER there opens that one, and ESCAPE goes back to the games. Rows that
 with the focus, so neither list reaches the foot's line about whose the games are. ADD GAME, the
 last row, is the window's
 folder chooser, and the folder is taken by whichever game's base folder it holds (`install_of`). Picked, a game starts as the
-classic games start (`client/game_start.hpp`): the menu goes, the console covers the screen with the
+classic games start (`client/window/game_start.hpp`): the menu goes, the console covers the screen with the
 packs added, and once the game's first recording plays (or its first map has loaded) the console
 slides up at `scr_conspeed`, the game's own name and unit for the speed (Quake's lines a
 second of its 200-line screen, 300 by default; Quake II's screens a second, 3), turned into the
@@ -2480,21 +2480,21 @@ game's glyph sheet over its own console background (`menu/classic_console.hpp`, 
 `ui::sheet_font`), the HUD's words in the same sheet (`hud::hud_style(art)`), and DEMOS, JOIN A
 GAME and SELECT GAME are drawn in the game's letters under carved titles (`menu/classic_pages.hpp`;
 SELECT GAME's own row and title and DEMOS set by code in the strips' carved letters:
-`q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
+`games/q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
 pack loads, dropping any speck of a neighbour a letter's box caught, and a word is laid out from them
 on one 20 px line with a pixel between letters). Lab `se-attract` draws
 the menu, SELECT GAME, OPTIONS, the watched recording, the console, DEMOS and JOIN A GAME over a
 played recording (`--basedir` a player's install; `--demo=none` over the title's dark, for a game
 whose recordings cannot play yet).
 
-Quake II's menu is drawn in its own pictures too (`q2/client/q2_adapter.cpp` reads its
+Quake II's menu is drawn in its own pictures too (`games/q2/client/q2_adapter.cpp` reads its
 `pics/*.pcx`; `ClassicArt::plates`, `menu/classic_view.hpp`). They are drawn on a 320 x 240
 screen with the 320 x 200 one in its middle. The root is its main menu: the plaque and the logo
 down the left, a plate for each row, the lit plate and the spinning cursor on the focused row.
 Each page under it has its banner over the top. SELECT GAME and DEMOS have no plate of
 their own, so each is built from the other plates' letters cut out as see-through ink, the
 missing ones pieced from them, laid on a tag of the banners' dirty metal as wide as the word
-(`q2/menu/q2_plate_letters.hpp`, held to the plates' print). The lobby and the scoreboard stay
+(`games/q2/menu/q2_plate_letters.hpp`, held to the plates' print). The lobby and the scoreboard stay
 modern in Quake II until their pictures are read.
 
 **Bots on the simulation (M18r).** A bot is a client of the server like any player. Its only
@@ -2623,7 +2623,7 @@ fight spent dodging, the dodge's turns a minute, the share of the match spent wa
 weapon's share of the match.
 
 **Hit rates (M18r11d).** A team game counts every player's shots and hits by weapon
-(`games/shooters_edge/q1/net/qw_hits.hpp`), the way a match's statistics do, and `se-team`
+(`games/shooters_edge/games/q1/net/qw_hits.hpp`), the way a match's statistics do, and `se-team`
 prints them per player and per skill (`team.hits.<skill>.<weapon>`). A shot is ammunition spent on
 the weapon held (the scatterguns count pellets, 6 and 14 a shot; the arc counts cells; nothing in
 a frame its player is dead in or comes back from, when the mod empties his ammunition); a hit is
@@ -2650,7 +2650,7 @@ every match leaves data that is read here, learnt from, and played again. The se
 existing one, built beside the checkout and never in the tree; the bots are ours.
 
 - **One process, one team.** `sebot connect <host:port> --count 4` (docs/sebot.md) runs a whole team: each
-  bot is its own classic client (`q1/net/qw_client.hpp`) on its own UDP socket, one move a tick
+  bot is its own classic client (`games/q1/net/qw_client.hpp`) on its own UDP socket, one move a tick
   at the server's rate, paced by the wall clock as the window's remote client is. The map is
   loaded from the player's own packs by the name serverdata carries, and its nav built as
   `run_team_match` builds it. Two processes can play the two teams of a bots-only match; each
@@ -2685,7 +2685,7 @@ existing one, built beside the checkout and never in the tree; the bots are ours
   bit: `ge why` answers a live match's decisions here, and a changed bot run over the same
   recording shows where it would have decided otherwise.
 - **The match's video.** `shooters_edge -demovideo <mvd> <file> --autotrack` follows the hottest
-  player (`client/demo_autotrack.hpp`): his kit (armour, the best weapon, powerups, frags) and his
+  player (`client/demos/demo_autotrack.hpp`): his kit (armour, the best weapon, powerups, frags) and his
   kill streaks, cut to a challenger that beats him by a margin after a dwell, to the hottest alive
   two seconds after he dies, and at once to one who takes the quad or the shield or kills twice
   quickly. The plan reads the whole demo first, so a cut lands before the fight.
@@ -2739,7 +2739,7 @@ list is in `porting/shooters-edge/survey.md`.
 ### The quick weapon
 
 A fire key that fires the best weapon carried, then puts the usual one back, all on the client
-(`genres/shooter/quick_weapon.hpp` for any shooter, `client/quick_fire.hpp` the game's wiring),
+(`genres/shooter/quick_weapon.hpp` for any shooter, `client/held/quick_fire.hpp` the game's wiring),
 so it works in the window's own match and on any server joined: it asks only for what a player
 could, a weapon by its key (`impulse`) and the attack.
 
@@ -2766,7 +2766,7 @@ switches as any weapon key does. Test: `tests/shooter_quick_weapon_test.cpp`.
 ### Weapon groups
 
 The number keys pick from groups of weapons instead of one weapon each, on the client
-(`genres/shooter/weapon_groups.hpp` for any shooter, `client/weapon_groups.hpp` the game's
+(`genres/shooter/weapon_groups.hpp` for any shooter, `client/held/weapon_groups.hpp` the game's
 wiring), so it works in the window's own match and on any server joined.
 
 | Cvar | Default | What it does |

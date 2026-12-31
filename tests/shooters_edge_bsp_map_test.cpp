@@ -6,21 +6,21 @@
 //
 // ge:summary Test: a fixture map file loaded by the mod server: a player stands, the PVS and PHS
 // ge:keywords test shooters-edge bsp map read_bsp_map use_map_sets pvs phs vis load_map fixture
-// ge:skill shooter progs brush testing
+// ge:skill shooter quakec bsp testing
 #include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
@@ -34,7 +34,7 @@ std::vector<uint8_t> written(br::Family f) {
 }  // namespace
 
 TEST(a_player_spawned_in_the_fixture_hall_stands_on_its_floor) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   sv::QcServerOptions o;
@@ -72,7 +72,7 @@ TEST(the_server_s_sets_are_the_map_s_pvs_and_phs) {
   std::string error;
   CHECK_MSG(sv::read_bsp_map(written(br::Family::bsp2), "halls", &map, &spec, error), error);
   CHECK(!map.map.phs.empty());
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   std::unique_ptr<sv::QcServer> s = sv::make_qc_server(progs, {}, error);
   CHECK_MSG(s != nullptr, error);
@@ -93,7 +93,7 @@ TEST(the_server_s_sets_answer_from_memory_as_the_map_does) {
   sv::MapSpec spec;
   std::string error;
   CHECK_MSG(sv::read_bsp_map(written(br::Family::bsp2), "halls", &map, &spec, error), error);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   std::unique_ptr<sv::QcServer> s = sv::make_qc_server(progs, {}, error);
   CHECK_MSG(s != nullptr, error);
@@ -132,7 +132,7 @@ TEST(a_body_half_out_of_sight_is_seen_by_the_part_that_shows) {
   sv::MapSpec spec;
   std::string error;
   CHECK_MSG(sv::read_bsp_map(written(br::Family::bsp2), "halls", &map, &spec, error), error);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(sv::build_test_mod(progs, error), error);
   std::unique_ptr<sv::QcServer> s = sv::make_qc_server(progs, {}, error);
   CHECK_MSG(s != nullptr, error);

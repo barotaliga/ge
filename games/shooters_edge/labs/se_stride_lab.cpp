@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "arena_chart.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/first_person.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -55,7 +55,7 @@ constexpr Phase kScript[] = {
 
 void run(gl::Lab& lab) {
   const bool crouched = lab.arg("crouched") == "1";
-  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::brush::kUnitM);
+  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::bsp::kUnitM);
   gc::StrideClock clock;
   const gc::StrideFeel feel;
   gl::Trace own_lift{"the game's own bob", {}, {}}, stride_lift{"the stride view", {}, {}};
@@ -74,12 +74,11 @@ void run(gl::Lab& lab) {
     double lift = held;
     if (p->ground) {
       own_clock += kDt;
-      lift = ge::camera::first_person_bob(row, own_clock, speed * ge::brush::kUnitM) /
-             ge::brush::kUnitM;
+      lift =
+          ge::camera::first_person_bob(row, own_clock, speed * ge::bsp::kUnitM) / ge::bsp::kUnitM;
       held = lift;
     }
-    const double roll =
-        ge::camera::strafe_roll(row, -p->velocity.y * ge::brush::kUnitM) * kRadToDeg;
+    const double roll = ge::camera::strafe_roll(row, -p->velocity.y * ge::bsp::kUnitM) * kRadToDeg;
     // The stride view.
     clock.step(kDt * 1000, speed, p->ground, crouched, false);
     gc::StrideIn in;

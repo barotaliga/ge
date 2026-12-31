@@ -1,7 +1,7 @@
-// Quake III Arena's rules over their recorded matches (q3/server/q3_scenarios.hpp), played once:
-// every scenario runs to its end without a fault and does what it is there for (kills, pickups,
-// a restart after the warm-up, a match ended at its limit and the next begun, flags captured,
-// the idle put out, a drowning, a crushing), and the lines are the golden table's
+// Quake III Arena's rules over their recorded matches (games/q3/server/q3_scenarios.hpp), played
+// once: every scenario runs to its end without a fault and does what it is there for (kills,
+// pickups, a restart after the warm-up, a match ended at its limit and the next begun, flags
+// captured, the idle put out, a drowning, a crushing), and the lines are the golden table's
 // (tests/golden/shooters_edge_q3_game.txt, written from a run held step by step to the game's own
 // compiled rules while the working area lasts: `make golden-q3-game`).
 //
@@ -16,8 +16,8 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 
 namespace {
 
@@ -68,7 +68,7 @@ void check_played(std::string_view name, const sv::Q3Played& p) {
 void check_golden(const std::vector<std::string>& lines) {
   if (std::getenv("GE_GOLDEN_WRITE") != nullptr) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# Quake III Arena's rules over their recorded matches (q3/server/q3_scenarios):\n"
+    out << "# Quake III Arena's rules over their recorded matches (games/q3/server/q3_scenarios):\n"
            "# scenario, frame, the hash of every step's outcome so far, the level's clock, the\n"
            "# entity slots used, the players playing, the commands sent to clients, the log's "
            "size.\n";

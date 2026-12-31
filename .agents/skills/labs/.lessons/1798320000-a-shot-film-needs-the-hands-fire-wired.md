@@ -1,7 +1,7 @@
 ---
 title: A lab that films the held weapon firing must wire the hand's fire and cases itself
 date: 2026-11-24
-scope: games/shooters_edge/labs/gpu_se_client_lab.cpp, games/shooters_edge/client/world_fx_shells.cpp
+scope: games/shooters_edge/labs/gpu_se_client_lab.cpp, games/shooters_edge/client/effects/world_fx_shells.cpp
 concepts: [se-client, fire-film, held-cases, fire-held, fx-switches, shells, filmstrip, view-pitch]
 ---
 

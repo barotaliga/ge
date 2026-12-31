@@ -14,27 +14,27 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/client/arms_kick.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/held/arms_kick.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_arm_strings.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/defs/q2_arm_strings.hpp"
-#include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 namespace gc = ge::classic;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -97,8 +97,8 @@ bool start(cl::Listen& l) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return false;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -111,7 +111,7 @@ bool start(cl::Listen& l) {
 
 float field(cl::Listen& l, int f) {
   shooters_edge::server::QcServer* qc = shooters_edge::server::qc_of(*l.rules);
-  return std::bit_cast<float>(*ge::progs::entity_field(qc->q.vm, 1, f));
+  return std::bit_cast<float>(*ge::quakec::entity_field(qc->q.vm, 1, f));
 }
 
 // Holds attack with impulse `pick` for `seconds`: the shots counted by the ammunition `ammo`
@@ -299,7 +299,7 @@ TEST(a_q2_weapon_on_the_classic_rules_is_put_away_before_the_next) {
   CHECK(with_rail.size() > 3 && with_rail[0] == 0 && with_rail[1] == 1 && with_rail[2] == 2);
 }
 
-// The window's kick for Quake II's weapons on the classic rules (client/arms_kick.hpp): the
+// The window's kick for Quake II's weapons on the classic rules (client/held/arms_kick.hpp): the
 // rocket launcher's shot read off its frames tips the view 1 degree up and the eye 2 units back,
 // in over a tenth and out over the next; Quake's own view model kicks nothing.
 TEST(q2_weapons_on_the_classic_rules_kick_the_view_as_quake_ii) {

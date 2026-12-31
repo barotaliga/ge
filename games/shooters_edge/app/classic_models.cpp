@@ -5,7 +5,7 @@
 // ge:skill render shooter morph
 // ge:test tests/shooters_edge_classic_models_test.cpp
 #include "shooters_edge/app/classic_models.hpp"
-#include "brush/srgb.hpp"
+#include "bsp/srgb.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,7 +20,7 @@ namespace shooters_edge::models {
 
 namespace gr = ge::render;
 namespace mo = ge::morph;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace lm = ge::core::libm;
 
 namespace {
@@ -100,7 +100,7 @@ gr::TintRamps palette_ramps(std::span<const uint8_t> palette) {
         row < kReversedRow ? i : row * gr::kTintSteps + gr::kTintSteps - 1 - step;
     uint8_t c[4];
     colour_of(palette, uint8_t(index), c);
-    for (size_t k = 0; k < 3; k++) r.rgb[size_t(i) * 3 + k] = float(ge::brush::srgb_decode(c[k]));
+    for (size_t k = 0; k < 3; k++) r.rgb[size_t(i) * 3 + k] = float(ge::bsp::srgb_decode(c[k]));
   }
   return r;
 }
@@ -415,7 +415,7 @@ gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette
         if (dim < 1 && index < kFullbrightFirst)  // a glowing texel keeps its light
           for (size_t c = 0; c < 3; c++) {
             uint8_t& v = out.skin.rgba[at * 4 + c];
-            const double e = ge::brush::srgb_encode(ge::brush::srgb_decode(v) * dim);
+            const double e = ge::bsp::srgb_encode(ge::bsp::srgb_decode(v) * dim);
             v = uint8_t(std::clamp(e * 255 + 0.5, 0.0, 255.0));
           }
       }
@@ -722,7 +722,7 @@ float glow_colour(const gr::MorphSkin& skin, float rgb[3]) {
   size_t glowing = 0;
   for (size_t i = 0; i < n; i++) {
     if (skin.marks[i] != gr::kMarkGlow) continue;
-    for (size_t c = 0; c < 3; c++) sum[c] += float(ge::brush::srgb_decode(skin.rgba[i * 4 + c]));
+    for (size_t c = 0; c < 3; c++) sum[c] += float(ge::bsp::srgb_decode(skin.rgba[i * 4 + c]));
     glowing++;
   }
   const double top = std::max({sum[0], sum[1], sum[2]});

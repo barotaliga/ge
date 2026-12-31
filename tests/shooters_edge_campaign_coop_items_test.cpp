@@ -7,7 +7,7 @@
 // ge:summary Tests: our campaign's coop weapons that stay and the plat's coop wait
 // ge:keywords test coop weapons-stay coop_pickup_weapons coop_elevator_delay plat-delay
 // ge:keywords campaign-mod coop-settings
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 

@@ -18,7 +18,7 @@
 // ge:summary The enhanced pictures of a content pack's files, packed small for a page to take over
 // ge:keywords hub finer_files finer upscaled pack-names candidates relief skins pictures jpeg
 // ge:keywords packed-cache hub_finer_files finer_of finer_paths texture-folders
-// ge:skill net classicenhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_finer_test.cpp
 #pragma once
 
@@ -31,7 +31,7 @@
 #include <utility>
 #include <vector>
 
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 
 namespace shooters_edge::hub {
 

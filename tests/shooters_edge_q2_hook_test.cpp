@@ -1,14 +1,14 @@
-// Quake II's grapple and techs as every game's rules read them (q2/defs/q2_hook.hpp,
-// q2/defs/q2_tech_rules.hpp): the pull, when he hangs, the cable's start, each tech, the dose, and
-// the set kept whole.
+// Quake II's grapple and techs as every game's rules read them (games/q2/defs/q2_hook.hpp,
+// games/q2/defs/q2_tech_rules.hpp): the pull, when he hangs, the cable's start, each tech, the
+// dose, and the set kept whole.
 //
 // ge:summary Tests the grapple's and the techs' rules shared by every game: pull, cable, doses, set
 // ge:keywords q2_hook q2_tech grapple techs cr_grapple cr_techs test
 // ge:skill shooter classic
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q2/defs/q2_hook.hpp"
-#include "shooters_edge/q2/defs/q2_tech_rules.hpp"
+#include "shooters_edge/games/q2/defs/q2_hook.hpp"
+#include "shooters_edge/games/q2/defs/q2_tech_rules.hpp"
 
 namespace {
 

@@ -1,6 +1,6 @@
-// Quake III Arena's bot map (q3/server/q3_aas.hpp, the kit's under the game's names): a small map
-// of two areas side by side, one way from each into the other, written and read back the same; a
-// point's area by the side of the wall it is on; a damaged file refused with the lump and the
+// Quake III Arena's bot map (games/q3/server/q3_aas.hpp, the kit's under the game's names): a small
+// map of two areas side by side, one way from each into the other, written and read back the same;
+// a point's area by the side of the wall it is on; a damaged file refused with the lump and the
 // record named; the route across, timed from an area or from a bot's place, and refused when the
 // way's kind or the goal's contents are not allowed or the goal is shut; a bot's hands jumping
 // once until let go, and a bot on the floor walked across to a goal in the other room; items placed
@@ -17,13 +17,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_bot_goals.hpp"
-#include "shooters_edge/q3/server/q3_bot_hands.hpp"
-#include "shooters_edge/q3/server/q3_bot_move.hpp"
-#include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_bot_world.hpp"
+#include "shooters_edge/games/q3/server/q3_aas.hpp"
+#include "shooters_edge/games/q3/server/q3_aas_move.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_goals.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_move.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_settings.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_world.hpp"
 
 namespace {
 
@@ -348,12 +348,12 @@ TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
 TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
   const sv::Q3Aas a = two_rooms();
   // A map of the world and one plat, model 1.
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.models.resize(2);
   map.models[1].mins[0] = -32;
   map.models[1].maxs[0] = 32;
   map.models[1].maxs[2] = 8;
-  ge::brush::Entity world, plat_entity;
+  ge::bsp::Entity world, plat_entity;
   world.pairs = {{"classname", "worldspawn"}};
   plat_entity.pairs = {{"classname", "func_plat"}, {"model", "*1"}};
   map.entities = {world, plat_entity};
@@ -426,8 +426,8 @@ sv::Q3AasWorld floor_world() {
   return w;
 }
 
-ge::brush::Entity map_entity(std::vector<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity map_entity(std::vector<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   e.pairs = std::move(pairs);
   return e;
 }
@@ -461,7 +461,7 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
   const sv::Q3Aas a = two_rooms();
   sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
   lib.world = floor_world();
-  const std::vector<ge::brush::Entity> map{
+  const std::vector<ge::bsp::Entity> map{
       map_entity({{"classname", "worldspawn"}}),
       map_entity({{"classname", "item_near"}, {"origin", "-96 0 40"}}),
       map_entity({{"classname", "item_far"}, {"origin", "96 0 40"}}),

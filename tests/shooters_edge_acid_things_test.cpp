@@ -1,6 +1,6 @@
-// games/shooters_edge/client/figure_box.hpp and acid_things.hpp: a lying body is cut into pieces
-// along its length and only those in the slime are told; a thing falling in splashes once, by its
-// size and speed, and is eaten from then on; what lay there when it was first seen makes no
+// games/shooters_edge/client/figures/figure_box.hpp and acid_things.hpp: a lying body is cut into
+// pieces along its length and only those in the slime are told; a thing falling in splashes once,
+// by its size and speed, and is eaten from then on; what lay there when it was first seen makes no
 // splash, nor does a body handed to another entity; a thing leaping out throws some up; a jump of
 // the clock makes everything resident; a wall's far side and the pool's box hold; a shot counts
 // once, a held bolt strikes once and burns on, a blast by the surface heaves it; what the classic
@@ -15,8 +15,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/acid_things.hpp"
-#include "shooters_edge/client/figure_box.hpp"
+#include "shooters_edge/client/figures/figure_box.hpp"
+#include "shooters_edge/client/world/acid_things.hpp"
 
 namespace {
 

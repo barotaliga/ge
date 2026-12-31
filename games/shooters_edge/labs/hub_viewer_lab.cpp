@@ -38,7 +38,7 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
 #include "hub/http.hpp"
@@ -48,11 +48,11 @@
 #include "lab/png.hpp"
 #include "net/address.hpp"
 #include "net/status.hpp"
-#include "shooters_edge/client/demo_content.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/play_content.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/play_content.hpp"
+#include "shooters_edge/client/demos/demo_content.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "tv/node.hpp"
 #include "tv/websocket.hpp"
 #include "vfs/pak.hpp"
@@ -83,20 +83,20 @@ gh::HubSpec spec() {
   return s;
 }
 
-ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }
 
 // The halls with four deathmatch spots and a rocket launcher: the map a Play page plays.
 bool duel_map(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   for (const char* at : {"128 192 40", "400 96 40", "700 256 40", "544 700 40"})
     f.entities.push_back(
         entity({{"classname", "info_player_deathmatch"}, {"origin", at}, {"angle", "0"}}));
   f.entities.push_back(entity({{"classname", "weapon_rocketlauncher"}, {"origin", "128 192 0"}}));
-  return ge::brush::write_bsp(f, ge::brush::Family::v29, &out, &error);
+  return ge::bsp::write_bsp(f, ge::bsp::Family::v29, &out, &error);
 }
 
 // A page as digested: the wasm's size the page counts its bar against is the web build's (or the
@@ -133,11 +133,11 @@ const std::vector<std::string> kWebGpuFlags = {
 void run(gl::Lab& lab) {
   std::string error;
   std::vector<uint8_t> halls;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &halls, &error)) {
-    lab.fail("hub-viewer: the fixture halls: " + error, "run tests/brush_write_test.cpp");
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &halls, &error)) {
+    lab.fail("hub-viewer: the fixture halls: " + error, "run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("hub-viewer: the baseline mod: " + error,
              "run tests/shooters_edge_baseline_mod_test.cpp");

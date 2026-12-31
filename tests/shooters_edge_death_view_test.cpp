@@ -1,7 +1,7 @@
-// The death camera (games/shooters_edge/client/death_view.hpp, v_deathcam): off, the view is the
-// classic one; on, a dead player's eye moves onto his fallen body's head and rides it, level at 1
-// and turning with the head at 2; living again, the classic view comes back; the view's angles read
-// back from its axes.
+// The death camera (games/shooters_edge/client/view/death_view.hpp, v_deathcam): off, the view is
+// the classic one; on, a dead player's eye moves onto his fallen body's head and rides it, level at
+// 1 and turning with the head at 2; living again, the classic view comes back; the view's angles
+// read back from its axes.
 //
 // ge:summary Tests: v_deathcam's eye on the fallen body's head, level or turning, and its angles
 // ge:keywords test v_deathcam death-camera death_view dead_head angles_of_axes head
@@ -11,7 +11,7 @@
 #include "check.hpp"
 #include "core/math.hpp"
 #include "ragdoll/corpse.hpp"
-#include "shooters_edge/client/death_view.hpp"
+#include "shooters_edge/client/view/death_view.hpp"
 #include "shooters_edge_fallen_support.hpp"
 
 namespace cl = shooters_edge::client;

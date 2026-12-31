@@ -1,8 +1,8 @@
 // LAB `se-inputs`: EVERY PLAYER'S INPUT IN A SHOOTER'S EDGE SERVER'S RECORDING (the commands track,
 // engine/replay/commands.hpp; the hand-over, games/shooters_edge/server/commands_ran.hpp and
-// q3/net/q3_serve.hpp). Each game's dedicated server plays a match over the simulated network with
-// the core's recorder on: Quake's sebot clients on the halls, two scripted Quake II clients in a
-// walled hall, scripted Quake III Arena clients in the fixture's hall. The recording's commands
+// games/q3/net/q3_serve.hpp). Each game's dedicated server plays a match over the simulated network
+// with the core's recorder on: Quake's sebot clients on the halls, two scripted Quake II clients in
+// a walled hall, scripted Quake III Arena clients in the fixture's hall. The recording's commands
 // track is read back as `secli replay inputs` reads it and held to what was played: every player
 // has commands at the rate its client sent them, Quake II's and Quake III's commands are the ones
 // the clients sent, and the recording still plays back frame for frame past the track.
@@ -34,9 +34,9 @@
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/beside.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "hud/keys_overlay.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -46,28 +46,28 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_commands.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/ged_rows.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_game_tv.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_game_tv.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/net/q3_command_replay.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
-#include "shooters_edge/q3/net/q3_predict_solids.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_serve_tv.hpp"
-#include "shooters_edge/q3/net/q3_tv.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_commands.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/ged_rows.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game_tv.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_game_tv.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/net/q3_command_replay.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_predict_solids.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_tv.hpp"
+#include "shooters_edge/games/q3/net/q3_tv.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -76,7 +76,7 @@ namespace gl = ge::lab;
 namespace gn = ge::net;
 namespace gs = ge::server;
 namespace rp = ge::replay;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gc = ge::classic;
 namespace cn = shooters_edge::net;
@@ -669,7 +669,7 @@ void through_the_move(gl::Lab& lab, const Match& m, const std::vector<rp::TimedC
 }
 
 // THE ROWS (M82e): every player's samples read off the recording by the game's watcher
-// (client/ged_rows.hpp), each command paired with his place in the frame before; drawn from
+// (client/demos/ged_rows.hpp), each command paired with his place in the frame before; drawn from
 // above, a line a player, bright where a move key was down.
 gl::Picture rows_picture(const cl::GedRowRead& r, const std::string& title) {
   constexpr int kW = 560, kH = 420, kPad = 30;
@@ -858,9 +858,9 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
              "next: compare the hand-over's fields with the client's command; skill: replay.");
 }
 
-// A CLIENT RECORDING PACKED (client/demo_commands.hpp): a QuakeWorld client recording of a player
-// walking a loop through the halls, packed into a replay file as `secli demos pack` packs it; its
-// commands track read back is held to the recording's own commands, one for one.
+// A CLIENT RECORDING PACKED (client/demos/demo_commands.hpp): a QuakeWorld client recording of a
+// player walking a loop through the halls, packed into a replay file as `secli demos pack` packs
+// it; its commands track read back is held to the recording's own commands, one for one.
 void run_client_pack(gl::Lab& lab, gl::LabTable& table) {
   namespace cl = shooters_edge::client;
   const std::vector<uint8_t> bytes =

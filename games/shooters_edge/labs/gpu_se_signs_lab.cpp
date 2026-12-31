@@ -1,6 +1,6 @@
 // LAB `se-signs`: WHO WEARS WHICH SIGN OVER HIS HEAD, AND DOES A CARRIER STAND OUT? The pictures
-// over players' heads (client/signs.hpp over genres/shooter/signs.hpp) placed by the window's own
-// rules over players on a map and drawn as the window draws them.
+// over players' heads (client/hud/signs.hpp over genres/shooter/signs.hpp) placed by the window's
+// own rules over players on a map and drawn as the window draws them.
 //
 // With `--game=<base>/<folder>` (a game folder of packs; `--rules=q2` for Quake II's) it is that
 // map and the pack's own figures, for PRIVATE pictures only:
@@ -26,8 +26,8 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -35,18 +35,18 @@
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooter/body_boxes.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/signs.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/hud/signs.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 namespace ls = ge::lab::liquid_scene;
@@ -315,7 +315,7 @@ const gl::LabSpec kSpec{
     "se-signs",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/signs (the signs over players' heads, the carrier's mark) by "
+    "games/shooters_edge/client/hud/signs (the signs over players' heads, the carrier's mark) by "
     "genres/shooter/signs's rules",
     "shooter",
     "Does each player wear the sign he should, seen by whom it should, and does a carrier stand "

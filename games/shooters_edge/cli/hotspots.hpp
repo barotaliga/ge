@@ -1,5 +1,5 @@
 // `secli hotspots`: A MAP'S HOT SPOT FILE MADE FROM RECORDED GAMES
-// (kits/shooterbots/hotspots.hpp the file, client/demo_hotspots.hpp the reading,
+// (kits/shooterbots/hotspots.hpp the file, client/demos/demo_hotspots.hpp the reading,
 // livemap/hot_map.hpp the pictures).
 //
 //   hotspots build <recording|folder>...   every recording named or found under a folder (any
@@ -27,7 +27,7 @@
 
 #include <vector>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 
 namespace shooters_edge::cli {
 

@@ -16,7 +16,7 @@
 //
 // ge:summary The memory enhanced pictures may take where there is little: walls first, then skins
 // ge:keywords enhance picture-room budget memory browser page walls skins cached set_picture_room
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_room_test.cpp
 #pragma once
 

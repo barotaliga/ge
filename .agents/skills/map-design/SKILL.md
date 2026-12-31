@@ -6,7 +6,7 @@ description: "Use to design, build or improve a multiplayer map for Shooter's Ed
 # Designing a map
 
 A map is written as a Python script over the map SDK (`tools/mapsdk`, `docs/levels.md` § The map
-SDK) or as a plan (`kits/brush/compile/plan.hpp`; the `brush` skill owns the compiler), and
+SDK) or as a plan (`kits/bsp/compile/plan.hpp`; the `bsp` skill owns the compiler), and
 judged by bots and by the move, never by eye alone. This skill is how to decide
 what goes where and how to check it did what it was for. Every number below is measured on our
 own move and rules; re-measure after a physics or rules change (`labs map-moves`).
@@ -41,7 +41,7 @@ map: `dm2`, `dm3`, `e1m2`, `schloss`, the `cmt` maps):
 
 Each game has its own move and rules. Build for one; a map for both is two plans.
 
-**Quake** (the classic rules in `games/shooters_edge/q1/server`, the move in
+**Quake** (the classic rules in `games/shooters_edge/games/q1/server`, the move in
 `genres/shooter/pmove.cpp`):
 
 | What | Number | Where it comes from |
@@ -222,4 +222,4 @@ publish`):
   from `map-moves`, `map-intent` or `se-team`, never from memory of another game.
 - **One game a plan.** A plan says which game it is for in its header comment.
 - **No one else's maps.** Our maps are our own plans; a texture is named, never copied (the
-  `brush` skill).
+  `bsp` skill).

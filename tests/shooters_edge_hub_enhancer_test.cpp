@@ -4,7 +4,7 @@
 //
 // ge:summary Test: the hub's enhancer makes every game's pictures first, then what is looked at
 // ge:keywords test hub enhancer order pictures-first sooner busy-words resume
-// ge:skill net classicenhance testing
+// ge:skill net enhance testing
 #include "shooters_edge/hub/enhancer.hpp"
 
 #include "check.hpp"
@@ -22,12 +22,12 @@
 #include "assets/sha256.hpp"
 #include "core/busy.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/classicenhance/pipeline.hpp"
+#include "shooters_edge/enhance/pipeline.hpp"
 #include "shooters_edge_fixture_pack.hpp"
 #include "shooters_edge_quick_drawer.hpp"
 #include "temp_dir.hpp"
 
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 namespace fs = std::filesystem;
 namespace hub = shooters_edge::hub;
 

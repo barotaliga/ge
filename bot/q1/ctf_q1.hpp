@@ -26,7 +26,7 @@
 
 #include "bot/brain/ctf.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
 

@@ -5,7 +5,7 @@
 // ge:summary Tests: a turned brush model's frame, its exact inverse, its reach, the picture's match
 // ge:keywords test turned-brush to_model to_world turned_reach rotation_of
 // ge:skill shooter testing
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooter/turned.hpp"
 #include "shooters_edge/app/classic_models.hpp"
@@ -67,8 +67,8 @@ TEST(the_picture_turns_a_brush_model_where_the_trace_finds_it) {
     const sh::Vec3f w = sh::to_world({l[0], l[1], l[2]}, angles);
     const float wf[3] = {w.x, w.y, w.z};
     double want[3], v[3];
-    ge::brush::to_engine(wf, want);
-    ge::brush::to_engine(l, v);
+    ge::bsp::to_engine(wf, want);
+    ge::bsp::to_engine(l, v);
     const float ang[3] = {angles.x, angles.y, angles.z};
     float q[4];
     shooters_edge::models::rotation_of(ang, false, q);

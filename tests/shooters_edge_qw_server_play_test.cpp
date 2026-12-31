@@ -21,13 +21,13 @@
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/tls_stream.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "server/web_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q1/net/qw_admin.hpp"
-#include "shooters_edge/q1/net/qw_trial.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/net/qw_admin.hpp"
+#include "shooters_edge/games/q1/net/qw_trial.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/server/lag_trace.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -46,7 +46,7 @@ namespace sh = ge::shooter;
 
 // A served arena on a clean simulated network, and a raw socket beside it.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;  // over `qc`
   gn::SimNetwork net;

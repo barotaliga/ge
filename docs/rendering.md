@@ -298,8 +298,8 @@ The order, with what each stage is for:
    Max), and `water.under` redraws the picture as seen through the water, the underside laid in where the
    eye's ray meets it first (`render/underwater.hpp`). A game that draws its world again for the
    water (a classic map's `bsp.views`: a planar mirror in the pool's plane, the view up from under
-   it; `brush/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`), the models
-   and the fires laid into the mirror by depth ("water.figures", `brush/app/water_figures.hpp`). A classic
+   it; `bsp/app/bsp_views.hpp`) encodes it before these and hands it in (`WaterViews`), the models
+   and the fires laid into the mirror by depth ("water.figures", `bsp/app/water_figures.hpp`). A classic
    map's room round the eye (`bsp.probe`, § The scene in a mirror) is drawn before the opaque
    map, which reads it.
    A lava's own air (`render/lava_air.hpp`, `docs/liquids.md` § The air over a lava): the melt's map after
@@ -358,7 +358,7 @@ starts at the wrong moment either waits in the swap chain's queue (lag between t
 picture) or misses its refresh (a repeated picture). The pacing is the engine's, whole
 (`engine/loop/pacing.hpp` the arithmetic, `engine/platform/pacing.hpp` the cvars and the wait,
 `engine/gpu/frame_gate.hpp` the frames in flight); a game wires it in a few lines (Shooter's
-Edge's `client/main.cpp`). The `pacing` lab runs every strategy against a model of a display and
+Edge's `client/window/main.cpp`). The `pacing` lab runs every strategy against a model of a display and
 measures the lag and the judder each gives.
 
 A frame, in order: the GPU's queue waited down to the frame latency (the gate, before the input
@@ -468,7 +468,7 @@ off and counts the pixels that differ, which must be none (`cull-faults`);
 `tests/render_instances_test.cpp` holds the phases' counts on a wall with boxes behind it.
 On seed 38 at 640 × 360 a run's moment draws about 3,000 trees of 21,000 and the pyramid
 hides about 9,000; the forest is twenty meshes (five forms, four variants each) at three LODs
-each (`kits/mountain/app/trees.hpp`), 9 to 384 triangles a tree.
+each (`games/fall_line/kits/mountain/app/trees.hpp`), 9 to 384 triangles a tree.
 
 **Seeing through (M26g)** (`set_see_through`, `SeeThrough`). A follow camera in a wood sees
 crowns, not its subject. A family may be told the point the camera frames; every upright
@@ -598,7 +598,7 @@ skeletal model file (`.iqm`, below).
 **As built (M8e1).** The loader, posing, the CPU reference and the `skinning` pass, held to
 each other within one 16-bit step on the software adapter (`tests/render_skinning_test.cpp`),
 and the `models` lab. **M8g** added `ge asset` and the first built model, the skier on the
-reference skis (`kits/skier/assets/skier/`), and **M8e2** its poser (`kits/skier/app/rig_pose.hpp`: the rig posed from a `SkierState`, then `rig_locals` for the model, ready for the palette and the `skinning` pass) and the model drawn in Fall Line's frame:
+reference skis (`games/fall_line/kits/skier/assets/skier/`), and **M8e2** its poser (`games/fall_line/kits/skier/app/rig_pose.hpp`: the rig posed from a `SkierState`, then `rig_locals` for the model, ready for the palette and the `skinning` pass) and the model drawn in Fall Line's frame:
 the committed `skier.glb` is compiled into the game as bytes (`cmake/EmbedBinary.cmake`), the
 figures' family holds one skinned mesh a racer packed into the poser's fixed reach
 (`pose_reach`, held by `tests/skier_rig_pose_test.cpp` over the ride scenarios), each racer's
@@ -656,7 +656,7 @@ row M48). Three questions decide how it looks, and each has one answer in one fi
 
 Shooter's Edge's walls multiply their map's painted light in the display's values, so a tenth of
 the light is next to black on them. Its held weapon is brought to the same
-(`games/shooters_edge/client/held_light.hpp:held_as_walls`), a channel at a time, with the least
+(`games/shooters_edge/client/held/held_light.hpp:held_as_walls`), a channel at a time, with the least
 light at 0.01 of white. A lamp throws on it what the map's light builder had it throw on a wall
 there, taken out of the floor's light that already holds it. In the living light (`r_living`), where
 walls and weapon are both lit as light is, a material weapon is held under `kHeldLivingMost` whites.
@@ -735,7 +735,7 @@ missiles, bolts and rails are drawn from the muzzle as the hand drew it (the gun
 by `r_viewmodel_x`/`y`/`z`, its kick and sway included; Quake III Arena's from its weapon's flash
 tag) and join their true path over the first 256 units; in the classic look (`r_quality 0`) they
 are drawn where the game has them, moved only by the player's own `r_viewmodel_x`/`y`/`z`
-(`games/shooters_edge/client/own_shots.hpp`). Where a shot flies and hits stays the server's. A
+(`games/shooters_edge/client/held/own_shots.hpp`). Where a shot flies and hits stays the server's. A
 switch lowers an eye-mounted weapon by its own extent, until its tip is out of the picture
 (`eye_drop`). `r_viewmodel_sway` and `r_viewmodel_idle` reach each game's own motion too: Quake's
 stride push, Quake II's lag behind a turn and its idle frames, Quake III Arena's swing and drift
@@ -922,7 +922,7 @@ frame a list of `MorphDraw`s.
   warped fragment is marked reactive, so TAA does not trail the cut. The view-model pass reads
   the same warp along an axis of the held frame, so a spawn assembles the gun in the hands.
   Shooter's Edge times it at 0.35 s arriving and 0.3 s leaving
-  (`games/shooters_edge/client/warps.hpp`), short so a player who just teleported in is seen whole
+  (`games/shooters_edge/client/view/warps.hpp`), short so a player who just teleported in is seen whole
   at once and one who left is never seen where he no longer is; the local player's own weapon is
   never warped (he fights on at once).
 - **Built from pieces** (`render/assemble.hpp`, `MorphWarp::flakes`, `wgsl/flakes.wgsl`): the warp of
@@ -954,12 +954,12 @@ frame a list of `MorphDraw`s.
   on the same cloth however the frames move the limbs; down is the rest frame's -y. The stain's
   colour goes from a wet near-black red to a dried brown-black by `wet`. The CPU twin is
   `wound_cover`. A game moves the patch out, the run down and the wet toward dry over time
-  (Shooter's Edge: `client/world_fx.cpp`'s `body_blood`). No wound: the shader skips it.
+  (Shooter's Edge: `client/effects/world_fx.cpp`'s `body_blood`). No wound: the shader skips it.
 - **The ground shadow** (`MorphDraw::flat`): a second draw of the same pose squashed onto a level
   floor at `flat_y`, each point moved across by `flat_lean` for each metre it stood above the
   floor, in the shell's one flat colour (black) and see-through by `alpha`. It is the classic games'
   blob shadow: one more draw a model, no shadow map. The game finds the floor and sets the floor a
-  hair above it, so the two never fight for depth (Shooter's Edge's `client/model_shadow.hpp`,
+  hair above it, so the two never fight for depth (Shooter's Edge's `client/figures/model_shadow.hpp`,
   Quake II's `gl_shadows`). The squashed copy covers the silhouette once, since the dither drops
   the same pixels from every overlapping triangle, so it never darkens twice.
 - **The level cut** (`MorphDraw::cut`): every fragment that stood above `cut_y` (world, sent
@@ -1103,7 +1103,7 @@ reactive mask) and defines `fs_main`, with a bind group of its own at group 3
 (`TerrainSource::shader`, `material`; `bind_terrain_material`). The prepass, the colour pass and
 the probe all run the material's module, so their depths are still the same bits. `terrain.wgsl`
 is the default: the albedo lit by the sun and the sky. Fall Line's is the snow's, in
-`kits/mountain/app/snow.wgsl`, over a ground map baked once a map (the packed share, rock by
+`games/fall_line/kits/mountain/app/snow.wgsl`, over a ground map baked once a map (the packed share, rock by
 slope, the piste's direction as its doubled angle): wind swells and grain bent into the normal on
 the loose snow, a broken face on rock, the groomer's corduroy (14 cm a rib, worn in patches) and
 lanes (5.2 m a swath, each its own shade) across the piste's way, every term faded by the pixel's
@@ -1114,9 +1114,9 @@ On the software adapter at 1280x720 the snow costs the terrain pass about 17 % o
 albedo (the `profile` lab's `--snow=0`).
 
 **As built (M8b): the snow marks.** Every skier's skis lay two capsules a frame
-(`kits/skier/app/tracks.hpp`: a stance apart, the outside ski of a turn the deeper, a carve
+(`games/fall_line/kits/skier/app/tracks.hpp`: a stance apart, the outside ski of a turn the deeper, a carve
 narrower, a skid wider and shallower, a scuff on the piste and a hand's furrow in loose snow),
-kept in two RGBA8 maps in `kits/mountain/app/trails.hpp`: a coarse one over the whole map
+kept in two RGBA8 maps in `games/fall_line/kits/mountain/app/trails.hpp`: a coarse one over the whole map
 (about 1.5 m a texel) and a fine window round the camera (96 m at 4.7 cm a texel). Each texel holds
 the groove's depth and the berm's height, each as the root of its share of the channel's full
 scale (so a centimetre's scuff keeps some 25 levels), and the pressed floor. A render pass draws
@@ -1229,7 +1229,7 @@ serve unchanged.
   and its comparison sampler 14 (`frame_group`'s `lamp_atlas`; without one, the sky's empty 1 × 1
   atlas, never read while every slot is −1).
 
-**Fall Line's lamps after dark (M39d)** (`kits/mountain/app/night_lamps.hpp`,
+**Fall Line's lamps after dark (M39d)** (`games/fall_line/kits/mountain/app/night_lamps.hpp`,
 `games/fall_line/app/lamps.hpp`). The mountain's lamps are laid off the map and the street plan,
 never drawn from a stream: floodlight masts every 50 m down the piste on its left, 3 m off the
 edge, 12 m tall (16 m beside a piste over 40 m wide), each with two floods aimed downhill of
@@ -1300,7 +1300,7 @@ beside it.
 
 ### Shadows of moving models
 
-**As built (M54, in progress)** (`brush/app/casters.hpp`, `bsp_draw.cpp`, `bsp.wgsl`,
+**As built (M54, in progress)** (`bsp/app/casters.hpp`, `bsp_draw.cpp`, `bsp.wgsl`,
 `wgsl/capsules.wgsl`). The brush world's v2 look lit in real time keeps each shadowed light's cube
 of the map (drawn when the light takes a slot, not every frame). The models that move (players,
 monsters, and the first-person player, who is never drawn in his own eyes but casts) are handed
@@ -1434,7 +1434,7 @@ is half way up): as the gas swells it gives more light, as the top pinches off l
 size swings only 7 % with it; the puffs do the rest. In brush maps both the gas's level and the
 wall's light come from it (`fire_flicker`), so the wall wavers with the flame it sees.
 
-**In brush maps (M39g)** (`kits/brush/app/bsp_flames.hpp`). A classic map's wall torches and
+**In brush maps (M39g)** (`kits/bsp/app/bsp_flames.hpp`). A classic map's wall torches and
 large flames are light entities; `bsp_fires` stands a torch or a brazier flame where each one's
 model burns, scaled to the model's flame (a wall torch's from 4 below its origin to 26 above, wrapping the torch's head, a
 large flame's from 2 to 43), and drives its gas and the light it casts with the same puffs
@@ -1575,7 +1575,7 @@ out at the pixel, every frame, from the lamps as they are now.
 - **One lamp is one light.** A mapper piles lights into one lamp to make it brighter, up to four. A
   figure throws the shadows of the few lamps that light it most, and a tile names eight, so the
   maps' point lights of one style within 30 cm are joined before the field is built
-  (`kits/brush/living_lamps.hpp`, `kOneLampM`): as bright two metres off, the brightest hue kept.
+  (`kits/bsp/living_lamps.hpp`, `kOneLampM`): as bright two metres off, the brightest hue kept.
 - **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
   turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
   `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
@@ -1648,7 +1648,7 @@ out at the pixel, every frame, from the lamps as they are now.
 - **A fire's shadows stir with its flame** (`set_relight_sway`). A lamp that stands within a metre
   of one of the map's fires burns in it (`lamp_fires`), and its flame wanders off its place by a tenth
   of its height (a wall torch 8 cm, a bonfire 20 cm; at 3 cm nobody saw it) in two slow swings an axis at `r_fire_speed`'s
-  pace (`fire_sway`, `kits/brush/app/bsp_flames.hpp`): only the eye the figures' shadows are drawn
+  pace (`fire_sway`, `kits/bsp/app/bsp_flames.hpp`): only the eye the figures' shadows are drawn
   from moves, so no wall is asked again. It goes by the frame's own clock, the same in a demo
   watched twice, and stands still with `r_flicker 0`. Glass and panels never stir.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
@@ -1666,7 +1666,7 @@ out at the pixel, every frame, from the lamps as they are now.
   (`render/relight_doors.hpp`): a doorway is as open as the share of its box none of them fills, and
   the live bounce takes the rest away, over the few frames any change of light takes. A way through
   two doors needs both open. The game hands over every door, in sight or not, or the light comes back
-  into a room while nobody looks. `kits/brush` keeps the box each `func_door` was last seen to
+  into a room while nobody looks. `kits/bsp` keeps the box each `func_door` was last seen to
   fill (shut, before it is first seen) and hands that over while the game leaves the door out of its
   frame (`place_doors`); a door a map removes out of the player's sight therefore counts as shut until
   the map is loaded again. Not yet: figures, pools and fog behind a shut door are lit as if it
@@ -1725,7 +1725,7 @@ out at the pixel, every frame, from the lamps as they are now.
   the walls it mirrors. With no grid the picture is the grey one to the bit. A body whose shader
   is given the day (`open_sky`) builds its grid without it (`PoolSpec::day`), and a moment's light
   that is already among the frame's lamps (`render/lights.hpp`) is no guest: each counts once.
-  The classic maps lay it on water alone (`kits/brush/app/bsp_pools_living.hpp`): lava and slime
+  The classic maps lay it on water alone (`kits/bsp/app/bsp_pools_living.hpp`): lava and slime
   glow, and a room's light washed their colours out.
 
 The solver gives the same bits on any number of workers. Its long stages run on threads of their own
@@ -1743,11 +1743,11 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
 
 | Part | Where |
 | --- | --- |
-| The map as a light world, its lamps by family, the field and its key | `kits/brush/map_scene.hpp`, `living_lamps.hpp`, `living.hpp` |
-| The walls: `vs_living` and `fs_living` (the set `walls` for what stays, the plain one for brush models and painted faces), the lamps' levels, doors and lifts lit as figures | `kits/brush/app/bsp_living.hpp` |
-| The field worked out beside the load, kept in the player's cache folder under `living/` | `games/shooters_edge/client/world_living.hpp` |
-| Figures, the held weapon, the moment's lights as guests | `games/shooters_edge/client/figures_living.hpp` |
-| The same for models drawn through materials (Quake III Arena) | `games/shooters_edge/client/things_living.hpp`, `kits/brush/app/material_living.hpp` |
+| The map as a light world, its lamps by family, the field and its key | `kits/bsp/map_scene.hpp`, `living_lamps.hpp`, `living.hpp` |
+| The walls: `vs_living` and `fs_living` (the set `walls` for what stays, the plain one for brush models and painted faces), the lamps' levels, doors and lifts lit as figures | `kits/bsp/app/bsp_living.hpp` |
+| The field worked out beside the load, kept in the player's cache folder under `living/` | `games/shooters_edge/client/world/world_living.hpp` |
+| Figures, the held weapon, the moment's lights as guests | `games/shooters_edge/client/figures/figures_living.hpp` |
+| The same for models drawn through materials (Quake III Arena) | `games/shooters_edge/client/figures/things_living.hpp`, `kits/bsp/app/material_living.hpp` |
 
 - **Which lamps.** Quake's light entities stand at the source a player sees. Quake II's lamp panels and
   Quake III Arena's lighting materials are lamps too: faces of one texture close together make one lamp
@@ -1779,7 +1779,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   pass and the lamps' shadow maps are not run. Liquids and what shines by itself keep their light.
   So is the ambient occlusion over the picture: the light knows the map's corners itself, and what is
   left for it is the ground at a figure's feet, which has a cheaper way (the next point).
-- **The shade on the ground under a figure** (`kits/brush/app/ground_shades.hpp`, `ground_shades.wgsl`;
+- **The shade on the ground under a figure** (`kits/bsp/app/ground_shades.hpp`, `ground_shades.wgsl`;
   Shooter's Edge's `r_ao`). The lamps' shadows say nothing of the light from all sides a body keeps
   off the floor it stands on, and without it he hangs over it away from the lamps. Each of the 16 nearest
   figures in sight is drawn once more into the shade atlas, seen straight from below, in a tile of
@@ -1806,7 +1806,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
   maps. More light alone burns out the lit walls before it reaches the corners, so there the eye
   opens too (`r_living_dark` 2 and 0.7). All five settings are -1, "what suits",
   until the player types a number.
-- **Shadows that show** (`brush/living_lean.hpp`, `r_living_shadows`). A mood of 1 fills a room with soft
+- **Shadows that show** (`bsp/living_lean.hpp`, `r_living_shadows`). A mood of 1 fills a room with soft
   light no lamp explains, and a figure's shadow takes away one lamp's light alone, so it was faint: 15
   per cent darker in q3dm6 where Quake's torches give 33 to 65. In 38 and 46 maps the lamps
   take over all the soft light they can stand in for at each corner, at most as much again as they gave and
@@ -1832,7 +1832,7 @@ shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none
 ### The chest flashlight (`r_flashlight`, M154)
 
 A lamp on the right of the player's chest, in every classic game's modern look
-(`games/shooters_edge/client/flashlight.hpp`, handed to the frame by `with_flashlight` in
+(`games/shooters_edge/client/view/flashlight.hpp`, handed to the frame by `with_flashlight` in
 `world_draw_light.cpp`): 0 none (the default), 1 on by itself in the dark, 2 always on. It is one
 more of the moment's lights, an AIMED one (`DynamicLight::aimed`: a direction and a cone), so
 walls, figures, fog, smoke and the painted-light looks take it by the paths a flash has, with its
@@ -1898,7 +1898,7 @@ classic look does not have: it decides where the light that is there reaches.
 `kLooksModern`): a walk's stack slows every pixel of a shader that holds one, taken or not
 (`docs/perf.md` § Shooter's Edge's world frame). Turning `r_raytrace` on is a load step, as a look is.
 
-**The world's pass traces inline.** The brush world's fragment (`kits/brush/app/bsp.wgsl`'s
+**The world's pass traces inline.** The brush world's fragment (`kits/bsp/app/bsp.wgsl`'s
 `traced_shadow`) walks the tree itself for each light that casts, its faces one-sided as the shadow
 cubes see them, and meets the figures as capsules kept in its own uniform block: on Mesa's
 lavapipe a second storage buffer walked beside the tree in one shader reads a null descriptor and
@@ -2032,7 +2032,7 @@ the ground, the trees, the figures, the particles, the flakes and the sky all se
   light grey, not a white-out.
 
 A clear `Weather` (the default) changes no bit of the picture. What the mountain's eight skies
-are in these numbers is `kits/mountain/app/weather_look.hpp`, and Fall Line's frame reads the
+are in these numbers is `games/fall_line/kits/mountain/app/weather_look.hpp`, and Fall Line's frame reads the
 map's sky at the view's time (`FrameOptions::weather`). The `weather` lab draws all eight: from
 seed 38's piste the clear day's picture spreads 37 levels of luma, an overcast's 15, a snow's 3
 and a storm's 2. The cloud volume itself is M8f3 (below).
@@ -2104,7 +2104,7 @@ the march at half size every frame that this replaced: a fair noon 148 ms agains
 heaps 106 against 247, a low sun through three layers 215 against 402, a sunset 208 against 383, a
 storm 114 against 214. They say only how the two compare; a GPU's own are the `sky` lab's on one.
 
-What the mountain's broken skies stand is `kits/mountain/app/cloud_field.hpp`: FAIR heaps at
+What the mountain's broken skies stand is `games/fall_line/kits/mountain/app/cloud_field.hpp`: FAIR heaps at
 1.5 to 2 km over the valley floor and a few ice streaks at 8 km, FLURRIES' taller heaps under a
 rippled sheet at 4 km, a HIGH sky's streaks over a veil; every band dealt off the map's seed,
 the layers carried at a quarter of the wind aloft (the map's mean wind grown and turned with
@@ -2185,7 +2185,7 @@ layer's frame block (`CloudLayer::anvil`, `erode`, `fibre`, `patch`); its LIGHT 
   scale, its column's noise is blended with a read at five sevenths (spread back to the noise's
   range, so the cover holds), its islands are read at two sevenths, and its drift wraps at
   `kWarpTiles` (7) tiles, so it repeats every 56 cells instead of every 8. 0 by default; the
-  classic maps' stacks deal it (`kits/brush/app/bsp_sky.hpp`, M8f15).
+  classic maps' stacks deal it (`kits/bsp/app/bsp_sky.hpp`, M8f15).
 - THROUGH IT, THE DISC: the sky draws the sun's and the moon's discs behind the cloud, so a
   disc shows by the ray's own transmittance, exp(−τ), wherever on the ray its light was taken:
   bright through a thin patch, gone behind a core. Two things used to leak it: the march stopping
@@ -2266,7 +2266,7 @@ is taken.
 
 **The night in the picture (M8f2).** A frame's `Night` (`render/view.hpp`, filled by
 `render/night.hpp`'s `set_night` once the game has placed the sun) carries the moon and the dark
-sky; `kits/mountain/app/night_look.hpp` places the map's moon on its date (a day of the year
+sky; `games/fall_line/kits/mountain/app/night_look.hpp` places the map's moon on its date (a day of the year
 read in 2026, longitude 0) by `core/moon.hpp` (M8f6):
 
 - ONE UNIT OF LIGHT is the sun's illuminance outside the air (128 000 lx), and a night is a
@@ -2401,7 +2401,7 @@ Eleven kinds (`far_land_kinds`, `render/far_land_kinds.cpp`): the Earth's alps, 
 winter, dolomites, sierra, volcano and arctic, and other worlds' xeno (violet meadows, teal needles,
 green-glass lakes), ember (black crags, lava lakes) and rime (an ice moon). Nothing is built on
 them: no houses. A classic map's land is dealt off its name among the kinds that suit its sky's type
-(`brush/app/bsp_sky.hpp`'s `far_land_for`: an Earth air one of the eight, a violet or alien air
+(`bsp/app/bsp_sky.hpp`'s `far_land_for`: an Earth air one of the eight, a violet or alien air
 xeno, a hellish or ashen one ember) in the `gpu-bsp` lab. The games' painted skies hold their own land,
 so there a map has one of these only where the player names it with `r_farland`.
 
@@ -2529,7 +2529,7 @@ ridge's shadow). Fall Line's own seas are dealt by the map's air at the hour (ne
 
 **The flat fog** (`render/view.hpp`'s `FlatFog`, `FrameView::flat_fog`) is the simplest kind: one
 colour filling all the air alike, as a level's author sets it (a classic map's worldspawn `fog`,
-`brush/map_fog.hpp`). A surface d m from the eye is alpha x (1 - e^-(t^2)) fog, t = max(density x
+`bsp/map_fog.hpp`). A surface d m from the eye is alpha x (1 - e^-(t^2)) fog, t = max(density x
 d - bias, 0): nearly clear near the eye, the far walls sunk into the colour. The sky is at no
 distance, so it takes a fixed share (`sky`). It is read in `frame.wgsl`'s `local_fog` (and
 `local_fog_over`, for a premultiplied colour), before the fog in an area, so every material that
@@ -2609,7 +2609,7 @@ hides it: the light that lies in the air before it.
   or little of it, which is why the sky once stood sharp behind a level full of fog. In the open the
   fog gives back all of the sky's light in the tint's hue (`FogAir::sky_tint`), as bright as the sky is
   shown: with less, the fog before a bright sky dimmed it instead of veiling it.
-- **Over a frame** (`kits/brush/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
+- **Over a frame** (`kits/bsp/app/material.wgsl`'s `flat_seen`): a third-family map's materials, its
   own sky and its glows are played over the finished frame, and read the same volume. A sky the
   engine draws in its place has the fog on it already, so nothing is laid behind it.
 - **The read**: `flat_fog_seen` in `frame.wgsl`, one sample of the volume the fog in areas already
@@ -2618,7 +2618,7 @@ hides it: the light that lies in the air before it.
 `tint` (0.6) is the share of the light the fog gives back: a white mist outshines a classic map's
 dark walls. The lamps' part goes by the light's own `bright`, so a game that shows its lamps
 brighter sets less: Shooter's Edge gives 0.24 in Quake's maps and 0.35 in the later games'
-(`client/world_living.hpp`), leaning to the hue of the colour the map gave its fog. Where the modern look
+(`client/world/world_living.hpp`), leaning to the hue of the colour the map gave its fog. Where the modern look
 runs without the living light (`r_raytrace`, `r_living 0`) the fog is one colour that follows the
 light round the eye (`FogLight::eye`), never brighter than the map's own colour, so it is dark in a
 dark room; a game's own air (`games_air`) keeps the colour the game gave it. The `living-fog` lab draws one place with one colour, living, twice as thick and with a
@@ -2656,11 +2656,11 @@ through both.
 ## Fall Line's fog
 
 The fog in areas and the valleys' sea are mechanisms; **Fall Line's fog** (M38f) is the map's
-own air laying them (`kits/mountain/app/mist_look.hpp`, `games/fall_line/app/mists.hpp`). The
+own air laying them (`games/fall_line/kits/mountain/app/mist_look.hpp`, `games/fall_line/app/mists.hpp`). The
 air is `engine/wind`'s (`climate.hpp`, `mist.hpp`, docs/climate.md); the mountain only says what
 its day is and where the fog is asked about.
 
-- **The day** (`air::climate_of`, kits/mountain/air): a winter's day on the map's face. Its mean falls half a
+- **The day** (`air::climate_of`, games/fall_line/kits/mountain/air): a winter's day on the map's face. Its mean falls half a
   degree for every degree of latitude and with the valley's height; the sky's kind sets the
   moisture, the cover and the swing; the map's wind is its wind, and its sun sets its sunrise and
   sunset. A FOG sky is an inversion's day: damp, still air under a clear sky.
@@ -2723,7 +2723,7 @@ colour along its reflected ray and the share that colour counts for.
   before.
 
 - **A classic map's faces** (`r_reflections`, the modern look, either classic game;
-  `brush/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
+  `bsp/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
   weapon in hand, at half its size (whole under `r_raytrace 2`, which polishes the floors), and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
   on), its gloss and `r_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
   roughness, nothing from 0.45 up and all of it at 0; a face with no roughness map is rough, so
@@ -2740,7 +2740,7 @@ colour along its reflected ray and the share that colour counts for.
   only then is the scene kept.
 
 - **The room round the eye** (`r_reflections_probe`, off at every quality level, on by hand;
-  `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `brush/app/bsp_views.hpp`'s
+  `render/room_probe.hpp`, `render/wgsl/room_probe.wgsl`, `bsp/app/bsp_views.hpp`'s
   `BspProbe`): the screen holds only what the picture shows, so a floor looked down on mirrored
   nothing of the wall button behind the picture's top, and the reflection vanished as the view
   tilted (M64 B104). The map is drawn into a colour cube round the eye (`bsp.probe`), a 90 degree
@@ -3012,7 +3012,7 @@ post, in one of five ways (`r_scale_smooth`):
 The resolve's pipeline is made at the load, so all five settings change live (the targets are made
 again for r_scale; the history starts over for r_scale_smooth). A view that moves more than 3 m
 between two frames (a teleport, a respawn, a demo's jump) is a cut: the history starts over
-(`client/world_draw.cpp`). At r_scale 1 the ways 1, 3 and 4 run in
+(`client/world/world_draw.cpp`). At r_scale 1 the ways 1, 3 and 4 run in
 the modern look, for the edges alone (`r_quality` from 8, 3 at 10: the finer walls); 0 and 2 leave
 the picture as it was drawn, byte for byte.
 
@@ -3158,7 +3158,7 @@ boots, and a figure stands on the snow instead of floating over it:
   Line keeps it on at 0.6 (`r_ao`): the snow's bounce fills the creases in life, so the full
   strength reads too dark.
 - **Applied after the fact** (`encode_ao_apply`, pass `ao.apply`, `ao_apply.wgsl`; M41w): a
-  renderer with no depth prepass (the classic maps', `kits/brush`, drawing colour and depth in
+  renderer with no depth prepass (the classic maps', `kits/bsp`, drawing colour and depth in
   one pass) runs `ao` after its opaque passes (the map and its models) and then multiplies the
   colour drawn by the sky each pixel sees, read as `sky_seen` reads it; a pixel with no depth (the
   sky, drawn after) is left alone. Where a game's own figures are drawn by its materials
@@ -3351,7 +3351,7 @@ its length, faded in and out over its life, softened over `soft_m` against the d
 the instances are (the sun past the horizon and the shadow maps, the sky) with a forward lobe
 toward the sun, hazed, blended premultiplied and unsorted, and it writes the motion target's
 reactive channel so TAA does not smear it. What fills the pool is the game's: Fall Line
-throws each racer's spray (`kits/skier/app/spray.hpp`) over the time between two frames'
+throws each racer's spray (`games/fall_line/kits/skier/app/spray.hpp`) over the time between two frames'
 `time_s`. On the software adapter the pass pair costs about 0.6 + 0.13 ms (the `profile`
 lab), the flight of all 16384 slots the larger half.
 
@@ -3385,7 +3385,7 @@ entities). `collide_particle` is the bounce's CPU twin (`tests/render_particles_
 `se-weapon-fx`'s `<look>.<launcher>-sunk` counts what still fell through.
 
 **As built (M8d2).** The drag pulls a particle toward the AIR, not still air: the frame hands the
-pool the map's wind at the view's time (`kits/mountain/air/air.hpp`), so a powder cloud (the
+pool the map's wind at the view's time (`games/fall_line/kits/mountain/air/air.hpp`), so a powder cloud (the
 spray's big thin puffs, hanging three to five seconds) drifts off downwind. THE FALLING SNOW is
 `engine/render/precip.hpp` (named `snowfall` until M36 brought the rain into it): 24576 flakes
 in a 36 m cube centred on the eye, no births and no deaths. `precip.sim` moves each at the wind
@@ -3491,7 +3491,7 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
 
 **No weather on a BSP map (M36e, removed 2026-12-09).** The classic levels keep the sky they were
 made with: no rain, snow, wet faces, puddles or lightning falls on them. What stays is the air,
-`kits/brush/app/bsp_air.hpp`: the server's `sv_wind`, `sv_wind_dir` and `sv_gust` (the wind off
+`kits/bsp/app/bsp_air.hpp`: the server's `sv_wind`, `sv_wind_dir` and `sv_gust` (the wind off
 `engine/wind`'s field with its gusts and veer, `wind_air`), which blows a map's flames, their
 sparks and the pools' waves (at -1, the default, a breeze of 4 m/s over the floors and the
 clouds on the wind the map's sky dealt it; set, the clouds drift on it too, `air_over_sky`), and
@@ -3508,7 +3508,7 @@ wall's top and the cracks between faces, so a closed room got the sky's light in
 down its walls (dm4, 2026-11-09). Now a map with no sky face over a place lets no sun or sky light
 in there.
 
-A classic map's own areas of fog (M38g, `kits/brush/app/bsp_fog.hpp`) are read when it loads
+A classic map's own areas of fog (M38g, `kits/bsp/app/bsp_fog.hpp`) are read when it loads
 into the engine's `FogVolume`s (§ Fog in an area): a `fog_volume` entity, a brush entity (its
 model's box) or a point one (`origin` and `size`), with keys for the density, the albedo, the glow,
 the falloff, the edge, the phase, the noise, the wind and the flicker; and over every pool of slime
@@ -3525,7 +3525,7 @@ its store, and a pond in its yard steaming under an evening's air, § Fog from t
 fog and without, and a pack's maps with `--pak`.
 
 **See-through texels on a BSP map.** A map's faces are cut where their texture is see-through:
-`Scene::cover` (`kits/brush/app/draw_data.hpp`) is a one-byte-a-texel atlas in the textures'
+`Scene::cover` (`kits/bsp/app/draw_data.hpp`) is a one-byte-a-texel atlas in the textures'
 places and mips, from a full-colour picture's alpha (`MapPicture::rgba`: a game's own PNG or TGA
 standing in for a map's texture, the adapter's `map_textures` in Shooter's Edge) and a fence
 texture's holes (a name starting `{`, index 255), averaged down the mips; `bsp.wgsl` reads it
@@ -3547,9 +3547,9 @@ explained. A comment after code on the same line IS embedded: in a file many sha
   their instance's palette.
 
 **As built (M7d1, then M8e2).** Fall Line draws every racer as the skier model
-(`kits/skier/assets/skier/`), one skinned mesh a racer in one instance family
+(`games/fall_line/kits/skier/assets/skier/`), one skinned mesh a racer in one instance family
 (`games/fall_line/app/scene.hpp`), posed every frame from his `SkierState` by
-`kits/skier/app/rig_pose.hpp` and placed at his figure frame (`skier/app/figure.hpp`'s
+`games/fall_line/kits/skier/app/rig_pose.hpp` and placed at his figure frame (`skier/app/figure.hpp`'s
 `figure_frame`), a jacket colour a racer; a cut writes the instances fresh and settles every
 poser, so no motion is carried across it. The **placeholder figure** (`figure.hpp`'s 17 rigid
 pieces, each a unit box, cylinder or ball posed from the `SkierState`) is no longer drawn; it
@@ -4311,7 +4311,7 @@ numbers and how they were measured are beside the table in `ladder.cpp`).
   switch off, the classic original) and then on at low, medium and high (`<switch>_quality`, high
   the default and the whole look). Each stop is the passes' parameters, or a pass left out: the
   shadows' moving casters drawn into cubes or not, their edges soft (the blocker search and the
-  disc of taps) or one compare, and the capsules (`brush::app::Options`); the water's chop, the
+  disc of taps) or one compare, and the capsules (`bsp::app::Options`); the water's chop, the
   sun's caustics and shafts, the reflection (the map drawn again in the pool's plane, the screen
   marched, or a glance at the scene) and the wet band (`render::WaterQuality`, a uniform a body); the
   sky's cloud layer and its far land. Prices are a demo's, not a still view's: the `se-timedemo`

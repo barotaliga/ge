@@ -16,7 +16,7 @@
 #include "render/wgsl/water_surface.wgsl"
 
 // The view up's reach: the tangent, sine and cosine of 72 degrees off straight up, inside the 75
-// degrees its square reaches along its sides (brush/app/bsp_views.hpp's kUpFov).
+// degrees its square reaches along its sides (bsp/app/bsp_views.hpp's kUpFov).
 const kUpRim = 3.0776835;
 const kUpRimSin = 0.9510565;
 const kUpRimCos = 0.3090170;

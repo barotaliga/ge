@@ -1,4 +1,4 @@
-// games/shooters_edge/client/xray.hpp: demo_xray's cvars bound with their defaults (off, white,
+// games/shooters_edge/client/tv/xray.hpp: demo_xray's cvars bound with their defaults (off, white,
 // 2000 units), and the colour and range read as the frame draws them.
 //
 // ge:summary Test: demo_xray's settings, their defaults and how the colour and range read
@@ -8,7 +8,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/xray.hpp"
+#include "shooters_edge/client/tv/xray.hpp"
 
 namespace cl = shooters_edge::client;
 

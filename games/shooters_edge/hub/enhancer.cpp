@@ -2,7 +2,7 @@
 //
 // ge:summary The hub's enhancing thread: the next run picked, watched, and stopped for another
 // ge:keywords hub enhancer thread next-run enhance-job cancel resume sooner fs_enhance_auto
-// ge:skill net classicenhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_enhancer_test.cpp
 #include "shooters_edge/hub/enhancer.hpp"
 
@@ -17,7 +17,7 @@
 
 #include "core/output.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/classicenhance/progress.hpp"
+#include "shooters_edge/enhance/progress.hpp"
 #endif
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -27,7 +27,7 @@ namespace shooters_edge::hub {
 
 #if SE_CLASSIC_ENHANCE
 
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 namespace out = ge::core::output;
 using namespace std::chrono_literals;
 
@@ -205,7 +205,7 @@ bool Enhancer::making(std::string_view game) const {
 #else  // a build without classic enhance: nothing is made
 
 struct Enhancer::State {};
-Enhancer::Enhancer(std::filesystem::path, const ge::classicenhance::RunOptions*) {}
+Enhancer::Enhancer(std::filesystem::path, const ge::enhance::RunOptions*) {}
 Enhancer::~Enhancer() = default;
 void Enhancer::want(const std::string&, const std::string&, const std::string&) {}
 void Enhancer::sooner(const std::string&, const std::set<std::string>&) {}

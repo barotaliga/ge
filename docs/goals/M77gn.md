@@ -11,7 +11,7 @@ first.
 grunt skin and Quake III Arena's sarge.
 
 **The figures are in.** `cr_player` q1, q2 or q3 draws every player of a match, and the campaign's own soldier, as
-Quake's, Quake II's or Quake III Arena's man: `rtcw/client/rtcw_worn_figure.*` picks and poses,
+Quake's, Quake II's or Quake III Arena's man: `games/rtcw/client/rtcw_worn_figure.*` picks and poses,
 `gpu_rtcw_worn_things.*` reads them. The Axis are in red and the Allies in blue, and each is drawn as tall as the
 body that can be hit. Seen on mp_beach: `labs se-rtcw-level --content=<packs>/rtcw --map=mp_beach --figures=q3
 --remix=<packs>/q3 --bots=3 --views=2` (`--firing=2 --holds=3`, `--fallen=2`).
@@ -20,18 +20,18 @@ What they do not show: Quake's man has no crouch; neither he nor Quake II's show
 is not seen; Quake II's demo has no side's skins, so both sides look alike with it; the status bar's face is still
 this game's.
 
-**The window opens the older games' maps.** `load_remixed_map` (`client/remix_entities.cpp`) gives a map for this game
+**The window opens the older games' maps.** `load_remixed_map` (`client/remix/remix_entities.cpp`) gives a map for this game
 its brushes and the third family's bits, and leaves its entity text to this game's server, as it does for Quake III
 Arena.
 
 **A match is played on them.** With `cr_enabled 1` and a game's install set (`fs_basedir_q1`, `_q2`, `_q3`), the
-match's server takes a map this game lacks out of that game's packs (`rtcw/net/rtcw_match_remix.*`; `cr_expansions`
+match's server takes a map this game lacks out of that game's packs (`games/rtcw/net/rtcw_match_remix.*`; `cr_expansions`
 for their mission packs) and plays an ordinary match on it, scored by kills, until the round's time is up:
 
-- `rtcw/server/rtcw_foreign_map.*` writes the map's entities and script anew. The starts are parted into two halves
+- `games/rtcw/server/rtcw_foreign_map.*` writes the map's entities and script anew. The starts are parted into two halves
   that lie apart (a capture map keeps its own two sides); each serves both the first body and every wave. The older
-  games' items become this game's by role (`rtcw/defs/rtcw_item_roles.hpp`); the lightning gun is the flamethrower.
-- `rtcw/server/rtcw_foreign_parts.*` turns the doors, lifts, trains, buttons, jump pads, teleporters and what hurts
+  games' items become this game's by role (`games/rtcw/defs/rtcw_item_roles.hpp`); the lightning gun is the flamethrower.
+- `games/rtcw/server/rtcw_foreign_parts.*` turns the doors, lifts, trains, buttons, jump pads, teleporters and what hurts
   into this game's own, each at the pace and with the defaults of the game it comes from.
 - The bots go from item to item and now and then to where the enemy sets out (the deed `roam`), use jump pads, keep
   out of slime, and start again when they are caught in a hole made for a smaller body.
@@ -47,7 +47,7 @@ q3dm1, q3dm6, q3dm17, q3ctf1 and q3tourney4): kills on both sides on each. Labs:
 What such a map lacks: monsters, keys, powerups and secrets stay out; a teleporter makes no sound.
 
 **Its sounds are heard as theirs.** `cr_sounds` q1, q2 or q3 gives this game's players and items the older game's
-sounds (`rtcw/client/rtcw_heard_as.*`, asked through `ClientModule::heard_as`; the SOUNDS row offers all three), and
+sounds (`games/rtcw/client/rtcw_heard_as.*`, asked through `ClientModule::heard_as`; the SOUNDS row offers all three), and
 `cr_announcer q3` has Quake III Arena's announcer count a match down and warn at five minutes and at one
 (`ClientModule::voice_standing`; who leads is said only in games without sides). A weapon keeps its own sounds, as it
 is lent whole by `cr_items`.

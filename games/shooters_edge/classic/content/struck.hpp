@@ -16,15 +16,15 @@
 
 #include <string_view>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "detail/surfaces.hpp"
 
 namespace ge::classic::content {
 
 // The class of the texture `name` on a map of `family`; never `unknown`.
-detail::SurfaceClass struck_surface(brush::Family family, std::string_view name);
+detail::SurfaceClass struck_surface(bsp::Family family, std::string_view name);
 
 // The same for a map's texture, whose own marks say a sky or a liquid whatever its name.
-detail::SurfaceClass struck_surface(const brush::Map& map, const brush::Texture& texture);
+detail::SurfaceClass struck_surface(const bsp::Map& map, const bsp::Texture& texture);
 
 }  // namespace ge::classic::content

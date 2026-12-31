@@ -1,9 +1,9 @@
 // The cache read back by a game (cached.hpp).
 //
 // ge:summary Reads the enhanced cache back: the pack's folder, textures, skins and pictures by name
-// ge:keywords classicenhance cache read find_cache cached_texture cached_skins albedo emissive
+// ge:keywords enhance cache read find_cache cached_texture cached_skins albedo emissive
 // ge:keywords cached_surface relief cached_picture pictures enhanced hud menu conchars
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_cached_test.cpp
 #include "shooters_edge/classic/enhance/cached.hpp"
 
@@ -382,16 +382,16 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
   return true;
 }
 
-bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, brush::Rebaked* out,
+bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, bsp::Rebaked* out,
                    bool sourced) {
   if (dir.empty() || name.empty()) return false;
   std::vector<uint8_t> bytes;
   const fs::path light = fs::path("lightmaps") /
                          (safe_name(std::string(name)) + (sourced ? kSourcedRebake : "") + ".gerb");
   if (!core::read_file(holding(dir, light) / light, bytes)) return false;
-  brush::Rebaked baked;
+  bsp::Rebaked baked;
   std::string error;
-  if (!brush::read_rebaked(bytes, &baked, &error)) return false;
+  if (!bsp::read_rebaked(bytes, &baked, &error)) return false;
   if (vertices > 0 && baked.lm.size() != vertices * 2) return false;
   *out = std::move(baked);
   return true;

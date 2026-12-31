@@ -1,9 +1,9 @@
 // Tests: Return to Castle Wolfenstein's single player spawn
-// (games/shooters_edge/rtcw/server/rtcw_spawn.hpp). The world must come first and sets the level's
-// music, message and gravity; keys set fields in any case and the last one wins, while a class's
-// own lookup takes the first; `\n` breaks a line; blocks left out by game type; items before the
-// class table, flags only in flag games; a block with no class is noted; numbers start past the
-// clients; only non-items carry a level script.
+// (games/shooters_edge/games/rtcw/server/rtcw_spawn.hpp). The world must come first and sets the
+// level's music, message and gravity; keys set fields in any case and the last one wins, while a
+// class's own lookup takes the first; `\n` breaks a line; blocks left out by game type; items
+// before the class table, flags only in flag games; a block with no class is noted; numbers start
+// past the clients; only non-items carry a level script.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's single player spawn:
 // ge:summary world, fields, filters, classes, numbers
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_spawn.hpp"
 
 namespace {
 

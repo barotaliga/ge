@@ -8,22 +8,22 @@
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_fight_test.cpp
 #include "bot/q1/runs/q1_pack_fight.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 #include <cstring>
 #include <memory>
 
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/way_through.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
 #include "shooters_edge/server/lobby.hpp"
 
 namespace shooters_edge::bots {
 
 namespace {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 
 constexpr int kMsec = 14;  // a command's length on the 1/72 s host

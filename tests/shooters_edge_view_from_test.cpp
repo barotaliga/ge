@@ -1,5 +1,5 @@
-// The window's view tools (client/view_from.hpp): `viewfrom` prints the view as the r_viewfrom line
-// that draws it again, and r_viewfrom puts that place in the view.
+// The window's view tools (client/view/view_from.hpp): `viewfrom` prints the view as the r_viewfrom
+// line that draws it again, and r_viewfrom puts that place in the view.
 //
 // ge:summary Tests: viewfrom's line, and r_viewfrom drawing the world from it
 // ge:keywords test viewfrom r_viewfrom view-from camera
@@ -8,7 +8,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/view_from.hpp"
+#include "shooters_edge/client/view/view_from.hpp"
 
 namespace cl = shooters_edge::client;
 

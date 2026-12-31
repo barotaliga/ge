@@ -1,11 +1,11 @@
 // Quake III models as meshes of the classic picture
-// (shooters_edge/q3/client/q3_model_meshes.hpp), on the fixture figure: a model's look in a
+// (shooters_edge/games/q3/client/q3_model_meshes.hpp), on the fixture figure: a model's look in a
 // scene, a model on a frame (its level, its frames, its light, its materials), a figure's three
 // parts where its pose puts them.
 //
 // ge:summary Tests: Quake III models built as lit meshes for the classic picture, a figure's parts
 // ge:keywords test q3 q3-figure q3_model_look add_q3_model add_q3_figure mesh-list detail-level
-// ge:skill classic brush morph
+// ge:skill classic bsp morph
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -14,23 +14,23 @@
 #include <utility>
 #include <vector>
 
-#include "brush/app/grid_light.hpp"
-#include "brush/app/material_morph_draw.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/material.hpp"
+#include "bsp/app/grid_light.hpp"
+#include "bsp/app/material_morph_draw.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/material.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/q3/client/q3_model_meshes.hpp"
-#include "shooters_edge/q3/defs/q3_figure_files.hpp"
-#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
+#include "shooters_edge/games/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/games/q3/defs/q3_figure_files.hpp"
+#include "shooters_edge/games/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace ca = ge::classic::app;
 namespace ct = ge::classic::content;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 
 // A picture source that has every file.
 bool any_picture(std::string_view, ge::assets::Image* out) {

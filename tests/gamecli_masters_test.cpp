@@ -1,4 +1,4 @@
-// engine/gamecli/masters.cpp: `masters add`, `masters` and `masters remove` keep the files of the
+// engine/cli/game/masters.cpp: `masters add`, `masters` and `masters remove` keep the files of the
 // shared servers folder, asking only unless told to announce.
 //
 // ge:summary Test: the game CLI keeps the masters every program shares
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "net/shared_servers.hpp"
 #include "temp_dir.hpp"
 

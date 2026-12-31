@@ -19,8 +19,8 @@
 //
 // ge:summary Runs classic enhance for every game a hub shows: letters first, then what is looked at
 // ge:keywords hub enhancer upscale background queue letters-first sooner map-first enhance-job busy
-// ge:keywords fs_enhance_auto hub_enhancer classicenhance
-// ge:skill net classicenhance
+// ge:keywords fs_enhance_auto hub_enhancer enhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_enhancer_test.cpp
 #pragma once
 
@@ -30,7 +30,7 @@
 #include <string>
 #include <string_view>
 
-namespace ge::classicenhance {
+namespace ge::enhance {
 struct RunOptions;
 }
 
@@ -40,8 +40,7 @@ class Enhancer {
  public:
   // `root`: the cache's (the player's own when empty). `how`: classic enhance's options, copied
   // (null: the game's own, so what one makes the other finds).
-  explicit Enhancer(std::filesystem::path root = {},
-                    const ge::classicenhance::RunOptions* how = nullptr);
+  explicit Enhancer(std::filesystem::path root = {}, const ge::enhance::RunOptions* how = nullptr);
   ~Enhancer();  // the run going on is stopped, to be taken up by the next
   Enhancer(const Enhancer&) = delete;
   Enhancer& operator=(const Enhancer&) = delete;

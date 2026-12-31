@@ -10,7 +10,7 @@
 // ge:keywords screen-module hosted-module stretch-pic refdef refentity glconfig name-handle
 // ge:keywords screen draw_picture lay_thing draw_view give_screen mod-hud mod-menu
 // ge:keywords register_font font-image glyphs team-arena
-// ge:skill gen3 progs ui
+// ge:skill gen3 quakec ui
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once
 

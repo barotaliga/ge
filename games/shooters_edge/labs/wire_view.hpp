@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "lab/raster.hpp"
@@ -44,7 +44,7 @@ struct WireEdge {
 
 // Every face outline of the map's world model, each edge once (a triangle's edge inside one face
 // is not an outline; an edge two faces share is kept once).
-inline std::vector<WireEdge> wire_edges(const ge::brush::Map& map) {
+inline std::vector<WireEdge> wire_edges(const ge::bsp::Map& map) {
   struct Key {
     int32_t a[3], b[3];
     bool sky, liquid;
@@ -54,14 +54,14 @@ inline std::vector<WireEdge> wire_edges(const ge::brush::Map& map) {
   };
   std::vector<Key> keys;
   if (map.models.empty()) return {};
-  const ge::brush::Model& world = map.models[0];
+  const ge::bsp::Model& world = map.models[0];
   std::vector<std::pair<uint32_t, uint32_t>> local;
   for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; s++) {
     if (s >= map.surfaces.size()) break;
-    const ge::brush::Surface& surf = map.surfaces[s];
-    const bool sky = surf.kind == ge::brush::SurfaceKind::sky ||
+    const ge::bsp::Surface& surf = map.surfaces[s];
+    const bool sky = surf.kind == ge::bsp::SurfaceKind::sky ||
                      (surf.texture < map.textures.size() && map.textures[surf.texture].sky);
-    const bool liquid = surf.kind == ge::brush::SurfaceKind::liquid;
+    const bool liquid = surf.kind == ge::bsp::SurfaceKind::liquid;
     local.clear();
     for (uint32_t t = 0; t + 2 < surf.count; t += 3)
       for (int e = 0; e < 3; e++) {

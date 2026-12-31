@@ -2,7 +2,7 @@
 //
 // ge:summary The QC adapter: the mirror, nested calls, the hooks, the seam's builtins
 // ge:keywords qc progs adapter mirror sync hooks spawn remove setorigin nested-call
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #include "shooters_edge/sim/qc_program.hpp"
 
@@ -14,12 +14,12 @@
 #include <utility>
 
 #include "core/output.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
 
 namespace shooters_edge::sim {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 namespace {
 

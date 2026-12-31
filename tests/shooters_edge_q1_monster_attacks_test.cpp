@@ -1,5 +1,5 @@
-// Quake's monsters' attacks as one code (q1/defs/q1_monster_attacks.hpp): what each does on which
-// step, played over a host that only writes down what it is told.
+// Quake's monsters' attacks as one code (games/q1/defs/q1_monster_attacks.hpp): what each does on
+// which step, played over a host that only writes down what it is told.
 //
 // ge:summary Quake's monsters' attacks step by step over a recording host
 // ge:keywords q1_acts monster-attack one-path cr_monsters knight-charge scrag-spit
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/defs/q1_monster_attacks.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_attacks.hpp"
 
 #if SE_BUILT_Q1
 namespace acts = ge::classic::q1_acts;

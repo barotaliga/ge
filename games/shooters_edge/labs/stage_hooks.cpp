@@ -9,7 +9,7 @@
 #include <fstream>
 #include <map>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 
 namespace shooters_edge::labs {
 
@@ -42,9 +42,9 @@ bool stage_within(ge::shooter::Vec3f at, float radius, ge::shooter::Vec3f lo,
   return ge::shooter::length(at - nearest) <= radius;
 }
 
-std::string stage_hall(const std::filesystem::path& base, ge::brush::Family family,
+std::string stage_hall(const std::filesystem::path& base, ge::bsp::Family family,
                        const std::vector<StageKeys>& things, std::string& error) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const auto box = [](float x0, float y0, float z0, float x1, float y1, float z1) {
     const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
     return br::box_brush(lo, hi);

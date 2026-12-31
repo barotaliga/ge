@@ -1,10 +1,10 @@
-// Return to Castle Wolfenstein's connection graph (rtcw/hud/rtcw_hud_connection.hpp): where the
-// graph stands, and the notice and the plug when the server stopped answering.
+// Return to Castle Wolfenstein's connection graph (games/rtcw/hud/rtcw_hud_connection.hpp): where
+// the graph stands, and the notice and the plug when the server stopped answering.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's connection graph and interrupted notice
 // ge:keywords test rtcw rtcw_hud_connection lag-graph connection-interrupted
 // ge:skill testing ui
-#include "shooters_edge/rtcw/hud/rtcw_hud_connection.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud_connection.hpp"
 
 #include <algorithm>
 

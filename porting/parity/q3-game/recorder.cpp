@@ -1,7 +1,7 @@
 // THE RULES' RECORDER (porting/parity/q3-game/README.md): runs the reference's own game module,
 // compiled by the reference's module compiler (build.sh), on our module VM beside our rules in
-// C++, over the recorded matches of games/shooters_edge/q3/server/q3_scenarios, and compares the
-// two after EVERY step a server takes: each entity's wire state and server part, each player's
+// C++, over the recorded matches of games/shooters_edge/games/q3/server/q3_scenarios, and compares
+// the two after EVERY step a server takes: each entity's wire state and server part, each player's
 // state, the numbered texts, what clients and the console were sent, who was dropped, the doors'
 // portals, the log. It then writes tests/golden/shooters_edge_q3_game.txt from our rules' run.
 //
@@ -24,16 +24,16 @@
 
 #include "core/libm/libm.hpp"
 #include "gen3/text.hpp"
-#include "progs/qvm.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/net/q3_delta.hpp"
-#include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "quakec/qvm.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/net/q3_delta.hpp"
+#include "shooters_edge/games/q3/server/q3_rules.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
@@ -1029,7 +1029,7 @@ int main(int argc, char** argv) {
   if (!check && !failed && only.empty()) {
     const std::vector<std::string> lines = sv::q3_game_recording(map);
     std::ofstream out(argv[2]);
-    out << "# Quake III Arena's rules over their recorded matches (q3/server/q3_scenarios):\n"
+    out << "# Quake III Arena's rules over their recorded matches (games/q3/server/q3_scenarios):\n"
            "# scenario, frame, the hash of every step's outcome so far, the level's clock, the\n"
            "# entity slots used, the players playing, the commands sent to clients, the log's "
            "size.\n";

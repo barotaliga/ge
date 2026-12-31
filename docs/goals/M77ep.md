@@ -7,7 +7,7 @@ The last of the settings M77j lists. It needs packs that carry the translations:
 
 ## What it does
 
-`rtcw/hud/rtcw_language` reads what the mounted packs hold: the two lists under `scripts/`, and the
+`games/rtcw/hud/rtcw_language` reads what the mounted packs hold: the two lists under `scripts/`, and the
 packs' own pages in English beside the same pages in the language, item by item, so that a button's
 word is found though no list has it. The multiplayer packs are asked even while the campaign is
 played: the lists are in them. Everything the match says goes through `rtcw_say`: the HUD, the

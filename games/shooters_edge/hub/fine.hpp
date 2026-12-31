@@ -11,16 +11,16 @@
 // The plain look is served until then, and for whatever cannot be made. Nothing here waits.
 //
 // ge:summary The hub's pages given the upscaled letters and pictures there are, the rest set off
-// ge:keywords hub fine_skin enhance background letters scoreboard-pictures banner classicenhance
+// ge:keywords hub fine_skin enhance background letters scoreboard-pictures banner enhance
 // ge:keywords upscaled cache hub_fine_skin
-// ge:skill net classicenhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_fine_test.cpp
 #pragma once
 
 #include <string_view>
 
 #include "hub/skin.hpp"
-#include "shooters_edge/client/hub_board.hpp"
+#include "shooters_edge/client/hud/hub_board.hpp"
 
 namespace shooters_edge::hub {
 

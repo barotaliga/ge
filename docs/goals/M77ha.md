@@ -7,7 +7,7 @@ The map drew a player only when the recording named a model for him. The third g
 never do (a player's figure comes from his settings, in parts), so their maps were empty and Space
 found no one to follow.
 
-- **One question for every game**: `player_stands` (`games/shooters_edge/client/demo_players.hpp`).
+- **One question for every game**: `player_stands` (`games/shooters_edge/client/demos/demo_players.hpp`).
   A player shows when the frame has him; the one whose recording it is stands under his own eye when
   he was sent no entity of himself. A game that hides a player by giving him no model says so in its
   module's row (`modelless_is_hidden`: Quake, Quake II).

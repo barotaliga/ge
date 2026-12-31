@@ -1,6 +1,6 @@
-// The window's join to the campaign's server (rtcw/net/rtcw_remote.hpp) over a wire in memory:
-// the level is told and drawn, the player walks ahead of the server's word without a miss, his
-// weapon words choose what he holds, and he leaves. A match is joined the same way.
+// The window's join to the campaign's server (games/rtcw/net/rtcw_remote.hpp) over a wire in
+// memory: the level is told and drawn, the player walks ahead of the server's word without a miss,
+// his weapon words choose what he holds, and he leaves. A match is joined the same way.
 //
 // ge:summary Tests of the window's join to Return to Castle Wolfenstein's campaign
 // ge:keywords rtcw remote join run-ahead weapon-choice campaign test
@@ -15,31 +15,31 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_hands.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_remote.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_hands.hpp"
-#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_remote.hpp"
-#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;

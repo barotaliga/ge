@@ -23,7 +23,7 @@
 //
 // ge:summary The entity pool: a vector of edicts that marks each one handed out writable
 // ge:keywords edict-pool edicts marks open written settled shut watch bookkeeping dirty mirror
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooter_edict_pool_test.cpp
 #pragma once
 

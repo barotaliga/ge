@@ -1,8 +1,9 @@
 // Tests: what each classic game calls its things and the pictures its bar shows for them
 // (profiles/thing_labels.hpp), held to the games' own tables, and where another game wears them:
-// Quake's pickup words and bar (client/remix_names.hpp), Quake II's item names and pictures
-// (q2/server/q2_bar.cpp) and Quake III Arena's weapon bar and pickup line
-// (q3/client/q3_worn_names.hpp); and the pictures read and fitted (classic/thing_picture.hpp).
+// Quake's pickup words and bar (client/remix/remix_names.hpp), Quake II's item names and pictures
+// (games/q2/server/q2_bar.cpp) and Quake III Arena's weapon bar and pickup line
+// (games/q3/client/q3_worn_names.hpp); and the pictures read and fitted
+// (classic/thing_picture.hpp).
 //
 // ge:summary Tests: another game's names and icons in each game's bar and pickup words
 // ge:keywords test thing_label own_title worn_name_lines dress_bar q3_worn_names bar-icon cr_items
@@ -15,36 +16,36 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_live.hpp"
-#include "shooters_edge/client/remix_names.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_live.hpp"
+#include "shooters_edge/client/remix/remix_names.hpp"
+#include "shooters_edge/games/q1/hud/q1_hud_items.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_names.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/hud/q3_hud_feed.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
 #include "shooters_edge/profiles/thing_labels.hpp"
-#include "shooters_edge/q1/hud/q1_hud_items.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q3/client/q3_worn_names.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/hud/q3_hud_feed.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/wad.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 namespace hud = shooters_edge::hud;

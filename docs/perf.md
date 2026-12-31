@@ -29,7 +29,7 @@ Every row kept every level digest (v10: `0b310d692fbf2dee`, v1: `4c49f555e1c4e25
 | Change | v10 (ski area) | v1 (single piste) | Where |
 | --- | --- | --- | --- |
 | The x86-64 baseline raised to AVX2 (x86-64-v3), the compiler vectorising on its own | about −11% | | `ge_isa`, root `CMakeLists.txt` |
-| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `kits/mountain/mapgen/ski_routes.cpp` |
+| The ski routes' search keeps each step's felled metres instead of walking the line through the trees on every visit | about −8% | | `games/fall_line/kits/mountain/mapgen/ski_routes.cpp` |
 | The mountain's rows baked in bands on threads | about −12% | most of the v1 gain | `engine/core/parallel.hpp`, `massif.cpp`, `terrain.cpp` |
 | All three, together | 2906 ms → 2154 ms (−26%) | 542 ms → 277 ms (−49%) | |
 | The piste's nearest-point lookup on a dense grid over the cells it touches (was a hash map), and both it and the network index walking each ring only where it crosses the occupied cells | 2156 ms → 1543 ms (−28%) | 280 ms → 257 ms (−8%) | `query.cpp`, `net_index.hpp` |
@@ -146,7 +146,7 @@ Measured with `build/release/labs se-timedemo --basedir=<the shareware game> --d
 
 | Change | bsp.shadows (median ms) | frame span (median ms) | Average fps | Where |
 | --- | --- | --- | --- | --- |
-| The shadow maps kept: a light's six cube faces drawn when it takes a slot, not every frame; the sun's, the zenith's and the fall's maps when their camera moves (the modern look drew up to 32 lights x 6 faces of the whole map, and two 2048² maps of it, every frame) | 438 → 0.01 (17 at p95: lights new to the eye) | 563 → 127 | 1.8 → 7.6 | `brush/app/bsp_draw.cpp` |
+| The shadow maps kept: a light's six cube faces drawn when it takes a slot, not every frame; the sun's, the zenith's and the fall's maps when their camera moves (the modern look drew up to 32 lights x 6 faces of the whole map, and two 2048² maps of it, every frame) | 438 → 0.01 (17 at p95: lights new to the eye) | 563 → 127 | 1.8 → 7.6 | `bsp/app/bsp_draw.cpp` |
 
 What is left is the map's colour pass (`bsp`, 76 ms of the 127 here): the filtered texels, up to
 160 lights a pixel and their cube shadows, and the sun's and the sky's maps.
@@ -159,11 +159,11 @@ byte the same (`se-client` on e1m1 and on the fixture, against `main`'s, on the 
 
 | Change | GPU span (median ms) | Frame (median ms) | Average fps | Where |
 | --- | --- | --- | --- | --- |
-| A bilinear tap wraps its texel once and finds its neighbours by compare, not four wraps of two divisions each (the albedo's filter and the relief's march) | 7.52 → 7.36 | | | `brush/app/bsp.wgsl` |
-| The light grid: a pixel loops over the lights its 4 m world cell lists, not all of the frame's up to 160 (2 m cells: 0.1 ms less GPU, more than that in binning) | 7.36 → 5.08 | 8.48 → 6.26 | 114 → 157 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
-| A light wholly in its cube's shadow is skipped before its highlight (each sum would add 0) | 5.08 → 5.02 | | | `brush/app/bsp.wgsl` |
-| The draw's pipeline made twice from one shader: a frame of v2 lit in real time with no weather takes the one compiled with only that path (`kLitOnly`, a WGSL override), so it carries no lightmap, rebake or weather code. TAKEN OUT (M75: a GPU's compiler failed on the folded copy) AND BACK as an entry point of its own (`fs_lit`), which reaches 92 of the shader's functions where the constant left all 107 in the source: Quake II's `demo1` in the modern look on the M3 Max, GPU median 9.17 → 7.66 ms a frame against the one full pipeline (the modern look's entries carry no classic look's code either) | 5.02 → 4.85 | 6.26 → 6.05 (both rows) | 157 → 163 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
-| Two small trades, judged by eye (the first rows to change the picture): the flames' march in 14 steps, not 28 (`gpu-flames`: 32 to 100 dB, a finer grain on the `wind` shot's thin tongues in a still frame), and the parallax's in two steps a texel the ray crosses, at most as many as before (e1m1: 0.00 to 0.03% of pixels, 55 dB and up) | 4.34 → 4.04 | | | `render/flame.wgsl`, `brush/app/bsp.wgsl` |
+| A bilinear tap wraps its texel once and finds its neighbours by compare, not four wraps of two divisions each (the albedo's filter and the relief's march) | 7.52 → 7.36 | | | `bsp/app/bsp.wgsl` |
+| The light grid: a pixel loops over the lights its 4 m world cell lists, not all of the frame's up to 160 (2 m cells: 0.1 ms less GPU, more than that in binning) | 7.36 → 5.08 | 8.48 → 6.26 | 114 → 157 | `bsp/app/bsp_draw.cpp`, `bsp.wgsl` |
+| A light wholly in its cube's shadow is skipped before its highlight (each sum would add 0) | 5.08 → 5.02 | | | `bsp/app/bsp.wgsl` |
+| The draw's pipeline made twice from one shader: a frame of v2 lit in real time with no weather takes the one compiled with only that path (`kLitOnly`, a WGSL override), so it carries no lightmap, rebake or weather code. TAKEN OUT (M75: a GPU's compiler failed on the folded copy) AND BACK as an entry point of its own (`fs_lit`), which reaches 92 of the shader's functions where the constant left all 107 in the source: Quake II's `demo1` in the modern look on the M3 Max, GPU median 9.17 → 7.66 ms a frame against the one full pipeline (the modern look's entries carry no classic look's code either) | 5.02 → 4.85 | 6.26 → 6.05 (both rows) | 157 → 163 | `bsp/app/bsp_draw.cpp`, `bsp.wgsl` |
+| Two small trades, judged by eye (the first rows to change the picture): the flames' march in 14 steps, not 28 (`gpu-flames`: 32 to 100 dB, a finer grain on the `wind` shot's thin tongues in a still frame), and the parallax's in two steps a texel the ray crosses, at most as many as before (e1m1: 0.00 to 0.03% of pixels, 55 dB and up) | 4.34 → 4.04 | | | `render/flame.wgsl`, `bsp/app/bsp.wgsl` |
 
 At 1280x720 the span went from 2.15 to 1.75 ms, but the frame stayed at 3.0 ms: the lab then
 waited for every frame before the next, so its frame held the GPU's round trip (below).
@@ -176,7 +176,7 @@ GPU's round trip (0.6 ms on the M3 Max) shorter than before at the same GPU cost
 
 | Change (CPU) | `bsp.grid` (median ms, 720p / 1440p) | Where |
 | --- | --- | --- |
-| The light grid binned by runs: each row of cells along x a light's reach touches is one run from one square root, not a sphere test a cell, and the lists are the same lights in the same order (every picture the same) | 0.124 / 0.206 → 0.072 / 0.116 | `brush/app/bsp_draw.cpp` |
+| The light grid binned by runs: each row of cells along x a light's reach touches is one run from one square root, not a sphere test a cell, and the lists are the same lights in the same order (every picture the same) | 0.124 / 0.206 → 0.072 / 0.116 | `bsp/app/bsp_draw.cpp` |
 
 Models' shadows (M54), the same demo and Mac at 2560x1440, every build run alternately with main's
 (14.7 ms), found by switching each part off in a scratch build and by `se-timedemo`'s GPU time by
@@ -184,8 +184,8 @@ pass (`gpu.pass.<name>`):
 
 | Change | GPU span (median ms) | Where |
 | --- | --- | --- |
-| The moving casters' 48 cube faces (8 lights) drawn as one atlas in one pass, a viewport a face, not a pass each: on the M3 Max a pass cost about 0.12 ms whatever it drew (`bsp.shadows` 3.8 to 0.09 ms at 960x540) | 22.7 → 18.1 | `brush/app/bsp_draw.cpp`, `bsp.wgsl` |
-| The blocker search reads the casters' cube alone, so a point no figure stands before skips the filter; the world's kept cube one compare again (its 4-tap soft filter cost 1.2); the capsules near a pixel found once, not for every light; the Vogel discs as constant tables turned by one spin a pixel | 18.1 → 15.7 | `brush/app/bsp.wgsl` |
+| The moving casters' 48 cube faces (8 lights) drawn as one atlas in one pass, a viewport a face, not a pass each: on the M3 Max a pass cost about 0.12 ms whatever it drew (`bsp.shadows` 3.8 to 0.09 ms at 960x540) | 22.7 → 18.1 | `bsp/app/bsp_draw.cpp`, `bsp.wgsl` |
+| The blocker search reads the casters' cube alone, so a point no figure stands before skips the filter; the world's kept cube one compare again (its 4-tap soft filter cost 1.2); the capsules near a pixel found once, not for every light; the Vogel discs as constant tables turned by one spin a pixel | 18.1 → 15.7 | `bsp/app/bsp.wgsl` |
 
 What the relief still costs at 1440p is its work: the parallax's march 0.41 ms (its steps 0.28,
 the loop's presence the rest; a coarser mip for the march saves nothing), the highlights 0.26,
@@ -207,17 +207,17 @@ land 0.10 (the cloud marched at a quarter of the pixels costs what every pixel d
 | Change | GPU span (median ms) | Where |
 | --- | --- | --- |
 | The shore's wet band (a full-screen triangle a pool) scissored to the slab it can darken on the screen, and not drawn for a body with no band: every pixel the same (dm3's pools, byte for byte) | the band 0.26 → 0.14 | `render/water.cpp` |
-| The mirror's fragments beyond the water's plane dropped before they are shaded, not after | both rows: the top 6.52 → 6.38 (main's run against this tree's) | `brush/app/bsp.wgsl` |
+| The mirror's fragments beyond the water's plane dropped before they are shaded, not after | both rows: the top 6.52 → 6.38 (main's run against this tree's) | `bsp/app/bsp.wgsl` |
 | `r_quality medium` against the top (shadows hard-edged with no capsules, the water's reflection marched off the screen and no sun under it, the sky with no far land) | 6.38 → 5.21 (frame 6.63 → 5.49) | the stops, `shooters_edge/menu/quality.cpp` |
 | `r_quality low` (no figure's shadow, a still and unreflecting pool, our sky with its mean cloud) | 6.38 → 4.67 | |
 | The light shafts under water marched at a quarter of the pixels in a pass of their own (`water.shafts`, read back filtered by `water.under`), each wave read once for eight of their sixteen steps with its sine turned on from step to step (under one level surface the steps' points on it lie on a line). The shafts were 95% of `water.under`: an eye under dm3's water cost 15 ms of a 21 ms frame at 2560x1440. The same shafts, their step noise a little coarser before the resolve (`gpu-underwater`'s shafts picture 37.6 dB; the others 54 dB and over) | the shafts and the view on the software adapter 998 → 165 (the shafts 944 → 94) | `render/underwater.wgsl`, `render/underwater.cpp` |
-| The figures' soft shadows searched only where a figure can be: each light with a casters' cube carries them as at most 4 cones of ways and the nearest any comes (`caster_cones`), and a pixel outside them skips the blocker search; each casters' cube face draws only the figures whose box reaches it (`box_in_face`). No pixel changes (a debug shader that painted any skipped pixel whose search would have found a blocker painted none) | dm3 at 2560x1440 on the M3 Max: the top 6.96 → 6.64; the shadows' price 1.27 → 0.96. Software adapter, demo1: the casters' cubes 17.9 → 9.3, the map's pass 38.9 → 34.0 | `brush/app/casters.cpp`, `brush/app/bsp.wgsl`, `brush/app/bsp_draw.cpp` |
+| The figures' soft shadows searched only where a figure can be: each light with a casters' cube carries them as at most 4 cones of ways and the nearest any comes (`caster_cones`), and a pixel outside them skips the blocker search; each casters' cube face draws only the figures whose box reaches it (`box_in_face`). No pixel changes (a debug shader that painted any skipped pixel whose search would have found a blocker painted none) | dm3 at 2560x1440 on the M3 Max: the top 6.96 → 6.64; the shadows' price 1.27 → 0.96. Software adapter, demo1: the casters' cubes 17.9 → 9.3, the map's pass 38.9 → 34.0 | `bsp/app/casters.cpp`, `bsp/app/bsp.wgsl`, `bsp/app/bsp_draw.cpp` |
 | The shafts under water: tops at one level count as one surface (dm3's pool is two), so they take the one-top march, and that march skips the waves its blur smooths away at all eight of a group's steps, as `caustic_at` already did. Every picture the same, byte for byte (`gpu-underwater`'s six) | software adapter, `gpu-underwater` at its size, `water.shafts` + `water.under` looking across 42.84 → 36.57 (the shafts 20.3 → 12.4), looking up 33.94 → 32.01; the M3 Max on the dm3 bots demo (the tops alone): span p95 13.12 → 12.78 | `render/underwater.cpp`, `render/underwater.wgsl` |
 | The shafts under water: a wave its blur keeps whole at all eight of a group's steps (its length at least four times the widest blur, and no gust lifting its height) adds its sine at each step without the per-step weights. The Mac's limiter trace had the shafts bound by F32 arithmetic (81%), so fewer multiplies per step is the lever. Every picture the same, byte for byte (`gpu-underwater`'s six) | the M3 Max on the dm3 bots demo at 2560x1440: `water.shafts` 2.849 → 2.629 ms (−8%), `water.under` 1.231 → 1.121, span p95 13.97 → 13.58 | `render/underwater.wgsl` |
-| A shadow cube's face and uv found by comparisons instead of an index into the vector (`cube_uv`), read for every lit pixel and every shadowed light: the same face and uv to the bit (`gpu-bsp`, `gpu-lights` and `shadows` keep their digests) | software adapter, `se-timedemo` demo1 at 480x270, the map's pass 34.56 → 33.14 (three runs against two) | `brush/app/bsp.wgsl` |
+| A shadow cube's face and uv found by comparisons instead of an index into the vector (`cube_uv`), read for every lit pixel and every shadowed light: the same face and uv to the bit (`gpu-bsp`, `gpu-lights` and `shadows` keep their digests) | software adapter, `se-timedemo` demo1 at 480x270, the map's pass 34.56 → 33.14 (three runs against two) | `bsp/app/bsp.wgsl` |
 | Hull 0's contents by cubes (`contents_cells`): a 16-unit grid over the world, each cube holding the one contents number every point within a unit of it falls into, found once per map in parallel (~60 ms on dm3); `point_contents` answers a point in such a cube without walking the tree. The water level's three samples in every simulated move were a third of the bots' map graph build. Same answers (a test checks random points and points either side of every axial plane; `se-load`'s match digests unchanged) | `se-load --map=dm3 --players=2 --minutes=0.01` (the load with the bots' graph), wall clock on four cores: dm3 6.5 → 3.0 s, e1m1 4.6 → 2.6 s; the graph alone 1.6 → 0.7 s on dm3 | `shooter/hull.cpp` |
 | The bots' escapes from a liquid (`nav_add_escapes`) proven column by column on every thread, a batch of columns at a time, then taken in the columns' order counting the proof budget as one thread would: the same escapes, counts and links (checked on dm3, e1m1, e1m4, e1m7, e2m6, e3m6, e4m3 and start, five of them spending the whole budget) | `se-load --map=<m> --players=2 --minutes=0.01`, wall clock on four cores: dm3 3.0 → 2.0 s, e1m1 2.6 → 2.0 s | `shooterbots/escape.cpp` |
-| Shooter's Edge's `r_scale`: the 3D picture drawn at a share of the window a side and upscaled by TAA-U (default 1: unchanged). A setting the player or the quality slider trades for speed, not a free win | software adapter, `se-timedemo` demo1 at 640x360, stride 4, `--price-cvars`: all on 194 ms; 0.85 saves 8.7 ms, 0.75 22.5, 0.5 43.0 (span). The Mac, dm3 bots demo at 2560x1440, stride 4: 0.85 saves 0.80 ms, 0.75 1.82 (median 4.38, p95 9.39), 0.5 3.80 (median 2.33, p95 4.49); noise 0.4 | `shooters_edge/client/world_draw.cpp` |
+| Shooter's Edge's `r_scale`: the 3D picture drawn at a share of the window a side and upscaled by TAA-U (default 1: unchanged). A setting the player or the quality slider trades for speed, not a free win | software adapter, `se-timedemo` demo1 at 640x360, stride 4, `--price-cvars`: all on 194 ms; 0.85 saves 8.7 ms, 0.75 22.5, 0.5 43.0 (span). The Mac, dm3 bots demo at 2560x1440, stride 4: 0.85 saves 0.80 ms, 0.75 1.82 (median 4.38, p95 9.39), 0.5 3.80 (median 2.33, p95 4.49); noise 0.4 | `shooters_edge/client/world/world_draw.cpp` |
 
 THE CODE A PIXEL DOES NOT TAKE (M124). The modern look's frame had grown to twice its time since
 the round above, and no switch's price added up to it. Knocking code OUT of the faces' shader, not
@@ -244,7 +244,7 @@ look is at 45 dB under dm3's water and 60 dB and up in every other view but one 
 
 | What changed | Where |
 | --- | --- |
-| The rays' walks are in a set of pipelines of their own (`kLooksRays`, the shader's `rays` feature), loaded when `r_raytrace` is on | `brush/app/bsp.wgsl`, `bsp_draw_looks.cpp` |
+| The rays' walks are in a set of pipelines of their own (`kLooksRays`, the shader's `rays` feature), loaded when `r_raytrace` is on | `bsp/app/bsp.wgsl`, `bsp_draw_looks.cpp` |
 | The faces lit by their lightmaps or the rebake are drawn by a pipeline with no real-time light in it; the few the rebake never reached (doors, lifts) by the lit one (`vs_live`) | the same |
 | The faces' depth first, then their colour where it is equal, in every modern frame and in the second views (the water's mirror and up view, the room's probe, a teleporter's window), so each pixel is shaded once | `bsp_draw.cpp`, `bsp_views.cpp` |
 | No mirror drawn for a pool no part of which can be on the screen: past one side of the view, or no leaf at its surface in the eye's visible set (`pool_may_show`) | `bsp_liquids.cpp` |
@@ -267,7 +267,7 @@ runs (`FaceClass`), each drawn by the shortest entry that lights it right. The s
 
 | What changed | Where |
 | --- | --- |
-| Each solid face drawn with the moment's lights only where one reaches its box from its lit side, with the sky only where its leaf can see one by the map's visibility, else with neither | `brush/app/face_reach.cpp`, `bsp_cull.wgsl`, `bsp.wgsl` |
+| Each solid face drawn with the moment's lights only where one reaches its box from its lit side, with the sky only where its leaf can see one by the map's visibility, else with neither | `bsp/app/face_reach.cpp`, `bsp_cull.wgsl`, `bsp.wgsl` |
 | The moment's lights read off the light grid's list for the pixel's cell, each one's place tested before the whole of it is read (Quake II's demo has 10 to 32 a frame) | `bsp.wgsl` |
 | The lights whose figures throw shadows in a short list of their own in the frame's uniforms, not found among all the map's lights at each pixel | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
 
@@ -299,7 +299,7 @@ one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
 
 THE FIGURES' SHADOWS ASKED ONLY WHERE ONE CAN FALL (M124). That pass covers the screen, and each
 pixel walked every light whose figures throw shadows and searched its cube. Now the CPU marks where
-those shadows can lie (`brush/app/figure_cells.hpp`): a grid of cells over the view with a bit a
+those shadows can lie (`bsp/app/figure_cells.hpp`): a grid of cells over the view with a bit a
 light, which most pixels read as empty, then for a light that is named how near to it the nearest
 figure stands along that way. A figure the map's visibility hides from a light throws no shadow of
 it (over half of them in Quake's maps and base1). Medians of three runs each of base and change in
@@ -397,7 +397,7 @@ THE RELIEF, THE SKY OVER A SPECK, AND THE MOTION (M124). Three small cuts of the
 The relief's march (`parallax` in `bsp.wgsl`) worked out its texture's place in the atlas and four
 clamped texels at each of its up to 14 steps; it works the place out once and takes one filtered
 read a step. Each puff and speck asks whether the sky is over it by a march up the map
-(`brush::march`), which walked down the tree from its root at every step; it now starts from the
+(`bsp::march`), which walked down the tree from its root at every step; it now starts from the
 first node whose answer may have changed. And the motion target is stored only when something reads
 it (an upscale, or made frames), not on every modern frame. Medians of three runs each in turn at
 2560x1440, `--stride=1` (Quake III's walls have no relief, and its gain is within the noise):
@@ -447,9 +447,9 @@ where the frame waits on the CPU; the pictures differ by no more than two runs o
 
 | What changed | Where |
 | --- | --- |
-| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
+| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `bsp/app/casters.cpp` |
 | A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
-| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `bsp/survey.cpp` |
 
 A second pass over the same half, medians of three runs each in turn at 480x270, `--stride=1`:
 
@@ -467,10 +467,10 @@ q3dm17 and q3dm7 are the same in both looks.
 | --- | --- |
 | The dust of a figure arriving: when a flake lands is a search of 30 halvings, asked of all 1400 each frame. A table of the landing at 257 even shares leaves out the flakes that cannot set off in this frame, and the search is asked of the rest | `shooters_edge/app/effects.cpp` (`Landing`) |
 | Which figures may stand between a light and a model tested 32 at once as balls in floats (`FigureRounds`), before any is looked at closely | `shooters_edge/app/effects.cpp` |
-| What the map says of a pool's surface (its leaves' clusters, which parts are over liquid) kept from frame to frame. Choosing the pool to mirror read every leaf of the map for each pool, 11 % of Quake II's frame | `brush/app/bsp_liquids.cpp` (`PoolSurface`) |
-| Two cones' union asked its arc cosine only where their chord does not already say it is wider than the best found | `brush/app/casters.cpp` (`surely_wider`) |
-| The lights of the moment against the walls: 32 faces' boxes at once, the plane asked of those near | `brush/app/bsp_cull.cpp` (`near_light`) |
-| A figure's shadow triangles written in place, each of a Quake III mesh's points turned once and not once a corner | `shooters_edge/client/world_models_place.cpp`, `world_materials.cpp` |
+| What the map says of a pool's surface (its leaves' clusters, which parts are over liquid) kept from frame to frame. Choosing the pool to mirror read every leaf of the map for each pool, 11 % of Quake II's frame | `bsp/app/bsp_liquids.cpp` (`PoolSurface`) |
+| Two cones' union asked its arc cosine only where their chord does not already say it is wider than the best found | `bsp/app/casters.cpp` (`surely_wider`) |
+| The lights of the moment against the walls: 32 faces' boxes at once, the plane asked of those near | `bsp/app/bsp_cull.cpp` (`near_light`) |
+| A figure's shadow triangles written in place, each of a Quake III mesh's points turned once and not once a corner | `shooters_edge/client/world/world_models_place.cpp`, `world_materials.cpp` |
 
 ### The colour of fire
 
@@ -495,7 +495,7 @@ liquid drawn see-through the map's own visibility was put aside and every face w
 4293 of 4295 on q3dm17, for its teleporters' glow, and 4318 of 5176 in Quake's demo1, whose maps set
 their own `wateralpha`. The reason holds only where the visibility was worked out with the liquids
 solid, so it is now kept in a map of version 46, and in the older ones put aside only in a frame with a
-see-through liquid's face in view (`kinds_may_show`, `brush/app/bsp_cull.hpp`). The same question
+see-through liquid's face in view (`kinds_may_show`, `bsp/app/bsp_cull.hpp`). The same question
 leaves out "bsp.liquids" where no such face is in view. Then the flames, the specks, the blasts, the
 beams' ribbons and the blended sprites, a pass each, are drawn in one (`render::OverPass`, "over"); the
 flames keep their own before the liquids where one is on screen, and the sprites theirs where hot air
@@ -513,7 +513,7 @@ it is another part of the void.
 
 THE REFLECTIONS' PICTURE AT HALF SIZE (M124). The scene kept for the next frame's reflections was
 copied whole in every frame. The games now keep half its width and height (`render::MirrorKeep`,
-`mirror_size` in `client/world_draw.cpp`), and all of it only under r_raytrace 2, whose polished floors
+`mirror_size` in `client/world/world_draw.cpp`), and all of it only under r_raytrace 2, whose polished floors
 are mirrors one looks into. The demos at 2560x1440, `--stride=1`, the demo's clock, M3 Max, medians of
 three runs in turn:
 
@@ -530,7 +530,7 @@ of its own, and 43 views of six Quake III maps are the same bit for bit.
 
 Then a floor's pixel whose share of the room is under a two-thousandth (looked down on, its Fresnel is
 4%, its gloss a twentieth and the strength a tenth) marches nothing (`kFaintShare` in
-`brush/app/bsp.wgsl`): Quake 191.1 to 192.0 fps, Quake II 216.3 to 218.4, demo2 187.7 to 187.6, Quake
+`bsp/app/bsp.wgsl`): Quake 191.1 to 192.0 fps, Quake II 216.3 to 218.4, demo2 187.7 to 187.6, Quake
 III 265.5 to 266.3, the smoothest floors still within one step of 255.
 
 Tried beside it and left out, since none paid:
@@ -557,10 +557,10 @@ unchanged (a settled frame of dm3 byte for byte the size of main's).
 | Change | No frame drawn at start | A map's load on the window's thread | Longest frame while a map loads | Where |
 | --- | --- | --- | --- | --- |
 | The pack's SHA-256 kept per pack (`find_cache` hashed the 179 MB pack every call: three times a world, again for the pictures and the enhance run) | | 1.25 s less | | `shooters_edge/classic/enhance/cached.cpp` |
-| The world's CPU half (`read_world`: the textures' and skins' PNGs, the rebake, the probes) on a thread, its pipelines polled (`PipelineSet::ready`) while frames go on, the window opened first on the title, the first pictures read on a thread and the enhance run's pack opened on its own | about 12 s → 0.6 s (the window's first frame), the menu up at 1.9 s | about 3.3 s → 0.22 s (`begin_world`'s uploads) | 3.3 s → 0.22 to 0.26 s (start: drawn 3.7 s after it was asked for; dm6: 2.1 s) | `client/map_load.hpp`, `world_draw.hpp`, `gpu/pipeline.hpp`, `classicenhance/progress.hpp` |
-| An enhance run that wrote nothing no longer makes the world again | about 5 s less | | | `client/main.cpp` |
-| The world's GPU half made in steps, one a frame (the frame's passes; the effects, the weapon and the 2D layer; the map; its models; the extras' three parts), each 5 to 25 ms; the other worlds' moon maps decoded and their mips worked once a process (115 ms every world's sky before); a shader module kept a device by its WGSL; the classic grade's palette search on the read's thread | | | 0.22 s → about 50 ms (dm6, start), the frame the new world is first drawn (its shadow cubes, all at once, as the renderer's first frame of a map does) | `client/world_draw.cpp`, `world_extras.hpp`, `render/moon_maps.cpp`, `gpu/pipeline.hpp` |
-| A new map's world warmed up offscreen before it is shown: a frame at a time, from where the player will stand, nothing drawn but the sky's tables and two new shadow cubes (a cube is the map drawn six times, about 6 ms of GPU on dm6; the first frame shown used to draw all 32 at once, a 60 ms GPU frame); the title's clouds at a quarter of the pixels spread over four frames (its GPU frame about 20–26 ms → 15) | | | about 50 ms → 27 to 36 ms (dm6, start; the title at start), at most one refresh missed | `client/map_load.hpp`, `world_draw.hpp`'s `warm_world`, `brush/app/bsp_draw.hpp`'s `first_all`, `encode_bsp_shadows` |
+| The world's CPU half (`read_world`: the textures' and skins' PNGs, the rebake, the probes) on a thread, its pipelines polled (`PipelineSet::ready`) while frames go on, the window opened first on the title, the first pictures read on a thread and the enhance run's pack opened on its own | about 12 s → 0.6 s (the window's first frame), the menu up at 1.9 s | about 3.3 s → 0.22 s (`begin_world`'s uploads) | 3.3 s → 0.22 to 0.26 s (start: drawn 3.7 s after it was asked for; dm6: 2.1 s) | `client/content/map_load.hpp`, `world_draw.hpp`, `gpu/pipeline.hpp`, `enhance/progress.hpp` |
+| An enhance run that wrote nothing no longer makes the world again | about 5 s less | | | `client/window/main.cpp` |
+| The world's GPU half made in steps, one a frame (the frame's passes; the effects, the weapon and the 2D layer; the map; its models; the extras' three parts), each 5 to 25 ms; the other worlds' moon maps decoded and their mips worked once a process (115 ms every world's sky before); a shader module kept a device by its WGSL; the classic grade's palette search on the read's thread | | | 0.22 s → about 50 ms (dm6, start), the frame the new world is first drawn (its shadow cubes, all at once, as the renderer's first frame of a map does) | `client/world/world_draw.cpp`, `world_extras.hpp`, `render/moon_maps.cpp`, `gpu/pipeline.hpp` |
+| A new map's world warmed up offscreen before it is shown: a frame at a time, from where the player will stand, nothing drawn but the sky's tables and two new shadow cubes (a cube is the map drawn six times, about 6 ms of GPU on dm6; the first frame shown used to draw all 32 at once, a 60 ms GPU frame); the title's clouds at a quarter of the pixels spread over four frames (its GPU frame about 20–26 ms → 15) | | | about 50 ms → 27 to 36 ms (dm6, start; the title at start), at most one refresh missed | `client/content/map_load.hpp`, `world_draw.hpp`'s `warm_world`, `bsp/app/bsp_draw.hpp`'s `first_all`, `encode_bsp_shadows` |
 
 Before, the start drew nothing for about 12 s: the first world made before the window opened
 (3.3 s: 1.65 s waiting on Dawn's pipeline compiles, 1.3 s of PNG decode, the rest hashing), the
@@ -737,7 +737,7 @@ solved at the throw, about 1.5 us) and nothing on the frames after.
 ## Quake III Arena's compiled modules
 
 Every Quake III game, client game and menu module runs on the compiled-module VM
-(`kits/progs/qvm.cpp`). Measured with a standalone -O2 driver around `load_qvm` and `qvm_call`
+(`kits/quakec/qvm.cpp`). Measured with a standalone -O2 driver around `load_qvm` and `qvm_call`
 (the VM's sample `fib(27)` twenty times; the game's own `cgame.qvm` and `qagame.qvm` called with a
 host that answers every system call 0), the best of six runs of each build interleaved, in the
 4-core Linux x86-64 container. Every call's result, instruction count, system calls and fault
@@ -745,8 +745,8 @@ were the same in both builds; the VM's tests and the Quake III labs' digests hel
 
 | Change | fib 27 x 20 | cgame | qagame | Where |
 | --- | --- | --- | --- | --- |
-| The handlers threaded: each ends by jumping through a table of the handlers' addresses (GCC's and Clang's labels as values; the switch stays elsewhere). Under valgrind's branch model the indirect jumps mispredicted 33% less and 7% fewer instructions ran | 457 → 412 ms (−10%) | | | `kits/progs/qvm.cpp` |
-| Four common pairs fused at load (LOCAL LOAD4 is 14% of the modules' neighbours, then CONST LOAD4, CONST ADD, CONST JUMP), each instruction still counted and its fault placed at its own index; the constant load's and the constant jump's checks proven by the loader instead of run each time | | | | `kits/progs/qvm.cpp` |
+| The handlers threaded: each ends by jumping through a table of the handlers' addresses (GCC's and Clang's labels as values; the switch stays elsewhere). Under valgrind's branch model the indirect jumps mispredicted 33% less and 7% fewer instructions ran | 457 → 412 ms (−10%) | | | `kits/quakec/qvm.cpp` |
+| Four common pairs fused at load (LOCAL LOAD4 is 14% of the modules' neighbours, then CONST LOAD4, CONST ADD, CONST JUMP), each instruction still counted and its fault placed at its own index; the constant load's and the constant jump's checks proven by the loader instead of run each time | | | | `kits/quakec/qvm.cpp` |
 | Both, together | 457 → 329 ms (−28%) | 11.0 → 7.9 ms (−28%) | 3.4 → 2.4 ms (−29%) | |
 
 ## Quake III Arena's timedemo and map load
@@ -762,18 +762,18 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | Change | load.world | Where |
 | --- | --- | --- |
 | The enhance cache's packs hashed only when a cache folder holds an enhanced stage, and then in parallel; the far land's mesh built at its first draw in the classic look, which never draws it | 6.0 → 3.4-3.8 s | `classic/enhance/cached.cpp`, `client/world_draw*.cpp` |
-| The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world_draw_read.cpp` |
+| The game folder's listings taken once for the world's read (`HoldFolderListings`): its 1,040 lookups of pictures the folder does not hold each listed the network-mounted folder | 3.80 → 3.62 s (−5%) | `classic/content/files.cpp`, `client/world/world_draw_read.cpp` |
 | The GPU's pipelines compiled on every hardware thread, not Dawn's default two: the engine hands Dawn its own platform (`gpu/dawn_platform.hpp`), whose worker pool is as wide as the machine | 3.57 → 3.0-3.2 s | `engine/gpu/dawn_platform.cpp`, `device.cpp` |
 | What the GPU's compilers made of each pipeline kept on disk (`gpu/pipeline_cache.hpp`: Dawn's blobs by key, `GE_GPU_CACHE`, 512 MiB cap), so a map loaded again, in this run or the next, builds its pipelines from the cache | cold 3.0-3.2 → warm 2.7-2.9 s | `engine/gpu/pipeline_cache.cpp` |
 | The renderer's CPU tables (the clouds' noise and billows, 0.17 s; the decals' atlas, 0.11 s) begun on a thread of their own by `render::start_bakes` when a game opens its window, so the map's load finds them made; each is a function-local static, so a caller that comes early waits for that one and the bytes are the same either way (`render_bakes_test`) | 0.28 s off the load's thread (release, four cores); the game calls it from its start | `engine/render/bakes.cpp` |
 | The sky's star cells and moon maps (the `sky.stars_moon` zone, 130-150 ms at every load in the modern look) worked once a process instead of at every load, and begun early on the bake thread (`star_texture_bytes`, `prepare_moon_maps`); the moon face's mips kept for its generation. A load then only uploads them; the bytes are the same code's (`render_bakes_test`) | a later load's stars 105 → 1-4 ms, moon face 31 → 1-3 ms (debug, ASan, `create_star_texture` and `create_moon_texture` timed three times in one process); the first load's moon maps off its thread | `engine/render/stars.cpp`, `moon.cpp`, `moon_maps.cpp`, `bakes.cpp` |
 | The far land's horizons: the bearings' sines once, and a step whose slope is clearly under the best one skips its arc tangent (the mesh's bytes unchanged: every kind at two sites hashed before and after, `far-land`'s digest held) | 15.6 → 14.0 s for every kind's mesh twice, 10% | `engine/render/far_land.cpp` |
 | The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
-| A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%; measured before the three rows above) | `client/world_draw_build.cpp` (`WorldDraw::pictured`) |
-| The modern look's far land built on a thread of its own beside the rest of the load, and taken when the world is made (`WorldDraw::far_build`) | Quake `demo1` on the M3 Max at `r_quality 5`: 1.49 → 1.29 s (`load.read.sky` 281 → 66 ms) | `client/world_draw_read.cpp`, `world_draw_build.cpp` |
-| The enhanced cache's pictures unpacked side by side: a map's textures each a band of the bake pool (`TextureSource` is asked from several threads), the models' skins on threads of their own (the far land holds the pool then); and a skin's place in the atlas settled by the sizes alone, so each is redrawn once | Quake `demo1` with an enhanced cache at `r_quality 5`, container: `load.read` 3.2-3.8 → 1.1-1.2 s with the row above (textures 0.77-0.91 → 0.30-0.36 s, models 1.40-1.52 → 0.69-0.76 s), `load.world` 5.6-6.6 → 4.0-4.6 s | `brush/app/draw_data_atlas.cpp`, `client/world_models_read.cpp` |
-| A match's figures (their models, skins and animation tables) opened on threads of their own while the items and the weapons are read; a figure more costs the read little | `four` with its players, container: the figures' part of the read 54-61 → 29 ms, `load.read.sky` 178-185 → 161-170 | `q3/client/q3_things_lights.cpp` |
-| Memory: the pixels only the GPU reads (the relief, the cover, the palette indices, the sky box, a 46 map's pictures) freed once the world's draw is made (`free_uploaded`); the textures and lightmaps stay for the streamed pages and the map from above | Quake `demo1` with an enhanced cache: 49 MB less held; `four`: 27 MB | `brush/app/draw_data.cpp`, `client/world_draw_build.cpp`, `world_materials.cpp` |
+| A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%; measured before the three rows above) | `client/world/world_draw_build.cpp` (`WorldDraw::pictured`) |
+| The modern look's far land built on a thread of its own beside the rest of the load, and taken when the world is made (`WorldDraw::far_build`) | Quake `demo1` on the M3 Max at `r_quality 5`: 1.49 → 1.29 s (`load.read.sky` 281 → 66 ms) | `client/world/world_draw_read.cpp`, `world_draw_build.cpp` |
+| The enhanced cache's pictures unpacked side by side: a map's textures each a band of the bake pool (`TextureSource` is asked from several threads), the models' skins on threads of their own (the far land holds the pool then); and a skin's place in the atlas settled by the sizes alone, so each is redrawn once | Quake `demo1` with an enhanced cache at `r_quality 5`, container: `load.read` 3.2-3.8 → 1.1-1.2 s with the row above (textures 0.77-0.91 → 0.30-0.36 s, models 1.40-1.52 → 0.69-0.76 s), `load.world` 5.6-6.6 → 4.0-4.6 s | `bsp/app/draw_data_atlas.cpp`, `client/world/world_models_read.cpp` |
+| A match's figures (their models, skins and animation tables) opened on threads of their own while the items and the weapons are read; a figure more costs the read little | `four` with its players, container: the figures' part of the read 54-61 → 29 ms, `load.read.sky` 178-185 → 161-170 | `games/q3/client/q3_things_lights.cpp` |
+| Memory: the pixels only the GPU reads (the relief, the cover, the palette indices, the sky box, a 46 map's pictures) freed once the world's draw is made (`free_uploaded`); the textures and lightmaps stay for the streamed pages and the map from above | Quake `demo1` with an enhanced cache: 49 MB less held; `four`: 27 MB | `bsp/app/draw_data.cpp`, `client/world/world_draw_build.cpp`, `world_materials.cpp` |
 
 A frame of the same demo (`four` at `r_quality 1`, 480x270, container, means over the run, before
 and after on a quiet machine):
@@ -781,14 +781,14 @@ and after on a quiet machine):
 | What changed | Before → after | Where |
 | --- | --- | --- |
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
-| A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
-| A map's rebaked light (`r_rebake`) is read in one call a file (`core::read_file`), its two bakes side by side, and the ratio of the two smoothed on every core. Each was read a byte at a time and smoothed on one thread. Loose files, enhanced sounds, saves and the rerelease's archive are read in one call too | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: `load.read.rebake` 119-122 → 42-45 ms, `load.read.sky` round it 138-141 → 60-63; the run's digest unchanged | `client/world_draw_read.cpp`, `classic/enhance/cached.cpp`, `kits/brush/light_sources.cpp` |
+| A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `games/q3/client/q3_things_meshes.cpp` |
+| A map's rebaked light (`r_rebake`) is read in one call a file (`core::read_file`), its two bakes side by side, and the ratio of the two smoothed on every core. Each was read a byte at a time and smoothed on one thread. Loose files, enhanced sounds, saves and the rerelease's archive are read in one call too | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: `load.read.rebake` 119-122 → 42-45 ms, `load.read.sky` round it 138-141 → 60-63; the run's digest unchanged | `client/world/world_draw_read.cpp`, `classic/enhance/cached.cpp`, `kits/bsp/light_sources.cpp` |
 | `core::read_file` asks the system for the whole file on an unbuffered `FILE`, and the search path's packs are read by it. A C++ stream's read goes 4 KB at a time in libc++ (macOS), whatever its size | 20 texture files read 20 times with clang and libc++ in the container: 384,806 reads, 3.4 GB/s → 13,206 reads, 7.4 GB/s; with libstdc++ a 32 MB file 6.5 → 5.7 ms | `engine/core/read_file.cpp`, `engine/vfs/search.cpp` |
 | The bake thread's work split in three (the moon's maps; the moon's face and the stars; the noise, marks and colours), each threaded within, so a load that comes soon after the window opens waits for less | not yet timed on the Mac, where the first load waited 21 to 24 ms in `sky.stars_moon` | `engine/render/bakes.cpp`, `moon.cpp` |
-| The far land's mesh is built with the load only at the skies' top stop, which alone draws it (`r_skies_quality` high: r_quality 9 and 10); below, it is left to the first frame that asks. Every modern load built it, kept the bake pool busy with it and waited for its end. MetalFX's side device and pass are made when the upscale first wants them, not by every load | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, `load.world` 3.4-3.5 → 2.5-2.6 s, `load.read` 0.56-0.59 → 0.43-0.47 s. On an M3 Max the two were 77 and 27 ms of the load. The run's digest unchanged | `client/world_draw_read.cpp`, `client/world_draw_internal.hpp` |
-| The map's read does its waiting side by side: the models are opened first and their enhanced skins unpack on threads of their own while the scene is read (`start_models`, `finish_models`), and so do the rebaked light and the search of the palette for the classic grade; the textures' atlas and the relief's mips are laid on every core; and the 3D-card look's second set of every texture is made only for a world read in that look (`look::read_for_gl`), half the atlas and about 50 MB of the GPU's memory in every other. No bit of any picture changes | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, medians of three runs each in turn on a busy host: `load.read` 536 → 376 ms (at most 0.7 of it the palette, from 18; the rebake 43 → 0.4), `load.bsp` about 320 → 215. Quake II demo2 359 → 239 ms and Quake III four 583 → 406 ms of `load.read`, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `client/world_draw_read.cpp`, `world_models_read.cpp`, `brush/app/draw_data_atlas.cpp` |
-| The enhanced cache's pictures are read straight off the disk (`StoredPng`): they lie there uncompressed, yet most of a read was two checksums and three copies. A wall's relief takes the channels it wants from its three files a row at a time. The textures go largest first, on up to 16 threads of the read's own (`core/side_work.hpp`; the shared pool has 8 and serves one call at a time), so no big one is begun last; the rebaked light starts first and is smoothed on such threads too, its sums across a row at once (78 → 45 ms on one core); the listed models are made side by side before the list is walked; and the skins' unpacked copies are shared, not copied, and shrunk a row at a time | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: medians of three runs each in turn, `load.read` 274 → 157 ms (`load.read.scene.textures` 112 → 55, `load.read.models` 113 → 47); Quake II demo2, no enhanced cache, 234 → 191, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `core/side_work.hpp`, `brush/light_sources.cpp`, `client/world_models_read.cpp` |
-| The same pictures read 128 KB at a time on the Mac too: its standard library fills a stream's read of any size 4 KB at a time unless the stream is given a buffer before it is opened (`StoredPng::open`). A glow is read a row at a time instead of as a picture of its own. And the atlases' levels are no longer written to zero, then filled, by one thread each: they are left unwritten and filled in 2 MB pieces side by side (`brush/app/texels.hpp`) | Twenty of the cache's files read twenty times on the container with the Mac's kind of library (libc++): 384,806 reads and 3.4 GB/s → 24,406 and 5.8 GB/s. Quake demo1, r_quality 5, enhanced cache, 4-core container, three runs each in turn: `load.read` 173-183 → 164-169 ms, the atlases made 13-21 → 7-14. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `brush/app/texels.hpp`, `draw_data_atlas.cpp` |
+| The far land's mesh is built with the load only at the skies' top stop, which alone draws it (`r_skies_quality` high: r_quality 9 and 10); below, it is left to the first frame that asks. Every modern load built it, kept the bake pool busy with it and waited for its end. MetalFX's side device and pass are made when the upscale first wants them, not by every load | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, `load.world` 3.4-3.5 → 2.5-2.6 s, `load.read` 0.56-0.59 → 0.43-0.47 s. On an M3 Max the two were 77 and 27 ms of the load. The run's digest unchanged | `client/world/world_draw_read.cpp`, `client/world/world_draw_internal.hpp` |
+| The map's read does its waiting side by side: the models are opened first and their enhanced skins unpack on threads of their own while the scene is read (`start_models`, `finish_models`), and so do the rebaked light and the search of the palette for the classic grade; the textures' atlas and the relief's mips are laid on every core; and the 3D-card look's second set of every texture is made only for a world read in that look (`look::read_for_gl`), half the atlas and about 50 MB of the GPU's memory in every other. No bit of any picture changes | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked: 4-core container, medians of three runs each in turn on a busy host: `load.read` 536 → 376 ms (at most 0.7 of it the palette, from 18; the rebake 43 → 0.4), `load.bsp` about 320 → 215. Quake II demo2 359 → 239 ms and Quake III four 583 → 406 ms of `load.read`, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `client/world/world_draw_read.cpp`, `world_models_read.cpp`, `bsp/app/draw_data_atlas.cpp` |
+| The enhanced cache's pictures are read straight off the disk (`StoredPng`): they lie there uncompressed, yet most of a read was two checksums and three copies. A wall's relief takes the channels it wants from its three files a row at a time. The textures go largest first, on up to 16 threads of the read's own (`core/side_work.hpp`; the shared pool has 8 and serves one call at a time), so no big one is begun last; the rebaked light starts first and is smoothed on such threads too, its sums across a row at once (78 → 45 ms on one core); the listed models are made side by side before the list is walked; and the skins' unpacked copies are shared, not copied, and shrunk a row at a time | Quake demo1, r_quality 5, enhanced cache with e1m3 rebaked, 4-core container: medians of three runs each in turn, `load.read` 274 → 157 ms (`load.read.scene.textures` 112 → 55, `load.read.models` 113 → 47); Quake II demo2, no enhanced cache, 234 → 191, one run each. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `core/side_work.hpp`, `bsp/light_sources.cpp`, `client/world/world_models_read.cpp` |
+| The same pictures read 128 KB at a time on the Mac too: its standard library fills a stream's read of any size 4 KB at a time unless the stream is given a buffer before it is opened (`StoredPng::open`). A glow is read a row at a time instead of as a picture of its own. And the atlases' levels are no longer written to zero, then filled, by one thread each: they are left unwritten and filled in 2 MB pieces side by side (`bsp/app/texels.hpp`) | Twenty of the cache's files read twenty times on the container with the Mac's kind of library (libc++): 384,806 reads and 3.4 GB/s → 24,406 and 5.8 GB/s. Quake demo1, r_quality 5, enhanced cache, 4-core container, three runs each in turn: `load.read` 173-183 → 164-169 ms, the atlases made 13-21 → 7-14. The runs' digests and four stills of each game, modern, and of Quake's `vid_ref gl` classic look, are the same bit for bit | `classic/enhance/stored_png.cpp`, `cached.cpp`, `bsp/app/texels.hpp`, `draw_data_atlas.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.
@@ -811,7 +811,7 @@ the container on Mesa's llvmpipe: 845 frames, two runs of each but the parts, me
 | ... with the game's own items on the floor | 52.4 ms | 48.0 ms |
 | ... with the game's own weapons in the players' hands | 57.4 ms | 53.5 ms |
 | ... without their normals and roughness | 59.4 ms | 55.4 ms |
-| Ours, two coarser levels for where they are small (45% and 25% of the triangles, `morph::coarser`, `q3/client/q3_own_items.cpp`) | 53.9-54.1 ms | 49.3-49.4 ms |
+| Ours, two coarser levels for where they are small (45% and 25% of the triangles, `morph::coarser`, `games/q3/client/q3_own_items.cpp`) | 53.9-54.1 ms | 49.3-49.4 ms |
 
 The parts were found with each switched off in a scratch build. `r_lodbias -2` draws every level
 whole again. At 15% the last level cost 1 ms less and lost the painted band off a box of shells.
@@ -942,8 +942,8 @@ more. Every bot map has the same bytes before and after.
 
 | Change | mp_beach, alone | Where |
 | --- | --- | --- |
-| The tree's sides, boxes and candidate planes lie in flat lists, a plane already weighed at a node is not weighed again, a plane that cannot win is left early, and the parts below 256 pieces are cut on threads of their own and put together in one order | the tree 63.0 → 5.7 s | `brush/compile/tree_split.cpp`, `geom.cpp` |
-| Leaves no body can stand in are shut before the portals, so none is made between two of them; the check of each leaf's middle asks a grid of brushes | portals and check 6.0 → 1.9 s | `brush/compile/tree.cpp`, `gen3/botmap_space.cpp` |
+| The tree's sides, boxes and candidate planes lie in flat lists, a plane already weighed at a node is not weighed again, a plane that cannot win is left early, and the parts below 256 pieces are cut on threads of their own and put together in one order | the tree 63.0 → 5.7 s | `bsp/compile/tree_split.cpp`, `geom.cpp` |
+| Leaves no body can stand in are shut before the portals, so none is made between two of them; the check of each leaf's middle asks a grid of brushes | portals and check 6.0 → 1.9 s | `bsp/compile/tree.cpp`, `gen3/botmap_space.cpp` |
 | A join of two areas refused once is not tried again until one of them changes; clusters look areas up by a stamp and a search in a sorted list; the space is let go before the ways | areas 3.3 → 1.6 s | `gen3/botmap_areas.cpp`, `botmap_clusters.cpp`, `botmap.cpp` |
 | Pairs whose boxes are out of reach are skipped, the grid of areas is bits, and the running jumps and ledges run on threads, 32 areas a piece | ways 37.7 → 2.8 s | `gen3/botmap_ways.cpp` |
 
@@ -961,7 +961,7 @@ moves by only colours its vertices again. A run that rebuilt every piece beside 
 | | r_gore 1 | r_gore 0 | What r_gore costs | Where |
 | --- | --- | --- | --- | --- |
 | Before | 4.76 ms | 2.83 ms | 1.93 ms | |
-| A piece's meshes kept while it lies still, its light recoloured | 3.91 ms | 2.89 ms | 1.02 ms (−47%) | `q3/client/q3_things_meshes.cpp` (`add_gore`), `Q3MeshList::append` |
+| A piece's meshes kept while it lies still, its light recoloured | 3.91 ms | 2.89 ms | 1.02 ms (−47%) | `games/q3/client/q3_things_meshes.cpp` (`add_gore`), `Q3MeshList::append` |
 
 The pieces' steps then made `add_gore`'s long frames: 81% of its time was stepping the pieces'
 bodies, in frames where up to 39 pieces were stepped and 29 of them awake. A torn piece keeps the
@@ -1027,7 +1027,7 @@ clock). Every digest held: the labs' smoke digests and each real run's.
 
 | Change | Quake II single-player maps, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
 | --- | --- | --- | --- | --- | --- |
-| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `games/shooters_edge/q2/defs/q2_names.hpp` |
+| Class names found in a table built once (`NameTable`: a chain by length and the first and last letter) where three lookups scanned every name with string compares, asked of every entity many times a frame: every monster against every trigger, every row of the world | 553 → 202 | 1281 → 452 (lab) | 755 → 226 | 891 → 307 | `games/shooters_edge/games/q2/defs/q2_names.hpp` |
 
 | Change | Quake, co-op through every map (s) | Dissolution of Eternity (15) | Scourge of Armagon (16) | Where |
 | --- | --- | --- | --- | --- |
@@ -1041,13 +1041,13 @@ every monster's touch (104 maps, 20 s each) found none missing:
 
 | Change | Base game, mean frame (us) | Worst map (us) | The Reckoning | Ground Zero | Where |
 | --- | --- | --- | --- | --- | --- |
-| The native protocol's rows: a row equal to the one handed to the replication last frame is not set again (it would be normalized to the same values), and the rows' index by id built once a frame instead of a search for every entity seen | | | | | `games/shooters_edge/q1/net/qw_native_ents_server.cpp` |
-| What a monster's move can set off (jump pads, gravity, triggers, pushes, teleporters, door fields) listed once a frame by class, instead of every monster asking every entity its class; an entity appended later in the frame is still scanned | | | | | `games/shooters_edge/q2/server/q2_map.cpp`, `q2_targets.cpp`, `q2_monsters.cpp` |
+| The native protocol's rows: a row equal to the one handed to the replication last frame is not set again (it would be normalized to the same values), and the rows' index by id built once a frame instead of a search for every entity seen | | | | | `games/shooters_edge/games/q1/net/qw_native_ents_server.cpp` |
+| What a monster's move can set off (jump pads, gravity, triggers, pushes, teleporters, door fields) listed once a frame by class, instead of every monster asking every entity its class; an entity appended later in the frame is still scanned | | | | | `games/shooters_edge/games/q2/server/q2_map.cpp`, `q2_targets.cpp`, `q2_monsters.cpp` |
 | All of the above | 152 → 117 (−23%) | 351 → 292 | 155 → 118 (−24%) | 168 → 119 (−29%) | |
 
 | Change | Every map started and run, base game (s) | The Reckoning (25 maps) | Ground Zero (32) | Where |
 | --- | --- | --- | --- | --- |
-| A listen server reads the window's game folder in place instead of copying it whole (about 190 MB of packs) at every map's start; Quake's listen too | 5.8 → 3.4 (−42%) | 4.4 → 2.4 (−47%) | 5.4 → 3.0 (−45%) | `games/shooters_edge/q1/net/qw_game_open.cpp` |
+| A listen server reads the window's game folder in place instead of copying it whole (about 190 MB of packs) at every map's start; Quake's listen too | 5.8 → 3.4 (−42%) | 4.4 → 2.4 (−47%) | 5.4 → 3.0 (−45%) | `games/shooters_edge/games/q1/net/qw_game_open.cpp` |
 
 ### The rules' frame against the originals
 
@@ -1079,8 +1079,8 @@ the second. Ours is the whole listen frame, the network's end and the local clie
 | Change | Where |
 | --- | --- |
 | Quake: the pool marks an entity the loop may have written (`EdictPool`: a byte an entity), and the QC mirror passes over eight unmarked and agreeing entities at a time instead of comparing each one's bytes at every think and touch | `genres/shooter/edict_pool.hpp`, `games/shooters_edge/sim/qc_program.cpp` |
-| Quake II: what can stop a trace is listed; the four fields that decide it count their changes, so a trace knows whether the list still holds without a look at the entities | `games/shooters_edge/q2/server/q2_blockers.hpp` |
-| Quake II: a class name carries the kinds it is, and the items, brushes, hurting fields, teams and drawn specials are listed, made again only when a name, an item or a team changed; most of the frame was cache misses, a dozen walks over every entity to find a few | `games/shooters_edge/q2/server/q2_roster.hpp` |
+| Quake II: what can stop a trace is listed; the four fields that decide it count their changes, so a trace knows whether the list still holds without a look at the entities | `games/shooters_edge/games/q2/server/q2_blockers.hpp` |
+| Quake II: a class name carries the kinds it is, and the items, brushes, hurting fields, teams and drawn specials are listed, made again only when a name, an item or a team changed; most of the frame was cache misses, a dozen walks over every entity to find a few | `games/shooters_edge/games/q2/server/q2_roster.hpp` |
 | Quake II: a free row that stands where it stood is not mirrored into the pool again | `games/shooters_edge/server/rules_world.cpp` |
 
 Every run was the same before and after: Quake's campaign on our rules and on the game's own
@@ -1107,8 +1107,8 @@ test runs a match with the kept mirror beside one that copies every entity at ev
 
 | Change | Our campaign (32 maps) | Quake's own program | Dissolution of Eternity's | Scourge of Armagon's | Where |
 | --- | --- | --- | --- | --- | --- |
-| The QC interpreter's handlers threaded (alone: the sample interpreter 51 → 46 ms; a whole run unchanged, the mirror being most of it) | | | | | `kits/progs/vm.cpp` |
-| The mirror copies only the entities whose bytes or record changed | 4.7 → 3.7 s (−21%) | 5.3 → 4.0 s (−25%) | 4.7 → 3.4 s (−27%) | 43.0 → 24.2 s (−44%) | `games/shooters_edge/sim/qc_program.cpp`, `kits/progs/vm.cpp` |
+| The QC interpreter's handlers threaded (alone: the sample interpreter 51 → 46 ms; a whole run unchanged, the mirror being most of it) | | | | | `kits/quakec/vm.cpp` |
+| The mirror copies only the entities whose bytes or record changed | 4.7 → 3.7 s (−21%) | 5.3 → 4.0 s (−25%) | 4.7 → 3.4 s (−27%) | 43.0 → 24.2 s (−44%) | `games/shooters_edge/sim/qc_program.cpp`, `kits/quakec/vm.cpp` |
 
 ## The flow step on threads
 
@@ -1190,7 +1190,7 @@ The whole frame on the M3 Max at 2560x1440, ms, two runs of each:
 The median frame with bodies is 0.03 ms over the one without in both. What is left is the bodies'
 physics (`fallen.step`): a recording's frame holds six steps and more, a frame of play about one.
 
-Where: `games/shooters_edge/client/figures_living.cpp`, `fallen_shape.cpp`, `fallen_meshes.cpp`.
+Where: `games/shooters_edge/client/figures/figures_living.cpp`, `fallen_shape.cpp`, `fallen_meshes.cpp`.
 
 ## The upscalers from half size
 
@@ -1271,7 +1271,7 @@ container, digests unchanged:
 | `se-q2-unit` | 9.5 s, 1.9 GB | 6.3 s, 0.7 GB |
 | `level-run` | 1.5 s, 1.8 GB | 0.9 s, 0.6 GB |
 | `gpu_water_lab.cpp` compiled | 11.4 s, 5.9 MB | 7.5 s, 2.3 MB |
-| `client/main.cpp` compiled | 39.4 s, 27.3 MB | 31.4 s, 9.1 MB |
+| `client/window/main.cpp` compiled | 39.4 s, 27.3 MB | 31.4 s, 9.1 MB |
 
 ## The load monitor
 
@@ -1429,7 +1429,7 @@ beside the walls and bills the walls' pass for part of them, so judge the slime 
 `r_slime` 1 against 0, never by one pass's row.
 
 The things round the pools are measured each frame on the CPU: a figure within 3 m of a surface has its
-box and its pieces taken off its posed points (`client/figure_boxes.cpp`), for the water's rings and the
+box and its pieces taken off its posed points (`client/figures/figure_boxes.cpp`), for the water's rings and the
 slime. In demo2 that is ten figures a frame, eight of them barrels, items and corpses that had not moved.
 What stands as it stood a frame ago now keeps its box; the rest is posed a point once, not once a
 triangle's corner, and what is upright is measured in one pass fewer. `se-timedemo --demo=demo2
@@ -1567,7 +1567,7 @@ pixel. The M3 Max at 2560x1440, the modern look, whole demos, medians of four ro
 | Quake III Arena four | 10 | 220.8 / 222.0 | 122.7 / 123.6 | 4.002 / 3.952 ms | 2.035 / 2.020 ms |
 
 A wall with no relief map takes its bumps from its painted texture, and read twelve texels a pixel for
-it; the slope between the four round the pixel says the same (`kits/brush/app/bsp.wgsl`,
+it; the slope between the four round the pixel says the same (`kits/bsp/app/bsp.wgsl`,
 `relief_normal`; forest is at most 6 of 255 apart in any pixel). Return to Castle Wolfenstein, whose
 walls are all such walls, 2026-12-27, the M3 Max at 2560x1440, `r_quality` 9, recorded demos standing
 at six spots, medians of three rounds. The last columns are trials, never merged: what no door stopping
@@ -1673,17 +1673,17 @@ same to the pixel either way (124 of 17 labs).
 | Change | Before | After | Where |
 | --- | --- | --- | --- |
 | Quake II's tick with 16 players, all below | mean 390 µs, median 251 | mean 250 µs, median 145 | the same 84,152 datagrams, byte for byte |
-| A move lists once the entities it can meet, and the fields it asks first share one cache line | | | `q2/server/q2_map_trace.cpp`, `q2_server.hpp` |
-| A frame compares the config strings as views and keeps an entity list only as far as the last one shown | | | `q2/server/q2_wire_state.cpp`, `q2/net/q2_net_server_frames.cpp` |
+| A move lists once the entities it can meet, and the fields it asks first share one cache line | | | `games/q2/server/q2_map_trace.cpp`, `q2_server.hpp` |
+| A frame compares the config strings as views and keeps an entity list only as far as the last one shown | | | `games/q2/server/q2_wire_state.cpp`, `games/q2/net/q2_net_server_frames.cpp` |
 | Quake's tick with 16 players (`se-load --map=dm3 --players=16 --servers=1`): four times the box sweeps remembered | 238 µs | 225 µs | `server/bsp_map.hpp` |
-| Quake II's visible set kept while the eye stays in its leaf; of the brush models only the moved ones' chunks sent | `bsp.cull` 0.71 ms | 0.06 ms | `kits/brush/app/bsp_cull.cpp` |
-| The sky texture's rectangle found once a map, not from every vertex each frame, with the row above | `world.bsp` 0.99 ms | 0.33 ms | `kits/brush/app/bsp_draw_prepare.cpp` |
+| Quake II's visible set kept while the eye stays in its leaf; of the brush models only the moved ones' chunks sent | `bsp.cull` 0.71 ms | 0.06 ms | `kits/bsp/app/bsp_cull.cpp` |
+| The sky texture's rectangle found once a map, not from every vertex each frame, with the row above | `world.bsp` 0.99 ms | 0.33 ms | `kits/bsp/app/bsp_draw_prepare.cpp` |
 | Quake's demo1, the same two rows | `world.bsp` 0.25 ms | 0.18 ms | |
-| Quake III's materials: the surfaces and leaves in sight kept the same way | `world.bsp` 0.97 ms | 0.87 ms (the rest is its figures, gore and marks) | `kits/brush/app/material_draw_prepare.cpp` |
+| Quake III's materials: the surfaces and leaves in sight kept the same way | `world.bsp` 0.97 ms | 0.87 ms (the rest is its figures, gore and marks) | `kits/bsp/app/material_draw_prepare.cpp` |
 
 The air's shafts (`sky.shafts`, a GPU pass) in a frame of the games that shows no sky face and no view
 through a portal, mirror or teleporter, on a level that ends within 488 m of the eye, are walked only
-near it (`client/world_draw.cpp`'s `air_ends_near`, asked after the map's cull, so it knows what is in
+near it (`client/world/world_draw.cpp`'s `air_ends_near`, asked after the map's cull, so it knows what is in
 view). Median of the pass at 320x180 on the container's software renderer, modern look, r_quality 5:
 
 | Demo | Before | After |
@@ -1698,7 +1698,7 @@ The timedemos' pictures and seven rooms of e1m1 and base2 (`se-client`) are byte
 
 Quake II's software look blends its see-through faces a layer at a time. A face the map's visibility
 hides from the eye now joins no layer (windows behind walls did), and a layer's passes touch only the
-box of pixels its faces cover (`over_boxes`, `kits/brush/app/screen_box.hpp`); `bsp_runs.wgsl` stops at
+box of pixels its faces cover (`over_boxes`, `kits/bsp/app/screen_box.hpp`); `bsp_runs.wgsl` stops at
 a run's start instead of reading its whole piece. base1's window, 2560x1440, M3 Max, GPU span, the
 median of three runs of each build in swapped order (`se-client --spans=120`, the `classic` picture):
 
@@ -1713,7 +1713,7 @@ The picture is the same to the pixel there and in 54 pictures from eleven maps.
 and each of its pixels searched the palette for two colours, its own and the one behind: 512 texture
 reads. base1's pool filling the view (M3 Max, 2560x1440, `319,680,-236`, yaw 90) spent 4.83 ms of
 the classic look's 7.65 there, nearly the modern look's whole frame (5.01). The colourmap now
-carries the palette's cells (`kits/brush/app/palette_cells.hpp`): each cell of a 16 x 16 x 16 cube
+carries the palette's cells (`kits/bsp/app/palette_cells.hpp`): each cell of a 16 x 16 x 16 cube
 of colours lists the indices that are nearest to some colour in it, 3.1 on average and 29 at the
 most in Quake II's palette, so a colour is found in 3 reads and its cell's list, the first of equals
 as before. Two million colours named the same index as the whole search. `bsp.liquids` on the
@@ -1737,9 +1737,9 @@ it has, `-O2`, a build running beside:
 
 | Change | Before | After | Where |
 | --- | --- | --- | --- |
-| The faces over a point found through a grid of the plan (`hip2m3`: 57 volumes, 30k triangles) | 1296 ms | 1.8 ms, the grid 4.1 ms | `kits/brush/app/plan_faces.hpp` |
+| The faces over a point found through a grid of the plan (`hip2m3`: 57 volumes, 30k triangles) | 1296 ms | 1.8 ms, the grid 4.1 ms | `kits/bsp/app/plan_faces.hpp` |
 | The same on `r2m7`, 118 volumes | 2360 ms | 3.4 ms, the grid 4.2 ms | |
-| Each distinct visible row summed once, over its bytes that hold anything, on threads of its own (`hip2m3`: 2439 clusters) | 82.9 ms | 38.4 ms | `kits/brush/map.cpp` |
+| Each distinct visible row summed once, over its bytes that hold anything, on threads of its own (`hip2m3`: 2439 clusters) | 82.9 ms | 38.4 ms | `kits/bsp/map.cpp` |
 | The same on `r2m1`, 2195 clusters | 62.9 ms | 12.4 ms | |
 
 The answers are the same, bit for bit, on the 40 largest maps of the first game and its two packs.

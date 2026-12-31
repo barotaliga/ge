@@ -1,7 +1,7 @@
 ---
 title: Write a game's two ends with no socket, and hold them with a scripted session on the simulated network
 date: 2026-12-02
-scope: games/shooters_edge/q3/net
+scope: games/shooters_edge/games/q3/net
 concepts: [server-end, client-end, trial, simulated-network, burst-loss, snapshot-equal, negative-zero, seed, reconnect, digest]
 ---
 

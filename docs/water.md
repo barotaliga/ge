@@ -35,13 +35,13 @@ world's water are in that game or plugin.
 | `engine/render/water*` | The water drawn: the surface's geometry tiers, its material, the GPU wave detail, the ripples, the foam, the caustics, the view under water, the waterline, the moving water's curtains and flow maps |
 | `engine/audio/` | The water's voices: lapping, a river, a waterfall, a splash, the muffle under water |
 | `genres/shooter/` (M18e) | The classic swim preset and the water levels a brush world's contents give |
-| `kits/skier/` | The clothed skier's swim preset: the suit and boots soaking, the skis' own float |
-| `kits/mountain/` | Where a mountain's water is (a real face's lakes and streams, a tarn in a cirque) and the mountain's wind as a source of the engine's |
+| `games/fall_line/kits/skier/` | The clothed skier's swim preset: the suit and boots soaking, the skis' own float |
+| `games/fall_line/kits/mountain/` | Where a mountain's water is (a real face's lakes and streams, a tarn in a cirque) and the mountain's wind as a source of the engine's |
 | `games/fall_line/` | Which water a map gets, lake ice on the map's day, falling in, skimming, the bot near water, the look's tuning |
 
 ## Wind (`engine/wind`, M24a)
 
-Today the only wind is the mountain's (`kits/mountain/air`): a mean dealt by the map, three
+Today the only wind is the mountain's (`games/fall_line/kits/mountain/air`): a mean dealt by the map, three
 gust sines and a veer, folded so it never blows up the slope. M24a makes wind an engine
 concept with the mountain's as one configuration of it, and every digest holds: the mountain's
 `wind_at` keeps its bits, read through the engine's function from a spec with its own
@@ -186,7 +186,7 @@ short crossing ripples. Coming in, the crater's far-field waves carry a share of
 is many fine drops streaked by their motion, gone as they come back down, every few of them setting
 off a small ring where it lands; a game chooses to throw it. The crater leaves no foam (a patch of it was
 drawn and taken out: the owner, 2026-12-24): a body going in is the dip and the rings. The Quake games set all of this
-(`games/shooters_edge/client/world_extras`); Fall Line keeps the defaults until it wants them.
+(`games/shooters_edge/client/world/world_extras`); Fall Line keeps the defaults until it wants them.
 
 **A body through the surface (M24h2, `engine/water/entry.hpp`).** A body that falls in is answered
 by its own size: `entry_of` takes its mass, volume (so its density), its footprint in the surface
@@ -285,7 +285,7 @@ The swimmer is sampled at three heights (feet, waist, eyes) into an **immersion 
     the engine does not know the world's solids.
 
 Presets: `water::default_swimmer()` (a person in a swimsuit in temperate water), the classic one
-in `genres/shooter`, the clothed skier in `kits/skier`. The swimmer emits the same splash
+in `genres/shooter`, the clothed skier in `games/fall_line/kits/skier`. The swimmer emits the same splash
 events as a float, plus strokes and breaths for the sound.
 
 The body regime treats the swimmer as an upright column of his own height (eyes plus 12 cm),
@@ -641,7 +641,7 @@ ends there, none while he stands. Which foot lands where is `genres/shooter/foot
 off the pose drawn (`kits/morph/feet.hpp` finds any model's feet, two or four, so no game or
 borrowed model needs a table), off the game's own footstep sounds for the player whose eyes the
 picture is seen from, and off a person's stride where neither is told. Whether he stands at all
-is asked of the map (`kits/brush/floor.hpp`: a small box let down through brushes and curved patches),
+is asked of the map (`kits/bsp/floor.hpp`: a small box let down through brushes and curved patches),
 so a slope or a beach counts as floor in every game. The rings go to every pool of the same level within 4 m, so a
 wake crossing from one face of a pool to the next is not cut at the seam.
 
@@ -776,7 +776,7 @@ fog on what the view shows is by how far that stands, never by how far the bent 
 
 **Built (M41s, the underside from the air under it; `render/water_underside.wgsl`).** A body whose
 water hangs over open air (`WaterDraw::open_below`: a classic map's pool with no bed, which a player
-drops through to the room under it; `brush::app::pool_site` finds air where its liquid ends) shows
+drops through to the room under it; `bsp::app::pool_site` finds air where its liquid ends) shows
 an eye in the air under its floor its underside: the shared geometry at the floor (`sun.z`) under the
 top's own waves, laid past the top's box (a pool's bottom may be wider than its top) and kept where
 the opaque map does not stand at or in front of the floor's plane (the ceiling round the hole is
@@ -842,7 +842,7 @@ the picture, and the sun glitters only where the mirror shows the sky. With the 
 it is the mirror of the water below, for the total internal reflection. THE VIEW UP: the world over
 the level drawn from the surface straight over the eye looking up across 150 degrees, read along
 each refracted ray; a ray bent out nearer level than 72 degrees is read at that rim along its
-bearing. A classic map's are `kits/brush/app/bsp_views.hpp` (§ A classic map's pools).
+bearing. A classic map's are `kits/bsp/app/bsp_views.hpp` (§ A classic map's pools).
 
 **Built (M128: whose water has them; `render/water_views.hpp`, `pick_water_views`).** Each set of
 pictures is a pass over the world, so the engine says whose are worth it, each frame:
@@ -908,11 +908,11 @@ with a soft edge. The map's lamps that throw figure shadows (dynamic ones and, u
 `r_fill_shadows 1`, the plain ones) darken the floor light a figure takes by the share the others
 hide. `r_figure_shadows 0` switches figures shadowing figures off; the classic look never has it.
 
-## A classic map's pools (`kits/brush/app/bsp_liquids.hpp`, `bsp_views.hpp`)
+## A classic map's pools (`kits/bsp/app/bsp_liquids.hpp`, `bsp_views.hpp`)
 
 A classic map's water lies level in rooms, so its pools are drawn as rooms make them:
 
-- **Where a pool lies** (`kits/brush/app/pool_cut.hpp`): the water is drawn by boxes on the plan, and
+- **Where a pool lies** (`kits/bsp/app/pool_cut.hpp`): the water is drawn by boxes on the plan, and
   a pool's box can take in a dry corridor or a floor lower than its level. Such a pool is cut into
   rectangles, one body each, that keep clear of every dry place; slime and lava the same.
 - **The site** (`pool_site`, once a map): the depth is the map's own liquid leaves marched down from
@@ -932,7 +932,7 @@ A classic map's water lies level in rooms, so its pools are drawn as rooms make 
   each spot as the lamps that reach it.
 - **Visibility into the water**: a classic map's visibility was often worked out with the water
   opaque, so from the air a see-through pool's walls and floor are not in the eye's set. The cull
-  reads `see_into_water` (brush/map.hpp) instead while the modern water is drawn: whoever sees the
+  reads `see_into_water` (bsp/map.hpp) instead while the modern water is drawn: whoever sees the
   air over a pool sees on into the water under it. With the eye in the water, or within its
   waterline band over the level, visibility is off.
 - **The eye in the water** is the map's word: its leaf at the eye (`eye_water_body`), at any depth
@@ -1142,7 +1142,7 @@ gets is the engine's own `gpu-water` once it is. Packaging's `scaffold` job grow
 Not yet: waking a lake or a volume into a flow region when the game breaks what held it (a game
 lays the region with `add_flow` and `fill_to` today); a window of the GPU's water in a game repo.
 
-## Fall Line's tarn (`kits/mountain/tarn`, M24l)
+## Fall Line's tarn (`games/fall_line/kits/mountain/tarn`, M24l)
 
 The generator lays no water, so no dealt map moves; a game lays it after, as a `MapLake` in
 `Level::lakes` (`mountain/mapgen/types.hpp`). Fall Line's free ride lays one tarn
@@ -1201,7 +1201,7 @@ The generator lays no water, so no dealt map moves; a game lays it after, as a `
   stands off the shore over a MOAT of open water up to 6 m wide (`moat_of`), the shore melting
   first. `MapLake::thaw` carries it.
 
-## A real face's lakes (`kits/mountain/tarn/mapped.hpp`, M24l2)
+## A real face's lakes (`games/fall_line/kits/mountain/tarn/mapped.hpp`, M24l2)
 
 A real face's standing water comes off the open map data with its hints (`real_hints.hpp`'s
 `HintLake`, baked by `make lab LAB=real-hints ARGS="--bake --fetch --water --write"`): every
@@ -1228,7 +1228,7 @@ it: a game lays them after it, as the free ride lays its tarn.
   ARGS="--face=alpine-1 --views=tarn-high --day=200"` shows a face's largest lake open in
   summer; `--day=40` frozen.
 
-## A real face's streams (`kits/mountain/tarn/brook.hpp`, M24l5)
+## A real face's streams (`games/fall_line/kits/mountain/tarn/brook.hpp`, M24l5)
 
 A real face's running water comes off the open map data with its lakes (`HintStream`, baked by
 the same `--water` bake): every brook and river the map draws as a line (`waterway` stream or
@@ -1257,7 +1257,7 @@ kept bit for bit where a face has none.
   --views=stream,stream-high --day=200"` follows a face's longest stream in summer; `--day=40`
   shows its gully under the snow.
 
-## The valley's reservoir (`kits/mountain/tarn/reservoir.hpp`, M24l5)
+## The valley's reservoir (`games/fall_line/kits/mountain/tarn/reservoir.hpp`, M24l5)
 
 A dealt map has no mapped water, so the free ride builds a reservoir after its tarn: an earth
 dam across one of the mountain's valleys and the water it holds (`MapLake` in `Level::lakes`,

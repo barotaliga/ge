@@ -1,9 +1,9 @@
-// games/shooters_edge/client/touch_play.hpp: the game played by touch on the page.
+// games/shooters_edge/client/window/touch_play.hpp: the game played by touch on the page.
 //
 // ge:summary Test: the touch layout walks, looks, fires, jumps and takes the next weapon
 // ge:keywords test touch touch_play touch_moves stick look-drag fire-button
 // ge:skill input testing
-#include "shooters_edge/client/touch_play.hpp"
+#include "shooters_edge/client/window/touch_play.hpp"
 
 #include <cmath>
 

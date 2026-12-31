@@ -1,7 +1,7 @@
-// A Return to Castle Wolfenstein match watched (rtcw/net/rtcw_tv.hpp): a match of bots recorded by
-// the server core plays back as every player was shown it, from the start and from a seek, over a
-// change of map; an entity meant for one player is in his view alone; what the bots' hands did is
-// beside it, with the weapons they fired.
+// A Return to Castle Wolfenstein match watched (games/rtcw/net/rtcw_tv.hpp): a match of bots
+// recorded by the server core plays back as every player was shown it, from the start and from a
+// seek, over a change of map; an entity meant for one player is in his view alone; what the bots'
+// hands did is beside it, with the weapons they fired.
 //
 // ge:summary Test: a Return to Castle Wolfenstein match recorded whole and played back to each view
 // ge:keywords test rtcw tv broadcast record playback seek player-view audience commands bots
@@ -17,12 +17,12 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
-#include "shooters_edge/rtcw/net/rtcw_tv.hpp"
-#include "shooters_edge/rtcw/server/rtcw_delta.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_tv.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_delta.hpp"
 
 namespace {
 

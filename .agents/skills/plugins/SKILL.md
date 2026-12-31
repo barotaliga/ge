@@ -6,7 +6,7 @@ description: "Use before writing or moving code in gameengine2 to decide where i
 # Engine, plugin or game
 
 The engine is not a ski engine. Generic code lives in `engine/`, reusable code of a genre or a
-world (racing, a generated ski mountain, a skier on snow) lives in a **plugin** that any game of
+world (racing, a map format, a player's move) lives in a **plugin** that any game of
 that kind can link, and only what makes Fall Line Fall Line lives in `games/fall_line/`. The
 contract is stated once in [`docs/architecture.md`](../../../docs/architecture.md) § Plugins;
 this skill is the procedure.
@@ -33,7 +33,8 @@ mechanism's (vehicle, checkpoint, track).
 1. Pick the name: one lower-case word (`racing`, `mountain`, `skier`). It is the directory, the
    namespace `ge::<name>`, the target `ge_<name>`, the skill and the test prefix at once. It must
    not equal an `engine/` or `games/` directory.
-   Pick the root: `genres/` for a genre, `kits/` for a kit (§ Classify before the first edit).
+   Pick the root: `genres/` for a genre, `kits/` for a kit, `games/<game>/kits/` for a kit only one game links (Fall Line's
+   ski kits) (§ Classify before the first edit).
    Below, `<root>` is that directory.
 2. `<root>/<name>/CMakeLists.txt` is one call naming every dependency:
    `ge_add_genre(<name> ENGINE core PLUGINS racing)`. `cmake/Genres.cmake` defines it; the root
@@ -72,7 +73,7 @@ mechanism's (vehicle, checkpoint, track).
    and every reached lab digest passes unchanged (`labs <id> --smoke --check-digests=tests/digests`).
    Move verbatim first; change behaviour in a later PR. A piece that reads a file format splits on
    what it reads: the format-free half to its rung, each reader's call beside its reader
-   (`engine/overview` with `kits/brush/app/overview_floors` and `kits/morph/overview_mesh`).
+   (`engine/overview` with `kits/bsp/app/overview_floors` and `kits/morph/overview_mesh`).
 4. Update AGENTS.md's table, `porting/README.md`'s layout map when a whole directory moved,
    and any skill or lesson `scope:` that names the old path.
 5. Tell every open thread that edits the moved files where they went (the old path, the new

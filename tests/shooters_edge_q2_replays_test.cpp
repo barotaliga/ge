@@ -12,7 +12,7 @@
 
 #include "check.hpp"
 #include "shooter/match_highlights.hpp"
-#include "shooters_edge/q2/server/q2_mvd2.hpp"
+#include "shooters_edge/games/q2/server/q2_mvd2.hpp"
 #include "shooters_edge_replay_watch.hpp"
 
 namespace sv = shooters_edge::server;

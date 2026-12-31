@@ -2,7 +2,7 @@
 
 The level formats the engine reads (`docs/goals.md` M32): its own **room format** (`kits/rooms`),
 where a level is a few plain shapes and every room carries the seed its surfaces grow from, and
-the **classic BSP families** that existing content comes in (`kits/brush`, M32b).
+the **classic BSP families** that existing content comes in (`kits/bsp`, M32b).
 
 ## The room format
 
@@ -133,7 +133,7 @@ stalactites, liquids). M32e and M32f grow the format for classic maps and clone 
 
 ## The classic BSP families
 
-`kits/brush` (M32b) reads maps of the classic BSP families into **one view** (`map.hpp`), so
+`kits/bsp` (M32b) reads maps of the classic BSP families into **one view** (`map.hpp`), so
 whatever draws, traces or reasons about a map asks the same questions of any of them:
 
 | Family | Told by | What differs |
@@ -143,7 +143,7 @@ whatever draws, traces or reasons about a map asks the same questions of any of 
 | 38 | `IBSP`, version 38 | nineteen lumps; a texinfo names its texture (its pixels are in other files); RGB luxels; leaves name their cluster and area; the visibility starts with per-cluster offsets |
 | 46 | `IBSP`, version 46 | seventeen lumps; vertices carry their own texture and lightmap coordinates; faces are polygons, meshes, curved patches or billboards; shaders by name; 128 × 128 lightmap pages; uncompressed cluster rows |
 
-The view, stated once in `kits/brush/map.hpp`:
+The view, stated once in `kits/bsp/map.hpp`:
 
 - **Surfaces**: triangles over the map's vertices, counter-clockwise seen from the side they
   face (each family's own winding is checked against its plane or normals and turned when it
@@ -190,7 +190,7 @@ The view, stated once in `kits/brush/map.hpp`:
 before it reads it, and every index it keeps against what it points into (planes, nodes, leaves,
 edges, vertices, textures, lightmaps, visibility offsets, a patch's grid, a model's surfaces); a
 damaged file is refused naming the lump or record and what to do next. A patch's tessellation is
-bounded, so a hostile file cannot ask for unbounded memory. `tests/brush_fuzz_test.cpp` mutates
+bounded, so a hostile file cannot ask for unbounded memory. `tests/bsp_fuzz_test.cpp` mutates
 the fixtures thousands of ways on every run and holds every mutant to that.
 
 **Fixtures of our own.** No map anyone else made is in the tree: `write.hpp` compiles a few
@@ -219,8 +219,8 @@ map's family, its counts, its texture sequences and its BSPX lumps; `map ents <m
 [--class=<glob>] [--near=x,y,z]` its entity blocks; `map liquids` its pools, `map slice --z=<h>`
 a cross-section; `map check --root=<dir> --game=<name>` reads every `.bsp` on a search path
 (`engine/vfs/search.hpp`) and names each one refused. A `<map>` is a file, or with `--root` and
-`--game` a name on the search path. The rows are the toolkit's (`engine/toolkit/map.hpp`) over
-the brush plugin's tool, which `ge tool brush -- <command>` still runs bare.
+`--game` a name on the search path. The rows are the toolkit's (`engine/cli/toolkit/map.hpp`) over
+the bsp plugin's tool, which `ge tool bsp -- <command>` still runs bare.
 
 **Brushes and the trace (38 and 46).** A version 38 or 46 map collides through its brushes, not
 clip hulls: the reader keeps every brush (a run of sides and a contents bit set), each side's
@@ -247,7 +247,7 @@ curved patches as a 38 or a 46 map with no drawn faces, its tree cut along the b
 sides, for the tests and for the moves that collide through it. The `bsp` lab draws a map from
 its trace alone (`labs bsp --pak=<pack or zipped pack> --map=maps/<a>.bsp`: a line's view, where
 a player's box stands, where it lands) by the map's own rules and by the other game's, and counts
-where the two differ. `ge tool brush -- trace <map> --cases=<file> --out=<file> [--rules=q2|q3]`
+where the two differ. `ge tool bsp -- trace <map> --cases=<file> --out=<file> [--rules=q2|q3]`
 answers a file of sweeps and point questions with every float as its bits, for holding the trace
 to another program's answers.
 
@@ -317,7 +317,7 @@ contents the map compiler read. `material.hpp` reads them into `Material` record
 - **A name with no script** is its picture under the lighting its surface asks for
   (`plain_material`: by the lightmap, by the vertex colours, by the light grid, flat for 2D).
 - **As text**: `material_text` prints a material as fixed lines, every number at nine digits, so
-  two readings are held to each other by a diff. `ge tool brush -- material <script>...
+  two readings are held to each other by a diff. `ge tool bsp -- material <script>...
   [--name=<material>] [--pictures=<list>] [--out=<file>]` reads scripts off disk and answers the
   counts, one material, or every material's text.
 
@@ -477,7 +477,7 @@ see-through faces, and the engine's lights on a surface played whole (it is lit 
 0). The `q3-look` lab's `--modern=1` draws each view both ways, side by side, with the two
 pictures' mean levels; `--over=0`, `--own-sky=0` and `--through=0` turn the parts off.
 
-**In the game's window** (`games/shooters_edge/client/world_materials.hpp`) a 46 map comes to the
+**In the game's window** (`games/shooters_edge/client/world/world_materials.hpp`) a 46 map comes to the
 world's frame by its materials; a map of another family answers null there and is drawn as
 before. The materials are read with the world, on the loader's thread, for the look in force
 (`read_materials`), and the world is asked for again when `r_quality` crosses between 0 and the
@@ -501,7 +501,7 @@ but for a closed door in view (the game's frames were taken with its doors left 
 
 ## Building a map from a plan or a drawing
 
-`kits/brush/compile/` compiles a level written as an architect draws one into a version 29
+`kits/bsp/compile/` compiles a level written as an architect draws one into a version 29
 map, so a player, a modder or an agent builds a map for a game on the classic brush maps from a
 text plan or an SVG floor plan, with the game's player CLI alone:
 
@@ -557,8 +557,8 @@ The split:
 | Part | Where | What it does |
 | --- | --- | --- |
 | The SDK | `tools/mapsdk/mapsdk/` (Python, standard library only) | Makes and changes brushes, entities and the intent; writes `.map` text and `.intent` |
-| `ge map import` | `kits/brush/compile/import.hpp` | Any built map (29, BSP2, 38, 46) back to `.map` text: the common format |
-| `ge map export` | `kits/brush/compile/map_text.hpp` + the compiler above | `.map` text (or a plan) to a version 29 map (tree, seal, hulls, light) or, with `--version=38`, a 38 map that keeps its brushes |
+| `ge map import` | `kits/bsp/compile/import.hpp` | Any built map (29, BSP2, 38, 46) back to `.map` text: the common format |
+| `ge map export` | `kits/bsp/compile/map_text.hpp` + the compiler above | `.map` text (or a plan) to a version 29 map (tree, seal, hulls, light) or, with `--version=38`, a 38 map that keeps its brushes |
 
 ```python
 from mapsdk import Map
@@ -682,14 +682,14 @@ bits on every machine). The mover's world is built from the same faces.
 - **Smoothing** (`--smooth=1`): every face is marked smooth, so neighbours less than about 53
   degrees apart are shaded as one curve (a faceted arch looks round) and right angles stay sharp.
   Replacing such a run of faces with curved geometry is `round_curves` (below).
-- **Units**: map units become metres through `brush::to_engine` (z up becomes y up).
+- **Units**: map units become metres through `bsp::to_engine` (z up becomes y up).
 
 The `clone` lab clones each map given (`--pak`, `--map`, `--texmap`) and draws it beside the
 original from the same eyes. Then, at every start, it puts a body down on the original's floor
 there (the highest level face under its footprint) in the clone's mover world and checks that it
 stands on that floor. It reports the cells, merges, brushes, faces, hidden faces, groups,
 entities, bytes and times. `--write=<dir>` (outside the tree) keeps the clone as `.gelv` and
-`.gelv.txt`. Without a pack it clones the brush plugin's fixture, which is what `make
+`.gelv.txt`. Without a pack it clones the bsp plugin's fixture, which is what `make
 labs-smoke` runs. It also counts each clone's movers by kind, its triggers and the groups whose
 classname nothing moves yet.
 
@@ -798,7 +798,7 @@ ships as one file (`all.pak` holding `pak0.pak`, `pak1.pak` and `maps.pak`), and
 is found by its plain name. The one inner archive not mounted is a map's pack (named for a map it
 carries), which waits for its map as above.
 
-**What a map needs** (`kits/brush/map_needs.hpp`) is read off the map alone: its entities' sound
+**What a map needs** (`kits/bsp/map_needs.hpp`) is read off the map alone: its entities' sound
 keys, the world's music, any other key whose value ends like a sound, a model or a picture (a
 mod's entities name files under keys of their own), the sky box's six sides, a 38 map's wall
 textures and the pictures standing in for pixels a 29 map does not carry, and the files beside the
@@ -840,7 +840,7 @@ them all, from the server's web address first, then the channel:
 
 Quake III Arena fetches nothing but whole packs, so its server lists a zip map pack among the
 packs the level needs under an ALIAS in the game folder's top (`<folder>/maps-<name>`,
-`q3/net/q3_packs.hpp`): a client of the original game fetches it and mounts it as a pack of its own
+`games/q3/net/q3_packs.hpp`): a client of the original game fetches it and mounts it as a pack of its own
 (`maps-` sorts before the game's `pak`, so the game's files still win), which is what the loose
 files are to the other games' stock clients. Our client, told the pack's path (`sv_mapPack`), keeps
 the same bytes as `maps/<name>.pk3` beside the map instead, where it is opened with that map alone,

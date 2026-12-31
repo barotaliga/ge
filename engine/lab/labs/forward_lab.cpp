@@ -1,5 +1,5 @@
-// LAB `forward`: A BETTER PATH THROUGH FORWARDERS (engine/forward). A player's direct path to a
-// server is given each network preset; the forwarders sit on good legs (the player to the first,
+// LAB `forward`: A BETTER PATH THROUGH FORWARDERS (engine/hops/forward). A player's direct path to
+// a server is given each network preset; the forwarders sit on good legs (the player to the first,
 // a backbone between them, the last beside the server). For each preset the lab sends a game's
 // datagrams (one every 20 ms, the server echoing each) straight, through one forwarder and through
 // a chain of two, and answers how long the route took to set up, the round trip and the share
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/stats.hpp"
@@ -268,7 +268,7 @@ const gl::LabSpec kSpec{
     "forward",
     gl::LabKind::sim,
     "engine",
-    "engine/forward (the hop, the dial, chains)",
+    "engine/hops/forward (the hop, the dial, chains)",
     "net",
     "Through one forwarder or a chain of two on good legs, how does a game's round trip and loss "
     "compare with the player's own path under each preset, and does any answer outgrow its ask?",

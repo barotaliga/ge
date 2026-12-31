@@ -1,8 +1,8 @@
-// Tests: the classic text save (games/shooters_edge/q1/server/q1_save.hpp): a game written,
+// Tests: the classic text save (games/shooters_edge/games/q1/server/q1_save.hpp): a game written,
 // read back and written again gives the same text; the header's items and the player come back;
 // a save from an engine that numbers the map's entities right after one player is moved onto this
 // server's numbering with its entity values; a wrong version or a short header is refused with
-// the line; and the value text reads back to the same values (progs/entity_text.hpp).
+// the line; and the value text reads back to the same values (quakec/entity_text.hpp).
 //
 // ge:summary Tests: the classic text save written, read back and written the same; renumbering
 // ge:keywords test classic-save sav text-save round-trip renumber version value_text
@@ -12,17 +12,17 @@
 #include <vector>
 
 #include "check.hpp"
-#include "progs/entity_text.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/q1_save.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/entity_text.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/q1_save.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace {
 
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 bool load(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out, std::string& /*error*/) {
   out.models = sv::arena_models();

@@ -2,7 +2,7 @@
 // holds a folder of playlist files, each with a title and a description (two written in code by
 // default, with one recording on the air beside them; the player's own folder with
 // `--folder=<dir>`, and `--list=<file>` for what is on the air), and three viewers use the
-// viewer's own code (client/tv_program.hpp), the messages moved by hand:
+// viewer's own code (client/tv/tv_program.hpp), the messages moved by hand:
 //
 //   dee joins on the broadcast, brings the Playlists page up, picks the first playlist and watches
 //       it from its start to its end, where the page comes back;
@@ -35,11 +35,11 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_playlist_host.hpp"
-#include "shooters_edge/client/tv_program.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/tv/tv_playlist_host.hpp"
+#include "shooters_edge/client/tv/tv_program.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 #include "ui/draw.hpp"
@@ -264,7 +264,7 @@ void run(gl::Lab& lab) {
         what += line;
         what += " ";
         what += error;
-        lab.fail(what, "next: read client/tv_program.cpp's program_step");
+        lab.fail(what, "next: read client/tv/tv_program.cpp's program_step");
         return;
       }
       if (v->program.entry < 0) continue;
@@ -276,7 +276,7 @@ void run(gl::Lab& lab) {
         what += v->name;
         what += "'s recording stopped: ";
         what += error;
-        lab.fail(what, "next: read client/timedemo.cpp");
+        lab.fail(what, "next: read client/demos/timedemo.cpp");
         return;
       }
       if (st == cl::TimedemoStep::end) cl::program_ended(v->program, now);
@@ -323,31 +323,32 @@ void run(gl::Lab& lab) {
   if (air) lab.metric("fay.live-share", fay_live, "share");
 
   if (dee.program.shelf.size() != node.shelf.size())
-    lab.fail("se-tv-playlists: dee was sent " + std::to_string(dee.program.shelf.size()) + " of " +
-                 std::to_string(node.shelf.size()) + " playlists",
-             "next: read engine/tv/node.cpp's shelf message and client/tv_program.cpp's taking it");
+    lab.fail(
+        "se-tv-playlists: dee was sent " + std::to_string(dee.program.shelf.size()) + " of " +
+            std::to_string(node.shelf.size()) + " playlists",
+        "next: read engine/tv/node.cpp's shelf message and client/tv/tv_program.cpp's taking it");
   for (size_t i = 0; i < walked.size(); i++)
     if (walked[i] != static_cast<int>(i))
       lab.fail("se-tv-playlists: dee's playlist did not play in its order",
-               "next: read client/tv_program.cpp's program_ended");
+               "next: read client/tv/tv_program.cpp's program_ended");
   // The end is held only when the run is long enough to reach it.
   const bool whole = pick_at + picked_s + 3 < seconds;
   if (whole && (walked.size() != picked.list.entries.size() || !page_back))
     lab.fail("se-tv-playlists: dee played " + std::to_string(walked.size()) + " of " +
                  std::to_string(picked.list.entries.size()) + " recordings, and the page did " +
                  (page_back ? "" : "not ") + "come back",
-             "next: read client/tv_program.cpp's program_ended (the end of a picked playlist)");
+             "next: read client/tv/tv_program.cpp's program_ended (the end of a picked playlist)");
   if (!whole) lab.note("the run ends before the picked playlist does: its end is not checked");
   if (link.empty() || eve_in != 0 || eve_entry != link_entry || eve_started < 0 ||
       std::fabs(eve_started - link_t) > 1.5)
     lab.fail("se-tv-playlists: eve's link (" + link + ") did not open dee's moment",
-             "next: read client/tv_program.cpp's program_open_share (the list word)");
+             "next: read client/tv/tv_program.cpp's program_open_share (the list word)");
   if (air && fay_live < 0.9)
     lab.fail("se-tv-playlists: fay left the broadcast though only dee picked a playlist",
-             "next: read client/tv_program.cpp: a viewer's playlist is its own");
+             "next: read client/tv/tv_program.cpp: a viewer's playlist is its own");
   if (lab.wants("strip") && !strip_shot)
     lab.fail("se-tv-playlists: dee never played the playlist she picked",
-             "next: read client/tv_program.cpp's program_open_list");
+             "next: read client/tv/tv_program.cpp's program_open_list");
 
   if (lab.wants("walk")) {
     gl::LineChart c;
@@ -379,8 +380,8 @@ const gl::LabSpec kSpec{
     "se-tv-playlists",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "engine/tv/playlist.hpp (a playlist file's head), client/tv_playlist_host.hpp (setv "
-    "--playlists) and client/tv_program.hpp (the viewer's Playlists page)",
+    "engine/tv/playlist.hpp (a playlist file's head), client/tv/tv_playlist_host.hpp (setv "
+    "--playlists) and client/tv/tv_program.hpp (the viewer's Playlists page)",
     "replay",
     "Does a viewer of a TV node see its playlists with their titles and descriptions, watch one "
     "from its start to its end without moving anyone else, and open a link into one?",

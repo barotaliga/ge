@@ -1,6 +1,6 @@
 Status: done
 Milestone: **Return to Castle Wolfenstein's campaign bot finds its ways by the shared search**: the module's own finder goes, and what it knows of its game is handed in
-Exit: `games/shooters_edge/rtcw/` holds no way search of its own (`rtcw_tester_way.*` and what follows its ways by keys are gone or are only the game's zones, carries and things handed to `kits/shooterbots/way.hpp`); the tests of its two test levels hold; all 88 recorded runs reach their exits and are recorded anew
+Exit: `games/shooters_edge/games/rtcw/` holds no way search of its own (`rtcw_tester_way.*` and what follows its ways by keys are gone or are only the game's zones, carries and things handed to `kits/shooterbots/way.hpp`); the tests of its two test levels hold; all 88 recorded runs reach their exits and are recorded anew
 Labs: `rtcw-play`, before and after: runs that end, the time of each, deaths; `se-way`
 
 For a session on the GPL-3.0-or-later side. The search was built in M77df and M77dl from questions

@@ -10,7 +10,7 @@ source.
 What we built from it: our campaign variant's deaths (`games/shooters_edge/qc/campaign/ai.qc`:
 the two death sequences, the frames a corpse stays solid, the backpacks, the gib speeds by
 health, the per-kind pieces, the head; `common/weapons.qc`: a blast's pellets on one body landing
-as one blow), the client's blood bursts (count and way, `client/world_fx.cpp`) and the blood
+as one blow), the client's blood bursts (count and way, `client/effects/world_fx.cpp`) and the blood
 trails behind gibs and heads by their model files' flags (`app/effects.hpp`'s `blood_trail`).
 
 ## Facts that hold for every answer below

@@ -1,7 +1,7 @@
 ---
 title: A QuakeWorld spectator's own body comes back in the packets; the eye while following is the followed player's
 date: 2026-12-30
-scope: games/shooters_edge/q1/net/qw_follow.hpp, games/shooters_edge/client/main_watch.cpp
+scope: games/shooters_edge/games/q1/net/qw_follow.hpp, games/shooters_edge/client/window/main_watch.cpp
 concepts: [spectator, follow, eye, ptrack, choppy, smoothing, first-person, first-follow]
 ---
 

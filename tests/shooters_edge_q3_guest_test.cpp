@@ -16,24 +16,24 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_dedicated.hpp"
-#include "shooters_edge/q3/server/q3_dressed.hpp"
-#include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_guest.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_dedicated.hpp"
+#include "shooters_edge/games/q3/server/q3_dressed.hpp"
+#include "shooters_edge/games/q3/server/q3_game.hpp"
+#include "shooters_edge/games/q3/server/q3_guest.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

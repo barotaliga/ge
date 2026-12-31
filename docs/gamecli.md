@@ -7,7 +7,7 @@ run a command on a server's console, read what went wrong. A person asks their a
 game for four of us on e1m2", "join Ann's server", "turn my mouse down"), and the agent runs the
 CLI and reads one JSON object back.
 
-`ge` (engine/cli) is the developer's command line: it builds, tests and grows a game repo. The
+`ge` (engine/cli/ge) is the developer's command line: it builds, tests and grows a game repo. The
 game CLI is the player's: it ships beside the game's window and dedicated server and never needs
 the source.
 
@@ -17,23 +17,23 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 
 | Layer | Where | What it gives |
 | --- | --- | --- |
-| Engine | `engine/gamecli/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
-| Toolkit | `engine/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the progs plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the brush plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
+| Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
+| Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
 
 ### The toolkit
 
 A command a modder or a player needs without the engine's source (read a pak, pack a mod, check
-a cfg) is written once in `engine/toolkit/` as a `Row` (its words, flags, summary, example and a
+a cfg) is written once in `engine/cli/toolkit/` as a `Row` (its words, flags, summary, example and a
 `run` over a `Call`) and both front doors list and run it: `ge pak ls` and `secli pak ls` are
 the same body. A row never writes `ge` into its answer: the next step and the usage line name
 `Call::program`, so a player's agent is told `secli pak extract …`, never a tool it lacks. A row
-whose body is a plugin's (the `qc` rows: the progs plugin's tool; the `map` rows: the brush
+whose body is a plugin's (the `qc` rows: the quakec plugin's tool; the `map` rows: the brush
 plugin's) names that tool, and each front
 door runs it its own way: `ge` builds the game repo's tool executable and hands it the words, a
 game's CLI that links the plugin calls it in its own process (`Spec::offers` and `Spec::tool`,
-`kits/progs/cli/`, `kits/brush/cli/`). A row may also need something the game has (`Row::needs`: the `mod`
+`kits/quakec/cli/`, `kits/bsp/cli/`). A row may also need something the game has (`Row::needs`: the `mod`
 rows need a game that loads C++ mods), and a CLI lists only the rows whose need its `Spec::offers`
 names, so Fall Line's has neither `qc`, `map` nor `mod`. The groups moved in one at a time (M60c):
 `pak`, `qc`, `mod`, `map`. The settings were shared already (both doors check and tidy a cfg
@@ -116,7 +116,7 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   it sets what the original did. It prints the result, or with `--write=<file>` saves it to a new
   file (never over the one it read) and lists what it renamed. Classic configs still run as they are:
   importing is a choice, for a player who wants one config in one set of names.
-- **How scripts are written** (`engine/gamecli/script.cpp`): `script help [<topic>]` prints the
+- **How scripts are written** (`engine/cli/game/script.cpp`): `script help [<topic>]` prints the
   console language's guide (lines, settings, aliases and binds, `bindif`, `if` and its blocks,
   expressions, variables, functions, conditions, the limits), and its topics list what this game
   runs, read live off a console with the game's own scripting registered (`Spec::add_script`):
@@ -133,7 +133,7 @@ masters (the player's `sb_masters`, the shared servers folder's, the install's l
 (`sb_servers`, `--server`). `players` and `server info` ask one server; `rcon` sends the game's
 remote console request (`--password`, else the player's `rcon_password`) and gathers the reply's
 packets. `route <address>` runs the same refresh, then asks every forwarder it found for its list
-and answers the lowest summed ping to the server (`engine/forward/routes.hpp`): straight, or the
+and answers the lowest summed ping to the server (`engine/hops/forward/routes.hpp`): straight, or the
 forwarders to go through, nearest first, with the chain the game's route setting takes.
 
 `masters` lists those the game ships and the files of that folder (docs/networking.md § Masters every

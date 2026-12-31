@@ -36,7 +36,7 @@ the reason (`docs/porting/settings.md`).
 
 Load the `layering` skill first: a setting lives on the lowest rung where every game means the
 same by it, and lifts there when a second game wants it. The console's layers, registered in this
-order (`games/shooters_edge/client/cvar_layers.hpp`):
+order (`games/shooters_edge/client/window/cvar_layers.hpp`):
 
 | Layer | What registers there | Example |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ order (`games/shooters_edge/client/cvar_layers.hpp`):
 | `shooter` | every shooter (`genres/shooter`) | the move's knobs |
 | `classic` | the picture over classic maps, every classic game (`games/shooters_edge/classic/app/look_cvars*.cpp`) | `r_bloom_strength`, `vid_classic` |
 | `shell` | Shooter's Edge itself (`games/shooters_edge/client`, `menu/`) | `r_quality`, `hud_style` |
-| `game:<id>` | one game's own meaning (`games/shooters_edge/<id>/client/<id>_cvars*.cpp`) | a game's own tuning |
+| `game:<id>` | one game's own meaning (`games/shooters_edge/games/<id>/client/<id>_cvars*.cpp`) | a game's own tuning |
 
 - **A value that is right for one game only** (its demos' folders) is flagged `kPerGame`: each game
   keeps its own and it is never in the config the games share (`docs/console.md` § Settings each
@@ -128,7 +128,7 @@ code or a list of names of your own:
    breath in `view/hand.cpp`) is marked by name beside the switch's hold in
    `games/shooters_edge/menu/quality.cpp`'s `add_classic`: `ge::classic::classic_mode("name")`.
    One the engine registers for Shooter's Edge's own call (the view's `v_body`, `v_breath` in
-   `client/present.cpp`'s `add_view_camera_cvars`) is marked by name in that call, so every console
+   `client/view/present.cpp`'s `add_view_camera_cvars`) is marked by name in that call, so every console
    that registers it holds it, the menu or not (a lab's bare console: `hold_classic_mode(cvars,
    true)` is classic mode, never a field zeroed by hand).
 

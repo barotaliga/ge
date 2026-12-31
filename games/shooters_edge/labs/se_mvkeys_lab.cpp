@@ -2,8 +2,8 @@
 // recording, scored where the truth is known. A game recorded both as a multiview recording (every
 // player's frames, no commands) and as one player's client recording (his commands) is read
 // twice: the client recording's player found among the multiview's tracks and each of his
-// stretches labelled with the commands that ran in it (client/mvd_keys.hpp's `pair_truth`), then
-// his keys guessed from the multiview alone, by the simulation's search (every key choice run
+// stretches labelled with the commands that ran in it (client/demos/mvd_keys.hpp's `pair_truth`),
+// then his keys guessed from the multiview alone, by the simulation's search (every key choice run
 // through our move, the nearest landing kept) and, given a keys model (`--keys`, written by
 // `secli bots keys train`), by the model. Per guesser: the move keys exact, jump (exact, and the
 // share of true jumps found), fire held, and for the model the share of stretches kept at each
@@ -29,8 +29,8 @@
 #include "lab/lab.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/net.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/mvd_keys.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/mvd_keys.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 
 namespace {
@@ -299,7 +299,7 @@ const gl::LabSpec kSpec{
     "se-mvkeys",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/mvd_keys.hpp (games/shooters_edge/labs/se_mvkeys_lab.cpp)",
+    "games/shooters_edge/client/demos/mvd_keys.hpp (games/shooters_edge/labs/se_mvkeys_lab.cpp)",
     "bots",
     "How well are a player's keys guessed off a multiview recording, by the simulation's search "
     "and "

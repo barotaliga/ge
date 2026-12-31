@@ -1,6 +1,6 @@
-// The room round the ear on a classic map (games/shooters_edge/client/room_ear.hpp): a ray finds
-// the hall's ceiling and leaves through the yard's sky, and the hall rings longer than the yard
-// open to the sky, whose outdoor echo it keeps.
+// The room round the ear on a classic map (games/shooters_edge/client/sound/room_ear.hpp): a ray
+// finds the hall's ceiling and leaves through the yard's sky, and the hall rings longer than the
+// yard open to the sky, whose outdoor echo it keeps.
 //
 // ge:summary Tests of room acoustics on a classic map: bsp_ray and bsp_room
 // ge:keywords s_acoustics room-sound bsp_ray bsp_room test
@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/sound/room_ear.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 
 namespace {

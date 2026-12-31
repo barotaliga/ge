@@ -1,7 +1,7 @@
 ---
 title: A turn of the view (a spawn, a teleport) is counted by the client that took it, never guessed from where a command looks
 date: 2026-12-30
-scope: games/shooters_edge/server/rules_runner.hpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/net/remote.cpp, genres/shooter/client.hpp
+scope: games/shooters_edge/server/rules_runner.hpp, games/shooters_edge/client/listen/listen.cpp, games/shooters_edge/net/remote.cpp, genres/shooter/client.hpp
 concepts: [teleport, view-turn, delta-angles, turns-taken, tell-turn, held-turn, pitch-limit, stuck-view]
 ---
 

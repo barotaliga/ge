@@ -1,6 +1,6 @@
 # The move's oracle: Return to Castle Wolfenstein's own move, built as a library
 
-`games/shooters_edge/rtcw/defs/rtcw_move*` claims to be Return to Castle Wolfenstein's player
+`games/shooters_edge/games/rtcw/defs/rtcw_move*` claims to be Return to Castle Wolfenstein's player
 move to the bit, in both releases. This folder is how that claim is checked, and where
 `tests/golden/rtcw_move_sp.txt` and `tests/golden/rtcw_move_mp.txt` come from.
 
@@ -20,7 +20,7 @@ move to the bit, in both releases. This folder is how that claim is checked, and
    constant; the shipped modules saw the float one (their math header had none), and the
    direction a body moved in, turned into a yaw, differs between the two.
 2. **The host** (`recorder.cpp`). The recorder loads the library and steps every scenario of
-   `games/shooters_edge/rtcw/defs/rtcw_move_scenarios.cpp` through it. The library asks the host
+   `games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios.cpp` through it. The library asks the host
    for every trace and point's contents (the course our move runs over: the capsule in single
    player, the box in multiplayer, as each release's server traces its players), for its sines,
    cosines, arc tangents and square roots (our libm in double; the library keeps libm's names to
@@ -29,7 +29,7 @@ move to the bit, in both releases. This folder is how that claim is checked, and
 3. **The table**. One line every eighth command with a hash folded over every command's whole
    player state, the server's keep and the outputs. The library's lines are the golden table.
 
-So the golden table is the reference's arithmetic, and the move in `rtcw/defs` is held to it on every compiler and OS by `tests/rtcw_move_test.cpp`.
+So the golden table is the reference's arithmetic, and the move in `games/rtcw/defs` is held to it on every compiler and OS by `tests/rtcw_move_test.cpp`.
 
 4. **The weapon alone** (`record.sh hands`). `harness.c` includes `bg_pmove.c` itself, so its
    `rtcw_oracle_weapon` can run the single player weapon step (`PM_Weapon`) or the aim's spread

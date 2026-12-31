@@ -1,5 +1,5 @@
-// nQuake's configs as a preset (games/shooters_edge/q1/client/nquake.hpp): the pack compiled in,
-// run with only its own files found and in nQuake's first-start order, the console's keys kept,
+// nQuake's configs as a preset (games/shooters_edge/games/q1/client/nquake.hpp): the pack compiled
+// in, run with only its own files found and in nQuake's first-start order, the console's keys kept,
 // the player's files read for `cfg_nquake`, and the start's two moments.
 //
 // ge:summary Tests nQuake's preset: the pack, its run, cfg_nquake read off the player's files
@@ -15,10 +15,10 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/home_preset.hpp"
-#include "shooters_edge/client/install_configs.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/q1/client/nquake.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/home_preset.hpp"
+#include "shooters_edge/games/q1/client/nquake.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

@@ -9,20 +9,20 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -111,8 +111,8 @@ TEST(the_window_s_match_puts_its_remix_in_the_server_info) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;

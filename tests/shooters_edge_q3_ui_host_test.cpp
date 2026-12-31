@@ -1,13 +1,13 @@
-// Tests: a menu module hosted beside Quake III Arena's client (q3/client/q3_ui_host.hpp), with a
-// small module written here instruction by instruction. It answers its version; at its start it
-// prints, reads the screen's record and registers a picture; a key handed in is kept; each
+// Tests: a menu module hosted beside Quake III Arena's client (games/q3/client/q3_ui_host.hpp),
+// with a small module written here instruction by instruction. It answers its version; at its start
+// it prints, reads the screen's record and registers a picture; a key handed in is kept; each
 // refresh reads the client's record, the key's name and binding, runs a console line, takes the
 // keys and draws one picture whose numbers are what it read, so the test reads back what it was
 // told. A module answering another version is refused; a call the host does not have stops it.
 //
 // ge:summary Tests: a hand-assembled Quake III Arena menu module hosted: keys in, a page out
 // ge:keywords test q3 ui ui-host menu-module client-state key-binding key-name
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -22,17 +22,17 @@
 #include "console/console.hpp"
 #include "console/cvar.hpp"
 #include "gen3/keys.hpp"
-#include "progs/qvm_asm.hpp"
+#include "quakec/qvm_asm.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
-#include "shooters_edge/q3/client/q3_ui_host.hpp"
+#include "shooters_edge/games/q3/client/q3_hosted_menus.hpp"
+#include "shooters_edge/games/q3/client/q3_ui_host.hpp"
 #include "ui/draw.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 namespace client = shooters_edge::client;
 
 // Where the module keeps what it is handed.

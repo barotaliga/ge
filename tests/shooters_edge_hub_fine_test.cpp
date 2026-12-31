@@ -4,7 +4,7 @@
 //
 // ge:summary Test: the hub's sharper letters handed over at once, with no game to enhance
 // ge:keywords test hub fine_skin letters sheet cells enhance background
-// ge:skill net classicenhance testing
+// ge:skill net enhance testing
 #include "shooters_edge/hub/fine.hpp"
 
 #include "check.hpp"

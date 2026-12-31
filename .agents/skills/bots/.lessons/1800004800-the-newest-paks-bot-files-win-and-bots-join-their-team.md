@@ -1,7 +1,7 @@
 ---
 title: The newest pak's bot files win, and a Quake III bot joins its team itself
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain_team.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_team.cpp
 concepts: [q3-brain, team-orders, match-templates, pak-layering, se-q3-brain, bot-team]
 ---
 

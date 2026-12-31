@@ -1,4 +1,4 @@
-// Moving brushes as seen and heard (rtcw/server/rtcw_game_movers.hpp): the model in a brush's
+// Moving brushes as seen and heard (games/rtcw/server/rtcw_game_movers.hpp): the model in a brush's
 // place, its light and size, and what doors say as they open, shut and are found locked.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's movers' looks and the noises its doors make
@@ -11,15 +11,15 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_movers.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

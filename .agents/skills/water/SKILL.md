@@ -18,7 +18,7 @@ for anything the simulation reads, `render` for a pass, `audio` for a voice, `la
 | --- | --- | --- | --- |
 | The wind: the field, gusts, veer, the profile, shelter | `engine/wind/field.hpp` | `wind` | `tests/wind_field_test.cpp` (golden) |
 | Local wind sources: jet, whirl, blast | `engine/wind/sources.hpp` | `wind` | `tests/wind_sources_test.cpp` |
-| A world's wind as a field (the mountain's) | `kits/mountain/air/air.hpp` (`field_of`) | `wind`, `precip` | `tests/mountain_air_test.cpp` (golden) |
+| A world's wind as a field (the mountain's) | `games/fall_line/kits/mountain/air/air.hpp` (`field_of`) | `wind`, `precip` | `tests/mountain_air_test.cpp` (golden) |
 | What falls: snow, sleet, rain, the tiers, the phase by height, drop speeds, visibility, the wet ground | `engine/wind/precip.hpp` | `precip-air`, `precip` | `tests/wind_precip_test.cpp` (golden) |
 | Thunderstorms: cells' life cycle, gust fronts, rain cores, multicell storms | `engine/wind/storm.hpp` | `storm` | `tests/wind_storm_test.cpp` (golden) |
 | Lightning: the flash schedule, strokes and flicker, light over a frame, channels; thunder by distance | `engine/wind/lightning.hpp`, `thunder.hpp` | `storm` | `tests/wind_lightning_test.cpp` (golden) |
@@ -32,7 +32,7 @@ for anything the simulation reads, `render` for a pass, `audio` for a voice, `la
 | Bodies (lake, ocean, river, volume) and the one `sample` query | `engine/water/world.hpp` | `fetch` | `tests/water_world_test.cpp` (golden) |
 | Floating: probes, buoyancy, drag, slam, added mass, planing, splashes | `engine/water/float.hpp` | `float` | `tests/water_float_test.cpp` (golden) |
 | Swimming: immersion, the kinematic and body regimes, clothes, cold, breath, the water jump | `engine/water/swim.hpp` | `swim` | `tests/water_swim_test.cpp` (golden) |
-| The dressed skier's swim preset | `kits/skier/swim.hpp` | `skier-swim` | `tests/skier_swim_test.cpp` |
+| The dressed skier's swim preset | `games/fall_line/kits/skier/swim.hpp` | `skier-swim` | `tests/skier_swim_test.cpp` |
 | The colour from what is in the water: spectral IOPs, the shallows, the veil, visibility, the looks | `engine/water/optics.hpp` | `water-colour` | `tests/water_optics_test.cpp` (golden) |
 | Flowing water: the HLL scheme, the quanta, sources, drains, open edges, falls, the tiers | `engine/water/flow.hpp` | `flow`, `water-lod`, `water-cost` | `tests/water_flow_test.cpp` (golden) |
 | Wakes: impulse rings, a hull's trail, a splash's ring | `engine/water/wake.hpp` | `float`, `gpu-water` | `tests/water_wake_test.cpp` (golden) |
@@ -54,7 +54,7 @@ for anything the simulation reads, `render` for a pass, `audio` for a voice, `la
 | Lava drawn: the lake shared by its pools, its maps, skins, bubbles and drops, the view from inside | `engine/render/lava.hpp`, `lava.wgsl`, `lava_field.wgsl`, `lava_skin.wgsl` | `gpu-lava` | `tests/render_lava_test.cpp` |
 | Lava's sound: the rumble, crackle, bursts, cracks, a plunge | `engine/water/lava_sound.hpp` | `lava-audition` | `tests/water_lava_sound_test.cpp` |
 | The water's sound: what an ear hears (`hear`), the bed, splashes, strokes, bubbles, the muffle | `engine/water/sound.hpp` | `water-audition` | `tests/water_sound_test.cpp` |
-| The one step (`water::step`) and a game repo's water: `ge add water`, its template, the `water` consumer skill | `engine/water/world.hpp`, `templates/water/`, `consumer-skills/water/`, `engine/cli/add.cpp` | the scaffold's `water` (packaging's `scaffold` job) | `tests/cli_add_test.cpp`, `tests/water_world_test.cpp` |
+| The one step (`water::step`) and a game repo's water: `ge add water`, its template, the `water` consumer skill | `engine/water/world.hpp`, `templates/water/`, `consumer-skills/water/`, `engine/cli/ge/add.cpp` | the scaffold's `water` (packaging's `scaffold` job) | `tests/cli_add_test.cpp`, `tests/water_world_test.cpp` |
 | Fall Line's water | the row M24l | the doc's § Labs | as it lands |
 
 ## The rules

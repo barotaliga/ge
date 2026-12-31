@@ -1,10 +1,11 @@
-// Return to Castle Wolfenstein's HUD, view and blood settings (rtcw/client/rtcw_cvars_play.hpp):
-// each at the game's default, each written through, and its names for what every window has.
+// Return to Castle Wolfenstein's HUD, view and blood settings
+// (games/rtcw/client/rtcw_cvars_play.hpp): each at the game's default, each written through, and
+// its names for what every window has.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's HUD, view, steps and blood settings
 // ge:keywords test rtcw add_rtcw_hud_cvars add_rtcw_view_cvars add_rtcw_blood_cvar spelling
 // ge:skill testing console
-#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_cvars_play.hpp"
 
 #include <string>
 

@@ -1,9 +1,9 @@
-// ACTION REPLAYS OVER WHAT IS WATCHED (games/shooters_edge/client/demo_replays.hpp) on a short
-// match written in code: slot 1 throws slot 2 up with a rocket and kills him in the air with the
-// next, and later kills four in nine seconds. Played as a recording and as a live broadcast of the
-// same bytes: both moments are found, the air gib's replay opens before the shot that threw him,
-// the camera is on slot 1 while it is on, and the picture and the camera come back to where they
-// were.
+// ACTION REPLAYS OVER WHAT IS WATCHED (games/shooters_edge/client/demos/demo_replays.hpp) on a
+// short match written in code: slot 1 throws slot 2 up with a rocket and kills him in the air with
+// the next, and later kills four in nine seconds. Played as a recording and as a live broadcast of
+// the same bytes: both moments are found, the air gib's replay opens before the shot that threw
+// him, the camera is on slot 1 while it is on, and the picture and the camera come back to where
+// they were.
 //
 // ge:summary Action replays on a recording and a live broadcast: found, shown, skipped, left
 // ge:keywords action-replay demo_replays live_scan air-gib launch streak live rewind back-to-live
@@ -18,10 +18,10 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/tv_live.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge_replay_watch.hpp"
 #include "tv/growing_file.hpp"
 

@@ -1,6 +1,7 @@
-// Quake III Arena's effects (games/shooters_edge/q3/client/q3_effects.hpp): each event's effect, a
-// burst's mark stamped once, its light whole then fading, an effect's age and end, a clock run
-// back, a paced burst's light ending with its fireball, a glided one's at the drawn moment.
+// Quake III Arena's effects (games/shooters_edge/games/q3/client/q3_effects.hpp): each event's
+// effect, a burst's mark stamped once, its light whole then fading, an effect's age and end, a
+// clock run back, a paced burst's light ending with its fireball, a glided one's at the drawn
+// moment.
 //
 // ge:summary Tests Quake III Arena's effects from events
 // ge:keywords test q3 effects burst mark rail-trail blood plum
@@ -11,8 +12,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
-#include "shooters_edge/q3/client/q3_effects.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/client/q3_effects.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace gc = ge::classic;
 using namespace shooters_edge::client;

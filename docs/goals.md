@@ -68,7 +68,7 @@ Line Fall Line is in `games/fall_line/` (G8).
 
 - A general-purpose editor, a scripting language, or plugins loaded at run time (shared
   libraries, scripts). Plugins are compile-time modules linked by the game (G8). The one exception is
-  Shooter's Edge's QC VM (`kits/progs`, M18c), which executes existing mods' bytecode for
+  Shooter's Edge's QC VM (`kits/quakec`, M18c), which executes existing mods' bytecode for
   compatibility, and the game's own QC (its baseline deathmatch mod and its test mod, compiled
   by the tree's QC compiler, M18d); the engine and its games stay C++.
 - Any physics, renderer or audio middleware the game does not need. The skier's physics
@@ -149,13 +149,13 @@ Classify each file with the `plugins` skill when its row starts; this is the exp
 | M17 | `net`: links, channels, nodes, the simulated network, captures, sessions, NAT, replication, lockstep, voice, accounts and the service | a genre's shared messages, when one is shared | what it replicates, its messages, its lobby's settings (`net/`) |
 | M21 | `console`: cvars, the language, binds, cfg files, the drop-down console's model; `play`'s `ge cvar`, `ge cfg` | | its cvars (`cfg/`), its `default.cfg`, the console drawn in its app |
 | M14 | the log channels (`core/output`), the series files, the outlier rule and the chart kit (`lab/`), `ge graph`, the pose track and its views | `skier`: the figure's joints for the pose track | its log channels, the `trace` lab, the `anim` lab's scenes |
-| M48 | `viewmodel`: the held model, its place and its light, the CPU reference; `render`: the view-model pass (M48c) | `classicenhance`: the pack's weapons (M48b) | Shooter's Edge: its weapons' mounts, its row and cvars (M48d) |
+| M48 | `viewmodel`: the held model, its place and its light, the CPU reference; `render`: the view-model pass (M48c) | `enhance`: the pack's weapons (M48b) | Shooter's Edge: its weapons' mounts, its row and cvars (M48d) |
 | M22 | `ui`: paints, the draw list, images, fonts, the CPU raster, backdrops, menus (model and view); `render`: the 2D pass (M22b) | | its front door, options and pause pages, their words and sounds |
 | M23 | `replay` (keyframes, the seek, the transport, the file, the director, spectating); `capture` (frames and sound, muxers, encoders, the stream); a Discord backend in `services` | | its clone, its moments and their weights, its replay lenses, where the transport is drawn |
-| M32 | | `rooms` (the engine's own level format and what grows from it); `brush` (the classic BSP families, with M18b) | none: Fall Line is a mountain; Shooter's Edge's maps come in both |
+| M32 | | `rooms` (the engine's own level format and what grows from it); `bsp` (the classic BSP families, with M18b) | none: Fall Line is a mountain; Shooter's Edge's maps come in both |
 | M28 | `move`: the knobs and presets, the step over a trace, the box world, the strafer, the scenarios | `shooter`: the classic row and the brush trace (M18e) | none yet: Fall Line's people on foot follow routes |
 | M31 | `texgen`: the recipe, tileable noise, the layer kinds, the bake and its cache, the CPU preview, `ge texture` | none yet: a genre's recipes ship with its plugin when one is shared | its recipes beside its levels (M31c) |
-| M18 | `vfs`, `console`; sampled voices in `audio`, captured mouse and text input in `platform`, the world, morph and sprite passes in `render`; the play contract's first-person growth | `brush` (the map format), `shooter` (first-person movement, hitscan, prediction), `progs` (the QC VM) | `games/shooters_edge/`: the server, the client, the protocols, demos, the HUD, its labs (`docs/shooters-edge.md`) |
+| M18 | `vfs`, `console`; sampled voices in `audio`, captured mouse and text input in `platform`, the world, morph and sprite passes in `render`; the play contract's first-person growth | `bsp` (the map format), `shooter` (first-person movement, hitscan, prediction), `progs` (the QC VM) | `games/shooters_edge/`: the server, the client, the protocols, demos, the HUD, its labs (`docs/shooters-edge.md`) |
 | M20 | **Platform services** (`engine/services`, `docs/services.md`): what a store's client gives a game (who is playing, achievements, stats, leaderboards, cloud saves, rich presence, friends and invites, the overlay, lobbies and the store's network, the workshop, the controller layer, ownership and DLC, screenshots, the handheld) behind one interface, Steam first, and Discord's presence beside it, in the rows below; everything built and tested without any store's SDK | M20a–M20h done; Fall Line runs on Steam and outside any store from one build of its code | `services`, then each row's | [in progress](goals/M20.md) |
 | M24 | `wind` (the field, the profile, shelter, local sources); `water` (bodies, the query, the spectrum and waves, floating, swimming, the optics, the flowing grid); `render`'s water passes and the view under water; `audio`'s water voices | `shooter`: the classic swim preset; `skier`: the clothed skier's preset; `mountain`: a map's water and its wind as a source of the engine's | which water a map gets, lake ice, falling in, skimming, the bot near water |
 | M30 | `water`: the liquid types, harm, the glow, the named liquids; `render`'s liquid pass and looks | `shooter`: the classic liquids' ticks and swim (M30g) | none yet: no liquid but water on the mountain |
@@ -163,11 +163,11 @@ Classify each file with the `plugins` skill when its row starts; this is the exp
 | M26 | `camera`: the pose, the followers, the rigs, the modifiers, the transitions, the stack, its cvars | | its ladder and rows, its director, its cvars' defaults and world unit (Fall Line's in M26c, M26d, M26f; Shooter's Edge's in M26e) |
 | M33 | `prof`: the timeline, the OS sampler, the load analysis; `core`'s thread names and the pool's listener; `lab`'s load charts; `play`'s load run and `ge load` | | its threads named and its frame loop marked; the `gpu-load` lab |
 | M27 | `charset`: the fonts' atlases and their builder, the noise layers, the looks' CPU reference, text layout; `render`'s text pass (M27b) | | which fonts and looks its HUD, menus and console use |
-| M42 | `detail`: solids and bevels, receivers and decals, props and their shapes; `render`'s decal pass and the props as instances (M42e) | `rooms`, `brush`: their brushes and levels handed to the detail passes (M42f); `classic-enhance`: the pak0 maps dressed | its rules (what a prop stands on, which events leave which marks: a shot, a wound, a blast) |
+| M42 | `detail`: solids and bevels, receivers and decals, props and their shapes; `render`'s decal pass and the props as instances (M42e) | `rooms`, `bsp`: their brushes and levels handed to the detail passes (M42f); `classic-enhance`: the pak0 maps dressed | its rules (what a prop stands on, which events leave which marks: a shot, a wound, a blast) |
 | M50 | `render`: the beam's channel, level, lights and burns, its pass | | the weapon that fires it, the preset it picks (Shooter's Edge, M50b) |
 | M38 | `render`: the fog in areas (`fog.hpp`), the scene's reflection helper, the glow's lamps | | its mists dealt by the map's weather, its cvars (M38f) |
-| M34 | `grass` (kinds, covers, the scatter, the sway); `render`'s grass passes | `rooms`, `brush`: a material's grass grown on its floors (M34d) | its summer meadows and their kinds (M34e) |
-| M40 | `bake`: charts, the BVH, the bake, the directional shade | `brush`: a map's faces as a bake's scene, the cache's codec, the rebaked lighting in its renderer; `classic-enhance`: the pack's `lightmaps` stage | none: a game turns it on (`r_bsplight`) |
+| M34 | `grass` (kinds, covers, the scatter, the sway); `render`'s grass passes | `rooms`, `bsp`: a material's grass grown on its floors (M34d) | its summer meadows and their kinds (M34e) |
+| M40 | `bake`: charts, the BVH, the bake, the directional shade | `bsp`: a map's faces as a bake's scene, the cache's codec, the rebaked lighting in its renderer; `classic-enhance`: the pack's `lightmaps` stage | none: a game turns it on (`r_bsplight`) |
 
 ### Open for extension
 

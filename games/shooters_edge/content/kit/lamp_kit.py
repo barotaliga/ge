@@ -18,7 +18,7 @@ from shapes import dents
 
 def smoked(*parts):
     """What burns, seen through smoked glass: dark by itself, so that the room's light on it adds little
-    to its own, which the game turns up by as much (client/hung_lamps.hpp's `kLampGlow`)."""
+    to its own, which the game turns up by as much (client/world/hung_lamps.hpp's `kLampGlow`)."""
     return tuple(tuple(0.3 * k for k in part) for part in parts)
 
 

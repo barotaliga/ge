@@ -1,7 +1,7 @@
 ---
 title: New fields of a state whose bytes a golden hashes go last, and out of the hash
 date: 2026-12-25
-scope: games/shooters_edge/rtcw/defs/rtcw_move.hpp, games/shooters_edge/rtcw/defs/rtcw_move_scenarios.cpp, games/shooters_edge/rtcw/server/rtcw_save_fields.hpp
+scope: games/shooters_edge/games/rtcw/defs/rtcw_move.hpp, games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios.cpp, games/shooters_edge/games/rtcw/server/rtcw_save_fields.hpp
 concepts: [golden, digest, state-block, save-version, since, rtcw-move-keep]
 ---
 

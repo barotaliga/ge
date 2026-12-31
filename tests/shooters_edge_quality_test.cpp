@@ -19,7 +19,7 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/view/present.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/view/hand.hpp"
@@ -137,7 +137,7 @@ TEST(a_figures_shadows_climb_with_the_level) {
   const int want[] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4};
   for (int level = 1; level < sm::kQualityLevels; ++level) {
     w.con.execute("r_quality " + std::to_string(level));
-    const ge::brush::app::Options o =
+    const ge::bsp::app::Options o =
         shooters_edge::look::world_options(shooters_edge::look::look_of(w.picture), {}, w.picture,
                                            shooters_edge::look::custom_stops(w.picture));
     CHECK_MSG(o.living_shades == want[level],

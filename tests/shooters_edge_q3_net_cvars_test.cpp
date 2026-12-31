@@ -9,7 +9,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/q3/client/q3_net_cvars.hpp"
+#include "shooters_edge/games/q3/client/q3_net_cvars.hpp"
 
 namespace {
 

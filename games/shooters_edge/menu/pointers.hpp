@@ -8,8 +8,8 @@
 // 0 IS THE POINTER THE GAME WAS MADE WITH: the one its look draws (`OwnLook::pointer`), or the
 // system's arrow where the original had none. 1 is the first row, 2 the second, a number past the
 // last the last one. The default is 1; a game that draws its own starts on 0 by a `same` row of its
-// cvars (q3/client/q3_cvars_names.cpp). While one of them is worn the look's own is not drawn. A
-// row whose picture the files lack is left out.
+// cvars (games/q3/client/q3_cvars_names.cpp). While one of them is worn the look's own is not
+// drawn. A row whose picture the files lack is left out.
 //
 // ge:summary A game's mouse pointers as a table: its bar's pictures cut out and leant for m_pointer
 // ge:keywords pointer cursor m_pointer mouse-pointer pointer_row own_look pointers load_pointers

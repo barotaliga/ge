@@ -1,9 +1,10 @@
 // LAB `se-rj`: THE ROCKET JUMPS PEOPLE MAKE, read off a folder of recorded games, to be copied by
 // the bots. Every demo in `--dir` (or `--file`; by default a few short matches written in code on
 // the fixture halls, three players each jumping their own way) is scanned with every player's
-// track (client/demo_scan.hpp), each track read as hops on its map's hulls (shooterbots/hops.hpp)
-// and then as rocket jumps by the rockets he fired (shooterbots/rocket_jumps.hpp: the kind by the
-// view against the flight, the pitch, the run, the keys read off the move, the flight and landing).
+// track (client/demos/demo_scan.hpp), each track read as hops on its map's hulls
+// (shooterbots/hops.hpp) and then as rocket jumps by the rockets he fired
+// (shooterbots/rocket_jumps.hpp: the kind by the view against the flight, the pitch, the run, the
+// keys read off the move, the flight and landing).
 //
 // THE LEVELS: each player of a demo with `--least` seconds of track or more is graded by how fast
 // he moves (his track's median speed across, hops.hpp), the slowest third AMATEUR, the middle
@@ -60,11 +61,11 @@
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "shooterbots/hops.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -904,7 +905,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::sim,
     "game:shooters_edge",
     "bot/brain/rocket_jumps.hpp over many demos (games/shooters_edge/labs/se_rj_lab.cpp, "
-    "client/demo_scan.hpp, wire_view.hpp)",
+    "client/demos/demo_scan.hpp, wire_view.hpp)",
     "bots",
     "How do people rocket jump, read off their recorded games: which kinds, at which pitch, run "
     "at or standing, with which keys, by players of each level, and which spots of each map are "

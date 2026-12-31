@@ -1,14 +1,14 @@
 // LAB `se-demo-convert`: DOES A DEMO CONVERTED TO ANOTHER FORMAT SHOW THE SAME GAME, without a GPU.
-// Each recording is converted (client/demo_convert.hpp: a single-player demo to a multiview
+// Each recording is converted (client/demos/demo_convert.hpp: a single-player demo to a multiview
 // recording and to a client recording, a multiview recording to a client recording of the lowest
 // playing slot's view and to a single-player demo of the same view, a client recording back to a
 // multiview one and to a single-player demo of its recorder's view, a Quake II recording to
 // protocol 34) and both are read to
-// their ends by the window's own reader (client/demo.hpp), frame by frame: the eye, the view's
-// angles, the status (health, armour, ammunition, the weapon) and, for a pair of one format, the
-// entities in view, compared frame for frame (a frame a reading of the demo's clock). By default it
-// converts recordings written in code (demo_write.hpp's scripted walk and match, q2_demo.hpp's
-// fixture);
+// their ends by the window's own reader (client/demos/demo.hpp), frame by frame: the eye, the
+// view's angles, the status (health, armour, ammunition, the weapon) and, for a pair of one format,
+// the entities in view, compared frame for frame (a frame a reading of the demo's clock). By
+// default it converts recordings written in code (demo_write.hpp's scripted walk and match,
+// q2_demo.hpp's fixture);
 // `--file=<a,b,...>` adds real ones (any wrapper).
 //
 // What it shows: a table a recording (the pair, the frames each side, the largest eye and angle
@@ -34,10 +34,10 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
 
 namespace {
 
@@ -159,7 +159,7 @@ void run(gl::Lab& lab) {
       if (fa == cl::DemoFormat::multiview && to == cl::DemoFormat::single) opt.pov = rode;
       if (!cl::convert_demo(s.bytes, to, opt, out, notes, error)) {
         lab.fail("se-demo-convert: " + s.name + " does not convert: " + error,
-                 "next: read client/demo_convert.hpp's pairs; skill: shooter");
+                 "next: read client/demos/demo_convert.hpp's pairs; skill: shooter");
         return;
       }
       const size_t out_bytes = out.size();

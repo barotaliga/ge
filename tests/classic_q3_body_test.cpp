@@ -1,10 +1,10 @@
-// Tests: Quake III Arena's body (games/shooters_edge/q3/defs/q3_body.hpp): what a hit, a blast, an
-// item and a second do to a player, each on numbers small enough to work out by hand. A rocket at
-// one's own feet lifts fully and costs half; armour takes two thirds, rounded up, while it lasts;
-// the battle suit takes no blast and half of a hit; a shielded player is pushed and not hurt; a
-// handicapped dealer deals less; a blow is at least 1; a blast falls off evenly to its radius,
-// measured to the box, and pushes from below; ammunition stops at 200; a weapon on the map tops
-// its ammunition up; the small and the mega health go over the most; armour stops at twice the
+// Tests: Quake III Arena's body (games/shooters_edge/games/q3/defs/q3_body.hpp): what a hit, a
+// blast, an item and a second do to a player, each on numbers small enough to work out by hand. A
+// rocket at one's own feet lifts fully and costs half; armour takes two thirds, rounded up, while
+// it lasts; the battle suit takes no blast and half of a hit; a shielded player is pushed and not
+// hurt; a handicapped dealer deals less; a blow is at least 1; a blast falls off evenly to its
+// radius, measured to the box, and pushes from below; ammunition stops at 200; a weapon on the map
+// tops its ammunition up; the small and the mega health go over the most; armour stops at twice the
 // most; a power's time adds up from the whole second; one holdable at a time; a flag by the
 // capture rules; the touch box reaches further behind than ahead; a second drains what is over
 // the most and regeneration fills; a spawn's loadout. The whole of it bit for bit is
@@ -15,10 +15,10 @@
 // ge:keywords pickup can-grab ammo-cap health-cap powerup holdable flag touch-box regeneration
 // ge:skill classic shooter testing
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_body.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/games/q3/defs/q3_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 

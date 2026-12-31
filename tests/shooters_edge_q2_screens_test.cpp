@@ -1,6 +1,6 @@
-// Quake II's screens (q2/server/q2_screens.hpp): the scoreboard and the help computer as layout
-// programs, the commands that show and hide them, their refresh, the wire's layout message and
-// the window drawing them over the bar.
+// Quake II's screens (games/q2/server/q2_screens.hpp): the scoreboard and the help computer as
+// layout programs, the commands that show and hide them, their refresh, the wire's layout message
+// and the window drawing them over the bar.
 //
 // ge:summary Tests: Quake II's scoreboard and help computer, their commands, wire and drawing
 // ge:keywords q2 scoreboard help-computer layout screen test
@@ -11,20 +11,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/games/q2/client/q2_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_screens.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

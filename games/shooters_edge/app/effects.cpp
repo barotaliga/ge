@@ -8,7 +8,7 @@
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/effects.hpp"
-#include "brush/srgb.hpp"
+#include "bsp/srgb.hpp"
 
 #include <algorithm>
 
@@ -189,7 +189,7 @@ void palette_rgb(Palette pal, int index, float out[3]) {
   index = std::clamp(index, 0, 255);
   for (int k = 0; k < 3; ++k) {
     const double c = pal.size() >= 768 ? pal[size_t(index) * 3 + size_t(k)] / 255.0 : index / 255.0;
-    out[k] = float(ge::brush::srgb_decode(c));
+    out[k] = float(ge::bsp::srgb_decode(c));
   }
 }
 
@@ -360,14 +360,14 @@ namespace {
 struct Upright {
   double a[3], b[3], r;
 };
-Upright upright_of(const ge::brush::app::CasterBox& box) {
+Upright upright_of(const ge::bsp::app::CasterBox& box) {
   const double cx = 0.5 * (box.lo[0] + box.hi[0]), cz = 0.5 * (box.lo[2] + box.hi[2]);
   const double r = 0.5 * std::min(box.hi[0] - box.lo[0], box.hi[2] - box.lo[2]);
   const double y0 = box.lo[1] + r, y1 = std::max(box.hi[1] - r, y0);
   return {{cx, y0, cz}, {cx, y1, cz}, r};
 }
 
-bool holds(const ge::brush::app::CasterBox& box, const double p[3], double margin) {
+bool holds(const ge::bsp::app::CasterBox& box, const double p[3], double margin) {
   for (int i = 0; i < 3; i++)
     if (p[i] < box.lo[i] - margin || p[i] > box.hi[i] + margin) return false;
   return true;
@@ -416,7 +416,7 @@ double past_capsule(const Upright& c, const double p[3], const double q[3], doub
 struct Round {
   double at[3], r2;
 };
-Round round_of(const ge::brush::app::CasterBox& box) {
+Round round_of(const ge::bsp::app::CasterBox& box) {
   // A box flatter than it is wide holds a capsule that stands over its top (`upright_of`).
   const double wide = std::min(double(box.hi[0]) - box.lo[0], double(box.hi[2]) - box.lo[2]);
   Round r{};
@@ -431,7 +431,7 @@ Round round_of(const ge::brush::app::CasterBox& box) {
 
 // Whether `box` stands so far from the way from `p` to `q` that no capsule in it takes any of the
 // light (`past_capsule` 1): further than its own sphere and the widest the penumbra gets there.
-bool well_clear(const ge::brush::app::CasterBox& box, const double p[3], const double q[3],
+bool well_clear(const ge::bsp::app::CasterBox& box, const double p[3], const double q[3],
                 double size) {
   const Round ball = round_of(box);
   double along = 0, len2 = 0, to[3], d[3];
@@ -451,7 +451,7 @@ bool well_clear(const ge::brush::app::CasterBox& box, const double p[3], const d
 
 }  // namespace
 
-void FigureRounds::take(std::span<const ge::brush::app::CasterBox> figures) {
+void FigureRounds::take(std::span<const ge::bsp::app::CasterBox> figures) {
   for (std::vector<float>* v : {&x, &y, &z, &r2}) v->resize(figures.size());
   for (size_t i = 0; i < figures.size(); ++i) {
     const Round round = round_of(figures[i]);
@@ -483,10 +483,10 @@ void may_stand_in(const FigureRounds& rounds, size_t first, size_t n, const doub
 }
 
 // The share of the light that passes `box` (figures_pass, one figure's).
-double past_box(const ge::brush::app::CasterBox& box, const double lamp[3], const double p[3],
+double past_box(const ge::bsp::app::CasterBox& box, const double lamp[3], const double p[3],
                 const ge::water::Crossing& bent, double size) {
   if (box.lamp || (!bent.crosses && well_clear(box, p, lamp, size))) return 1;
-  if (holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) return 1;
+  if (holds(box, p, 0.05) || holds(box, lamp, ge::bsp::app::kLampMarginM)) return 1;
   const Upright c = upright_of(box);
   if (!bent.crosses) return past_capsule(c, p, lamp, size);
   // The point's half to the crossing (the light's size as it seems from that far), then the
@@ -498,7 +498,7 @@ double past_box(const ge::brush::app::CasterBox& box, const double lamp[3], cons
 
 }  // namespace
 
-double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
+double figures_pass(std::span<const ge::bsp::app::CasterBox> figures, const double lamp[3],
                     const double p[3], const ge::water::Crossing& bent, double size,
                     const FigureRounds* rounds) {
   double seen = 1;
@@ -512,7 +512,7 @@ double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const do
     }
     return seen;
   }
-  for (const ge::brush::app::CasterBox& box : figures) {
+  for (const ge::bsp::app::CasterBox& box : figures) {
     seen *= past_box(box, lamp, p, bent, size);
     if (seen <= 0) break;
   }
@@ -522,7 +522,7 @@ double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const do
 double lamps_hidden(const LightWay& way, const double p[3]) {
   if (way.figures.empty()) return 0;
   double full = 0, left = 0;
-  for (const ge::brush::app::GpuLight& lamp : way.lamps) {
+  for (const ge::bsp::app::GpuLight& lamp : way.lamps) {
     if (lamp.info[2] > 0.5 || lamp.more[2] < 0.5)
       continue;  // a moment's light, or one casting none
     const double at[3] = {lamp.pos[0], lamp.pos[1], lamp.pos[2]};

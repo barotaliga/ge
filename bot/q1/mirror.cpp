@@ -10,8 +10,8 @@
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/predict.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_kinds.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 
 namespace shooters_edge::net {
 

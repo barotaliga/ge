@@ -1,6 +1,6 @@
 ---
 name: agent-interface
-description: "Use for how the engine talks to agents in gameengine2 and in the game repos that consume it: the diagnostics convention and its test, the consumer skills (consumer-skills/), the game scaffold (scaffold/), the ge CLI in engine/cli (its catalog, the --json answer, find, explain, new, use, add, build, test, check, lab, play, sim, replay, state, diverge, doctor, skills sync, lessons), the play contract in engine/play and the templates ge add writes (templates/)."
+description: "Use for how the engine talks to agents in gameengine2 and in the game repos that consume it: the diagnostics convention and its test, the consumer skills (consumer-skills/), the game scaffold (scaffold/), the ge CLI in engine/cli/ge (its catalog, the --json answer, find, explain, new, use, add, build, test, check, lab, play, sim, replay, state, diverge, doctor, skills sync, lessons), the play contract in engine/play and the templates ge add writes (templates/)."
 ---
 
 # The agent interface
@@ -20,7 +20,7 @@ A message is a prompt with three parts:
 Example: see `docs/architecture.md` § Diagnostics. Do not write bare error codes,
 "something went wrong", or a stack trace without a sentence.
 
-**It is a test, not a style.** `engine/cli/diagnostic.hpp` states the rule a program can hold
+**It is a test, not a style.** `engine/cli/ge/diagnostic.hpp` states the rule a program can hold
 (three words or more, and a next-action marker: `next:`, `skill:`, `make `, `run `, `rerun`,
 `see `, `docs/`) and finds the messages: `output::error`/`warn` (or through an `out` alias),
 `GE_ASSERT`, a lab's `fail`, and CMake's `message(FATAL_ERROR|SEND_ERROR|WARNING ...)`.
@@ -39,7 +39,7 @@ Never `next:`, `skill:`, backtick marks, a source path, a skill's name or a code
 (`ListenOptions::files`); a bug only a developer can hit says "the game is built wrong: ...".
 A usage hint reads `usage: toggle <name>`. Players are people; only agents read prompts.
 
-**It is a test too.** `player_text_sites` and `player_text_problem` (`engine/cli/diagnostic.hpp`)
+**It is a test too.** `player_text_sites` and `player_text_problem` (`engine/cli/ge/diagnostic.hpp`)
 judge every string literal outside the log and diagnostic calls in `games/<game>/` (bar `labs/`,
 `cli/`, `play/`, `assets/`, `content/`, `mods/`, `qc/`), `engine/console`, `engine/server` and
 `engine/hud`; `tests/cli_diagnostics_test.cpp` fails a line with `next:`, `skill:` or a pair of
@@ -47,7 +47,7 @@ backticks. A file only agents read (a lab's harness, a tool's `main`) says `// v
 in its leading comment and is skipped. The `se-console-words` lab types a player's refusals into
 the window's console over a real map and counts `lines_in_agent_syntax`.
 
-## The `ge` CLI (`engine/cli`, `cmake/Cli.cmake`)
+## The `ge` CLI (`engine/cli/ge`, `cmake/Cli.cmake`)
 
 `ge` is the whole interface an agent has to a game repo: there is no editor. `commands.cpp`'s
 `kCommands` is the catalog (each command's arguments, flags, stage of the loop, summary,
@@ -84,7 +84,7 @@ example and consumer skill); the parser, `ge help` and `ge help --json` all read
   once for every game: `Session` snaps every input onto its axis's grid, records it on the input
   log and steps the run (`session.hpp`), so an agent's run, the pilot's and a replay are written
   down the same way. The play executable answers each batch command with one JSON line;
-  `play_answer` (`cli/play.cpp`) turns it into an outcome. The protocol and the log format are
+  `play_answer` (`cli/ge/play.cpp`) turns it into an outcome. The protocol and the log format are
   stated in `session.hpp` and `inputs.hpp` alone; `docs/labs.md` § Drive labs and the
   `play-test` consumer skill describe them, so a change to either moves all three.
   `tests/play_session_test.cpp` holds the session on a toy game, `tests/fall_line_play_test.cpp`
@@ -118,11 +118,11 @@ example and consumer skill); the parser, `ge help` and `ge help --json` all read
   use skier`, `ge add system wind` and `ge check --engine=<this tree>`. Packaging's `scaffold`
   job does exactly that on every PR.
 
-## The player's game CLI (`engine/gamecli`, `docs/gamecli.md`)
+## The player's game CLI (`engine/cli/game`, `docs/gamecli.md`)
 
 `ge` is the developer's; `<game>_cli` (`secli`) is the player's agent's: settings,
 servers, players, the remote console, hosting, joining, logs. It is layered like everything else:
-the engine's rows and frame in `engine/gamecli/` (the table, the parser, `answer`/`refuse`, `help
+the engine's rows and frame in `engine/cli/game/` (the table, the parser, `answer`/`refuse`, `help
 --json`, `skill`), a plugin's group in `genres/<name>/cli/` or `kits/<name>/cli/` (`ge_<name>_cli`: classic enhance's
 `content`), the game's `Spec` and own rows in `games/<game>/cli/`. The answer is the same shape as
 ge's (`ok`, `result`, `summary`, `next`; a refusal `error`, `next`), every flag is declared or the
@@ -131,7 +131,7 @@ registration: `Spec::add_cvars` and the catalog the window writes (`console/cata
 `tests/gamecli_*_test.cpp` hold it (a stand-in classic server on the loopback); the `gamecli` lab
 draws its sessions as terminals.
 
-**A command both CLIs need is a toolkit row** (`engine/toolkit/`, `docs/gamecli.md` § The
+**A command both CLIs need is a toolkit row** (`engine/cli/toolkit/`, `docs/gamecli.md` § The
 toolkit): written once as a `toolkit::Row` over a `toolkit::Call`, listed and run by `ge` and by
 every `<game>_cli` (group `engine`). Never copy a `ge` command into a game's `Spec`, and never
 write `ge ` into a row's text: name `call.program`. A modder's command `ge` has and `secli` lacks

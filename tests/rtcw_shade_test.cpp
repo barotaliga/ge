@@ -1,9 +1,9 @@
-// Shades under bodies (shooters_edge/rtcw/client/rtcw_shade.hpp).
+// Shades under bodies (shooters_edge/games/rtcw/client/rtcw_shade.hpp).
 //
 // ge:summary A body's shades near and far, high and sunk, in both games; a wader's ripple
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_shade shadow foot-shadow ripple test
 // ge:skill testing render
-#include "shooters_edge/rtcw/client/rtcw_shade.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_shade.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include "detail/shades.hpp"
 #include "detail/wading.hpp"
 #include "gen3/app/model_meshes.hpp"
-#include "shooters_edge/rtcw/client/gpu_rtcw_hits.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_hits.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

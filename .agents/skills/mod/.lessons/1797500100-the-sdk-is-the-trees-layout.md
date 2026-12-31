@@ -1,7 +1,7 @@
 ---
 title: Ship the mod SDK as a subset of the tree, so Mods.cmake needs no second mode
 date: 2026-11-14
-scope: cmake/Packaging.cmake, cmake/Mods.cmake, engine/cli/mod.cpp
+scope: cmake/Packaging.cmake, cmake/Mods.cmake, engine/cli/ge/mod.cpp
 concepts: [mod-sdk, packaging, install, component, ge-mod-build]
 ---
 

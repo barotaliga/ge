@@ -15,7 +15,7 @@
 // ge:skill net shooter
 #pragma once
 
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "web/fetch_files.hpp"
 #include "web/viewer_args.hpp"
 

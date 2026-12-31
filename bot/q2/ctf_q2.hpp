@@ -26,7 +26,7 @@
 #include <string>
 
 #include "bot/brain/ctf.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace shooters_edge::net {
 

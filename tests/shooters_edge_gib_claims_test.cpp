@@ -1,8 +1,9 @@
-// A figure killed outright under v_ragdoll (games/shooters_edge/client/world_fx_corpses.cpp's
-// `claim_server_gibs`): the head and the pieces its game threw are hidden while a body of ours is
-// torn in their place, and shown again when there was no room to make one, so nobody vanishes;
-// and two killed side by side each keep their own. A body its game takes away as the pieces come,
-// instead of turning it into one, is torn the same.
+// A figure killed outright under v_ragdoll
+// (games/shooters_edge/client/effects/world_fx_corpses.cpp's `claim_server_gibs`): the head and the
+// pieces its game threw are hidden while a body of ours is torn in their place, and shown again
+// when there was no room to make one, so nobody vanishes; and two killed side by side each keep
+// their own. A body its game takes away as the pieces come, instead of turning it into one, is torn
+// the same.
 //
 // ge:summary Tests v_ragdoll's hidden gibs: given back when no body of ours could be torn
 // ge:keywords test claim_server_gibs gib gibs vanish vanished-body v_ragdoll burst_now torn_asked
@@ -13,9 +14,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/fallen_figures.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/figures/fallen_figures.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 #include "shooters_edge_fallen_support.hpp"
 
 namespace {
@@ -150,7 +151,7 @@ Remembered after_a_frame(uint32_t jumps) {
   ge::test::drop_man(f.bodies, world, {0, 0.01, 0}, s.t);
   f.living[7].now.t = s.t;
   const double eye[3] = {0, 1, 0};
-  const ge::brush::Map map;
+  const ge::bsp::Map map;
   cl::fall_models(nullptr, s.models, map, {},
                   {.world = &world, .gibbed = {}, .t = s.t + 0.01, .eye = eye, .jumps = jumps});
   Remembered r{.living = int(f.living.size())};

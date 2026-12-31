@@ -71,7 +71,7 @@ bool start_open(const EntityBlock& b) {
 }
 
 std::vector<LiftCar> rising_doors(const BotView& s, const sh::MapSpec& spec,
-                                  ge::brush::BrushTracer* tracer,
+                                  ge::bsp::BrushTracer* tracer,
                                   const std::vector<EntityBlock>& blocks) {
   constexpr float kLift = 128;  // a car's walls and what it goes up by, units
   std::vector<LiftCar> out;

@@ -47,7 +47,7 @@ source is written, commented and tagged as if it had been written here first:
   new file with its own `ge:` tags and test line, and in a PR of its own: a split changes no
   behaviour and moves no golden or digest. How to split one is the `split-big-files` skill, which the check and the size hook
   (`tools/size-guard.mjs`, after every Edit or Write) name.
-  A game repo's cap is `ge doctor`'s (`kLineAdvice`, `kLineCap` in `engine/cli/doctor.cpp`): the
+  A game repo's cap is `ge doctor`'s (`kLineAdvice`, `kLineCap` in `engine/cli/ge/doctor.cpp`): the
   numbers change in both places at once.
 - **Headers declare the whole API with comments.** Small hot math is `inline` in the
   header. Everything else is declared in `.hpp` and defined in `.cpp`.

@@ -1,4 +1,4 @@
-// MIDAIR ON QUAKE II'S RULES (`k_midair 1`, q2/server/q2_fight.cpp over genres/shooter/
+// MIDAIR ON QUAKE II'S RULES (`k_midair 1`, games/q2/server/q2_fight.cpp over genres/shooter/
 // midair.hpp): a spawn's kit, the items gone from the map, a rocket on a target below the least
 // height wearing armour only, one above it killing and scoring by the rise with the line everyone
 // reads, rockets never used up, the dead back by themselves after 2 s, and the level's tally.
@@ -9,15 +9,15 @@
 #include <memory>
 #include <string>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
 #include "shooter/midair.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

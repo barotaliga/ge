@@ -1,10 +1,10 @@
-// LAB `server-browser`: the server browser page (engine/browser) before a master's fifteen hundred
-// servers on the simulated network. The page is opened with nothing kept, closed, opened again a
-// minute, a day and ten seconds later, and left open for ten minutes; how many packets each sends
-// is in the digest, so is how many servers each search finds. MEASURED: the open that lays the kept
-// servers in and shows them, a letter typed, a frame while it all comes in, and the frame that
-// hands the index to its writer. On the release preset a letter is to cost under 1 ms and the open
-// less than one frame.
+// LAB `server-browser`: the server browser page (engine/serverlist) before a master's fifteen
+// hundred servers on the simulated network. The page is opened with nothing kept, closed, opened
+// again a minute, a day and ten seconds later, and left open for ten minutes; how many packets each
+// sends is in the digest, so is how many servers each search finds. MEASURED: the open that lays
+// the kept servers in and shows them, a letter typed, a frame while it all comes in, and the frame
+// that hands the index to its writer. On the release preset a letter is to cost under 1 ms and the
+// open less than one frame.
 //
 // No packet leaves the process: nothing here may ask a public server or master.
 //
@@ -12,7 +12,7 @@
 // ge:keywords lab bench server-browser server-index search kept-servers gentle packets reopen
 // ge:keywords timing
 // ge:skill net labs perf ui
-// ge:test tests/browser_known_test.cpp
+// ge:test tests/serverlist_known_test.cpp
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -23,11 +23,11 @@
 #include <utility>
 #include <vector>
 
-#include "browser/server_browser.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
+#include "serverlist/server_browser.hpp"
 #include "ui/font.hpp"
 #include "ui/list_page.hpp"
 #include "ui/raster.hpp"
@@ -151,7 +151,7 @@ struct World {
       }
   }
 
-  void run(browser::ServerBrowser& page, double seconds, double step) {
+  void run(serverlist::ServerBrowser& page, double seconds, double step) {
     for (int64_t left = std::llround(seconds / step); left > 0; left--) {
       const auto t0 = Clock::now();
       page.frame(step);
@@ -165,12 +165,12 @@ struct World {
     }
   }
   // Until every server has answered or been given up.
-  void settle(browser::ServerBrowser& page, double step) {
+  void settle(serverlist::ServerBrowser& page, double step) {
     for (int n = 0; n < 60 && (n == 0 || page.refreshing()); n++) run(page, 1, step);
   }
 };
 
-double packets(const browser::ServerBrowser& page) {
+double packets(const serverlist::ServerBrowser& page) {
   const net::ServerListStats& s = page.list().stats;
   return static_cast<double>(s.queries + s.more_queries + s.master_asks);
 }
@@ -199,7 +199,7 @@ struct Window {
   bool blocks = false;  // letters of one width
 };
 
-void picture(lab::Lab& lab, browser::ServerBrowser& page, const std::string& id,
+void picture(lab::Lab& lab, serverlist::ServerBrowser& page, const std::string& id,
              const std::string& title, const std::string& look, const Window& at = {}) {
   ui::DrawList out;
   out.begin(at.w, at.h);
@@ -209,7 +209,7 @@ void picture(lab::Lab& lab, browser::ServerBrowser& page, const std::string& id,
     page.draw(out, {});
   for (const std::string& p : page.problems())
     lab.fail(std::string(id).append(": ").append(p),
-             "make it fit in engine/browser/browser_draw.cpp; skill: ui");
+             "make it fit in engine/serverlist/browser_draw.cpp; skill: ui");
   ui::Image img = ui::make_image(at.w, at.h, ui::hex(0x26415c));
   ui::render(out, img);
   lab.shot({id, title, "The engine's JOIN A GAME page over made-up servers.", look, {}},
@@ -223,8 +223,8 @@ void run(lab::Lab& lab) {
   const std::filesystem::path folder =
       std::filesystem::temp_directory_path() /
       ("ge_server_browser_lab_" + std::to_string(Clock::now().time_since_epoch().count()));
-  auto page = std::make_unique<browser::ServerBrowser>();
-  browser::BrowserGame game;
+  auto page = std::make_unique<serverlist::ServerBrowser>();
+  serverlist::BrowserGame game;
   game.id = "sample";
   game.folder = folder.string();
   game.query.status = ask_status;
@@ -259,7 +259,7 @@ void run(lab::Lab& lab) {
   const auto relaunch = [&](int64_t later_s) {
     clock_s = page->clock_us() / 1000000 + later_s;
     page = nullptr;
-    page = std::make_unique<browser::ServerBrowser>();
+    page = std::make_unique<serverlist::ServerBrowser>();
     page->frame(static_cast<double>(clock_s));  // the network's time goes on
     const auto t0 = Clock::now();
     page->open(game);
@@ -320,7 +320,7 @@ void run(lab::Lab& lab) {
   page->set_search("player:nabbe ping:<60");
   picture(lab, *page, "servers-search", "A PLAYER LOOKED FOR, NEAR",
           "the words in the search line, every row with a player of that name and a ping under 60");
-  browser::BrowserInput key;
+  serverlist::BrowserInput key;
   key.preview = true;
   page->input(key);
   picture(
@@ -349,7 +349,7 @@ const lab::LabSpec kSpec{
     "server-browser",
     lab::LabKind::bench,
     "engine",
-    "engine/browser/server_browser.hpp",
+    "engine/serverlist/server_browser.hpp",
     "net",
     "How much does the server browser ask of the network, and how fast does it open and search?",
     {{"servers", "1500", "how many servers the master lists"}},
