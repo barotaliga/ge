@@ -49,7 +49,7 @@ void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
                               "game's look (the default)",
                     .related = "menu_advanced cr_menu"},
                    &modern_on_);
-  options_.bind(con.cvars(), /*sized=*/false);
+  options_.bind(con.cvars());
   con.cvars().bind({.name = "menu_attract",
                     .fallback = "auto",
                     .flags = ge::console::kArchive,

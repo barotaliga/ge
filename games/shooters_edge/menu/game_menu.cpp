@@ -175,9 +175,11 @@ const ClassicPages* GameMenu::own_classic_pages() const {
 void GameMenu::set_art(ClassicArt art) {
   // The player's sizes outlive the pictures.
   const bool modern = art_.modern;
+  const ui::MenuSize size = art_.size;
   const float scale = art_.scale, lobby = art_.lobby_scale, scores = art_.scores_scale;
   art_ = std::move(art);
   art_.scale = scale;
+  art_.size = size;
   art_.lobby_scale = lobby;
   art_.scores_scale = scores;
   art_.modern = modern;

@@ -198,20 +198,20 @@ void draw_modern(const ClassicPen& pen, const ui::Menu& menu, double t,
     down += kRowStep;
   }
   if (rows.empty()) return;
-  constexpr float kRoom = kModernFoot - kModernTop;
+  const float room = kModernFoot - kModernTop + pen.l.more_down;
   size_t first = 0;
-  if (down > kRoom) {
+  if (down > room) {
     first = focus_row;
-    while (first > 0 && rows[focus_row].y - rows[first - 1].y <= std::floor(kRoom / 2)) first--;
-    while (first > 0 && down - rows[first - 1].y <= kRoom) first--;
+    while (first > 0 && rows[focus_row].y - rows[first - 1].y <= std::floor(room / 2)) first--;
+    while (first > 0 && down - rows[first - 1].y <= room) first--;
   }
-  const float tall = std::min(down, kRoom);
-  const float top = kMidY + kModernTop + std::floor((kRoom - tall) / 2) - rows[first].y;
+  const float tall = std::min(down, room);
+  const float top = kMidY + kModernTop + std::floor((room - tall) / 2) - rows[first].y;
   const float x = kMidX + kModernPlace.x;
   for (size_t r = first; r < rows.size(); r++) {
     const ui::Item& it = page.items[rows[r].item];
     const float y = top + rows[r].y;
-    if (rows[r].y + kRowStep - rows[first].y > kRoom) break;
+    if (rows[r].y + kRowStep - rows[first].y > room) break;
     if (it.kind == ui::ItemKind::label) {
       if (heading_row(it))
         text_to(pen, it.text, x - 2 * kGlyph, y, true, 1);
@@ -239,8 +239,8 @@ void draw_modern(const ClassicPen& pen, const ui::Menu& menu, double t,
 
 // The focused row's hint over the window's foot, in two lines at most.
 void modern_hint(const ClassicPen& pen, const ui::Page& page) {
-  float y = kMidY + kModernFoot + 4;
-  for (const std::string& line : hint_lines(page, 38)) {
+  float y = kMidY + kModernFoot + pen.l.more_down + 4;
+  for (const std::string& line : hint_lines(page, line_chars(pen.l))) {
     pen.text(line, std::floor(kMidX - kGlyph * static_cast<float>(line.size()) / 2), y, false);
     y += kGlyph + 1;
   }
@@ -579,7 +579,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
                       page.id != "newgame" &&
                       std::ranges::find(kOwnLayouts, page.id) == std::end(kOwnLayouts);
   if (modern && !art.glyphs.empty()) {
-    const ClassicLayout l = classic_screen(art, f.width, f.height);
+    const ClassicLayout l = classic_page_screen(art, f.width, f.height);
     const ClassicPen pen{dl, art, l};
     fade(dl, l, f.soft);
     if (hits != nullptr) hits->assign(page.items.size(), {});

@@ -429,8 +429,8 @@ Two questions, one setting each:
 | Game | `menu_scale` | `menu_fill` | Why |
 |---|---|---|---|
 | Quake, QuakeWorld | yes, in whole pixels | yes | the letters are pixel art; other steps blur them |
-| Quake II | yes, in whole pixels | yes | replaces its `ui_scale`, which stays as another name for it |
-| Quake III | yes | yes, not on the tier pages | |
+| Quake II | yes, in whole pixels | yes | its own `ui_scale` (1 to 10: that many pixels to one of the game's) wins while it is set |
+| Quake III | yes | yes, on every page of rows | the main menu, the player's page, the tiers and hosting are pictures laid out for one size |
 | Wolfenstein | yes | settings and lists only | its framed pages are drawn for one size |
 | Shooter's Edge look | yes | yes | |
 

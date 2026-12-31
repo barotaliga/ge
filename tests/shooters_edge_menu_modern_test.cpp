@@ -22,6 +22,7 @@
 #include "shooters_edge/games/q1/menu/q1_menu.hpp"
 #include "shooters_edge/games/q2/menu/q2_pages.hpp"
 #include "shooters_edge/games/q3/menu/q3_pages.hpp"
+#include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/modern/modern_rows.hpp"
 #include "shooters_edge/view/hand.hpp"
@@ -127,6 +128,31 @@ TEST(every_game_has_the_same_pages_with_short_names) {
     CHECK(keys.contains("weapon 1"));
     CHECK(keys.contains("+forward"));
   }
+}
+
+TEST(a_smaller_menu_shows_more_rows_and_stays_in_the_window) {
+  Window w(sm::q1_menu());
+  w.con.execute("menu_advanced 1");
+  w.row("graphics", "back");  // more rows than a page at full size holds
+  const ge::ui::Menu& menu = w.menu.main();
+  const auto rows = [&](float scale, bool fill) {
+    sm::ClassicArt art;
+    art.modern = true;
+    art.size = {.scale = scale, .fill = fill, .whole_pixels = true};
+    const sm::ClassicLayout l = sm::layout_classic(menu, art, 1280, 800);
+    int shown = 0;
+    for (const ge::ui::Rect& r : l.items) {
+      if (r.w <= 0) continue;
+      shown++;
+      CHECK(r.x >= 0 && r.y >= 0 && r.right() <= 1280 && r.bottom() <= 800);
+      CHECK(r.h == 8 * (scale == 1 ? 4.0f : 2.0f));
+    }
+    return shown;
+  };
+  const int whole = rows(1, true);
+  CHECK(rows(1, false) == whole);
+  CHECK(rows(0.5f, false) == whole);  // a smaller copy of the same page
+  CHECK(rows(0.5f, true) > whole);    // the room it frees holds more of them
 }
 
 TEST(a_row_whose_setting_the_console_lacks_is_left_out) {

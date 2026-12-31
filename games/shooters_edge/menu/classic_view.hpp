@@ -46,6 +46,9 @@ struct ClassicPages;
 struct ClassicLayout {
   float scale = 1;     // screen px a classic pixel
   float x = 0, y = 0;  // the 320 x 200 screen's top left, px (classic 0, 0)
+  // Classic px a smaller menu gives its rows over the screen's own, down and across
+  // (`menu_fill`): the top of the page stands that much nearer the window's.
+  float more_down = 0, more_across = 0;
   bool strip = false;  // the page is drawn as the pack's strip of rows
   // Where a row's label may start at the furthest left (classic px): right of what the game's look
   // draws down the left (Quake's plaque: `ClassicPages::label_left`), so a label never runs onto
@@ -168,6 +171,12 @@ std::vector<std::string> hint_lines(const ge::ui::Page& page, size_t chars);
 ClassicLayout classic_screen(int width, int height);
 // The same for the art's own screen: Quake II's plates' 320 x 240 (above), else 320 x 200.
 ClassicLayout classic_screen(const ClassicArt& art, int width, int height);
+// ... and where the page's rows spread into the room a smaller menu frees (`menu_fill`).
+ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height);
+// The glyphs a line across a page's screen holds.
+inline size_t line_chars(const ClassicLayout& l) {
+  return 38 + static_cast<size_t>(l.more_across / 8);
+}
 // A screen `tall` classic px high (its 320 x 200 middle drawn on) at `want` screen px a classic
 // px, or with `want` 0 at `share` of the largest whole number that fits (rounded, at least 1).
 ClassicLayout classic_screen(int width, int height, float tall, float want, float share);

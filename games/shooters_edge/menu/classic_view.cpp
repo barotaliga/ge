@@ -167,7 +167,23 @@ ClassicLayout classic_screen(int width, int height) {
 }
 
 ClassicLayout classic_screen(const ClassicArt& art, int width, int height) {
-  return classic_screen(width, height, art.screen_height(), art.scale, 1);
+  const float tall = art.screen_height(), share = art.size.clamped();
+  const float want =
+      art.scale > 0 || share >= 1
+          ? art.scale
+          : std::max(1.0f, std::round(classic_screen(width, height, tall, 0, 1).scale * share));
+  return classic_screen(width, height, tall, want, 1);
+}
+
+ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height) {
+  ClassicLayout l = classic_screen(art, width, height);
+  const float tall = art.screen_height();
+  const float freed = classic_screen(width, height, tall, 0, 1).scale / l.scale - 1;
+  if (!art.modern || !art.size.fill || freed <= 0) return l;
+  l.more_down = std::floor(freed * tall);
+  l.more_across = std::floor(freed * kScreenW);
+  l.y -= std::floor(l.more_down / 2) * l.scale;
+  return l;
 }
 
 namespace {
@@ -202,13 +218,15 @@ void scroll_rows(const ui::Page& page, ClassicLayout& l, float bottom) {
 }  // namespace
 
 ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
-  ClassicLayout l = classic_screen(art, width, height);
   const ui::Page& page = menu.top();
+  const bool asks = page.id == "quit" || page.id == "newgame";
+  ClassicLayout l =
+      asks ? classic_screen(art, width, height) : classic_page_screen(art, width, height);
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
   l.pages = art.pages;
   l.modern = art.modern;
-  const bool quit = page.id == "quit" || page.id == "newgame";  // a question in its box
+  const bool quit = asks;  // a question in its box
   const ClassicQuestion* q = question_of(art.pages, page);
   float row = q != nullptr ? q->y + 8 : quit ? 84 : kRowTop;
   for (size_t i = 0; i < page.items.size(); i++) {
@@ -223,7 +241,7 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
       row += 8 * static_cast<float>(q->lines - 1) + q->gap;
     }
   }
-  if (!quit) scroll_rows(page, l, l.modern ? kModernFoot : kScreenH);
+  if (!quit) scroll_rows(page, l, l.modern ? kModernFoot + l.more_down : kScreenH);
   if (art.pages != nullptr && art.pages->label_left != nullptr)
     l.label_left = art.pages->label_left(art, page.id);
   return l;
@@ -281,7 +299,8 @@ SetupFigureBox setup_figure_box(const ui::Page& page, const ClassicLayout& l,
   // the window is wide enough.
   constexpr float kBeside = 284, kLeast = 72;
   if (const float room = kScreenW + l.x / l.scale - kBeside; l.modern && room >= kLeast) {
-    const float w = std::min(kWide, room - 4), foot = kModernFoot - (colours ? kSwatches + 2 : 0);
+    const float w = std::min(kWide, room - 4),
+                foot = kModernFoot + l.more_down - (colours ? kSwatches + 2 : 0);
     box.figure = {l.x + kBeside * l.scale, l.y + kRowTop * l.scale, w * l.scale,
                   (foot - kRowTop) * l.scale};
     if (colours)
@@ -427,8 +446,8 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
   }
   if (!l.modern || page.id == "quit" || page.id == "newgame") return;
   // The line about the focused row, on the screen's foot.
-  float y = kModernFoot + 3;
-  for (const std::string& line : hint_lines(page, 38)) {
+  float y = kModernFoot + l.more_down + 3;
+  for (const std::string& line : hint_lines(page, line_chars(l))) {
     pen.text(line, std::floor((kScreenW - 8 * static_cast<float>(line.size())) / 2), y, false);
     y += 9;
   }
