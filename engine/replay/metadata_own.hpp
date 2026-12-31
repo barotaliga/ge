@@ -47,7 +47,14 @@ bool take_own(const Meta& final_meta, Demo& out, std::string& why);
 // The description of the file at `path`, off its end alone: a `.ged`'s, or the
 // metadata block (metadata_block.hpp) of a demo of any other format. False: it has none.
 // `filename`, `size` and `modified` are the file's.
+//
+// Also false for one that `says_too_little`: reading the recording says more.
 bool own_of_file(const std::filesystem::path& path, Demo& out);
+
+// Whether a description is a server's own (whole, and no program is named as its writer) and says
+// of no match who played it: the server was stopped before one ended. What a game reads off the
+// recording's frames is worth more, so a game's reader asks this before it believes one.
+bool says_too_little(const Demo& demo);
 
 // `demo` written into the recording `file`, in place of the one it had; everything else stays. A
 // recording cut short is closed after its last whole block. False with a line when it is no

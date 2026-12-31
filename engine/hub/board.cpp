@@ -123,13 +123,38 @@ std::string whose(const gn::Status& s, const BoardItem& i) {
   return best ? player_mark(*best) : std::string();
 }
 
+// From where to where a player's row goes: the marking of the one the picture follows lies there.
+struct RowSpan {
+  float from = 0, to = 0;
+};
+
+// The panel the row `i` stands on: the widest box under it that is no backdrop of the whole sheet,
+// at least a third of the sheet wide (a narrower one is a box behind a number or a name). A board
+// with no panel: as far as anything on it goes, the sheet's own edges left out.
+RowSpan row_span(const BoardSheet& sheet, const BoardItem& i) {
+  const auto whole = static_cast<float>(sheet.width);
+  RowSpan panel, all{whole, 0};
+  const float middle = i.y + i.h / 2;
+  for (const BoardItem& b : sheet.items) {
+    const bool letters = b.kind == BoardItem::Kind::letters;
+    const float w = letters ? b.w * static_cast<float>(b.text.size()) : b.w;
+    if (!(w > 0) || w >= whole) continue;
+    const float from = std::max(b.x, 0.f), to = std::min(b.x + w, whole);
+    all = {std::min(all.from, from), std::max(all.to, to)};
+    if (letters || w * 3 < whole || w <= panel.to - panel.from) continue;
+    if (b.x <= i.x && i.x < b.x + w && b.y <= middle && middle < b.y + b.h) panel = {from, to};
+  }
+  return panel.to > panel.from ? panel : all;
+}
+
 std::string item_html(const BoardItem& i, std::string_view game, const GameSkin& skin,
-                      const std::string& player) {
+                      const std::string& player, const RowSpan& row) {
   std::string style =
       "--x:" + number(i.x) + ";--y:" + number(i.y) + ";--w:" + number(i.w) + ";--h:" + number(i.h);
   char rgb[16];
   std::snprintf(rgb, sizeof rgb, "#%06x", i.rgb & 0xffffffu);
   const std::string fine = fine_tag(skin);
+  if (!player.empty()) style += ";--rx:" + number(row.from) + ";--rw:" + number(row.to - row.from);
   if (i.alpha < 1) style += ";opacity:" + number(std::max(i.alpha, 0.0f));
   switch (i.kind) {
     case BoardItem::Kind::letters:
@@ -271,7 +296,9 @@ std::string board_html(const HubSpec& spec, const gn::Status& s, std::string_vie
                          : std::string()) +
       "\">";
   for (const BoardItem& i : sheet.items) {
-    if (drawable(i, skin)) h += item_html(i, game, skin, whose(s, i));
+    if (!drawable(i, skin)) continue;
+    const std::string player = whose(s, i);
+    h += item_html(i, game, skin, player, player.empty() ? RowSpan{} : row_span(sheet, i));
   }
   return h + "</div></div>";
 }

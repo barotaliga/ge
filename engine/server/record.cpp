@@ -106,8 +106,16 @@ void look_who_is_here(Recording& src, const Server& s) {
   src.looked_at = s.frame;
   namespace md = replay::metadata;
   const int64_t now = ms_of(s) - src.first_ms;
-  net::Status st;
+  src.seen = {};
+  net::Status& st = src.seen;
   s.game->fill_status(s.state, st);
+  // Whether a match is on. A game that does not say has one until it reports the first.
+  if (st.phase == net::StatusPhase::playing ||
+      (st.phase == net::StatusPhase::unknown && src.last_report == src.reports_before)) {
+    if (src.running_from < 0) src.running_from = now;
+  } else if (st.phase != net::StatusPhase::intermission) {
+    src.running_from = -1;
+  }
   std::vector<Seen> here;
   for (const net::StatusPlayer& row : st.players) {
     if ((row.flags & net::kPlayerViewer) != 0) continue;
@@ -150,11 +158,13 @@ replay::metadata::Demo told_at(const Recording& src, int64_t now) {
 }
 
 // A match reported since the last frame, with its place in the recording. It ended in this frame.
-void take_match(Recording& src, const Server& s) {
-  if (s.reports.empty() || s.reports.back().id == src.last_report) return;
+// False: none was.
+bool take_match(Recording& src, const Server& s) {
+  if (s.reports.empty() || s.reports.back().id == src.last_report) return false;
   namespace md = replay::metadata;
   const net::MatchReport& r = s.reports.back();
   src.last_report = r.id;
+  src.running_from = -1;
   md::Match& m = md::add_match(src.about, r, s.game->plain_name);
   if (m.map.empty()) m.map = server_map(s);
   const int64_t end = ms_of(s) - src.first_ms, start = end - r.duration_ms;
@@ -162,8 +172,45 @@ void take_match(Recording& src, const Server& s) {
   m.start_ms = std::max<int64_t>(start, 0);
   if (start < 0) m.cut_start = true;
   if (s.game->demo_match != nullptr) s.game->demo_match(s.state, r, src.about, m);
-  // The match's end marked in the stream: what is told so far, for a recording that breaks off.
-  replay::stream_add(src.writer, kRecordMetadataTrack, ms_of(s), md::pack_own(told_at(src, end)));
+  return true;
+}
+
+// The match that is on when the recording stops, told as far as it went: nothing reports it.
+void take_running_match(Recording& src, const Server& s) {
+  if (s.game->fill_status == nullptr) return;
+  src.looked_at = -1;  // the scores of this moment, not a quarter second old
+  look_who_is_here(src, s);
+  const int64_t now = ms_of(s) - src.first_ms;
+  if (src.running_from < 0 || src.running_from >= now) return;
+  namespace md = replay::metadata;
+  net::MatchReport r;
+  r.mode = src.seen.mode;
+  r.map = src.seen.map.empty() ? server_map(s) : src.seen.map;
+  r.ended = net::MatchEnd::broken;
+  for (const net::StatusTeam& t : src.seen.teams) r.teams.push_back({t.name, t.score, t.colour});
+  for (const net::StatusPlayer& p : src.seen.players) {
+    if ((p.flags & (net::kPlayerSpectator | net::kPlayerViewer)) != 0) continue;
+    net::ReportPlayer& row = r.players.emplace_back();
+    row.name = p.name;
+    row.team = p.team;
+    row.bot = (p.flags & net::kPlayerBot) != 0;
+    row.score = p.score;
+    row.ping_avg = p.ping_ms;
+  }
+  if (r.players.empty()) return;
+  md::Match& m = md::add_match(src.about, r, s.game->plain_name);
+  // The recording ends before the match does: its end, and what only a report counts, are unknown.
+  m.start_ms = src.running_from;
+  m.end_ms = now;
+  m.cut_end = true;
+  m.end.reset();
+  m.duration_ms.reset();
+  if (m.players)
+    for (md::MatchPlayer& p : *m.players) {
+      p.deaths.reset();
+      p.played_ms.reset();
+      p.stats.reset();
+    }
 }
 
 }  // namespace
@@ -241,7 +288,10 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
 void record_frame(Recording& src, const Server& s) {
   if (!src.open || src.finished) return;
   look_who_is_here(src, s);
-  take_match(src, s);
+  // The match's end marked in the stream: what is told so far, for a recording that breaks off.
+  if (take_match(src, s))
+    replay::stream_add(src.writer, kRecordMetadataTrack, ms_of(s),
+                       replay::metadata::pack_own(told_at(src, ms_of(s) - src.first_ms)));
   const std::vector<uint8_t>& bytes = frame_bytes(s);
   replay::stream_add(src.writer, kRecordFramesTrack, ms_of(s), bytes);
   src.frame_bytes += bytes.size();
@@ -289,6 +339,9 @@ void record_finish(Recording& src, const Server& s) {
       src.summarised = true;
     }
   }
+  take_match(src, s);  // a recording that closes in the frame its match was reported in
+  take_running_match(src, s);
+  if (!src.about.game && s.game->demo_game != nullptr) s.game->demo_game(s.state, src.about);
   // THE RECORDING'S OWN DESCRIPTION, whole: a list reads it off the file's end alone.
   src.about = told_at(src, ms_of(s) - src.first_ms);
   src.here.clear();

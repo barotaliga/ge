@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "net/status.hpp"
 #include "replay/metadata.hpp"
 #include "replay/stream.hpp"
 #include "server/server.hpp"
@@ -82,6 +83,8 @@ struct Recording {
   replay::metadata::Demo about;  // every match that ended while it ran, where and how
   std::vector<Seen> here;        // who is on the server, for when each came and left
   int64_t looked_at = -1;        // the frame they were last looked for
+  net::Status seen;              // ... and what the server said of the match then
+  int64_t running_from = -1;     // when the match that is on began, in the recording (-1: none is)
   bool summarised = false;       // the trailer closed with a match report
 };
 
@@ -94,9 +97,11 @@ bool record_begin(Recording& src, const Server& s, std::string& error);
 void record_frame(Recording& src, const Server& s);
 // The stream's bytes written since the last call.
 std::span<const uint8_t> record_fresh(Recording& src);
-// The last block and the trailer (`frames`, `digest`); when the game reported a match while the
-// stream ran, the newest as the closing summary: `report` (its bytes in hex, net/report.hpp), and
-// the hub's meta words `duration_ms`, `team_score` and `score` (hub/archive.hpp).
+// The last block and the trailer (`frames`, `digest`). A match that is still on is told as far as
+// it went: who plays and the scores now, the end cut off (docs/demo-metadata § 7). And when the
+// game reported a match while the stream ran, the newest as the closing summary: `report` (its
+// bytes in hex, net/report.hpp), and the hub's meta words `duration_ms`, `team_score` and `score`
+// (hub/archive.hpp).
 void record_finish(Recording& src, const Server& s);
 
 }  // namespace ge::server

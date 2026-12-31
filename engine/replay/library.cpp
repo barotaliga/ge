@@ -58,6 +58,7 @@ bool measure(const fs::path& path, uint64_t& bytes, int64_t& stamp, int64_t& wri
 struct Given {
   std::vector<std::string> folders, extensions;
   RecordingReader reader;
+  BesideNumber beside;
   std::string version;
   PlainName plain;
   fs::path index;
@@ -91,8 +92,9 @@ void walk(const fs::path& dir, int depth, const Given& given, const std::functio
       KeptRecording k;
       k.facts.path = it->path().string();
       k.facts.name = name;
-      if (measure(it->path(), k.facts.bytes, k.stamp, k.facts.written_s))
-        out.files.push_back(std::move(k));
+      if (!measure(it->path(), k.facts.bytes, k.stamp, k.facts.written_s)) continue;
+      if (given.beside) k.beside = given.beside(k.facts.path);
+      out.files.push_back(std::move(k));
     }
   }
   if (ec) out.shut.push_back(dir);
@@ -298,7 +300,8 @@ struct RecordingLibrary::Works {
       const auto it = known.find(f.facts.path);
       if (it != known.end()) {
         const KeptRecording& had = *it->second.kept;
-        const bool same = had.stamp == f.stamp && had.facts.bytes == f.facts.bytes;
+        const bool same =
+            had.stamp == f.stamp && had.facts.bytes == f.facts.bytes && had.beside == f.beside;
         if (same) {
           (had.facts.read == ReadState::ok          ? n_read
            : had.facts.read == ReadState::elsewhere ? n_elsewhere
@@ -424,6 +427,9 @@ void RecordingLibrary::set_reader(RecordingReader reader, std::string version) {
     works_->given.reader = std::move(reader);
     works_->given.version = std::move(version);
   });
+}
+void RecordingLibrary::set_beside(BesideNumber beside) {
+  works_->ask([&] { works_->given.beside = std::move(beside); });
 }
 void RecordingLibrary::set_plain_name(PlainName plain) {
   works_->ask([&] {

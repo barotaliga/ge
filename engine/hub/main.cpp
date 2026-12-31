@@ -392,7 +392,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     return std::find(games.begin(), games.end(), g) != games.end();
   };
   if (!games.empty() && spec.game_of)
-    pc.shown = [shown_game, of = spec.game_of](const gn::Status& st) { return shown_game(of(st)); };
+    pc.shown = [&spec, games](const gn::Status& st) { return hub_shows(spec, games, st); };
   DemoFolders folders;
   folders.dirs = hub_demo_folders(spec, o.demos);
   if (!folders.dirs.empty() && o.archive.empty()) o.archive = "hub-archive";

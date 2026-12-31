@@ -166,6 +166,19 @@ TEST(a_trim_moves_the_times_and_forgets_what_it_cut) {
   CHECK(md::known(all[0].players).at(0).score == 20 && all[0].end == "limit");
   CHECK(all[1].start_ms == 450'000 && all[1].end_ms == 700'000 && all[1].cut_end == true);
   CHECK(!all[1].end && !all[1].duration_ms && !md::known(all[1].players).at(0).score);
+  // A task done before the cut stays done; one whose time is not known may have come after it.
+  d = two_matches();
+  std::vector<md::Match> both = md::known(d.matches);
+  std::vector<md::Objective>& tasks = both.at(1).objectives.emplace();
+  tasks = {
+      {"gate", {}, true, 680'000, {}}, {"wall", {}, true, 900'000, {}}, {"door", {}, true, {}, {}}};
+  d.matches = both;
+  md::cut_to(d, 200'000, 900'000 - 50'000);
+  {
+    const std::vector<md::Objective>& left = md::known(md::known(d.matches).at(1).objectives);
+    CHECK(left[0].done == true && left[0].done_ms == 480'000);
+    CHECK(left[1].done == false && !left[1].done_ms && !left[2].done);
+  }
   // To the second match alone.
   d = two_matches();
   md::cut_to(d, 650'000, 1'250'000);

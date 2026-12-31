@@ -74,7 +74,14 @@ struct HubNode {
   bool browsed = false;      // read by the game's own protocol (browse.hpp), never asked here
   std::string browsed_for;   // ... the game whose browse it was ("": the hub has one)
   bool pinned = false;       // named by hand (`PollerConfig::servers`): never dropped
-  bool hidden = false;       // its record is of a game the hub does not show (`shown`)
+  bool started = false;      // the hub's own (`poller_pin`): shown whatever games the hub is set to
+  // A browsed server named by hand is asked for the engine's record too: one of ours says there
+  // what its game's own status answer has no word for (the sides). `browse_update` lays it over.
+  bool both = false;
+  net::Status own;       // ... the last such record
+  int64_t own_us = -1;   // ... and when it came (-1: none, as from a server that is not ours)
+  bool own_new = false;  // ... not laid over yet
+  bool hidden = false;   // its record is of a game the hub does not show (`shown`)
   // The game's own relays broadcasting its match (browse.hpp: read by the game's status query);
   // a hub with relays on (relays.hpp) starts its own TV node on one when a visitor asks.
   std::vector<net::ServerRelay> relays;
