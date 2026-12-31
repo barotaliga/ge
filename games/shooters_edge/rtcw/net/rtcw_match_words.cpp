@@ -1,13 +1,13 @@
 // A match in the words of demo metadata (rtcw_match_words.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's tables of demo metadata words: causes, modes, objectives
+// ge:summary Return to Castle Wolfenstein's tables of metadata words: causes, modes, objectives
 // ge:keywords rtcw demo-metadata cause-of-death weapon-names mode_name objectives holder
 // ge:skill shooter replay
 // ge:test tests/rtcw_metadata_test.cpp
 #include "shooters_edge/rtcw/net/rtcw_match_words.hpp"
 
 #include <algorithm>
-#include <iterator>
+#include <array>
 
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 
@@ -18,20 +18,30 @@ namespace {
 namespace gc = ge::classic;
 using Json = ge::core::JsonNode;
 
-struct Cause {
-  int32_t cause;
+// Every weapon with the causes it kills by: its blast, its scope, one held in each hand.
+struct Killer {
   std::string_view weapon;
+  std::array<int8_t, 4> causes;  // 0: no more
 };
-constexpr Cause kCauses[] = {
-    {3, "mg42"},          {4, "grenade"},       {5, "grenade"},      {7, "panzerfaust"},
-    {12, "knife"},        {13, "knife"},        {14, "knife"},       {15, "luger"},
-    {16, "colt"},         {17, "mp40"},         {18, "thompson"},    {19, "sten"},
-    {20, "mauser"},       {21, "sniper_rifle"}, {24, "luger"},       {25, "colt"},
-    {27, "fg42"},         {28, "fg42"},         {29, "panzerfaust"}, {30, "panzerfaust"},
-    {31, "grenade"},      {32, "venom"},        {33, "venom"},       {34, "flamethrower"},
-    {35, "tesla"},        {38, "grenade"},      {44, "dynamite"},    {45, "dynamite"},
-    {46, "support_fire"}, {49, "support_fire"},
-};
+constexpr std::array<Killer, 17> kKillers = {{
+    {"knife", {12, 13, 14}},
+    {"luger", {15, 24}},
+    {"colt", {16, 25}},
+    {"mp40", {17}},
+    {"thompson", {18}},
+    {"sten", {19}},
+    {"mauser", {20}},
+    {"sniper_rifle", {21}},
+    {"fg42", {27, 28}},
+    {"mg42", {3}},
+    {"venom", {32, 33}},
+    {"flamethrower", {34}},
+    {"tesla", {35}},
+    {"panzerfaust", {7, 29, 30}},
+    {"grenade", {4, 5, 31, 38}},
+    {"dynamite", {44, 45}},
+    {"support_fire", {46, 49}},
+}};
 
 }  // namespace
 
@@ -49,8 +59,9 @@ RtcwModeWords rtcw_mode_words(int32_t game_type) {
 }
 
 std::string_view rtcw_metadata_weapon(int32_t cause) {
-  const auto* found = std::ranges::find(kCauses, cause, &Cause::cause);
-  return found == std::end(kCauses) ? std::string_view() : found->weapon;
+  for (const Killer& k : kKillers)
+    if (cause > 0 && std::ranges::count(k.causes, cause) != 0) return k.weapon;
+  return {};
 }
 
 Json rtcw_objectives_told(const RtcwHeldObjectives& all) {

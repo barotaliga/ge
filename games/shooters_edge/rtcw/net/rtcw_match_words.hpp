@@ -3,7 +3,7 @@
 // for. The reader of a recording (client/rtcw_metadata.hpp) and the server that makes one
 // (rtcw_match_report.hpp) write by the same words, so a match is found by them whoever wrote it.
 //
-// ge:summary Return to Castle Wolfenstein's modes, sides, classes, weapons as demo metadata names them
+// ge:summary Return to Castle Wolfenstein's modes, sides, classes, weapons in metadata words
 // ge:keywords rtcw demo-metadata mode_name weapon-names x_ge_class x_ge_objectives x_ge_round
 // ge:skill shooter replay
 // ge:test tests/rtcw_metadata_test.cpp

@@ -12,7 +12,8 @@
 // A scripted camera that was already running at the start is not taken up again: what it shows
 // depends on when it began.
 //
-// ge:summary A Wolfenstein recording cut to a stretch: game state as it stood, first snapshots whole
+// ge:summary A Wolfenstein recording cut to a stretch: game state as it stood, first
+// ge:summary snapshots whole
 // ge:keywords trim cut dm_49 dm_60 rtcw_trim opening gamestate snapshot delta remapshader music
 // ge:keywords standing-commands
 // ge:skill replay shooter
