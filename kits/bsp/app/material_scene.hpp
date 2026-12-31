@@ -129,6 +129,11 @@ struct ScenePicture {
   std::vector<std::vector<uint8_t>> levels;
 };
 
+struct MaterialScene;
+// The pictures' texels given back to the heap once a draw has them (material_draw.hpp's
+// `create_material_draw`), their sizes and how many levels each has kept.
+void free_uploaded(MaterialScene& scene);
+
 // `src` as the classic renderer keeps it (the file's header, PICTURES). `picmip` is the
 // material's leave for the texture-detail setting, `mipmaps` whether smaller levels are made.
 ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip,

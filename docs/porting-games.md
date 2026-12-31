@@ -166,6 +166,9 @@ included. A new game is written to this table from its first file. The table is 
 last four columns say where each game stands (row M93, `docs/goals/M93.md`, owns the moves; M77,
 Return to Castle Wolfenstein's own, is done).
 
+The table is the shape. The features the games share, one by one, with where a new game connects each
+and how to see it working, are [`docs/porting/features.md`](porting/features.md), the one checklist.
+
 | Area | The pattern | Best example | Quake (`q1/`) | Quake II (`q2/`) | Quake III Arena (`q3/`) | Return to Castle Wolfenstein (`rtcw/`) |
 | --- | --- | --- | --- | --- | --- | --- |
 | The module | One folder per game with the folders of § The module structure; each folder registers its rows through its own `<id>_module.cpp`; a `LICENSE.md`, and a place in `SE_GAMES` so a build can leave it out | `q3/` | Has it (M73d): its `LICENSE.md`, its net, client and server rows, its rules in `games/q1/server`, its bots in `games/q1/bots` (M93d13) | Has it | Has it | Has it but for a `bots/` folder: its bots are in `games/rtcw/server`, with no row that seats them in another game |

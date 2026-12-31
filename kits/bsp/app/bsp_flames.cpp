@@ -17,6 +17,9 @@ namespace ge::bsp::app {
 
 namespace {
 
+// Where the middle of a fire's light is, a share of its gas's height over its foot.
+constexpr double kGasMiddle = 0.35;
+
 // The base of a light's fire, engine m.
 void base_of(const PointLight& l, double out[3]) {
   if (l.fire_placed) {
@@ -76,7 +79,7 @@ double fire_height(const PointLight& l, bool bonfires) {
 double fire_light_lift(const PointLight& l, bool bonfires) {
   if (l.fire == Fire::none) return 0;
   const double base = l.fire == Fire::wall_torch ? kTorchBase : kLargeBase;
-  return (base + 0.35 * fire_height(l, bonfires)) * kUnitM;
+  return (base + kGasMiddle * fire_height(l, bonfires)) * kUnitM;
 }
 
 double fire_light_size(const PointLight& l, bool bonfires) {
@@ -181,6 +184,17 @@ void fire_sway(const PointLight& l, double t_s, const FireLook& look, float out[
   }
 }
 
+void fire_stand(const PointLight& l, const double lamp[3], bool bonfires, float out[3]) {
+  out[0] = out[1] = out[2] = 0;
+  if (l.fire == Fire::none) return;
+  double at[3], d2 = 0;
+  base_of(l, at);
+  at[1] += kGasMiddle * fire_height(l, bonfires) * kUnitM;
+  for (size_t k = 0; k < 3; ++k) d2 += (at[k] - lamp[k]) * (at[k] - lamp[k]);
+  if (d2 > kFireStandM * kFireStandM) return;
+  for (size_t k = 0; k < 3; ++k) out[k] = static_cast<float>(at[k] - lamp[k]);
+}
+
 std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
                                 std::span<const PointLight> lights) {
   std::vector<int32_t> out(lamps.size(), -1);
@@ -193,7 +207,7 @@ std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
       if (l.fire == Fire::none) continue;
       double gas[3];
       base_of(l, gas);
-      gas[1] += 0.35 * fire_height(l) * kUnitM;
+      gas[1] += kGasMiddle * fire_height(l) * kUnitM;
       double at_light = 0, at_gas = 0;
       for (int k = 0; k < 3; ++k) {
         at_light += (lamp.pos[k] - l.pos[k]) * (lamp.pos[k] - l.pos[k]);

@@ -104,6 +104,9 @@ struct Builder {
       made.picmip = p.picmip;
       row = uint32_t(scene.pictures.size());
       scene.pictures.push_back(std::move(made));
+      // Prepared, it is seldom asked for again (another wrap or detail reads it anew): a figure's
+      // upscaled picture held twice through the build is megabytes.
+      files.erase(p.name);
     } else {
       ++scene.missing_pictures;
     }
@@ -578,6 +581,11 @@ uint32_t add_entity_material(MaterialScene& scene, const MaterialBook& book,
   scene.stand_ins = counts[3];
   scene.entity_materials.emplace_back(key, row);
   return row;
+}
+
+void free_uploaded(MaterialScene& scene) {
+  for (ScenePicture& p : scene.pictures)
+    for (std::vector<uint8_t>& level : p.levels) std::vector<uint8_t>().swap(level);
 }
 
 uint32_t orders_up_to(const MaterialScene& scene, float sort) {

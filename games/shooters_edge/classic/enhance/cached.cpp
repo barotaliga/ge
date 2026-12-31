@@ -21,6 +21,7 @@
 #include "core/read_file.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/room.hpp"
 #include "shooters_edge/classic/enhance/sent.hpp"
 #include "shooters_edge/classic/enhance/stored_png.hpp"
 
@@ -89,6 +90,11 @@ uint32_t scale_of(const lab::Picture& p, uint32_t w, uint32_t h) {
     if (uint32_t(p.width) == w * k && uint32_t(p.height) == h * k) return k;
   }
   return 0;
+}
+
+// Whether the game has room for `p`, kept at `at` (room.hpp).
+bool room_for(PictureKind kind, const fs::path& at, const lab::Picture& p, uint32_t times = 1) {
+  return picture_fits(kind, at.string(), uint32_t(p.width), uint32_t(p.height), times);
 }
 
 // A row of `colour` with alpha 255 where the row of `glow` is lit, 0 elsewhere.
@@ -313,6 +319,9 @@ bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint
   const fs::path at = texture_folder(dir, name);
   std::optional<lab::Picture> colour = read_picture((at / "albedo.png").string());
   if (!colour || scale_of(*colour, w, h) == 0) return false;
+  std::error_code ec;
+  const uint32_t times = fs::exists(at / kReliefFile, ec) ? 2 : 1;
+  if (!room_for(PictureKind::wall, at, *colour, times)) return false;
   mark_glow(*colour, at / "emissive.png");
   *rgba = std::move(colour->rgba);
   return true;
@@ -364,7 +373,7 @@ bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32
     const fs::path file = at / ("skin" + std::to_string(k) + ".png");
     if (!fs::exists(file, ec)) break;
     std::optional<lab::Picture> p = read_picture(file.string());
-    if (!p || scale_of(*p, w, h) == 0) return false;
+    if (!p || scale_of(*p, w, h) == 0 || !room_for(PictureKind::thing, file, *p)) return false;
     mark_glow(*p, at / ("glow" + std::to_string(k) + ".png"));
     out.push_back({p->width, p->height, std::move(p->rgba)});
   }
@@ -398,7 +407,7 @@ uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, 
   std::optional<lab::Picture> p = read_picture(file.string());
   if (!p) return 0;
   const uint32_t k = scale_of(*p, w, h);
-  if (k == 0) return 0;
+  if (k == 0 || !room_for(PictureKind::flat, file, *p)) return 0;
   *out = {p->width, p->height, std::move(p->rgba)};
   return k;
 }
@@ -417,7 +426,7 @@ uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uin
   std::optional<lab::Picture> p = read_picture((at / "albedo.png").string());
   if (!p) return 0;
   const uint32_t k = scale_of(*p, w, h);
-  if (k == 0) return 0;
+  if (k == 0 || !room_for(PictureKind::thing, at, *p)) return 0;
   std::optional<lab::Picture> alpha;
   if (fs::exists(at / "alpha.png", ec)) alpha = read_picture((at / "alpha.png").string());
   const bool fits = alpha && alpha->width == p->width && alpha->height == p->height;

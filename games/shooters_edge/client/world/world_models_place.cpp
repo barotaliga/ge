@@ -620,6 +620,22 @@ bool body_triangles(const WorldModels& m, const Placed& p, double time_s, std::v
   return !out.empty();
 }
 
+bool holds_flame(const WorldModels& m, const Placed& p) {
+  if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return false;
+  const ModelKind& k = m.kinds[size_t(p.modelindex)];
+  return k.is == ModelKind::Is::alias && (p.hung || k.effect.starts_with("fire"));
+}
+
+void holder_triangles(const WorldModels& m, const Placed& p, std::vector<float>& out) {
+  out.clear();
+  const ModelKind& k = m.kinds[size_t(p.modelindex)];
+  const uint32_t model = k.bare != ModelKind::kNone ? k.bare : k.first;
+  if (model >= m.shapes.size() || m.shapes[model].positions.empty()) return;
+  const std::vector<float>& at = m.shapes[model].positions[0];
+  for (const uint32_t i : m.shapes[model].indices)
+    for (size_t c = 0; c < 3; ++c) out.push_back(at[size_t{i} * 3 + c] * p.scale);
+}
+
 bool body_rest(const WorldModels& m, const Placed& p, double time_s, uint32_t tri, float a, float b,
                float out[3]) {
   if (p.modelindex <= 0 || size_t(p.modelindex) >= m.kinds.size()) return false;

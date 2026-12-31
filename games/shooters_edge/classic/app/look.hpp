@@ -194,6 +194,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // with r_enhance 0 every one reads off (`apply_enhance`), the switches' cvars keeping the
   // player's.
   ge::classic::Switches ce;
+  // What a player with little memory (a browser's page) has room for; no setting changes them.
+  uint64_t wall_texels = 0;      // the most a map's walls take, upscaled (0: what a GPU takes)
+  uint32_t picture_side = 4096;  // the widest a full-colour game's picture is kept
   // r_enhance: classic enhance as a whole, 0 the pack as it is whatever each classic-enhance switch
   // says. Classic enhance registers it with the switches (enhance/app/look_cvars.hpp); a
   // build without it sets it 0, so every switch reads off.

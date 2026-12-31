@@ -249,7 +249,7 @@ int main(int argc, char** argv) {
   // What the hub upscaled of these packs, taken over once it is here (finer_look.hpp).
   shooters_edge::web::FinerLook finer(args, kept);
   finer.first();
-  const shooters_edge::look::Picture look;
+  const shooters_edge::look::Picture look = shooters_edge::web::page_look();
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
   cl::read_fx_palette(files, fx_state.palette);
@@ -415,6 +415,9 @@ int main(int argc, char** argv) {
                                         ? s.module->adapter()
                                         : cl::adapter_of(args.game);
       watched.open(files, game);
+      // Before the next is made: a page has no room for two.
+      fx_state.models = nullptr;
+      world.reset();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
                                     watched.weapons(), error, cl::demo_models(read, made), game);
       if (!world)

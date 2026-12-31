@@ -16,6 +16,8 @@
 #include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_worn_move.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_past.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::server {
 
@@ -196,6 +198,27 @@ void rtcw_turn_view(RtcwGameRules& r, int slot, const float (&angles)[3]) {
         (gc::rtcw_angle_to_short(angles[i]) - r.seats[size_t(slot)].last.angles[i]) & 65535;
     ps.view_angles[i] = angles[i];
   }
+}
+
+bool rtcw_stands(const RtcwGameRules& r, int slot) {
+  if (slot < 0 || size_t(slot) >= r.seats.size()) return false;
+  if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) return false;
+  if (!r.game.single() && r.match.players[size_t(slot)].watching != RtcwWatching::kNone)
+    return false;
+  return r.game.clients[size_t(slot)].move_type == gc::kRtcwMoveNormal;
+}
+
+bool rtcw_stand_player(RtcwGameRules& r, int slot, const PlayerPlace& at) {
+  constexpr int32_t kJumped = 0x4;  // turned over: nobody is to draw him on his way
+  if (!rtcw_stands(r, slot)) return false;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  ps.origin[0] = at.origin.x, ps.origin[1] = at.origin.y, ps.origin[2] = at.origin.z;
+  ps.velocity[0] = at.velocity.x, ps.velocity[1] = at.velocity.y, ps.velocity[2] = at.velocity.z;
+  ps.entity_flags ^= kJumped;
+  rtcw_turn_view(r, slot, {at.view.x, at.view.y, at.view.z});
+  rtcw_show_player(r, slot, true);
+  if (!r.game.single()) rtcw_match_past_dropped(r, slot);
+  return true;
 }
 
 }  // namespace shooters_edge::server
