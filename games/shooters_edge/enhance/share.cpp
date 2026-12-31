@@ -19,8 +19,10 @@
 #include "core/read_file.hpp"
 #include "core/side_work.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/layout.hpp"
+#include "shooters_edge/enhance/texture_set.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -30,18 +32,24 @@ namespace fs = std::filesystem;
 
 namespace {
 
-enum class Kind : uint8_t { folder, pak, pk3 };
+enum class Kind : uint8_t { folder, pak, zip };
 
 Kind kind_of(const fs::path& out) {
   std::string end = out.extension().string();
   std::ranges::transform(end, end.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-  return end == ".pak" ? Kind::pak : end == ".pk3" ? Kind::pk3 : Kind::folder;
+  if (end == ".pak") return Kind::pak;
+  return end == ".zip" || (end.size() == 4 && end.starts_with(".pk")) ? Kind::zip : Kind::folder;
 }
 
 // A pack's directory holds a name in 56 bytes, its end among them, and its places in 31 bits.
 constexpr size_t kPakName = 55;
 constexpr uint64_t kPakBytes = 0x7fffffff;
 constexpr size_t kZipFiles = 65535;
+
+// A file that is taken: its path below the drop-in folder, and the one it is given.
+struct Take {
+  std::string from, as;
+};
 
 using File = std::pair<std::string, std::vector<uint8_t>>;
 
@@ -71,7 +79,7 @@ bool make_small(std::vector<uint8_t>& png, std::string& path, int quality) {
 }
 
 // Every file below `at` that is taken, by its path there, sorted.
-std::vector<std::string> taken(const fs::path& at, bool sounds) {
+std::vector<Take> taken(const fs::path& at, bool sounds) {
   std::set<std::string> found;
   std::error_code ec;
   for (fs::recursive_directory_iterator it(at, ec), end; !ec && it != end; it.increment(ec)) {
@@ -84,7 +92,59 @@ std::vector<std::string> taken(const fs::path& at, bool sounds) {
   std::erase_if(found, [&found](const std::string& f) {
     return f.ends_with(".png") && found.contains(f.substr(0, f.size() - 4) + "_solid.png");
   });
-  return {found.begin(), found.end()};
+  std::vector<Take> out;
+  for (const std::string& f : found) out.push_back({f, f});
+  return out;
+}
+
+// What one map's faces show: its textures as the textures stage reads them.
+bool map_textures(const Source& source, const std::string& map, classic::Palette* palette,
+                  std::vector<PackTexture>* out, std::string* error) {
+  const std::string one[] = {map};
+  if (source.full_colour()) {
+    const std::vector<std::string> all =
+        classic::content::map_names(*source.files, *source.profile);
+    if (std::ranges::find(all, map) != all.end() &&
+        !files_textures(*source.files, *source.profile, out, error, one))
+      return false;
+  } else if (!pack_textures(source.content(), palette, out, error, *source.profile, one)) {
+    return false;
+  }
+  if (out->empty()) *error = std::string(source.profile->what) + " has no map called " + map + ".";
+  return !out->empty();
+}
+
+// Those textures' files below the cache folder `dir`, its skies' layers made when they are not yet.
+bool map_taken(const Source& source, const fs::path& dir, const std::string& map,
+               const std::vector<PackTexture>& textures, const classic::Palette& palette,
+               const EnhanceOptions& how, std::vector<Take>* out, std::string* error) {
+  const fs::path from = dir / classic::kDropIn;
+  std::error_code ec;
+  const auto path_of = [](const std::string& name) {
+    return classic::texture_file(name).lexically_relative(classic::kDropIn).generic_string();
+  };
+  std::vector<PackTexture> skies;
+  for (const PackTexture& t : textures)
+    if (t.marks.sky && !fs::exists(from / path_of(t.name + "_solid"), ec)) skies.push_back(t);
+  uint32_t files = 0;
+  if (!source.full_colour() && !write_skies(skies, palette, how, dir, &files, error)) return false;
+  std::set<std::string> found;
+  for (const PackTexture& t : textures) {
+    const bool layers = fs::exists(from / path_of(t.name + "_solid"), ec);
+    const std::string file = path_of(t.name);
+    const std::string glow = classic::luma_file(file).generic_string();
+    for (const std::string& f :
+         layers ? std::vector{path_of(t.name + "_solid"), path_of(t.name + "_alpha")}
+                : std::vector{file, glow})
+      if (fs::exists(from / f, ec)) found.insert(f);
+  }
+  // Quake's clients look in the map's own folder first.
+  constexpr std::string_view kTextures = "textures/";
+  const bool own_folder = source.profile->id == "q1";
+  for (const std::string& f : found)
+    out->push_back(
+        {f, own_folder ? std::string(kTextures) + map + "/" + f.substr(kTextures.size()) : f});
+  return true;
 }
 
 bool holds(const fs::path& at, const std::vector<uint8_t>& bytes) {
@@ -147,7 +207,7 @@ bool share_upscaled(const Source& source, const fs::path& cache, const ShareOpti
   const Kind kind = kind_of(opts.out);
   std::error_code ec;
   if (opts.out.empty()) {
-    *error = "Say where to: a folder, or a file ending in .pak or .pk3.";
+    *error = "Say where to: a folder, or a file ending in .pak, .pk3 or .zip.";
     return false;
   }
   if (kind != Kind::folder && fs::exists(opts.out, ec) &&
@@ -163,12 +223,27 @@ bool share_upscaled(const Source& source, const fs::path& cache, const ShareOpti
   RunOptions run = opts.run;
   run.only = {Stage::pack, Stage::pictures, Stage::textures, Stage::models};
   if (opts.sounds) run.only.push_back(Stage::sounds);
+  classic::Palette palette;
+  std::vector<PackTexture> of_map;
+  std::set<std::string> asked;
+  if (!opts.map.empty()) {
+    if (!map_textures(source, opts.map, &palette, &of_map, error)) return false;
+    for (const PackTexture& t : of_map) asked.insert("textures/" + classic::safe_name(t.name));
+    run.only = {Stage::pack, Stage::textures};
+    run.sooner = [&asked](const std::string& folder) { return asked.contains(folder); };
+    run.only_sooner = true;
+  }
   run.leg = opts.run.leg.part(0, 0.95);
   RunReport made;
   if (!run_pipeline(source, cache, run, &made, error)) return false;
 
   const fs::path from = made.dir / classic::kDropIn;
-  const std::vector<std::string> paths = taken(from, opts.sounds);
+  std::vector<Take> paths;
+  if (opts.map.empty()) {
+    paths = taken(from, opts.sounds);
+  } else if (!map_taken(source, made.dir, opts.map, of_map, palette, run.textures, &paths, error)) {
+    return false;
+  }
   if (paths.empty()) {
     *error = "There is nothing upscaled of " + std::string(source.profile->what) + " to take.";
     return false;
@@ -181,13 +256,13 @@ bool share_upscaled(const Source& source, const fs::path& cache, const ShareOpti
   const core::Ended ended =
       core::run_pieces(paths.size(), how, opts.run.leg.part(0.95, 1), [&](size_t i) {
         File& f = files[i];
-        f.first = paths[i];
+        f.first = paths[i].as;
         const bool read =
-            core::read_file(from / paths[i], f.second) &&
+            core::read_file(from / paths[i].from, f.second) &&
             (f.first.ends_with(".wav") || make_small(f.second, f.first, opts.jpeg_quality));
         if (read) return;
         const std::lock_guard<std::mutex> held(lock);
-        unread = paths[i];
+        unread = paths[i].from;
       });
   if (ended == core::Ended::given_up) {
     *error = "cancelled";
@@ -207,16 +282,24 @@ std::string share_words(const classic::content::Profile& profile, const fs::path
   const bool folder = kind_of(out) == Kind::folder;
   const std::string what =
       folder ? "Copy what is in " + out.filename().string() : "Put " + out.filename().string();
+  std::string end = out.extension().string();
+  std::ranges::transform(end, end.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+  // The endings ezQuake looks for.
+  const bool rename = !folder && end != ".pak" && end != ".pk3" && end != ".pk4";
   if (profile.id != "q1")
     return what + " into the " + std::string(profile.base_dir) + " folder of " +
            std::string(profile.what) +
            ", for a client that reads replacement pictures. The game itself is not in it.";
   return what +
-         " into the qw folder beside ezQuake (or into id1) and start it. For the new letters, type "
-         "in its console: gl_consolefont conchars\n"
+         " into the qw folder beside ezQuake (or into id1) and start it. Then type in its console: "
+         "gl_lightmode 0; gl_consolefont conchars; vid_restart\n"
+         "The first keeps the walls as bright as they were (ezQuake shows replaced ones darker), "
+         "the "
+         "second is for the new letters.\n"
          "If the walls look as before, type these too: gl_no24bit 0; gl_externalTextures_world 1; "
          "gl_externalTextures_bmodels 1; gl_lumatextures 1; vid_restart\n"
-         "The game itself is not in it: whoever gets it needs their own Quake.";
+         "The game itself is not in it: whoever gets it needs their own Quake." +
+         (rename ? "\nezQuake takes .pak, .pk3 and .pk4 by itself: name the file .pk3 there." : "");
 }
 
 }  // namespace ge::enhance

@@ -33,13 +33,15 @@ std::string lower_ascii(std::string_view s) {
 
 bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
-                   const classic::content::Profile& profile) {
+                   const classic::content::Profile& profile, std::span<const std::string> maps) {
   out->clear();
   vfs::Pak pak;
   if (!vfs::read_pak(pack_bytes, &pak, error)) return false;
   if (!classic::read_palette(profile, pak, pack_bytes, palette, error)) return false;
   std::set<std::string> seen;
   for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.maps)) {
+    const std::string map_name(classic::content::asset_name(profile.maps, e->path));
+    if (!maps.empty() && std::ranges::find(maps, map_name) == maps.end()) continue;
     bsp::Map map;
     if (!bsp::read_bsp(vfs::pak_file(pack_bytes, *e), &map, error)) {
       *error = e->path + ": " + *error;
@@ -51,7 +53,6 @@ bool pack_textures(std::span<const uint8_t> pack_bytes, classic::Palette* palett
     for (const bsp::Surface& s : map.surfaces) {
       if (s.texture < drawn.size()) drawn[s.texture] = true;
     }
-    const std::string map_name(classic::content::asset_name(profile.maps, e->path));
     for (const bsp::Texture& t : map.textures) {
       if (never_drawn(t.name) || seen.count(t.name) != 0) continue;
       const TextureMarks marks{.sky = t.sky, .liquid = t.liquid != bsp::Liquid::none};

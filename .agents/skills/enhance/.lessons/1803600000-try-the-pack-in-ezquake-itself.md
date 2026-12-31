@@ -10,4 +10,6 @@ concepts: [ezquake, share, upscaled, xvfb, pak]
 - Run it under `xvfb-run` with `-basedir <trial> -nohome -condebug`, a cfg that binds F5 to
   `screenshot` and starts a map, and `xdotool key F5` after 12 s. `wait` in a startup cfg does not
   hold: the shot comes before the map. `qw/qconsole.log` says which pictures it did not find.
+- Its own walls are drawn 4/3 brighter than a replaced one (`gl_lightmode 1`, its default), so a pack
+  looks dark there though its means are the originals': compare with `gl_lightmode 0`.
 - The menu covers the first picture: `xdotool key Escape` first.

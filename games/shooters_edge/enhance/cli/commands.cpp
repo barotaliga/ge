@@ -128,6 +128,7 @@ int cmd_upscale(gamecli::Ctx& ctx) {
                            "name the game's own folder: upscale <folder> --out=<file>");
   ShareOptions o;
   o.out = ctx.flag("out");
+  o.map = ctx.flag("map");
   o.replace = ctx.has("replace");
   o.sounds = !ctx.has("no-sounds");
   Told told;
@@ -152,7 +153,10 @@ int cmd_upscale(gamecli::Ctx& ctx) {
 
 std::vector<gamecli::CommandFlags> command_flags() {
   return {{"upscale",
-           {{"out", "<folder|file.pak|file.pk3>", "where the upscaled files go"},
+           {{"out", "<folder|file>",
+             "where the upscaled files go: a folder, or a file ending in .pak, .pk3, .pk4, .pkz or "
+             ".zip"},
+            {"map", "<name>", "only this map's textures (dm3)"},
             {"replace", "", "write over what is there"},
             {"no-sounds", "", "leave the sounds out (some leagues do not allow changed ones)"},
             {"cache", "<dir>", "where what is upscaled is kept (default: the game's own place)"}}}};
@@ -165,8 +169,8 @@ std::vector<gamecli::Command> commands() {
        "what the enhanced cache holds",
        "content --json", "enhance", cmd_content},
       {"upscale", "[<game>|<folder>]",
-       "everything of a game upscaled into one folder, .pak or .pk3, for ezQuake or a friend; it "
-       "can be stopped and run again",
+       "everything of a game, or one map's textures (--map=dm3), upscaled into one folder, .pak or "
+       ".pk3, for ezQuake or a friend; it can be stopped and run again",
        "upscale quake --out=quake-upscaled.pak", "enhance", cmd_upscale}};
 }
 

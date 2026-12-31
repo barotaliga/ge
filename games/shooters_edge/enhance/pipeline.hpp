@@ -181,9 +181,11 @@ struct PackTexture {
 };
 // The palette and every drawn texture of every map in `pack` (the profile's maps), once each by
 // name, in the order the maps (sorted by path) and their texture lumps give; false with the reason.
+// `maps` (not empty) keeps only those maps.
 bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
-                   const classic::content::Profile& profile = classic::content::q1_profile());
+                   const classic::content::Profile& profile = classic::content::q1_profile(),
+                   std::span<const std::string> maps = {});
 // A full-colour game's textures (Quake III Arena's): every map the search path holds, each
 // texture the one picture its faces show (content/open.hpp's `map_textures`, without the light a
 // material's later stages play over it: a sign that blinks), hidden and never-drawn ones left out,

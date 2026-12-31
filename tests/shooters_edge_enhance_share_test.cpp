@@ -115,3 +115,44 @@ TEST(a_game_s_upscaled_files_go_into_one_pack_a_friend_can_use) {
   CHECK(bytes_of(o.out / "textures/wad/sbar.png").size() == 6);
   ge::test::clear_dir(root);
 }
+
+TEST(one_map_s_textures_go_alone_into_a_pack_of_any_ending) {
+  ce::Source src;
+  src.pack = ge::test::fixture_pack();
+  const std::string sha = ge::assets::sha256_hex(src.pack);
+  const ce::KnownFile known[] = {{sha.c_str(), uint32_t(src.pack.size()), "the fixture pack"}};
+  std::string error;
+  CHECK_MSG(ce::verify_pack(&src, &error, known), error);
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_enhance_share_map";
+  ge::test::clear_dir(root);
+  ce::ShareOptions o;
+  o.run.textures.draw = ge::test::quick_drawer;
+  o.run.textures.scale = 2;
+  o.map = "b_hall";
+  ce::ShareReport report;
+  std::vector<uint8_t> first;
+  for (const char* name : {"b_hall.pk3", "b_hall.PK4", "b_hall.pkz", "b_hall.zip"}) {
+    o.out = root / name;
+    CHECK_MSG(ce::share_upscaled(src, root / "cache", o, &report, &error), error);
+    const std::vector<uint8_t> bytes = bytes_of(o.out);
+    if (first.empty()) first = bytes;
+    CHECK(!bytes.empty() && bytes == first);
+  }
+  ge::vfs::Zip zip;
+  CHECK_MSG(ge::vfs::read_zip(first, &zip, &error), error);
+  CHECK(!zip.entries.empty());
+  bool sky = false;
+  for (const auto& e : zip.entries) {
+    CHECK_MSG(e.path.starts_with("textures/b_hall/"), e.path);
+    sky = sky || e.path.find("_solid.") != std::string::npos;
+  }
+  // Only the walls were made: a whole run still has its work to do.
+  CHECK(!fs::exists(root / "cache/sounds.partial") && report.files == zip.entries.size());
+  o.map = "nowhere";
+  o.out = root / "nowhere.pak";
+  CHECK(!ce::share_upscaled(src, root / "cache", o, &report, &error));
+  CHECK_MSG(error.find("no map called nowhere") != std::string::npos, error);
+  CHECK(ce::share_words(*src.profile, "a.zip").find("name the file .pk3") != std::string::npos);
+  CHECK(ce::share_words(*src.profile, "a.pk4").find("name the file") == std::string::npos);
+  ge::test::clear_dir(root);
+}

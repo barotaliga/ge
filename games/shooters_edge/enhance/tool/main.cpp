@@ -11,7 +11,8 @@
 //       [--maps=<a,b>]
 //                                      verify, then run the stages into the cache; --scale: how
 //                                      many times larger the pictures are drawn (1, 2, 4 or 8)
-//   share <path> --out=<folder|file.pak|file.pk3> [--replace] [--no-sounds] [--cache=<dir>]
+//   share <path> --out=<folder|file.pak|file.pk3> [--map=<name>] [--replace] [--no-sounds]
+//   [--cache=<dir>]
 //                                      run what is left to run, then everything upscaled as one
 //                                      folder or pack another client loads (share.hpp)
 //   setup <path|https-url> --basedir=<dir> [--cache=<dir>]
@@ -62,9 +63,11 @@ constexpr const char* kHelp =
     "[--force] [--scale=<1|2|4|8>] [--limit=<n>] [--maps=<a,b>]\n"
     "                    every stage but lightmaps, which is seen only with r_living 0: name it "
     "in --only to have it\n"
-    "  share <path> --out=<folder|file.pak|file.pk3> [--replace] [--no-sounds] [--cache=<dir>]\n"
+    "  share <path> --out=<folder|file.pak|file.pk3> [--map=<name>] [--replace] [--no-sounds] "
+    "[--cache=<dir>]\n"
     "                    run what is left to run, then everything upscaled as one folder or pack "
-    "that another client (ezQuake) loads by itself; --no-sounds leaves the sounds out\n"
+    "that another client (ezQuake) loads by itself; --map: that map's textures alone; "
+    "--no-sounds leaves the sounds out\n"
     "  setup <path|https-url> --basedir=<dir> [--cache=<dir>]   the source verified (a URL "
     "fetched once into the cache's downloads/ folder, refused unless a known release) and its "
     "packs written unchanged into the game's base folder under <dir>, ready for --game\n"
@@ -126,7 +129,7 @@ std::string source_json(const Source& s) {
 
 struct Flags {
   std::vector<std::string> words;
-  std::string cache, only, basedir, out;
+  std::string cache, only, basedir, out, map;
   bool force = false, replace = false, sounds = true;
   int scale = 4;
   uint32_t limit = 0;
@@ -144,7 +147,7 @@ bool parse(int argc, char** argv, Flags* f, std::string* error) {
     };
     std::string v;
     if (value("cache", &f->cache) || value("only", &f->only) || value("basedir", &f->basedir) ||
-        value("out", &f->out)) {
+        value("out", &f->out) || value("map", &f->map)) {
       continue;
     }
     if (a == "--force") {
@@ -276,6 +279,7 @@ int share(const Source& src, const Flags& f) {
   if (f.out.empty()) return fail("share needs --out=<folder|file.pak|file.pk3>", 2);
   ShareOptions o;
   o.out = f.out;
+  o.map = f.map;
   o.replace = f.replace;
   o.sounds = f.sounds;
   o.run.textures.scale = f.scale;
