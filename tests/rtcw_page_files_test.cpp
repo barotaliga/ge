@@ -70,3 +70,15 @@ TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
     CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
   CHECK(std::ranges::find(live, "ui/hud.menu") == live.end());
 }
+
+// The guns on their stands, the barrels, the doors' and the breaking walls' sounds are named by no
+// map: a recording lists the ones its server took up, a live match's page has to bring them all.
+TEST(a_live_match_brings_what_a_map_places_without_naming_its_file) {
+  const auto live = cl::kRtcwPageFiles.figures;
+  const std::vector<std::string> recorded = named({"multi"});
+  for (const char* n : {"models/mapobjects/weapons/", "models/furniture/barrel/",
+                        "models/furniture/chair/", "sound/movers/", "sound/world/glassbreak.wav"}) {
+    CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
+    CHECK_MSG(!holds(recorded, n), n);
+  }
+}

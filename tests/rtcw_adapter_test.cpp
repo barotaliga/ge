@@ -118,6 +118,9 @@ TEST(a_maps_scripts_are_read_with_the_games_words_and_its_compressed_pictures) {
   a.material_options(a, cl::SearchPath{}, "mp_beach", multi);
   CHECK(has(single, "carpetsteps") && has(multi, "carpetsteps"));
   CHECK(has(single, "ai_nosight") && !has(multi, "ai_nosight"));  // the campaign's alone
+  ge::bsp::MaterialOptions path;                                  // the hub names a map by its file
+  a.material_options(a, cl::SearchPath{}, "maps/mp_beach.bsp", path);
+  CHECK(!has(path, "ai_nosight"));
   CHECK(single.compression_offered && single.compressed_textures == 1);
   CHECK(single.colour_bits == 32 && multi.colour_bits == 32);
 }

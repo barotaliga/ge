@@ -40,6 +40,7 @@
 #include "audio/wav.hpp"
 #include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
@@ -193,7 +194,7 @@ bool open_recording(const GameAdapter&, std::vector<uint8_t> bytes, Demo& out, s
 
 void material_options(const GameAdapter&, const SearchPath&, std::string_view map,
                       ge::bsp::MaterialOptions& options) {
-  const bool multiplayer = map.rfind("mp_", 0) == 0;
+  const bool multiplayer = ge::classic::content::multiplayer_map(map);  // a name or a path
   options.surface_words = ge::classic::rtcw_surface_words(
       multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
   options.colour_bits = kFullColourBits;
