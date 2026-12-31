@@ -266,4 +266,18 @@ TEST(a_film_from_above) {
   for (const char* name : {"night-scene-3.png", "night-scene-5.png", "night.png"})
     CHECK_MSG(fs::exists(g.at / "movies/maps" / name), name);
   CHECK(!fs::exists(g.at / "movies/maps/night-scene-1.png"));
+  // One scene of eight shots: the whole, and four shots each.
+  std::string busy =
+      "map hall\nactor r figure guard at 100 200 0\ncamera c at 40 40 60 looks at r\n"
+      "camera d at 200 40 60 looks at r\nscene \"s\"\n";
+  for (int i = 0; i < 4; i++) busy += "  cut to c\n  wait 0.3\n  cut to d\n  wait 0.3\n";
+  g.film(busy);
+  g.said.clear();
+  g.type("movie_map night");
+  g.type("movie_then echo after");
+  for (int i = 0; i < 2000 && g.said.find("after") == std::string::npos; i++)
+    g.deck->frame(1.0 / 60);
+  CHECK(asked == 6);
+  for (const char* name : {"night-scene-1-shots-1-4.png", "night-scene-1-shots-5-8.png"})
+    CHECK_MSG(fs::exists(g.at / "movies/maps" / name), name);
 }

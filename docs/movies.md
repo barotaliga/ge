@@ -254,9 +254,10 @@ Each takes a film by name too, plays none of it and ends: `movie_sheet night cut
 ## From above
 
 `movie_map night` draws the film on its map, one picture a scene and one of the whole film, in
-`movies/maps`; `scene 2` takes one. Nothing is played or saved for it. On each:
+`movies/maps`; `scene 2` takes one. A scene of more than six shots also gets pictures of a few shots each.
+Nothing is played or saved for it. On each:
 
-- everyone's way in a colour of their own, a ring where they begin, an arrow where they end up; the
+- everyone's way in a colour of their own, the one a `skin` or `colours` of theirs names, a ring where they begin, an arrow where they end up; the
   recording's players the film doesn't name are thinner; shots and what else moves on its own, thin
   and orange;
 - the camera's way in gold, numbered by the shot, with a wedge for where it looks and how much it
@@ -264,7 +265,7 @@ Each takes a film by name too, plays none of it and ends: `movie_sheet night cut
 - the film's time along every line, the same round times on all of them, so one sees who is where when;
 - effects and shots fired as stars, a recording's events in the list beside the map;
 - **from the side** under it when the camera or anyone goes more than 40 units up or down: the same
-  lines over the floors, for a jump, a lift or someone met in the air.
+  lines over the floors, along the way people go in the air, for a jump, a lift or someone met up there.
 
 The numbers along the edges are the map's own, as `at` has them in the film's file. A line breaks at
 a cut in the recording, a teleporter or a new life.

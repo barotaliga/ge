@@ -22,6 +22,13 @@ struct Span {
 Span span_of(const Plan& plan, int scene);
 int scene_at(const Plan& plan, double t);
 // By name in any case, or by number from 1; -1: none.
+// A span with more than six shots in it as pieces of at most five, in order, each with the numbers
+// of its first and last shot in the film; nothing when it has fewer.
+struct ShotsSpan {
+  Span span;
+  int first = 0, last = 0;  // from 1
+};
+std::vector<ShotsSpan> by_shots(const Plan& plan, Span span);
 int scene_named(const Plan& plan, const std::string& word);
 
 struct Look {

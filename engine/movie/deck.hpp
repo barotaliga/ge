@@ -152,7 +152,11 @@ class MovieDeck {
   std::unique_ptr<Trace> trace_;
   std::string map_scene_;
   std::unique_ptr<FilmMap> map_;
-  std::vector<int> map_left_;  // the scenes still to be drawn, -1 the whole film
+  struct MapPart {
+    Span span;
+    std::string title, name;  // `name`: after the film's in its file's
+  };
+  std::vector<MapPart> map_left_;  // still to be drawn, the last first
   std::string then_, has_about_;
   Moment now_;
   Art art_;

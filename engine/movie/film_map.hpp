@@ -45,7 +45,8 @@ struct Route {
   };
   enum class Kind : uint8_t { cast, other, thing, camera } kind = Kind::cast;
   std::string name;
-  int shot = -1;  // a camera's
+  int shot = -1;      // a camera's
+  std::string wears;  // the film's words for their skin and colours
   std::vector<Dot> dots;
 };
 

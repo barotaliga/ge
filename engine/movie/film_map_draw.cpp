@@ -31,7 +31,9 @@ constexpr double kSideMost = 400, kSideLeast = 90;  // px, the side's height
 constexpr double kHeightMatters = 40;               // units up and down
 constexpr float kLegend = 430, kEdge = 16, kHead = 64, kRuler = 26;
 constexpr float kSmall = 17, kText = 19;
+constexpr int kSlab = 9;      // px, a floor from the side
 constexpr double kBody = 56;  // units, a head over its feet, about
+constexpr size_t kBusy = 6;   // shots; past it their views fade
 constexpr size_t kMostShots = 22, kMostEvents = 14, kMostNames = 14;
 
 constexpr Color kGround{0.075f, 0.085f, 0.105f, 1};
@@ -48,6 +50,41 @@ constexpr std::array<Color, 8> kPeople{{{0.35f, 0.75f, 1.0f, 1},
                                         {1.0f, 0.65f, 0.85f, 1},
                                         {0.75f, 0.85f, 0.35f, 1},
                                         {0.6f, 0.68f, 1.0f, 1}}};
+
+// What a colour in a skin's name or an actor's `colours` looks like.
+struct Worn {
+  std::string_view word;
+  Color color;
+};
+constexpr std::array<Worn, 7> kWorn{{{"red", kPeople[1]},
+                                     {"blue", kPeople[0]},
+                                     {"green", kPeople[2]},
+                                     {"purple", kPeople[3]},
+                                     {"cyan", kPeople[4]},
+                                     {"pink", kPeople[5]},
+                                     {"white", {0.95f, 0.95f, 0.95f, 1}}}};
+
+bool alike(const Color& a, const Color& b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
+
+// Everyone in the colour they wear, the rest in those left; the cameras and shots have their own.
+std::vector<Color> colors_of(const std::vector<Route>& ways) {
+  std::vector<Color> out(ways.size(), Color{0, 0, 0, 0});
+  const auto taken = [&](const Color& c) {
+    return std::ranges::any_of(out, [&](const Color& o) { return o.a > 0 && alike(o, c); });
+  };
+  for (size_t i = 0; i < ways.size(); i++)
+    for (const Worn& k : kWorn)
+      if (out[i].a == 0 && ways[i].wears.find(k.word) != std::string::npos && !taken(k.color))
+        out[i] = k.color;
+  size_t next = 0;
+  for (size_t i = 0; i < ways.size(); i++) {
+    if (out[i].a > 0) continue;
+    if (ways[i].kind == Route::Kind::camera || ways[i].kind == Route::Kind::thing) continue;
+    for (size_t k = 0; k < kPeople.size() && taken(kPeople[next % 8]); k++) next++;
+    out[i] = kPeople[next++ % 8];
+  }
+  return out;
+}
 
 Color faded(Color c, float a) {
   c.a *= a;
@@ -160,6 +197,7 @@ class FilmMap::Drawing {
   Drawing(const FilmMap& film, Level& level) : film_(film), level_(level), labels_(list_) {}
 
   void run() {
+    colors_ = colors_of(level_.ways);
     frame();
     lay_out();
     picture_ = ui::make_image(width_, height_, kGround);
@@ -188,8 +226,7 @@ class FilmMap::Drawing {
     }
     for (const Mark& m : level_.marks) all_.add(spot(m.at));
     if (all_.size(0) < 0) all_.add({});
-    // Which way the most of it goes: that lies along the side view.
-    turned_ = all_.size(1) > all_.size(0) * 1.15;
+    turned_ = lies_north(led);
     has_side_ = all_.size(2) > kHeightMatters;
     const double margin = std::max(96.0, 0.1 * std::max(all_.size(0), all_.size(1)));
     for (int q = 0; q < 2; q++) all_.lo[q] -= margin, all_.hi[q] += margin;
@@ -197,6 +234,24 @@ class FilmMap::Drawing {
     widen(all_, 0, 420), widen(all_, 1, 300);
     widen(all_, 0, all_.size(1) * 1.0);
     widen(all_, 1, all_.size(0) * 0.42);
+  }
+
+  // Whether the side view is seen from the east: it lies along the way people go in the air, or
+  // when nobody does, along the way they go. The cameras have no say.
+  bool lies_north(bool led) const {
+    constexpr double kRises = 1.0;  // units a picture up or down
+    Bounds air, ground;
+    for (const Route& w : level_.ways) {
+      if (w.kind != (led ? Route::Kind::cast : Route::Kind::other)) continue;
+      for (size_t i = 0; i < w.dots.size(); i++) {
+        ground.add(spot(w.dots[i].at));
+        if (i > 0 && w.dots[i].joined && std::fabs(w.dots[i].at.y - w.dots[i - 1].at.y) > kRises)
+          air.add(spot(w.dots[i].at));
+      }
+    }
+    const double most = std::max(air.size(0), air.size(1));
+    const Bounds& b = most > kHeightMatters ? air : ground.size(0) >= 0 ? ground : all_;
+    return b.size(1) > b.size(0) * 1.15;
   }
 
   void lay_out() {
@@ -275,8 +330,8 @@ class FilmMap::Drawing {
     if (has_side_) floors_aside(level, put);
   }
 
-  // The floors from the side: every one near the ways as a stroke at its height, the far ones
-  // first.
+  // The floors from the side: every one of the part as a slab under its height, the far ones first
+  // and the darkest.
   template <class Put>
   void floors_aside(const overview::Picture& level, const Put& put) {
     const overview::Frame& fr = level.frame;
@@ -295,9 +350,12 @@ class FilmMap::Drawing {
         const float h = level.roof[size_t(py) * size_t(fr.width) + size_t(px)];
         if (h <= overview::kNone || h < along_.lo[2] || h > along_.hi[2]) continue;
         const Vec2 p = at({x, y, h}, true);
-        const auto c = static_cast<float>(0.16 + 0.2 * near);
-        put(int(p.x), int(p.y), {c, c * 1.04f, c * 1.12f, 1});
-        put(int(p.x), int(p.y) + 1, {c * 0.8f, c * 0.84f, c * 0.92f, 1});
+        const auto c = static_cast<float>(0.2 + 0.2 * near);
+        const int bottom = static_cast<int>(side_.bottom()) - 1;
+        for (int k = 0; k < kSlab && int(p.y) + k <= bottom; k++) {
+          const float d = k < 2 ? c : c * 0.62f * (1 - 0.5f * float(k) / kSlab);
+          put(int(p.x), int(p.y) + k, {d, d * 1.04f, d * 1.12f, 1});
+        }
       }
     }
   }
@@ -347,13 +405,14 @@ class FilmMap::Drawing {
     int person = 0;
     for (const bool rim : {true, false}) {
       person = 0;
-      for (const Route& w : level_.ways) {
+      for (size_t i = 0; i < level_.ways.size(); i++) {
+        const Route& w = level_.ways[i];
         if (w.kind == Route::Kind::thing) line(w, side, kFlying, 1.6f, rim);
-        if (w.kind == Route::Kind::other)
-          line(w, side, faded(kPeople[size_t(person++ % 8)], 0.55f), 2, rim);
+        if (w.kind == Route::Kind::other) line(w, side, faded(colors_[i], 0.55f), 2, rim);
         if (w.kind == Route::Kind::cast) {
           const float width = person == 0 ? 7 : person == 1 ? 3.5f : 2.5f;
-          line(w, side, kPeople[size_t(person++ % 8)], width, rim);
+          line(w, side, colors_[i], width, rim);
+          person++;
         }
       }
     }
@@ -364,10 +423,10 @@ class FilmMap::Drawing {
     for (const Mark& m : level_.marks) burst(at(spot(m.at), side));
 
     // The words last, the ones that matter most first.
-    person = 0;
-    for (const Route& w : level_.ways) {
+    for (size_t i = 0; i < level_.ways.size(); i++) {
+      const Route& w = level_.ways[i];
       if (w.kind != Route::Kind::cast && w.kind != Route::Kind::other) continue;
-      const Color c = kPeople[size_t(person++ % 8)];
+      const Color c = colors_[i];
       if (w.dots.empty() ||
           !r.contains(at(spot(w.dots[0].at), side).x, at(spot(w.dots[0].at), side).y))
         continue;
@@ -383,10 +442,9 @@ class FilmMap::Drawing {
     for (const Mark& m : level_.marks)
       labels_.put(at(spot(m.at), side), m.name + " " + clock(m.t), kFlying, faded(kDark, 0.75f),
                   15);
-    person = 0;
-    for (const Route& w : level_.ways) {
-      const bool body = w.kind == Route::Kind::cast || w.kind == Route::Kind::other;
-      const Color c = body ? kPeople[size_t(person++ % 8)] : kGold;
+    for (size_t i = 0; i < level_.ways.size(); i++) {
+      const Route& w = level_.ways[i];
+      const Color c = w.kind == Route::Kind::camera ? kGold : colors_[i];
       if ((w.kind != Route::Kind::cast && w.kind != Route::Kind::camera) || strayed(w) < 24)
         continue;
       if (w.kind == Route::Kind::camera && w.name.starts_with("eyes")) continue;
@@ -416,11 +474,14 @@ class FilmMap::Drawing {
   void looks(const Route& w, const std::vector<double>& marks, bool side) {
     if (w.dots.empty()) return;
     std::vector<const Route::Dot*> at_{&w.dots.front()};
-    if (strayed(w) > 24 || turned_round(w))
+    // Many shots in one picture: each is seen by where it begins, fainter and shorter.
+    const bool busy = count(Route::Kind::camera) > kBusy;
+    const float faint = busy ? 0.55f : 1;
+    if (!busy && (strayed(w) > 24 || turned_round(w)))
       for (const double t : marks)
         if (const Route::Dot* d = dot_at(w, t); d && d != at_.back()) at_.push_back(d);
-    if (at_.back() != &w.dots.back()) at_.push_back(&w.dots.back());
-    const double reach = 0.2 * std::max(all_.size(0), all_.size(1));
+    if (!busy && at_.back() != &w.dots.back()) at_.push_back(&w.dots.back());
+    const double reach = (busy ? 0.11 : 0.2) * std::max(all_.size(0), all_.size(1));
     for (const Route::Dot* d : at_) {
       const Vec3 f = camera::look_forward(d->yaw, d->pitch);
       double far = reach;
@@ -438,7 +499,7 @@ class FilmMap::Drawing {
             at(spot({d->at.x + e.x * far, d->at.y + e.y * far, d->at.z + e.z * far}), side);
       }
       const bool first = d == at_.front();
-      list_.polygon(fan, ui::solid(faded(kGold, first ? 0.2f : 0.1f)));
+      list_.polygon(fan, ui::solid(faded(kGold, (first ? 0.2f : 0.1f) * faint)));
       for (int k = 1; k < 3; k++)
         list_.line(fan[0], fan[size_t(k)], 1.2f, faded(kGold, first ? 0.75f : 0.4f));
     }
@@ -512,10 +573,11 @@ class FilmMap::Drawing {
 
     size_t n = 0;
     head("Who goes where");
-    for (const Route& w : level_.ways) {
+    for (size_t i = 0; i < level_.ways.size(); i++) {
+      const Route& w = level_.ways[i];
       if (w.kind != Route::Kind::cast && w.kind != Route::Kind::other) continue;
-      const Color c = kPeople[n++ % 8];
-      if (n > kMostNames) continue;
+      const Color c = colors_[i];
+      if (++n > kMostNames) continue;
       const Spot a = spot(w.dots.front().at);
       row(w.kind == Route::Kind::cast ? c : faded(c, 0.55f), "",
           w.name + (strayed(w) < 24 ? ", stays at " : ", from ") +
@@ -552,7 +614,8 @@ class FilmMap::Drawing {
 
   const FilmMap& film_;
   Level& level_;
-  Bounds all_, along_;  // the plan's, and the side's as wide as its picture
+  std::vector<Color> colors_;  // of each way
+  Bounds all_, along_;         // the plan's, and the side's as wide as its picture
   bool turned_ = false, has_side_ = false;
   double scale_ = 1, side_scale_ = 1;
   ui::Rect plan_, side_;

@@ -44,6 +44,27 @@ int scene_at(const Plan& plan, double t) {
   return n;
 }
 
+std::vector<ShotsSpan> by_shots(const Plan& plan, Span span) {
+  constexpr size_t kBusy = 6, kEach = 5;
+  std::vector<size_t> in;
+  for (size_t i = 0; i < plan.shots.size(); i++) {
+    const double to = i + 1 < plan.shots.size() ? plan.shots[i + 1].from_s : plan.seconds;
+    if (to > span.from_s && plan.shots[i].from_s < span.to_s) in.push_back(i);
+  }
+  std::vector<ShotsSpan> out;
+  if (in.size() <= kBusy) return out;
+  // As even as they go: seven are four and three, not five and two.
+  const size_t parts = (in.size() + kEach - 1) / kEach;
+  for (size_t p = 0; p < parts; p++) {
+    const size_t a = in.size() * p / parts, b = in.size() * (p + 1) / parts;
+    out.push_back({{std::max(span.from_s, plan.shots[in[a]].from_s),
+                    b < in.size() ? plan.shots[in[b]].from_s : span.to_s},
+                   static_cast<int>(in[a]) + 1,
+                   static_cast<int>(in[b - 1]) + 1});
+  }
+  return out;
+}
+
 int scene_named(const Plan& plan, const std::string& word) {
   for (size_t i = 0; i < plan.scenes.size(); i++)
     if (lower(plan.scenes[i].name) == lower(word)) return static_cast<int>(i);

@@ -487,18 +487,33 @@ void MovieDeck::take_map() {
     map_asked_ = false;
     const int n = map_scene_.empty() ? -1 : scene_named(*plan_, map_scene_);
     if (n < 0 && !map_scene_.empty()) return console_.print("No scene called " + map_scene_ + ".");
-    map_left_ = {n};
-    if (n < 0 && plan_->scenes.size() > 1)
-      for (int i = static_cast<int>(plan_->scenes.size()); i-- > 0;)
-        if (!plan_->page(plan_->scenes[size_t(i)].from_s)) map_left_.push_back(i);
+    map_left_.clear();
+    const auto scene = [&](int i, bool whole) {
+      const std::string title = std::to_string(i + 1) + "  " + plan_->scenes[size_t(i)].name,
+                        name = "-scene-" + std::to_string(i + 1);
+      const Span span = span_of(*plan_, i);
+      if (whole) map_left_.push_back({span, title, name});
+      for (const ShotsSpan& s : by_shots(*plan_, span)) {
+        const std::string from = std::to_string(s.first), to = std::to_string(s.last);
+        map_left_.push_back(
+            {s.span, title + ", shots " + from + " to " + to, name + "-shots-" + from + "-" + to});
+      }
+    };
+    const int scenes = static_cast<int>(plan_->scenes.size());
+    if (n >= 0) {
+      scene(n, true);
+    } else {
+      for (int i = 0; i < scenes; i++)
+        if (!plan_->page(plan_->scenes[size_t(i)].from_s)) scene(i, scenes > 1);
+      map_left_.push_back({span_of(*plan_, -1),
+                           plan_->script.title.empty() ? files_.name() : plan_->script.title, ""});
+    }
+    std::ranges::reverse(map_left_);
   }
   if (!map_) {
     if (map_left_.empty()) return;
-    const int n = map_left_.back();
-    const std::string title =
-        n >= 0 ? std::to_string(n + 1) + "  " + plan_->scenes[size_t(n)].name
-               : (plan_->script.title.empty() ? files_.name() : plan_->script.title);
-    map_ = std::make_unique<FilmMap>(*plan_, span_of(*plan_, n), title, host_.drawn, host_.above);
+    const MapPart& p = map_left_.back();
+    map_ = std::make_unique<FilmMap>(*plan_, p.span, p.title, host_.drawn, host_.above);
   }
   for (int i = 0; i < 8 && !map_->finished(); i++) {
     if (host_.ready && !host_.ready(moment_at(*plan_, map_->time()))) return;
@@ -507,10 +522,9 @@ void MovieDeck::take_map() {
     if (map_->pictures() != had) break;
   }
   if (!map_->finished()) return;
-  const int n = map_left_.back();
   for (size_t i = 0; i < map_->pictures(); i++) {
-    const std::string out = words_of(free_name(
-        "movies/maps", files_.name() + (n < 0 ? "" : "-scene-" + std::to_string(n + 1)), ".png"));
+    const std::string out =
+        words_of(free_name("movies/maps", files_.name() + map_left_.back().name, ".png"));
     console_.print((lab::write_png(out, map_->picture(i)) ? "From above: "
                                                           : "The picture cannot be written: ") +
                    out);

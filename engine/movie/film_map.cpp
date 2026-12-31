@@ -29,7 +29,7 @@ Route& way_of(std::vector<Route>& ways, Route::Kind kind, const std::string& nam
   const auto at = std::ranges::find_if(
       ways, [&](const Route& w) { return w.kind == kind && w.shot == shot && w.name == name; });
   if (at != ways.end()) return *at;
-  ways.push_back({kind, name, shot, {}});
+  ways.push_back({kind, name, shot, {}, {}});
   return ways.back();
 }
 
@@ -133,7 +133,9 @@ void FilmMap::sample(const Moment& m) {
     const ActorTrack& track = plan_.actors[size_t(a.actor)];
     const bool leapt_here = std::ranges::any_of(
         track.leaps, [&](const Leap& l) { return l.at_s > sampled_ && l.at_s <= m.t; });
-    dot(way_of(level.ways, Route::Kind::cast, track.name), {0, a.pos, a.yaw}, leapt_here);
+    Route& w = way_of(level.ways, Route::Kind::cast, track.name);
+    if (track.who) w.wears = track.who->skin + " " + track.who->colours;
+    dot(w, {0, a.pos, a.yaw}, leapt_here);
   }
   if (const Footage* f = m.source.footage) {
     for (size_t i = 0; i < f->players.size(); i++) {
