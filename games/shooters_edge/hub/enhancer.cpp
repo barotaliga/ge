@@ -62,22 +62,16 @@ struct Enhancer::State {
 
   // What comes first now; false when nothing is left.
   bool next(Run& run) {
-    Game* g = nullptr;
-    Game* const seen = find(front);
-    const auto it = std::ranges::find_if(games, &Game::pictures);
-    const auto waits = [](const Game& x) { return x.rest && x.waited_for; };
-    if (it != games.end()) {
-      g = &*it;
-    } else if (seen != nullptr && waits(*seen)) {
-      g = seen;
-    } else if (const auto other = std::ranges::find_if(games, waits); other != games.end()) {
-      g = &*other;
-    } else if (seen != nullptr && seen->rest) {
-      g = seen;
-    } else if (const auto any = std::ranges::find_if(games, &Game::rest); any != games.end()) {
-      g = &*any;
-    }
-    if (g == nullptr) return false;
+    // Every game's pictures; what visitors wait for; the rest. The game asked about last goes
+    // first.
+    constexpr int kNothing = 5;
+    const auto rank = [this](const Game& x) {
+      if (x.pictures) return 0;
+      if (!x.rest) return kNothing;
+      return (x.waited_for ? 1 : 3) + (x.id == front ? 0 : 1);
+    };
+    const auto g = std::ranges::min_element(games, {}, rank);
+    if (g == games.end() || rank(*g) == kNothing) return false;
     run = {g->id, g->name, g->install, g->pictures, !g->pictures && g->waited_for, g->first};
     return true;
   }

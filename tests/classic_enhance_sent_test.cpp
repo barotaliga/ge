@@ -80,8 +80,9 @@ TEST(a_part_at_half_the_size_is_drawn_out_to_the_whole) {
   p.fourth = gc::SentPart::zstd;
   p.fourth_bytes = ge::vfs::zstd_pack(one);
   const auto whole = gc::read_sent(gc::write_sent(p));
-  CHECK(whole && whole->width == 32 && whole->rgba.size() == size_t{32} * 32 * 4);
+  CHECK(whole.has_value());
   if (!whole) return;
+  CHECK(whole->width == 32 && whole->rgba.size() == size_t{32} * 32 * 4);
   for (int x = 1; x < 31; ++x) {
     const int want = x * 8 - 4, got = whole->rgba[(size_t{16} * 32 + size_t(x)) * 4];
     CHECK_MSG(got - want < 6 && want - got < 6, std::to_string(x) + ": " + std::to_string(got));
