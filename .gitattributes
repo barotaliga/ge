@@ -7,3 +7,5 @@ docs/goals/ge-backlog.md merge=union
 # The nQuake configs (games/shooters_edge/games/q1/client/nq/) are kept byte for byte as nQuake ships
 # them (CRLF line ends, the game's own high characters), so no checkout converts them.
 games/shooters_edge/games/q1/client/nq/** -text
+# Packed recordings the tests read byte for byte.
+tests/golden/mvdz/*.mvdz binary

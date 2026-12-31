@@ -9,8 +9,10 @@
 // ge:keywords q1-effects fx-module q1_fx_module explosion2 te_explosion2 mission-pack-blast
 // ge:skill render shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
+#include <algorithm>
 #include <array>
 #include <utility>
+#include <vector>
 
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/effects.hpp"
@@ -68,6 +70,14 @@ BlastSays coloured_blast(int colour) {
   return says;
 }
 
+// Where this level's coloured blasts went off up to the one being read.
+std::vector<sh::Vec3f> coloured_before(const FxHit& h, const FxState& s) {
+  std::vector<sh::Vec3f> at;
+  for (const Effect& e : h.l.effects.first(std::min(s.effects_seen, h.l.effects.size())))
+    if (e.kind == EffectKind::explosion && e.code == h.e.code) at.push_back(e.at);
+  return at;
+}
+
 bool q1_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out) {
   if (stage != FxStage::blast || h.e.kind != EffectKind::explosion) return false;
   if (h.e.code == kSpawnBlast && s.on.monsters) {
@@ -76,7 +86,7 @@ bool q1_effect(FxStage stage, const FxHit& h, FxState& s, double t, FxFrame& out
   }
   if (h.e.code != 12) return false;
   if (s.on.explosions && s.on.monsters) {
-    burn_blast(h.l, s, h.e.at, coloured_blast(h.e.colour), t, out);
+    burn_blast(h.l, s, h.e.at, coloured_blast(h.e.colour), t, out, coloured_before(h, s));
     return true;
   }
   if (!throw_scripted(s, "explosion2", h.p, kUp, 1, -1e9, t, out))

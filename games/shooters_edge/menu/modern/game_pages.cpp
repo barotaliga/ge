@@ -27,6 +27,7 @@ constexpr Choice kRulesets[] = {{"None", "default"},
 constexpr Choice kPictures[] = {{"JPG", "jpg"}, {"PNG", "png"}, {"AVIF", "avif"}};
 constexpr Choice kSaving[] = {{"On Exit", "1"}, {"Per Game", "2"}, {"Never", "0"}};
 constexpr Choice kMenu[] = {{"Modern", "1"}, {"Original", "0"}};
+constexpr Choice kStands[] = {{"Centre", "0"}, {"Top", "1"}};
 constexpr Choice kLooks[] = {{"Game", ""},       {"Shooter's Edge", "se"}, {"Quake", "q1"},
                              {"Quake II", "q2"}, {"Quake III", "q3"},      {"Wolfenstein", "rtcw"}};
 constexpr Choice kBehind[] = {{"Off", ""}, {"On", "auto"}};
@@ -84,6 +85,9 @@ constexpr Entry kRows[] = {
     percent(kPlay, "menu_scale", "Menu Size", 0.5, 1, 0.05, "How large the menu is drawn."),
     advanced(toggle(kPlay, "menu_fill", "Use Free Space",
                     "A smaller menu shows more rows instead of standing alone.")),
+    percent(kPlay, "menu_padding", "Menu Padding", 0, 0.25, 0.05,
+            "Room kept free at the screen's edges by a smaller menu."),
+    pick(kPlay, "menu_align", "Menu Position", kStands, "Where a smaller menu stands."),
     advanced(offer(kPlay, "menu_attract", "Demo Behind Menu", kBehind,
                    "A recorded match plays behind the main menu.")),
     advanced(pick(kPlay, "cfg_save_auto", "Save Settings", kSaving,

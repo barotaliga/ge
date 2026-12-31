@@ -177,6 +177,7 @@ gs::ServerGame made() {
   s.fill_status = Hand<&gs::ServerGame::fill_status>::on;
   s.match_report = Hand<&gs::ServerGame::match_report>::on;
   s.demo_match = Hand<&gs::ServerGame::demo_match>::on;
+  s.demo_game = Hand<&gs::ServerGame::demo_game>::on;
   s.rule_now = Hand<&gs::ServerGame::rule_now>::on;
   s.configured = Hand<&gs::ServerGame::configured>::on;
   s.serve = Hand<&gs::ServerGame::serve>::on;

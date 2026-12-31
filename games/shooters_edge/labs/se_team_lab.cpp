@@ -10,7 +10,7 @@
 // player's frags, deaths, shots, shots held for a teammate, backpacks, his share of time in each
 // role and the weapon he held most; the teams' rows their totals, rushes and quads. The recording
 // is attached (`match.mvd`); `--save` writes it to a path as well, packed as it is recorded when
-// the path ends in `z` (`.mvdz`: games/q1/net/qw_record.hpp).
+// the path ends in `.zst` (games/q1/net/qw_record.hpp).
 //
 // ITEM CONTROL (`team.lying.<item>`): each key item's share of the time it lay on its spot, and of
 // that time by what the bots made of it (bot/q1/match.hpp `kLyingWhy`): nobody alive believed it
@@ -294,7 +294,7 @@ void run(gl::Lab& lab) {
       }
     }
   const std::string save = lab.arg("save");
-  o.packed = save.ends_with("z");  // a `.mvdz`: recorded packed as it goes
+  o.packed = save.ends_with(".zst");  // recorded packed as it goes
   // EVERY COMMAND OF EVERY BOT, watched: the hop measured by skill (below, `team.hop.*`), and THE
   // TRACE (`--trace=<file>`): a TSV row per bot every `--trace-every` commands: where it is, how
   // fast, what it means to do and what its pilot did and why, the view and what turned it (the
@@ -735,7 +735,7 @@ void run(gl::Lab& lab) {
   report_pictures(lab, r, o, name, in);
 
   if (!r.mvd.empty()) {
-    lab.attach(o.packed ? "match.mvdz" : "match.mvd", r.mvd, gl::Det::deterministic);
+    lab.attach(o.packed ? "match.mvd.zst" : "match.mvd", r.mvd, gl::Det::deterministic);
     const std::string& out = save;
     if (!out.empty()) {
       make_folder_for(out);
@@ -781,7 +781,7 @@ const gl::LabSpec kSpec{
         {"game", ge::classic::content::kProfiles[0].base_dir.data(),
          "the game folder under --basedir"},
         {"map", "", "with --basedir: the map (e1m2 when empty)"},
-        {"save", "", "also write the recording to this path (ending in z, .mvdz: packed)"},
+        {"save", "", "also write the recording to this path (ending in .zst: packed)"},
         {"viewbook", "",
          "where people look on the map (shooterbots/view_book.hpp), for the `viewbook` feature"},
         {"hotspots", "", "the server's hot file (or a folder of <map>.hot) for `hotspam`"},

@@ -28,6 +28,7 @@
 #include "shooters_edge/games/rtcw/net/rtcw_match_remix.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_match_report.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_match_roster.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_words.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_serve_level.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv.hpp"
@@ -517,7 +518,7 @@ void fill_status(const void* game, ge::net::Status& st) {
   const sv::RtcwGameRules& r = g.serve.rules;
   constexpr size_t kTextSideScores = 6;
   constexpr int32_t kMinuteMs = 60000;
-  constexpr std::string_view kSides[] = {"axis", "allies"};
+  constexpr const auto& kSides = kRtcwSideWords;
   for (size_t side = 0; side < std::size(kSides); ++side) {
     ge::net::StatusTeam& t = st.teams.emplace_back();
     t.name = kSides[side];
@@ -633,6 +634,9 @@ gs::ServerGame made() {
                     ge::replay::metadata::Match& match) {
     const Game& g = of(game);
     rtcw_match_told(g.serve, g.told.mod, demo, match);
+  };
+  s.demo_game = [](const void* game, ge::replay::metadata::Demo& demo) {
+    rtcw_game_told(of(game).told.mod, demo);
   };
   add_tv(s);
   return s;

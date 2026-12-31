@@ -1,0 +1,208 @@
+// A FILM'S TIMELINE: every line of its file (movie/script.hpp) given its time and what it needs to
+// be drawn, once, from what the game answers (movie/stage.hpp). It holds no state of a playing
+// film: any moment is a PURE FUNCTION of it and the time (movie/moment.hpp), so a film can be
+// jumped about in, played backwards and saved at any rate, and is the same every time.
+//
+//   - An actor's PLACE is a list of moves, each a rounded way over the ground with a gentle start
+//     and stop. The way is found and set on its feet here, so a moment only measures along it.
+//   - What the actor FACES and LOOKS AT are lists of goals (a yaw, another actor, the way walked),
+//     each turned to from the one before.
+//   - The CAMERAS are what their line says plus their moves in time order; the SHOTS are the cuts.
+//   - The CUES are what begins at a time and is not drawn from the timeline: voices, sounds,
+//     music, what the game shows of itself (an explosion, a rocket's flight, a shot), and the
+//     subtitles with when each is up.
+//
+// A film whose file reads but asks for what is not there (an animation the figure lacks, a voice
+// file that is missing) still plays: the plan says so as warnings, by line.
+//
+// ge:summary A film's timeline: moves, gazes, clips, camera moves, cuts, subtitles, sound cues
+// ge:keywords movie film timeline plan make_plan tracks cues shots subtitles walk path compile
+// ge:skill movie
+// ge:test tests/movie_plan_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "movie/footage.hpp"
+#include "movie/script.hpp"
+#include "movie/stage.hpp"
+
+namespace ge::movie {
+
+// Who or what a gaze, a lens or a sharp plane is on: the middle of these.
+struct Aim {
+  struct At {
+    int actor = -1;     // followed as it moves, at its eyes
+    int camera = -1;    // the lens itself: an actor looks into it
+    Vec3 pos{0, 0, 0};  // when it is neither
+  };
+  std::vector<At> at;
+  bool any() const { return !at.empty(); }
+};
+
+struct Move {
+  double from_s = 0, to_s = 0;
+  std::vector<Vec3> way;   // evenly spaced but the last; one point: simply there
+  std::vector<double> at;  // how far along each stands
+  double length = 0;       // over the ground
+  enum class On : uint8_t { feet_walk, feet_run, carried } on = On::carried;
+};
+
+// Turned to at `from_s`, until the next.
+struct Gaze {
+  double from_s = 0;
+  enum class To : uint8_t { yaw, aim, way } to = To::yaw;
+  double yaw = 0;
+  Aim aim;
+  int move = -1;  // `way`
+};
+
+struct ClipCue {
+  double from_s = 0, to_s = 0;
+  int clip = 0;
+  bool loops = false, stays = false;
+};
+
+struct Held {
+  double from_s = 0;
+  std::string thing;
+};
+struct Seen {
+  double from_s = 0;
+  bool there = true;
+};
+
+struct Speech {
+  double from_s = 0, to_s = 0;
+  std::string voice;  // "" when the line has no file
+  Loudness loudness;  // empty: made up
+};
+
+struct ActorTrack {
+  std::string name;
+  int line = 0;
+  bool prop = false;
+  const ActorLine* who = nullptr;
+  const Figure* figure = nullptr;  // none: a model of its own, which only stands
+  // Someone in the recordings: who, in each of them (-1: not in it). It has no tracks.
+  bool player = false;
+  std::vector<int> in;
+  std::vector<Move> moves;  // the first puts it at its place, at 0
+  std::vector<Gaze> body, head;
+  std::vector<ClipCue> clips;
+  std::vector<Held> held;
+  std::vector<Seen> seen;
+  std::vector<Speech> speech;
+};
+
+// A camera's move: `amount` reached at `to_s`, kept after it.
+struct LensMove {
+  double from_s = 0, to_s = 0;
+  Verb verb = Verb::push;
+  double amount = 0;
+  Aim aim;
+  double behind = 0, up = 0, side = 0;  // `follow`: its actor is aim.at[0]
+  std::vector<Vec3> way;                // `go`
+  std::vector<double> at;
+  Ease ease = Ease::gentle;
+};
+
+struct CameraTrack {
+  std::string name;
+  const CameraLine* line = nullptr;
+  Vec3 eye{0, 0, 0};
+  int follows = -1;
+  Aim aim, focus;
+  double yaw = 0;         // when it looks at nothing
+  double tan_half = 0.5;  // of its vertical field of view
+  double aperture = 0;
+  std::vector<LensMove> moves;
+};
+
+struct Shot {
+  double from_s = 0;
+  int camera = 0;  // -1: through an actor's eyes
+  int eyes = -1;
+  double blend_s = 0;  // from the shot before; 0: a cut
+  int line = 0;
+};
+
+struct Fade {
+  double from_s = 0, to_s = 0;
+  bool out = false;
+};
+
+struct Subtitle {
+  double from_s = 0, to_s = 0;
+  std::string who;   // the actor's name; "" for a title
+  std::string text;  // at most `kSubtitleLetters`
+  bool title = false;
+};
+inline constexpr size_t kSubtitleLetters = 84;
+
+struct SoundCue {
+  double from_s = 0, to_s = 0;  // music: until it has faded out
+  enum class Kind : uint8_t { voice, sound, music } kind = Kind::sound;
+  std::string file;
+  double volume = 1;
+  double fade_in_s = 0, fade_out_s = 0;
+  int actor = -1;       // where it is heard from, or
+  bool placed = false;  // `at`; neither: everywhere
+  Vec3 at{0, 0, 0};
+  int line = 0;
+};
+
+// Something the game shows of itself, for as long as it lasts: a moment gives its age.
+struct Happening {
+  double from_s = 0, to_s = 0;
+  enum class Kind : uint8_t { effect, fire, trigger } kind = Kind::effect;
+  std::string name;  // the effect, the thing held as it is fired, the map's own thing
+  int actor = -1;    // who fires
+  Vec3 from{0, 0, 0}, to{0, 0, 0};  // the same but for one on its way, or aimed
+  bool flies = false, aimed = false;
+  int line = 0;
+};
+
+struct SceneMark {
+  double from_s = 0;
+  std::string name;
+};
+
+struct Plan {
+  Script script;
+  Stage stage;
+  double seconds = 0;
+  std::vector<ActorTrack> actors;
+  std::vector<CameraTrack> cameras;
+  std::vector<Shot> shots;  // the first at 0
+  std::vector<Fade> fades;
+  std::vector<Subtitle> subtitles;
+  std::vector<SoundCue> sounds;
+  std::vector<Happening> happenings;
+  std::vector<Footage> footage;    // the script's demos, in their order
+  std::vector<Stretch> stretches;  // the scenes that play one
+  std::vector<SceneMark> scenes;
+
+  const Stretch* stretch(double t) const;  // the one playing; null: none
+
+  Plan() = default;
+  Plan(const Plan&) = delete;  // the tracks point into the script and the stage
+  Plan& operator=(const Plan&) = delete;
+};
+
+// `script` worked out on `stage` into `plan`. False when it cannot play (a figure the game lacks);
+// `problems` also gets the warnings.
+bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& problems);
+
+// How long a line of words stays up with no voice: a reader's time.
+double reading_time(std::string_view text);
+
+// Where along a move of `length` that takes `seconds` a body is `t` into it: a gentle start and
+// stop.
+double travelled(double length, double seconds, double t);
+// The point `s` along a way.
+Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s);
+
+}  // namespace ge::movie

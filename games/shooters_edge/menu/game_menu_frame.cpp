@@ -381,14 +381,20 @@ bool GameMenu::draws_pointer() const {
   return look_up()->pointer != nullptr;
 }
 
+OwnLookFrame GameMenu::own_frame(int width, int height, double t) const {
+  OwnLookFrame frame{.width = width, .height = height, .t = t, .in_level = in_level_};
+  frame.size = options_.size();
+  frame.size.fill = frame.size.fill && art_.modern;  // the game's own menu has its own places
+  return frame;
+}
+
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
   art_.size = options_.size(/*whole_pixels=*/true);
   draw_page(list, width, height, t);
   if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
     draw_crosshair_preview(list, main_, hits_, crosshair_, width, height);
   if (!theirs_ && draws_pointer() && pointer_x_ >= 0)
-    look_up()->pointer(look_art(), list, pointer_x_, pointer_y_,
-                       {width, height, t, in_level_, false});
+    look_up()->pointer(look_art(), list, pointer_x_, pointer_y_, own_frame(width, height, t));
 }
 
 void GameMenu::draw_save_picture(ui::DrawList& list, int width, int height) const {
@@ -433,7 +439,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
               .info.map);
     if (servers_.previewing()) {
       if (look != nullptr && look->server_preview != nullptr)
-        look->server_preview(look_art(), list, servers_, {width, height, t, in_level_, false});
+        look->server_preview(look_art(), list, servers_, own_frame(width, height, t));
       else if (const ClassicArt* art = look == nullptr ? list_art() : nullptr; art != nullptr)
         draw_server_preview(list, servers_, classic_letters(list, *art, width, height, t), width,
                             height);
@@ -443,7 +449,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
       return;
     }
     if (look != nullptr && look->servers != nullptr) {
-      look->servers(look_art(), list, servers_, {width, height, t, in_level_, false});
+      look->servers(look_art(), list, servers_, own_frame(width, height, t));
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       servers_.draw_classic(list, *art, width, height, t);
@@ -464,9 +470,8 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
       demo_corners_ = {.plays = demos_.view() == View::list && demos_.selection() != nullptr,
                        .back = {},
                        .play = {}};
-      const OwnLookFrame frame{width, height,
-                               t,     in_level_,
-                               false, demos_.view() == View::board ? nullptr : &demo_corners_};
+      OwnLookFrame frame = own_frame(width, height, t);
+      if (demos_.view() != View::board) frame.corners = &demo_corners_;
       demos_.draw(list, look->letters(look_art(), list, frame), caret);
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
@@ -481,7 +486,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   if (in_games_) {
     const OwnLook* look = own() && !worn_ ? look_up() : nullptr;
     if (look != nullptr && look->games != nullptr) {
-      look->games(look_art(), list, games_, {width, height, t, in_level_, false});
+      look->games(look_art(), list, games_, own_frame(width, height, t));
     } else if (const ClassicArt* art = list_art(); art != nullptr) {
       own_backdrop(list, width, height);
       games_.draw_classic(list, *art, width, height, t);
@@ -493,10 +498,8 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   if (own() && !help_pictures()) {
     problems_.clear();
     const MenuTable& own_table = game_table(*table_);
-    OwnLookFrame frame{width, height, t, in_level_,
-                       in_level_ && main_.top().id == own_table.in_level};
-    frame.size = options_.size();
-    frame.size.fill = frame.size.fill && art_.modern;  // the game's own menu has its own places
+    OwnLookFrame frame = own_frame(width, height, t);
+    frame.level_page = in_level_ && main_.top().id == own_table.in_level;
     if (worn_)
       worn_.look->draw(worn_.art.get(), list, worn_page(main_), frame, &hits_);
     else

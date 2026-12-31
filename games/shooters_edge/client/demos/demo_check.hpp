@@ -36,6 +36,7 @@ struct DemoFacts {
   std::string map;
   int players = 0;                        // names known by the map's frame (client, multiview)
   std::vector<ge::vfs::Wrapping> layers;  // peeled, outermost first
+  const char* archive = nullptr;          // then a game's own archive or packing ("mvdz")
   std::string inner_name;                 // the recording's name in an archive
   bool truncated = false;
 };

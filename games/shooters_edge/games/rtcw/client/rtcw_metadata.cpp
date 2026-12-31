@@ -28,7 +28,6 @@ namespace shooters_edge::client {
 namespace {
 
 namespace gc = ge::classic;
-using Json = ge::core::JsonNode;
 using Stage = hud::RtcwMatchStage;
 
 constexpr int32_t kFreshMs = 5000;   // a round's clock past this at the first look: it was going
@@ -156,9 +155,10 @@ class RtcwWords final : public DemoWords {
  private:
   // What a match has beside the shared members, by when it began.
   struct Extra {
-    int32_t round = -1, winner = -1;
+    int32_t round = 0, winner = -1, defender = -1;
+    double limit_minutes = 0;
     bool ended = false;
-    net::RtcwHeldObjectives objectives;
+    std::vector<net::RtcwTask> tasks;
   };
 
   static int64_t key_of(double begin_s) {
@@ -231,14 +231,34 @@ class RtcwWords final : public DemoWords {
     Extra& extra = extras_[key_of(m->begin_s)];
     extra.ended = extra.ended || g.running() == nullptr || s.intermission;
     if (extra.ended && t.winner >= 0 && t.winner < 2) extra.winner = t.winner;
-    if (g.running() == nullptr) return;
+    // One done in the round's last moment is told with its end.
+    if (g.running() == nullptr) {
+      if (!settled && !extra.tasks.empty()) tasks(g, *m, t, extra);
+      return;
+    }
     kind_of(*m, t);
     if (t.game == gc::kRtcwGameStopwatch) extra.round = t.round + 1;
-    extra.objectives.clear();
-    for (const hud::RtcwGoal& goal : t.goals)
-      if (std::string name = plain(goal.brief[0]); !name.empty())
-        extra.objectives.emplace_back(std::move(name), goal.holder);
+    extra.limit_minutes = double(t.limit_minutes);
+    extra.defender = net::rtcw_task_defender(t.game, t.defender);
+    tasks(g, *m, t, extra);
     classes(g, *m, s, v);
+  }
+
+  void tasks(const DemoGather& g, const GatherMatch& m, const hud::RtcwMatchTexts& t,
+             Extra& extra) {
+    extra.tasks.resize(t.goals.size());
+    for (size_t n = 0; n < t.goals.size(); n++) {
+      net::RtcwTask& task = extra.tasks[n];
+      const bool first = task.brief[0].empty() && task.brief[1].empty();
+      for (size_t side = 0; side < kSides.size(); side++)
+        task.brief[side] = plain(t.goals[n].brief[side]);
+      if (first) {
+        if (m.told_begin) task.began = t.goals[n].holder;
+      } else if (task.holder != t.goals[n].holder) {
+        task.changed_ms = std::llround(g.now_s() * 1000);
+      }
+      task.holder = t.goals[n].holder;
+    }
   }
 
   static void kind_of(GatherMatch& m, const hud::RtcwMatchTexts& t) {
@@ -259,9 +279,7 @@ class RtcwWords final : public DemoWords {
       if (side_of(slot).empty() || play_as < 0 || size_t(play_as) >= kClasses.size()) return;
       const int person = g.seated(size_t(slot));
       for (GatherRow& r : m.rows)
-        if (int(r.person) == person)
-          net::rtcw_set_more(r.told.more, net::kRtcwMoreClass,
-                             Json::of_string(std::string(kClasses[size_t(play_as)])));
+        if (int(r.person) == person) r.told.role = std::string(kClasses[size_t(play_as)]);
     };
     const std::string_view own = side_of(v.match.own);
     if (own.empty()) return;
@@ -286,10 +304,10 @@ class RtcwWords final : public DemoWords {
     if (!hud::rtcw_exit_numbers(v.hud.exit_numbers, n)) return;
     l.secrets = n.secrets.have;
     l.secrets_total = n.secrets.all;
-    net::rtcw_set_more(l.more, "x_ge_objectives_done", Json::of_number(n.objectives.have));
-    net::rtcw_set_more(l.more, "x_ge_objectives_total", Json::of_number(n.objectives.all));
-    net::rtcw_set_more(l.more, "x_ge_treasure", Json::of_number(n.treasure.have));
-    net::rtcw_set_more(l.more, "x_ge_treasure_total", Json::of_number(n.treasure.all));
+    l.objectives = n.objectives.have;
+    l.objectives_total = n.objectives.all;
+    l.treasure = n.treasure.have;
+    l.treasure_total = n.treasure.all;
     if (n.objectives.have + n.secrets.have + n.treasure.have > 0) m->scored = true;
   }
 
@@ -305,11 +323,14 @@ class RtcwWords final : public DemoWords {
         md::set_source(m.sources, "end", md::kInferred);
       }
     }
-    if (extra.round > 0)
-      net::rtcw_set_more(m.more, net::kRtcwMoreRound, Json::of_number(extra.round));
-    if (!extra.objectives.empty())
-      net::rtcw_set_more(m.more, net::kRtcwMoreObjectives,
-                         net::rtcw_objectives_told(extra.objectives));
+    if (extra.round > 0) m.round = net::rtcw_round_told(extra.round, extra.limit_minutes);
+    std::vector<md::Objective> all;
+    for (const net::RtcwTask& task : extra.tasks)
+      if (md::Objective told = net::rtcw_objective_told(task, extra.defender); !told.name.empty()) {
+        if (told.done_ms && m.end_ms) told.done_ms = std::min(*told.done_ms, *m.end_ms);
+        all.push_back(std::move(told));
+      }
+    if (!all.empty()) m.objectives = std::move(all);
   }
 
   std::string file_name_;

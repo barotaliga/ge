@@ -43,6 +43,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -139,8 +140,13 @@ constexpr BlastOf q2_blast_of(int code) {
 const gr::BlastLook& huge_look();
 const gr::BlastLook& dark_look();
 const gr::BlastLook& plasma_look();
+// `feel`: called once with each ball of it as it is made (the main one, then each billow) and the
+// place the blast went off, for the caller to feel the room round that ball (Blast::room) and to
+// draw a billow laid inside a wall back out of it; empty: the surface alone shapes them.
+using FeelBall = std::function<void(gr::Blast& ball, const double from[3])>;
 void blast(const double at[3], const double* normal, uint32_t seed, double now_s,
-           std::vector<gr::Blast>* blasts, Particles* births, BlastOf of = BlastOf::common);
+           std::vector<gr::Blast>* blasts, Particles* births, BlastOf of = BlastOf::common,
+           const FeelBall& feel = {});
 // The light of the main fireball `b` at `now_s`: false once its glow is gone.
 bool blast_light(const gr::Blast& b, double now_s, Light* out);
 

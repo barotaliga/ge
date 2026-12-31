@@ -64,8 +64,8 @@ namespace shooters_edge::client {
 struct DemoArchive;
 
 // The endings (lower case, no dot) of the files a source offers as recordings.
-inline constexpr std::array<std::string_view, 11> kRecordingEndings = {
-    "dem", "qwd", "mvd", "dz", "dm2", "mvd2", "dm_66", "dm_67", "dm_68", "ged", "geds"};
+inline constexpr std::array<std::string_view, 12> kRecordingEndings = {
+    "dem", "qwd", "mvd", "mvdz", "dz", "dm2", "mvd2", "dm_66", "dm_67", "dm_68", "ged", "geds"};
 inline constexpr size_t kMostSourceRecordings = 100000;
 
 struct DemoSource {

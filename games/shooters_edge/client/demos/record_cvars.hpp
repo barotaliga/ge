@@ -2,8 +2,7 @@
 // are written (`demo_pack`, on by default) and at which zstd level (`demo_pack_level`, 19 by
 // default: the level the `se-demo-pack` lab chose, docs/goals/M23j.md). A recorder is started with
 // `record_pack_level` of them (games/q1/net/qw_record.hpp's `record_start` and `mvd_start`): 0
-// plain, else the level, so a recording is a `.qwdz`/`.mvdz` (or the voice forms) unless the player
-// says not.
+// plain, else the level, so a recording is written as zstd frames unless the player says not.
 //
 // ge:summary The demo_pack and demo_pack_level cvars: recordings packed by default, at which level
 // ge:keywords demo_pack demo_pack_level cvar record packed zstd level recording-settings

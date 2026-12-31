@@ -85,7 +85,7 @@ link them and writes only to its own module.
 | 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `enhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players: the module has a `sample_recording` and `shooters_edge_live_map_games_test` passes with it |
 | 17. Action replays and autotrack: its events off the match's state, each moment's start, beats and two weights | `replay` | `docs/porting/demos.md` § Action replays and autotrack, every point; a launched kill and a hot streak found and replayed in a test |
-| 18. Every shared feature connected | the skill of each row's subject | `docs/porting/features.md` gone down from top to bottom: each row connected and looked at in this game by its "See that it works", or a named gap with its reason in the game's row file. New rows since step 0 included |
+| 18. Every shared feature connected | the skill of each row's subject | `docs/porting/features.md` gone down from top to bottom: each row connected and looked at in this game by its "See that it works", or a named gap with its reason in the game's row file. New rows since step 0 included. `node tools/port-features.mjs --game=<id>` lists the row members left empty, by feature: each filled or its reason written |
 
 Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledger`), its labs
 run before and after (`labs`), and `make precheck` before the push (`commit`). A step that reads

@@ -3877,6 +3877,12 @@ the last two are settled once, as it goes off.
   corner, wide under a low roof. The ball grows and rises, so smoke that reaches the roof a second later
   spreads along it then. Gas behind a body is thinned while the body stands there (0.9 s). A blast
   whose room was never felt knows only the surface it went off on.
+- **In the classic games** (`games/shooters_edge/client/effects/world_fx_room.cpp`) every ball of a
+  blast feels its own room, through the map and the doors and lifts near by, and a billow laid past a wall is
+  drawn back out of it. The seed (`sent_seed`) is the place as the wire has it and how many went off
+  on that very spot before it this level: no protocol of the series tells every viewer the moment alike.
+  `r_explosions_bend`: 0 the struck surface, 1 the level, 2 players and monsters with a clear line to
+  the blast too. Every competition ruleset holds it at 1, so a blast tells nothing of who is by it.
 - **A part is made of what its whole is made of**: a puff inside a bigger blast (`whole_of`) takes
   that one's heat, tones and drift (`nature_among`) and keeps its own shape; else a pale puff sits in black
   smoke.
