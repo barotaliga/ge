@@ -246,6 +246,9 @@ struct DemoStaticSound {
 struct DemoPrint {
   int level = 2;     // the multiplayer protocol's level: 0 a pickup, 1 a death, 2 high, 3 chat
   std::string text;  // as sent: may hold several lines and the charset's coloured letters
+  // For the console alone: the game's own screen shows it already, so it is told on no feed or
+  // notify line over the picture.
+  bool quiet = false;
 };
 
 // One voice message, a talker's run of 20 ms frames: the protocol's voice message (svc 84, under

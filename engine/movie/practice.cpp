@@ -158,7 +158,7 @@ Stage practice_stage() {
     way.push_back(b);
     return true;
   };
-  s.clear = [](const Vec3& a, const Vec3& b) {
+  s.clear = [](const Vec3& a, const Vec3& b, const Footage*) {
     double t = 1;
     return through_wall(a, b, &t) ? t : 1.0;
   };

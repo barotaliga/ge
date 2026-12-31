@@ -421,14 +421,19 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (paced) {  // what the frames read carried: heard, and its lines shown
     set_faders();
     std::vector<std::string> lines;
-    std::vector<bool> chat_lines;  // which are chat (cl_chat_notify, scr_chathud)
-    cl::DemoHeard joined_heard;    // a game joined: what its frames read carried (remote_step)
+    std::vector<cl::HeardLine> kinds;  // which are chat (cl_chat_notify, scr_chathud) or quiet
+    cl::DemoHeard joined_heard;        // a game joined: what its frames read carried (remote_step)
     if (drawn_remote) joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
     cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // r_shells
     if (hearing.frame(ds, drawn_remote ? joined_heard : bench.heard, static_cast<float>(wall),
-                      lines, hud.centre, &chat_lines))
+                      lines, hud.centre, &kinds))
       hud.centre_until = t + picture.centre_time;  // scr_centertime
-    for (size_t i = 0; i < lines.size(); ++i) tell(lines[i], t, chat_lines[i]);
+    for (size_t i = 0; i < lines.size(); ++i) {
+      if (kinds[i] == cl::HeardLine::quiet)
+        console.print_quiet(lines[i]);
+      else
+        tell(lines[i], t, kinds[i] == cl::HeardLine::chat);
+    }
     voice.own_hits = bench_fx_state.own_hits;  // cr_hitsound where the server reports no hits
     voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_hurt...
   }
@@ -519,6 +524,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       game_cvars.screens, overlay, ds_read, drawn_remote ? sn::remote_net(remote) : nullptr,
       sn::remote_unanswered(remote), t, w, h,
       t < hud.centre_until ? std::string_view(hud.centre) : std::string_view(), cross);
+  cl::own_screen_says(hud, own_bar);
   // How far the view stands over the classic status bars: measured as they are drawn, as the chat
   // lines draw the same layout again.
   double over_bars = 0;

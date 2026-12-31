@@ -678,7 +678,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
         told.push_back(p);
         continue;
       }
-      DemoPrint left{p.level, {}};
+      DemoPrint left{p.level, {}, p.quiet};
       for (size_t a = 0; a < p.text.size();) {
         size_t b = p.text.find('\n', a);
         const bool whole = b != std::string::npos;
@@ -801,6 +801,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
       if (own_bar != nullptr)
         draw_status_over(overlay, hud, own_bar->worn_over(), Screen2D{}, o.width, o.height);
       overlay_frame(hud, read, no_places);
+      own_screen_says(hud, own_bar);
       se::fill_hud(hud, demo_status(s, at), art);
       if (own_bar != nullptr) se::keep_overlays_only(hud);
       const ge::hud::Frame f = hud.layout.frame(o.width, o.height, se::hud_style());

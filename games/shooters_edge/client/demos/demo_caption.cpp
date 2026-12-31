@@ -112,16 +112,16 @@ std::vector<CaptionLine> demo_caption(const DemoState& s, std::string_view title
 
 std::vector<DemoPrint> PrintJoin::feed(const DemoPrint& p) {
   std::vector<DemoPrint> out;
-  if (pending.empty()) level = p.level;
+  if (pending.empty()) level = p.level, quiet = p.quiet;
   for (const char c : p.text) {
     if (c != '\n') {
       pending += c;
       continue;
     }
     if (plain_text(pending).find_first_not_of(' ') != std::string::npos)
-      out.push_back({level, std::move(pending)});
+      out.push_back({level, std::move(pending), quiet});
     pending.clear();
-    level = p.level;
+    level = p.level, quiet = p.quiet;
   }
   return out;
 }
@@ -131,7 +131,7 @@ void DemoNotices::take(const DemoState& s, double t) { take(s.prints, s.centre, 
 void DemoNotices::take(std::span<const DemoPrint> prints, const std::string& centre_now, double t) {
   for (const DemoPrint& p : prints)
     for (DemoPrint& line : join.feed(p))
-      lines.push_back({std::move(line.text), line.level >= 3, t});
+      if (!line.quiet) lines.push_back({std::move(line.text), line.level >= 3, t});
   while (lines.size() > kNoticeLines) lines.erase(lines.begin());
   if (!centre_now.empty()) {
     centre = centre_now;

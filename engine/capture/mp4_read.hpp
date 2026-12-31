@@ -3,8 +3,8 @@
 // configuration box, the edit list's start, the duration in the `mehd`, every sample with its
 // track, its time, its duration, whether it is a sync sample and where its bytes are, the
 // fragments and the `mfra`'s seek points. It walks the boxes the muxer writes and skips any other;
-// it is not a general demuxer (no sample tables, no `tfhd` defaults beyond the base at the moof),
-// and a player never needs it.
+// it is not a general demuxer (no `tfhd` defaults beyond the base at the moof), and a player never
+// needs it.
 //
 // A FILE CUT SHORT reads to its last whole fragment: a box that runs past the end stops the walk
 // and sets `cut`, and only the fragments whose `moof` and `mdat` are both whole give samples.
@@ -26,11 +26,11 @@ namespace ge::capture {
 struct Mp4Track {
   uint32_t id = 0;
   std::string handler;  // "vide" or "soun"
-  std::string entry;    // the sample entry: av01, avc1, hvc1, Opus
+  std::string entry;    // the sample entry: av01, avc1, hvc1, Opus, mp4a
   uint64_t timescale = 0;
   uint32_t width = 0, height = 0;   // video
   uint32_t channels = 0, rate = 0;  // audio
-  std::string config_type;          // av1C, avcC, hvcC or dOps
+  std::string config_type;          // av1C, avcC, hvcC, dOps or esds
   std::vector<uint8_t> config;      // its body
   int64_t edit_start = 0;           // the edit list's media time (0 with none)
 };
@@ -56,10 +56,11 @@ struct Mp4File {
   uint64_t movie_timescale = 0;
   uint64_t fragment_duration = 0;  // the mehd's, in the movie's timescale
   std::vector<Mp4Track> tracks;
-  std::vector<Mp4Sample> samples;  // in file order
-  std::vector<int64_t> fragments;  // every whole fragment's moof offset
-  std::vector<Mp4Seek> seeks;      // the mfra's
-  bool cut = false;                // the file ends inside a box
+  std::vector<Mp4Sample> samples;     // in file order
+  int64_t index_at = 0, data_at = 0;  // the moov and the first mdat
+  std::vector<int64_t> fragments;     // every whole fragment's moof offset
+  std::vector<Mp4Seek> seeks;         // the mfra's
+  bool cut = false;                   // the file ends inside a box
 };
 
 // `bytes` read, or nothing with `error` naming the box where it went wrong.

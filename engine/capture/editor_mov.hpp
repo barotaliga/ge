@@ -9,6 +9,8 @@
 // is not on Final Cut's list. A drawn scene has few runs, so the size is close to three bytes a
 // pixel (`editor_mov_bytes`).
 //
+// Or, on a Mac, Apple ProRes (prores.hpp): far smaller, and not lossless.
+//
 // THE SOUND is 24-bit PCM at the synth's rate, a track a stem, each named.
 //
 // THE FILE: `ftyp`, one `mdat` as long as the film (its size is written at the close, 64 bits),
@@ -23,11 +25,15 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
 #include "capture/out_file.hpp"
+#include "capture/prores.hpp"
 #include "lab/raster.hpp"
 
 namespace ge::capture {
@@ -37,11 +43,14 @@ struct EditorMovOptions {
   double fps = 60;
   int rate = 48000;                // the sound's
   std::vector<std::string> stems;  // each track's name; none: a silent film
+  std::optional<ProRes> prores{};  // unset: lossless
+  // In place of the system's encoder: a picture's packet appended (the tests').
+  std::function<bool(const lab::Picture&, std::vector<uint8_t>&, std::string&)> coder{};
 };
 
 // A picture's rows as the Animation codec keeps them, appended to `out`.
 void animation_rows(const lab::Picture& p, std::vector<uint8_t>& out);
-// At most how large `seconds` of film get: every pixel its own, no runs.
+// How large `seconds` of film get: at most, every pixel its own; about, for ProRes.
 int64_t editor_mov_bytes(const EditorMovOptions& o, double seconds);
 
 class EditorMov {
@@ -71,6 +80,7 @@ class EditorMov {
 
   EditorMovOptions opt_;
   OutFile out_;
+  std::unique_ptr<ProResEncoder> prores_;
   bool open_ = false;
   int64_t mdat_at_ = 0;
   std::vector<Chunk> pictures_;

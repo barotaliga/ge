@@ -33,6 +33,8 @@
 
 namespace shooters_edge::client {
 
+class GameScreen;
+
 // The HUD's death lines set to `game`'s (the feed cleared: its lines were another game's).
 void game_obituaries(hud::Hud& hud, const profiles::GameProfile& game);
 // `hud` with `game`'s death lines, set when the game loaded is another than the last asked for.
@@ -49,7 +51,10 @@ ge::shooter::TeamGear classic_gear(uint32_t items);
 // play, not to watch: `net::remote_watching`).
 void overlay_frame(hud::Hud& hud, const DemoState& s, const PlaceNames& places,
                    bool team_allowed = true, bool watching = true);
-// The same for the game the window hosts, at `t` (the HUD's clock).
+// After `own` drew the recording's or the server's HUD (null: no game's own screen did): the
+// watcher's two lines emptied where that screen tells them itself (GameScreen::says_watched).
+void own_screen_says(hud::Hud& hud, const GameScreen* own);
+// `overlay_frame` for the game the window hosts, at `t` (the HUD's clock).
 void overlay_frame(hud::Hud& hud, const Listen& l, const PlaceNames& places, double t);
 
 }  // namespace shooters_edge::client

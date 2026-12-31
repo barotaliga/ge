@@ -33,8 +33,9 @@ struct Drawn {
   Vec3 pos{0, 0, 0};      // the engine's axes
   double yaw = 0, pitch = 0, roll = 0;
   int frame = 0, last_frame = 0;
-  double mix = 0;      // the share of `last_frame` still left
-  bool moved = false;  // a respawn or a teleporter took it here since the picture before
+  double mix = 0;        // the share of `last_frame` still left
+  bool moved = false;    // a respawn or a teleporter took it here since the picture before
+  bool carried = false;  // it rides on another thing, which does the walking
 };
 // Asked in rising time, `kTraceRate` a second.
 using DrawnAt = std::function<void(const Moment&, std::vector<Drawn>&)>;
@@ -69,7 +70,7 @@ class Trace {
     int64_t at = -1;
     std::string animation;
     int frame = 0, lowest = 0;
-    int still = 0;  // pictures it went over the ground on one frame
+    double still = 0;  // pictures at the recording's own speed, over the ground on one frame
   };
   struct Going {  // a fault that may not be over
     const char* kind = "";
@@ -84,14 +85,17 @@ class Trace {
            const std::string& rest);
   void fault(const char* kind, const std::string& who, double t, double most, double turn = 0,
              const std::string& more = "");
+  // A cut to another recording, or to another time of it: nothing goes on from before.
+  void cut_to(const Source& now);
   bool asked(const Moment& m) const;
-  bool in_wall(const Vec3& eye) const;
+  bool in_wall(const Moment& m) const;
 
   const Plan& plan_;
   DrawnAt drawn_;
   int64_t first_ = 0, next_ = 0, last_ = 0;
   Seen lens_;
   int shot_ = -1;
+  Source source_;
   std::map<std::string, Seen> seen_;
   std::vector<Going> faults_;
   std::string rows_;

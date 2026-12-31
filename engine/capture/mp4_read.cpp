@@ -6,6 +6,8 @@
 // ge:test tests/capture_mp4_test.cpp
 #include "capture/mp4_read.hpp"
 
+#include <algorithm>
+
 namespace ge::capture {
 namespace {
 
@@ -97,13 +99,90 @@ struct Reader {
       kids = e.body + 28;
     }
     return children(e, kids, [&](const Box& c) {
-      if (c.type == "av1C" || c.type == "avcC" || c.type == "hvcC" || c.type == "dOps") {
+      if (c.type == "av1C" || c.type == "avcC" || c.type == "hvcC" || c.type == "dOps" ||
+          c.type == "esds") {
         t.config_type = c.type;
         t.config.assign(b.begin() + static_cast<std::ptrdiff_t>(c.body),
                         b.begin() + static_cast<std::ptrdiff_t>(c.end));
       }
       return true;
     });
+  }
+
+  // A whole file's sample tables: `n` rows of `per` bytes after the box's `head` bytes.
+  bool rows(const Box& x, size_t head, size_t per, uint64_t& n) const {
+    if (!need(x, head)) return false;
+    n = be(x.body + head - 4, 4);
+    if (fits(x.body + head, static_cast<size_t>(n) * per, x.end)) return true;
+    error = "the " + x.type + " at byte " + std::to_string(x.at) + " has fewer rows than " +
+            std::to_string(n);
+    return false;
+  }
+
+  bool tables(const Box& x, const Mp4Track& t, std::vector<Mp4Sample>& out) const {
+    std::vector<Mp4Sample> s;
+    Box stts, stss, stsc, co64;
+    const bool ok = children(x, x.body, [&](const Box& c) {
+      if (c.type == "stts") stts = c;
+      if (c.type == "stss") stss = c;
+      if (c.type == "stsc") stsc = c;
+      if (c.type == "co64") co64 = c;
+      if (c.type != "stsz") return true;
+      uint64_t n = 0;
+      if (!rows(c, 12, 4, n)) return false;
+      s.resize(static_cast<size_t>(n));
+      for (size_t i = 0; i < s.size(); i++)
+        s[i].size = static_cast<size_t>(be(c.body + 12 + 4 * i, 4));
+      return true;
+    });
+    if (!ok) return false;
+    if (s.empty()) return true;
+    uint64_t n = 0;
+    if (!rows(stts, 8, 8, n)) return false;
+    size_t k = 0;
+    int64_t at = 0;
+    for (uint64_t i = 0; i < n; i++) {
+      const size_t row = stts.body + 8 + 8 * static_cast<size_t>(i);
+      for (uint64_t j = be(row, 4); j > 0 && k < s.size(); j--, k++) {
+        s[k].track = t.id;
+        s[k].t = at;
+        s[k].duration = static_cast<int64_t>(be(row + 4, 4));
+        s[k].ms = t.timescale > 0 ? at * 1000 / static_cast<int64_t>(t.timescale) : 0;
+        s[k].key = stss.type.empty();
+        at += s[k].duration;
+      }
+    }
+    if (!stss.type.empty()) {
+      if (!rows(stss, 8, 4, n)) return false;
+      for (uint64_t i = 0; i < n; i++) {
+        const uint64_t which = be(stss.body + 8 + 4 * static_cast<size_t>(i), 4);
+        if (which >= 1 && which <= s.size()) s[static_cast<size_t>(which) - 1].key = true;
+      }
+    }
+    uint64_t runs = 0, chunks = 0;
+    if (!rows(stsc, 8, 12, runs) || !rows(co64, 8, 8, chunks)) return false;
+    size_t row = 0, placed = 0;
+    for (uint64_t c = 0; c < chunks && runs > 0; c++) {
+      while (row + 1 < runs && be(stsc.body + 8 + 12 * (row + 1), 4) <= c + 1) row++;
+      auto offset = static_cast<size_t>(be(co64.body + 8 + 8 * static_cast<size_t>(c), 8));
+      for (uint64_t j = be(stsc.body + 12 + 12 * row, 4); j > 0 && placed < s.size(); j--) {
+        s[placed].offset = offset;
+        if (!fits(offset, s[placed].size, b.size())) {
+          error = "sample " + std::to_string(placed) + " of track " + std::to_string(t.id) +
+                  " lies past the file's end";
+          return false;
+        }
+        offset += s[placed++].size;
+      }
+    }
+    if (k == s.size() && placed == s.size()) {
+      out.insert(out.end(), s.begin(), s.end());
+      return true;
+    }
+    error = "track " + std::to_string(t.id) + "'s tables tell the time of " + std::to_string(k) +
+            " samples and the place of " + std::to_string(placed) + ", not of all " +
+            std::to_string(s.size());
+    return false;
   }
 
   bool stbl(const Box& x, Mp4Track& t) const {
@@ -120,7 +199,7 @@ struct Reader {
     });
   }
 
-  bool trak(const Box& k, Mp4Track& t) const {
+  bool trak(const Box& k, Mp4Track& t, std::vector<Mp4Sample>& samples) const {
     return children(k, k.body, [&](const Box& c) {
       if (c.type == "tkhd") {
         if (!need(c, 16)) return false;
@@ -145,8 +224,9 @@ struct Reader {
             if (!need(m, 12)) return false;
             t.handler = four(m.body + 8);
           } else if (m.type == "minf") {
-            return children(m, m.body,
-                            [&](const Box& n) { return n.type == "stbl" ? stbl(n, t) : true; });
+            return children(m, m.body, [&](const Box& n) {
+              return n.type != "stbl" || (stbl(n, t) && tables(n, t, samples));
+            });
           }
           return true;
         });
@@ -163,7 +243,7 @@ struct Reader {
         f.movie_timescale = be(c.body + (v1 ? 20 : 12), 4);
       } else if (c.type == "trak") {
         Mp4Track t;
-        if (!trak(c, t)) return false;
+        if (!trak(c, t, f.samples)) return false;
         f.tracks.push_back(std::move(t));
       } else if (c.type == "mvex") {
         return children(c, c.body, [&](const Box& m) {
@@ -292,10 +372,15 @@ std::optional<Mp4File> read_mp4(std::span<const uint8_t> bytes, std::string& err
       for (size_t i = x.body + 8; i + 4 <= x.end; i += 4) f.brands.push_back(r.four(i));
     } else if (x.type == "moov") {
       if (!r.moov(x, f)) return std::nullopt;
+      f.index_at = static_cast<int64_t>(x.at);
+      std::stable_sort(f.samples.begin(), f.samples.end(),
+                       [](const Mp4Sample& a, const Mp4Sample& c) { return a.offset < c.offset; });
     } else if (x.type == "moof") {
       pending.clear();
       if (!r.moof(x, f, pending)) return std::nullopt;
       pending_moof = static_cast<int64_t>(x.at);
+    } else if (x.type == "mdat" && !f.samples.empty() && f.fragments.empty() && pending_moof < 0) {
+      f.data_at = static_cast<int64_t>(x.at);  // a whole file's
     } else if (x.type == "mdat") {
       if (pending_moof < 0) {
         error = "the mdat at byte " + std::to_string(x.at) + " follows no moof";
