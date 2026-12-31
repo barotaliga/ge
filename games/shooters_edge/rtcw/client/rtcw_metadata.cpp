@@ -31,7 +31,8 @@ namespace gc = ge::classic;
 using Json = ge::core::JsonNode;
 using Stage = hud::RtcwMatchStage;
 
-constexpr int32_t kFreshMs = 5000;  // a round's clock past this at the first look: it was going
+constexpr int32_t kFreshMs = 5000;   // a round's clock past this at the first look: it was going
+constexpr int32_t kSettlesMs = 200;  // how late a round's last points are told
 constexpr std::array<size_t, 2> kSideScores = {6, 7};  // the server's texts, the Axis' first
 constexpr const auto& kSides = net::kRtcwSideWords;
 constexpr const auto& kClasses = net::kRtcwClassWords;
@@ -220,7 +221,10 @@ class RtcwWords final : public DemoWords {
     const hud::RtcwMatchTexts& t = *v.match.texts;
     m->teams_sum = false;
     m->teamplay = true;
-    for (size_t side = 0; side < kSides.size(); side++)
+    // A bomb that goes off while the end is shown still pays its side: not part of the result.
+    if (g.running() != nullptr) fought_ms_ = v.time_ms;
+    const bool settled = v.time_ms - fought_ms_ > kSettlesMs;
+    for (size_t side = 0; side < kSides.size() && !settled; side++)
       if (v.texts && kSideScores[side] < v.texts->size())
         if (const std::string& text = (*v.texts)[kSideScores[side]]; !text.empty())
           g.team_score(*m, kSides[side], ge::gen3::packet_number(text));
@@ -316,7 +320,7 @@ class RtcwWords final : public DemoWords {
   uint32_t told_ = 0;
   std::vector<hud::RtcwScoreRow> stale_;  // the board of the round before
   int level_ = -1, recorder_ = -1;
-  int32_t begun_ = 0, health_ = 0;
+  int32_t begun_ = 0, health_ = 0, fought_ms_ = 0;
   Stage stage_ = Stage::waiting;
   bool new_level_ = false, watches_ = true;
   std::map<int64_t, Extra> extras_;

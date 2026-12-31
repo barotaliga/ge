@@ -25,7 +25,7 @@ namespace sv = shooters_edge::server;
 namespace md = ge::replay::metadata;
 namespace g3 = ge::gen3;
 
-constexpr size_t kTextSideScores = 6, kTextMatch = 15, kTextObjectives = 18, kTextHeldBy = 24;
+constexpr size_t kTextMatch = 15, kTextObjectives = 18, kTextHeldBy = 24;
 constexpr int32_t kMostObjectives = 6, kMostPing = 999;
 
 // Neither colours nor signs no other program shows.
@@ -102,8 +102,7 @@ bool rtcw_match_report(RtcwMpServe& serve, std::string_view map, ge::net::MatchR
   out.map = map;
   out.duration_ms = round_ms(r);
   for (size_t side = 0; side < kRtcwSideWords.size(); ++side)
-    out.teams.push_back({.name = std::string(kRtcwSideWords[side]),
-                         .score = g3::packet_number(r.texts[kTextSideScores + side])});
+    out.teams.push_back({.name = std::string(kRtcwSideWords[side]), .score = r.match.scores[side]});
   size_t left_from = 0;
   for (const sv::RtcwMatchGone& p : told_of(serve, left_from)) {
     ge::net::ReportPlayer& to = out.players.emplace_back();
