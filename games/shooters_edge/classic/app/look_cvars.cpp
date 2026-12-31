@@ -50,8 +50,22 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .help = "How much light explosions, rockets and shots throw in the modern look.",
             .min = 0,
             .max = 4,
-            .values = "0: none; 0..4: that many times the classic's (0.2 the default)"},
+            .values = "0: none; 0..4: that many times the classic's (0.2 the default)",
+            .related = "r_fx_lights_reach"},
            &picture.fx_lights));
+  ge::classic::classic_mode(
+      bind(cv,
+           {.name = "r_fx_lights_reach",
+            .flags = gc::kArchive,
+            .help = "How far the light of a rocket, a shot and an explosion reaches in the modern "
+                    "look.",
+            .kind = gc::CvarKind::boolean,
+            .values = "0: no further than the game's own, so it tells you nothing the game would "
+                      "not (as every competition ruleset has it); 1: as far as a light that "
+                      "bright would, throwing longer shadows (the default)",
+            .related = "r_fx_lights r_shadows_live"},
+           &picture.fx_lights_reach),
+      "1");
   ge::classic::classic_mode(gr::add_blast_cvars(cv, picture.smoke_speed, gc::kArchive));
   bind(cv,
        {.name = "scr_centertime",
@@ -602,12 +616,16 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
   bind(cv,
        {.name = "r_mirrors",
         .flags = gc::kArchive,
-        .help = "Whether anything mirrors the room: shiny floors, wet blood, water, windows and "
-                "teleporters.",
-        .kind = gc::CvarKind::boolean,
-        .values = "0: nothing does, so nothing outside your view is ever seen in a reflection, and "
-                  "water and windows look as the game first drew them; 1: each by its own setting "
-                  "(the default). Mirrors a map was made with always work",
+        .help = "What shiny floors, wet blood, water, windows and teleporters mirror.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 2,
+        .values = "0: nothing, water and windows looking as the game first drew them; 1: all that "
+                  "stands before them, each by its own setting (the default); 2: the level alone, "
+                  "with no player, item, shot or light of theirs drawn into the reflection, so "
+                  "it tells you nothing you do not already see (as every competition ruleset has "
+                  "it). Mirrors a "
+                  "map was made with always work",
         .related = "r_reflections r_glass r_blood_reflect r_water_clear"},
        &picture.mirrors);
   bind(cv,

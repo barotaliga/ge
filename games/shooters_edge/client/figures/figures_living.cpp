@@ -169,9 +169,14 @@ ge::bake::Light guest_of(const ba::DynamicLight& light, double strength, bool as
     out.reach = reach;
     return out;
   }
-  const double core = light.of_wall ? kPaintedCoreM : kCoreM;
-  const double gain = std::max(1 - kMatchM / reach, 0.0) * (kMatchM * kMatchM + core * core) *
-                      strength * light.boost * (light.of_wall ? kPaintedWall : 1);
+  const double core = std::max(light.of_wall ? kPaintedCoreM : kCoreM, light.wide_m);
+  // As bright as it was painted kMatchM off, or halfway out where it reaches no further than that
+  // (matched past its own reach, a power's glow or a bolt's was no light at all).
+  const auto matched = [&](double off) {
+    return std::max(1 - off / reach, 0.0) * (off * off + core * core);
+  };
+  const double gain = std::max(matched(kMatchM), matched(std::min(kMatchM, reach / 2))) * strength *
+                      light.boost * (light.of_wall ? kPaintedWall : 1);
   const std::array<double, 3> colour = as_light(light.colour, as_grey);
   for (size_t k = 0; k < 3; ++k) {
     out.pos[k] = light.pos[k];
@@ -236,7 +241,9 @@ void seat_guests(GuestSeats& seats, std::span<const ba::DynamicLight> lights, do
   }
 }
 
-void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double time_s) {
+void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double time_s,
+                          bool shadows) {
+  f.shadows = shadows;
   if (world != f.world) f.kept.clear();  // another map's lamps, or a look that had none
   f.world = world;
   f.time_s = time_s;
@@ -250,6 +257,39 @@ void begin_living_figures(FiguresLiving& f, const ba::BspLiving* world, double t
   if (f.kept.size() > kMostKept)
     std::erase_if(f.kept, [&](const auto& k) { return k.second.frame + 1 != f.frame; });
 }
+
+namespace {
+
+// Whether guest `s` is carried by `entity`, or by the thing of `radius` at `at` (it lights the room
+// and not what it is part of).
+bool carries(const GuestSeats& guests, size_t s, int entity, double radius, const double at[3]) {
+  const double near = kCarriedM + radius;
+  return (guests.entity[s] != 0 && guests.entity[s] == entity) ||
+         (radius < kCarrierM && far2(guests.lights[s].pos, at) < near * near);
+}
+
+// The moment's lights on `b` with nothing in their way (FiguresLiving::shadows off): into the
+// light from its six sides, which no shadow falls on.
+void add_moment(const FiguresLiving& f, int entity, double radius, const double at[3],
+                rl::BodyLight& b) {
+  const double bright = std::max(double{f.world->relight.settings.bright}, 1e-9);
+  for (size_t s = 0; s < f.guests.lights.size(); ++s) {
+    const ge::bake::Light& g = f.guests.lights[s];
+    if (brightest(g) <= 0 || carries(f.guests, s, entity, radius, at)) continue;
+    const double far = std::sqrt(std::max(far2(g.pos, at), 1e-6));
+    if (g.reach > 0 && far > g.reach) continue;
+    const double share = rl::lamp_fall(g, far) * cone_share(g, at, far) / bright;
+    for (size_t side = 0; side < 6; ++side) {
+      const size_t axis = side / 2;
+      const double turned = (g.pos[axis] - at[axis]) / far * (side % 2 == 0 ? 1 : -1);
+      if (turned <= 0) continue;
+      for (size_t c = 0; c < 3; ++c)
+        b.cube[side][c] += static_cast<float>(g.colour[c] * share * turned);
+    }
+  }
+}
+
+}  // namespace
 
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3],
                       const double* lit_at, float round_m, bool casts, bool shaded) {
@@ -271,7 +311,8 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     at[c] = lit_at != nullptr ? lit_at[c] : g.centre[c];
     size2 += (hi[c] - lo[c]) * (hi[c] - lo[c]);
   }
-  g.radius = casts ? std::max(round_m > 0 ? round_m : 0.5f * std::sqrt(size2), 0.05f) : 0;
+  const float round = std::max(round_m > 0 ? round_m : 0.5f * std::sqrt(size2), 0.05f);
+  g.radius = casts && f.shadows ? round : 0;
   const double half = lit_at != nullptr ? kPieceHalfM : std::max(0.5 * (hi[1] - lo[1]), 0.05);
   const ge::bsp::LivingLight& light = *f.world->light;
   const size_t still = light.world.scene.lights.size();
@@ -288,15 +329,13 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
     // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");
     k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
-                           f.guests.lights, sky_seen(*f.world), &k.memory);
+                           f.shadows ? std::span<const ge::bake::Light>(f.guests.lights)
+                                     : std::span<const ge::bake::Light>(),
+                           sky_seen(*f.world), &k.memory);
   }
   for (uint16_t& l : k.now.lamp) {
     if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
-    const size_t s = l - still;
-    const float near = kCarriedM + g.radius;
-    if ((f.guests.entity[s] != 0 && f.guests.entity[s] == entity) ||
-        (g.radius < kCarrierM && far2(f.guests.lights[s].pos, at) < near * near))
-      l = rl::kNoLamp;
+    if (carries(f.guests, l - still, entity, g.radius, at)) l = rl::kNoLamp;
   }
   std::copy_n(at, 3, k.at);
   k.asked_s = f.time_s;
@@ -305,7 +344,13 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   k.frame = f.frame;
   k.figure = int32_t(first + f.figures.size());
   g.light = &k.shown;
-  g.shaded = shaded;
+  k.radius = casts ? round : 0;
+  if (!f.shadows) {
+    k.lifted = k.shown;
+    add_moment(f, entity, k.radius, at, k.lifted);
+    g.light = &k.lifted;
+  }
+  g.shaded = shaded && f.shadows;
   f.figures.push_back(g);
   f.feet.push_back(lo[1]);
   return k.figure;
@@ -459,6 +504,7 @@ void least_living_light(FiguresLiving& f, int entity, const float least[6][3]) {
     for (size_t c = 0; c < 3; ++c)
       k.lifted.cube[s][c] += static_cast<float>(rest * double{least[s][c]});
   }
+  if (!f.shadows) add_moment(f, entity, k.radius, k.at, k.lifted);
   if (raised) f.figures[size_t(k.figure) - first].light = &k.lifted;
 }
 

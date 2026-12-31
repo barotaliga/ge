@@ -6,6 +6,7 @@
 // ge:keywords rtcw campaign server-game levels saves loadgame next-level test
 // ge:skill net shooter
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,9 @@
 #include "net/transport.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -228,4 +232,62 @@ TEST(a_level_or_a_save_that_is_not_there_is_said) {
   CHECK(cn::rtcw_save_path("r", "autosave/hall") == "r/main/saves/autosave/hall.save");
   for (const char* bad : {"", "../up", "a/b/c", "/a", "a.b"})
     CHECK(cn::rtcw_save_path("r", bad).empty());
+}
+
+// A scene tells where its camera is every frame: what the player says between two of those arrives
+// all the same (the level stands for its briefing, the scene is skipped).
+TEST(a_scene_that_tells_its_camera_every_frame_leaves_the_player_his_word) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated_scene";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  Table t;
+  if (!t.open(on(root))) return;
+  t.join();
+  t.run(3);
+  sv::RtcwGameRules& rules = t.serve().rules;
+  g3::client_command(t.player, "startCamera");
+  t.run(0.1);
+  CHECK(sv::rtcw_watches(rules) && !sv::rtcw_stands(rules, 0));
+  for (int n = 0; n < 5; ++n) {
+    g3::client_command(t.player, "setCameraOrigin 10 20 30");
+    t.run(0.05);
+  }
+  g3::client_command(t.player, "menupause 1");
+  t.run(0.1);
+  const int32_t stood = rules.game.level_time;
+  t.run(0.5);
+  CHECK_MSG(rules.game.level_time == stood, std::to_string(rules.game.level_time - stood));
+  g3::client_command(t.player, "menupause 0");
+  g3::client_command(t.player, "stopCamera");
+  t.run(0.3);
+  CHECK(rules.game.level_time > stood);
+  CHECK(!sv::rtcw_watches(rules) && sv::rtcw_stands(rules, 0));
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
+// Where a recording of the player's own controls began (client/window/main_controls.cpp): the
+// player stands there again, turned as he was, whatever his own machine's view says.
+TEST(a_player_is_stood_where_a_recording_began) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated_place";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  Table t;
+  if (!t.open(on(root))) return;
+  sv::RtcwGameRules& rules = t.serve().rules;
+  CHECK(!sv::rtcw_stands(rules, 0));  // nobody has joined
+  t.join();
+  t.run(3);
+  CHECK(sv::rtcw_stands(rules, 0));
+  sv::PlayerPlace at;
+  at.origin = {100, -50, rules.game.clients[0].origin[2]};
+  at.view = {10, 45, 0};
+  CHECK(sv::rtcw_stand_player(rules, 0, at));
+  t.run(0.5);
+  const auto& ps = rules.game.clients[0];
+  CHECK(std::abs(ps.origin[0] - 100) < 0.1f && std::abs(ps.origin[1] + 50) < 0.1f);
+  CHECK(std::abs(ps.view_angles[0] - 10) < 0.02f && std::abs(ps.view_angles[1] - 45) < 0.02f);
+  CHECK(!sv::rtcw_stand_player(rules, 3, at) && !sv::rtcw_stand_player(rules, -1, at));
+  gs::server_close(t.server);
+  fs::remove_all(root);
 }

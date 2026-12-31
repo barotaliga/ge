@@ -102,7 +102,8 @@ void write_title(const MenuFonts& fonts, const RtcwPut& put, float s, std::strin
 }  // namespace
 
 float rtcw_sheet_scale(const OwnLookFrame& frame) {
-  return std::min(static_cast<float>(std::max(frame.width, 1)) / kLeastWide,
+  return frame.size.clamped() *
+         std::min(static_cast<float>(std::max(frame.width, 1)) / kLeastWide,
                   static_cast<float>(std::max(frame.height, 1)) / kLeastHigh);
 }
 

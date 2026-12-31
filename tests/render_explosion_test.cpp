@@ -39,6 +39,7 @@ r::Blast ground_blast(double x, double z, uint32_t seed) {
   b.at[2] = z;
   b.on_surface = true;
   b.seed = seed;
+  b.vary = 0;  // its look alone: its own nature is tests/render_blast_room_test.cpp's
   return b;
 }
 
@@ -214,7 +215,7 @@ TEST(a_blast_throws_the_same_sparks_from_the_same_seed) {
   const r::Blast b = ground_blast(5, 7, 11);
   std::vector<r::Spark> a(r::blast_births_max(r::look_of(b), b.scale)), c(a.size());
   const size_t n = r::blast_births(b, a);
-  CHECK(n == a.size());
+  CHECK(n > 0 && n <= a.size());
   CHECK(r::blast_births(b, c) == n);
   int sparks = 0;
   for (size_t i = 0; i < n; ++i) {

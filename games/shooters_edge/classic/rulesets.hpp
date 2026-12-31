@@ -3,8 +3,10 @@
 // they keep.
 //
 // - ONE SHARED LIST (`kOurs` in the .cpp) names everything this engine adds that shows or does
-//   more for a player than the original game did: classic enhance and the remix, reflections, our
-//   shadows, the teleporter windows, light thrown round corners, markers, the easy jump. Every
+//   more for a player than the original game did: the remix, players, items and shots in a
+//   reflection or casting a shadow, a shot's light reaching further than the game's, the
+//   teleporter windows, markers, the easy jump. The modern picture itself is the player's to
+//   choose, with the level's own reflections and shadows in it. Every
 //   ruleset but `default` holds all of it. What the original game has itself is never on it.
 // - `competition` IS IN EVERY GAME'S BOOK under that one name: the shared list and the aids
 //   community clients added (bright enemies, hit marks, a raised eye), and no script reads what the

@@ -329,10 +329,16 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
     sv::rtcw_match_settings_add(*config.settings, serve.rules.set);
   if (!config.password.empty()) rtcw_serve_password(serve, config.password);
   if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
+  // A level's player is the server's own: he floods nobody. A scene tells where its camera is every
+  // frame, and what he says between two of those (the briefing is up, the scene is to be skipped)
+  // has to arrive.
+  if (R == RtcwRelease::kSingle) serve.host.end.config.flood_protect = false;
   if (R == RtcwRelease::kMulti) {
-    // Picking a side, a place or asking for the scores is taken however fast it comes.
-    serve.host.end.config.words = {
-        .gap_ms = 800, .free = {"team", "setspawnpt", "score"}, .free_starts_wait = false};
+    // Picking a side, a place, asking for the scores or the menu opened over a match played alone
+    // is taken however fast it comes.
+    serve.host.end.config.words = {.gap_ms = 800,
+                                   .free = {"team", "setspawnpt", "score", "menupause"},
+                                   .free_starts_wait = false};
     // Marked so a client puts the name and the reason in its own language apart.
     serve.host.end.leave_line = [](std::string_view name, std::string_view reason) {
       return "[lof]" + std::string(name) + "^7 [lon]" + std::string(reason) + "\n";

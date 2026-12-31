@@ -3,14 +3,15 @@
 // game made is found made, what the hub makes the game finds, and a run cut off goes on where it
 // stopped.
 //
-// The order: every game's letters and pictures first (the pages are written with them), then a
-// game's walls and figures, the games a visitor looks at before the others and, within a game, the
-// map they look at before the rest. One run at a time, on a thread that gives way to the hub's own.
-// Each says what it does through `core::Busy`, by its game's name, which the pages show.
+// The order: every game's letters and pictures first (the pages are written with them); then what a
+// visitor looks at, its walls and right after them its figures, the last one asked about before the
+// others; then every game's other walls and figures. One run at a time, on a thread that gives way
+// to the hub's own. Each says what it does through `core::Busy`, by its game's name, which the
+// pages show.
 //
 //   Enhancer e;                                  // the player's own cache
 //   e.want("q2", "Quake II", install);           // once a game, as the hub starts
-//   e.sooner("q2", folders);                     // a visitor opened a map: its textures first
+//   e.sooner("q2", folders);                     // a visitor opened a map: all of its own first
 //   while (e.making("q2")) ...                   // more is still to come
 //
 // With `fs_enhance_auto 0` in the player's settings, or in a build without classic enhance, nothing
@@ -46,8 +47,9 @@ class Enhancer {
 
   // Has everything the pages and the picture draw of `game` made, from its install; once a game.
   void want(const std::string& game, const std::string& name, const std::string& install);
-  // The textures in these folders of `game`'s cache (cache.hpp's `safe_name`) before the rest. A
-  // run of something else gives way when one of them is news.
+  // What is in these folders of `game`'s cache ("textures/<name>", "skins/<name>", "models/<name>",
+  // each name by cache.hpp's `safe_name`) before the rest. A run of something else gives way when
+  // one of them is news.
   void sooner(const std::string& game, const std::set<std::string>& folders);
 
   bool making_pictures(std::string_view game) const;  // its letters and pictures are still to come

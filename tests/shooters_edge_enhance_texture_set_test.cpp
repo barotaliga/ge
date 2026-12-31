@@ -155,7 +155,7 @@ TEST(those_someone_waits_for_are_made_first) {
   ce::RunOptions o;
   o.textures = options();
   o.textures.workers = 1;
-  o.sooner = [](const std::string& name) { return name == "b" || name == "d"; };
+  o.sooner = [](const std::string& name) { return name == "walls/b" || name == "walls/d"; };
   ce::Reports rep{o, ce::Stage::textures, nullptr};
   ce::StageResult r;
   uint32_t glowing = 0;
@@ -169,6 +169,14 @@ TEST(those_someone_waits_for_are_made_first) {
   CHECK_MSG(ce::enhance_set({root, "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
             error);
   CHECK_MSG(order == "bdac", order);
+  // Those alone: no index yet.
+  order.clear();
+  o.only_sooner = true;
+  CHECK_MSG(
+      ce::enhance_set({root / "alone", "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+      error);
+  CHECK_MSG(order == "bd", order);
+  CHECK(!fs::exists(root / "alone/walls/index.txt"));
   ge::test::clear_dir(root);
 }
 

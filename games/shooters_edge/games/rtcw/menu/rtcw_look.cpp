@@ -187,7 +187,9 @@ void server_preview(const void* art, ui::DrawList& list, ServersPage& page,
   rtcw_look_server(list, page, look.fonts, frame, sheet_put(look, list, frame));
 }
 
-ui::Rect figure(const OwnLookFrame& frame) { return field_of(frame).place(kFigure); }
+ui::Rect figure(const OwnLookFrame& frame) {
+  return field_of(frame).place(rtcw_window_box(kFigure, frame.size));
+}
 
 const ClassicArt* lists(const void* art) {
   const ClassicArt& letters = static_cast<const RtcwLookArt*>(art)->lists;
