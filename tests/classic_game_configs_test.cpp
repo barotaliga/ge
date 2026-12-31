@@ -152,3 +152,36 @@ TEST(resetting_the_game_keeps_the_games_and_resetting_everything_forgets_them) {
   CHECK(!ge::classic::has_game_config(f.con));
   CHECK(f.con.cvars().find("fs_basegame")->value.empty());
 }
+
+TEST(a_reset_in_a_file_deletes_no_config_and_is_left_out_while_the_configs_run) {
+  Fixture f("ge_classic_game_configs_file_reset");
+  int deleted = 0;
+  f.con.set_remover([&deleted](std::string_view) { return ++deleted > 0; });
+  std::ofstream(f.dir / "autoexec.cfg") << "cfg_reset\n";
+  std::ofstream(f.dir / "game.cfg") << "cfg_reset_game\ncfg_reset_game empezar\n";
+  f.type("fs_basegame q3");
+  f.type("sensitivity 5");
+  f.type("cfg_save_game");
+  f.type("cfg_save_game empezar");
+  {
+    const ge::classic::ConfigsRunning start(f.con);
+    f.type("exec autoexec.cfg");
+    CHECK_MSG(f.con.output().back() ==
+                  "Left out cfg_reset in autoexec.cfg: your settings stay. Type cfg_reset here to "
+                  "reset them.",
+              f.con.output().back());
+    f.type("exec game.cfg");
+    CHECK(f.value() == "5");
+  }
+  // Run by the player later: the settings go back, the files and the games stay.
+  for (const char* line : {"exec autoexec.cfg", "exec game.cfg"}) {
+    f.type("sensitivity 5");
+    f.type(line);
+    CHECK(f.value() == "3" && f.saves == 0);
+    CHECK(f.con.cvars().find("fs_basegame")->value == "q3");
+  }
+  CHECK(deleted == 0 && fs::exists(f.dir / "empezar.cfg") && ge::classic::has_game_config(f.con));
+  f.type("alias fresh cfg_reset");  // the player's own word, by an alias too
+  f.type("fresh");
+  CHECK(deleted > 0 && f.con.cvars().find("fs_basegame")->value.empty());
+}

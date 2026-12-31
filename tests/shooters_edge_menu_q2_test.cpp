@@ -124,8 +124,8 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   CHECK(art.screen_height() == 240);
   CHECK(sm::banner_of("options") == "m_banner_options" && sm::banner_of("help").empty());
 
-  // Every page reads on the 320 x 240 screen; the root a plate a row, 32 classic px apart for its
-  // seven.
+  // Every page reads on the 320 x 240 screen; the root a plate a row, 28 classic px apart for its
+  // eight.
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
@@ -144,7 +144,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   g.show(host, "main");
   const sm::ClassicLayout l = sm::q2_root_layout(g.main(), art, 1280, 720);
   CHECK(!l.strip && l.scale == 3);
-  CHECK(l.items[1].y - l.items[0].y == 96);
+  CHECK(l.items[1].y - l.items[0].y == 84);
   CHECK(l.items[1].w == 99 * 3);  // SINGLE PLAYER is Quake II's GAME plate
   for (const Rect& r : l.items) CHECK(r.w <= 0 || (r.y >= 0 && r.bottom() <= 720));
 
@@ -202,7 +202,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   CHECK(sm::plate_layout(pack, "Ab", nullptr) == 19 + 17 + 14 + 13);
   CHECK(sm::plate_layout(pack, "A!", nullptr) == 0);  // a letter no tag gives
   CHECK(sm::carved_width(art, "games") == 0 && sm::carved_width(pack, "games") == 205);
-  CHECK(glyphs(art) == 15);  // SELECT GAME (no space drawn) and DEMOS: the root rows with no plate
+  CHECK(glyphs(art) == 20);  // SELECT GAME (no space drawn), DEMOS, FILMS: the rows with no plate
   CHECK(glyphs(pack) == 0);
 
   // A title the pack has no banner for, on a banner of its own: GAME's frame, the plain at least

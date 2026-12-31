@@ -190,6 +190,7 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
   o.track = playback.track;
   o.lerp = playback.lerp != 0;
   o.curve = playback.lerp >= 2;
+  o.even = !picture.classic;
   o.autotrack = args.autotrack;
   o.autotrack_many = args.beside != 0 && playback.track < 0;  // nobody picked: the action
   o.picture = &picture;

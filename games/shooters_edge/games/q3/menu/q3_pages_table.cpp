@@ -32,6 +32,9 @@ constexpr Entry kQ3[] = {
      .text = "DEMOS",
      .hint = "Watch a recorded match.",
      .needs = "playdemo"},
+    row(Door{"main", "films", "FILMS", "films",
+             "Play a film made of recordings and staged scenes, or save it as a video.",
+             "movie_play"}),
     row(Door{"main", "cinematics", "CINEMATICS", "cinematics", "The game's films."}),
     // Shown only when the mission pack is installed beside the game (build_menu): it starts the
     // game again over the pack's folder.
@@ -502,6 +505,8 @@ constexpr PageTitle kQ3Pages[] = {
     {"options", "SETUP"},
     {"defaults", "SET TO DEFAULTS?"},
     {"keydefaults", "SET TO DEFAULTS?"},
+    {"films", "FILMS"},
+    {"film", "FILM"},
     {"loadconfig", "LOAD CONFIG"},
     {"saveconfig", "SAVE CONFIG"},
     {"restart", "RESTART ARENA?"},

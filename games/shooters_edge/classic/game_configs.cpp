@@ -20,6 +20,7 @@
 
 #include "console/cfg.hpp"
 #include "console/cfg_tidy.hpp"
+#include "console/trace.hpp"
 
 namespace ge::classic {
 namespace con = ge::console;
@@ -95,7 +96,32 @@ std::string game_config_text(con::Console& c) {
   return con::saved_pretty(c, text);
 }
 
+// How many are running the configs of a start or a game now (ConfigsRunning).
+std::shared_ptr<int> configs_running(con::Console& c) {
+  std::shared_ptr<void>& slot = c.named_block("configs-running");
+  if (!slot) slot = std::make_shared<int>(0);
+  return std::static_pointer_cast<int>(slot);
+}
+
+// Whether a line of a file asked for this reset, which is then done here as far as a file may
+// (game_configs.hpp § A reset a file asks for): the reset asked for by the player is the caller's.
+bool reset_by_a_file(con::Console& c, const con::Args& a, const GameConfigHost& host) {
+  const std::string& file = a.where.file;
+  if (file.empty() || file == con::kTypedLine || file == con::kCommandLine) return false;
+  if (*configs_running(c) > 0 || a.size() > 1) {
+    c.print("Left out " + a[0] + " in " + file + ": your settings stay. Type " + a[0] +
+            " here to reset them.");
+    return true;
+  }
+  put_back_defaults(c, host.keeps);
+  c.print(file + " put the settings and keys back to default. No config of yours was deleted.");
+  return true;
+}
+
 }  // namespace
+
+ConfigsRunning::ConfigsRunning(con::Console& con) : held_(configs_running(con)) { ++*held_; }
+ConfigsRunning::~ConfigsRunning() { --*held_; }
 
 std::string game_config_name(const con::Console& con) {
   return game_config_name(con.cvars().scope());
@@ -192,6 +218,7 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
       "otherwise the settings they share go back too. cfg_reset resets everything, games too. With "
       "a name, deletes that saved config (cfg_save_game <name>) instead.",
       [&host](con::Console& c, const con::Args& a) {
+        if (reset_by_a_file(c, a, host)) return;
         if (a.size() > 1) {
           const std::string file = named_or_own(c, a);
           std::error_code ec;
@@ -221,8 +248,9 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
         "cfg_reset: Puts every setting and every key back to its default and deletes your "
         "configs, every game's own config too, and forgets the games you added: the next start "
         "is like the first. Your aliases stay. cfg_reset_game resets this game alone and keeps "
-        "your games.",
-        [reset](con::Console& c, const con::Args& a) {
+        "your games. In a config file it puts the settings and keys back and deletes nothing.",
+        [reset, &host](con::Console& c, const con::Args& a) {
+          if (reset_by_a_file(c, a, host)) return;
           con::Args all = a;
           all.words.resize(1);
           all.words.emplace_back("all");

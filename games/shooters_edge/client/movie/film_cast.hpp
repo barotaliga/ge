@@ -1,0 +1,151 @@
+// WHO AND WHAT A FILM MADE IN A GAME CAN SHOW (docs/movies.md § What a game hands in): the game's
+// own table, filled by its client module (`ClientModule::film_cast`): its players and monsters
+// with how fast each walks and runs, what they can hold and fire, and what the game shows at a
+// place. Their animations are not in it: they are read off the models' own frame names
+// (`film_clips`).
+//
+// ge:summary A game's table of figures, weapons and effects for films, and clips off frame names
+// ge:keywords film cast movie figures monsters weapons effects film_cast film_clips frame-names
+// ge:keywords animation machinima
+// ge:skill shooter replay
+// ge:test tests/shooters_edge_movie_set_test.cpp
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "morph/model.hpp"
+#include "movie/stage.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+
+namespace shooters_edge::client {
+
+inline constexpr double kFilmFrameS = 0.1;  // both classic families show a pose this long
+
+struct FilmFigure {
+  std::string name{};   // as a film says it
+  std::string model{};  // its file
+  bool player = false;
+  float walk = 90, run = 220;             // units a second
+  float walk_frame = -1, run_frame = -1;  // a frame of that clip; -1: the clip of that name
+  float attack_frame = -1;                // the same of what it does as it fires
+  float eyes = 22;                        // over its place, units
+  int skin = 0;
+  std::string idle{};       // the clip it stands in; "": the first `stand`
+  bool upper_free = false;  // its body does one thing while its legs do another
+};
+
+// Something fired from the hand.
+struct FilmShot {
+  std::string name{};     // as `holds` says it
+  std::string carried{};  // the model of it in a figure's hand, as the server lists it; "": none
+  std::string clip{};     // what a player does as it fires; "": the first of those it has
+  std::string missile{};  // the model that flies; "": it lands at once
+  float speed = 1000;
+  int bits = 0;  // the missile's effect bits
+  DemoEffect lands{};
+  bool beam = false;            // `lands` is drawn from the hand to where it lands
+  const char* sound = nullptr;  // files under the sounds' folder
+  const char* lands_sound = nullptr;
+  // Seen from behind it, for a held model whose frames its rules play: a shot's first and last, and
+  // the last of the idle run after them. -1: the model has a clip of its own for a shot.
+  int hand_first = -1, hand_last = -1, hand_idle = -1;
+};
+
+// Something shown at a place, or (with a `missile`) flying from one to another.
+struct FilmEffect {
+  std::string name{};
+  double seconds = 1;
+  float speed = 0;
+  std::string missile{};
+  int bits = 0;
+  DemoEffect shows{};
+  const char* sound = nullptr;
+};
+
+// A run of a model's frames.
+struct FilmClip {
+  std::string name{};
+  int first = 0, count = 1;
+  double seconds = -1;  // -1: `kFilmFrameS` a frame
+  bool loops = false;
+};
+
+// A figure of the film's at a moment, in the map's axes and degrees.
+struct FilmBody {
+  int id = 0;    // its own number, the same all through the film
+  int slot = 0;  // its place among the players shown
+  const FilmFigure* figure = nullptr;
+  std::string name{}, skin{}, colours{};
+  ge::shooter::Vec3f origin{}, velocity{};
+  float yaw = 0, look_yaw = 0, look_pitch = 0;  // the look's pitch up from level
+  int legs = -1, upper = -1;                    // its clips
+  double upper_s = 0;                           // into the upper's
+  bool moving = false;
+  const FilmShot* held = nullptr;
+  double fired_s = -1;  // since its last shot; -1: none
+  int fires = 0;        // shots so far
+};
+
+// A shot or an effect of the film's that has begun.
+struct FilmShown {
+  const FilmShot* shot = nullptr;
+  const FilmEffect* effect = nullptr;
+  int id = 0, by = -1;  // its own number; the figure whose shot it is
+  ge::shooter::Vec3f from{}, to{};
+  double age_s = 0, flight_s = 0;  // since it began; until it lands
+  bool landed_new = false;         // it landed since the picture before
+};
+
+struct FilmScene {
+  double t = 0;
+  int eyes = -1;  // the body whose eyes the picture is seen through
+  std::vector<FilmBody> bodies;
+  std::vector<FilmShown> shown;
+};
+
+// A part of a figure as a game's own scene draws it, told as numbers (movie_trace.hpp).
+struct FilmPart {
+  std::string name{}, model{}, animation{};
+  ge::shooter::Vec3f origin{}, angles{};  // units; pitch down, yaw, roll, degrees
+  int frame = 0, last_frame = 0;
+  double mix = 0;      // how much of `last_frame` is still in it
+  bool moved = false;  // the game put it somewhere at once since the picture before
+};
+
+struct FilmCast {
+  std::vector<FilmFigure> figures;
+  std::vector<FilmShot> shots;
+  std::vector<FilmEffect> effects;
+  // A game whose figures are more than one model with a frame each hands in all of it: the
+  // figures its files hold with their clips, and the film's scene put into a frame of its own.
+  void (*read)(const ge::classic::content::SearchPath& files, std::vector<FilmFigure>& figures,
+               std::vector<std::vector<FilmClip>>& clips) = nullptr;
+  void (*put)(const FilmScene& scene, DemoState& frame) = nullptr;
+  // Whoever recorded the match shown as everyone else is: the camera is nobody's eyes.
+  void (*outside)(DemoState& frame) = nullptr;
+  // The figures and shots of `frame` its own scene draws, for a trace; asked in rising time.
+  // `memory`: what it keeps from one to the next, empty after a cut.
+  void (*tell)(const DemoState& frame, const ge::classic::content::SearchPath& files,
+               std::shared_ptr<void>& memory, std::vector<FilmPart>& out) = nullptr;
+
+  const FilmFigure* figure(std::string_view name) const;
+  const FilmShot* shot(std::string_view name) const;
+  const FilmEffect* effect(std::string_view name) const;
+};
+
+// The model's animations: frames in a row named alike and counted up ("run1".."run8" is `run`;
+// "pain101".."pain104" is `pain1`). A name met again gets a number: `attack_2`.
+std::vector<FilmClip> film_clips(const ge::morph::Model& model);
+// The place in `clips` of the one `frame` is in, or of the first whose name begins with `named`;
+// -1: none.
+int film_clip(const std::vector<FilmClip>& clips, float frame, std::string_view named);
+// The figure as the film's stage has it.
+ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& clips);
+
+}  // namespace shooters_edge::client

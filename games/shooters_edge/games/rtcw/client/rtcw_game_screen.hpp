@@ -22,6 +22,7 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "gen3/lag_graph.hpp"
@@ -54,6 +55,8 @@ class RtcwGameScreen final : public GameScreen {
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
+  // A match's "following" and the name, or SPECTATOR.
+  bool says_watched() const override { return says_watched_; }
   // The bar of the game whose things are worn, which stands in for this game's own numbers.
   const WornOver* worn_over() const override { return over_.status != nullptr ? &over_ : nullptr; }
   // This game's bar over the played game's player who wears its things (rtcw_lent_bar.hpp).
@@ -101,6 +104,9 @@ class RtcwGameScreen final : public GameScreen {
 
  private:
   void open_files();
+  // A match's recording watched from the campaign's window is drawn with the match's packs, and the
+  // other way round.
+  void follow_program(bool of_match);
   void tell_language_files() const;
   // The lent mark that crosshair setting `n` picks, its picture put among the HUD's; null: none.
   const hud::RtcwLentMark* lent_mark(RtcwHudArt& into, int32_t n);
@@ -118,12 +124,15 @@ class RtcwGameScreen final : public GameScreen {
 
   ScreenSetup setup_;
   const SearchPath* files_ = nullptr;
+  SearchPath other_;               // the packs of the program `files_` is not; none: `files_` it is
+  std::optional<bool> other_for_;  // what `other_` was opened for: a match, or the campaign
   const Screen2D* shared_2d_ = nullptr;
   const std::map<std::string, std::string>* binds_ = nullptr;
   ge::console::Console* console_ = nullptr;
   std::shared_ptr<const RemixFiles> guests_;  // the other games' files alone; null: none are open
   RtcwOverStatus worn_status_;
   hud::HudArt worn_art_;
+  bool says_watched_ = false;
   WornOver over_;           // for the bars every window can draw; `status` null: none this frame
   std::string over_items_;  // the game whose bar can be drawn; "": none
   std::unique_ptr<GameScreen> lent_;  // a game's own screen that draws its bar itself

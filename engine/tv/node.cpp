@@ -93,7 +93,9 @@ void split(Node& node, int64_t now_ms) {
       }
       return;
     }
-    if (!node.config.game.empty() && r.header.game != node.config.game) {
+    if (node.config.shows != nullptr
+            ? !node.config.shows(r.header.game)
+            : !node.config.game.empty() && r.header.game != node.config.game) {
       node.error = "the source is a " + r.header.game + " match; this TV shows " + node.config.game;
       return;
     }
