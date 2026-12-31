@@ -601,8 +601,10 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   const PlaceNames no_places;  // the team overlay's places: none read for a video
   // The status bar as the window draws it with a classic game loaded: the packs' own pictures
   // (enhanced when scr_upscale is on and the cache has them), else the free art.
-  se::HudArt art;
-  if (o.hud) art = load_classic_pictures(files, look.ce.pictures).hud;
+  // The recording's game's own screen gets the same ones, as in the window (GameScreen::pictures).
+  ClassicPictures pics;
+  if (o.hud) pics = load_classic_pictures(files, look.ce.pictures, {}, o.game);
+  se::HudArt art = pics.hud;
   report.hud_art = art.bar.empty() ? "free" : "packs";
   if (art.bar.empty()) art = se::free_art();
   art.finish();
@@ -632,6 +634,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   const DemoState& read = t.demo.state;  // the last frame read (what is heard)
   // A game's recording's own bar (game_screen.hpp: Quake II's, from its program).
   const GameScreens screens = make_game_screens({.files = &files});
+  if (o.hud)
+    for (const auto& sc : screens) sc->pictures(pics);
 
   double from = std::max(o.from_s, 0.0);  // the clip's start on the demo's timeline, s
   double length = o.seconds;              // its length (0: to the end)
