@@ -113,6 +113,8 @@ class Mp4Writer {
   OutFile out_;   // the file, or a whole file's samples alone until the close
   OutFile done_;  // the whole file
   std::string path_;
+  double fps_ = 30;                // a whole file's pictures
+  int packet_samples_ = 0;         // and its sound (AudioTrack)
   const Track* newest_ = nullptr;  // the track of the last sample of a whole file
   bool open_ = false;
   Track video_, audio_;

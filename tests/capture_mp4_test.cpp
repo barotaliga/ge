@@ -248,21 +248,23 @@ TEST(a_whole_file_has_its_index_first_and_every_sample_where_it_says) {
       CHECK(!fs::exists(path + ".part"));
       fs::remove(path);
     }
-    const auto f = gc::read_mp4(bytes, error);
-    CHECK_MSG(f.has_value(), error);
-    CHECK(f->fragments.empty() && !f->cut && f->index_at < f->data_at);
-    CHECK(f->tracks.size() == 2 && f->tracks[1].entry == "mp4a" &&
-          f->tracks[1].config_type == "esds" && f->samples.size() == 200);
+    const auto read = gc::read_mp4(bytes, error);
+    CHECK_MSG(read.has_value(), error);
+    if (!read) return;
+    const gc::Mp4File& f = *read;
+    CHECK(f.fragments.empty() && !f.cut && f.index_at < f.data_at);
+    CHECK(f.tracks.size() == 2 && f.tracks[1].entry == "mp4a" &&
+          f.tracks[1].config_type == "esds" && f.samples.size() == 200);
     int k[2] = {0, 0};
-    for (const gc::Mp4Sample& s : f->samples) {
+    for (const gc::Mp4Sample& s : f.samples) {
       const bool video = s.track == 1;
       const int n = k[video ? 0 : 1]++;
-      CHECK(s.t == n * (video ? 1000 : 1024) && s.duration == (video ? 1000 : 1024));
+      CHECK(s.t == int64_t{n} * (video ? 1000 : 1024) && s.duration == (video ? 1000 : 1024));
       CHECK(s.key == (!video || n % 15 == 0) && s.size == size_t(video ? 20 + n : 6));
       CHECK(bytes[s.offset] == uint8_t(video ? n : 200 + n % 50) &&
             bytes[s.offset + s.size - 1] == bytes[s.offset]);
     }
-    CHECK(f->tracks[0].timescale == 30000);  // every picture is exactly one long
+    CHECK(f.tracks[0].timescale == 30000);  // every picture is exactly one long
   }
 }
 

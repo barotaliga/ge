@@ -377,6 +377,8 @@ bool Mp4Writer::open(const std::string& path, const MatroskaOptions& o, std::str
   path_ = path;
   newest_ = nullptr;
   if (o.whole) {
+    if (o.video) fps_ = o.video->fps;
+    if (o.audio) packet_samples_ = o.audio->packet_samples;
     if (o.video) video_.timescale = std::llround(o.video->fps * kPictureTicks);
     open_ = out_.open(path.empty() ? path : path + kPart, error);
     return open_;
@@ -610,9 +612,9 @@ bool Mp4Writer::add_whole(Track& k, int64_t ms, bool key, std::span<const uint8_
                           std::string& error) {
   int64_t t = ms * k.timescale / 1000;
   if (&k == &video_)
-    t = std::llround(static_cast<double>(ms) * opt_.video->fps / 1000) * kPictureTicks;
-  else if (opt_.audio->packet_samples > 0)
-    t = static_cast<int64_t>(k.samples.size()) * opt_.audio->packet_samples;
+    t = std::llround(static_cast<double>(ms) * fps_ / 1000) * kPictureTicks;
+  else if (packet_samples_ > 0)
+    t = static_cast<int64_t>(k.samples.size()) * packet_samples_;
   if (!k.samples.empty()) k.samples.back().duration = std::max<int64_t>(0, t - k.samples.back().t);
   if (newest_ == &k && k.chunks.back().samples < kChunkSamples)
     k.chunks.back().samples++;
@@ -637,7 +639,7 @@ bool Mp4Writer::close_whole(int64_t end_ms, std::string& error) {
     Laid l{.timescale = k.timescale};
     if (!k.samples.empty()) {
       Sample& last = k.samples.back();
-      int64_t d = &k == &video_ ? kPictureTicks : opt_.audio->packet_samples;
+      int64_t d = &k == &video_ ? kPictureTicks : packet_samples_;
       if (d <= 0 && k.samples.size() > 1) d = k.samples[k.samples.size() - 2].duration;
       if (d <= 0) d = end_ms * k.timescale / 1000 - last.t;
       last.duration = std::max<int64_t>(1, d);
