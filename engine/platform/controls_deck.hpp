@@ -92,7 +92,7 @@ struct ControlsHost {
   std::function<std::optional<input::ControlsPlace>()> place;
   // How the player stands now, and what a mouse count turns his view by; none with no map. A
   // movement script needs it, and the log.
-  std::function<std::optional<input::ControlsSense>()> sense;
+  std::function<std::optional<input::ControlsSense>()> sense = {};
   // The console and the menus closed: a recording begins and is played with neither up.
   std::function<void()> to_game;
   // The game's folder: recordings go to `controls` in it.
