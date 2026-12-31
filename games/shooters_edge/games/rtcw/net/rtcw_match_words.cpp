@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 #include "shooters_edge/games/rtcw/defs/rtcw_release.hpp"
 
@@ -16,7 +17,7 @@ namespace shooters_edge::net {
 namespace {
 
 namespace gc = ge::classic;
-using Json = ge::core::JsonNode;
+namespace md = ge::replay::metadata;
 
 // Every weapon with the causes it kills by: its blast, its scope, one held in each hand.
 struct Killer {
@@ -64,28 +65,38 @@ std::string_view rtcw_metadata_weapon(int32_t cause) {
   return {};
 }
 
-Json rtcw_objectives_told(const RtcwHeldObjectives& all) {
-  Json out;
-  out.kind = Json::Kind::array;
-  for (const auto& [name, holder] : all) {
-    Json one;
-    one.kind = Json::Kind::object;
-    one.members.push_back({"name", Json::of_string(name)});
-    if (holder == 0 || holder == 1)
-      one.members.push_back(
-          {"holder", Json::of_string(std::string(kRtcwSideWords[size_t(holder)]))});
-    out.items.push_back(std::move(one));
-  }
+md::Round rtcw_round_told(int32_t number, double limit_minutes) {
+  constexpr double kMinute = 60000;
+  md::Round round;
+  round.number = number;
+  round.of = 2;
+  if (number == 2 && limit_minutes > 0 && std::round(limit_minutes) != limit_minutes)
+    round.beat_ms = std::llround(limit_minutes * kMinute);
+  return round;
+}
+
+md::Objective rtcw_objective_told(const RtcwTask& task, int32_t defender) {
+  const auto a_side = [](int32_t side) { return side == 0 || side == 1; };
+  int32_t side = -1;  // whose task it is
+  if (!a_side(defender) || (task.began == -1 && task.brief[0] == task.brief[1]))
+    side = task.holder;
+  else if (task.began)
+    side = 1 - (a_side(*task.began) ? *task.began : defender);
+  const int32_t teller = a_side(side) ? side : a_side(defender) ? 1 - defender : 0;
+  md::Objective out;
+  out.name = task.brief[size_t(teller)];
+  if (out.name.empty()) out.name = task.brief[size_t(1 - teller)];
+  if (a_side(side)) out.team = std::string(kRtcwSideWords[size_t(side)]);
+  if (!task.began) return out;  // what changed before is not known
+  const bool done = a_side(side) && task.holder == side;
+  out.done = done;
+  if (done) out.done_ms = task.changed_ms;
   return out;
 }
 
-void rtcw_set_more(ge::replay::metadata::More& more, std::string_view key, Json value) {
-  for (ge::core::JsonMember& m : more)
-    if (m.key == key) {
-      m.value = std::move(value);
-      return;
-    }
-  more.push_back({std::string(key), std::move(value)});
+int32_t rtcw_task_defender(int32_t game_type, int32_t defender) {
+  return game_type == gc::kRtcwGameCheckpoint || game_type == gc::kRtcwGameCaptureHold ? -1
+                                                                                       : defender;
 }
 
 }  // namespace shooters_edge::net

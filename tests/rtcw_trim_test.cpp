@@ -13,6 +13,7 @@
 #include "check.hpp"
 #include "replay/series.hpp"
 #include "rtcw_tape.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/client/demos/demo_timeline.hpp"
 #include "shooters_edge/client/demos/demo_trim.hpp"
@@ -146,4 +147,15 @@ TEST(a_matchs_recording_cut_shows_what_the_whole_one_did) {
 
 TEST(a_campaigns_recording_cut_shows_what_the_whole_one_did) {
   check_cut(recording<cn::RtcwSpRecords>(49, 544), 3300, 6600);
+}
+
+TEST(a_piece_of_a_recording_says_when_it_began) {
+  Bytes whole = recording<cn::RtcwMpRecords>(60, 576);
+  ge::classic::mark_game_state_start(whole, 0, "//start 2026-12-30T22:37:33Z\n");
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(cut(whole, 3300, 6600), d, error), error);
+  CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  // Three seconds in.
+  CHECK_MSG(d.state.recorded_start == "2026-12-30T22:37:36Z", d.state.recorded_start);
 }

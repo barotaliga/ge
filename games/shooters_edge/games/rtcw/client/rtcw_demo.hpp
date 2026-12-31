@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "gen3/demo_file.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_server_message.hpp"
 
 namespace shooters_edge::client {
@@ -39,6 +40,14 @@ bool rtcw_demo_facts(std::span<const uint8_t> file, RtcwDemoFacts& out, std::str
 inline void rtcw_demo_append(std::vector<uint8_t>& file, int32_t sequence,
                              std::span<const uint8_t> message) {
   ge::gen3::demo_append(file, sequence, message);
+}
+// The date a game state's `block` (its sequence, its length, its message) says the recording began.
+inline bool rtcw_demo_began(std::span<const uint8_t> block, std::string& date) {
+  constexpr size_t kHeads = 8;
+  if (block.size() <= kHeads) return false;
+  const std::span<const uint8_t> message = block.subspan(kHeads);
+  return ge::classic::read_game_state_start(
+      {reinterpret_cast<const char*>(message.data()), message.size()}, date);
 }
 inline void rtcw_demo_end(std::vector<uint8_t>& file) { ge::gen3::demo_end(file); }
 

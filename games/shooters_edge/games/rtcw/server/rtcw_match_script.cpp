@@ -92,8 +92,15 @@ struct Doing {
   void held_by() const {
     int32_t n = 0, side = 0;
     if (within(0, 1, kMostObjectives, "an objective's number", n) &&
-        within(1, -1, 1, "who holds it", side))
+        within(1, -1, 1, "who holds it", side)) {
       tell(r, kTextHeldBy + n - 1, "status", word(1));
+      RtcwHeld& held = r.match.held[size_t(n - 1)];
+      if (!held.began)
+        held.began = side;
+      else if (held.now != side)
+        held.since_ms = r.game.level_time;
+      held.now = side;
+    }
   }
 
   // The thing itself, and all that knows of it.
