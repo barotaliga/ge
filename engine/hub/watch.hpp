@@ -66,7 +66,7 @@ inline constexpr std::string_view kPlaylistKey = "playlist";
 inline constexpr std::string_view kPlaylistsKey = "playlists";
 // The bots a Play page's match seats beside the player.
 inline constexpr int kPlayBots = 3;
-// The viewer's files are cached this long.
+// A pack beside the viewer is kept this long; its own files are asked about each time (ETag).
 inline constexpr int kViewerMaxAgeS = 3600;
 
 std::string watch_path(const net::Address& node, uint32_t stream);

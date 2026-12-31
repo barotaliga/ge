@@ -41,6 +41,8 @@ struct Answer {
   std::string type = "application/json";
   std::string body;
   int max_age_s = 0;         // Cache-Control's max-age
+  std::string etag;          // ETag: the browser keeps it and asks each time if it is still so
+  size_t whole = 0;          // X-Ge-Size: the body's bytes before any gzip (0: not said)
   std::string encoding;      // Content-Encoding ("gzip": the body is packed; "" plain)
   bool events = false;       // the path asks for an event stream (http.hpp keeps it open)
   net::Address node;         // ... of this node

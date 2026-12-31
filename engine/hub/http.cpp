@@ -41,6 +41,8 @@ const char* reason(int code) {
       return "OK";
     case 202:
       return "Accepted";
+    case 304:
+      return "Not Modified";
     case 401:
       return "Unauthorized";
     case 403:
@@ -219,6 +221,7 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.cookies.clear();
   out.visitor.clear();
   out.ticket.clear();
+  out.have.clear();
   out.same_origin = false;
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
@@ -258,6 +261,8 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         out.visitor = std::string(v);
       } else if (name == web::kTicketHeader) {
         out.ticket = std::string(v);
+      } else if (name == "if-none-match") {
+        out.have = std::string(v);
       } else if (name == "sec-fetch-site") {
         out.same_origin = v == "same-origin";
       } else if (name == "x-ge-server") {
@@ -287,8 +292,11 @@ std::string http_response(const Answer& a, bool head_only) {
   r += "Content-Type: " + a.type + (text ? "; charset=utf-8\r\n" : "\r\n");
   r += "Content-Length: " + std::to_string(a.body.size()) + "\r\n";
   if (!a.encoding.empty()) r += "Content-Encoding: " + a.encoding + "\r\nVary: Accept-Encoding\r\n";
-  r += a.max_age_s > 0 ? "Cache-Control: public, max-age=" + std::to_string(a.max_age_s) + "\r\n"
-                       : std::string("Cache-Control: no-store\r\n");
+  if (a.whole > 0) r += "X-Ge-Size: " + std::to_string(a.whole) + "\r\n";
+  if (!a.etag.empty()) r += "ETag: " + a.etag + "\r\n";
+  r += !a.etag.empty()   ? std::string("Cache-Control: no-cache\r\n")
+       : a.max_age_s > 0 ? "Cache-Control: public, max-age=" + std::to_string(a.max_age_s) + "\r\n"
+                         : std::string("Cache-Control: no-store\r\n");
   if (a.vary_cookie) r += "Vary: Cookie\r\n";
   if (!a.cookie.empty()) r += "Set-Cookie: " + a.cookie + "\r\n";
   if (!a.ticket.empty()) r += "X-Ge-Ticket: " + a.ticket + "\r\n";
@@ -480,7 +488,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         Answer a = hub_answer(
             p, spec, req.target, now_us,
             Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir});
+                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, req.have});
         if (s.lock != nullptr) {
           s.lock->lock(a);
           // A page that draws gives its ticket to itself, asked for its head alone

@@ -111,6 +111,24 @@ TEST(a_free_hub_sends_the_free_files_and_names_the_rest) {
   CHECK(own.pack != other.pack);
 }
 
+TEST(a_viewers_file_is_sent_again_only_when_it_changed) {
+  Fixture f;
+  Site site = f.site;
+  const Poller p;
+  const auto put = [&](const std::string& text) {
+    std::ofstream(fs::path(site.viewer_dir) / "v.js", std::ios::binary) << text;
+  };
+  put("one");
+  Answer a;
+  CHECK(watch_answer(p, spec(), "/viewer/v.js", 0, site, a) && a.code == 200 && a.body == "one");
+  CHECK(!a.etag.empty() && a.whole == 3 && a.max_age_s == 0);
+  site.have = a.etag;
+  CHECK(watch_answer(p, spec(), "/viewer/v.js", 0, site, a) && a.code == 304 && a.body.empty());
+  put("another");
+  CHECK(watch_answer(p, spec(), "/viewer/v.js", 0, site, a) && a.code == 200);
+  CHECK(a.body == "another" && a.etag != site.have);
+}
+
 TEST(nothing_kept_while_it_sent_everything_is_served) {
   Fixture f;
   Site all = f.site;

@@ -243,12 +243,10 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
     if (!last.empty()) list += "," + script_str("--pack=/" + last);
   }
   // The wasm (the most of a first visit) fetched by the page itself, so the bar follows it; the
-  // viewer's script then starts on those bytes. Its size is the file's, before any gzip: what
-  // the page counts as the bytes come.
-  std::error_code ec;
-  const auto wasm_size = fs::file_size(fs::path(site.viewer_dir) / (name + ".wasm"), ec);
-  // In the files' addresses, so a hub with a new viewer never gets an old one the browser kept.
-  const std::string made = "?v=" + std::to_string(ec ? 0 : wasm_size);
+  // viewer's script then starts on those bytes. `X-Ge-Size` is the file's, before any gzip: what
+  // the page counts as the bytes come. No version stands in the addresses: the browser asks each
+  // time whether its copy is still the hub's (viewer_file), so the page is the same whichever
+  // viewer was built.
   std::string h = "<div class=\"viewer\" id=\"viewer\">";
   h += "<canvas id=\"view\" width=\"1280\" height=\"720\"></canvas>" + loading_scene(spec, look);
   h += "<div class=\"load\"><p id=\"viewer-status\">Downloading the game...</p>";
@@ -280,9 +278,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
       "addEventListener(\"error\",function(e){if(e.error||e.message)stopped(e.error||e.message);});"
       "addEventListener(\"unhandledrejection\",function(e){stopped(e.reason);});})();</script>";
   h += "<script>(function(){var bar=document.getElementById(\"viewer-bar\"),"
-       "line=document.getElementById(\"viewer-status\"),total=" +
-       std::to_string(ec ? 0 : wasm_size) +
-       ",got=0,parts=[];function mb(n){return (n/1048576).toFixed(1);}"
+       "line=document.getElementById(\"viewer-status\"),total=0,"
+       "got=0,parts=[];function mb(n){return (n/1048576).toFixed(1);}"
        // A browser gives WebGPU only to a secure page (https, or localhost on the same machine):
        // anywhere else the picture cannot start, and the line says what to open instead.
        "if(!window.isSecureContext||!navigator.gpu){bar.hidden=true;line.className=\"none\";"
@@ -293,13 +290,14 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "at http://localhost\"+(location.port?\":\"+location.port:\"\")+\"/. Or play it in the "
        "game below.\";return;}"
        "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
-       name + ".js" + made +
-       "\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
+       name +
+       ".js\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
        "could not be loaded from this hub. Load the page again to "
        "retry.\";};document.body.appendChild(s);}"
        "fetch(\"/viewer/" +
-       name + ".wasm" + made +
-       "\").then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();"
+       name +
+       ".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;"
+       "total=+r.headers.get(\"X-Ge-Size\")||0;var rd=r.body.getReader();"
        "function step(){return rd.read().then(function(d){if(d.done)return;parts.push(d.value);"
        "got+=d.value.length;if(total){bar.max=total;bar.value=Math.min(got,total);}"
        "line.textContent=\"Downloading the game (once)... \"+mb(got)+(total?\" of "
@@ -872,6 +870,19 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
   // The build's gzip copy beside the file when the reader takes it (the wasm is a third the size).
   const fs::path file = fs::path(site.viewer_dir) / std::string(name);
   Answer a;
+  if (!is_pack(name)) {
+    std::error_code ec;
+    const uintmax_t whole = fs::file_size(file, ec);
+    const auto made = fs::last_write_time(file, ec).time_since_epoch().count();
+    if (!ec) {
+      a.whole = static_cast<size_t>(whole);
+      a.etag = "W/\"" + std::to_string(whole) + "-" + std::to_string(made) + "\"";
+      if (site.have == a.etag) {
+        a.code = 304;
+        return a;
+      }
+    }
+  }
   std::ifstream f;
   if (site.gzip && !is_pack(name)) {  // a pack goes out locked (lock.hpp), not packed twice
     f.open(file.string() + ".gz", std::ios::binary);
@@ -882,7 +893,7 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
   a.type = type;
   if (is_pack(name)) a.lock = web::viewer_lock_id(name);
   a.body.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-  a.max_age_s = kViewerMaxAgeS;
+  if (is_pack(name)) a.max_age_s = kViewerMaxAgeS;
   return a;
 }
 
