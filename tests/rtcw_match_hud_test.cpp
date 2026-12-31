@@ -115,6 +115,29 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(!d.over("Reinforcements"));
 }
 
+// He alone may press jump, and who watches him reads "following" where he reads that.
+TEST(only_the_wounded_himself_is_told_to_wait_for_a_medic) {
+  Match t;
+  t.begin();
+  t.tick();
+  t.tick();
+  Watch play(std::move(t.file));
+  play.next();
+  Drawn d(play.next());
+  gc::RtcwPlayerState wounded = *d.in.player;
+  wounded.stats[gc::kRtcwStatHealth] = 0;
+  d.in.player = &wounded;
+  CHECK(d.over("waiting for a medic"));
+  CHECK(d.says("Press JUMP"));
+  CHECK(!d.says("following"));
+
+  wounded.move_flags |= gc::kRtcwFlagFollow;
+  CHECK(!d.over("waiting for a medic"));
+  CHECK(!d.says("Press JUMP"));
+  CHECK(!d.says("Reinforcements deploy"));
+  CHECK(d.says("following"));
+}
+
 // The place a player is told to stand near: its strip of the game's blue, round the words.
 TEST(the_words_of_a_place_nearby_stand_in_a_strip_that_fades) {
   Match t;
