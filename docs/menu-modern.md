@@ -28,7 +28,7 @@ The contents of `menu_modern 1` (row M169), approved by the owner on 2026-12-31;
 |---|---|
 | Single Player | New Game, Load, Save, Training or Skirmish where the game has them |
 | Multiplayer | Join, Host, Ranked |
-| Demos | the demo browser; films are here too (Q3, W) |
+| Demos | the demo browser; films (Q3 W) and credits are here too |
 | Remix | what is mixed in from other games |
 | Settings | everything the player sets for themselves |
 | Change Game | Quake, QuakeWorld, Quake II, Quake III, Wolfenstein, mission packs, mods |
@@ -40,7 +40,7 @@ The contents of `menu_modern 1` (row M169), approved by the owner on 2026-12-31;
 |---|---|
 | Resume | always, first |
 | Team / Class | team modes; class in W |
-| Vote | the server allows votes |
+| Vote | the server allows votes; the game's own list (W: map, kick, game type, restart, next map, start, reset, swap teams) |
 | Bots | you host, or the server lets you |
 | Server | on a server: its info, rules and settings |
 | Save, Load | single player |
@@ -54,7 +54,7 @@ The contents of `menu_modern 1` (row M169), approved by the owner on 2026-12-31;
 | Row | Values | Games |
 |---|---|---|
 | Continue | the latest save | Q Q2 W |
-| New Game | episode or unit, then difficulty, by picture | |
+| New Game | episode or unit (not W), then difficulty, by picture | |
 | Skirmish | map, bots, rules | Q3, and later the others |
 | Load / Save | slots with picture, map, time | not Q3 |
 | Awards | tiers and medals | Q3 |
@@ -76,9 +76,14 @@ Difficulty keeps each game's own words (*Hurt Me Plenty*, *Nightmare*). They are
 | Mode | the game's own modes | S | |
 | Map | by picture | S | |
 | Players | 2 to 32 | S | |
-| Bots | 0 to 31 (Q3: each slot by name and skill) | S | |
-| Time Limit | Off, minutes | S | |
-| Frag Limit / Capture Limit / Rounds | Off, number | S | by mode |
+| Bots | 0 to 31 (Q3: each slot by name and skill; W: fill up to N players) | S | |
+| Bot Skill | the game's words | S | with bots |
+| Time Limit | Off, minutes; W also The Map's | S | |
+| Frag Limit / Capture Limit / Rounds | Off, number | S | by mode; not W |
+| Reinforcements: Axis, Allied | The Map's, 5 to 60 s | S | W |
+| Lives | No Limit, 1 to 10 | S | W |
+| Even Teams | Off, On | S | W |
+| Voting | what may be voted on | A | W |
 | Friendly Fire | Off, On | S | team modes |
 | Name, Password | text | S | |
 | Visible | Everyone, LAN, Invite | S | |
@@ -101,7 +106,7 @@ Counter-Strike 2 has Video, Audio, Game, Keyboard/Mouse and, since September 202
 | Name | Values | Setting | Mode | Games |
 |---|---|---|---|---|
 | Name | text | `name` | S | |
-| Model | by picture | the game's own | S | Q2 Q3; W has classes |
+| Model | by picture | the game's own | S | Q2 Q3 |
 | Skin | by picture | `skin` | S | QW Q2 Q3 |
 | Shirt, Trousers | 14 colours | `topcolor`, `bottomcolor` | S | Q QW |
 | Rail Colour | colours | the game's own | S | Q3 |
@@ -161,7 +166,7 @@ Top of the page:
 | Fog | Off, On | `r_fog` | A C |
 | Bloom | Off, On | `r_bloom` | S C |
 
-**Effects** (sub-page; most rows are set by Quality)
+**Effects** (sub-page; most rows are set by Quality; W has no Lava and Slime, Teleporters, Powerups or Heat Haze)
 
 | Name | Values | Setting | Mode |
 |---|---|---|---|
@@ -174,6 +179,8 @@ Top of the page:
 | Lava and Slime | Original, New | `r_lava`, `r_slime` | A C |
 | Teleporters | Original, New, Window | `r_teleports`, `r_teleports_view` | A C |
 | Powerups | Original, New | `r_powerups` | A C |
+| Lamp Glow (W) | Off, Near, Always | `cg_coronas` | A |
+| Particles (W) | Off, On | `cg_wolfparticles` | A |
 | Heat Haze | Off, On | `r_heathaze` | A C |
 | Particle Size | 1x to 4x | `r_particles_scale` | A |
 | Flashlight | Off, Auto, On | `r_flashlight` | S C |
@@ -213,17 +220,18 @@ Top of the page:
 | Raw Input | Off, On | `m_raw` | A | |
 | Smoothing | Off, On | `m_filter` | A | |
 | Acceleration | Off, amount | `m_accel` | A | |
-| Menu Pointer | Off, On | `m_pointer` | A C | |
+| Menu Pointer | Original, 1 to 3 | `m_pointer` | A C | |
 
 **Keys**: one list with headings, the same headings and names in every game, only the rows the game has.
 
 | Heading | Rows |
 |---|---|
-| Movement | Forward, Back, Left, Right, Jump / Up, Crouch / Down, Walk, *Sprint (W)*, *Lean Left, Lean Right (W)*, *Grapple* |
-| Weapons | Fire, *Second Fire (W)*, *Reload*, Next, Previous, Last, one row for each weapon by name, *Drop* |
-| Items | Use (Activate in W), *Holdable (Q3)*, *Inventory (Q2, W)*, *Notebook (W)* |
-| View | Zoom, Scores, Flashlight |
-| Chat | Say, Say Team, *Quick Chat*, Talk, Talk Team, Talk Nearby |
+| Movement | Forward, Back, Left, Right, Jump / Up, Crouch / Down, Walk, *Sprint (W)*, *Lean Left, Lean Right (W)*, *Grapple*, *Kick (W)* |
+| Weapons | Fire, *Alternate Weapon (W)*, *Reload*, Next, Previous, Last, one row for each weapon by name (W: its ten banks, with *Next in Bank* and *Previous in Bank*), *Drop (W multiplayer, Q2)* |
+| Items | Use (Activate in W), *Use Item (Q3 W)*, *Next Item, Previous Item (W)*, *Inventory (Q2)*, *Notebook (W single player)*, *Cyanide (W)* |
+| View | Zoom (W: Binoculars), *Zoom In, Zoom Out (W)*, Scores, Flashlight |
+| Saves | *Quicksave, Quickload* (single player) |
+| Chat | Say, Say Team, *Quick Chat (W multiplayer)*, Talk, Talk Team, Talk Nearby |
 | Match | Ready, *Team / Class*, Vote Yes, Vote No, Screenshot, Console |
 | Demos | Play / Pause, Back, Forward, Next Player |
 | Old Keys (Advanced) | Turn Left, Turn Right, Look Up, Look Down, Centre View, Sidestep, Mouse Look |
@@ -243,8 +251,9 @@ A key already in use says which row it is taken from, and asks.
 
 | Name | Values | Setting | Mode | Games |
 |---|---|---|---|---|
-| Switch on Pickup | Never, If Better, Always | `cg_autoswitch`, `w_switch` | S | QW Q3 W |
-| Auto Reload | Off, On | the game's own | S | W |
+| Switch on Pickup | Never, If Better, Always; W also If New, New or Better, New and Better | `cg_autoswitch`, `w_switch` | S | QW Q3 W |
+| Auto Reload | Off, On | `cg_autoReload` | S | W, multiplayer |
+| Weapon Keys Zoom | Off, On, Reversed | `cg_useWeapsForZoom` | A | W |
 | Quick Fire | Off, On | `cl_quickweapon` | A | Q QW |
 | Weapon Groups | Off, On | `cl_weapongroups` | A | Q QW |
 | Show Weapon | Off, On | `r_viewmodel` | S | |
@@ -270,9 +279,11 @@ A picture of the held weapon follows these rows as they change.
 
 | Name | Values | Setting | Mode | Games |
 |---|---|---|---|---|
-| Simple Items | Off, On | `cg_simpleitems` | A | Q3 W |
+| Simple Items | Off, On | `cg_simpleitems` | A | Q3 |
 | Bright Players | 0 to 100 % | `r_fullbrightskins` | A | Q QW Q2 |
-| Pick Up Items | Walk Over, Use Key | the game's own | S | W |
+| Pick Up Items | Walk Over, Use Key | `cg_autoactivate` | S | W |
+| Language | English, French, German, Italian, Spanish | `cl_language` | S | W |
+| Side Page Opens Itself | Off, On | `cg_popupLimboMenu` | A | W, multiplayer |
 | Difficulty | the game's words | the game's own | S | single player |
 
 **Rules, recording and files**
@@ -304,23 +315,27 @@ The game stands behind the page, so each change is seen at once.
 | Name | Values | Setting | Mode | Games |
 |---|---|---|---|---|
 | HUD | Full, No Status Bar, Off | `scr_draw2d` | S | |
-| Style | Classic, Modern, Arena, Tactical, Minimal, Compact | `hud_style` | S | where the game has them |
+| Style | Classic, Modern, Arena, Tactical, Minimal, Compact | `hud_style` | S | not W |
 | Size | 50 to 200 % | `hud_scale` | S | |
-| Opacity | 0 to 100 % | `hud_alpha` | S | |
+| Opacity | 0 to 100 % | `hud_alpha`; W `cg_hudAlpha` | S | |
 | Edge Distance | slider | `hud_margin` | A | |
-| Health Side | Left, Right | `hud_vitals` | A | |
-| Weapon List | Off, Owned, All | `hud_guns`, `hud_guns_all` | A | |
+| Health Side | Left, Right | `hud_vitals` | A | not W |
+| Weapon List | Off, Owned, All | `hud_guns`, `hud_guns_all` | A | not W |
 | Move Parts | the HUD's edit mode | the layout file | A | |
-| Speed | Off, On | `scr_showspeed` | A | |
-| Clock | Off, Time of Day, Match | `scr_clock` | S | |
-| Connection | Off, If Poor, Always | `scr_netgraph` ("If Poor" new) | S | |
+| Speed | Off, On | `scr_showspeed` | A | Q QW, others new |
+| Clock | Off, Time of Day, Match | `scr_clock`; W `cg_drawTimer`, off or on | S | |
+| Connection | Off, If Poor, Always | `scr_netgraph` ("If Poor" new); W `cg_lagometer`, off or on | S | |
 | Hit Marker | Off, Mark, Mark and Sound | `cl_hit_markers` | S | Q2, others new |
-| Kill Feed | Off, 1 to 8 lines | `hud_fragfeed_lines` | S | |
-| Chat Lines | Off, 1 to 8 | `scr_chathud`, `_lines` | S | |
-| Teammates | Off, Top, Bottom | `cg_drawteamoverlay` and each game's | S | team modes |
+| Kill Feed | Off, 1 to 8 lines | `hud_fragfeed_lines`; W `cg_drawNotifyText`, off or on | S | |
+| Chat Lines | Off, 1 to 8 | `scr_chathud`, `_lines`; W `cg_teamChatHeight` | S | |
+| Teammates | Off, Top, Bottom; W: Off, Names, With Places | `cg_drawteamoverlay` and each game's | S | team modes |
 | Player Names | Off, On | `cg_drawcrosshairnames` | S | Q3 W |
-| Compass | Off, On | the game's own | S | W |
-| Hints | Off, On | the game's own | S | W |
+| Compass | Off, On | `cg_drawCompass` | S | W, multiplayer |
+| Hints | Off, Size Pulse, Strobe, Fade, Solid | `cg_cursorHints` | S | W |
+| Aim Steadiness | Off, With a Scope, Always | `cg_drawSpreadScale` | A | W |
+| Glowing Items | Off, On | `cg_drawCrosshairPickups` | A | W |
+| Status Bar Icons | Off, On | `cg_drawIcons` | A | Q3 W |
+| Watching Help | Off, On | `cg_descriptiveText` | A | W, multiplayer |
 
 ### 3.7 Crosshair
 
@@ -329,7 +344,7 @@ A large preview stands at the top, over a bright and a dark background.
 | Name | Values | Setting | Mode |
 |---|---|---|---|
 | Style | Game, ten shapes, Off; the game's own shapes after them | `r_crosshair`, `crosshair` | S C |
-| Colour | Game, eight colours, Custom, By Health | `crosshair_color` | S C |
+| Colour | Game, eight colours, Custom, By Health | `crosshair_color`; By Health: Q3 `cg_crosshairhealth`, W `cg_crosshairHealth` | S C |
 | Size | 50 to 300 % | `crosshair_size` | S |
 | Opacity | 0 to 100 % | `crosshair_alpha` | S C |
 | Gap, Thickness, Outline | sliders | new | A |
@@ -344,12 +359,15 @@ A large preview stands at the top, over a bright and a dark background.
 | Bandwidth | Low, Normal, High, LAN | `rate` | S | |
 | Downloads | Off, Maps Only, All | `cl_allowdownload`, `allow_download_*` | S | QW Q2 Q3 W |
 | Download From | Web First, Server | `cl_http` | A | |
-| Show Chat | All, Team Only, Off | `msg_filter` | S | |
+| Show Chat | All, Team Only, Off; W has no Off | `msg_filter`; W `cg_teamChatsOnly` | S | |
+| Taunts | Off, On | `cg_noTaunt`, reversed | A | W, multiplayer |
+| Voice Calls | Off, Sound, Sound and Text | `cg_noVoiceChats`, `cg_noVoiceText`, reversed | S | W, multiplayer |
+| Quick Chat Keys | Letters, Numbers | `cg_quickMessageAlt` | A | W, multiplayer |
 | Voice From | All, Team, Friends, Nobody | new | S | |
 | Mute List | names | `ignore` command | A | |
 | Discord | Off, Show, Show and Join | `cl_discord` | S | |
 | Hide My Name | Off, On | `cl_anonymous` | A | Q3 W |
-| Prediction | Off, On | `cl_predict` | A | |
+| Prediction | Off, On | `cl_predict`; W `cg_nopredict`, reversed | A | |
 | Server Pictures | Refuse, Allow | `scr_allowsnap` | A | QW |
 
 ### 3.9 At the foot of every settings page
@@ -358,6 +376,11 @@ A large preview stands at the top, over a bright and a dark background.
 - **Simple / Advanced**.
 - **Reset**: this page, or everything. It asks first.
 - **Configs**: Load, Save As, Share. Keys and names are kept unless asked for.
+
+### 3.10 Still to try in Wolfenstein
+
+Not yet seen to change anything there: HUD Size, Edge Distance, Screen Tint, Own Body, Hands, Weapon
+Position, Download From, Muffled Underwater. Each is tried in a window before its row stands (rule 3).
 
 ## 4. Remix (from the main menu)
 
@@ -449,13 +472,13 @@ They leave the modern menu. Those marked * keep working in the console.
 |---|---|---|
 | Lookspring*, Lookstrafe*, Free Look* | Q QW Q2 Q3 | from before mouse look was normal |
 | Screen Size* (the frame round the picture) | Q QW Q2 Q3 | made for slow computers; Render Scale and HUD replace it |
-| Sound Quality, Sound Compatibility | Q2 | for 1997 sound cards |
+| Sound Quality, Sound Compatibility | Q2, W (quality) | for 1997 sound cards |
 | Connect Speed by modem | Q2 Q3 | becomes Bandwidth in four words |
-| Sync Every Frame* | Q3 | Low Latency does it better |
+| Sync Every Frame* | Q3 W | Low Latency does it better |
 | Hardware Gamma* | Q2 | Brightness works without it |
 | Texture Intensity* | Q2 | Brightness does it |
-| Texture Quality / Detail* (`r_picmip`) | Q2 Q3 | made for cards with a few megabytes of memory |
-| High Quality Sky, Dynamic Lights, Marks, Brass | Q3 | Sky, Lighting, Bullet Hits and Shells |
+| Texture Quality / Detail* (`r_picmip`) | Q2 Q3 W | made for cards with a few megabytes of memory |
+| High Quality Sky, Dynamic Lights, Marks, Brass | Q3 W | Sky, Lighting, Bullet Hits and Shells |
 | Ejecting shells and blob shadows as own rows | Q2 Q3 | same |
 | HUD Panels, HUD on Left Side, Old Status Bar | Q QW | the Style row and Move Parts |
 | Joystick | Q2 | returns as a page of its own when gamepads work |
