@@ -39,7 +39,7 @@ const std::array<float, 3>& texture_colour(WorldDraw& f, uint32_t texture) {
   if (!fresh) return it->second;
   const ba::Scene& scene = f.scene;
   const ba::Atlas& a = scene.textures;
-  if (a.levels.empty() || a.levels[0].size() < size_t(a.width) * a.height * 4) return it->second;
+  if (a.levels.empty()) return it->second;
   // Any vertex drawn with it says where it lies: found by the map's vertex it was made from.
   const float* rect = nullptr;
   for (const ge::bsp::Surface& sf : scene.map.surfaces) {
@@ -59,7 +59,7 @@ const std::array<float, 3>& texture_colour(WorldDraw& f, uint32_t texture) {
       const auto x = uint32_t(rect[0] + rect[2] * (float(i) + 0.5f) / kTexelsEach);
       const auto y = uint32_t(rect[1] + rect[3] * (float(j) + 0.5f) / kTexelsEach);
       if (x >= a.width || y >= a.height) continue;
-      const uint8_t* t = &a.levels[0][(size_t(y) * a.width + x) * 4];
+      const uint8_t* t = a.texel(x, y);
       for (int k = 0; k < 3; ++k) sum[k] += ge::bsp::srgb_decode(t[k]);
       n += 1;
     }

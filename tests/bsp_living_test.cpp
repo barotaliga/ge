@@ -72,6 +72,25 @@ Entity light_at(const std::string& origin, const std::string& level, const std::
   return e;
 }
 
+// A lit panel lights what is in front of it; a flame drawn on a face shines all round, on the wall
+// behind it and the skull it burns in.
+TEST(living_lamps_a_flames_face_shines_all_round) {
+  Map m = fixture_map();
+  m.family = Family::v46;
+  m.entities.clear();
+  MaterialLights lights;
+  lights.by_texture.resize(m.textures.size());
+  const uint32_t texture = m.surfaces[0].texture;
+  lights.by_texture[texture].strength = 400;
+  for (const bool flame : {false, true}) {
+    m.textures[texture].fire = flame;
+    const LivingInput in = living_lamps(m, {}, {}, &lights, std::nullopt);
+    CHECK(!in.light.lights.empty());
+    for (const ge::bake::Light& l : in.light.lights)
+      CHECK(l.kind == (flame ? ge::bake::LightKind::point : ge::bake::LightKind::spot));
+  }
+}
+
 // Lights piled into one lamp are one lamp, as bright as they were together; another style's, and
 // one a step away, stay their own.
 TEST(living_lamps_one_lamp_is_one_light) {

@@ -14,6 +14,9 @@ member marked filled, or left out with the reason.
 its section here, or when a name here is no member any more. Add the line in the pull request that
 adds the member.
 
+This page goes hook by hook. [`features.md`](features.md) goes feature by feature, with how to see each
+working: a port goes down both.
+
 ## Where the rows go
 
 The build finds a row by its file and its name (`se_module_table` in
@@ -180,7 +183,7 @@ and light for every game; the row says what this game's events mean to it.
 | Members | What for |
 | --- | --- |
 | `draw_recorded`, `draw_listen`, `view_size`, `chat_font`, `chat_scale` | Its HUD in a recording or on a server, and in a match hosted here |
-| `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_hud`) |
+| `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_items`) |
 | `draw_loading`, `draw_joining` | Its loading and connecting screens |
 | `layout_up`, `page`, `page_input`, `draw_page`, `view_box`, `help_key`, `scores_key` | Its pages over the game, its scoreboard |
 | `direct_music`, `demo_fov_y` | Its music's director, its field of view |

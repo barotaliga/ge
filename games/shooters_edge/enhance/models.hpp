@@ -48,7 +48,14 @@ struct ModelOptions {
   // name, one call at a time (the files are made several at once, so in no fixed order); false
   // stops the stage (its error already set by the caller). None: not called.
   std::function<bool(const std::string& name, uint32_t done, uint32_t total)> each;
-  core::Leg leg;       // how far the files are, and giving them up (core/side_work.hpp)
+  core::Leg leg;  // how far the files are, and giving them up (core/side_work.hpp)
+  // `RunOptions::sooner` and `only_sooner`, by "models/<name>" and "sprites/<name>".
+  std::function<bool(const std::string& folder)> sooner;
+  bool only_sooner = false;
+  // The line kept of a file (by its path in the pack) an earlier run cut off made, null when it did
+  // not; and the keeping of one just made. One call at a time; none: every file is made.
+  std::function<const std::string*(const std::string& path)> kept;
+  std::function<void(const std::string& path, const std::string& line)> keep;
   int skin_scale = 4;  // the skins' scale (1, 2, 4 or 8); the rest of the texture options apply
 };
 

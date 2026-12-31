@@ -677,10 +677,33 @@ game finds.
 
 | Piece | What it does |
 | --- | --- |
-| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then walls and figures, the map a visitor opened before the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
+| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then the walls and right after them the figures of the maps visitors opened, then the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
 | `hub/fine.hpp` | The pages' own letters, scoreboards and banner: letters traced at once, pictures from the cache |
-| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures, packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed |
+| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures (a game of two programs keeps only what differs in the second's folder, so both are looked in, the second's first), packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed. A wall's bumps, a full-colour game's pictures and a whole screen's carry half the pixels, drawn back out by the page: q3dm6 is 13.6 MB (45.4 with every pixel), q3dm17 8.5 (24.8), dm2 with every figure 4.1 (7.0) |
 | `web/finer_look.hpp` | The page's half: lays them out as a cache in the page's memory, then makes the world and the bar again. That holds the picture for a moment, so no oftener than every 90 s |
+
+**A page's memory** ends at 2 GB, and a page that asks for more stops. So its look (`page_look`,
+`web/finer_look.hpp`) has a budget: a map's walls take at most 32 million texels, past which all of
+the largest are halved (`TextureSource::most_texels`); a picture of a full-colour game is at most
+512 wide; and what is drawn at once takes at most 288 MB unpacked, the map's walls first, then the
+figures and things in the match, with 96 MB more for the status bar, the menus and the letters
+(`classic/enhance/room.hpp`). What finds no room stays the pack's own, and the page's log says how
+many. Room is asked as a picture is read, so what lies in the cache and is not drawn costs none:
+q3dm6 with 521 pictures kept takes 169 MB, and none is left out. A level holds its colours once while it loads, reads each relief as it is
+laid, and gives the finest pictures back once the GPU has them (`free_finer_textures`,
+`free_uploaded`). The page's memory at its largest, in headless Chromium with everything upscaled:
+
+| | Before | Now |
+| --- | --- | --- |
+| q3dm6, 521 pictures kept from an earlier visit | 1199 MB | 568 MB |
+| q3dm6, 249 to 357 pictures taken over in the match | 1231 MB | 663 MB |
+| q2dm1, 215 pictures (now: kept from an earlier visit) | 726 MB | 662 MB |
+| dm2, 378 pictures taken over in the match | 775 MB | 766 MB |
+
+A world is let go before the next is made (a new round, a late figure, a take-over), so a page never
+holds two. The memory in use is level over reloads. What the page holds grows once or twice, as the
+free part is split up, then stays: q3dm6 made again 17 times went from 665 to 774 MB at the second
+and no further; dm2 made again 10 times stayed at 766 MB.
 
 A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
 

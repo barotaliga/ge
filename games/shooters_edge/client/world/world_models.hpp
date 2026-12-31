@@ -750,6 +750,11 @@ inline constexpr float kShadowAlone = -1e9f;
 // shrunk to a point; `as_torn`: the triangles it is drawn in, cut and all.
 bool body_triangles(const WorldModels& m, const Placed& p, double time_s, std::vector<float>& out,
                     bool as_torn = false);
+// Whether `p` is what a flame of the map's burns on: a torch of the game's (its painted flame its
+// own), or one hung on a wall.
+bool holds_flame(const WorldModels& m, const Placed& p);
+// Its triangles as body_triangles gives a model's, without its painted flame.
+void holder_triangles(const WorldModels& m, const Placed& p, std::vector<float>& out);
 // The point `a`, `b` (barycentric from its first corner) of triangle `tri` of `p`'s model as it
 // stands in its REST frame (frame 0), times its scale (m): where render/morph.hpp's MorphWound
 // sits.

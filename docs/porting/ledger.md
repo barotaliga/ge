@@ -126,4 +126,4 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 | Demos and TV | READY: the transport, TV, our own replay files, replays, DEMOS' board; its own format NONE | the same |
 | Bots | PART: the shared bots need a way over its maps: `WaySearch` walks any trace, no nav file needed | PART: nav over the converted map |
 | Online | READY: accounts, hub looks and boards | READY |
-| Small features | per row of `features.md` | per row |
+| Shared features | per row of `features.md` | per row |

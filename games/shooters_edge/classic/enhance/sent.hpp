@@ -12,8 +12,9 @@
 // letters), the width and the height (u16 each), then two parts, each a kind (u8), a size (u32) and
 // its bytes: the colours and the fourth channel (a relief's roughness, a letter's see-through,
 // a glow). A part is none (colours: the fourth channel's value in all three; the fourth: 255), a
-// JPEG, or its bytes as they are packed by zstd. What a JPEG would blur into something else (a
-// glow's edge, a letter's outline) goes by zstd.
+// JPEG, or its bytes as they are packed by zstd. A JPEG may hold the part at half the picture's
+// size (its own header says): it is drawn out to the whole as it is read. What a JPEG would blur
+// into something else (a glow's edge, a letter's outline) goes by zstd.
 //
 // ge:summary An enhanced picture packed small for a browser, and laid out there as a cache
 // ge:keywords sent-picture packed-picture hub browser download finer jpeg zstd cache place_sent

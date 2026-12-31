@@ -54,6 +54,13 @@ shooters_edge::client::SearchPath one_map() {
   return files;
 }
 
+std::vector<std::string> names_of(const std::vector<hub::FinerPath>& paths) {
+  std::vector<std::string> out;
+  out.reserve(paths.size());
+  for (const hub::FinerPath& p : paths) out.push_back(p.path);
+  return out;
+}
+
 }  // namespace
 
 TEST(a_pack_s_names_lead_to_the_cache_s_folders) {
@@ -99,11 +106,12 @@ TEST(what_is_there_is_packed_and_reads_as_the_game_s_cache_does) {
   of.textures = {"wall", "not_made_yet"};
   of.folders = {"models/soldier", "skins/none"};
   of.every_picture = true;
-  const std::vector<std::string> paths = hub::finer_paths(dir, of);
-  CHECK(paths == (std::vector<std::string>{"models/soldier/skin0.png", "pictures/enhanced/sbar.png",
-                                           "textures/wall/albedo.png", "textures/wall/emissive.png",
-                                           "textures/wall/relief.png"}));
-  hub::FinerFiles sent = hub::finer_of(dir, "q1", paths);
+  const std::vector<hub::FinerPath> paths = hub::finer_paths(dir, of);
+  CHECK(names_of(paths) ==
+        (std::vector<std::string>{"models/soldier/skin0.png", "pictures/enhanced/sbar.png",
+                                  "textures/wall/albedo.png", "textures/wall/emissive.png",
+                                  "textures/wall/relief.png"}));
+  hub::FinerFiles sent = hub::finer_of("q1", paths);
   CHECK(sent.size() == paths.size());
   size_t bytes = 0;
   for (const auto& [name, file] : sent) {
@@ -128,12 +136,74 @@ TEST(what_is_there_is_packed_and_reads_as_the_game_s_cache_does) {
   CHECK(bar.rgba[3] == 255 && bar.rgba[size_t{1200} * 4 + 3] == 0);
 
   // Packed once: the second time they are read back, and one that changed is packed again.
-  CHECK(hub::finer_of(dir, "q1", paths) == sent);
+  CHECK(hub::finer_of("q1", paths) == sent);
   picture(dir / "models/soldier/skin0.png", 64, 32, {200, 80, 70, 255}, {10, 20, 30, 255});
   fs::last_write_time(dir / "models/soldier/skin0.png",
                       fs::file_time_type::clock::now() + std::chrono::seconds(5));
-  const hub::FinerFiles again = hub::finer_of(dir, "q1", paths);
+  const hub::FinerFiles again = hub::finer_of("q1", paths);
   CHECK(again[0] != sent[0] && again[1] == sent[1]);
+}
+
+TEST(a_full_colour_game_s_pictures_keep_their_size_and_their_outlines) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_finer_wide";
+  ge::test::clear_dir(root);
+  const fs::path dir = root / "cache";
+  picture(dir / "pictures/enhanced/icons/shell.png", 128, 128, {180, 90, 40, 255},
+          {180, 90, 40, 0});
+  fs::create_directories(dir / "packed/textures");  // packed as it was before
+  hub::FinerNames of;
+  of.pictures = {"icons/shell"};
+  for (const auto& [name, file] : hub::finer_of("q3", hub::finer_paths(dir, of)))
+    CHECK(ge::classic::place_sent(root / "page", file));
+  CHECK(!fs::exists(dir / "packed"));
+  ge::assets::Image icon;
+  CHECK(ge::classic::cached_picture(root / "page" / ge::classic::kSentFolder / "q3", "icons/shell",
+                                    32, 32, &icon) == 4);
+  CHECK(icon.width == 128 && near(icon.rgba[0], 180) && near(icon.rgba[2], 40));
+  CHECK(icon.rgba[size_t{63} * 4 + 3] == 255 && icon.rgba[size_t{64} * 4 + 3] == 0);
+}
+
+TEST(a_second_program_s_own_come_first_and_the_rest_from_the_pack_s) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_finer_second";
+  ge::test::clear_dir(root);
+  const fs::path first = root / "cache", second = first / ge::classic::kSecondProgram;
+  const std::array<uint8_t, 4> red = {200, 20, 20, 255}, blue = {20, 20, 200, 255};
+  picture(first / "textures/wall/albedo.png", 64, 64, red, red);
+  picture(first / "textures/wall/relief.png", 64, 64, red, red);
+  picture(first / "textures/door/albedo.png", 64, 64, red, red);
+  picture(first / "pictures/enhanced/bar.png", 64, 32, red, red);
+  picture(first / "pictures/enhanced/face.png", 64, 32, red, red);
+  picture(first / "skins/coat/albedo.png", 64, 32, red, red);
+  picture(second / "textures/wall/albedo.png", 64, 64, blue, blue);
+  picture(second / "pictures/enhanced/face.png", 64, 32, blue, blue);
+
+  hub::FinerNames of;
+  of.textures = {"wall", "door"};
+  of.folders = {"skins/coat"};
+  of.pictures = {"face", "bar"};
+  const std::vector<hub::FinerPath> paths = hub::finer_paths(second, of);
+  // The second's wall has no relief: the first's is of another wall.
+  CHECK(names_of(paths) ==
+        (std::vector<std::string>{"pictures/enhanced/bar.png", "pictures/enhanced/face.png",
+                                  "skins/coat/albedo.png", "textures/door/albedo.png",
+                                  "textures/wall/albedo.png"}));
+  hub::FinerNames every;
+  every.every_picture = true;
+  CHECK(names_of(hub::finer_paths(second, every)) ==
+        (std::vector<std::string>{"pictures/enhanced/bar.png", "pictures/enhanced/face.png"}));
+  // The first program is not handed the second's.
+  for (const hub::FinerPath& p : hub::finer_paths(first, of)) CHECK(p.under == first);
+
+  for (const auto& [name, file] : hub::finer_of("q1", paths))
+    CHECK(ge::classic::place_sent(root / "page", file));
+  const fs::path there = root / "page" / ge::classic::kSentFolder / "q1";
+  ge::assets::Image face, bar;
+  CHECK(ge::classic::cached_picture(there, "face", 64, 32, &face) == 1);
+  CHECK(ge::classic::cached_picture(there, "bar", 64, 32, &bar) == 1);
+  CHECK(near(face.rgba[2], 200) && near(bar.rgba[0], 200));
+  std::vector<uint8_t> wall;
+  CHECK(ge::classic::cached_texture(there, "wall", 64, 64, &wall));
+  CHECK(near(wall[2], 200));
 }
 
 TEST(a_game_this_hub_does_not_have_has_nothing_to_come) {

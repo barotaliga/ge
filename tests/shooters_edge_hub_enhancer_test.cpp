@@ -99,6 +99,24 @@ TEST(every_game_s_pictures_come_before_any_game_s_textures) {
   CHECK(at("Upscaling Beta's textures") < std::ptrdiff_t(heard.size()));
 }
 
+TEST(a_match_s_own_walls_and_figures_come_before_the_other_walls) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_enhancer_first";
+  ge::test::clear_dir(root);
+  const fs::path dir = ge::classic::pack_dir(root / "cache", install(root / "a", 9));
+  heard.clear();
+  const ce::RunOptions how = quick();
+  hub::Enhancer e(root / "cache", &how);
+  e.want("a", "Alpha", (root / "a").string());
+  e.sooner("a", {"models/thing"});  // while the HUD is made
+  CHECK(within_a_minute([&] { return !e.making("a"); }));
+  const auto models = std::ranges::find(heard, "Upscaling Alpha's models");
+  const auto walls = std::ranges::find(heard, "Upscaling Alpha's textures");
+  CHECK(models != heard.end() && walls != heard.end() && models < walls);
+  CHECK(!ge::classic::recorded_key(dir, "textures").empty());
+  CHECK(!ge::classic::recorded_key(dir, "models").empty());
+  CHECK(fs::exists(dir / "models/index.txt") && !fs::exists(dir / "models.partial"));
+}
+
 TEST(one_that_was_stopped_is_taken_up_by_the_next) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_hub_enhancer_again";
   ge::test::clear_dir(root);
@@ -110,8 +128,8 @@ TEST(one_that_was_stopped_is_taken_up_by_the_next) {
   }
   hub::Enhancer e(root / "cache", &how);
   e.want("a", "Alpha", (root / "a").string());
-  e.sooner("a", {"wall"});
-  e.sooner("nobody", {"wall"});  // a game never asked for
+  e.sooner("a", {"textures/wall"});
+  e.sooner("nobody", {"textures/wall"});  // a game never asked for
   CHECK(within_a_minute([&] { return !e.making("a"); }));
   CHECK(!ge::classic::recorded_key(dir, "textures").empty());
 }

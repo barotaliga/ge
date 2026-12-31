@@ -195,6 +195,26 @@ TEST(a_fires_flame_wanders_a_few_centimetres_and_a_lamp_of_glass_stands_still) {
   CHECK(off[0] == 0 && off[1] == 0 && off[2] == 0);
 }
 
+TEST(a_fires_shadows_are_thrown_from_the_middle_of_its_gas) {
+  const ba::Scene s = three_lights();
+  // The lamp at the torch's head: straight up from it, into the flame and not over its tip.
+  float up[3];
+  ba::fire_stand(s.lights[0], s.lights[0].pos, false, up);
+  const double height = ba::fire_height(s.lights[0]) * ge::bsp::kUnitM;
+  CHECK(up[1] > 0.05f && up[1] < height);
+  // A lamp a step out from the flame, as maps have them: the same place.
+  const double out[3] = {s.lights[0].pos[0] + 0.3, s.lights[0].pos[1], s.lights[0].pos[2]};
+  float off[3];
+  ba::fire_stand(s.lights[0], out, false, off);
+  CHECK(std::abs(off[0] + 0.3f - up[0]) < 1e-5f && std::abs(off[1] - up[1]) < 1e-5f);
+  // One too far from it to be its own stands where the map has it, and so does a lamp of glass.
+  const double far[3] = {out[0] + ba::kFireStandM + 0.5, out[1], out[2]};
+  ba::fire_stand(s.lights[0], far, false, off);
+  CHECK(off[0] == 0 && off[1] == 0 && off[2] == 0);
+  ba::fire_stand(s.lights[1], s.lights[1].pos, false, off);
+  CHECK(off[0] == 0 && off[1] == 0 && off[2] == 0);
+}
+
 TEST(a_lamp_burns_in_the_fire_it_stands_at) {
   using Kind = ge::bake::LightKind;
   struct Case {

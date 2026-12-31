@@ -295,7 +295,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.caster_lights = kCastsAt[at] ? casters : 0;
     // Under the lamps' own light (r_living) a figure stands in the light of a few of them alone: a
     // quarter of that many shade it.
-    base.living_shades = stops.shadows == Stop::off ? 0 : (casters + 3) / 4;
+    base.living_shades = stops.shadows == Stop::off ? 1 : (casters + 3) / 4;  // the level's own
     base.overlay_lights = 2 * casters;
     base.soft_casters = kSoftAt[at];
     base.capsules = kCapsulesAt[at];

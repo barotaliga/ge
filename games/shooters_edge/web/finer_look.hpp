@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/app/look.hpp"
 #include "web/fetch_files.hpp"
 #include "web/finer.hpp"
 #include "web/viewer_args.hpp"
@@ -29,6 +30,19 @@
 namespace shooters_edge::web {
 
 inline constexpr double kAgainS = 90;
+
+// A PAGE'S LOOK: the game's own, kept to what a page has memory for. A map's walls take this many
+// texels at most, upscaled (4 bytes each, and up to three times that while the map loads), and
+// a model's picture is this wide at most: past either it is drawn at half its upscaled size, so a
+// match goes on whatever the hub has made. WHAT IS DRAWN AT
+// ONCE has the room below (classic/enhance/room.hpp): a map's walls first, then the figures and
+// things in the match, and the flat pictures theirs. What finds none stays the pack's own. So a
+// page stays well below its limit (cmake/Web.cmake).
+inline constexpr uint64_t kPageWallTexels = uint64_t{32} << 20;
+inline constexpr uint32_t kPagePictureSide = 512;
+inline constexpr uint64_t kPageWorldBytes = uint64_t{288} << 20;
+inline constexpr uint64_t kPageFlatBytes = uint64_t{96} << 20;
+look::Picture page_look();
 
 class FinerLook {
  public:
@@ -41,6 +55,7 @@ class FinerLook {
  private:
   bool lay_out(const std::vector<uint8_t>& pak);
   void point(bool on);
+  void say_left();
 
   ge::web::FileStore& kept_;
   ge::web::Finer fetch_;
@@ -48,6 +63,7 @@ class FinerLook {
   bool on_ = false;    // drawn finer, when there is anything to
   bool have_ = false;  // something came
   bool owed_ = false;  // something came that is not drawn yet
+  uint64_t left_ = 0;  // pictures said to have found no room
   double last_s_ = -kAgainS;
 };
 
