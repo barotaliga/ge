@@ -67,6 +67,7 @@ router's Skills table and the directories against each other.
 | `services` | Platform services: achievements, stats, leaderboards, cloud, presence, friends, overlay, DLC and screenshots behind one interface; the simulated and offline stores; Steam's backend; Discord's presence |
 | `mod` | Mods in C++: the C ABI each way and how it grows, the manifest and the loader, the state block and determinism, a game's mod seam, `ge mod`, the sample mod and the `mod` lab |
 | `window-recipes` | A game's window driven by a recipe cfg: `sleep`, menu keys and ids, the page read as text, screenshots, the runner |
+| `move-scripts` | A player moved by a text file: movement scripts (`ge-moves 1`: hold, turn, face, until) written from nothing or a player's recording, run with `controls_play ... log`, corrected from the console's log |
 | `game-pictures` | A picture of a game that repeats: a spot staged headless, the original's, a demo's moment, one setting before and after, motion; the player's settings left alone |
 | `layering` | Which rung a piece belongs on: the checklist, the baseline every game gets, the audit for code sitting too high |
 | `plugins` | Engine, plugin or game: where code lives, adding a plugin, moving code between homes |

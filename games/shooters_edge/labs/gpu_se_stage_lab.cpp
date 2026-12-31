@@ -31,7 +31,8 @@
 //
 // ge:summary Lab: a served level with bodies placed, burning, firing, things used or broken
 // ge:keywords lab se-stage staging stage-hooks screenshot set-on-fire fire-weapon use break sign
-// ge:keywords film-from-the-eyes v_jolt knocked fall served-level noclip camera one-moment any-game
+// ge:keywords ruleset smackdown competition film-from-the-eyes v_jolt knocked fall
+// ge:keywords served-level noclip camera one-moment any-game
 // ge:keywords walk walk-through film flashlight view-bob
 // ge:skill game-pictures shooter labs
 #include <algorithm>
@@ -45,6 +46,7 @@
 #include <utility>
 #include <vector>
 
+#include "console/ruleset.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
@@ -55,6 +57,7 @@
 #include "shooter/pmove.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
+#include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
@@ -467,6 +470,18 @@ void draw(gl::Lab& lab, ge::gpu::Device& device, const cl::SearchPath& files, co
   ge::console::Console con;
   shooters_edge::look::add_picture_cvars(con, look);
   look.overhead.signs = !stage.sign.empty();
+  // `--ruleset`: the same moments as a player held to that competition ruleset sees them.
+  ge::console::Rulesets rules(con);
+  if (const std::string held = lab.arg("ruleset"); !held.empty()) {
+    const auto* module = cn::net_module(stage.game);
+    const auto own = module != nullptr && module->rulesets != nullptr
+                         ? module->rulesets()
+                         : std::span<const ge::console::Ruleset>();
+    rules.set_book(own.empty() ? ge::classic::competition_rulesets() : own);
+    con.execute("ruleset " + held);
+    rules.update();
+    for (const std::string& line : con.output()) lab.note(line);
+  }
   con.execute(lab.cvars());
   const auto size = lab.arg_nums("size");
   const fs::path file = scratch / (stage.game + "." + cn::net_module(stage.game)->record_ext);
@@ -700,6 +715,7 @@ const gl::LabSpec kSpec{
      {"film", "", "an .mp4 the staged time is filmed into through the camera's eyes"},
      {"keep", "", "a file the camera's recording is kept in, for se -demovideo"},
      {"look", "modern", "modern, or classic: the packs as they are"},
+     {"ruleset", "", "drawn under that competition ruleset: smackdown, competition"},
      {"hud", "0", "1: the camera's own HUD in the picture"},
      {"size", "960,540", "the picture's width and height, px"}},
     "",

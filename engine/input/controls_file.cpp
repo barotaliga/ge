@@ -150,35 +150,6 @@ std::string log_line(const Event& e, const std::vector<DeviceInfo>& plugged, boo
   return {};
 }
 
-// One line of the header into `start`; false when it does not read. `mine` false: no header line.
-bool read_start_line(std::string_view line, ControlsStart& start, bool& mine) {
-  std::string_view rest = line;
-  const std::string_view kind = take_word(rest);
-  mine = true;
-  if (kind == "start") {
-    ControlsPlace p;
-    if (!read_place(text::split_words(line), p)) return false;
-    start.place = p;
-  } else if (kind == "set" || kind == "alias") {
-    const std::string name(take_word(rest));
-    if (name.empty()) return false;
-    (kind == "set" ? start.settings : start.aliases).emplace_back(name, unescaped(rest));
-  } else if (kind == "bind") {
-    std::string mode = "game", key(take_word(rest));
-    if (key.size() > 1 && key[0] == '-') {
-      mode = key.substr(1);
-      key = take_word(rest);
-    }
-    if (key.empty()) return false;
-    start.binds.push_back({mode, key, unescaped(rest)});
-  } else if (kind.size() > 1 && kind.back() == ':') {
-    start.set_fact(kind.substr(0, kind.size() - 1), unescaped(rest));
-  } else {
-    mine = false;
-  }
-  return true;
-}
-
 // The pictures' lines, read one at a time into `file`.
 struct FrameReader {
   ControlsFile& file;
@@ -513,6 +484,34 @@ std::string write_controls(const ControlsFile& file) {
   return file.complete ? out + w.end() : out + "\n";
 }
 
+bool read_controls_start(std::string_view line, ControlsStart& start, bool& mine) {
+  std::string_view rest = line;
+  const std::string_view kind = take_word(rest);
+  mine = true;
+  if (kind == "start") {
+    ControlsPlace p;
+    if (!read_place(text::split_words(line), p)) return false;
+    start.place = p;
+  } else if (kind == "set" || kind == "alias") {
+    const std::string name(take_word(rest));
+    if (name.empty()) return false;
+    (kind == "set" ? start.settings : start.aliases).emplace_back(name, unescaped(rest));
+  } else if (kind == "bind") {
+    std::string mode = "game", key(take_word(rest));
+    if (key.size() > 1 && key[0] == '-') {
+      mode = key.substr(1);
+      key = take_word(rest);
+    }
+    if (key.empty()) return false;
+    start.binds.push_back({mode, key, unescaped(rest)});
+  } else if (kind.size() > 1 && kind.back() == ':') {
+    start.set_fact(kind.substr(0, kind.size() - 1), unescaped(rest));
+  } else {
+    mine = false;
+  }
+  return true;
+}
+
 bool read_controls(std::string_view src, ControlsFile& file, std::string& error) {
   file = {};
   const bool whole = src.empty() || src.back() == '\n';
@@ -538,8 +537,10 @@ bool read_controls(std::string_view src, ControlsFile& file, std::string& error)
       break;
     }
     bool mine = false, ok = true;
-    if (file.frames.empty()) ok = read_start_line(line, file.start, mine);
+    if (file.frames.empty()) ok = read_controls_start(line, file.start, mine);
+    const size_t before = file.frames.size();
     if (!mine) ok = frames.line(line);
+    for (size_t f = before; f < file.frames.size(); f++) file.frames[f].line = n;
     if (ok) continue;
     if (!whole && i + 1 == all.size()) break;  // cut in the middle of its last line
     error = "line " + std::to_string(n) + " does not read: " + std::string(line.substr(0, 60));
@@ -573,6 +574,11 @@ void tidy_controls(ControlsFile& file, std::string_view (*name_of)(uint16_t)) {
     }
   }
   if (opened < file.frames.size() && typed.find("contr") <= 1) file.frames.resize(opened);
+  // The keys that started and stopped it: on another player's machine they may do something else.
+  for (ControlsFrame& f : file.frames)
+    std::erase_if(f.q.events, [&](const Event& e) {
+      return e.type == EventType::key && bound_to(name_of(e.code)).starts_with("controls_");
+    });
 
   for (const ControlsFrame& f : file.frames)
     for (const Event& e : f.q.events)
