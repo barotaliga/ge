@@ -1,6 +1,6 @@
 ---
 name: port-game
-description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit (tech kit) a game on an already ported technology links (kits/gen3) and the pattern for it: what the kit holds, what the game holds, how it plugs in, how a missing part is asked for (§ 7), its module for the standalone bots (bot/<id>), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, enhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
+description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit (tech kit) a game on an already ported technology links (kits/gen3) and the pattern for it: what the kit holds, what the game holds, how it plugs in, how a missing part is asked for (§ 7), its module for the standalone bots (bot/<id>), the one checklist of every shared feature a new game connects (docs/porting/features.md), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, enhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
 ---
 
 # Port a game: the whole port, in one shape
@@ -16,7 +16,7 @@ names before that step's first edit. Read the lessons first: `make lessons ARGS=
 
 ## 1. The target, before anything
 
-Read these four, in this order. They are the spec. This skill only routes to them:
+Read these five, in this order. They are the spec. This skill only routes to them:
 
 1. `docs/porting-games.md` § The module structure and § One shape for every game. The folders,
    the module rules, and per area the pattern, its best example and where each game stands.
@@ -27,6 +27,9 @@ Read these four, in this order. They are the spec. This skill only routes to the
 4. `docs/porting/hooks.md`: every member of every row a game fills, by step, and the shared tables
    that gain a row. Copy its lists into the ledger on day one and mark each filled or left out with
    the reason: a member left null is no error, only something a player never sees.
+5. `docs/porting/features.md`: THE ONE CHECKLIST of every feature the games share, big and small,
+   where a new game connects each and how to see it working. It grows with every shared feature
+   built, so read it as it stands today and copy its rows into the ledger too.
 
 When a game's column in § One shape says Missing or Needs, that game is in debt. Copy the area's
 Best example column, never the game the new one happens to resemble.
@@ -82,6 +85,7 @@ link them and writes only to its own module.
 | 15. Remix, every `cr_` part both ways, on the code the game itself plays through since step 5 (§ 4, one path) | `classic`, `enhance` | Each part is played by bots in another game with a digest, and its home-against-borrowed test passes |
 | 16. The live map adapter | `replay` | The live map draws its items and players: the module has a `sample_recording` and `shooters_edge_live_map_games_test` passes with it |
 | 17. Action replays and autotrack: its events off the match's state, each moment's start, beats and two weights | `replay` | `docs/porting/demos.md` § Action replays and autotrack, every point; a launched kill and a hot streak found and replayed in a test |
+| 18. Every shared feature connected | the skill of each row's subject | `docs/porting/features.md` gone down from top to bottom: each row connected and looked at in this game by its "See that it works", or a named gap with its reason in the game's row file. New rows since step 0 included |
 
 Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledger`), its labs
 run before and after (`labs`), and `make precheck` before the push (`commit`). A step that reads
@@ -92,6 +96,10 @@ strict by default: `docs/porting-games.md` § The rules a module is held to, rul
 DEMOS' scores, the hub's look and board and the stage hooks each decide something about the FIRST
 map, figure, blow, recording or scoreboard. `docs/porting/README.md` § From the first day says which;
 the ledger plans them before the first line of code.
+
+**A port is done at step 18, not at 17.** What is missed is never the big systems but what was built
+last week: the menu's new row, a recording's own description, a pointer, the ruleset's fair
+mirrors. None of them fails a test when it is left out.
 
 ## 4. Lift, never copy
 

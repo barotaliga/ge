@@ -55,6 +55,10 @@ squash-merged). The body contains:
 - **Evidence**: the golden tests added (rows × functions, all bit-exact), and the labs of
   the subject run before and after (the `--compare` table and the captioned pictures that
   moved; the `labs` skill). If a lab's digest moved on purpose, say which and why.
+- **Shared feature** (only when the PR builds or changes one that more than one classic game has): its row in
+  `docs/porting/features.md`, in this PR: what it is, where it lives, what a new game hands in
+  ("nothing" is an answer), how to see it working. Every game already in is connected, or named
+  under Gaps there. Without the row the feature is not done and its milestone is not `done`.
 - **Next step**: the next open row.
 
 ## 5. Green, then merge
