@@ -23,10 +23,15 @@
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 #include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -34,6 +39,7 @@ namespace {
 namespace br = ge::brush;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;
+namespace gc = ge::classic;
 namespace g3 = ge::gen3;
 namespace gn = ge::net;
 namespace gs = ge::server;
@@ -662,4 +668,74 @@ TEST(who_joins_is_told_whose_things_a_match_is_played_with) {
     CHECK(info.find("\\cr_enabled\\1") != std::string::npos);
     CHECK_MSG(info.find("\\cr_items\\q3") != std::string::npos, info);
   }
+}
+
+// A round decided is told once: to our masters as a report, and to a recording of it.
+TEST(a_round_decided_is_told_with_who_did_what) {
+  const fs::path root = write_maps("ge_rtcw_match_told");
+  Match m(on(root));
+  if (m.game == nullptr) return;
+  m.type("addbot Fritz axis");
+  m.type("addbot Arthur allies");
+  m.type("addbot Kenneth allies");
+  m.run(12);
+  sv::RtcwGameRules& r = m.serve().rules;
+  CHECK(r.rounds.stage == sv::RtcwStage::kFight);
+  const auto slot = [&r](std::string_view name) {
+    for (size_t n = 0; n < r.seats.size(); ++n)
+      if (r.seats[n].name == name) return int32_t(n);
+    return -1;
+  };
+  const int32_t fritz = slot("Fritz"), arthur = slot("Arthur"), kenneth = slot("Kenneth");
+  CHECK(fritz >= 0 && arthur >= 0 && kenneth >= 0);
+  if (fritz < 0 || arthur < 0 || kenneth < 0) return;
+  // The bots may have met already: from here on only what follows counts.
+  for (sv::RtcwMatchPlayer& p : r.match.players) p.tally = {};
+  const auto fell = [&r](int32_t who, int32_t by, int32_t cause) {
+    r.game.clients[size_t(who)].move_type = 0;
+    sv::rtcw_match_die(r, {.target = who, .attacker = by, .cause = cause});
+  };
+  fell(fritz, arthur, gc::kRtcwMpDeathVenom);
+  fell(kenneth, arthur, gc::kRtcwMpDeathVenom);
+  fell(arthur, arthur, gc::kRtcwMpDeathSuicide);
+  fell(fritz, -1, gc::kRtcwMpDeathFalling);
+  ge::net::MatchReport told;
+  CHECK(!m.kind.match_report(m.game, told));
+  CHECK(m.type("kick Kenneth"));
+  sv::rtcw_match_set_winner(r, 1);
+  sv::rtcw_match_end_round(r);
+  CHECK(m.kind.match_report(m.game, told));
+  ge::net::MatchReport again;
+  CHECK(!m.kind.match_report(m.game, again));
+  CHECK(told.map == "mp_hall" && told.mode == "objective" && told.teams.size() == 2);
+  CHECK(told.duration_ms > 0);
+  CHECK_MSG(told.players.size() == 3, std::to_string(told.players.size()));
+
+  namespace md = ge::replay::metadata;
+  md::Demo demo;
+  md::Match& match = md::add_match(demo, told);
+  m.kind.demo_match(m.game, told, demo, match);
+  CHECK(demo.game == "rtcw" && !demo.mod);
+  CHECK(match.mode_name == "Objective");
+  CHECK(match.winner && match.winner->team == "Allies");
+  size_t met = 0;
+  for (size_t n = 0; n < told.players.size() && n < match.players->size(); ++n) {
+    const ge::net::ReportPlayer& p = told.players[n];
+    const md::MatchPlayer& to = (*match.players)[n];
+    CHECK(p.bot);
+    if (p.name == "Arthur") {
+      ++met;
+      CHECK(p.frags == 1 && p.team_kills == 1 && p.suicides == 1 && p.deaths == 1);
+      CHECK(p.team == "Allies" && to.stats && to.stats->kills == 1);
+      CHECK(to.stats->weapons.size() == 1 && to.stats->weapons[0].first == "venom");
+      CHECK(!to.left && to.more.size() == 1 && to.more[0].key == "x_ge_class");
+    } else if (p.name == "Fritz") {
+      ++met;
+      CHECK(p.team == "Axis" && p.deaths == 2 && to.stats->world_deaths == 1);
+    } else {
+      ++met;
+      CHECK(p.name == "Kenneth" && to.left == true && p.deaths == 1);
+    }
+  }
+  CHECK(met == 3);
 }

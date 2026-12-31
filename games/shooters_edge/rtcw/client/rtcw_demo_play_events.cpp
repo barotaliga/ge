@@ -225,10 +225,11 @@ void own_felt(DemoState& s, Play& p, const Happened& h) {
 
 // A death for the match scan (rtcw_moments.hpp), and the score it makes: every enemy brought down
 // one, a man of one's own side one less.
-void death_counted(DemoState& s, const Play& p, const Happened& h) {
+void death_counted(DemoState& s, Play& p, const Happened& h) {
   const int32_t dead = h.who->other_entity, by = h.who->other_entity2;
   const auto slot = [&s](int32_t n) { return n >= 0 && size_t(n) < s.frags.size(); };
   if (!slot(dead)) return;
+  p.deaths.push_back({.dead = dead, .by = slot(by) ? by : -1, .cause = h.parm});
   take_notice(s, {.victim = dead,
                   .killer = slot(by) ? by : -1,
                   .what = rtcw_moment_word(h.parm, p.worn),

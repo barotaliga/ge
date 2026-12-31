@@ -24,6 +24,11 @@ inline constexpr int32_t kRtcwMpDeathKnife = 12, kRtcwMpDeathKnifeBehind = 14,
                          kRtcwMpDeathSlime = 51, kRtcwMpDeathLava = 52, kRtcwMpDeathCrush = 53,
                          kRtcwMpDeathFalling = 55, kRtcwMpDeathSuicide = 56,
                          kRtcwMpDeathTriggerHurt = 58;
+// Nobody's doing (water, a fall, the map), though the game may name the dead man himself.
+constexpr bool rtcw_mp_mishap(int32_t cause) {
+  return (cause >= kRtcwMpDeathWater && cause <= kRtcwMpDeathFalling) ||
+         cause == kRtcwMpDeathTriggerHurt;
+}
 
 // Health: at or under the first a body comes apart, under the second it waits at once.
 inline constexpr int32_t kRtcwMpGibLine = -175, kRtcwMpLimboLine = -150;

@@ -7,12 +7,14 @@
 // ge:test tests/rtcw_adapter_test.cpp
 
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_trim.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_eyes.hpp"
+#include "shooters_edge/rtcw/client/rtcw_metadata.hpp"
 #include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
 #include "shooters_edge/rtcw/client/rtcw_sample_match.hpp"
 #include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
@@ -22,6 +24,9 @@
 namespace shooters_edge::client {
 
 void rtcw_demo_board(const DemoState& s, DemoBoard& b);  // rtcw_demo_board.cpp
+bool rtcw_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
+               std::vector<uint8_t>& out, std::string& error);  // rtcw_trim.cpp
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kRtcwMetadataReader};
 
 extern const ClientModule rtcw_client_module;
 const ClientModule rtcw_client_module{.id = "rtcw",
@@ -29,6 +34,9 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_begin = &rtcw_play_open,
                                       .demo_next = &rtcw_play_next,
                                       .demo_board = &rtcw_demo_board,
+                                      .metadata_readers = kMetadata,
+                                      .metadata_words = &rtcw_metadata_words,
+                                      .demo_trim = &rtcw_trim,
                                       .sample_recording = &rtcw_sample_match,
                                       .demo_follow = &rtcw_demo_follow,
                                       .live_eye = &RtcwDemoEyes::live_eye,
