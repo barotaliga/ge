@@ -31,15 +31,23 @@
 //   keep theirs; with none, the series' config is the one reset. With a name, it deletes that named
 //   config alone. `cfg_reset` is everything: the engine's reset with `all` (every config layer, the
 //   series' config, the games' settings with the rest), so the next start is a first run.
+// - **A reset a file asks for** (a mod's `autoexec.cfg`, a config of someone else's run with
+// `exec`)
+//   deletes and saves nothing and keeps the games: only a player's own word (typed, a key, a menu,
+//   the command line) empties their configs. While the configs of a start or of a game being
+//   loaded run (`ConfigsRunning`) it is left out whole, or the settings just read would be gone
+//   from the next save.
 //
 // ge:summary A classic game's own config over the series' one: cfg_save_game, cfg_load_game, resets
 // ge:keywords game-config per-game-config override cfg_save_game cfg_load_game cfg_reset_game
 // ge:keywords game_config_name config-layer named-config series-config reload_global
+// ge:keywords configs-running reset-from-a-file lost-settings
 // ge:skill classic console
 // ge:test tests/classic_game_configs_test.cpp
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -69,6 +77,18 @@ int put_back_defaults(ge::console::Console& con,
                       const std::function<bool(std::string_view)>& keeps = {});
 // The loaded game's own config named among the config layers `cfg_reset all` deletes (once).
 void register_game_config(ge::console::Console& con);
+
+// Held while the configs of a start, or of a game being loaded, run (§ A reset a file asks for).
+class ConfigsRunning {
+ public:
+  explicit ConfigsRunning(ge::console::Console& con);
+  ~ConfigsRunning();
+  ConfigsRunning(const ConfigsRunning&) = delete;
+  ConfigsRunning& operator=(const ConfigsRunning&) = delete;
+
+ private:
+  std::shared_ptr<int> held_;
+};
 
 // What the commands need of the window.
 struct GameConfigHost {

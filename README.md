@@ -46,6 +46,13 @@ make quake3                 # one classic game alone (also: make quake, make qua
 - **Fall Line** starts at its menu over a generated mountain; the keys are A and D (or the
   arrows) to steer, W to tuck, S to brake, SPACE to jump and C for the camera.
 
+## Troubleshooting
+
+**On a Mac the view stops for a moment each time I click.** A program that snaps windows into place,
+such as Magnet, looks at every click before the game gets it, and the mouse's movement waits behind
+it. Quit that program while you play. If it can ignore single programs, telling it to ignore the game
+may be enough. The game's console says so when your clicks keep arriving late.
+
 ## What it is
 
 - **Deterministic.** The simulation produces the same IEEE 754 doubles for the same seed and

@@ -730,8 +730,7 @@ TEST(every_game_starts_with_the_same_wide_and_still_view) {
     if (id != "q3" && id != "rtcw") continue;
     const con::Cvar* lean = v.find("cg_runroll");
     CHECK(lean != nullptr && lean->number == 0 && lean->is_default());
-    // So is Quake III Arena's own bob, as v_bob is.
-    if (id != "q3") continue;
+    // So is their own bob, as v_bob is.
     for (const char* name : {"cg_bobup", "cg_bobpitch", "cg_bobroll"}) {
       const con::Cvar* bob = v.find(name);
       CHECK_MSG(bob != nullptr && bob->number == 0 && bob->is_default(), name);

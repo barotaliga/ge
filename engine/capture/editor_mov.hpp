@@ -6,8 +6,8 @@
 // lengths of whole RGB pixels, so what is read back is what was drawn. It is the one lossless
 // codec that Final Cut Pro, DaVinci Resolve and Premiere Pro each list as one they read on a Mac;
 // uncompressed 4:2:2, which they also share, halves the colours, and a sequence of still pictures
-// is not on Final Cut's list. A drawn scene has few runs, so the size is close to three bytes a
-// pixel (`editor_mov_bytes`).
+// is not on Final Cut's list. macOS's own players have no decoder for it: ProRes is for them. A
+// drawn scene has few runs, so the size is close to three bytes a pixel (`editor_mov_bytes`).
 //
 // Or, on a Mac, Apple ProRes (prores.hpp): far smaller, and not lossless.
 //
