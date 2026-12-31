@@ -30,7 +30,6 @@
 #include "bsp/app/bsp_sky_wall.hpp"
 #include "bsp/app/bsp_views.hpp"
 #include "bsp/app/draw_data.hpp"
-#include "bsp/app/bsp_pool_air.hpp"
 #include "bsp/app/material_over.hpp"
 #include "bsp/app/sky_behind.hpp"
 #include "bsp/app/sky_box.hpp"
@@ -328,13 +327,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   const look::Look lk = world_look(f);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
-  f.on = look::liquids_drawn(
-      *f.picture, f.extras && eye_in_solid_water(*f.extras, view.eye, f.picture->water_clear));
-  // r_water_under 0: an eye in a liquid is shown none of ours, only the game's own surface, plain.
-  const bool plain_under =
-      f.picture->water_under == 0 && f.has_map &&
-      ba::liquid(ba::cell_of(f.scene.map, view.eye[0], view.eye[1], view.eye[2]));
-  if (plain_under) f.on.water = f.on.slime = f.on.lava = false;
+  f.on = look::liquids_drawn(*f.picture);
   // r_drawworld 0: the world's liquids are the world's too (none of the engine's water over them).
   if (!f.picture->q3fx.draw_world) f.on.water = f.on.slime = f.on.lava = false;
   // The classic look's pull to the palette is the software renderer's (vid_ref soft); the 3D-card
@@ -442,7 +435,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   // See-through liquids: the map's, else the player's, solid where the server keeps them so.
   look::liquid_alphas(*f.picture, f.liquid_alpha, fx.see_through, o.liquid_alpha);
-  o.plain_liquids = plain_under;
   // Teleporter fields that are a see-through glow, as their own materials draw them: never
   // a wall to look through, so not the server's to keep solid.
   if (row.field_glow > 0) o.liquid_alpha[3] = row.field_glow;
@@ -457,7 +449,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (f.extras) {
     GE_ZONE("world.dress");
     if (f.picture) set_extras_flames(*f.extras, f.picture->draw_flame);
-    if (f.picture) set_extras_mirrors(*f.extras, f.picture->mirrors, f.picture->water_clear);
+    if (f.picture)
+      set_extras_mirrors(*f.extras, f.picture->mirrors, f.picture->water_clear,
+                         f.picture->water_under != 0);
     dress_extras(*f.extras, view, o);
   } else {
     dress_switches(f.on, o);

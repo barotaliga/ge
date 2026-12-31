@@ -376,10 +376,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // 2: the same, but a face its map paints see-through stays so (Quake II's maps have some). 1: as
   // the map, r_wateralpha and the quality have it.
   int water_clear = 1;
-  // r_water_under: what an eye inside a liquid sees of its surface. 1: as the look has it (the
-  // modern look's window onto the world above, the game's own texture where the liquid is solid);
-  // 0: one plain, opaque colour in either look, with no window, no texture and nothing mirrored. A
-  // surface the map itself paints see-through stays the game's own, without our window or mirror.
+  // r_water_under: what a swimmer sees of the room over the modern look's water. 1: all of it,
+  // through the surface's window; 0: nothing, the surface closed from below, its waves mirroring
+  // the water under it. A water nobody sees through (`water_clear`) is closed whatever this says.
   int water_under = 1;
   // r_mirrors: what the picture's mirrors show: 0 none, no floor, wet blood, liquid,
   // window or teleporter mirrors anything; 1 all that stands before them; 2 the level alone, no
@@ -499,9 +498,8 @@ ge::bsp::app::Options world_options(Look look, ge::bsp::app::Options base = {},
 void liquid_alphas(const Picture& picture, const double map[4], bool allowed, double out[4]);
 // The classic-enhance switches a frame of `picture` draws by: its own, with the modern liquids off
 // where the player's settings leave them nothing to show: slime and lava unless r_water_clear is 1,
-// the water under r_mirrors 0 (its surface always mirrors something of the room) and with the eye
-// in one nothing is seen through (`in_solid`): the game's own surface is solid from below too.
-ge::classic::Switches liquids_drawn(const Picture& picture, bool in_solid = false);
+// the water under r_mirrors 0 (its surface always mirrors something of the room).
+ge::classic::Switches liquids_drawn(const Picture& picture);
 // Whether the mirrors show the level alone (r_mirrors 2).
 constexpr bool mirrors_level(const Picture& picture) { return picture.mirrors == 2; }
 // The map's own liquid alphas off its worldspawn's keys (below 0 where it has none).

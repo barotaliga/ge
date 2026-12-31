@@ -121,10 +121,10 @@ void liquid_alphas(const Picture& picture, const double map[4], bool allowed, do
   for (int i = 0; i < 4; ++i) out[i] = clear ? std::clamp(out[i], 0.0, 1.0) : 1.0;
 }
 
-ge::classic::Switches liquids_drawn(const Picture& picture, bool in_solid) {
+ge::classic::Switches liquids_drawn(const Picture& picture) {
   ge::classic::Switches on = picture.ce;
   if (picture.water_clear != 1) on.slime = on.lava = false;
-  if (picture.mirrors == 0 || in_solid) on.water = false;
+  if (picture.mirrors == 0) on.water = false;
   return on;
 }
 

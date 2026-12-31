@@ -318,18 +318,19 @@ size_t water_of(const WorldExtras& x, int slot) {
 
 // A solid water holds back all light within a hair of its surface, so it shows its own colour and
 // what it mirrors, and nothing under it. Its own colour is what so much of it would show over a
-// dark bed: a depth without end would leave the scattered blue alone, with nothing to grey it.
-void make_solid(WorldExtras& x) {
+// dark bed: a depth without end would leave the scattered blue alone, with nothing to grey it. The
+// water the eye is in (`eye_in`, a slot; below 0 none) keeps its own: a swimmer sees through it.
+void make_solid(WorldExtras& x, int eye_in) {
   constexpr float kHoldsBack = 2000;  // a metre's share: nothing past 2 mm
   constexpr double kShownM = 1.5;
   size_t slot = 0;
   for (size_t i = 0; i < x.world.kinds.size() && slot < x.water.bodies.size(); ++i) {
     if (x.world.kinds[i] != ba::kWater) continue;
+    const bool solid = is_solid(x, i) && static_cast<int>(slot) != eye_in;
     float* const deep = x.water.bodies[slot].staged.deep;
     float* const c = x.water.bodies[slot++].staged.c;
     const ge::water::Rgb& own = x.world.world.bodies[i].optics.c;
     const ge::water::Rgb& scattered = x.world.world.bodies[i].optics.deep;
-    const bool solid = is_solid(x, i);
     c[0] = solid ? kHoldsBack : float(own.r);
     c[1] = solid ? kHoldsBack : float(own.g);
     c[2] = solid ? kHoldsBack : float(own.b);
@@ -343,15 +344,6 @@ void make_solid(WorldExtras& x) {
 }
 
 }  // namespace
-
-bool eye_in_solid_water(const WorldExtras& x, const double eye[3], int clear) {
-  if (clear == 1) return false;
-  const int slot = ba::eye_water_body(x.scene->map, x.world, eye);
-  if (slot < 0 || clear == 0) return slot >= 0;
-  const size_t i = water_of(x, slot);
-  const float alpha = i < x.world.pools.size() ? x.world.pools[i].alpha : -1;
-  return alpha < 0 || alpha >= 1;
-}
 
 void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const gr::FrameView& view,
                     const ba::Options& options, const gr::FrameUniforms& uniforms,
@@ -386,19 +378,21 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
   ba::light_living_pools(x.living, x.scene->map, bsp, options, x.water, x.liquids, x.world, x.rows,
                          x.mirrors == 2 ? std::span<const ge::bake::Light>() : guests);
-  make_solid(x);
+  // The eye in the water when the map's leaf there is water: at any depth, in any passage.
+  const int eye_in = ba::eye_water_body(x.scene->map, x.world, view.eye);
+  make_solid(x, eye_in);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};
   ba::light_pools_by_sun(x.water, x.scene->map, x.world, sun);
-  // The eye in the water when the map's leaf there is water: at any depth, in any passage.
-  const int eye_in = ba::eye_water_body(x.scene->map, x.world, view.eye);
   // The water's stop: what the surface sums and reads, and whether the map is drawn again for it.
   using shooters_edge::look::Stop;
   const Stop stop = x.stops->water;
   x.water.quality = {.chop = stop >= Stop::medium,
                      .sunlight = stop == Stop::high,
                      .reflect = stop >= Stop::medium,
-                     .shore = stop >= Stop::medium};
+                     .shore = stop >= Stop::medium,
+                     .screen = x.mirrors != 2,
+                     .window = x.window && !(eye_in >= 0 && is_solid(x, water_of(x, eye_in)))};
   const bool planar = v2 && on.water && stop == Stop::high;
   draw_water_views(d, x, view, uniforms, eye_in, planar);
   // A slot whose first ring is done is handed its rings again without it.
@@ -741,10 +735,11 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
 
 void set_extras_air_draws(WorldExtras& x, int n) { x.liquids.air_draws = n; }
 void set_extras_flames(WorldExtras& x, bool on) { x.flames_drawn = on; }
-void set_extras_mirrors(WorldExtras& x, int mirrors, int clear) {
+void set_extras_mirrors(WorldExtras& x, int mirrors, int clear, bool window) {
   x.liquids.reflections = mirrors == 1;  // off the finished screen, whoever is on it
   x.mirrors = mirrors;
   x.clear = clear;
+  x.window = window;
 }
 
 void burn_extras(WorldExtras& x, std::span<const gr::Flame> fires) {

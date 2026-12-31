@@ -43,6 +43,7 @@ struct WorldExtras {
   bool flames_drawn = true;  // r_drawflame
   int mirrors = 1;           // r_mirrors: 2 the level alone
   int clear = 1;             // r_water_clear: 0 no water seen through, 2 those a map paints so
+  bool window = true;        // r_water_under: the room over the water seen from under it
   ge::bsp::app::LiquidRows rows;
   double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::bsp::app::LiquidWorld world;
