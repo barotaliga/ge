@@ -660,6 +660,12 @@ void ControlsDeck::end_play(std::string_view how, input::Queue* q) {
 
 uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
   input::update(live_, q);
+#ifdef __APPLE__
+  if (held_.see(q))
+    console_.print(
+        "Your clicks reach the game late. Another program may be holding them, such as one that "
+        "snaps windows into place. Quit it and see. More under Troubleshooting in the README.");
+#endif
   const auto ran_on = [&] {
     clock_ = std::max(clock_, static_cast<uint64_t>(static_cast<int64_t>(now) + ahead_));
   };
