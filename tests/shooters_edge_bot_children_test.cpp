@@ -7,9 +7,11 @@
 // ge:summary Tests the window's bots: sebot's arguments, its absence, addbot, removebot and stop
 // ge:keywords test addbot removebot sebot child-process stand-in bot_children
 // ge:skill bots testing
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 #include "check.hpp"
 #include "server/process.hpp"
@@ -26,6 +28,13 @@ bool has(const std::vector<std::string>& argv, const std::string& arg) {
     if (a == arg) return true;
   return false;
 }
+
+#ifndef _WIN32
+std::string text_of(const fs::path& file) {
+  std::ifstream in(file);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+#endif
 
 }  // namespace
 
@@ -88,6 +97,11 @@ TEST(addbot_starts_a_child_removebot_ends_the_newest_and_stop_ends_the_rest) {
   CHECK(b.pids.size() == 2 && b.started == 2);
   const long first = b.pids[0], second = b.pids[1];
   CHECK(ge::server::process_alive(first) && ge::server::process_alive(second));
+  // The first says its line before anything ends it: a system may take a quarter of a second to
+  // start a script it has never run (macOS does). Read at the end, once it is stopped.
+  const fs::path log = root / "sebot-0.log";
+  for (int i = 0; i < 500 && text_of(log).find('\n') == std::string::npos; i++)
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
 
   CHECK(cl::bot_children_word(b, place, "removebot", said));
   CHECK_MSG(said.empty(), said);
@@ -105,8 +119,7 @@ TEST(addbot_starts_a_child_removebot_ends_the_newest_and_stop_ends_the_rest) {
   CHECK(cl::bot_children_stop(b));
   CHECK(b.pids.empty() && !ge::server::process_alive(first_again));
   CHECK(!ge::server::process_alive(first));
-  std::ifstream log(root / "sebot-0.log");
-  std::string text((std::istreambuf_iterator<char>(log)), std::istreambuf_iterator<char>());
+  const std::string text = text_of(log);
   CHECK_MSG(text.find("connect 127.0.0.1:27500 --game=q2") != std::string::npos, text);
   CHECK_MSG(text.find("--skills=expert --team=red") != std::string::npos, text);
   ge::test::clear_dir(root);
