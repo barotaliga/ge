@@ -357,11 +357,14 @@ TEST(a_viewer_browses_the_playlists_picks_one_and_watches_it_to_its_end) {
   CHECK(r.live(a) && a.program.shelf.size() == 2 && !a.program.browse);
   r.tap(a, 4);  // A: the Playlists page, the broadcast its first row
   CHECK(a.program.browse && a.program.browse_cursor == 0);
-  r.tap(a, 81);  // Down: 9 vs DR
-  r.tap(a, 40);  // Enter
+  CHECK(cl::program_strip_shown(a.program, r.now + 60));  // up, however still the pointer is
+  r.tap(a, 81);                                           // Down: 9 vs DR
+  r.tap(a, 40);                                           // Enter
   r.run(0.5);
   CHECK(!a.program.browse && a.program.in == 0 && a.program.entry == 0 && !r.live(a));
-  CHECK(a.t.name == "Map one" && r.live(b));  // nobody else moved
+  CHECK(cl::program_strip_shown(a.program, r.now));
+  CHECK(!cl::program_strip_shown(a.program, r.now + 60));  // the badge alone again
+  CHECK(a.t.name == "Map one" && r.live(b));               // nobody else moved
   const std::string words = cl::program_share(a.program, a.t);
   CHECK_MSG(words.starts_with("list=grand-final&demo=" +
                               r.node.shelf[0].list.entries[0].sha256.substr(0, 12)),

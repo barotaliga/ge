@@ -370,9 +370,15 @@ FrameEnd main_frame(MainRun& r) {
       .menu = game_menu.open() || page_up,
       .watching = bench.active && bench.paced && !shift_look};
   if (page_up) page->pointer_worn = game_menu.pointer() != nullptr;
-  // Over a demo or TV the pointer goes away with the play bar, and a move brings both back.
-  const bool pointer_away = facts.watching && !facts.console && !facts.menu &&
-                            !cl::playback_pointer_shown(r.early.playback, t);
+  // Over a demo or TV the pointer goes away with the play bar, and a move brings both back. A
+  // server's spectator whose mouse is not held (`m_grab 0`) has it rest the same way.
+  const bool over_game = !facts.console && !facts.menu;
+  const bool pointer_away =
+      over_game && (facts.watching ? !cl::playback_pointer_shown(r.early.playback, t)
+                                   : remote.active && sn::remote_watching(remote) &&
+                                         !cl::playback_pointer_seen(
+                                             r.early.playback, input.pointer_x * px_per_unit,
+                                             input.pointer_y * px_per_unit, t));
   mouse_frame(r, facts, pointer_away || (page_up && page->page().own_pointer));
   if (const std::string froze = r.early.freeze.frame(
           {.frame_s = frame_s,

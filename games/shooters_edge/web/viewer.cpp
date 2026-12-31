@@ -457,6 +457,11 @@ int main(int argc, char** argv) {
     shooters_edge::livemap::watch_frame(live_map, files, map->file, s, overlay, static_cast<int>(w),
                                         static_cast<int>(h), playback.bar_bottom_px);
     cl::playback_draw(overlay, playback, t, iw, ih, now_ms / 1000.0);
+    // The page's pointer goes away with the play bar and the playlist's strip, and a move brings
+    // them back.
+    ge::web::show_pointer(kCanvas,
+                          cl::playback_pointer_shown(playback, now_ms / 1000.0) ||
+                              (listed && cl::program_strip_shown(program, now_ms / 1000.0)));
     if (listed)
       cl::program_draw(overlay, program, t, static_cast<int>(w), static_cast<int>(h),
                        now_ms / 1000.0);
