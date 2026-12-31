@@ -16,6 +16,7 @@
 #include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_worn_move.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_perils.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_match_past.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -200,12 +201,42 @@ void rtcw_turn_view(RtcwGameRules& r, int slot, const float (&angles)[3]) {
   }
 }
 
-bool rtcw_stands(const RtcwGameRules& r, int slot) {
+namespace {
+
+// In the level with a body of his own: not one who watches or waits to come in.
+bool plays(const RtcwGameRules& r, int slot) {
   if (slot < 0 || size_t(slot) >= r.seats.size()) return false;
   if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) return false;
-  if (!r.game.single() && r.match.players[size_t(slot)].watching != RtcwWatching::kNone)
-    return false;
-  return r.game.clients[size_t(slot)].move_type == gc::kRtcwMoveNormal;
+  return r.game.single() || r.match.players[size_t(slot)].watching == RtcwWatching::kNone;
+}
+
+// What his last move left him in, as every game's rules number it; 0 dry.
+int liquid_round(const RtcwPeril& p) {
+  if (p.depth <= 0) return 0;
+  if ((p.liquid & gc::kRtcwLava) != 0) return sh::kContentsLava;
+  return (p.liquid & gc::kRtcwSlime) != 0 ? sh::kContentsSlime : sh::kContentsWater;
+}
+
+}  // namespace
+
+bool rtcw_stands(const RtcwGameRules& r, int slot) {
+  return plays(r, slot) && r.game.clients[size_t(slot)].move_type == gc::kRtcwMoveNormal;
+}
+
+bool rtcw_place_of(const RtcwGameRules& r, int slot, PlayerPlace& out) {
+  if (!plays(r, slot)) return false;
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const bool dead = ps.move_type == gc::kRtcwMoveDead;
+  if (!dead && ps.move_type != gc::kRtcwMoveNormal) return false;
+  out.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+  out.view = {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
+  out.velocity = {ps.velocity[0], ps.velocity[1], ps.velocity[2]};
+  out.eye = float(ps.view_height);
+  out.health = float(ps.stats[gc::kRtcwStatHealth]);
+  out.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
+  out.dead = dead;
+  out.liquid = liquid_round(r.perils[size_t(slot)]);
+  return true;
 }
 
 bool rtcw_stand_player(RtcwGameRules& r, int slot, const PlayerPlace& at) {
