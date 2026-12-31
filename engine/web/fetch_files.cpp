@@ -14,8 +14,9 @@
 #include <utility>
 
 #include "mod/sha256.hpp"
-#include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 #include "vfs/unpack.hpp"
+#include "vfs/write_archive.hpp"
 #include "web/browser.hpp"
 #include "web/file_list.hpp"
 #include "web/finer.hpp"
@@ -219,19 +220,18 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
     std::vector<uint8_t> packed;
     if (!fetch_bytes(pack_url(list.pack), packed, error, progress)) return false;
     store.from_hub += packed.size();
-    ge::vfs::Unpacked u;
-    ge::vfs::Pak dir;
+    // Its zstd layer alone: a pack with long paths is a zip (vfs::write_archive), read as it is.
+    std::vector<uint8_t> plain;
+    ge::vfs::SearchPath held;
     std::string why;
-    if (!ge::vfs::unpack_one(std::move(packed), u, why) ||
-        !ge::vfs::read_pak(u.bytes, &dir, &why)) {
+    if (!ge::vfs::unpack_layer(packed, plain, why) ||
+        !ge::vfs::add_archive(&held, "pack", std::move(plain), "", &why)) {
       error = "the pack " + list.pack.substr(0, 12) + " does not read: " + why;
       return false;
     }
     for (size_t i : lack) {
-      if (const ge::vfs::PakEntry* e = ge::vfs::pak_find(dir, want[i]->name)) {
-        const std::span<const uint8_t> f = ge::vfs::pak_file(u.bytes, *e);
-        bytes[i].assign(f.begin(), f.end());
-      }
+      const ge::vfs::FileRef* f = ge::vfs::find(held, want[i]->name);
+      if (f != nullptr) ge::vfs::read(held, *f, &bytes[i], &why);  // checked by its hash below
     }
   } else if (!lack.empty()) {
     std::string lack_urls;
@@ -261,7 +261,7 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
   }
   files = named.size();
   store.fetched += lack.size();
-  return ge::vfs::write_pak(named, &pak, &error);
+  return ge::vfs::write_archive(named, &pak, &error);
 }
 
 }  // namespace ge::web

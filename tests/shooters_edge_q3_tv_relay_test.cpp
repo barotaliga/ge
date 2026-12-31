@@ -369,8 +369,16 @@ TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) 
   q3_tv_relay_watch(relay, up, face, gn::sim_address(0, kPortQ3), rc, m.server.now_us);
   Viewer viewer(m.net, 6, face.local, m.server.now_us);
   int rode_nobody = 0, late = 0, checked = 0, wrong = 0;
+  int empty_sent = 0, empty_told = 0;  // the server's empty snapshots, and any passed on
   m.run(10, [&](int64_t now_us) {
+    const int64_t told = relay.eye_snapshots;
     q3_tv_relay_update(relay, now_us);
+    const Q3Snapshot& eye = relay.watch->end.stream.newest;
+    if (eye.valid && (eye.flags & ge::gen3::kSnapNotActive)) {
+      empty_sent++;
+      empty_told += int(relay.eye_snapshots - told);
+      CHECK(relay.steps.empty() && !relay.started);
+    }
     const int before = viewer.snapshots;
     viewer.frame(now_us, nullptr);
     if (viewer.snapshots == before) return;
@@ -385,6 +393,8 @@ TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) 
     checked++;
     wrong += at->second != s.player.origin[2] ? 1 : 0;
   });
+  CHECK_MSG(empty_sent > 0, "the server sent the seat no empty snapshot: the test shows nothing");
+  CHECK_MSG(empty_told == 0, std::to_string(empty_told) + " empty matches passed on");
   CHECK_MSG(relay.eye_snapshots > 100, std::to_string(relay.eye_snapshots));
   CHECK_MSG(relay.follow_asks >= 1 && relay.follow_asks <= 2, std::to_string(relay.follow_asks));
   CHECK(viewer.join->end.stage == Q3ClientStage::active);

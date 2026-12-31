@@ -7,6 +7,7 @@
 #include "hub/content.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -22,8 +23,8 @@
 #include "hub/games.hpp"
 #include "hub/map_backends.hpp"
 #include "mod/sha256.hpp"
-#include "vfs/pak.hpp"
 #include "vfs/search.hpp"
+#include "vfs/write_archive.hpp"
 #include "vfs/zstd.hpp"
 #include "web/file_list.hpp"
 
@@ -235,7 +236,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
   std::sort(files.begin(), files.end(),  // by name, as the names asked for were walked
             [](const auto& a, const auto& b) { return lower(a.first) < lower(b.first); });
   std::vector<uint8_t> pak;
-  if (!vfs::write_pak(files, &pak, &error)) return false;
+  if (!vfs::write_archive(files, &pak, &error)) return false;
   const std::vector<uint8_t> packed = vfs::zstd_pack(pak, kPackLevel);
   out.sha = mod::sha256_hex(packed.data(), packed.size());
   out.bytes = packed.size();
@@ -328,6 +329,18 @@ bool map_name_ok(std::string_view map) {
   });
 }
 
+namespace {
+
+// A line in the hub's log, once: a page asks again at every load.
+void say_once(const HubSpec& spec, const std::string& line) {
+  static std::mutex lock;
+  static std::set<std::string> said;
+  const std::lock_guard<std::mutex> hold(lock);
+  if (said.insert(line).second) std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
+}
+
+}  // namespace
+
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
                  std::string& error, std::string_view game) {
   out = {};
@@ -362,8 +375,12 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
     return false;
   }
   std::vector<std::string> names;
-  if (!map_files(map, *files, names, error)) return false;
-  if (!make_pack(site, spec, *files, names, index, out, error)) return false;
+  if (!map_files(map, *files, names, error) ||
+      !make_pack(site, spec, *files, names, index, out, error)) {
+    say_once(spec, "content pack for the map " + (of_game.empty() ? "" : of_game + "/") +
+                       std::string(map) + ": " + error);
+    return false;
+  }
   note_pack_game(site.archive->dir, out.sha, of_game);
   return true;
 }
