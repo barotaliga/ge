@@ -215,10 +215,9 @@ TEST(the_enhanced_sheet_is_read_in_the_packs_place_and_cut_at_the_same_shares) {
   // Its enhanced copy at 4x, white.
   const fs::path cache = fs::temp_directory_path() / "shooters_edge_q3_hud_enhanced";
   ge::test::clear_dir(cache);
-  fs::create_directories(cache / "pictures" / "enhanced" / "gfx" / "2d");
-  CHECK(
-      ge::lab::write_png((cache / "pictures" / "enhanced" / "gfx" / "2d" / "bigchars.png").string(),
-                         {64, 64, std::vector<uint8_t>(size_t{64} * 64 * 4, 250)}));
+  fs::create_directories(cache / "upscaled/gfx/2d");
+  CHECK(ge::lab::write_png((cache / "upscaled/gfx/2d" / "bigchars.png").string(),
+                           {64, 64, std::vector<uint8_t>(size_t{64} * 64 * 4, 250)}));
   std::vector<hud::Q3HudOp> ops{op(Kind::text, 100, 50, 16, 16)};
   ops[0].text = "A";
   const auto drawn = [&](client::Q3HudArt& art) {

@@ -18,6 +18,7 @@
 
 #include "blueprint/picture.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 
 namespace ge::enhance {
 
@@ -46,42 +47,31 @@ assets::Image alpha_of(const assets::Image& rgba, int scale) {
   return out;
 }
 
-// The relief as the game takes it, all of it in one picture (cached.hpp's `cached_surface`): the
-// normal's x and y, the height and the roughness, a byte each.
-assets::Image relief_of(const Enhanced& e) {
-  assets::Image out = e.normal;
-  for (size_t i = 0; i + 3 < out.rgba.size(); i += 4) {
-    out.rgba[i + 2] = e.height.rgba[i];
-    out.rgba[i + 3] = e.roughness.rgba[i];
-  }
-  return out;
-}
-
-// The maps of `e`, made from `t`, into `at`, the relief among them when `relief`; how many files, 0
-// when one could not be written. A map `e` lacks is removed: an earlier run's (another game's glow
-// range, a material since without relief) would otherwise still be read and drawn.
-uint32_t write_maps(const fs::path& at, const PackTexture& t, const Enhanced& e, bool relief) {
+// The maps of `e`, made from `t`, into the program's folder `dir`, its colours at `file` below it
+// and the relief among them when `relief`; how many files, 0 when one could not be written. A map
+// `e` lacks is removed: an earlier run's (another game's glow range, a material since without
+// relief) would otherwise still be read and drawn.
+uint32_t write_maps(const fs::path& dir, const fs::path& file, const PackTexture& t, Enhanced& e,
+                    bool relief) {
   // A full-colour picture's own alpha (what its material blends or cuts by: an armour's shine, a
-  // grate's holes) goes upscaled beside the albedo, whose alpha is the glow.
+  // grate's holes) goes upscaled with its colours.
   const assets::Image alpha = alpha_of(t.rgba, e.albedo.width / t.width);
+  for (size_t i = 3; i < e.albedo.rgba.size(); i += 4)
+    e.albedo.rgba[i] = alpha.rgba.size() == e.albedo.rgba.size() ? alpha.rgba[i - 3] : uint8_t{255};
   const assets::Image surface = relief && e.height.width > 0 ? relief_of(e) : assets::Image{};
   const struct {
-    const char* file;
+    fs::path at;
     const assets::Image* map;  // null: not made
-  } maps[] = {{"albedo.png", &e.albedo},
-              {classic::kReliefFile, surface.width > 0 ? &surface : nullptr},
-              // an earlier pipeline's relief, a file a map
-              {"height.png", nullptr},
-              {"normal.png", nullptr},
-              {"roughness.png", nullptr},
-              {"emissive.png", e.glows ? &e.emissive : nullptr},
-              {"alpha.png", alpha.width > 0 ? &alpha : nullptr}};
+  } maps[] = {{dir / file, &e.albedo},
+              {dir / classic::luma_file(file), e.glows ? &e.emissive : nullptr},
+              {dir / classic::relief_file(file), surface.width > 0 ? &surface : nullptr}};
   uint32_t files = 0;
   for (const auto& m : maps) {
+    if (!relief && &m == &maps[2]) continue;  // the set has none, a wall of that picture may
     if (m.map == nullptr) {
       std::error_code gone;
-      fs::remove(at / m.file, gone);
-    } else if (save_png(at / m.file, *m.map)) {
+      fs::remove(m.at, gone);
+    } else if (save_png(m.at, *m.map)) {
       files++;
     } else {
       return 0;
@@ -125,22 +115,23 @@ struct SetRun {
         return;
       }
     }
-    const Enhanced e = set.make(t);
-    const std::string folder = classic::safe_name(t.name);
-    const fs::path at = classic::program_dir(set.dir, t.second) / set.folder / folder;
-    const uint32_t wrote = write_maps(at, t, e, set.relief);
+    Enhanced e = set.make(t);
+    const fs::path file = set.place(t.name);
+    const fs::path dir = classic::program_dir(set.dir, t.second);
+    const uint32_t wrote = write_maps(dir, file, t, e, set.relief);
     const assets::Image source = o.progress ? picture_of(t, *set.palette) : assets::Image{};
     const std::lock_guard<std::mutex> held(lock);
     if (failed) return;
     if (wrote == 0) {
-      *error = "cannot write the maps of texture '" + t.name + "' under " + at.string();
+      *error = "cannot write the maps of texture '" + t.name + "' as " + (dir / file).string();
       failed = true;
       return;
     }
     files += wrote;
     lines[i] = t.name + " " + (t.second ? std::string(classic::kSecondProgram) + "/" : "") +
-               folder + " " + std::to_string(t.width) + " " + std::to_string(t.height) + " " +
-               material_name(e.material) + " " + (e.glows ? "glows" : "-") + " " + t.map;
+               file.generic_string() + " " + std::to_string(t.width) + " " +
+               std::to_string(t.height) + " " + material_name(e.material) + " " +
+               (e.glows ? "glows" : "-") + " " + t.map;
     rep.keep(item, std::to_string(wrote) + " " + lines[i]);
     failed = !(o.progress ? rep.item(item, error, &source, &e.albedo) : rep.item(item, error));
   }
@@ -180,15 +171,57 @@ bool room_for(const TextureSet& set, const RunOptions& o, const Reports& rep, st
 
 }  // namespace
 
+assets::Image relief_of(const Enhanced& e) {
+  assets::Image out = e.normal;
+  for (size_t i = 0; i + 3 < out.rgba.size(); i += 4) {
+    out.rgba[i + 2] = e.height.rgba[i];
+    out.rgba[i + 3] = e.roughness.rgba[i];
+  }
+  return out;
+}
+
 assets::Image picture_of(const PackTexture& t, const classic::Palette& palette) {
   return t.indexed.empty() ? t.rgba : classic::to_rgba(t.indexed, t.width, t.height, palette);
 }
 
-void one_a_folder(std::vector<PackTexture>* textures) {
-  std::set<std::string> folders;
-  std::erase_if(*textures, [&folders](const PackTexture& t) {
-    return !folders.insert((t.second ? "second/" : "") + classic::safe_name(t.name)).second;
+void one_a_file(std::vector<PackTexture>* textures, FilePlace place) {
+  std::set<std::string> files;
+  std::erase_if(*textures, [&](const PackTexture& t) {
+    return !files.insert((t.second ? "second/" : "") + place(t.name).generic_string()).second;
   });
+}
+
+bool write_skies(std::span<const PackTexture> textures, const classic::Palette& palette,
+                 const EnhanceOptions& how, const fs::path& dir, uint32_t* files,
+                 std::string* error) {
+  for (const PackTexture& t : textures) {
+    if (!t.marks.sky || t.indexed.empty() || t.width != 2 * t.height) continue;
+    const assets::Image both = picture_of(t, palette);
+    const int side = t.height;
+    for (const bool front : {true, false}) {
+      assets::Image half{side, side, std::vector<uint8_t>(size_t(side) * size_t(side) * 4)};
+      for (int y = 0; y < side; y++)
+        for (int x = 0; x < side; x++) {
+          const size_t from = size_t(y) * size_t(t.width) + size_t(front ? x : x + side);
+          uint8_t* to = &half.rgba[(size_t(y) * size_t(side) + size_t(x)) * 4];
+          std::copy_n(&both.rgba[from * 4], 3, to);
+          to[3] = front && t.indexed[from] == 0 ? 0 : 255;  // the first colour is no cloud
+        }
+      blueprint::PictureOptions as;
+      as.grow.scale = fitted_scale(side, side, how.scale);
+      as.grow.kind = blueprint::Kind::unknown;
+      as.cut = front;
+      blueprint::MapSet big = how.draw(half, as, {});
+      const fs::path at = classic::program_dir(dir, t.second) /
+                          classic::texture_file(t.name + (front ? "_alpha" : "_solid"));
+      if (!save_png(at, {big.w, big.h, std::move(big.colour)})) {
+        *error = "cannot write " + at.string();
+        return false;
+      }
+      ++*files;
+    }
+  }
+  return true;
 }
 
 bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, StageResult& r,
@@ -209,7 +242,7 @@ bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, Stage
   r.files += run.files;
   if (run.failed || rep.cancelled(error)) return false;
   if (o.only_sooner) return true;  // the index is the whole set's
-  std::string index = "# name folder width height material glows (first map)\n";
+  std::string index = "# name file width height material glows (first map)\n";
   for (const std::string& line : run.lines) {
     index += line + "\n";
     if (line.find(" glows ") != std::string::npos) ++*glowing;

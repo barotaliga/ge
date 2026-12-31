@@ -249,10 +249,10 @@ TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   const std::filesystem::path cache =
       std::filesystem::temp_directory_path() / "ge_ce_sounds_test_cache";
   ge::test::clear_dir(cache);
-  std::filesystem::create_directories(cache / "sounds");
+  std::filesystem::create_directories(cache / "upscaled/sound");
   {
     const std::vector<uint8_t> wav = ge::audio::wav_bytes(tone, 1, 48000);
-    std::ofstream(cache / "sounds" / "b.wav", std::ios::binary)
+    std::ofstream(cache / "upscaled/sound" / "b.wav", std::ios::binary)
         .write(reinterpret_cast<const char*>(wav.data()), std::streamsize(wav.size()));
   }
   cl::DemoState s;
@@ -286,9 +286,9 @@ TEST(s_upscale_plays_the_enhanced_cache_s_copy_and_the_pack_s_without_it) {
   CHECK(!ge::classic::cached_sound(cache, "../sounds/b.wav", &wav));
   CHECK(ge::classic::cached_sound(cache, "b.wav", &wav) && !wav.empty());
   // The cache keeps the pack's spelling; the game's name may differ in case.
-  std::filesystem::create_directories(cache / "sounds" / "Weapons");
-  std::filesystem::copy_file(cache / "sounds" / "b.wav",
-                             cache / "sounds" / "Weapons" / "Rock1.wav");
+  std::filesystem::create_directories(cache / "upscaled/sound" / "Weapons");
+  std::filesystem::copy_file(cache / "upscaled/sound" / "b.wav",
+                             cache / "upscaled/sound" / "Weapons" / "Rock1.wav");
   wav.clear();
   CHECK(ge::classic::cached_sound(cache, "weapons/rock1.wav", &wav) && !wav.empty());
   CHECK(!ge::classic::cached_sound(cache, "weapons/rock2.wav", &wav));

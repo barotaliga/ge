@@ -20,9 +20,9 @@
 
 namespace ge::enhance {
 
-// `game`'s letters in `files` drawn `scale` times larger into `dir`/pictures/enhanced/. How many
-// pictures were written: 0 when the files hold none that read, or with `error` set when `dir` does
-// not take them.
+// `game`'s letters in `files` drawn `scale` times larger into `dir`'s drop-in folder (layout.hpp).
+// How many pictures were written: 0 when the files hold none that read, or with `error` set when
+// `dir` does not take them.
 int write_letters(const classic::content::SearchPath& files, const classic::content::Profile& game,
                   const std::filesystem::path& dir, std::string* error, int scale = 4);
 

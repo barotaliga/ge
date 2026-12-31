@@ -24,7 +24,7 @@
 // THE TYPE is the packs' own console font when the game reads one off them (its client row's
 // `caption_glyphs`, caption_glyphs.hpp; Quake's 128 x 128 sheet:
 // games/q1/client/q1_caption_glyphs.hpp), or classic-enhance's copy of it in the pack's cache
-// (`pictures/enhanced/conchars.png`, upscaled, or `pictures/conchars.png`), which wins when it is
+// (layout.hpp's `picture_file`, upscaled, or `pictures/conchars.png`), which wins when it is
 // there, so an enhanced sheet is what a video shows. With neither it is the engine's rounded
 // charset, the gold lines tinted; the drawing is every classic game's (classic/glyph_caption.hpp).
 //

@@ -52,7 +52,7 @@ namespace ge::enhance {
 inline constexpr int kLightmapStageVersion = 8;
 
 // Each of `map`'s textures' mean colour in linear light: the cache's enhanced albedo
-// (`<cache>/textures/<name>/albedo.png`) where there is one, else the map's own pixels through
+// (layout.hpp's `texture_file`) where there is one, else the map's own pixels through
 // `palette` (768 bytes; empty: none), else mid grey.
 std::vector<std::array<float, 3>> texture_means(const bsp::Map& map,
                                                 const std::filesystem::path& cache,

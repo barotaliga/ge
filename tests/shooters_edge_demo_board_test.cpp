@@ -3,7 +3,7 @@
 // board, and the day out of a match mod's line and a name.
 //
 // ge:summary Tests: a recording's final board, mode and length in each game, and its day
-// ge:keywords test demo-board read_demo_board matchdate demo_day_name demo_day_line final-score
+// ge:keywords test demo-board board_now matchdate demo_day_name demo_day_line final-score
 // ge:skill shooter replay testing
 #include <algorithm>
 #include <string>
@@ -19,13 +19,13 @@ namespace cl = shooters_edge::client;
 
 namespace {
 
-cl::DemoBoard board_of(std::vector<uint8_t> bytes) {
-  cl::Demo d;
-  cl::DemoBoard b;
+// The board as `bytes` leave it, played to the end.
+cl::DemoBoard board_of(std::vector<uint8_t> bytes, cl::Demo& d) {
   std::string error;
   CHECK_MSG(cl::open_demo(std::move(bytes), d, error), error);
-  CHECK(cl::read_demo_board(d, b));
-  return b;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  return cl::board_now(d.state);
 }
 
 // The clock on the wall `t` was read from, as if it were UTC.
@@ -34,17 +34,9 @@ int64_t wall(std::optional<int64_t> t) { return t ? *t + ge::replay::local_utc_o
 }  // namespace
 
 TEST(demo_board_holds_a_match_as_it_ended) {
-  const cl::MatchScript m = cl::highlight_match();
-  const cl::DemoBoard b = board_of(cl::write_multiview_match(m));
-  CHECK(!b.map.empty());
-  CHECK(b.recorder.empty());  // a server's recording has nobody's eyes
-  CHECK(b.length_s > 0);
-  // The last frame's scores, as playing it to the end shows them.
   cl::Demo d;
-  std::string error;
-  CHECK(cl::open_demo(cl::write_multiview_match(m), d, error));
-  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
-  }
+  const cl::DemoBoard b = board_of(cl::write_multiview_match(cl::highlight_match()), d);
+  CHECK(!b.map.empty());
   int found = 0;
   for (size_t i = 0; i < d.state.names.size(); i++)
     for (const auto& r : b.board.rows)
@@ -58,10 +50,10 @@ TEST(demo_board_holds_a_match_as_it_ended) {
 TEST(demo_board_reads_every_games_own_recording) {
   for (const cl::ClientModule* m : cl::client_modules()) {
     if (m->sample_recording == nullptr) continue;
-    const cl::DemoBoard b = board_of(m->sample_recording());
+    cl::Demo d;
+    const cl::DemoBoard b = board_of(m->sample_recording(), d);
     const std::string id(m->id);
-    CHECK_MSG(b.game == id, id + " read as '" + b.game + "'");
-    CHECK_MSG(!b.map.empty() && b.length_s > 0, id);
+    CHECK_MSG(!b.map.empty(), id);
     CHECK_MSG(b.board.rows.size() >= 2, id + ": " + std::to_string(b.board.rows.size()) + " rows");
     CHECK_MSG(!b.mode.empty(), id + " names no mode");
     CHECK_MSG(std::ranges::is_sorted(b.teams, std::ranges::greater{}, &cl::DemoTeamScore::score),

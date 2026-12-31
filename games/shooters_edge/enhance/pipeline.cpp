@@ -19,6 +19,7 @@
 #include <numeric>
 #include <optional>
 #include <set>
+#include <sstream>
 
 #include "bsp/read.hpp"
 #include "lab/png.hpp"
@@ -26,6 +27,7 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/enhance/lightmaps.hpp"
 #include "shooters_edge/enhance/pictures.hpp"
 #include "shooters_edge/enhance/stage_run.hpp"
@@ -40,8 +42,11 @@ namespace {
 
 constexpr const char* kNotice =
     "This folder was made on this machine from your own copy of the classic packs. Everything\n"
-    "here is read or derived from them, so keep it on this machine and do not share or publish\n"
-    "it. Delete the folder at any time: the pipeline makes it again from the packs.\n";
+    "here is read or derived from them, and a copy of the packs lies in it, so keep the folder on\n"
+    "this machine. What is upscaled is in upscaled/, under the names ezQuake looks for; to have "
+    "it\n"
+    "in one file: secli upscale quake --out=quake-upscaled.pak. Delete the folder at any time: it\n"
+    "is made again from the packs.\n";
 
 std::string fnv_hex(const std::string& text) {
   uint64_t h = 1469598103934665603ull;
@@ -261,7 +266,7 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
                         : !pack_textures(src.content(), &palette, &textures, error, *src.profile))
     return false;
   if (o.texture_limit > 0 && textures.size() > o.texture_limit) textures.resize(o.texture_limit);
-  one_a_folder(&textures);
+  one_a_file(&textures);
   uint32_t glowing = 0;
   if (!enhance_set({.dir = dir,
                     .folder = "textures",
@@ -269,6 +274,8 @@ bool run_textures(const Source& src, const fs::path& dir, const RunOptions& o, R
                     .palette = &palette,
                     .make = enhancer(src, palette, o.textures)},
                    o, rep, r, &glowing, error))
+    return false;
+  if (!o.only_sooner && !write_skies(textures, palette, o.textures, dir, &r.files, error))
     return false;
   r.note = std::to_string(textures.size()) + " textures at " + std::to_string(o.textures.scale) +
            "x, " + std::to_string(glowing) + " with glow";
@@ -492,7 +499,7 @@ bool run_sounds(const Source& src, const fs::path& dir, const RunOptions& o, Rep
     }
     SoundReport rep;
     const Pcm out = enhance_sound(in, o.sounds, &rep);
-    const fs::path file = dir_of(dir, path) / "sounds" / rel;
+    const fs::path file = dir_of(dir, path) / classic::sound_file(rel);
     if (!classic::write_whole(file, write_wav(out))) {
       *error = "cannot write " + file.string();
       return false;
@@ -546,9 +553,24 @@ std::vector<Held> program_pictures(const Source& src, std::string_view folder) {
       [](const std::string& path) { return classic::content::folded(stem_of(path)); }, true);
 }
 
+// Where a model's picture `name`, its path without the ending, goes.
+fs::path skin_place(std::string_view name) {
+  return classic::painted_file(std::string(name) + ".png");
+}
+
+// The files the index `at` names.
+std::set<std::string> files_listed(const fs::path& at) {
+  std::set<std::string> out;
+  std::ifstream in(at);
+  std::string line, name, file;
+  while (std::getline(in, line))
+    if (std::istringstream s(line); s >> name >> file) out.insert(file);
+  return out;
+}
+
 // A full-colour game's model skins: every picture under the models' folder enhanced the textures'
-// way into skins/<its safe name>/ (skins/index.txt names them), read by the game that draws the
-// model by the picture's path.
+// way into its own path (skins/index.txt names them), read by the game that draws the model by
+// that path. One a wall wears too is the wall's.
 bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Reports& rep,
                StageResult& r, std::string* error) {
   std::vector<PackTexture> skins;
@@ -573,12 +595,17 @@ bool run_skins(const Source& src, const fs::path& dir, const RunOptions& o, Repo
   RunOptions at_skin_scale = o;  // the models' skin scale, as a paletted game's skins
   at_skin_scale.textures.scale = o.models.skin_scale;
   at_skin_scale.textures.tiles = false;
-  one_a_folder(&skins);
+  const std::set<std::string> walls = files_listed(dir / "textures" / "index.txt");
+  std::erase_if(skins, [&](const PackTexture& t) {
+    return walls.contains((t.second ? "second/" : "") + skin_place(t.name).generic_string());
+  });
+  one_a_file(&skins, skin_place);
   uint32_t glowing = 0;
   const classic::Palette none;
   if (!enhance_set(
           {.dir = dir,
            .folder = "skins",
+           .place = skin_place,
            .textures = skins,
            .palette = &none,
            .make = enhancer(src, none, at_skin_scale.textures),
@@ -642,7 +669,7 @@ std::vector<size_t> letters_first(const std::vector<PictureJob>& jobs) {
   return order;
 }
 
-// Every picture of `jobs` drawn large into pictures/enhanced/<name>.png, several at once, each also
+// Every picture of `jobs` drawn large into its place (layout.hpp), several at once, each also
 // kept as the pack has it (pictures/<name>.png) when `keep_source`; their lines under `heading`
 // in pictures/index.txt.
 bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, bool keep_source,
@@ -664,7 +691,7 @@ bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, boo
     }
     const assets::Image after = job.make();
     const fs::path at = job.dir / "pictures" / (job.name + ".png");
-    const fs::path big = job.dir / "pictures" / "enhanced" / (job.name + ".png");
+    const fs::path big = job.dir / classic::picture_file(job.name);
     const bool source = !keep_source || save_png(at, job.before);
     const bool wrote = source && save_png(big, after);
     const std::lock_guard<std::mutex> held(lock);
@@ -692,8 +719,8 @@ bool draw_pictures(const std::vector<PictureJob>& jobs, const RunOptions& o, boo
 }
 
 // A full-colour game's 2D pictures (the profile's pictures folder, every folder below it): each
-// drawn large with its alpha into pictures/enhanced/<path without the ending>.png, the name
-// `cached_picture` is asked by; the source is left in the packs, unlike a paletted game's.
+// drawn large with its alpha under its own path, the name `cached_picture` is asked by; the source
+// is left in the packs, unlike a paletted game's.
 bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunOptions& o,
                               Reports& rep, StageResult& r, std::string* error) {
   std::vector<Held> paths = program_pictures(src, src.profile->pictures.dir);
@@ -743,6 +770,21 @@ bool run_pictures(const Source& src, const fs::path& dir, const RunOptions& o, R
   r.note = std::to_string(pictures.size()) + " pictures, as the pack has them and at " +
            std::to_string(o.textures.scale) + "x";
   return true;
+}
+
+// What a cache moved over from the earlier layout still lacks: its skies in two, and its skins
+// under the names the game's own files have.
+bool finish_move(const Source& src, const fs::path& dir, const RunOptions& o, std::string* error) {
+  if (!src.full_colour()) {
+    classic::Palette palette;
+    std::vector<PackTexture> textures;
+    uint32_t files = 0;
+    if (!name_skins(src.content(), dir, *src.profile, error)) return false;
+    if (pack_textures(src.content(), &palette, &textures, error, *src.profile) &&
+        !write_skies(textures, palette, o.textures, dir, &files, error))
+      return false;
+  }
+  return classic::mark_settled(dir);
 }
 
 // What an earlier pipeline left in the cache and nothing reads any more: the walls' second set and
@@ -808,6 +850,11 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   report->dir =
       classic::pack_dir(root, source.set_sha256.empty() ? source.pack_sha256 : source.set_sha256);
   drop_unread(root, report->dir);
+  std::error_code ec;
+  fs::create_directories(report->dir, ec);
+  if (classic::settle_layout(report->dir) == classic::Layout::moved &&
+      !finish_move(source, report->dir, opts, error))
+    return false;
   // A set whose sounds are remade already (known_sets.hpp): its sounds are left as the packs hold
   // them; every other stage runs as for any pack.
   const KnownSet* remade =

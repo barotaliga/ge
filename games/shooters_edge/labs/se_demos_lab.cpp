@@ -258,6 +258,22 @@ struct Shots {
     lab.shot({where, title, caption, look_for, {{"viewport", v.name()}, {"look", look}}}, pic, det);
   }
 
+  // The pointer put on the last player shown who can be watched; false when nobody can.
+  static bool point_at_a_player(Window& w, const Viewport& v) {
+    const auto to = [&](int x, int y) {
+      ui::MenuInput in;
+      in.pointer_x = static_cast<float>(x), in.pointer_y = static_cast<float>(y);
+      in.pointer_moved = true;
+      w.press(in);
+      return w.menu.demos().lit_player() >= 0;
+    };
+    for (int y = v.h - 4; y > 0; y -= 6)
+      for (int x = v.w - 8; x > 0; x -= 16)
+        if (to(x, y)) return true;
+    to(0, 0);
+    return false;
+  }
+
   // DEMOS walked as a player walks it, a picture of each stop.
   void walk(Window& w, const Viewport& v, int pick, const std::string& find) {
     w.menu.show(w.host);
@@ -286,6 +302,10 @@ struct Shots {
     snap(w, v, "board", "THE BOARD OVER THE WHOLE SCREEN",
          "SPACE on a recording: its scoreboard whole, as the game draws a match's end.",
          "every player with his score");
+    if (point_at_a_player(w, v))
+      snap(w, v, "board-name", "A PLAYER'S NAME UNDER THE POINTER",
+           "The pointer on a player who can be watched: a click plays the match through his eyes.",
+           "one player's line lit, and at the bottom what a click does");
     w.press(space);
     const gr::RecordingsPage& page = w.menu.demos();
     if (w.own && page.selection() != nullptr) w.demos.story_now(*page.selection());

@@ -49,9 +49,9 @@ namespace shooters_edge::hud {
 // `*error` (`where` says where the pictures were looked for).
 bool classic_art(const PictureFind& find, std::string_view where, HudArt* out, std::string* error);
 
-// The classic set from the PNGs in `dir` (classic-enhance's `pictures/`, or `pictures/enhanced/`
-// for its upscaled copies, the density read off the bar's width); false with the first missing or
-// unreadable picture named in `*error`.
+// The classic set from the PNGs in `dir` (classic-enhance's `pictures/`, or
+// `upscaled/textures/wad/` for its upscaled copies, the density read off the bar's width); false
+// with the first missing or unreadable picture named in `*error`.
 bool classic_art(const std::filesystem::path& dir, HudArt* out, std::string* error);
 
 // The classic set straight from the packs' `gfx.wad` in `gfx/palette.lmp`'s colours, each picture
