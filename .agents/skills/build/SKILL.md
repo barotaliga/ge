@@ -26,6 +26,12 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   step in a debugger, `cmake --preset debug -DGE_DEBUGGER=ON` (unoptimized, full debug
   information; it rebuilds the whole tree, and `=OFF` puts it back).
 - `Makefile`: names the everyday calls. The logic lives in CMake.
+- `make clean` (`tools/clean.mjs`): every build folder's own files go (what Ninja's log names, so
+  leftovers of moved folders and renamed targets too); anything else in there is a player's, a
+  server's or a hub's, stays and is named. Never `rm -rf build` on a player's machine: the games
+  started from it keep their settings in `build/<preset>/data/`. A step that makes a file no Ninja
+  rule names (a `configure_file` in a new place, a folder a tool fills) adds it to that file's
+  `WHOLE`, `FILES` or `MIRROR_FILE`, else `make clean` leaves it as the player's.
 
 ## One game, and only what a change reaches
 

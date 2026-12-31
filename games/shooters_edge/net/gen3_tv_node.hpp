@@ -28,6 +28,7 @@
 #include "shooters_edge/net/gen3_tv_packs.hpp"
 #include "shooters_edge/net/gen3_tv_relay.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/tv_seat.hpp"
 
 namespace shooters_edge::net {
 
@@ -80,7 +81,7 @@ bool gen3_tv_open(const TvOpen& o, ModuleTv& out, std::string& said, std::string
   ge::net::Address bind = o.bind;
   if (bind.port == 0) bind.port = C::kTvPort;
   Gen3TvRelayConfig rc;
-  rc.face.name = o.name.empty() ? "Shooter's Edge TV" : o.name;
+  rc.face.name = o.name.empty() ? std::string(kTvSeatName) : o.name;
   rc.face.password = o.password;
   rc.delay_s = tv_delay(o.delay_s, !o.has_watch);  // a TV port is held back already
   rc.masters = o.masters;
