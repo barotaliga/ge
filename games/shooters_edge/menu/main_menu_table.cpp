@@ -7,6 +7,7 @@
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/menu/crosshair_preview.hpp"
+#include "shooters_edge/menu/films_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 
 #include <algorithm>
@@ -128,6 +129,12 @@ constexpr Entry kEntries[] = {
      .text = "DEMOS",
      .hint = "Watch a recorded game: from the game's folder, Downloads or anywhere else.",
      .needs = "playdemo"},
+    {.page = "main",
+     .id = "films",
+     .text = "FILMS",
+     .hint = "Play a film made of recordings and staged scenes, or save it as a video.",
+     .opens = "films",
+     .needs = "movie_play"},
     {.page = "main",
      .id = "options",
      .text = "OPTIONS",
@@ -990,7 +997,9 @@ constexpr PageTitle kPages[] = {
     {"weapon", "HELD WEAPON"},
     {"remix", "CLASSIC REMIX"},
     {"server", "SERVER SETTINGS"},  // filled from the server's sheet (server_page.hpp)
-    {"stream", "STREAMING"},        // filled from the stream (stream_page.hpp)
+    {"films", "FILMS"},             // filled from the movies folder (films_page.hpp)
+    {"film", "FILM"},
+    {"stream", "STREAMING"},  // filled from the stream (stream_page.hpp)
     {"help", "HELP"},
     {"quit", "QUIT"},
     {"newgame", "NEW GAME"},
@@ -1001,11 +1010,18 @@ constexpr PageTitle kPages[] = {
 std::span<const Choice> remix_choices() { return kRemixMoves; }
 
 const MenuTable& classic_menu() {
-  static const MenuTable table{kPages, kEntries, kEmptySlot};
+  static const MenuTable table{kPages, entries(), kEmptySlot};
   return table;
 }
 
-std::span<const Entry> entries() { return kEntries; }
+std::span<const Entry> entries() {
+  static const std::vector<Entry> all = [] {
+    std::vector<Entry> out(std::begin(kEntries), std::end(kEntries));
+    out.insert(out.end(), films_entries().begin(), films_entries().end());
+    return out;
+  }();
+  return all;
+}
 
 size_t teamplay_choices(std::span<const std::string> maps) {
   const bool dissolution = std::find(maps.begin(), maps.end(), "r1m1") != maps.end();

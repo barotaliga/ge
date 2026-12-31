@@ -47,6 +47,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_own_things.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_touches.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_worn_figure.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_worn_fx.hpp"
@@ -228,6 +229,7 @@ class RtcwThings final : public WorldThings {
   const RtcwWornThing* worn_of(const RtcwSceneFigure& told) const;
   void add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies, const RtcwSceneModel& told);
   void add_item_caster(uint32_t first, int32_t entity);
+  double thickness(const RtcwSceneModel& told, size_t first);
   void add_own_item(const ThingsFrame& f, const RtcwWornModel& ours, const RtcwSceneModel& told);
   void add_missile(const ThingsFrame& f, const RtcwWornThing& worn, const RtcwSceneModel& told);
   RtcwWornLineAsk& ask_line(const RtcwSceneFigure& told, const RtcwWornThing& worn,
@@ -311,6 +313,8 @@ class RtcwThings final : public WorldThings {
   gc::RtcwPosedFigure posed_;
   g3::MeshList list_;
   std::vector<ThingsCaster> casters_;
+  std::vector<FigureBox> touches_;             // what flies (rtcw_touches.hpp)
+  std::unordered_map<int32_t, double> thick_;  // by model, or under 0 by the weapon worn over it
   g3::FrameEyes eyes_;
   ge::core::Rng dice_ = ge::core::make_rng(1);
   std::vector<RtcwSceneHeld> weapons_;  // by weapon: what shows as it fires
@@ -1002,6 +1006,21 @@ void RtcwThings::add_item_caster(uint32_t first, int32_t entity) {
   if (count > 0) casters_.push_back({first, count, -1, entity});
 }
 
+// How thick the thing just drawn is, m (its meshes from `first`): measured the first time.
+double RtcwThings::thickness(const RtcwSceneModel& told, size_t first) {
+  if (!told.flies && !told.item) return 0;
+  double& thick = thick_[told.worn != 0 ? -told.worn : told.model];
+  if (thick > 0) return thick;
+  std::array<float, 3> lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+  for (const ba::PlacedMesh& mesh : list_.placed().subspan(first))
+    for (const ba::SceneVertex& v : mesh.vertices)
+      for (size_t k = 0; k < 3; ++k)
+        lo[k] = std::min(lo[k], v.pos[k]), hi[k] = std::max(hi[k], v.pos[k]);
+  if (lo[0] > hi[0]) return 0;  // nothing was drawn
+  thick = rtcw_touch_radius({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]});
+  return thick;
+}
+
 // Another game's item where one of this game's lies: it turns and hangs as in its own game, and is
 // found in this campaign's dark cellars by the even light and the brightening its own things have.
 void RtcwThings::add_worn_item(const ThingsFrame& f, const RtcwWornModel& lies,
@@ -1098,7 +1117,7 @@ void RtcwThings::sort_hits(const RtcwScene& scene) {
 ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
   const std::span<const ba::PlacedMesh> own = list_.placed();
   if (lent.meshes.empty())
-    return {own, lights_, casters_, {}, {}, casts, kCastBatch, held_first_, held_count_};
+    return {own, lights_, casters_, touches_, {}, casts, kCastBatch, held_first_, held_count_};
   placed_.assign(own.begin(), own.end());
   placed_.insert(placed_.end(), lent.meshes.begin(), lent.meshes.end());
   // What it started now counts from its own clock; the frame's materials run on another.
@@ -1113,7 +1132,8 @@ ThingsDrawn RtcwThings::joined(const ThingsDrawn& lent, bool casts) {
     held_first_ = static_cast<uint32_t>(own.size()) + lent.held_first;
     held_count_ = lent.held_count;
   }
-  return {placed_, lights_, casters_, {}, {}, casts, kCastBatch, held_first_, held_count_};
+  touches_.insert(touches_.end(), lent.touches.begin(), lent.touches.end());
+  return {placed_, lights_, casters_, touches_, {}, casts, kCastBatch, held_first_, held_count_};
 }
 
 // The beams and streaks of the frame, to the first wall or body each meets.
@@ -1235,6 +1255,7 @@ void RtcwThings::hear_pieces(int32_t now) {
 
 void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
   for (const RtcwHits::Piece& p : hits_.pieces()) {
+    rtcw_piece_touches(p, now, touches_);
     if (p.guest != 0) {
       const RtcwWornModel* piece = worn_.guest_piece(p.guest, p.piece);
       if (piece == nullptr) continue;
@@ -1664,6 +1685,7 @@ void RtcwThings::forget() {
 ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   list_.clear();
   casters_.clear();
+  touches_.clear();
   used_ = {};
   stood_in_ = false;
   const auto* scene = f.fx != nullptr ? dynamic_cast<const RtcwScene*>(f.fx->scene) : nullptr;
@@ -1767,7 +1789,11 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (const RtcwSceneModel& told : scene->models) {
     list_.casts = casts && told.casts;
     if (lent_models_.contains(told.entity) && (told.worn != 0 || told.item)) continue;
+    const size_t first = list_.size();
     if (effects_.scenery || !told.scenery) add_model(f, told);
+    const RtcwWornThing* sent = told.worn != 0 ? worn_.find(wears_, told.worn) : nullptr;
+    rtcw_thing_touches(told, sent != nullptr && sent->look->glows, thickness(told, first),
+                       touches_);
   }
   for (const auto& [model, where] : in_hand_) {
     list_.casts = casts && where.casts;

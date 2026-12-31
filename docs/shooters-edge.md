@@ -688,7 +688,12 @@ the eye between the two by the time that passed, angles turned the shortest way 
 (`client/demos/demo_lerp.hpp`). A recording made at 77 frames a second then moves evenly at 60, 120 or
 144 pictures a second and in a 30 fps video, instead of repeating one frame and jumping two. A
 teleport, a respawn, a gib and a model change are not drawn across, and a view the server turned
-jumps. `demo_lerp 0` draws each frame as read (`timedemo` always does: one frame a picture).
+jumps. Under `demo_lerp 2` (the default) what a frame holds two or none of a player's commands of, as
+a client's recording (`.qwd`) does, is evened out too (`client/demos/demo_pace.hpp`): how far along
+his way a player, a rocket or the followed player's eye stands is averaged over up to 60 ms each side,
+as far as the frames that come (a second reader, `demo_peek`, brings them), never the way itself, so a
+corner stays a corner; a recording that already runs evenly is left as it is, and so is every one in
+classic mode (`vid_classic 1`, `r_quality 0`). `demo_lerp 0` draws each frame as read (`timedemo` always does: one frame a picture).
 `make lab LAB=se-demo-smooth ARGS="--file=<demo> --track=<slot>"` measures it: how far the eye
 moves each picture with and without, charted.
 

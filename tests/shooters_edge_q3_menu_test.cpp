@@ -78,9 +78,9 @@ TEST(the_adapter_hands_out_the_games_own_table) {
 
 TEST(the_root_and_the_in_game_page_read_in_the_games_words) {
   const sm::MenuTable& t = sm::q3_menu();
-  const std::vector<std::string_view> root = {"SELECT GAME", "SINGLE PLAYER", "MULTIPLAYER",
-                                              "SETUP",       "DEMOS",         "CINEMATICS",
-                                              "TEAM ARENA",  "MODS",          "EXIT"};
+  const std::vector<std::string_view> root = {
+      "SELECT GAME", "SINGLE PLAYER", "MULTIPLAYER", "SETUP", "DEMOS",
+      "FILMS",       "CINEMATICS",    "TEAM ARENA",  "MODS",  "EXIT"};
   const std::vector<std::string_view> arena = {
       "START",       "ADD BOTS",      "REMOVE BOTS", "TEAM ORDERS", "SETUP",
       "SERVER INFO", "RESTART ARENA", "RESUME GAME", "LEAVE ARENA", "EXIT GAME"};

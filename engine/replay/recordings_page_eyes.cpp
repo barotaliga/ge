@@ -118,6 +118,34 @@ RecordingsResult RecordingsPage::State::play_name(const RecordingName& name) {
   return play(w->in, {.who = std::move(w->name)});
 }
 
+const ShownPictures* RecordingsPage::pictures() const {
+  const State& st = *st_;
+  if (st.at >= st.found.size() || st.found[st.at].in != State::Found::In::read) return nullptr;
+  return st.shelf.of(st.picked()->path);
+}
+
+int RecordingsPage::State::moment_under(ui::Vec2 where) const {
+  if (view != RecordingsView::list || picked() == nullptr || names_of != picked()->path) return -1;
+  for (size_t i = 0; i < boxes.moments.size(); i++)
+    if (boxes.moments[i].contains(where.x, where.y)) return static_cast<int>(i);
+  return -1;
+}
+
+int RecordingsPage::lit_moment() const {
+  return st_->been_over ? st_->moment_under(st_->pointer) : -1;
+}
+
+// From a little before it, so that how it came about is seen too.
+RecordingsResult RecordingsPage::State::play_moment(int moment) {
+  constexpr int64_t kBefore = 5'000;
+  const ShownPictures* all = shelf.of(picked()->path);
+  if (all == nullptr || static_cast<size_t>(moment) >= all->moments.size())
+    return RecordingsResult::none;
+  held = true;
+  const int64_t at_ms = all->moments[static_cast<size_t>(moment)].time_ms;
+  return play(found[at], {.from_ms = std::max<int64_t>(at_ms - kBefore, 0)});
+}
+
 // A match with several views whose listed file is one player's own: everybody who can be watched,
 // and true. That file's story knows no other eyes.
 bool RecordingsPage::State::tell_recorders() {

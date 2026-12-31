@@ -54,6 +54,8 @@ class RtcwGameScreen final : public GameScreen {
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
+  // A match's "following" and the name, or SPECTATOR.
+  bool says_watched() const override { return says_watched_; }
   // The bar of the game whose things are worn, which stands in for this game's own numbers.
   const WornOver* worn_over() const override { return over_.status != nullptr ? &over_ : nullptr; }
   // This game's bar over the played game's player who wears its things (rtcw_lent_bar.hpp).
@@ -124,6 +126,7 @@ class RtcwGameScreen final : public GameScreen {
   std::shared_ptr<const RemixFiles> guests_;  // the other games' files alone; null: none are open
   RtcwOverStatus worn_status_;
   hud::HudArt worn_art_;
+  bool says_watched_ = false;
   WornOver over_;           // for the bars every window can draw; `status` null: none this frame
   std::string over_items_;  // the game whose bar can be drawn; "": none
   std::unique_ptr<GameScreen> lent_;  // a game's own screen that draws its bar itself

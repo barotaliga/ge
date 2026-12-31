@@ -79,7 +79,7 @@ std::string to_text(const InputLog& log);
 std::optional<InputLog> parse_inputs(std::string_view text, std::string& error);
 
 // A LOG FROM A FILE'S BYTES: the text above, or a run's replay file (version 2: its stream starts
-// "gereplay") read back into the log it was played from, so every command that takes a log takes
+// "demofile") read back into the log it was played from, so every command that takes a log takes
 // one. The stream's reader is engine/replay's, which depends on this library, so the executable
 // registers it (`GE_REPLAY_LOGS()`, engine/replay/play_logs.hpp); with none registered a replay
 // file is refused with that next step.

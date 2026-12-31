@@ -136,7 +136,8 @@ void chat(DemoState& s, Play& p, const Words& w) {
     if (page.size() == hud::kRtcwPageChatKept) page.erase(page.begin());
     page.push_back({line, p.time_ms});
   }
-  s.prints.push_back({3, line + "\n"});
+  // A match's own screen shows its talk and news, so the console alone is told them (`quiet`).
+  s.prints.push_back({3, line + "\n", p.release == gc::RtcwRelease::kMulti});
   talk(s, p);
 }
 
@@ -172,7 +173,7 @@ void called(DemoState& s, Play& p, const Words& w, RtcwHeardBy by) {
   std::string line = rtcw_call_line(by, player.name, hud::rtcw_say(place_of(p.match, who)),
                                     number(3), hud::rtcw_say(call->line));
   hud::rtcw_match_say(p.match.chat, line, hud::kRtcwChatKept, p.time_ms);
-  s.prints.push_back({2, line += '\n'});
+  s.prints.push_back({2, line += '\n', true});
 }
 
 template <RtcwHeardBy kBy>
@@ -323,7 +324,7 @@ void write_match(Play& p) {
 void notice(DemoState& s, Play& p, std::string line) {
   hud::rtcw_match_say(p.match.notices, line, hud::kRtcwNoticesKept, p.time_ms);
   if (!line.ends_with('\n')) line += '\n';
-  s.prints.push_back({2, std::move(line)});
+  s.prints.push_back({2, std::move(line), true});
 }
 
 void match_centre(Play& p, std::string text, int32_t rank, bool longer) {
