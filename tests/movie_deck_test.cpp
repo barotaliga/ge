@@ -1,0 +1,198 @@
+// The movie commands (engine/movie/deck.hpp).
+//
+// ge:summary Tests: the movie commands: played, sought, reloaded as it is written, saved, refused
+// ge:keywords test movie deck movie_play movie_seek movie_save reload refuses
+// ge:skill movie console testing
+// ge:test tests/movie_deck_test.cpp
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+#include "check.hpp"
+#include "movie/deck.hpp"
+#include "movie/practice.hpp"
+
+namespace mv = ge::movie;
+namespace fs = std::filesystem;
+
+namespace {
+
+struct Game {
+  fs::path at = fs::temp_directory_path() / "ge_movie_deck_test";
+  ge::console::Console console;
+  std::string said, no;
+  int loads = 0, left = 0;
+  std::unique_ptr<mv::MovieDeck> deck;
+
+  Game() {
+    fs::remove_all(at);
+    fs::create_directories(at / "movies");
+    console.set_sink([this](std::string_view line) { said += std::string(line) + "\n"; });
+    mv::MovieHost h;
+    h.refuses = [this] { return no; };
+    h.stage = [this](const mv::Script&, const mv::FilmFiles&, mv::Stage& s, std::string&) {
+      if (loads++ == 0) return mv::MovieHost::Load::loading;  // a map takes a picture or two
+      s = mv::practice_stage();
+      return mv::MovieHost::Load::ready;
+    };
+    h.left = [this] { left++; };
+    h.folder = [this] { return at; };
+    h.hooks.draw = [](const mv::Moment&, ge::lab::Picture& p, std::string&) {
+      std::ranges::fill(p.rgba, uint8_t(90));
+      return true;
+    };
+    deck = std::make_unique<mv::MovieDeck>(console, h);
+  }
+  ~Game() { fs::remove_all(at); }
+  void film(const std::string& text, int age = 0) {
+    std::ofstream(at / "movies/night.ges", std::ios::binary) << text;
+    fs::last_write_time(at / "movies/night.ges",
+                        fs::file_time_type::clock::now() + std::chrono::seconds(age));
+  }
+  void type(const std::string& line) { console.execute(line + "\n"); }
+};
+
+constexpr const char* kFilm =
+    "map hall\nactor r figure guard at 100 200 0\ncamera c at 100 100 50 looks at r lens 35\nscene "
+    "\"s\"\n"
+    "  cut to c\n  wait 4\n";
+
+}  // namespace
+
+TEST(played_to_its_end) {
+  Game g;
+  g.film(kFilm);
+  g.type("movie_play night");
+  CHECK(g.deck->frame(0.1) == nullptr);  // the map loads
+  const mv::Moment* m = g.deck->frame(0.1);
+  CHECK(m && m->t == 0);
+  m = g.deck->frame(0.1);
+  CHECK(m && std::abs(m->t - 0.1) < 1e-9);
+  g.type("movie_seek 3.5");
+  m = g.deck->frame(0.1);
+  CHECK(m && std::abs(m->t - 3.5) < 1e-9);
+  g.type("movie_pause");
+  g.deck->frame(0.1);
+  m = g.deck->frame(0.1);
+  CHECK(m && std::abs(m->t - 3.6) < 1e-9);
+  g.type("movie_where");
+  CHECK(g.said.find("c at 100 100 50") != g.said.npos);
+  g.type("movie_pause");
+  for (int i = 0; i < 8; i++) g.deck->frame(0.1);
+  CHECK(!g.deck->playing() && g.left == 1);
+}
+
+TEST(it_follows_the_text_as_it_is_written) {
+  Game g;
+  g.film(kFilm);
+  g.type("movie_play night");
+  for (int i = 0; i < 5; i++) g.deck->frame(0.1);
+  g.film(std::string(kFilm) + "  wait 5\n", 5);
+  for (int i = 0; i < 6; i++) g.deck->frame(0.1);
+  CHECK(g.deck->plan()->seconds > 8.9 && g.deck->at() > 0.8);
+  g.film(std::string(kFilm) + "  r jumbles\n", 10);
+  for (int i = 0; i < 6; i++) CHECK(g.deck->frame(0.1) != nullptr);
+  CHECK(g.said.find("line 7") != g.said.npos);
+  CHECK(g.deck->playing());
+}
+
+TEST(one_scene_over_and_over_stills_and_a_sheet) {
+  Game g;
+  g.film(std::string(kFilm) + "scene \"next\"\n  c pushes in 20 over 1\n  wait 1\n");
+  g.type("movie_play night");
+  g.type("movie_scene next");  // before it is staged
+  g.deck->frame(0.1), g.deck->frame(0.1);
+  for (int i = 0; i < 25; i++) {
+    g.deck->frame(0.1);
+    CHECK(g.deck->at() >= 4 && g.deck->at() <= 5);
+  }
+  g.type("movie_still 4.5 64x36");
+  CHECK(fs::exists(g.at / "movies/stills/night-4.50.png"));
+  g.type("movie_sheet scene next 3");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-scene-2-sheet.png"));
+  CHECK(g.deck->playing());
+  g.type("movie_scene elsewhere");
+  CHECK(g.said.find("2 next") != g.said.npos);
+  g.type("movie_scene 2 once");
+  for (int i = 0; i < 15; i++) g.deck->frame(0.1);
+  CHECK(!g.deck->playing());
+}
+
+TEST(asked_from_a_script_and_then_the_next_command) {
+  Game g;
+  g.film(kFilm);
+  g.type("movie_has night");
+  g.type("movie_then echo gone");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(!g.deck->playing());
+  CHECK(g.said.find("figure guard: ") != g.said.npos && g.said.find("gone") != g.said.npos);
+  g.type("movie_sheet night cuts");
+  g.type("movie_then echo sheeted");
+  for (int i = 0; i < 9; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-sheet.png"));
+  CHECK(g.said.find("sheeted") != g.said.npos && !g.deck->playing());
+  g.type("movie_save night 64x36@10 scene s");
+  for (int i = 0; i < 60; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/night.mp4"));
+}
+
+TEST(refused_where_it_may_not_play) {
+  Game g;
+  g.film(kFilm);
+  g.no = "Films play on your own games only.";
+  g.type("movie_play night");
+  CHECK(g.deck->frame(0.1) == nullptr && g.loads == 0);
+  CHECK(g.said.find("your own games") != g.said.npos);
+  g.no.clear();
+  g.type("movie_play night");
+  g.deck->frame(0.1), g.deck->frame(0.1);
+  CHECK(g.deck->playing());
+  g.no = "Films play on your own games only.";
+  CHECK(g.deck->frame(0.1) == nullptr && !g.deck->playing() && g.left == 1);
+  g.no.clear();
+  g.type("movie_play nowhere");
+  CHECK(g.said.find("No film called nowhere") != g.said.npos);
+}
+
+TEST(saved_for_an_editor_never_over_another) {
+  Game g;
+  g.film(kFilm);
+  std::ofstream(g.at / "movies/night.mov") << "mine";
+  g.type("movie_save night editor 64x36@10 1 2");
+  for (int i = 0; i < 20 && (i < 2 || g.deck->playing()); i++) g.deck->frame(0.1);
+  CHECK(!g.deck->playing());
+  CHECK(fs::file_size(g.at / "movies/night.mov") == 4);
+  CHECK(fs::file_size(g.at / "movies/night-2.mov") > 5000);
+  CHECK(g.said.find("Film saved: ") != g.said.npos);
+  g.type("movie_save night sideways");
+  CHECK(g.said.find("sideways") != g.said.npos);
+}
+
+TEST(its_configs_a_scene_at_a_time_and_the_players_own_after) {
+  Game g;
+  const auto bright = [&] { return g.console.cvars().find("r_bright")->number; };
+  g.console.cvars().add({.name = "r_bright", .fallback = "1", .flags = ge::console::kArchive});
+  g.console.execute("r_bright 3\n");
+  std::ofstream(g.at / "movies/look.cfg") << "r_bright 2\nbind x quit\n";
+  std::ofstream(g.at / "movies/old.cfg") << "r_bright 0.5\n";
+  g.film(
+      "map hall\nconfig look.cfg\nactor r figure guard at 100 200 0\ncamera c at 100 100 50 looks "
+      "at r\n"
+      "scene \"now\"\n  cut to c\n  wait 1\nscene \"then\"\n  config old.cfg\n  wait 1\n"
+      "scene \"now again\"\n  wait 1\n");
+  g.type("movie_play night");
+  CHECK(bright() == 2);  // before the map loads
+  g.deck->frame(0.1), g.deck->frame(0.1);
+  g.type("movie_seek 1.5");
+  g.deck->frame(0.1);
+  CHECK(bright() == 0.5);
+  g.type("movie_seek 2.5");
+  g.deck->frame(0.1);
+  CHECK(bright() == 2);
+  g.type("movie_stop");
+  CHECK(bright() == 3);
+  CHECK(g.said.find("left out") != g.said.npos && g.said.find("bind") != g.said.npos);
+}

@@ -1,0 +1,40 @@
+---
+name: movie
+description: "Use for engine/movie in gameengine2 and any film (machinima, a frag movie) made in a game: the .ges film file and its reader, the plan and the moment as a pure function of time, scenes cut from recorded demos with slow motion, cameras (follow, travel, orbit, dolly zoom, focal length, focus, aperture, handheld), a film's config files per film and scene, voices, sounds and music, subtitles and .srt, the movie_ console commands, the .gesz pack, saving as an .mp4 to upload or a lossless .mov for a video editor, the movie lab, ge movie check, show and pack, and what a game hands in to play films; the M197 and M198 rows."
+---
+
+# Films made in the game
+
+The guide, for makers and for a game that takes films in, is [`docs/movies.md`](../../../docs/movies.md).
+This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulation code).
+
+| File | What |
+| --- | --- |
+| `script` | The `.ges` read; every bad line named at once |
+| `stage` | What a game answers: figures, effects, ways, sounds, recordings |
+| `footage` | A recording's players, and a scene's clock over it (`Stretch`) |
+| `plan` | Every line put on the clock: tracks, shots, words, cues |
+| `moment` | The film at one time, from the plan alone |
+| `look` | Config files, sifted and lent for a while |
+| `soundtrack`, `words` | Cues on the synth; the fade, bars and text over the picture, `.srt` |
+| `film`, `pack`, `deck` | Saved as a video; the `.gesz`; the console commands |
+| `shots` | Which times to look at; stills and the labelled sheet |
+| `practice` | A made-up hall, a film and a recording, for the lab and the tests |
+
+## Rules
+
+- **A moment keeps nothing.** What a picture depends on is worked out from the plan and the time. A
+  camera's move that builds on an earlier one asks for the pose at its own start.
+- **A new direction** is a `Verb` (script.hpp), its words in `actor_verb`, `camera_verb` or
+  `direction` with the refusal that lists it, its time in plan.cpp, its effect in moment.cpp, a line
+  in docs/movies.md, and a use in a practice film so the lab sees it.
+- **No `<cmath>` transcendentals** in script, plan, moment and footage: `core::libm`.
+- **A film is a stranger's file.** Nothing in it runs a command, names a file outside its folder or
+  sets anything but the look.
+- **A plan is not copied or moved**: its tracks point into its own script and stage.
+
+## Look at it
+
+`make lab LAB=movie` (`--film=cuts` the one from a recording, `--file=` your own on the practice
+stage): jumps, sliding feet, camera jolts, a storyboard. `--save=/tmp/x.mov --size=640x360@30` saves it
+as `movie_save` would; `ffprobe` and `ffmpeg -v warning -i x.mov -f null -` read it back.

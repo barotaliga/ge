@@ -185,7 +185,7 @@ void video_trak(Boxes& x, uint32_t id, const VideoTrack& v) {
   x.close(trak);
 }
 
-void audio_trak(Boxes& x, uint32_t id, const AudioTrack& a) {
+void audio_trak(Boxes& x, uint32_t id, const AudioTrack& a, bool edit_list) {
   const std::span<const uint8_t> head = a.codec_private;
   const size_t trak = x.open("trak");
   const size_t tkhd = x.full("tkhd", 0, 3);
@@ -203,7 +203,7 @@ void audio_trak(Boxes& x, uint32_t id, const AudioTrack& a) {
   x.u32(0);
   x.u32(0);
   x.close(tkhd);
-  if (const uint32_t preskip = le16(head, 10); preskip > 0) {
+  if (const uint32_t preskip = le16(head, 10); edit_list && preskip > 0) {
     // The encoder's delay dropped: the presentation starts `preskip` samples into the media.
     const size_t edts = x.open("edts");
     const size_t elst = x.full("elst", 0, 0);
@@ -332,7 +332,7 @@ bool Mp4Writer::open(const std::string& path, const MatroskaOptions& o, std::str
   x.u32(id);  // the next track's id
   x.close(mvhd);
   if (o.video) video_trak(x, video_.id, *o.video);
-  if (o.audio) audio_trak(x, audio_.id, *o.audio);
+  if (o.audio) audio_trak(x, audio_.id, *o.audio, o.edit_list);
   const size_t mvex = x.open("mvex");
   const size_t mehd = x.full("mehd", 1, 0);
   mehd_at_ = static_cast<int64_t>(x.b.size());
