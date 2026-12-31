@@ -76,8 +76,8 @@ std::string tests(const Words& w, size_t i, size_t end, std::vector<MoveTest>& o
   while (i < end) {
     MoveTest t;
     const std::string& word = w[i];
-    const auto* of = std::ranges::find(kOf, word, &std::pair<std::string_view, char>::first);
-    const auto* is =
+    const auto of = std::ranges::find(kOf, word, &std::pair<std::string_view, char>::first);
+    const auto is =
         std::ranges::find(kIs, word, &std::pair<std::string_view, MoveTest::Kind>::first);
     if (of != kOf.end()) {
       if (i + 2 >= end || (w[i + 1] != ">" && w[i + 1] != "<") || !num(w, i + 2, t.than))
