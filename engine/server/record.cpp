@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "net/status.hpp"
 #include "replay/metadata_stream.hpp"
 
 namespace ge::server {
@@ -65,19 +66,104 @@ std::string hex(uint64_t v) {
 
 namespace {
 
+// Player `number` (from 1) of a description whose list `who_is` has begun.
+replay::metadata::Player& player_at(replay::metadata::Demo& d, int64_t number) {
+  std::vector<replay::metadata::Player>& all = d.players ? *d.players : d.players.emplace();
+  return all[static_cast<size_t>(number - 1)];
+}
+
+// `one`'s open stretch closed into the player's own; one that began this moment is no stretch.
+void end_stretch(replay::metadata::Demo& d, Seen& one, int64_t now) {
+  if (one.stretch.from_ms < now) {
+    replay::metadata::Player& p = player_at(d, one.player);
+    std::vector<replay::metadata::Stretch>& all = p.present ? *p.present : p.present.emplace();
+    one.stretch.to_ms = now;
+    all.push_back(one.stretch);
+  }
+  one.stretch.to_ms = -1;  // the next begins
+}
+
+// The number of somebody new on the server: the player of that name who was here before, unless
+// another of the name is here now.
+int64_t who_is(replay::metadata::Demo& d, std::string_view raw, const std::vector<Seen>& here,
+               const std::vector<Seen>& before, replay::metadata::PlainName plain) {
+  const auto taken = [](const std::vector<Seen>& all, int64_t id) {
+    return std::any_of(all.begin(), all.end(), [id](const Seen& x) { return x.player == id; });
+  };
+  for (const replay::metadata::Player& p : replay::metadata::known(d.players))
+    if (replay::metadata::is_named(p, raw, plain) && !taken(here, p.id) && !taken(before, p.id))
+      return p.id;
+  return replay::metadata::add_player(d, raw, plain).id;
+}
+
+// Who is on the server, looked for a few times a second: a stretch for each while they stay, play
+// or watch, and keep their team. A row has no number of its own, so somebody is known by their
+// name, and two of one name by their order.
+void look_who_is_here(Recording& src, const Server& s) {
+  if (s.game->fill_status == nullptr) return;
+  if (src.looked_at >= 0 && s.frame - src.looked_at < std::max<int64_t>(1, src.per_block / 4))
+    return;
+  src.looked_at = s.frame;
+  namespace md = replay::metadata;
+  const int64_t now = ms_of(s) - src.first_ms;
+  net::Status st;
+  s.game->fill_status(s.state, st);
+  std::vector<Seen> here;
+  for (const net::StatusPlayer& row : st.players) {
+    if ((row.flags & net::kPlayerViewer) != 0) continue;
+    const bool watches = (row.flags & net::kPlayerSpectator) != 0;
+    const std::string_view as = watches ? "spectator" : "player";
+    md::Text team;
+    if (!watches && !row.team.empty()) team = md::plain_name(row.team, s.game->plain_name);
+    Seen one;
+    const auto had = std::find_if(src.here.begin(), src.here.end(),
+                                  [&row](const Seen& x) { return x.raw == row.name; });
+    if (had != src.here.end()) {
+      one = std::move(*had);
+      src.here.erase(had);
+      if (one.stretch.as != as || one.stretch.team != team) end_stretch(src.about, one, now);
+    } else {
+      one.raw = row.name;
+      one.stretch.to_ms = -1;
+      one.player = who_is(src.about, row.name, here, src.here, s.game->plain_name);
+    }
+    if (md::Player& p = player_at(src.about, one.player); !p.bot)
+      p.bot = (row.flags & net::kPlayerBot) != 0;
+    if (one.stretch.to_ms < 0) {
+      one.stretch = {};
+      one.stretch.from_ms = now;
+      one.stretch.as = as;
+      one.stretch.team = team;
+    }
+    here.push_back(std::move(one));
+  }
+  for (Seen& gone : src.here) end_stretch(src.about, gone, now);
+  src.here = std::move(here);
+}
+
+// The description with those still here in it up to `now`.
+replay::metadata::Demo told_at(const Recording& src, int64_t now) {
+  replay::metadata::Demo d = src.about;
+  d.duration_ms = now;
+  for (Seen one : src.here) end_stretch(d, one, now);
+  return d;
+}
+
 // A match reported since the last frame, with its place in the recording. It ended in this frame.
 void take_match(Recording& src, const Server& s) {
   if (s.reports.empty() || s.reports.back().id == src.last_report) return;
   namespace md = replay::metadata;
   const net::MatchReport& r = s.reports.back();
   src.last_report = r.id;
-  md::Match& m = md::add_match(src.about, r);
+  md::Match& m = md::add_match(src.about, r, s.game->plain_name);
   if (m.map.empty()) m.map = server_map(s);
   const int64_t end = ms_of(s) - src.first_ms, start = end - r.duration_ms;
   m.end_ms = end;
   m.start_ms = std::max<int64_t>(start, 0);
   if (start < 0) m.cut_start = true;
   if (s.game->demo_match != nullptr) s.game->demo_match(s.state, r, src.about, m);
+  // The match's end marked in the stream: what is told so far, for a recording that breaks off.
+  replay::stream_add(src.writer, kRecordMetadataTrack, ms_of(s), md::pack_own(told_at(src, end)));
 }
 
 }  // namespace
@@ -119,6 +205,8 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
             {"server", s.config.hostname},
             {"frame_us", std::to_string(std::llround(s.frame_s * 1e6))},
             {"start_frame", std::to_string(s.frame)}};
+  if (!s.config.hostname.empty())
+    replay::metadata::give_name(src.about.server.emplace(), s.config.hostname, s.game->plain_name);
   if (start_s > 0) {
     h.meta.emplace_back("start", std::to_string(start_s));
     src.about.start = replay::metadata::date_text(start_s);
@@ -128,7 +216,9 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   }
   h.tracks = {
       {kRecordKeyframeTrack, replay::TrackKind::keyframe, replay::TrackCodec::zstd, "state"},
-      {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"}};
+      {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"},
+      {kRecordMetadataTrack, replay::TrackKind::meta, replay::TrackCodec::stored,
+       std::string(replay::metadata::kMetadataWord)}};
   src.commands = s.game->tv_commands != nullptr && s.config.demo_inputs != 0;
   if (src.commands) {
     replay::CommandLayout layout;
@@ -144,11 +234,13 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   src.open = true;
   src.scratch = std::move(state);
   write_keyframe(src, s);
+  look_who_is_here(src, s);
   return true;
 }
 
 void record_frame(Recording& src, const Server& s) {
   if (!src.open || src.finished) return;
+  look_who_is_here(src, s);
   take_match(src, s);
   const std::vector<uint8_t>& bytes = frame_bytes(s);
   replay::stream_add(src.writer, kRecordFramesTrack, ms_of(s), bytes);
@@ -198,7 +290,8 @@ void record_finish(Recording& src, const Server& s) {
     }
   }
   // THE RECORDING'S OWN DESCRIPTION, whole: a list reads it off the file's end alone.
-  src.about.duration_ms = ms_of(s) - src.first_ms;
+  src.about = told_at(src, ms_of(s) - src.first_ms);
+  src.here.clear();
   replay::metadata::HowRecorded& how = src.about.recording.emplace();
   how.type = "ged";
   how.view = "multiview";

@@ -40,7 +40,8 @@ bool page_bots_add(PageBots& b, client::Listen& l, const std::string& skill, std
     error = "Bots play in a match.";
     return false;
   }
-  if (l.room != nullptr && l.room->lobby.phase == server::LobbyPhase::match) {
+  if (const server::Lobby* seats = client::listen_seats(l);
+      seats != nullptr && b.lobby && seats->phase == server::LobbyPhase::match) {
     error = "The match has started. Add bots during the warmup.";
     return false;
   }

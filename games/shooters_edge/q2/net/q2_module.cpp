@@ -359,7 +359,7 @@ const NetModule q2_net_module{
              .shipped = q2::kShippedMasters},
     .remote_bindings = &on_bindings,
     .remote_fetching = &on_fetching,
-    .listen = {.options = &listen, .commands = nullptr},
+    .listen = {.options = &listen, .commands = nullptr, .seats_host = true},
 };
 
 }  // namespace shooters_edge::net

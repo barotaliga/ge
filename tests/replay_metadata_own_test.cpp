@@ -198,5 +198,13 @@ TEST(every_released_version_is_read) {
     CHECK(md::own_of_file(put("released.ged", file), d));
     CHECK(d.game == "quakeworld" && md::known(d.matches).size() == 2);
     CHECK(md::known(d.matches).at(1).map == "dm6");
+    // The same in the metadata block of a demo of another format.
+    file.clear();
+    const std::string block = slurp(version.path() / "block.hex");
+    for (size_t i = 0; i + 1 < block.size(); i += 2)
+      file.push_back(static_cast<uint8_t>(std::stoi(block.substr(i, 2), nullptr, 16)));
+    d = {};
+    CHECK(md::own_of_file(put("released.mydemo", file), d));
+    CHECK(d.game == "quakeworld" && md::known(d.matches).size() == 2);
   }
 }

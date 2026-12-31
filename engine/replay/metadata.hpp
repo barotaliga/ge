@@ -251,7 +251,8 @@ const T& known(const std::optional<T>& v) {
 }
 
 // False with a line that says what is wrong and where ("matches[0].players[2].score: ...").
-bool read_metadata(std::string_view text, Metadata& out, std::string& error);
+// `inside`: it was in the demo itself, where it need not name its file.
+bool read_metadata(std::string_view text, Metadata& out, std::string& error, bool inside = false);
 
 std::string write_metadata(const Demo& demo);
 // The demos are written in the order the standard asks, by `filename`.

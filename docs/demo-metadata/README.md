@@ -11,7 +11,7 @@ a script, a website or a demo player reads one format instead of parsing every k
 
 ## 1. In short
 
-One demo's facts lie in the demo itself, where its format has room for them (§ 10), or in a file
+One demo's facts lie in the demo itself, where its format allows it (§ 10), or in a file
 beside it, named after it with `.json` added:
 
 ```
@@ -118,7 +118,7 @@ A writer that has a value from two sources SHOULD take the recorded one.
 | `version` | string | this document's version, `"1.0"`. REQUIRED in a file of its own; left out in an index |
 | `generator` | object | the writer: `name`, `version` |
 | `generated` | date | when the metadata was made |
-| `filename` | string | REQUIRED. The demo's file. In a file of its own: the name alone. In an index: the path from the index's folder, with `/` between folders on every system (§ 9) |
+| `filename` | string | REQUIRED. The demo's file. In a file of its own: the name alone. In an index: the path from the index's folder, with `/` between folders on every system (§ 9). Inside the demo itself: left out (§ 10) |
 | `size` | integer | the file's bytes |
 | `sha256` | string | SHA-256 of the file as it lies there, 64 lower-case hexadecimal digits |
 | `modified` | date | the file's own time, which tells an indexer whether to read it again |
@@ -150,14 +150,14 @@ A writer that has a value from two sources SHOULD take the recorded one.
 | `rtcw` | Return to Castle Wolfenstein | `.dm_57` and others |
 
 Another game takes a name of its own: lower-case letters, digits and `_`, the game's full name and
-not an abbreviation that two games may share. A replay file of this engine (`.ged`) may be of any of them. A file ending is no proof of the game: the writer looks
+not an abbreviation that two games may share. A file ending is no proof of the game: the writer looks
 inside.
 
 ### 5.2 The recording
 
 | Member | Type | Meaning |
 | --- | --- | --- |
-| `type` | string | the kind of file, by its usual ending without the dot: `qwd`, `mvd`, `dem`, `dm2`, `dm_68`, `ged` |
+| `type` | string | the kind of file, by its usual ending without the dot: `qwd`, `mvd`, `dem`, `dm2`, `dm_68` |
 | `protocol` | integer or string | the version of the game's network protocol, as the demo has it |
 | `view` | string | `player`: what one player's client saw. `spectator`: what one spectator's client saw. `multiview`: every player, from the server |
 | `seen_by` | array of integers | whose own view it has: `id`s of `players`. In a `multiview` it is left out |
@@ -390,7 +390,7 @@ An index is one file for a folder and all below it. Its name SHOULD be `demos.js
 
 - `filename` is the path below the index: `2004/finals/duel_dm6.mvd`. It MUST NOT begin with `/`, hold
   a `\`, a drive's letter, or a part that is empty, `.` or `..`.
-- A demo inside an archive of several is named with `!` between the two:
+- A demo inside an archive or a series of several is named with `!` between the two:
   `2004/finals.zip!/duel_dm6.mvd`. Its `size`, `sha256` and `modified` are the archive's, and its
   `content_sha256` is the demo's own.
 - A folder is not an entry of its own. A reader that shows folders makes them from the paths.
@@ -404,14 +404,13 @@ A demo's own file and its entry in the index say the same. When they differ, a r
 
 ## 10. A demo that carries its own
 
-A format that can hold a text MAY hold its own metadata, so that a demo is one file and is listed and
-searched without being played.
+A demo MAY hold its own metadata, so that it is one file and is listed and searched without being played.
 
 - It holds the same JSON as the file beside a demo (§ 1), whole, with `format` and `version` as its
   first two members. It MAY be packed with zstd, as one frame that says its unpacked size.
 - It leaves out what the file cannot know of itself: `filename`, `size`, `sha256`, `content_sha256`,
   `modified` and `url`. A reader fills them in from the file it read.
-- It SHOULD lie where one small read finds it.
+- It lies where one small read finds it.
 - A reader believes it over a file beside the demo and over an index. A correction is therefore
   written into the demo; that changes the file's `sha256`.
 - **Trimmed demos.** A program that cuts a demo moves every time to the new beginning, moves `start` with
@@ -420,9 +419,119 @@ searched without being played.
   match's. A match cut at its beginning has `cut_start`; its final score still holds.
 - A program that writes one into a demo MUST NOT replace one whose version it does not know.
 
-In this engine's `.ged` it is the word `metadata` among the closing words at the end of the file: read the
-last 64 KiB and it is there. A recording that broke off, or is still being written, has no closing
-words: a reader has the opening ones (game, server, map, `start`) until it is closed.
+Anyone may put the description into a demo format, their own or a game's, with the metadata block (§ 10.1):
+a reader finds it without knowing the format. § 10.3 says which of the games' formats can take it.
+
+### 10.1 The metadata block
+
+The block stands at the end of the file, after all that the format itself puts there:
+
+| Bytes | What |
+| --- | --- |
+| 8 | the letters `DEMOMETA` |
+| *n* | the description: the JSON in UTF-8, or the JSON as one zstd frame |
+| 8 | *n*, a whole number |
+| 4 | the CRC-32 of those *n* bytes (the one of zip and gzip) |
+| 2 | the block's own version, a whole number: `1` |
+| 2 | how it lies in the file: `0` bare, `1` inside a record of the format's own |
+| 8 | the letters `DEMOMEND` |
+
+The numbers are little-endian. A zstd frame begins with the bytes `28 b5 2f fd`, which no JSON does: that
+tells the two apart. A description of some hundred bytes is best left as it is; a long one packs to a
+tenth.
+
+**Inside a record.** Some formats are walked from record to record by what plays them, and bytes that are no
+record would mislead it. There the whole block, from `DEMOMETA` to `DEMOMEND`, is the content of one record
+that players pass over, and says `1`. At most 64 bytes may follow it, for a format whose own last record
+must stay the last. A block too long for one record leaves out statistics until it fits, or the description
+stays in the file beside the demo.
+
+**To read it:**
+
+1. Read the last 88 bytes of the file and look for the last `DEMOMEND` in them. Without one there is no block.
+   Where it ends, the block ends.
+2. When the block's version is not one you know, there is one that you cannot read. Leave it alone.
+3. Go back *n* + 32 bytes from the block's end. When that is before the beginning of the file, or `DEMOMETA`
+   does not stand there, there is no block.
+4. Read the *n* bytes, check the CRC-32, unpack them when they are packed, and read the JSON.
+
+Reading the last 64 KiB at once does it in one go for nearly every demo. A reader MAY refuse a description
+of more than 32 MiB unpacked. When the block is bare, the demo is all that stands before `DEMOMETA`: a
+reader hands that, and no more, to whatever reads the format.
+
+**To write it:** when there is a block, take it out first, unless its version, or that of the description in
+it, is one you do not know: then stop. Write the new one in its place. A program SHOULD write to a new file
+and put it in the old one's place, so that nothing is lost when it is stopped halfway.
+
+**To take it out:** when it is bare, cut the file where the block begins. Every byte of the demo is as it was
+before. One inside a record goes with its record: only a program that knows the format takes it out or
+writes another.
+
+A file has one block at most. A demo that is still being recorded has none; it is written when the
+recording ends, or by any program later. A demo that broke off gets the ending its format asks for first,
+and the block then; when a program cannot tell where the last whole message ends, it leaves the demo alone
+and writes the file beside it. A program that goes on writing to a demo takes the block out first. When a
+demo is packed whole, as `.gz` is, the block belongs to the demo inside.
+
+Writing the block changes the file's size and checksum, by which others may know the demo. A program SHOULD
+NOT write one into a demo it did not make unless the person asks for it.
+
+An example, bare, with a description as short as they come:
+
+```text
+0000  44 45 4d 4f 4d 45 54 41 7b 22 66 6f 72 6d 61 74  DEMOMETA{"format
+0010  22 3a 22 64 65 6d 6f 2d 6d 65 74 61 64 61 74 61  ":"demo-metadata
+0020  22 2c 22 76 65 72 73 69 6f 6e 22 3a 22 31 2e 30  ","version":"1.0
+0030  22 2c 22 67 61 6d 65 22 3a 22 6d 79 67 61 6d 65  ","game":"mygame
+0040  22 7d 3a 00 00 00 00 00 00 00 34 73 c8 94 01 00  "}:.......4s....
+0050  00 00 44 45 4d 4f 4d 45 4e 44                    ..DEMOMEND
+```
+
+### 10.2 What a format must allow
+
+A format can take the block when these hold:
+
+- **What plays it stops at the demo's own end**: at an end mark, after a count, or at a length told
+  before. It does not take the bytes after it for more of the demo, nor for damage. A program of one's own
+  can instead look for the block first, and play what stands before it.
+- **Nothing of its own must be found from the end of the file**, such as an index or a sum. A last record of
+  at most 64 bytes may follow a block that is inside a record.
+- **What it says of the whole file leaves the block out**: a length or a sum of the demo covers the demo alone.
+
+The maker of a new format needs to do no more than see to these three. For a format that exists, they are
+tried and not guessed: a demo with the block must play from its first second to its last, in the game that
+made it and in the players people use.
+
+A format that cannot take the block MAY keep the same bytes, the JSON or its zstd frame, in a place of its
+own that its description names. Only programs that know the format find it there, so such a demo SHOULD
+have the file beside it too when it is handed on. When a demo has both, the block is believed.
+
+### 10.3 The games' formats
+
+| Format | The block | Its place |
+| --- | --- | --- |
+| `.dem` | bare | after the closing message, the one that disconnects |
+| `.dm2` | bare | after the end mark, a message size of -1 |
+| `.dm_66`, `.dm_67`, `.dm_68` | bare | after the end mark, two numbers that are both -1 |
+| `.qwd` | inside a record | after the closing message `EndOfDemo`: one more record of a message received, with the time of the record before it |
+| `.mvd` | not yet | see below |
+| `.qwz` and any other | not known | in the file beside it |
+
+- **The ending must be there.** Without its closing message or its end mark a demo is not finished, and the
+  game takes the block for more of it: Quake quits with an error, Quake II reports one, and QuakeWorld
+  calls the demo corrupted.
+- **`.qwd`** takes a block of less than 8000 bytes. It is inside a record because players measure the length
+  of such a demo by walking its records.
+- **`.mvd`** has records for hidden data, addressed to nobody, each block in them with a type number, and the
+  place would be one of those, last before the closing message. The number has to be agreed with those
+  who keep the QuakeWorld programs. Until this document names it, the description of an `.mvd` stays in
+  the file beside it. It does not go after the closing message: there a player may look for the next map.
+
+What this rests on: `.dem`, `.qwd`, `.dm2` and `.dm_66` were played to their end in the original games with a
+description of about 6 KB in them, and drew as many frames as without. `.dm_67` and `.dm_68` have the same
+frame round their messages. Of the players in use today, ezQuake, FTE, Q2PRO, Yamagi Quake II, ioquake3
+and CNQ3 were read and not run: each stops at the demo's ending. One that shows how far a demo has come by
+the file's size reaches its end a little early.
 
 ### 10.1 The date in a game's own format
 
@@ -444,8 +553,9 @@ with the source `recorded`.
 
 - `version` stands before every member whose meaning may change, in a file, in an index and in a demo
   that carries its own, so that a reader knows which rules it is about to read by.
-- A program that reads this format SHOULD go on reading every version released before. This engine
-  keeps a file of each and reads them all in its tests.
+- A program that reads this format SHOULD go on reading every version released before.
+- The metadata block (§ 10.1) has a version of its own: where a description lies does not change what it
+  says. A block of version 1 may hold a description of any version.
 - `version` is two numbers. The second grows when members or words are added: a reader of 1.0 reads
   1.4. The first grows when something changes its meaning: a reader MUST refuse one it does not know.
 - A reader MUST pass over members it does not know, and MUST NOT fail on a word it does not know
@@ -465,7 +575,8 @@ with the source `recorded`.
 
 [`demo-metadata.schema.json`](demo-metadata.schema.json) (JSON Schema, draft 2020-12) checks a file of
 either form. It cannot check everything: that a `player` is in `players`, that a team's name is the same
-everywhere, that times are in order. Where the schema and this text differ, this text is right.
+everywhere, that times are in order. What was taken out of a demo is checked once its `filename` is
+filled in (§ 10). Where the schema and this text differ, this text is right.
 
 Anyone may implement this standard, for any game, without asking.
 
