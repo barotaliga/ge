@@ -1,7 +1,7 @@
-// games/shooters_edge/q1/net/qw_game: the dedicated server's players and maps. The server's place
-// in its info; spectator slots and the pings; the name and chat guards; a map read from a pack and
-// played with its entity file; a mod folder's own program and a mission pack's maps on the baseline
-// mod; the mod's changelevel takes the players along.
+// games/shooters_edge/games/q1/net/qw_game: the dedicated server's players and maps. The server's
+// place in its info; spectator slots and the pings; the name and chat guards; a map read from a
+// pack and played with its entity file; a mod folder's own program and a mission pack's maps on the
+// baseline mod; the mod's changelevel takes the players along.
 //
 // ge:summary Test: the dedicated server's players and maps: spectators, guards, packs, mods
 // ge:keywords test classic-game dedicated-server spectator ping name-guard pack-map entity-file
@@ -16,8 +16,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
@@ -25,20 +25,20 @@
 #include "net/directory.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
-#include "progs/assembler.hpp"
-#include "progs/layout.hpp"
+#include "quakec/assembler.hpp"
+#include "quakec/layout.hpp"
 #include "server/config.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_browse.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_endpoint_cfg.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -278,7 +278,7 @@ TEST(classic_game_a_map_from_the_game_folder_s_pack) {
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
   {
@@ -307,10 +307,10 @@ TEST(classic_game_a_map_plays_the_entities_of_its_entity_file) {
   fs::create_directories(root / se::kGameFolder);
   std::string error;
   std::vector<uint8_t> bsp, pak;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
-  ge::brush::Map own;
-  CHECK_MSG(ge::brush::read_bsp(bsp, &own, &error), error);
+  ge::bsp::Map own;
+  CHECK_MSG(ge::bsp::read_bsp(bsp, &own, &error), error);
   const std::string text = own.entity_text;
   const std::vector<uint8_t> ent(text.begin(), text.end());
   CHECK_MSG(ge::vfs::write_pak(
@@ -356,7 +356,7 @@ TEST(classic_game_a_mod_folder_runs_its_own_program) {
   fs::create_directories(root / "mymod");
   std::string error;
   std::vector<uint8_t> bsp, pak, misc;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
   std::vector<int32_t> lines;
@@ -399,10 +399,10 @@ TEST(classic_game_a_mission_pack_s_folder_runs_its_maps_on_the_baseline_mod) {
   fs::create_directories(root / "pack");
   std::string error;
   std::vector<uint8_t> bsp, pak;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   const std::vector<uint8_t> campaign =
-      ge::progs::Assembler(ge::progs::kSinglePlayerLayout).bytes();
+      ge::quakec::Assembler(ge::quakec::kSinglePlayerLayout).bytes();
   CHECK_MSG(ge::vfs::write_pak({{"maps/packdm.bsp", bsp}, {"progs.dat", campaign}}, &pak, &error),
             error);
   {

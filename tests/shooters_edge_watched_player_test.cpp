@@ -1,11 +1,11 @@
-// games/shooters_edge/client/watched_player.hpp: what a hub's page shows of the player it follows:
-// his weapon in the hand and his numbers in the bar, the other player's from the frame the watcher
-// picks him, and neither a hand nor a bar in an intermission.
+// games/shooters_edge/client/tv/watched_player.hpp: what a hub's page shows of the player it
+// follows: his weapon in the hand and his numbers in the bar, the other player's from the frame the
+// watcher picks him, and neither a hand nor a bar in an intermission.
 //
 // ge:summary Test: a hub page's held weapon and status bar follow the player being watched
 // ge:keywords test web watch watched-player held-weapon status-bar switch-player spectate
 // ge:skill net shooter ui testing
-#include "shooters_edge/client/watched_player.hpp"
+#include "shooters_edge/client/tv/watched_player.hpp"
 
 #include <cstdint>
 #include <string>
@@ -14,13 +14,13 @@
 
 #include "check.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_players.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

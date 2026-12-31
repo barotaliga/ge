@@ -1,4 +1,4 @@
-// Tests: QuakeWorld's admin in the game (games/shooters_edge/q1/net/qw_referee.hpp) on the
+// Tests: QuakeWorld's admin in the game (games/shooters_edge/games/q1/net/qw_referee.hpp) on the
 // dedicated server, two classic clients over the simulated network. `k_admins 0` has no admins; a
 // wrong code is refused and holds the next try 5 seconds; the right one makes the admin, told to
 // everyone; the admin kicks the other player with a reason and forces a map change, and an unknown
@@ -20,9 +20,9 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_referee.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_referee.hpp"
 
 using namespace ge::server;
 namespace gn = ge::net;

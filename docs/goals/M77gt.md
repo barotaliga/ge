@@ -12,7 +12,7 @@ were near enough to work from a stand, so he stood up again, and so on each fram
 player on flat ground meets the same as soon as it lies 33 units off. Two more faults did lay it outside:
 he let go of it while still turning, and at a place right above or below the goal, a floor away (mp_castle).
 
-**Built** in `rtcw/server/rtcw_match_bots.cpp`:
+**Built** in `games/rtcw/server/rtcw_match_bots.cpp`:
 - `ply`: whether he stoops is judged by where his eyes would be standing and stooped, never by where they
   are. Defusing goes the same way.
 - `lays_well`: the throw is foreseen by the rules' own flight, and dynamite is laid only where it comes to

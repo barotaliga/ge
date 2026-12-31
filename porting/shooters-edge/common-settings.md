@@ -10,7 +10,7 @@ lifts a row flips it here.
 
 How it was built: every name of the five reference sources (2,436 names; 2,578 name-and-game
 pairs: 1,949 settings and 629 commands) read from the ledgers and inventories; each matched to
-our setting by our registrations, the synonym tables (`client/cvar_layers.cpp`, the servers'
+our setting by our registrations, the synonym tables (`client/window/cvar_layers.cpp`, the servers'
 `kSettingNames`) and the ledgers' notes; names that differ between the games paired by what they do
 (each pair settled by both games' descriptions, listed in the table's note). A name only one game
 family has is listed at the end and is not a lift: it lives in its game (or a gap thread builds
@@ -50,7 +50,7 @@ neither client takes.
 - **B3 (done):** the move packets a second are one setting, our `cl_c2spps`, with Quake II's
   `cl_maxpackets` a synonym and its 30 a same row. The duplicates (two mechanisms), `cl_shownet` (a
   debug print in the tail not built) and `gender` (each game's servers' own words) are kept apart.
-- **B4 (done):** the graphs and the 2D switch every classic game's (`client/screen_2d.hpp`); Quake's
+- **B4 (done):** the graphs and the 2D switch every classic game's (`client/hud/screen_2d.hpp`); Quake's
   `r_timegraph` and QuakeWorld's `r_drawhud` (0 to 0, 1 to 2) spell them. The server browser's sort
   and ping rate are kept apart (another value set each).
 - **B5 (done), the server's names:** Quake II's `cheats` is the engine's `sv_cheats` (latched in its
@@ -257,7 +257,7 @@ neither client takes.
 | setting | `sb_infospersec` |  | `sb_infospersec` | `ui_pingrate` | shell | kept apart | server browser pings a second: Quake II's ui_pingrate takes 0 as worked out from rate, which sb_infospersec has no value for: another value set |
 | setting | `sb_sortservers` |  | `sb_sortservers` | `ui_sortservers` | shell | kept apart | server browser sort: Quake II's ui_sortservers one column number, ours a string of column codes: another value set |
 | setting | `scr_draw2d` |  | `r_drawhud` | `scr_draw2d` | classic | lifted B4 | 2D drawn, every game's (screen_2d.hpp): 0 nothing, 1 the crosshair alone of our HUD, 3 no scoreboard; QuakeWorld's r_drawhud 0/1 a value-mapped synonym (0 to 0, 1 to 2) |
-| setting | `sv_cheats` |  | `sv_cheats` | `cheats` | engine | lifted B5 | Quake II's `cheats` a synonym of the engine's `sv_cheats` in its rules, latched there as the game has it (`q2/server/q2_commands.cpp`); its status line now says the value set |
+| setting | `sv_cheats` |  | `sv_cheats` | `cheats` | engine | lifted B5 | Quake II's `cheats` a synonym of the engine's `sv_cheats` in its rules, latched there as the game has it (`games/q2/server/q2_commands.cpp`); its status line now says the value set |
 | setting | `sv_demomaxsize` |  | `sv_demomaxsize` | `sv_mvd_maxsize` | engine | kept apart | two recorders: Quake II's limits its multiview stream (1000-byte units, beside `sv_mvd_maxtime` and `sv_mvd_maxmaps`); QuakeWorld's server demo and its size cap are M53g's server-side recording, not built |
 | setting | `sv_port` | `port` |  | `net_port` | engine | lifted B5 | one port under both names: the dedicated server's `net_port` answers `sv_port` and a hosting window's `sv_port` answers `net_port` (`engine/server/server.cpp`, `listen_console.cpp`); Quake's `port` a synonym already (the modern server's hostport is the public address: apart) |
 | command | `snd_restart` |  | `s_restart` | `snd_restart` | shell | lifted B9 | QuakeWorld's `s_restart` a synonym of our `snd_restart` (it says no restart is needed) |
@@ -267,7 +267,7 @@ neither client takes.
 | setting | `cl_gibfilter` |  | `cl_gibfilter` | `cl_gibs` | classic | lifted B8 | gibs hidden: Quake II's cl_gibs a mapped synonym the other way round (its 1 our 0) |
 | setting | `cl_maxfps` |  | `cl_maxfps` | `cl_maxfps` | engine | apart | ours the frame cap; Quake II's its moves a second (own), its r_maxfps the cap |
 | setting | `cl_nopred` |  | `cl_nopred` | `cl_predict` | shell | lifted B8 | your own move predicted: Quake II's cl_predict a mapped synonym the other way round (its 1 our 0) |
-| setting | `qtv_password` |  | `qtv_password` | `sv_mvd_password` | game server | lifted B9 | the password a relay must give, one rule in both classic servers; Quake II's sv_mvd_password its spelling (`q2/net/q2_game.cpp`) |
+| setting | `qtv_password` |  | `qtv_password` | `sv_mvd_password` | game server | lifted B9 | the password a relay must give, one rule in both classic servers; Quake II's sv_mvd_password its spelling (`games/q2/net/q2_game.cpp`) |
 | setting | `cl_rollangle` | `cl_rollangle` | `cl_rollangle` | `sv_rollangle` |  | apart | the roll's angle (Quake II the server's rule, Quake the client's view) |
 | setting | `cl_rollspeed` | `cl_rollspeed` | `cl_rollspeed` | `sv_rollspeed` |  | apart | the side speed of a full roll (Quake II the server's rule, Quake the client's view) |
 | setting | `con_timestamps` |  | `con_timestamps` | `con_timestamps` | shell | apart | the classic layer stamps chat lines; Quake II's stamps every line (own) |
@@ -286,7 +286,7 @@ neither client takes.
 | setting | `r_drawworld` |  | `r_drawworld` | `gl_drawworld` |  | neither | a debug switch neither client takes |
 | setting | `r_nearclip` |  | `r_nearclip` | `gl_znear` |  | neither | a debug knob neither client takes |
 | setting | `r_novis` | `r_novis` | `r_novis` | `gl_novis` |  | neither | a debug switch neither client takes |
-| setting | `gl_externaltextures_bmodels` |  | `gl_externaltextures_bmodels`, `gl_externaltextures_world` | `r_override_textures` |  | neither | replacement textures are classic enhance's (`games/shooters_edge/classicenhance`), not a switch in either game: the visuals rule (2026-11-23) |
+| setting | `gl_externaltextures_bmodels` |  | `gl_externaltextures_bmodels`, `gl_externaltextures_world` | `r_override_textures` |  | neither | replacement textures are classic enhance's (`games/shooters_edge/enhance`), not a switch in either game: the visuals rule (2026-11-23) |
 
 ## Names one game family has alone
 

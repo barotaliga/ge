@@ -1,12 +1,12 @@
-// games/shooters_edge/client/fallen_meshes.hpp: a body as meshes of a frame's list. Every surface
-// of its figure in its own material where the body lies, kept while it lies still and lit again
-// when the light changes; torn, its cut triangles and what is inside besides; the viewer's own
-// left out of his own view; and none past the room there is.
+// games/shooters_edge/client/figures/fallen_meshes.hpp: a body as meshes of a frame's list. Every
+// surface of its figure in its own material where the body lies, kept while it lies still and lit
+// again when the light changes; torn, its cut triangles and what is inside besides; the viewer's
+// own left out of his own view; and none past the room there is.
 //
 // ge:summary Tests of the dead drawn as meshes: surfaces, torn pieces, own body, light, room
 // ge:keywords test ragdoll fallen fallen-meshes placed-mesh stump torn own-body mesh-room
 // ge:skill render shooter testing
-#include "shooters_edge/client/fallen_meshes.hpp"
+#include "shooters_edge/client/figures/fallen_meshes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,17 +19,17 @@
 #include "shooters_edge_fallen_support.hpp"
 
 namespace cl = shooters_edge::client;
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 using ge::core::Vec3;
 
 namespace {
 
-constexpr float kUnit = float(ge::brush::kUnitM);
+constexpr float kUnit = float(ge::bsp::kUnitM);
 
 // The man lying on a floor under a plain light, in two surfaces: the first half of his triangles in
 // material 3, the rest in material 4.
 struct Scene {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   ba::MaterialLook look;
   cl::ThingsFrame frame;
   ge::gen3::FrameEyes eyes;
@@ -128,7 +128,7 @@ TEST(a_body_is_lit_again_when_the_light_on_it_changes) {
 TEST(a_torn_body_is_its_surfaces_its_cut_triangles_and_what_is_inside) {
   Scene s;
   ba::MaterialScene scene;
-  const ge::brush::MaterialBook book;
+  const ge::bsp::MaterialBook book;
   const ba::PictureSource none = [](std::string_view, ge::assets::Image*) { return false; };
   cl::ThingsRead read;
   read.scene = &scene;

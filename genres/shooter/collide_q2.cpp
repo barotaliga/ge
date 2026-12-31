@@ -24,7 +24,7 @@
 // ge:keywords find-ground collision-set q2_collision
 // ge:skill shooter move
 // ge:test tests/classic_q2_move_test.cpp
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/slide_legs.hpp"
 
@@ -138,7 +138,7 @@ void find_ground(CollideBody& b) {
 
 constexpr CollisionSet kSet{
     .id = "q2",
-    .trace_rules = ge::brush::TraceRules::q2,
+    .trace_rules = ge::bsp::TraceRules::q2,
     .options = kCollideAirStep,
     .step = kStepSize,
     .reach = 0.25f,

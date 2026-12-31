@@ -73,4 +73,4 @@ smoke run is a fixture tree, and `--root=<dir> --game=<name>` reads content the 
 (never committed). The `se-demo-pack` lab (`make lab LAB=se-demo-pack ARGS="--codecs=all
 --file=<demo>"`) packs recordings as they are recorded, plays one out of every wrapper and measures
 the codecs (ratio, pack and unpack speed, the packer's memory). The `bsp` lab's `--pak` reads its
-maps and the palette out of a pack (`brush` skill).
+maps and the palette out of a pack (`bsp` skill).

@@ -18,8 +18,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/lent_monsters_play.hpp"
-#include "shooters_edge/client/lent_figures.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix/lent_figures.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"

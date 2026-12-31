@@ -1,14 +1,15 @@
 // LAB `se-monster-fx`: THE MONSTERS' ATTACKS, CLASSIC BESIDE THE MODERN LOOK. A campaign
-// on the listen server (client/listen.hpp) with the packs' own single-player program, on a map the
-// kind lives on. For each kind in `--kinds` its first monster with a clear way to it is found, and
-// the player stood in front of it, unhurt (god mode) but seen, so it wakes and attacks (a monster
-// that waits for the map's trigger, the boss, is woken first; the player stays at the map's start
-// for it, since its pit is lava). The run is
-// played once to find the moment its first shot leaves (a monster's missile appears, or a beam or
-// a grenade), then again from the start, filmed from beside the line between them from a little
-// before the shot to `--seconds` after it, every look side by side in one picture:
+// on the listen server (client/listen/listen.hpp) with the packs' own single-player program, on a
+// map the kind lives on. For each kind in `--kinds` its first monster with a clear way to it is
+// found, and the player stood in front of it, unhurt (god mode) but seen, so it wakes and attacks
+// (a monster that waits for the map's trigger, the boss, is woken first; the player stays at the
+// map's start for it, since its pit is lava). The run is played once to find the moment its first
+// shot leaves (a monster's missile appears, or a beam or a grenade), then again from the start,
+// filmed from beside the line between them from a little before the shot to `--seconds` after it,
+// every look side by side in one picture:
 //
-// - CLASSIC: the classic look (the classic specks of client/world_fx.hpp and app/monster_fx.hpp's
+// - CLASSIC: the classic look (the classic specks of client/effects/world_fx.hpp and
+// app/monster_fx.hpp's
 //   `classic_tracer`).
 // - MODERN: the modern look with r_missiles on (app/monster_fx.hpp; chosen from two variants
 //   filmed this way side by side, the other dropped).
@@ -32,7 +33,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "console/console.hpp"
@@ -45,20 +46,20 @@
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/png.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/app/monster_fx.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/attack_film.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
@@ -68,7 +69,7 @@ namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
 namespace fx = shooters_edge::effects;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 namespace af = shooters_edge::attack_film;
@@ -249,7 +250,7 @@ bool stand_off(const cl::Listen& l, sh::Vec3f at, float facing, float range, sh:
 
 struct Setup {
   const cl::SearchPath* files = nullptr;
-  const ge::progs::Progs* progs = nullptr;
+  const ge::quakec::Progs* progs = nullptr;
   float range = 256;
   double before = 0.4, seconds = 2.2, wait = 8;
   double look = 0.4, fov = 1.15;  // --look, --fov: the camera's aim and its field
@@ -280,7 +281,7 @@ bool call_own(cl::Listen& l, int e, const char* field, bool at_him = false) {
   if (l.rules == nullptr) return false;
   sv::QcServer* s = sv::qc_of(*l.rules);
   if (s == nullptr) return false;
-  namespace pg = ge::progs;
+  namespace pg = ge::quakec;
   pg::Vm& vm = s->q.vm;
   const pg::Def* own = pg::find_field(*vm.progs, field);
   if (own == nullptr) return false;
@@ -798,13 +799,14 @@ void run(gl::Lab& lab) {
     lab.fail("se-monster-fx: " + error, "Pass --game=<base>/<game folder>. Skill: shooter.");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-monster-fx: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   }
@@ -862,7 +864,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::picture,
     "game:shooters_edge",
     "the monsters' missiles, spit and splashes in the classic and the modern look "
-    "(app/monster_fx.hpp, client/world_fx.hpp's monster_missiles, r_missiles)",
+    "(app/monster_fx.hpp, client/effects/world_fx.hpp's monster_missiles, r_missiles)",
     "shooter",
     "Do the monsters' attacks read as modern effects? Each kind's first shot filmed from the side "
     "on a real map, the classic look beside the modern look.",

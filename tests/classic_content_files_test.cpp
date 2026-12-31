@@ -33,7 +33,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"

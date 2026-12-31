@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace st = shooters_edge::labs;
 
 namespace {

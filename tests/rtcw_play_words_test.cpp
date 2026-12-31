@@ -1,4 +1,4 @@
-// The campaign's words in the window (rtcw/client/rtcw_play_words.hpp).
+// The campaign's words in the window (games/rtcw/client/rtcw_play_words.hpp).
 //
 // ge:summary Tests of the campaign's start, save and load words in the window
 // ge:keywords rtcw spmap newgame savegame loadgame console test
@@ -8,7 +8,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/rtcw/client/rtcw_play_words.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_play_words.hpp"
 
 namespace {
 

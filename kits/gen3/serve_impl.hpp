@@ -313,19 +313,19 @@ void Serve<D, G, Text>::serve_open(int max_entities, int max_clients) {
 
 template <class D, class G, class Text>
 bool Serve<D, G, Text>::serve_level(std::string_view name, std::string_view text,
-                                    const ge::brush::Map* map) {
+                                    const ge::bsp::Map* map) {
   return level_from(name, text, map, false);
 }
 
 template <class D, class G, class Text>
 bool Serve<D, G, Text>::serve_level_resumed(std::string_view name, std::string_view text,
-                                            const ge::brush::Map* map) {
+                                            const ge::bsp::Map* map) {
   return level_from(name, text, map, true);
 }
 
 template <class D, class G, class Text>
 bool Serve<D, G, Text>::level_from(std::string_view name, std::string_view text,
-                                   const ge::brush::Map* map, bool resumed) {
+                                   const ge::bsp::Map* map, bool resumed) {
   auto& end = d().serve_end();
   if (running) d().rules_end();
   running = false;

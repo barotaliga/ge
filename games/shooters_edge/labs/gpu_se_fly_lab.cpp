@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/chart.hpp"
@@ -37,15 +37,15 @@
 #include "lab/png.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
 #include "shooters_edge/livemap/watch.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -59,7 +59,7 @@ namespace ls = ge::lab::liquid_scene;
 // The halls and a walk round them, in a pack.
 bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error))
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error))
     return false;
   const cl::DemoScript s = cl::loop_script("halls", {256, 192, 24}, 120, 900);
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}, {"demo1.dem", cl::write_single_demo(s)}},

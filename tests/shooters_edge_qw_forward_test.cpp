@@ -1,4 +1,4 @@
-// Tests: the classic face of our forward (games/shooters_edge/q1/net/qw_forward.hpp) on the
+// Tests: the classic face of our forward (games/shooters_edge/games/q1/net/qw_forward.hpp) on the
 // simulated network: a classic client with `prx` set plays through one of ours and through a chain
 // of two, the server seeing the forwarder's mark; the refusals come back in words (no `prx`, a
 // destination not allowed, a server that never answers); `ping`, `status` and `pingstatus` are
@@ -13,15 +13,15 @@
 #include <vector>
 
 #include "check.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_forward.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_forward.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;
@@ -34,7 +34,7 @@ namespace {
 // overflows Windows' 1 MB main thread.
 // Node 0 the server, nodes 1 and 2 forwarders, node 3 the client, node 4 a stranger.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

@@ -1,7 +1,7 @@
 ---
 title: A setting a later-built object reads lives in main and is registered before the configs run
 date: 2026-11-21
-scope: games/shooters_edge/client/main.cpp, games/shooters_edge/client/room_ear.cpp
+scope: games/shooters_edge/client/window/main.cpp, games/shooters_edge/client/sound/room_ear.cpp
 concepts: [cvar-registration-order, start-configs, saved-settings, world-draw, settings-struct]
 ---
 

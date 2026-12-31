@@ -6,5 +6,5 @@ Labs: none (a test in each game)
 `games/shooters_edge/classic/target_words.hpp` holds the words (`tell_target`, `tell_attacker`) and the
 chat lines that name the player (`messagemode3`, `messagemode4` and our own names for them). Quake III
 Arena says them privately; Quake, QuakeWorld and Quake II, whose servers have no private word, say them
-aloud with the name in front (`client/aimed_player.hpp`: who is aimed at by the crosshair's name, who hurt
+aloud with the name in front (`client/chat/aimed_player.hpp`: who is aimed at by the crosshair's name, who hurt
 the player by where the blow came from or by the death line). Moving Return to Castle Wolfenstein onto it is M77fz.

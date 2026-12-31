@@ -10,7 +10,7 @@
 
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q3/client/q3_plum.hpp"
+#include "shooters_edge/games/q3/client/q3_plum.hpp"
 
 namespace {
 

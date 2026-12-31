@@ -1,4 +1,4 @@
-// Tests: what Quake III Arena's HUD is fed (games/shooters_edge/q3/hud/q3_hud_feed.cpp): the
+// Tests: what Quake III Arena's HUD is fed (games/shooters_edge/games/q3/hud/q3_hud_feed.cpp): the
 // moments kept from one player state to the next (a weapon change, a pickup and a power gained,
 // a blow and its side, ammunition running low), the head's looking about, the item table's names
 // and the player's half of the snapshot.
@@ -9,9 +9,9 @@
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_hud_feed_test.cpp
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/hud/q3_hud_feed.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/hud/q3_hud_feed.hpp"
 
 namespace {
 

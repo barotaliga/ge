@@ -1,5 +1,5 @@
-// Tests of Quake III Arena's events as sound cues (q3/client/q3_event_sounds.hpp): a step's four
-// files, a weapon's shot and where it ends, an item's own sound, a holdable used, the voice by
+// Tests of Quake III Arena's events as sound cues (games/q3/client/q3_event_sounds.hpp): a step's
+// four files, a weapon's shot and where it ends, an item's own sound, a holdable used, the voice by
 // the health left and by the figure; another game's weapon in a slot heard as its own.
 //
 // ge:summary Tests of Quake III Arena's event sound cues: steps, shots, impacts, items, voices
@@ -11,11 +11,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_event_sounds.hpp"
-#include "shooters_edge/q3/client/q3_heard.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/games/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/games/q3/client/q3_heard.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 
 namespace {
 

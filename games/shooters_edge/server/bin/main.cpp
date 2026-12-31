@@ -1,14 +1,15 @@
 // `sesv`: Shooter's Edge's headless dedicated server, the engine's dedicated process
 // (engine/server/main.hpp: server.cfg, the flags, the run loop, the status lines, the digest) over
 // one of the game's playable ServerGames, the one `fs_basegame` names on the command line
-// (`+set fs_basegame q2`, client/installs.hpp). By default the home game's (the first SE_GAMES
-// names; `q1` in a full build: QuakeWorld's, q1/net/qw_game.hpp, the mod's deathmatch served over
-// the QuakeWorld protocol, so a QuakeWorld client connects and plays); `q2` serves Quake II's rules
-// on its own protocol (q2/net/q2_game.hpp), so an existing client of Quake II connects and plays;
-// `q3` serves Quake III Arena's on its own (q3/net/q3_dedicated.hpp). Its install is
-// `fs_basedir_<id>` when `--root` is not given; with neither, the folder the player chose for the
-// game's data (`fs_data`, `fs_data_game`: client/data_folders.hpp), then the one the window plays
-// the game from (client/kept_games.hpp), unless the folder it starts in holds the game.
+// (`+set fs_basegame q2`, client/content/installs.hpp). By default the home game's (the first
+// SE_GAMES names; `q1` in a full build: QuakeWorld's, games/q1/net/qw_game.hpp, the mod's
+// deathmatch served over the QuakeWorld protocol, so a QuakeWorld client connects and plays); `q2`
+// serves Quake II's rules on its own protocol (games/q2/net/q2_game.hpp), so an existing client of
+// Quake II connects and plays; `q3` serves Quake III Arena's on its own
+// (games/q3/net/q3_dedicated.hpp). Its install is `fs_basedir_<id>` when `--root` is not given;
+// with neither, the folder the player chose for the game's data (`fs_data`, `fs_data_game`:
+// client/content/data_folders.hpp), then the one the window plays the game from
+// (client/content/kept_games.hpp), unless the folder it starts in holds the game.
 // `-game <folder>` runs a mod's folder over the base game, as each classic game names one (the
 // engine's `--mod=<folder>`). `--help` lists the flags.
 //
@@ -29,16 +30,16 @@
 #include <utility>
 #include <vector>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "server/main.hpp"
 #include "server/process.hpp"
-#include "shooters_edge/client/data_folders.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/hot_append.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/net_refine.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/demos/hot_append.hpp"
+#include "shooters_edge/client/demos/net_refine.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
@@ -60,14 +61,14 @@ std::string plus_value(int argc, char** argv, std::string_view name) {
 }
 
 // `dir` as a folder: a relative one from the folder the program is in (`fs_basedir_<id>` reads as
-// in the window: client/installs.hpp), an absolute one as it is.
+// in the window: client/content/installs.hpp), an absolute one as it is.
 std::string from_self(const std::string& dir, const char* argv0) {
   const std::filesystem::path p(dir);
   if (dir.empty() || p.is_absolute()) return dir;
   return (std::filesystem::path(ge::server::self_dir(argv0)) / p).lexically_normal().string();
 }
 
-// The games as the player set them up in the window (client/installs.hpp).
+// The games as the player set them up in the window (client/content/installs.hpp).
 cl::BaseGame window_games(const std::string& placed, const cl::DataFolders& folders) {
   cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, placed), {});
   base.from = placed;

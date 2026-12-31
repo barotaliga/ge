@@ -1,8 +1,9 @@
 // Tests: Quake II's client recordings on the replay file version 2
-// (games/shooters_edge/q2/client/q2_demo.hpp): a made-up recording packs through the field codec,
-// every block walked, smaller than zstd, and comes back byte for byte; a block with a message the
-// walk does not know is kept as its bytes and still comes back; the framing check refuses what is
-// not a recording; with GE_Q2_PAK naming the demo's pack, its own recording does the same.
+// (games/shooters_edge/games/q2/client/q2_demo.hpp): a made-up recording packs through the field
+// codec, every block walked, smaller than zstd, and comes back byte for byte; a block with a
+// message the walk does not know is kept as its bytes and still comes back; the framing check
+// refuses what is not a recording; with GE_Q2_PAK naming the demo's pack, its own recording does
+// the same.
 //
 // ge:summary Tests: Quake II's .dm2 recordings packed into .ged and back byte for byte
 // ge:keywords test q2 dm2 replay-v2 pack unpack round-trip field-codec fixture
@@ -14,8 +15,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zstd.hpp"
 

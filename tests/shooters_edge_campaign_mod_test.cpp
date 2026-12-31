@@ -1,29 +1,29 @@
-// Tests: our campaign (games/shooters_edge/q1/server/rules_campaign*.cpp, in C++) played on the
-// campaign host. It builds to the single-player form's layout; a new game starts the player on the
-// map's start with a new game's inventory; a secret counts at spawn and is found once by touching
-// it; an exit holds the player at the intermission and a button after its wait changes the level,
-// the inventory carried in the parms; and a death in single player restarts the map with what it
-// was entered with.
+// Tests: our campaign (games/shooters_edge/games/q1/server/rules_campaign*.cpp, in C++) played on
+// the campaign host. It builds to the single-player form's layout; a new game starts the player on
+// the map's start with a new game's inventory; a secret counts at spawn and is found once by
+// touching it; an exit holds the player at the intermission and a button after its wait changes the
+// level, the inventory carried in the parms; and a death in single player restarts the map with
+// what it was entered with.
 //
 // ge:summary Tests: our campaign QC mod: the form, the start, secrets, exits, the intermission
 // ge:keywords test campaign-mod campaign-variant single-player qc intermission changelevel secret
 // ge:keywords spawn-parms restart
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/qc_compile.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/qc_compile.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

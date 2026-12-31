@@ -33,7 +33,7 @@ fi
 # The recorder, compiled as the build tree compiles the scenarios, linked against its libraries.
 cxx="$(node -e '
   const cc = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-  const e = cc.find((c) => c.file.endsWith("/games/shooters_edge/rtcw/defs/rtcw_move_scenarios.cpp"));
+  const e = cc.find((c) => c.file.endsWith("/games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios.cpp"));
   if (!e) process.exit(1);
   process.stdout.write(e.command.replace(/ -o \S+ -c \S+$/, ""));
 ' "$build/compile_commands.json")" || {
@@ -46,7 +46,7 @@ mkdir -p "$out"
 san=()
 case "$cxx" in *-fsanitize=*) san=(-fsanitize=address,undefined) ;; esac
 libs=()
-for l in games/shooters_edge/classic/libge_classic.a kits/gen3/libge_gen3.a kits/brush/libge_brush.a \
+for l in games/shooters_edge/classic/libge_classic.a kits/gen3/libge_gen3.a kits/bsp/libge_brush.a \
   genres/shooter/libge_shooter.a libge_core.a; do
   [ -f "$build/$l" ] && libs+=("$build/$l")
 done

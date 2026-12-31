@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/json_read.hpp"
 #include "core/json_write.hpp"
@@ -51,21 +51,21 @@
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
 
@@ -279,9 +279,9 @@ std::string place(const Ent* e) {
 
 // The fixture halls with one grunt standing in the second hall, in a pack (the smoke).
 bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   const auto entity = [](std::initializer_list<std::pair<std::string, std::string>> pairs) {
-    ge::brush::Entity e;
+    ge::bsp::Entity e;
     for (const auto& p : pairs) e.pairs.push_back(p);
     return e;
   };
@@ -290,7 +290,7 @@ bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
   f.entities.push_back(
       entity({{"classname", "monster_army"}, {"origin", "384 192 40"}, {"angle", "180"}}));
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error)) return false;
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &out, &error);
 }
 
@@ -359,7 +359,7 @@ void run(gl::Lab& lab) {
 
   // OUR SIDE: the same packs, the same program, the same map and skill.
   cl::SearchPath files;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   const bool fixture = folder.empty();
   if (fixture) {
     std::vector<uint8_t> pak;
@@ -396,10 +396,10 @@ void run(gl::Lab& lab) {
         lab.fail("se-original: " + error, "Read the reason above. Skill: shooter.");
         return;
       }
-    } else if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error,
-                                      ge::progs::every_form())) {
+    } else if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                       ge::quakec::every_form())) {
       lab.fail("se-original: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   }

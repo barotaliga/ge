@@ -105,7 +105,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
   ge::hud::add_readout_cvars(con.cvars(), hud.readouts);
   ge::hud::add_draw_commands(con, hud.readouts.draws);  // draw, undraw
   hud.readouts.console = &con;
-  // The rest is the shell's own HUD (client/cvar_layers.hpp's layers).
+  // The rest is the shell's own HUD (client/window/cvar_layers.hpp's layers).
   ge::console::CvarLayer shell(con.cvars(), "shell");
   con.cvars().bind(
       {.name = "hud_style",

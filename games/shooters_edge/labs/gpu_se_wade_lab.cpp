@@ -7,10 +7,10 @@
 //   through against the time since; and the table of what each viscosity makes of the waves.
 // - ON A REAL MAP (`--game=<base>/<folder>`, `--lava`, `--slime`: a map of the folder each, for
 //   PRIVATE pictures only; either game's folder, its pools found by the map's own cells): the
-//   window (client/world_draw.hpp, the modern look) draws a player walking through the map's lava
-//   pool and its slime pool and stopping, as it draws another player, from over the bank: pictures
-//   at `--moments` with r_wade 0 (the still surface) and 1, the same moments, an animated film of
-//   each, and the liquid pass's GPU time with the wading off and on (`--frames` each).
+//   window (client/world/world_draw.hpp, the modern look) draws a player walking through the map's
+//   lava pool and its slime pool and stopping, as it draws another player, from over the bank:
+//   pictures at `--moments` with r_wade 0 (the still surface) and 1, the same moments, an animated
+//   film of each, and the liquid pass's GPU time with the wading off and on (`--frames` each).
 // - WHAT ELSE GOES IN (`--things=<map>`): an armour, a gib and a body let fall into the map's
 //   slime, a rail shot through it and a rocket's blast on it (slime_cast.hpp), pictures at each, a
 //   film and what is heard of it.
@@ -27,8 +27,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -40,23 +40,23 @@
 #include "render/liquid.hpp"
 #include "render/liquid_wade.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
 #include "shooters_edge/labs/liquid_spot.hpp"
 #include "shooters_edge/labs/slime_cast.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gr = ge::render;
 namespace num = ge::core::num;
 namespace libm = ge::core::libm;
@@ -258,9 +258,9 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
               std::vector<Cost>& costs) {
   const char* name = kind == kLava ? "lava" : "slime";
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-wade: the baseline mod: " + error, "Read the reason above. Skill: progs.");
+    lab.fail("se-wade: the baseline mod: " + error, "Read the reason above. Skill: quakec.");
     return;
   }
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
@@ -451,9 +451,9 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
 void run_fireball(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_name,
                   std::vector<Cost>& costs) {
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-wade: the baseline mod: " + error, "Read the reason above. Skill: progs.");
+    lab.fail("se-wade: the baseline mod: " + error, "Read the reason above. Skill: quakec.");
     return;
   }
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
@@ -722,7 +722,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "lava and slime waded through (render/liquid_wade.hpp: the furrow, the bow, the rings, the "
-    "torn crust, by viscosity), drawn by client/world_draw.hpp",
+    "torn crust, by viscosity), drawn by client/world/world_draw.hpp",
     "render",
     "Does lava and slime part round a player wading through them and close slowly behind him, "
     "lava thicker than slime, and does a ball of lava hurled out heave it and splash coming down? "

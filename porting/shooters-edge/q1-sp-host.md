@@ -109,7 +109,7 @@ of `bsp_world` against a fixture model whose stored bounds are known.
   3; light_fluoro, light_fluorospark and the ambient_* entities add theirs (1.01) [read].
 
 **Ours.**
-- games/shooters_edge/client/demo_sound.cpp plays the level's static sounds once, when they
+- games/shooters_edge/client/demos/demo_sound.cpp plays the level's static sounds once, when they
   arrive, on the same `Channels` pool of `kDemoChannels` (24) as every other sound, and never
   starts a static again [read].
 - engine/audio/channels.hpp: when every slot is taken a new sound steals the quietest slot
@@ -128,9 +128,9 @@ the listener should equal the original rule (every loop within 333 units audible
 up only when the server has one player slot; with more than one (co-op) the game runs on
 [read].
 
-**Ours.** games/shooters_edge/client/main.cpp holds the listen game (`listen_advance` gets 0
+**Ours.** games/shooters_edge/client/window/main.cpp holds the listen game (`listen_advance` gets 0
 frames) whenever `listen.campaign_host` is set and the console or game menu is open [read],
-`campaign_host` is set for any campaign, co-op included (games/shooters_edge/client/listen.hpp)
+`campaign_host` is set for any campaign, co-op included (games/shooters_edge/client/listen/listen.hpp)
 [read]. Whether remote co-op players ride this same listen loop was not followed to the end
 [open].
 
@@ -315,7 +315,7 @@ server time, or more than 0.5 s ago [read].
 **Original.** Both truncate yaw and pitch toward zero to whole degrees before adding 360 to a
 negative [read]. The multiplayer engine of the same release does the same [read].
 
-**Ours.** kits/progs/stdlib.cpp returns the fraction [read].
+**Ours.** kits/quakec/stdlib.cpp returns the fraction [read].
 
 ## 15. The chase's axis choice (rank 3)
 
@@ -383,7 +383,7 @@ are not heard from far away [derived].
 - `frame_move` links a noclipping player without touches [read].
 - A flying player goes through `physics_toss`, one straight push that stops at the first wall
   [read].
-- games/shooters_edge/q1/server/commands.cpp accepts god and give but changes nothing, has no
+- games/shooters_edge/games/q1/server/commands.cpp accepts god and give but changes nothing, has no
   notarget, and needs cheats on [read].
 
 ## 20. host_framerate (rank 3)

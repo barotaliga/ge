@@ -21,14 +21,14 @@ places the pieces.
 | Classic plugin | `games/shooters_edge/classic/content/files.hpp` | A classic game's search path: base folder, a mod folder over it, packs and pk3s |
 | Classic plugin | `games/shooters_edge/classic/content/load_order.hpp` | Each game's load order: its files' ranks, its startup configs in order |
 | Classic plugin | `games/shooters_edge/classic/content/open.hpp` | The open calls every game shares: models by kind, sounds, map textures, maps, a full-colour picture by the kind its name ends in (`open_picture`); each takes the game's content row |
-| Brush plugin | `kits/brush/jpeg.hpp` | The JPEG reader: sequential Huffman pictures to RGBA with fixed numbers, so a texel is the same byte on every machine |
+| Brush plugin | `kits/bsp/jpeg.hpp` | The JPEG reader: sequential Huffman pictures to RGBA with fixed numbers, so a texel is the same byte on every machine |
 | Classic plugin | `games/shooters_edge/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
 | Classic plugin | `games/shooters_edge/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
 | Classic plugin | `games/shooters_edge/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
 | Classic enhance | `games/shooters_edge/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
-| Classic enhance | `games/shooters_edge/classicenhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
-| Shell | `games/shooters_edge/client/take_in.hpp`, `install_search.hpp`, `install_ask.hpp`, `installs.hpp`, `game_folder.hpp`, `install_configs.hpp` | The window's side: taking a game in, finding installs round the game, asking for one, the install's configs in its own order |
-| Shell | `games/shooters_edge/client/adapter_parts.hpp` | The calls every game's adapter shares (mods, programs, maps, textures, models) |
+| Classic enhance | `games/shooters_edge/enhance/source.hpp`, `known_sets.hpp` | The packs found in a zip, LHA archive, file or folder; known releases by SHA-256 of every file |
+| Shell | `games/shooters_edge/client/content/take_in.hpp`, `install_search.hpp`, `install_ask.hpp`, `installs.hpp`, `game_folder.hpp`, `install_configs.hpp` | The window's side: taking a game in, finding installs round the game, asking for one, the install's configs in its own order |
+| Shell | `games/shooters_edge/client/module/adapter_parts.hpp` | The calls every game's adapter shares (mods, programs, maps, textures, models) |
 | Shell | `games/shooters_edge/profiles/game_profile.hpp` | THE GAME ROW: each mode's program files with form and side, demo extensions and folder, the fallback map, the episodes, weapon groups, place-name reach |
 
 ## Each game's
@@ -40,7 +40,7 @@ places the pieces.
 | Pictures | palette indices in the wad, the maps and loose lumps | PCX and wall texture files in the game's palette | true colour: TGA and JPEG by name, a `.tga` name answered by the `.jpg` its pack keeps (`open_picture`) | palette indices in the archive's lumps |
 | Installer | the disc's LHA archive opened in memory | files on the disc | files | files; DOS installers if a release needs them |
 | Soundtrack | disc audio tracks | disc audio tracks | its own music files | the music lumps of its archive (a synth's score, not audio: a new reader) |
-| Adapter | `q1/client/qw_adapter.cpp` | `q2/client/q2_adapter.cpp` | its module's, with its game row; until then its install is found and listed, never opened (`game_folder.hpp`'s `plays`) | a file of its own |
+| Adapter | `games/q1/client/qw_adapter.cpp` | `games/q2/client/q2_adapter.cpp` | its module's, with its game row; until then its install is found and listed, never opened (`game_folder.hpp`'s `plays`) | a file of its own |
 
 ## Adding a game
 
@@ -74,7 +74,7 @@ places the pieces.
 | --- | --- | --- |
 | A file a client lacks is fetched from a server that has it | Quake's community servers | `downloads.hpp`, each protocol's messages |
 | Zips beside packs, a mod's folder over the base | Quake's later clients; Quake III Arena | `engine/vfs/search.hpp` |
-| A true-colour picture by name, TGA or JPEG, PNG and PCX read the same way | Quake III Arena | `open.hpp`'s `open_picture`, `kits/brush/jpeg.hpp` |
+| A true-colour picture by name, TGA or JPEG, PNG and PCX read the same way | Quake III Arena | `open.hpp`'s `open_picture`, `kits/bsp/jpeg.hpp` |
 | A stand-in PNG or TGA by a texture's, skin's or picture's name, alpha and all | Quake's later clients | the shared adapter calls |
 | The game's own picture files at any whole multiple of the original size | Quake's later clients | `pictures` (one density per set) |
 
@@ -84,7 +84,7 @@ places the pieces.
 | Played from wherever the player keeps it, a disc needed for music | copied into `data/<id>/` once; music ripped to FLAC once |
 | One config per game, a setting re-made in each | one config for the series (`settings.md`) |
 | A pack's `default.cfg` taking the player's keys | the pack's startup configs run before the player's, its move keys left |
-| A JPEG's texels differing by a level or two between machines and decoders | one reader with fixed numbers (`kits/brush/jpeg.hpp`), held to golden bytes |
+| A JPEG's texels differing by a level or two between machines and decoders | one reader with fixed numbers (`kits/bsp/jpeg.hpp`), held to golden bytes |
 | A TGA saved from the top drawn upside down, a grey JPEG overrunning its buffer | the TGA's own row order is honoured; a grey JPEG reads as grey |
 
 ## Gaps
@@ -104,8 +104,8 @@ places the pieces.
   the table) and is drawn through the classic picture's materials; `open_model` still reads
   only the pictures that are files.
 - The engine keeps two JPEG readers: screenshots' (`engine/capture/jpeg.hpp`, integer transform,
-  no restart intervals) and the textures' (`kits/brush/jpeg.hpp`). One reader for both in
-  `engine/assets` is a lift row of its own (a clean-room rewrite: the brush plugin's is GPL).
+  no restart intervals) and the textures' (`kits/bsp/jpeg.hpp`). One reader for both in
+  `engine/assets` is a lift row of its own (a clean-room rewrite: the bsp plugin's is GPL).
 
 ## Labs and tests
 
@@ -114,7 +114,7 @@ off its packs or zips, each one a map names held to what the set ships), `conten
 folder mounted by its content row, every map, model, picture, sound and script in it opened by
 the shared calls and counted, the refused ones listed with the reason: `labs content-open
 --basedir=<install> --game=q3`); `tests/classic_content_*_test.cpp`, `tests/vfs_*_test.cpp`,
-`tests/brush_jpeg_test.cpp`, `tests/brush_content_test.cpp`.
+`tests/bsp_jpeg_test.cpp`, `tests/bsp_content_test.cpp`.
 
 ## Lessons
 

@@ -2,11 +2,12 @@
 // gives the engine's card (engine/hub/card.hpp) and its stills (engine/hub/stills.hpp) to draw a
 // classic game's match the way the game shows it:
 //
-// - **the game** of a record: the server's `*game` key (q1/net/qw_game.cpp: `q1` or `q2`). A server
+// - **the game** of a record: the server's `*game` key (games/q1/net/qw_game.cpp: `q1` or `q2`). A
+// server
 //   found by the browse seldom sends one, so `hub_browse_query` writes the game its masters list;
 // - **the content**: the hub's `--content` folder holds each game's install under its id, laid out
 //   as the game's own folder is (`<content>/q1/id1/pak0.pak`, `<content>/q2/baseq2/pak0.pak`),
-//   opened through the game's own search path (client/files.hpp);
+//   opened through the game's own search path (client/content/files.hpp);
 // - **the board's look**: the game's own glyph sheet (`conchars`, from the packs, never enhanced)
 //   and its board: Quake's frags on a box of the player's colour with the words in the plain set,
 //   Quake II's frags bare with the words in its second (green) set;
@@ -32,11 +33,11 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "hub/card.hpp"
 #include "net/status.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/map_still.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/map_still.hpp"
 
 namespace shooters_edge::hub {
 

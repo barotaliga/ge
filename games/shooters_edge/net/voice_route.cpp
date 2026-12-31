@@ -11,7 +11,7 @@
 
 namespace shooters_edge::net {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace gn = ge::net;
 
 bool talk_spectalk(const sv::RulesCommon* game) {

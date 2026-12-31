@@ -22,13 +22,13 @@
 #include <string>
 
 #include "bot/brain/ctf.hpp"
-#include "brush/map.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
+#include "bsp/map.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
 
 namespace shooters_edge::net {
 
 // The two bases off the map's entities, red's then blue's; false when either is missing.
-bool q3_ctf_bases(const ge::brush::Map& map, std::array<ge::shooter::Vec3f, 2>& out);
+bool q3_ctf_bases(const ge::bsp::Map& map, std::array<ge::shooter::Vec3f, 2>& out);
 
 // The flags as `st`'s newest snapshot holds them at `now_ms`, for the side the client plays.
 // `v.on` false outside capture the flag, without bases or before the client has a side.

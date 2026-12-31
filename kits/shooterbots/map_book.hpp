@@ -1,7 +1,7 @@
 // A GAME'S BOOK OF ITS MAPS: what people do on a game's own maps, read off their recorded games, as
-// tables the game fills by map name (Shooter's Edge's: games/shooters_edge/q1/bots/q1_maps.hpp).
-// The bots' nav proves each row by the move when a map's nav is built, so a row the move cannot
-// fly is left out:
+// tables the game fills by map name (Shooter's Edge's:
+// games/shooters_edge/games/q1/bots/q1_maps.hpp). The bots' nav proves each row by the move when a
+// map's nav is built, so a row the move cannot fly is left out:
 // - ROCKET-JUMP TRICKS (`RocketTrick`): a takeoff and a landing, the way it is flown (the flip or
 //   the shot at the feet), its pitch and run and the least jumper's level that makes it (0
 //   amateur, 1 intermediate, 2 expert: the lowest whose players made a fifth of its jumps or

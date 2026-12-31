@@ -26,31 +26,31 @@
       "why": "numbers: kClassicRamp1, kClassicRamp2 and kClassicRamp3, the palette indices a speck of an explosion, a fire trail or a rocket's smoke steps through as it burns out. The classic picture fixes them: a speck of another index is another colour at quality 0. Three rows of data apart from the code, under the origin's copyright line; the specks' motion and life are our own functions"
     },
     {
-      "file": "games/shooters_edge/classicenhance/labs/gpu_weapons_fire_lab.cpp",
+      "file": "games/shooters_edge/enhance/labs/gpu_weapons_fire_lab.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kVariants, the lab's own knob scales for the muzzle fire it pictures (a few small round multipliers and counts). Round numbers of our own choosing that another table happens to hold too; no routine, no structure and no name is shared"
     },
     {
-      "file": "games/shooters_edge/q1/net/qw_checksum_table.cpp",
+      "file": "games/shooters_edge/games/q1/net/qw_checksum_table.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, names, numbers: the 1024 bytes of the move checksum's key table, a wire constant of the QuakeWorld protocol: existing servers refuse a move whose checksum was made from other bytes. One array of data under the origin's copyright line; the checksum over it is our code in qw_wire"
     },
     {
-      "file": "games/shooters_edge/q1/net/qw_qtv.cpp",
+      "file": "games/shooters_edge/games/q1/net/qw_qtv.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: SHA-3's 24 round constants and its 25 lane rotations, as FIPS 202 gives them; a digest made from other values is no SHA-3 and a proxy's password check would fail. Two arrays of a public standard's data; the permutation over them is our code"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_native_abi.hpp",
+      "file": "games/shooters_edge/games/q2/server/q2_native_abi.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: the records and the two tables of calls of Quake II's game library interface, laid out byte for byte as an existing, unmodified game library was compiled against (sizes and offsets measured, porting/shooters-edge/q2-game-library.md); a field cannot move or change type and still load a mod. Declarations only, under this tree's own names"
     },
     {
-      "file": "games/shooters_edge/q1/server/catalogue.cpp",
+      "file": "games/shooters_edge/games/q1/server/catalogue.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kCatalogue, each builtin's number beside its name and our function: the numbers are the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. A table of data in our own row type; the builtins themselves are our functions elsewhere"
@@ -62,37 +62,37 @@
       "why": "struct: our own mod interface (se_mod_services_v1, se_mod_hooks_v1), designed here: two C tables of function pointers that each take the host's context and entity numbers, and a list of field ids. Any C table of calls about entities reads alike under renaming; the layout is versioned and the mods built against it fix it. Declarations only"
     },
     {
-      "file": "kits/brush/app/sky_box.hpp",
+      "file": "kits/bsp/app/sky_box.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the header says in words which of a sky box's six pictures faces which way, by the suffixes the content files carry (rt, bk, lf, ft, up, dn) and the map keys that name a sky. The content's own file names and keys, stated so an agent can find them; declarations and comments only"
     },
     {
-      "file": "kits/brush/material_text.cpp",
+      "file": "kits/bsp/material_text.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "names: the words `brush material --out` prints for an enumeration's values (blend factors, wave forms, texture-coordinate sources, deforms). They are the material script format's own keywords, printed so a line can be read against the script it came from; a table of strings, the printing is our code"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_body.hpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_body.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kQ2Armours, the three armours' counts and shares (25/50, 50/100, 100/200; 0.30, 0.60, 0.80 of a normal blow) as the game's rules and every map balanced for them fix; rows of data in our own row type, the take rule beside them our own function"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_look.cpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_look.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kShellTints, the six shell tints' channel values as Quake II's picture shows them (0.56, 0.93, 0.56 the light green; 0.56, 0.59, 0.45 half damage; 0.9, 0.7 double damage), a table of colours in rows of our own shape; a colour cannot differ and still be the game's look at quality 0. The mixing is our loop over the rows"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_monster_poses.hpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_monster_poses.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: each monster's runs of frames as first and last frame numbers, measured from the frame names inside the game's own model files in the player's packs; a run cannot start or end elsewhere and still play that model's animation. Data only, in our SqMonsterPoses rows"
     },
     {
-      "file": "kits/progs/stdlib.cpp",
+      "file": "kits/quakec/stdlib.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the standard builtins' numbers in the table by number: the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. Data under the origin's copyright line; the builtins are our functions"
@@ -146,79 +146,79 @@
       "why": "names: the working area's driver of the JPEG decoder the original game bundles: it calls that library's public interface in the order any caller must (create, source, header, start, scanlines, finish), so it carries the library's names. It ships in no game; the working area is deleted when porting ends"
     },
     {
-      "file": "tests/progs_stdlib_test.cpp",
+      "file": "tests/quakec_stdlib_test.cpp",
       "name": "TEST",
       "level": "warn",
-      "why": "numbers: the test calls the standard builtins by their numbers (kits/progs/stdlib.cpp, listed above), as a program's bytecode does. The interface's numbers, in a test of ours"
+      "why": "numbers: the test calls the standard builtins by their numbers (kits/quakec/stdlib.cpp, listed above), as a program's bytecode does. The interface's numbers, in a test of ours"
     },
     {
       "file": "tests/shooters_edge_q2_look_test.cpp",
       "name": "TEST",
       "level": "fail",
-      "why": "numbers: the test pins kShellTints (q2/defs/q2_look.cpp, listed above) by its values: the shell tints' channels as Quake II's picture shows them. The expected numbers of a test of fixed data"
+      "why": "numbers: the test pins kShellTints (games/q2/defs/q2_look.cpp, listed above) by its values: the shell tints' channels as Quake II's picture shows them. The expected numbers of a test of fixed data"
     },
     {
-      "file": "games/shooters_edge/q2/net/q2_checksum_table.cpp",
+      "file": "games/shooters_edge/games/q2/net/q2_checksum_table.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, names, numbers: the move checksum's 1024 key bytes, a wire constant of Quake II's protocol 34: a server refuses a move whose checksum byte was made with any other bytes. One table of bytes and nothing else in the file; the checksum routine that reads it (q2_net.cpp) is ours and passes"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_muzzles.hpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_muzzles.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kRuns, where each monster-flash value of Quake II's protocol (1 to 210) stands off its monster: a client is sent the value alone and puts the flash at that place, and each is the barrel of the game's own model, so a shot from anywhere else leaves beside its flash and its gun. Data in runs of our own row type, under the source's copyright line; which gun a shot is (kGuns, q2_gun_of) and how it leaves are ours"
     },
     {
-      "file": "games/shooters_edge/q2/client/q2_temp_fx.hpp",
+      "file": "games/shooters_edge/games/q2/client/q2_temp_fx.hpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kQ2Puffs and kQ2Splashes, the specks a hit throws by the protocol's kind byte (how many, and the first colour of its palette run: 0xe8 blood, 0xe0 sparks, 0xb0 water, 0x50 mud, 0xd0 slime), as the wire and Quake II's picture fix them; rows of data in our own row types, the lookups beside them our own loops"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_mapfix.cpp",
+      "file": "games/shooters_edge/games/q2/server/q2_mapfix.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kVisGains, four of Quake II's own maps by checksum and the cluster numbers whose stored visibility misses places that are seen (q2dm1, q2dm3, q2dm8, mgu6m2): facts about those maps' bytes, which no other numbers can state; rows of data in our own row type, applied by our own loop"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_powers.cpp",
+      "file": "games/shooters_edge/games/q2/server/q2_powers.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kPowers, the timed powers' screen tints (red, green, blue, strength: 0, 0, 1, 0.08 the quad; 1, 1, 0, 0.08 invulnerability; 0, 1, 0, 0.08 the suit; 0.4, 1, 0.4, 0.04 the rebreather) and the dmflags bits that drop them, as Quake II's picture and its servers' settings fix them; one table of rows in our own row type, read by our own lookups"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_targets_things.cpp",
+      "file": "games/shooters_edge/games/q2/server/q2_targets_things.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kLaserColours, a laser's four palette indices by its colour's spawn flag (0xF2F2F0F0 red, 0xD0D1D2D3 green, 0xF3F3F1F1 blue, 0xDCDDDEDF yellow, 0xE0E1E2E3 orange), which the game's palette and its maps' spawn flags fix; a table of rows, read by our own loop"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_blend.cpp",
+      "file": "games/shooters_edge/games/q2/server/q2_blend.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kMedia and kPickupTint, the colour the view takes with the eye in lava (1, 0.3, 0, 0.6), slime (0, 0.1, 0.05, 0.6) or water (0.5, 0.3, 0.2, 0.4) and at a pickup (0.85, 0.7, 0.3), as Quake II's picture shows them; a colour cannot differ and still be the game's look. Rows of data; the layering (Wash) and the frame's order are our own"
     },
     {
-      "file": "games/shooters_edge/q2/menu/q2_pages.cpp",
+      "file": "games/shooters_edge/games/q2/menu/q2_pages.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: kQ2, the rows of Quake II's setup pages (video, sound, effects, the rail trail, screen, crosshair, downloads, the in-game page): each row the words a player reads, the setting it changes and its range, step or choices, as the game's client shows its menus; a table of rows through our own builders (toggle, spin, slide, key), and no routine: the menu that draws and runs them is the engine's. Found by halving the table: no half of it flags without the setup rows"
     },
     {
-      "file": "games/shooters_edge/client/team_chat.cpp",
+      "file": "games/shooters_edge/client/chat/team_chat.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the classic font's glyph codes a team message's `$` escapes stand for (the coloured dots, the brackets, the gold digits). The font's own layout fixes each code: another number draws another glyph. A table of data; reading the escapes is our code"
     },
     {
-      "file": "kits/brush/srgb.hpp",
+      "file": "kits/bsp/srgb.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4) as IEC 61966-2-1 gives them, in the one table every caller of ours reads. A public standard's numbers; the tables built from them are our code"
     },
     {
-      "file": "kits/brush/app/bsp_sky.cpp",
+      "file": "kits/bsp/app/bsp_sky.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the night sky's cloud layers as rows of our own design (a layer's least cover and its spread, its patchiness, warp and cell size, and the share of nights each kind takes): shares in tenths and twentieths that another table of small round decimals happens to hold four of. The layers are the engine's own clouds; no routine, structure or name is shared"
@@ -236,97 +236,97 @@
       "why": "numbers: the four colour weights of the film format (1.402, 0.34414, 0.71414, 1.772: the standard ones for luma and two chromas) with the format's own rounding, which every film's cells were made for and another decoder's pictures were held to within two levels. Data the format fixes, kept in one table apart from the code; the reader itself (whole pages, a painter and a code reader of our own) shares no routine, structure or name"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_targets_internal.hpp",
+      "file": "games/shooters_edge/games/q2/server/q2_targets_internal.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kFigures, each decoration's model, box and first and last animation frame (the tank's 254 to 292, the chicks' 208 to 246 and 248 to 286), which the models' own frame lists fix; rows of data in our own row type, read by our own think"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_monster_kinds_base.hpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_monster_kinds_base.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: kBaseKinds, each monster's health, box, speeds, attack chances and frame timings as Quake II plays them; a monster with other numbers plays differently. Rows of data in our own Kind row type, run by our own monster code"
     },
     {
-      "file": "games/shooters_edge/rtcw/client/rtcw_hits.cpp",
+      "file": "games/shooters_edge/games/rtcw/client/rtcw_hits.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: data the game's look fixes and our picture must match: how many pieces each weapon's blast and a round throw up, how fast, for how long and how large, by release, in tables of our own shape; held by tests/rtcw_hits_test.cpp and beside the original on norway and mp_beach. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
+      "file": "games/shooters_edge/games/rtcw/server/rtcw_delta.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game's wire fixes and our reader must match bit for bit: the entity and player field tables (each field's word and width, in the order the protocol sends them) and the 32 common change vectors of 10 bytes each that a recording's entity deltas index by number; proved by reading and rewriting the game's own recordings byte for byte. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_surface_words.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_surface_words.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: data the game fixes and our reader must match: the words the game's material scripts write and the surface and contents bits each sets, the bits the compiled maps carry; held by tests/rtcw_surface_words_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_mp_items.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_mp_items.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: data the game fixes and our module must match: the multiplayer item rows in the order their numbers go on the wire (an entity's item and the pickup event carry the row), with each row's quantities, skill amounts, sounds and model paths that the packs and recordings name; held row by row by tests/rtcw_mp_items_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_sp_items.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: data the game fixes and our module must match: the single player item rows in the order their numbers go on the wire (an entity's item and the pickup event carry the row), with each row's quantities, skill amounts, sounds and model paths that the packs and recordings name; held row by row by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_weapons.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_sp_weapons.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game fixes and our module must match: each weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling) indexed by the weapon numbers the wire carries, the numbers the campaign is played and recorded by; held by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_cast_table.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game fixes and our module must match: the eighteen characters' starting attributes, sound script names, sides, skins, weapons, boxes and marks, in the order their numbers go into a player state, the numbers the campaign's casts are played by; held by tests/rtcw_cast_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_mp_weapons.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_mp_weapons.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game fixes and our module must match: each multiplayer weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling, its other mode and the lists its clip and reserve are kept in) indexed by the weapon numbers the wire carries, the numbers multiplayer is played and recorded by; held by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_sp.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_hands_sp.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: data the game fixes and our weapon step must match: each single player weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_mp.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_hands_mp.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: data the game fixes and our weapon step must match: each multiplayer weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_move.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_move.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (each release's numbers the move reads: the weapon, character, power and event numbers a player state and the wire hold, the jump's wait and the lean's box); the five-word phrases in common are that line alone; held line by line by tests/rtcw_move_test.cpp against the game's own move"
     },
     {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_shots.cpp",
+      "file": "games/shooters_edge/games/rtcw/defs/rtcw_shots.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: data the game fixes and our rules must match: each single player gun's damage and stray by its weapon number, the numbers the campaign is played by; held by tests/rtcw_shots_test.cpp. The copyright line the data carries is in the file's header"
     },
     {
-      "file": "games/shooters_edge/rtcw/server/rtcw_campaign_blows.cpp",
+      "file": "games/shooters_edge/games/rtcw/server/rtcw_campaign_blows.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (each swing's blows, their moments and harm, numbers the campaign is played by); the five-word phrases in common are that line alone (without it the file passes); held by tests/rtcw_campaign_blows_test.cpp"
     },
     {
-      "file": "games/shooters_edge/rtcw/server/rtcw_game_lights.cpp",
+      "file": "games/shooters_edge/games/rtcw/server/rtcw_game_lights.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (the levels each numbered light style of a map runs through); the five-word phrases in common are that line alone; held by tests/rtcw_game_lights_test.cpp"
@@ -338,31 +338,31 @@
       "why": "struct: a lab's list of metrics, one call after another adding two teams' counts of a bots' match; the source it is set beside has no such report. Repeated calls of one shape, an idiom"
     },
     {
-      "file": "games/shooters_edge/q2/defs/q2_monster_pain_rules.hpp",
+      "file": "games/shooters_edge/games/q2/defs/q2_monster_pain_rules.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the greatest 16-bit number and small odds in a table of our own structs; numbers met by chance in a long file of constants on the other side"
     },
     {
-      "file": "games/shooters_edge/client/demo_playback.cpp",
+      "file": "games/shooters_edge/client/demos/demo_playback.cpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: the keyboard's key numbers as the USB HID usage table gives them (74, 75, 77 to 82). A public standard's numbers"
     },
     {
-      "file": "games/shooters_edge/q1/net/qw_admin.cpp",
+      "file": "games/shooters_edge/games/q1/net/qw_admin.cpp",
       "name": "picture_ext",
       "level": "warn",
       "why": "struct: a picture's kind told by its first bytes as the PNG and JPEG formats fix them. A format's data in the only shape such a test has"
     },
     {
-      "file": "kits/brush/app/material_over.cpp",
+      "file": "kits/bsp/app/material_over.cpp",
       "name": "frame_clip_rows",
       "level": "warn",
       "why": "struct: four assignments a row that take a matrix apart by its columns, in our own axes and unit. An idiom"
     },
     {
-      "file": "kits/brush/app/bsp_views.cpp",
+      "file": "kits/bsp/app/bsp_views.cpp",
       "name": "up_matrices",
       "level": "warn",
       "why": "struct: a projection and its inverse set entry by entry over zeroed matrices, for a camera looking up with a reversed endless depth. The formula of a projection matrix"

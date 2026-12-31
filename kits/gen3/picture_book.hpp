@@ -25,7 +25,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "gen3/screen_parts.hpp"
 #include "gen3/stages.hpp"
 #include "ui/draw.hpp"
@@ -42,7 +42,7 @@ struct NamedPicture {
 
 struct PictureBook {
   OpenPicture open;  // a picture file by name, whatever its ending; none: only pictures put in
-  const brush::MaterialBook* materials = nullptr;  // none: files only
+  const bsp::MaterialBook* materials = nullptr;  // none: files only
   float white_gain = 2;
   double seconds = 0;  // the clock a layered picture's slides, turns and pulses read
   std::map<std::string, NamedPicture, std::less<>> pictures;

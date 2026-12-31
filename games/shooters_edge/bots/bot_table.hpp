@@ -5,7 +5,7 @@
 // THE TABLES' TABLE: one row a game module that keeps tables other games' bots read where its
 // maps or its weapons play (the classic remix): its maps' book (people's tricks, routes and item
 // rules by map name) and its weapons' fire sounds. One row a module
-// (`games/shooters_edge/<id>/bots/<id>_tables.cpp`), written from SE_GAMES at configure time
+// (`games/shooters_edge/games/<id>/bots/<id>_tables.cpp`), written from SE_GAMES at configure time
 // (`bot_tables.cpp.in`), as the bots' module table is (bot_module.hpp); no server, so the
 // standalone bots (bot/) read it too. A game left out of the build takes its rows with it: its
 // maps' tricks and its weapons' sounds are known to no other game's bots then.

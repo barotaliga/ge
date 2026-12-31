@@ -1,16 +1,17 @@
 // LAB `se-weapon-fx`: EVERY WEAPON'S EFFECTS IN THE GAME'S OWN FRAME, CLASSIC BESIDE ENHANCED. The
 // baseline mod as a listen server on a map, the player handed every weapon and its ammunition,
 // stood where `--at` says, firing each weapon in turn at the wall ahead; the frame drawn as the
-// window draws it (client/world_draw.hpp, the effects of client/world_fx.hpp, the weapon in hand)
-// in the classic look and in the modern look with the classic-enhance switches on (the enhanced
-// weapon effects of app/weapon_fx.hpp: the layered blast, the rocket's flame and smoke, the bolt,
-// the hits), at moments after the first shot (`--times`, ms; a launcher's after its blast,
+// window draws it (client/world/world_draw.hpp, the effects of client/effects/world_fx.hpp, the
+// weapon in hand) in the classic look and in the modern look with the classic-enhance switches on
+// (the enhanced weapon effects of app/weapon_fx.hpp: the layered blast, the rocket's flame and
+// smoke, the bolt, the hits), at moments after the first shot (`--times`, ms; a launcher's after
+// its blast,
 // `--blast-times`, and in flight after its shot, `--flight-times`: the rocket's motor lighting the
 // room as it goes), from the eye and, with `--side`, from a second camera beside the line of fire.
 // `--sweep` swings a held weapon's aim across the wall while it fires and holds it still after
 // (the bolt's burnt line, then the wall melting where it stays).
 //
-// The default map is the fixture halls (kits/brush's sample, a deathmatch spot facing the far
+// The default map is the fixture halls (kits/bsp's sample, a deathmatch spot facing the far
 // wall, two torches), so its pictures may go anywhere. `--game=<folder>` (a game folder of packs,
 // `--map=<name>`) draws the player's own maps with the packs' own weapons in hand, for PRIVATE
 // pictures only. The births each look
@@ -32,9 +33,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "console/console.hpp"
@@ -46,19 +47,19 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/menu/quality.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
@@ -100,15 +101,15 @@ effect spark_trail
     fall -10
 )";
 
-ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }
 
 // The halls with a deathmatch spot facing the far wall and two wall torches.
 bool halls_pack(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   f.entities.push_back(
       entity({{"classname", "info_player_deathmatch"}, {"origin", "128 192 40"}, {"angle", "0"}}));
   f.entities.push_back(entity(
@@ -116,7 +117,7 @@ bool halls_pack(std::vector<uint8_t>& out, std::string& error) {
   f.entities.push_back(entity(
       {{"classname", "light_torch_small_walltorch"}, {"origin", "488 264 136"}, {"light", "200"}}));
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error)) return false;
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &out, &error);
 }
 
@@ -172,7 +173,7 @@ void run(gl::Lab& lab) {
   if (folder.empty()) {
     std::vector<uint8_t> pak;
     if (!halls_pack(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "Read the reason above. Skill: brush.");
+      lab.fail(error, "Read the reason above. Skill: bsp.");
       return;
     }
     map_name = "halls";
@@ -186,7 +187,7 @@ void run(gl::Lab& lab) {
     }
   }
   if (!shooters_edge::labs::stage_asked(lab, files)) return;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;
@@ -442,15 +443,15 @@ void run(gl::Lab& lab) {
   };
 
   for (int i = 0; i < 90; i++) frame({}, true);  // the spawn and the fall to the floor
-  births[0] = births[1] = 0;  // the spawn's ash (client/warps.hpp): not the weapons' own
+  births[0] = births[1] = 0;  // the spawn's ash (client/view/warps.hpp): not the weapons' own
   // No --at: from where the player stands, the way whose wall is nearest kAimAt units off at the
   // eye's height (a target near enough to see the hits, far enough to see the rounds fly); no
   // --side: a camera beside the line of fire, back from its middle, looking at the far end.
   const sh::Hull& hull = l.map->bsp.world.models[0].hulls[0];
   // The map read for its point tree, where a thrown thing that fell through it lies (29's code).
   constexpr int32_t kSolid = -2;
-  ge::brush::Map points;
-  const bool points_read = ge::brush::read_bsp(l.map->file, &points, &error);
+  ge::bsp::Map points;
+  const bool points_read = ge::bsp::read_bsp(l.map->file, &points, &error);
   constexpr float kAimAt = 320, kEyeZ = 22;
   if (!placed) {
     // A PLAIN WALL: from the spawn or a few steps off it, the way whose wall a 3x3 grid of parallel
@@ -671,10 +672,9 @@ void run(gl::Lab& lab) {
         for (const ge::render::Particle& q : cl::world_particles(*device, *world[k])) {
           if (q.age >= q.life || q.fall <= 0.5f) continue;
           // The map's point tree (hull 0), not a player's clip hull.
-          const float in_map[3] = {float(q.p[0] / ge::brush::kUnitM),
-                                   float(q.p[2] / ge::brush::kUnitM),
-                                   float(q.p[1] / ge::brush::kUnitM)};
-          if (ge::brush::hull_contents(points, in_map, 0, 0) == kSolid) {
+          const float in_map[3] = {float(q.p[0] / ge::bsp::kUnitM), float(q.p[2] / ge::bsp::kUnitM),
+                                   float(q.p[1] / ge::bsp::kUnitM)};
+          if (ge::bsp::hull_contents(points, in_map, 0, 0) == kSolid) {
             sunk++;
           }
         }

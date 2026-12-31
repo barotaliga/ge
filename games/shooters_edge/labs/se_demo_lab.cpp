@@ -1,7 +1,8 @@
-// LAB `se-demo`: WHAT A RECORDED GAME HOLDS, without a GPU. A demo of any format (client/demo.hpp)
-// read to its end the way the window plays it: by default a multiview recording written in code
-// (demo_write.hpp: the scripted walk round the halls and a second player standing), or a real
-// file with `--file=<path>` (plain or gzip). `--track=<slot>` picks the player the view rides.
+// LAB `se-demo`: WHAT A RECORDED GAME HOLDS, without a GPU. A demo of any format
+// (client/demos/demo.hpp) read to its end the way the window plays it: by default a multiview
+// recording written in code (demo_write.hpp: the scripted walk round the halls and a second player
+// standing), or a real file with `--file=<path>` (plain or gzip). `--track=<slot>` picks the player
+// the view rides.
 //
 // What it shows: the file (its format, protocol, map, records, frames, the demo's clock, the
 // records no client sees), a table of every player seen (frames written, the ground covered, the
@@ -28,9 +29,9 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_heard.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_heard.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace {
 

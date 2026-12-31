@@ -1,13 +1,13 @@
 // LAB `night`: the night in the picture (render/night.hpp over the moon on the map's date,
-// kits/mountain/app/night_look.hpp): a seed's map from a named view's eye at dusk, as the sun
-// goes 3, 8 and 14 degrees under on its own day, looking toward it, and the minute either side of
-// the moon taking the key light from the twilight; then under a FULL moon, a
-// first QUARTER and a NEW moon (the nearest days to the map's own with the moon so, each at the
-// hour after dark its moon stands highest; the new moon's at midnight), once as the view looks,
-// over the snow, and once at the sky: at the moon through a long lens (its phase, its bright
-// limb toward the sun, its earthlit dark part), or, with no moon, up into the south. Then the
-// moon itself through a lens its disc fills: by day (and over the mountain), a crescent at dusk,
-// the full moon's face and the partial eclipse of 28 August 2026.
+// games/fall_line/kits/mountain/app/night_look.hpp): a seed's map from a named view's eye at dusk,
+// as the sun goes 3, 8 and 14 degrees under on its own day, looking toward it, and the minute
+// either side of the moon taking the key light from the twilight; then under a FULL moon, a first
+// QUARTER and a NEW moon (the nearest days to the map's own with the moon so, each at the hour
+// after dark its moon stands highest; the new moon's at midnight), once as the view looks, over the
+// snow, and once at the sky: at the moon through a long lens (its phase, its bright limb toward the
+// sun, its earthlit dark part), or, with no moon, up into the south. Then the moon itself through a
+// lens its disc fills: by day (and over the mountain), a crescent at dusk, the full moon's face and
+// the partial eclipse of 28 August 2026.
 //
 // Beside each: where the sun and the moon stand and how much of the moon is lit (deterministic,
 // core/solar.hpp's), and, measured, the moon's light on the ground and the twilight's (which of
@@ -556,7 +556,8 @@ const ge::lab::LabSpec kSpec{
     ge::lab::LabKind::picture,
     "game:fall_line",
     "engine/render/night.hpp (the moon, the key light, the dark sky) and sky.wgsl's moon and "
-    "stars, over the moon on the map's date (kits/mountain/app/night_look.hpp), in Fall "
+    "stars, over the moon on the map's date (games/fall_line/kits/mountain/app/night_look.hpp), in "
+    "Fall "
     "Line's frame",
     "render",
     "Does the night read as night: the dusk darkening, a full moon's pale snow and shadows, a "

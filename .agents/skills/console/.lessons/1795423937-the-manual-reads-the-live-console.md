@@ -1,7 +1,7 @@
 ---
 title: The reference manual reads the live console, so a name a game answers off the console is missing
 date: 2026-11-23
-scope: engine/console/manual.hpp, games/shooters_edge/client/manual.hpp, engine/server/main.cpp
+scope: engine/console/manual.hpp, games/shooters_edge/client/window/manual.hpp, engine/server/main.cpp
 concepts: [manual, game-words, add-game-words, reference-manual, describe, game-console, unknown-command, flags-table, pass]
 ---
 

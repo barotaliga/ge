@@ -1,5 +1,5 @@
 // Return to Castle Wolfenstein's sounds heard as an older game's, and how its match stands for
-// another game's announcer (rtcw/client/rtcw_heard_as.hpp).
+// another game's announcer (games/rtcw/client/rtcw_heard_as.hpp).
 //
 // ge:summary Tests of cr_sounds and cr_announcer over Return to Castle Wolfenstein's match
 // ge:keywords rtcw remix cr_sounds rtcw_heard_as cr_announcer rtcw_voice_standing count-down test
@@ -9,13 +9,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/remix_voice.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix_voice.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_heard_as.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/client/remix_voice_q3.hpp"
+#include "shooters_edge/client/remix/remix_voice_q3.hpp"
 #endif
 
 namespace shooters_edge::client {

@@ -1,6 +1,6 @@
 // THE MAP'S OWN AMBIENCE: water nearby and open sky overhead, heard as two looped recordings under
 // the fight, each as loud as the leaf the listener stands in says. A map's compiler stores, per
-// leaf, how much open water, sky, slime and lava that leaf can see (`brush::Leaf::ambient`); the
+// leaf, how much open water, sky, slime and lava that leaf can see (`bsp::Leaf::ambient`); the
 // game's ambience plays the first two (`ambient/leaf_water`, `ambient/leaf_sky`) on an
 // `audio::AmbientBed`, so walking out of a hall into a courtyard swells the wind over about two
 // seconds instead of switching it on.
@@ -20,7 +20,7 @@
 #include "audio/ambient.hpp"
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 
 namespace shooters_edge {
 
@@ -40,16 +40,16 @@ struct AmbientSettings {
 };
 AmbientSettings& ambient_settings();
 
-// The four levels (water, sky, slime, lava; `brush::kAmbientWater` ...) a listener at `at` (map
+// The four levels (water, sky, slime, lava; `bsp::kAmbientWater` ...) a listener at `at` (map
 // units) hears, each 0..1.
-void leaf_ambience(const ge::brush::Map& map, const float at[3], float volume, float out[4]);
+void leaf_ambience(const ge::bsp::Map& map, const float at[3], float volume, float out[4]);
 
 // The game's ambience: the water and sky recordings on one bed.
 class Ambience {
  public:
   Ambience(const ge::audio::Pcm& water, const ge::audio::Pcm& sky, int bus = 0);
   // The listener is at `at` in `map`; move the bed on by `dt` seconds.
-  void step(ge::audio::Synth& synth, const ge::brush::Map& map, const float at[3], float dt,
+  void step(ge::audio::Synth& synth, const ge::bsp::Map& map, const float at[3], float dt,
             float volume = kAmbientVolume);
   void silence(ge::audio::Synth& synth) { bed_.silence(synth); }
   const ge::audio::AmbientBed& bed() const { return bed_; }

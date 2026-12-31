@@ -12,7 +12,7 @@ skier. A game's half (what it replicates, its message ids, its lobby's settings)
 `games/<game>/net/`.
 
 A game's own wire protocol uses only the sockets, the simulated network and the capture from
-here. Shooter's Edge's classic protocol (`games/shooters_edge/q1/net/qw_*`, M18g:
+here. Shooter's Edge's classic protocol (`games/shooters_edge/games/q1/net/qw_*`, M18g:
 `docs/shooters-edge.md` § The network) is the example. It has its own channel, codec, server
 endpoint, scripted client and measured session, and the `se-net` lab runs that session under
 every preset.
@@ -38,13 +38,13 @@ every preset.
 | `net/discovery.hpp` | LAN discovery: a broadcast probe on a fixed port, each host's advert (the session's id, a locked flag), the hosts found; the same probe sent to a session address is a ping |
 | `net/hosting.hpp` | Hosting from inside a game: LAN answers and pings, the router's forward, the rendezvous, the list kept current and unlisted on stop; visibility `lan`, `invite`, `listed` |
 | `net/directory.hpp` | The server browser's model: the LAN's games and the list's pages merged by session id, pinged, filtered and sorted; `directory_route` to join one |
-| `net/server_list.hpp` | A game's own servers listed by its STATUS QUERY (a `ServerQuery` of four functions): the LAN broadcast, the masters' lists, the named servers, each queried and pinged, paced; the view's filters and sorts. Shooter's Edge's reader is `q1/net/qw_browse.hpp`, its page `menu/servers_page.hpp` |
+| `net/server_list.hpp` | A game's own servers listed by its STATUS QUERY (a `ServerQuery` of four functions): the LAN broadcast, the masters' lists, the named servers, each queried and pinged, paced; the view's filters and sorts. Shooter's Edge's reader is `games/q1/net/qw_browse.hpp`, its page `menu/servers_page.hpp` |
 | `net/shared_servers.hpp` | THE MASTERS EVERY PROGRAM SHARES (docs/networking.md): the data folder's `servers/masters/<name>.cfg`, one file each, read by the browser, the CLI, servers, the hub; `shared` in a setting stands for them; announced to only with `announce 1`. A new program with a `--master` calls `master_addresses` |
-| `browser/server_browser.hpp` | JOIN A GAME (docs/networking.md § The server browser page): sources, filters, sorts, joins; `browser_known.cpp` its kept servers, gentle asking and search, `browser_filters.cpp` the saved searches and filter rows, `browser_people.cpp` favourites, friends, waiting, facts, `browser_input.cpp` views, `browser_keys.cpp` the keys and a game's own, `browser_columns.cpp` the columns, `browser_draw.cpp` the look on the list page, `browser_hubs.cpp` the hubs |
-| `browser/map_pictures.hpp` | Maps' pictures for a page: kept on disk, made one at a time by a program at the lowest priority, never during a match |
-| `browser/hub_servers.hpp` | A hub's `/v1/servers` answer read as servers (`read_hub_servers`) |
-| `browser/server_index.hpp` | The servers met, kept on disk a file a game; when a server or a master may be asked again (`ask_due`, `source_due`): every browser goes by it |
-| `browser/server_search.hpp` | A player's words held against servers: a `ServerCard` read once an answer, `match_server` |
+| `serverlist/server_browser.hpp` | JOIN A GAME (docs/networking.md § The server browser page): sources, filters, sorts, joins; `browser_known.cpp` its kept servers, gentle asking and search, `browser_filters.cpp` the saved searches and filter rows, `browser_people.cpp` favourites, friends, waiting, facts, `browser_input.cpp` views, `browser_keys.cpp` the keys and a game's own, `browser_columns.cpp` the columns, `browser_draw.cpp` the look on the list page, `browser_hubs.cpp` the hubs |
+| `serverlist/map_pictures.hpp` | Maps' pictures for a page: kept on disk, made one at a time by a program at the lowest priority, never during a match |
+| `serverlist/hub_servers.hpp` | A hub's `/v1/servers` answer read as servers (`read_hub_servers`) |
+| `serverlist/server_index.hpp` | The servers met, kept on disk a file a game; when a server or a master may be asked again (`ask_due`, `source_due`): every browser goes by it |
+| `serverlist/server_search.hpp` | A player's words held against servers: a `ServerCard` read once an answer, `match_server` |
 | `net/hosting_trial.hpp` | An evening of hosted games found, pinged, joined, started and unlisted: what the `net-host` lab and `net_hosting_test` run |
 | `net/stun.hpp` | STUN's Binding request and answer: the public address a NAT gave a socket |
 | `net/rendezvous.hpp` | The public server: sessions registered, a client introduced to its host with a nonce and a relay port, STUN answered, relays forwarding, the list of advertised games a page at a time |
@@ -212,7 +212,7 @@ every preset.
 - `ge net sweep --knob=update-rate --values=10,20,30,60 --presets=wifi,bad`: the replication
   trial once a value; reach for it before arguing about a rate. `ge net watch --port=27950`: a
   running node's tap, live; a game opens one with `open_tap` and `transport.tap`.
-- `ge net` (`build/debug/ge net ...`; `engine/cli/net.hpp`): `inspect <pcap>` decodes every
+- `ge net` (`build/debug/ge net ...`; `engine/cli/ge/net.hpp`): `inspect <pcap>` decodes every
   datagram, `stats <pcap>` measures each connection from the capturing node (rtt, loss each way,
   dups, reorders, resends) and charts its kbps, rtt and loss, `sim` runs the same sessions as the
   lab from the command line (`--presets`, `--mix`, `--link=latency=80,loss=3%`, `--capture`,

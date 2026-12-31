@@ -2,8 +2,8 @@
 // took damage and died (and of what, when no player did it: lava, slime, water), where a rocket
 // jump took off and where it landed, and how long players stood in each part of the map and how
 // fast they moved there. One file a map, `<map>.hot`, grown from one recording or hundreds (a
-// game's reader fills the events, such as games/shooters_edge/client/demo_hotspots.hpp); a bot
-// reads it to know where a map is dangerous, where its fights are won from, where to look and
+// game's reader fills the events, such as games/shooters_edge/client/demos/demo_hotspots.hpp); a
+// bot reads it to know where a map is dangerous, where its fights are won from, where to look and
 // which ledges a rocket jump reaches.
 //
 // THE FILE is text, a line a fact, positions in whole map units (x y z, the player's origin):

@@ -1,7 +1,7 @@
 ---
 title: Films of falling bodies take under a minute each in the debug build with the living light off
 date: 2026-12-27
-scope: games/shooters_edge/rtcw/labs/gpu_se_rtcw_deaths_lab.cpp
+scope: games/shooters_edge/games/rtcw/labs/gpu_se_rtcw_deaths_lab.cpp
 concepts: [film, ragdoll, r-living, debug-build, before-after, deaths, byte-compare]
 ---
 

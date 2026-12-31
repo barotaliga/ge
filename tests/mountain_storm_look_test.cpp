@@ -1,7 +1,7 @@
-// kits/mountain/app/storm_look.hpp: a strike's first stroke lights a lamp and its channel with
-// its branches, the candela shared out along the segments; the channel is built once and kept
-// while its flash lasts, then let go; without channels only the lamps; a flash inside the cloud
-// draws no channel; and a frame with no flash is dark.
+// games/fall_line/kits/mountain/app/storm_look.hpp: a strike's first stroke lights a lamp and its
+// channel with its branches, the candela shared out along the segments; the channel is built once
+// and kept while its flash lasts, then let go; without channels only the lamps; a flash inside the
+// cloud draws no channel; and a frame with no flash is dark.
 //
 // ge:summary Test: a storm's flashes as a frame's lamps and channels
 // ge:keywords test storm lightning lamps bolts storm_lights

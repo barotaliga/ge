@@ -1,4 +1,4 @@
-// Quake III Arena's two ends (q3/net/q3_net_server.hpp, q3_net_client.hpp) at one table: a
+// Quake III Arena's two ends (games/q3/net/q3_net_server.hpp, q3_net_client.hpp) at one table: a
 // client's way in and its first snapshots, whole and then deltas, each equal to what the server
 // built; a session's messages kept as a recording; a connect packet and a client message as the
 // original program wrote them, taken by the server end; datagrams out of the original program's
@@ -20,11 +20,11 @@
 #include "gen3/adaptive.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
-#include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/net/q3_trial.hpp"
-#include "shooters_edge/q3/server/q3_client_message.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_net_server.hpp"
+#include "shooters_edge/games/q3/net/q3_trial.hpp"
+#include "shooters_edge/games/q3/server/q3_client_message.hpp"
 
 namespace {
 

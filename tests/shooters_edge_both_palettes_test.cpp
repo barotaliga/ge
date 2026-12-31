@@ -1,17 +1,17 @@
-// The palettes of both paletted games (shooters_edge/client/both_palettes.hpp).
+// The palettes of both paletted games (shooters_edge/client/remix/both_palettes.hpp).
 //
 // ge:summary A remix's files give each game's sprites and specks their own palette
 // ge:summary one game's files give its own alone
 // ge:keywords both-palettes palette remix sprite test
 // ge:skill render classic
-#include "shooters_edge/client/both_palettes.hpp"
+#include "shooters_edge/client/remix/both_palettes.hpp"
 
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;

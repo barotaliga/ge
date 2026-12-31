@@ -1,6 +1,7 @@
-// Tests: the player's own fight counted off a server's snapshots (games/shooters_edge/rtcw/client/
-// rtcw_own_fight.hpp) and told to classic remix's blood, hit beep and medals: a blow with its way,
-// a fall with none, a hit in a match and in the campaign, and a man put down.
+// Tests: the player's own fight counted off a server's snapshots
+// (games/shooters_edge/games/rtcw/client/ rtcw_own_fight.hpp) and told to classic remix's blood,
+// hit beep and medals: a blow with its way, a fall with none, a hit in a match and in the campaign,
+// and a man put down.
 //
 // ge:summary Tests of the blows, hits and kills Return to Castle Wolfenstein tells classic remix
 // ge:keywords test rtcw remix rtcw_own_fight cr_hurt cr_hitsound cr_awards blow-count hit-count
@@ -11,16 +12,16 @@
 
 #include "check.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/remix_voice.hpp"
+#include "shooters_edge/client/remix/remix_voice.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_heard_as.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_fight.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
-#include "shooters_edge/rtcw/client/rtcw_heard_as.hpp"
-#include "shooters_edge/rtcw/client/rtcw_own_fight.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/client/remix_voice_q3.hpp"
-#include "shooters_edge/q3/defs/q3_awards.hpp"
+#include "shooters_edge/client/remix/remix_voice_q3.hpp"
+#include "shooters_edge/games/q3/defs/q3_awards.hpp"
 #endif
 
 namespace {

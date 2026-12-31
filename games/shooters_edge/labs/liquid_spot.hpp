@@ -8,20 +8,20 @@
 //
 // ge:summary Lab helper: a pool of a real map, a walk through it and an eye over it
 // ge:keywords lab liquid_spot find_walk find_eye pool lava slime contents clear
-// ge:skill labs brush
+// ge:skill labs bsp
 #pragma once
 
 #include <algorithm>
 #include <cmath>
 
-#include "brush/map.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 
 namespace shooters_edge::labs {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace libm = ge::core::libm;
 
 inline constexpr double kPi = 3.14159265358979323846;

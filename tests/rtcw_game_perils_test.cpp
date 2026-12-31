@@ -1,4 +1,4 @@
-// Return to Castle Wolfenstein's perils on the server (rtcw/server/rtcw_game_perils.hpp): a
+// Return to Castle Wolfenstein's perils on the server (games/rtcw/server/rtcw_game_perils.hpp): a
 // client's flames set a character alight only after enough of them, and it burns until it falls;
 // the player burns a while; lightning passes the armoured by; a long fall, water over the head and
 // lava harm.
@@ -11,21 +11,21 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_perils.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 using C = gc::RtcwCastCharacter;

@@ -12,8 +12,8 @@
 #include "console/console.hpp"
 #include "net/address.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {

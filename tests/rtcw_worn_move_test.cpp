@@ -14,9 +14,9 @@
 #include <string_view>
 
 #include "check.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_move.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_move.hpp"
 
 using namespace ge::classic;
 namespace sh = ge::shooter;
@@ -218,7 +218,7 @@ TEST(a_player_still_leans_and_a_character_keeps_its_own_movement) {
   CHECK(p.ps.lean != 0);
 
   Player one("q1", ""), other("", "");
-  one.course->tracer->set_rules(ge::brush::TraceRules::q3);
+  one.course->tracer->set_rules(ge::bsp::TraceRules::q3);
   for (Player* c : {&one, &other}) {
     c->ps = rtcw_spawn_state({0, 0, 40});
     c->ps.ai_character = 1;

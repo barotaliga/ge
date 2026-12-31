@@ -1,7 +1,7 @@
 ---
 title: A carried weapon of ours is one still model and a pose a frame, not a frame a pose
 date: 2026-12-23
-scope: games/shooters_edge/classic/vweps.hpp, games/shooters_edge/client/world_models_items.cpp, games/shooters_edge/client/world_models_read.cpp
+scope: games/shooters_edge/classic/vweps.hpp, games/shooters_edge/client/world/world_models_items.cpp, games/shooters_edge/client/world/world_models_read.cpp
 concepts: [carried-weapon, vweps, held-pose, morph, memory, quake-2, figure]
 ---
 

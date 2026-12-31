@@ -1,7 +1,7 @@
 ---
 title: A span of a type only named compiles here and fails in the web build
 date: 2026-12-24
-scope: games/shooters_edge/client/world_things.hpp
+scope: games/shooters_edge/client/world/world_things.hpp
 concepts: [libcxx, span, incomplete-type, forward-declaration, web-build, things-frame]
 ---
 

@@ -18,9 +18,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -30,7 +30,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ct = ge::classic::content;
 namespace gc = ge::classic;
 namespace gl = ge::lab;
@@ -78,7 +78,7 @@ void run(gl::Lab& lab) {
         br::mapc::compile_map(src, {}, &bytes, &rep, &error) && br::read_bsp(bytes, &map, &error))
       lay(lab, "sample", map);
     else
-      lab.fail("se-lay-items: the sample: " + error, "next: fix the lab's sample. Skill: brush.");
+      lab.fail("se-lay-items: the sample: " + error, "next: fix the lab's sample. Skill: bsp.");
     return;
   }
   const size_t cut = folder.find_last_of('/');

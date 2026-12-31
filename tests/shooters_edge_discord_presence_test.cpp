@@ -1,6 +1,7 @@
-// What you play shown on Discord (client/discord_presence.hpp), against the simulated Discord app:
-// the words of each kind of game, the one form a join's words may have, the application's number
-// that turns it all on, a friend's ask told, answered and left waiting, a friend's game joined.
+// What you play shown on Discord (client/window/discord_presence.hpp), against the simulated
+// Discord app: the words of each kind of game, the one form a join's words may have, the
+// application's number that turns it all on, a friend's ask told, answered and left waiting, a
+// friend's game joined.
 //
 // ge:summary Tests Discord's status: words of a match, join words, asks answered, joins, off
 // ge:keywords test discord presence rich-presence ask-to-join join-secret cl_discord sim-discord
@@ -14,8 +15,8 @@
 #include "console/console.hpp"
 #include "net/address.hpp"
 #include "services/sim_discord.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/discord_presence.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/window/discord_presence.hpp"
 
 namespace {
 

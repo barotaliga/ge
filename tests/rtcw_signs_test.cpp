@@ -1,16 +1,16 @@
-// The signs over players' heads (rtcw/client/rtcw_signs.hpp).
+// The signs over players' heads (games/rtcw/client/rtcw_signs.hpp).
 //
 // ge:summary Tests of the sign over a player's head: which shows, for whom, where its corners lie
 // ge:keywords rtcw rtcw_signs head-icon voice-icon talk-balloon medic shield
 // ge:skill render shooter testing
-#include "shooters_edge/rtcw/client/rtcw_signs.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_signs.hpp"
 
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

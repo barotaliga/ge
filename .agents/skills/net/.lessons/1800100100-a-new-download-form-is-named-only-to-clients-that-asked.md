@@ -1,7 +1,7 @@
 ---
 title: A new form of download is named only to our own client; the server keeps serving every other client the old way out of the same files
 date: 2026-12-04
-scope: games/shooters_edge/q1/net/qw_server.cpp, games/shooters_edge/q2/net/q2_net_server.cpp, games/shooters_edge/net/ge_ext.hpp
+scope: games/shooters_edge/games/q1/net/qw_server.cpp, games/shooters_edge/games/q2/net/q2_net_server.cpp, games/shooters_edge/net/ge_ext.hpp
 concepts: [map-pack, mappack, download, stock-client, ge-ext, serverinfo, stufftext, precache]
 ---
 

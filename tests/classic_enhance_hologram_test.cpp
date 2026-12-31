@@ -5,7 +5,7 @@
 //
 // ge:summary Tests: the item-respawn hologram's look over its half second
 // ge:keywords test hologram respawn r_respawns hologram_look fade-in
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include "check.hpp"
 #include "shooters_edge/classic/enhance/hologram.hpp"
 

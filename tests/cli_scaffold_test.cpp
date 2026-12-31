@@ -1,5 +1,5 @@
-// `ge new` (engine/cli/scaffold.hpp): a game repo scaffolded from nothing has every scaffold file
-// with its placeholders filled, the guidance's links, the engine's skills, and passes its own
+// `ge new` (engine/cli/ge/scaffold.hpp): a game repo scaffolded from nothing has every scaffold
+// file with its placeholders filled, the guidance's links, the engine's skills, and passes its own
 // `ge doctor` before a line of the game is written; a racer is the same with the racer's files
 // over it; it refuses a bad name, a starting game it lacks and a non-empty directory. `ge upgrade`
 // moves an older pin onto this release and refuses a newer one. Building the
@@ -13,10 +13,10 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/doctor.hpp"
-#include "cli/embedded.hpp"
-#include "cli/scaffold.hpp"
-#include "cli/upgrade.hpp"
+#include "cli/ge/doctor.hpp"
+#include "cli/ge/embedded.hpp"
+#include "cli/ge/scaffold.hpp"
+#include "cli/ge/upgrade.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

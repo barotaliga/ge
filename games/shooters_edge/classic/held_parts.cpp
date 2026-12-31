@@ -101,29 +101,29 @@ bool joins_parts(std::string_view name) {
   return f.size() > 4 && (f.ends_with(".md3") || f.ends_with(".mdc"));
 }
 
-brush::MaterialOptions joined_material_options(std::string_view name) {
-  brush::MaterialOptions out;
-  if (content::folded(name).ends_with(".mdc")) out.rules = brush::MaterialRules::rtcw_single;
+bsp::MaterialOptions joined_material_options(std::string_view name) {
+  bsp::MaterialOptions out;
+  if (content::folded(name).ends_with(".mdc")) out.rules = bsp::MaterialRules::rtcw_single;
   return out;
 }
 
-std::string surface_picture(const brush::MaterialBook* book, const std::string& material) {
-  const brush::Material* m = book != nullptr ? book->find(material) : nullptr;
+std::string surface_picture(const bsp::MaterialBook* book, const std::string& material) {
+  const bsp::Material* m = book != nullptr ? book->find(material) : nullptr;
   if (m == nullptr || !m->scripted) return material;
   // A material that only adds light over what is behind it (a glow, a sheen) hides nothing.
-  if (!m->stages.empty() && m->stages[0].src == brush::Factor::one &&
-      m->stages[0].dst == brush::Factor::one)
+  if (!m->stages.empty() && m->stages[0].src == bsp::Factor::one &&
+      m->stages[0].dst == bsp::Factor::one)
     return "";
-  for (const brush::Stage& st : m->stages) {
+  for (const bsp::Stage& st : m->stages) {
     if (!st.active) break;
-    const brush::Layer& l = st.layers[0];
-    if (!l.frames.empty() && l.frames[0].kind == brush::PictureKind::file) return l.frames[0].name;
+    const bsp::Layer& l = st.layers[0];
+    if (!l.frames.empty() && l.frames[0].kind == bsp::PictureKind::file) return l.frames[0].name;
   }
   return material;
 }
 
 bool held_parts(const content::SearchPath& files, std::string_view name, content::OpenedModel& out,
-                std::string& error, const brush::MaterialBook* book, double* fire_fps) {
+                std::string& error, const bsp::MaterialBook* book, double* fire_fps) {
   out = {};
   error.clear();
   if (fire_fps != nullptr) *fire_fps = 0;
@@ -199,7 +199,7 @@ bool held_parts(const content::SearchPath& files, std::string_view name, content
 
 bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> parts,
                 std::span<const std::string> names, content::OpenedModel& out, std::string& error,
-                const brush::MaterialBook* book) {
+                const bsp::MaterialBook* book) {
   out = {};
   error.clear();
   // Each surface's picture, and the bands they are laid in: a surface whose coordinates run past

@@ -1,5 +1,5 @@
 // Tests: a Return to Castle Wolfenstein character's fight in a level's frames
-// (games/shooters_edge/rtcw/server/rtcw_campaign_fight.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_campaign_fight.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's character fight: start, shoot, chase
 // ge:keywords rtcw cast battle battle-chase attack reload shot-noise campaign-frame
@@ -8,7 +8,7 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace {
 

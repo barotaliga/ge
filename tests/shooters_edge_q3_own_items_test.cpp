@@ -1,6 +1,6 @@
-// Our own things in Quake III Arena's window (q3/client/q3_own_items.hpp): each read by its name as
-// one surface of ours, in a material that joins the read's scene, held, lying or as an item; and
-// Quake's boxes, small maps, as one surface stood on their middle.
+// Our own things in Quake III Arena's window (games/q3/client/q3_own_items.hpp): each read by its
+// name as one surface of ours, in a material that joins the read's scene, held, lying or as an
+// item; and Quake's boxes, small maps, as one surface stood on their middle.
 //
 // ge:summary Tests our own things as Quake III's: by name, one surface, a material; Quake's boxes
 // ge:keywords test q3 own-items q3_read_own_thing cr_items se things-frame material stage
@@ -12,12 +12,12 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
-#include "shooters_edge/q3/client/q3_own_items.hpp"
-#include "shooters_edge/q3/client/q3_worn_things.hpp"
+#include "shooters_edge/games/q3/client/q3_own_items.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_things.hpp"
 #include "shooters_edge_q3_stage.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -88,7 +88,7 @@ TEST(a_box_that_is_a_map_is_read_as_one_surface_on_its_middle) {
   CHECK(st.open());
   std::vector<uint8_t> box, pack;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &box, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &box, &error),
             error);
   const std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
       {"gfx/palette.lmp", std::vector<uint8_t>(768, 90)}, {"maps/b_box.bsp", box}};

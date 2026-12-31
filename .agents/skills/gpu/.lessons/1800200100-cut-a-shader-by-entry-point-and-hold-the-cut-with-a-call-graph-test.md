@@ -1,7 +1,7 @@
 ---
 title: Cut a big shader by look into entry points, a stage struct a look, and hold the cut with a test on the call graph
 date: 2026-12-03
-scope: kits/brush/app/bsp.wgsl, kits/brush/app/bsp_draw.cpp, tests/brush_bsp_shader_test.cpp
+scope: kits/bsp/app/bsp.wgsl, kits/bsp/app/bsp_draw.cpp, tests/bsp_bsp_shader_test.cpp
 concepts: [entry-point, pipeline-variant, shader-size, call-graph, reach, budget, vertex-outputs, look, tint, spirv]
 ---
 

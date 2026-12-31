@@ -1,7 +1,7 @@
 ---
 title: A trap's plate is trodden on between two stands of the way, not only at them
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_tester_way.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester_way.cpp
 concepts: [plate, trap, saw, way-search, cost, corner]
 ---
 

@@ -9,7 +9,7 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_doorway.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_doorway.hpp"
 
 namespace {
 

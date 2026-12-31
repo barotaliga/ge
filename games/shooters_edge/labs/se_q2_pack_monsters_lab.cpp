@@ -25,19 +25,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
@@ -68,9 +68,9 @@ struct Count {
   int saw = 0, attacked = 0;  // duels where it took him for its enemy, where it began an attack
 };
 
-const ge::progs::Progs& progs() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs q;
+const ge::quakec::Progs& progs() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs q;
     std::string why;
     cl::baseline_progs(q, why);
     return q;
@@ -106,9 +106,9 @@ std::string at(sh::Vec3f p) {
 
 // Nothing solid between two points, neither of them inside a wall.
 bool clear_line(const cl::Listen& l, sh::Vec3f a, sh::Vec3f b) {
-  ge::brush::BrushTracer tracer(l.map->bsp.map);
+  ge::bsp::BrushTracer tracer(l.map->bsp.map);
   const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
-  const ge::brush::Trace t = tracer.trace(from, to, zero, zero, sh::kSqSolid);
+  const ge::bsp::Trace t = tracer.trace(from, to, zero, zero, sh::kSqSolid);
   return t.fraction >= 1 && !t.start_solid && !t.all_solid;
 }
 
@@ -365,7 +365,8 @@ const gl::LabSpec kSpec{
     "se-q2-pack-monsters",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "a Quake II mission pack's monsters on its own maps (q2/server/q2_monsters.cpp and the pack's "
+    "a Quake II mission pack's monsters on its own maps (games/q2/server/q2_monsters.cpp and the "
+    "pack's "
     "monsters beside it)",
     "shooter",
     "Does every monster of the pack play on the pack's own maps? Each one counted by kind, woken "

@@ -2,18 +2,18 @@
 //
 // ge:summary vminfo and vmprofile: the lines, the symbol file read
 // ge:keywords vminfo vmprofile module-profile symbol-map
-// ge:skill gen3 progs
+// ge:skill gen3 quakec
 // ge:test tests/gen3_vm_words_test.cpp
 #include "gen3/vm_words.hpp"
 
 #include <cstdio>
 
 #include "gen3/oob.hpp"
-#include "progs/qvm.hpp"
+#include "quakec/qvm.hpp"
 
 namespace ge::gen3 {
 
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 
 namespace {
 

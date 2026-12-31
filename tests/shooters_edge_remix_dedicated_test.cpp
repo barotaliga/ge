@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "net/status.hpp"
@@ -21,18 +21,18 @@
 #include "server/server.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/remix_dedicated.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_game_internal.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_game_internal.hpp"
+#include "shooters_edge/client/remix/remix_dedicated.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game_internal.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace se = shooters_edge::net;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace fs = std::filesystem;
 namespace gs = ge::server;
 namespace gn = ge::net;

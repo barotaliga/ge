@@ -1,7 +1,7 @@
 ---
 title: Read a PR's checks over gh's REST calls; a check run's id is its job's id
 date: 2026-10-22
-scope: engine/cli/ci.cpp
+scope: engine/cli/ge/ci.cpp
 concepts: [gh, github-actions, ci, check-runs, job-log, rest]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: Know which weapon fired before you call its hit missing
 date: 2026-12-25
-scope: games/shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp
+scope: games/shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp
 concepts: [rtcw, weapon, recipe, classic-remix, missing-effect]
 ---
 

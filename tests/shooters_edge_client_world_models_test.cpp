@@ -1,7 +1,7 @@
 // Tests: the modern look's light on a brush item (Quake's health and ammo boxes) is never under
 // the classic look's own light, so a box in a dark corner does not go black at r_quality 1-10,
-// and one in a bright place keeps the light it stands in (client/world_models.hpp); and our own
-// pictures give way to the players' own figures where one atlas cannot hold them all.
+// and one in a bright place keeps the light it stands in (client/world/world_models.hpp); and our
+// own pictures give way to the players' own figures where one atlas cannot hold them all.
 //
 // ge:summary Tests: a brush item in the modern look is lit at least by its own map's light
 // ge:keywords test brush-item own-light health-box modern-look model-light lift_to_own_light
@@ -13,8 +13,8 @@
 
 #include "check.hpp"
 #include "render/morph.hpp"
-#include "shooters_edge/client/world_models.hpp"
-#include "shooters_edge/client/world_models_internal.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/client/world/world_models_internal.hpp"
 
 namespace cl = shooters_edge::client;
 namespace wm = shooters_edge::client::detail::world_models;

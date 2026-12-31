@@ -1,5 +1,6 @@
-// LAB `se-remix`: CLASSIC REMIX'S ITEM SWAP ON REAL MAPS (games/shooters_edge/client/remix.hpp,
-// profiles/remix.hpp). A map of each game (`--map` from Quake's install `--game`,
+// LAB `se-remix`: CLASSIC REMIX'S ITEM SWAP ON REAL MAPS
+// (games/shooters_edge/client/remix/remix.hpp, profiles/remix.hpp). A map of each game (`--map`
+// from Quake's install `--game`,
 // `--q2-map` from Quake II's `--q2`) is drawn from above, its floors shaded by height,
 // twice: with its own items, and with every item made the other game's by the remix table, each
 // item a dot coloured by what it is and named. A table counts each swap, so a reviewer sees that
@@ -21,11 +22,11 @@
 
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
 
 namespace {
 
@@ -64,17 +65,17 @@ struct Spot {
   float x = 0, y = 0;
 };
 
-std::string value_of(const ge::progs::EntityBlock& b, const char* key) {
+std::string value_of(const ge::quakec::EntityBlock& b, const char* key) {
   for (const auto& [k, v] : b.pairs)
     if (k == key) return v;
   return "";
 }
 
 std::vector<Spot> items_of(const std::string& text) {
-  std::vector<ge::progs::EntityBlock> blocks;
+  std::vector<ge::quakec::EntityBlock> blocks;
   std::string error;
   std::vector<Spot> out;
-  if (!ge::progs::parse_entity_text(text.c_str(), blocks, error)) return out;
+  if (!ge::quakec::parse_entity_text(text.c_str(), blocks, error)) return out;
   for (const auto& b : blocks) {
     const std::string cls = value_of(b, "classname");
     if (cls.rfind("weapon_", 0) != 0 && cls.rfind("item_", 0) != 0 && cls.rfind("ammo_", 0) != 0)
@@ -133,7 +134,7 @@ void fill_triangle(gl::Picture& p, const double* x, const double* y, gl::Rgba c)
 }
 
 // The map's floors from above, shaded by height (higher lighter), drawn low to high.
-gl::Picture plan_of(const ge::brush::Map* map, Frame& f, const std::vector<Spot>& spots) {
+gl::Picture plan_of(const ge::bsp::Map* map, Frame& f, const std::vector<Spot>& spots) {
   if (map != nullptr && !map->models.empty()) {
     const auto& m = map->models[0];
     f.lo[0] = m.mins[0];
@@ -163,8 +164,8 @@ gl::Picture plan_of(const ge::brush::Map* map, Frame& f, const std::vector<Spot>
   };
   std::vector<Tri> tris;
   for (uint32_t s = m.first_surface; s < m.first_surface + m.surface_count; s++) {
-    const ge::brush::Surface& sf = map->surfaces[s];
-    if (sf.kind == ge::brush::SurfaceKind::sky) continue;
+    const ge::bsp::Surface& sf = map->surfaces[s];
+    if (sf.kind == ge::bsp::SurfaceKind::sky) continue;
     for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
       const std::array<uint32_t, 3> v{map->indices[i], map->indices[i + 1], map->indices[i + 2]};
       const auto& a = map->vertices[v[0]].pos;
@@ -217,7 +218,7 @@ gl::Picture pair(const gl::Picture& a, const gl::Picture& b, const std::string& 
 
 // One map remixed: its two panels, its table rows and its metrics.
 void remix_map(gl::Lab& lab, const std::string& id, const std::string& name,
-               const std::string& text, const ge::brush::Map* map, const std::string& from,
+               const std::string& text, const ge::bsp::Map* map, const std::string& from,
                const std::string& to, std::vector<std::vector<std::string>>& rows,
                const shooters_edge::profiles::RemixPacks& packs = {}) {
   std::string out, error;
@@ -257,9 +258,9 @@ void remix_map(gl::Lab& lab, const std::string& id, const std::string& name,
 
 // The health a map's items give, in its own game's numbers.
 int health_of(const std::string& text, const std::string& game) {
-  std::vector<ge::progs::EntityBlock> blocks;
+  std::vector<ge::quakec::EntityBlock> blocks;
   std::string error;
-  if (!ge::progs::parse_entity_text(text.c_str(), blocks, error)) return 0;
+  if (!ge::quakec::parse_entity_text(text.c_str(), blocks, error)) return 0;
   int total = 0;
   for (const auto& b : blocks) {
     const std::string c = value_of(b, "classname");
@@ -376,7 +377,7 @@ const gl::LabSpec kSpec{
     "se-remix",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/remix and profiles/remix: classic remix's item swap",
+    "games/shooters_edge/client/remix/remix and profiles/remix: classic remix's item swap",
     "shooter",
     "Does every item on a real map of each classic game find its match by role in the other "
     "game's set, and which are left out?",

@@ -1,4 +1,4 @@
-// `ge skills sync` and the skills ge carries (engine/cli/skills.hpp): every consumer skill is a
+// `ge skills sync` and the skills ge carries (engine/cli/ge/skills.hpp): every consumer skill is a
 // well-formed skill; a sync writes them, the lock and the AGENTS.md block, and a second sync
 // writes nothing; a hand-edited engine skill, or a repo skill of the same name, is left alone
 // and reported until --force; lessons survive every sync; a skill the engine dropped is removed
@@ -13,8 +13,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/embedded.hpp"
-#include "cli/skills.hpp"
+#include "cli/ge/embedded.hpp"
+#include "cli/ge/skills.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -151,7 +151,7 @@ TEST(lesson_fragments_follow_the_format) {
                                   "---\ntitle:\ndate: 21/10/2026\nscope: /etc\n"
                                   "concepts: [Determinism]\nauthor: x\n---\n\n");
   CHECK_MSG(bad.errors.size() == 7, "want 7 errors, got " + std::to_string(bad.errors.size()) +
-                                        "; next: read parse_lesson in engine/cli/skills.cpp");
+                                        "; next: read parse_lesson in engine/cli/ge/skills.cpp");
 }
 
 TEST(lessons_print_by_skill_and_scope) {

@@ -1,12 +1,12 @@
 // LAB `se-see-through`: IS WHAT LIES BEHIND A SEE-THROUGH FACE SEEN THROUGH IT, NEVER OVER IT?
-// Two rooms of the fixture writer (kits/brush) walled in a teleporter's texture, a wall's breadth
+// Two rooms of the fixture writer (kits/bsp) walled in a teleporter's texture, a wall's breadth
 // of solid between them and a doorway in one corner; a wall torch's flame and an armour (the
 // fixture model, kits/morph) in the far room, under the baseline mod as a listen server. The eye
 // stands in the near room and looks through both walls at the torch, with `r_wateralpha` under 1,
-// so the walls go through the world's see-through pass (brush/app/bsp_draw.hpp's "bsp.liquids"),
+// so the walls go through the world's see-through pass (bsp/app/bsp_draw.hpp's "bsp.liquids"),
 // which tests the depth and writes none.
 //
-// - THE ORDER: the window's frame (client/world_draw.hpp) draws that pass after the models
+// - THE ORDER: the window's frame (client/world/world_draw.hpp) draws that pass after the models
 //   ("morph") and the flames ("flames"); drawn before them, they were drawn over the walls in
 //   front of them (the torch behind start's episode-four teleporter shown in its face).
 // - THE PICTURES, each look's at two opacities: the frame with the far room's things drawn and
@@ -16,7 +16,7 @@
 //   show dimmed through both (measured, not held).
 // - THE SKY: the same rooms walled in a sky texture. The frame's sky fills the pixels nothing was
 //   drawn at, which its faces are made into; what stands behind one is still hidden
-//   (brush/app/bsp_sky_wall.hpp). Nothing behind the sky's faces may move a pixel in either look
+//   (bsp/app/bsp_sky_wall.hpp). Nothing behind the sky's faces may move a pixel in either look
 //   (an item in a room above a yard was drawn on the yard's sky).
 //
 // ge:summary Lab: things behind a see-through face or the sky are never drawn over it
@@ -32,7 +32,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -40,19 +40,19 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "morph/write.hpp"
 #include "render/frame.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ls = ge::lab::liquid_scene;
 namespace lm = ge::core::libm;
 
@@ -161,7 +161,7 @@ gl::Picture side_by_side(const gl::Picture& a, const gl::Picture& b) {
 
 // The rooms walled in `walls`, in both looks at each of `alphas`; the pictures' and numbers' names
 // begin with `prefix`. Whether they could be drawn: false after a failure or with no GPU.
-bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* device,
+bool look_through(gl::Lab& lab, const ge::quakec::Progs& progs, ge::gpu::Device* device,
                   const char* walls, const std::string& prefix, std::span<const Alpha> alphas) {
   const bool sky = std::string_view(walls) == kSkyWall;
   const auto size = lab.arg_nums("size");
@@ -172,7 +172,7 @@ bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* 
   std::vector<uint8_t> pak;
   if (!fixture_pack(walls, pak, error) ||
       !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-    lab.fail(error, "Read the fixture writers' refusal above. Skill: brush.");
+    lab.fail(error, "Read the fixture writers' refusal above. Skill: bsp.");
     return false;
   }
   cl::Listen l;
@@ -260,7 +260,7 @@ bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* 
             "Look at " + id +
                 "-diff.png: what lies behind the face is drawn over it. A see-through face: a pass "
                 "after \"bsp.liquids\" tests a depth it never wrote. The sky: its faces' depth "
-                "was cleared for the sky and not put back (brush/app/bsp_sky_wall.hpp). Skill: "
+                "was cleared for the sky and not put back (bsp/app/bsp_sky_wall.hpp). Skill: "
                 "render.");
       lab.shot({id + "-pair",
                 std::string(alpha.title) + ", " + look_name + " look: drawn and not",
@@ -286,9 +286,9 @@ bool look_through(gl::Lab& lab, const ge::progs::Progs& progs, ge::gpu::Device* 
 
 void run(gl::Lab& lab) {
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail(error, "The baseline mod should compile. Skill: progs.");
+    lab.fail(error, "The baseline mod should compile. Skill: quakec.");
     return;
   }
   auto device = ge::gpu::create_device({.label = "se-see-through", .validation = 1});
@@ -317,7 +317,8 @@ const gl::LabSpec kSpec{
     "se-see-through",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/world_draw (the see-through faces after the models and flames)",
+    "games/shooters_edge/client/world/world_draw (the see-through faces after the models and "
+    "flames)",
     "shooter",
     "Is a flame or a model behind a see-through face, or the sky, never drawn over it?",
     {{"size", "960,540", "the frame's width and height, px"}},

@@ -1,11 +1,11 @@
-// games/shooters_edge/q3/client/q3_hub_board.hpp: Quake III Arena's scoreboard for the hub, from a
-// server's record: the heads, the lines and who leads, each team's band from edge to edge, no line
-// left out, and no minutes where nobody's are told.
+// games/shooters_edge/games/q3/client/q3_hub_board.hpp: Quake III Arena's scoreboard for the hub,
+// from a server's record: the heads, the lines and who leads, each team's band from edge to edge,
+// no line left out, and no minutes where nobody's are told.
 //
 // ge:summary Test: Quake III Arena's scoreboard for the hub laid out from a server's record
 // ge:keywords test q3 hub scoreboard column-heads team-bands hub_board
 // ge:skill net ui testing
-#include "shooters_edge/q3/client/q3_hub_board.hpp"
+#include "shooters_edge/games/q3/client/q3_hub_board.hpp"
 
 #include <algorithm>
 

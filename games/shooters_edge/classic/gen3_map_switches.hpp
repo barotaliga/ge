@@ -26,7 +26,7 @@ struct Gen3MapSwitches {
   // The map's picture (the classic look's 46 maps), the cheats first: `r_znear` the near plane in
   // map units; `r_novis` the map's own visibility unread (only the view's edges leave surfaces
   // out; Quake's and Quake II's own `r_novis` set it too, over their 29 and 38 maps, as their
-  // `r_nocull`, `r_drawworld` and `r_showtris` set theirs: client/cvar_layers.hpp's
+  // `r_nocull`, `r_drawworld` and `r_showtris` set theirs: client/window/cvar_layers.hpp's
   // add_map_cheats); `r_nocull` the view's edges leave none out; `r_lockpvs` what is in sight kept
   // as it was from where the eye stood when it was set; `r_drawworld 0` the map's own surfaces and
   // sky not drawn (doors, lifts and everything that moves still are); `r_nocurves` no curved patch
@@ -37,10 +37,10 @@ struct Gen3MapSwitches {
   bool show_cluster = false;
   // `r_showtris` every drawn triangle's edges over the picture, `r_shownormals` each drawn
   // vertex's normal, `r_measureOverdraw` the times the picture's pixels were painted said once a
-  // second (brush/app/material_lines.hpp).
+  // second (bsp/app/material_lines.hpp).
   bool show_tris = false, show_normals = false, measure_overdraw = false;
   // `r_showImages`: every picture the map's frame holds laid out as a sheet in its place (1 each
-  // in its cell, 2 each by its own size; brush/app/material_sheet.hpp).
+  // in its cell, 2 each by its own size; bsp/app/material_sheet.hpp).
   int32_t show_images = 0;
   bool wall_films = true;
   // `r_drawSun 0`: the sun or moon a sky's material names a picture for left out.

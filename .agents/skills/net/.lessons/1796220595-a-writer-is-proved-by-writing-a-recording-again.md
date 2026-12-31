@@ -1,7 +1,7 @@
 ---
 title: Prove a protocol's writer by writing another program's recording again, byte for byte
 date: 2026-12-02
-scope: games/shooters_edge/q3
+scope: games/shooters_edge/games/q3
 concepts: [rewrite, recording, byte-for-byte, writer, delta, negative-zero, trailing-byte, dm-68]
 ---
 

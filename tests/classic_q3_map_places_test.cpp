@@ -10,15 +10,15 @@
 #include <cmath>
 #include <vector>
 
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/app/q3_map_places.hpp"
 
 namespace {
 
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace app = ge::classic::app;
 
 br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {

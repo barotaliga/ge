@@ -13,10 +13,10 @@
 #include "check.hpp"
 #include "replay/series.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_trim.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_trim.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
 
 namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;

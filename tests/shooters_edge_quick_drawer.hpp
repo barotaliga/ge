@@ -3,8 +3,8 @@
 // debug build each.
 //
 // ge:summary A quick stand-in for the texture grower in the enhancer's tests: texels repeated
-// ge:keywords test classicenhance drawer stand-in quick grower nearest map-set
-// ge:skill classicenhance testing
+// ge:keywords test enhance drawer stand-in quick grower nearest map-set
+// ge:skill enhance testing
 #pragma once
 
 #include <cstdint>

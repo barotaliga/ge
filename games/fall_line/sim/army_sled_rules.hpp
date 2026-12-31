@@ -10,9 +10,9 @@
 // them stop often is hard to hit from one. (The bursts themselves are gunfire's, a later row: the
 // halt is built here.)
 //
-// THE MACHINE is the free ride's own (`kits/snowmobile`): the same body, belt and engine,
-// stepped on the same snow and the same trunks, carrying two men with their kit and the gun, and
-// ridden by the same hands the bot rides the player's with (`sled_pilot`).
+// THE MACHINE is the free ride's own (`games/fall_line/kits/snowmobile`): the same body, belt and
+// engine, stepped on the same snow and the same trunks, carrying two men with their kit and the
+// gun, and ridden by the same hands the bot rides the player's with (`sled_pilot`).
 //
 // ge:summary The army's snowmobiles' numbers: the call, the drive, the halt, the stand-off, stuck
 // ge:keywords army snowmobile sled rules call respond stagger crew cruise woods short-halt

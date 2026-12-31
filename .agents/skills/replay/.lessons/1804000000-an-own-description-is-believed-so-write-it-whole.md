@@ -1,7 +1,7 @@
 ---
 title: A description inside a recording is believed over reading it, so a server's must be whole
 date: 2026-12-31
-scope: engine/server/record.cpp, games/shooters_edge/rtcw/net/rtcw_match_report.cpp
+scope: engine/server/record.cpp, games/shooters_edge/games/rtcw/net/rtcw_match_report.cpp
 concepts: [demo-metadata, match-report, demo-match, own-description, server-record]
 ---
 

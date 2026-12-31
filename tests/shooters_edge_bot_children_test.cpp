@@ -1,6 +1,6 @@
-// The window's bots as sebot child processes (games/shooters_edge/client/bot_children.hpp): the
-// arguments a child is given, lines that are not the window's (another word, a server that seats
-// its own bots), sebot missing said in a player's words, and a stand-in program started by
+// The window's bots as sebot child processes (games/shooters_edge/client/listen/bot_children.hpp):
+// the arguments a child is given, lines that are not the window's (another word, a server that
+// seats its own bots), sebot missing said in a player's words, and a stand-in program started by
 // addbot (a count of them at once), ended by removebot (one or all) and stopped with the
 // window.
 //
@@ -13,7 +13,7 @@
 
 #include "check.hpp"
 #include "server/process.hpp"
-#include "shooters_edge/client/bot_children.hpp"
+#include "shooters_edge/client/listen/bot_children.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

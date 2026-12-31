@@ -1,15 +1,15 @@
-// Tests: Quake III Arena's weapons as any rules fire them (games/shooters_edge/q3/defs/q3_arms.hpp)
-// and its trajectories (q3_trajectory.hpp). The numbers a fight rests on, each small enough to work
-// out by hand: every weapon's clock and damage and what haste makes of the clock; the missiles'
-// speeds, blasts and lives; a shot starts 14 units ahead of the eye on whole units; the game's
-// random numbers from a seed; a bullet lands within its spread; the shotgun's eleven pellets are
-// the seed's and nothing else's; a rocket is launched at a whole rate, 50 ms on its way, and a
-// grenade lofted; a grenade keeps 0.65 of its speed off a wall and rests on a floor once slow; an
-// end is cut toward the shooter; and each kind of trajectory at a time.
-// And the whole of it bit for bit: every recorded case (q3_arms_cases.hpp: these steps, the body's
-// and the item table) against tests/golden/classic_q3_arms.txt, the table the game's own compiled
-// code wrote (rewrite it with GE_GOLDEN_WRITE=1 only when the cases change, and check the new
-// table against the game's code again: `make golden-q3-arms`, while the working area lasts).
+// Tests: Quake III Arena's weapons as any rules fire them
+// (games/shooters_edge/games/q3/defs/q3_arms.hpp) and its trajectories (q3_trajectory.hpp). The
+// numbers a fight rests on, each small enough to work out by hand: every weapon's clock and damage
+// and what haste makes of the clock; the missiles' speeds, blasts and lives; a shot starts 14 units
+// ahead of the eye on whole units; the game's random numbers from a seed; a bullet lands within its
+// spread; the shotgun's eleven pellets are the seed's and nothing else's; a rocket is launched at a
+// whole rate, 50 ms on its way, and a grenade lofted; a grenade keeps 0.65 of its speed off a wall
+// and rests on a floor once slow; an end is cut toward the shooter; and each kind of trajectory at
+// a time. And the whole of it bit for bit: every recorded case (q3_arms_cases.hpp: these steps, the
+// body's and the item table) against tests/golden/classic_q3_arms.txt, the table the game's own
+// compiled code wrote (rewrite it with GE_GOLDEN_WRITE=1 only when the cases change, and check the
+// new table against the game's code again: `make golden-q3-arms`, while the working area lasts).
 //
 // ge:summary Test: Quake III Arena's weapons: rows, muzzle, spreads, missiles, trajectories, golden
 // ge:keywords test q3 q3-arms weapon-rows haste muzzle bullet pellets seed launch bounce rest
@@ -23,10 +23,10 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_arms_cases.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms_cases.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
 
 namespace {
 
@@ -216,7 +216,7 @@ TEST(every_recorded_case_holds_golden) {
   if (std::getenv("GE_GOLDEN_WRITE") != nullptr) {
     std::ofstream out(ge::test::root_path(kGolden));
     out << "# Quake III Arena's weapons and items over the recorded cases "
-           "(games/shooters_edge/q3/defs/q3_arms_cases):\n"
+           "(games/shooters_edge/games/q3/defs/q3_arms_cases):\n"
            "# the kind, its number, the answer, the answer's whole numbers, its floats in hex, an\n"
            "# item row's strings, and the hash of the player state the case left.\n";
     for (const std::string& l : lines) out << l << "\n";

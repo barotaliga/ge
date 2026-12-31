@@ -1,6 +1,6 @@
 # Every hook a new game fills
 
-A classic game is code and data in its own module, `games/shooters_edge/<id>/`, handed to the shared
+A classic game is code and data in its own module, `games/shooters_edge/games/<id>/`, handed to the shared
 code through ROWS: plain structs of data and function pointers. The shared code asks a row and never
 the game's name. This page names every member of every row, by what it is for and by the step of the
 checklist that fills it (`docs/shooters-edge.md` § Adding a classic game), so that a port can plan
@@ -21,13 +21,13 @@ The build finds a row by its file and its name (`se_module_table` in
 
 | Row | Defined in | As |
 | --- | --- | --- |
-| `GameModule` | `<id>/server/<id>_module.cpp` | `<id>_game_module` |
-| `NetModule` | `<id>/net/<id>_module.cpp` | `<id>_net_module` |
-| `ClientModule` | `<id>/client/<id>_module.cpp` | `<id>_client_module` |
-| `FxModule` | `<id>/client/<id>_world_fx.cpp` | `<id>_fx_module` |
-| `BotModule`, `BotTable` | `<id>/bots/<id>_module.cpp`, `<id>_tables.cpp` | `<id>_bot_module`, `<id>_bot_table` |
-| `StageHooks` | `<id>/labs/stage_hooks_<id>.cpp` | a static that calls `add_stage_game` |
-| `GameAdapter`, `GameScreen`, `OwnLook`, `HubBoard` | `<id>/client/`, `<id>/menu/` | reached through the rows above |
+| `GameModule` | `games/<id>/server/<id>_module.cpp` | `<id>_game_module` |
+| `NetModule` | `games/<id>/net/<id>_module.cpp` | `<id>_net_module` |
+| `ClientModule` | `games/<id>/client/<id>_module.cpp` | `<id>_client_module` |
+| `FxModule` | `games/<id>/client/<id>_world_fx.cpp` | `<id>_fx_module` |
+| `BotModule`, `BotTable` | `games/<id>/bots/<id>_module.cpp`, `<id>_tables.cpp` | `<id>_bot_module`, `<id>_bot_table` |
+| `StageHooks` | `games/<id>/labs/stage_hooks_<id>.cpp` | a static that calls `add_stage_game` |
+| `GameAdapter`, `GameScreen`, `OwnLook`, `HubBoard` | `games/<id>/client/`, `games/<id>/menu/` | reached through the rows above |
 | `Profile`, `GameProfile`, `HubLook` | the shared table in the header itself | one row added |
 
 ## The game's data: `Profile` (steps 1, 2 and 10)
@@ -60,7 +60,7 @@ The build finds a row by its file and its name (`se_module_table` in
 
 ## Its files opened: `GameAdapter` (step 4, and 9 for the pictures)
 
-`games/shooters_edge/client/game_adapter.hpp`.
+`games/shooters_edge/client/module/game_adapter.hpp`.
 
 | Members | What for |
 | --- | --- |
@@ -70,7 +70,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `pictures`, `crosshairs` | The HUD's and the menus' pictures; crosshairs lent to other games (`cr_crosshair`) |
 | `open_sound`, `sound_file`, `doppler`, `sound_speed`, `drawn`, `loops`, `once` | Sounds, and how far each is heard |
 | `list_demos`, `find_demo`, `demo_tries`, `open_demo` | Recordings found and opened |
-| `page_files` | What its picture is read from on a hub's page, which fetches only a match's files (`PageFiles`, `client/page_files.hpp`): the files and folders any picture needs, and what else its recordings' lists name (figures, icons); null: the models and sounds a recording names, and the map. Hold it to the game: every file `strace` sees a filmed demo open is in the pack |
+| `page_files` | What its picture is read from on a hub's page, which fetches only a match's files (`PageFiles`, `client/hud/page_files.hpp`): the files and folders any picture needs, and what else its recordings' lists name (figures, icons); null: the models and sounds a recording names, and the map. Hold it to the game: every file `strace` sees a filmed demo open is in the pack |
 | `hub_board` | Its scoreboard on the hub's match cards (`HubBoard`, below); null leaves the hub's plain rows |
 
 ## Its rules: `GameModule` (steps 11, 12 and 15)
@@ -119,17 +119,17 @@ The build finds a row by its file and its name (`se_module_table` in
 
 ## Its window: `ClientModule` (steps 6 to 9 and 13 to 17)
 
-`games/shooters_edge/client/client_module.hpp`.
+`games/shooters_edge/client/module/client_module.hpp`.
 
 | Members | What for | Left null |
 | --- | --- | --- |
 | `id`, `adapter`, `add_cvars`, `preset`, `rules_words`, `campaign` | The adapter, its settings, its settings pack, its console words, its campaigns | |
 | `demo_begin`, `demo_next`, `demo_begin_last`, `demo_next_last`, `demo_unwrap`, `demo_words`, `demo_follow`, `demo_record`, `archive`, `map_version`, `replay` | Its recordings read and played | Its recordings do not open |
 | `demo_board` | What its recording says of scores, teams and mode, for the list on DEMOS | DEMOS lists the recording with the shared state's scores only |
-| `metadata_readers` | Its recordings read into the demo metadata standard (`client/demo_metadata.hpp`), for `replay metadata`, `replay index` and the hub | `replay metadata` does not know its recordings |
+| `metadata_readers` | Its recordings read into the demo metadata standard (`client/demos/demo_metadata.hpp`), for `replay metadata`, `replay index` and the hub | `replay metadata` does not know its recordings |
 | `metadata_games` | The games its recordings are of, by the standard's names | DEMOS reads the whole of a `.ged` that describes itself |
-| `metadata_words` | What its recordings say in its own words (when a match begins and ends, the day, the figures its servers print), told to the shared walk of a recording (`DemoWords`, `client/demo_metadata.hpp`) | Its `.ged` files are not described, and its own recordings only by what the shared state holds |
-| `demo_trim` | One player's recording cut to a stretch of its time (`client/demo_trim.hpp`), for `replay merge --trim` | A merge of its demos cannot be trimmed, and says so |
+| `metadata_words` | What its recordings say in its own words (when a match begins and ends, the day, the figures its servers print), told to the shared walk of a recording (`DemoWords`, `client/demos/demo_metadata.hpp`) | Its `.ged` files are not described, and its own recordings only by what the shared state holds |
+| `demo_trim` | One player's recording cut to a stretch of its time (`client/demos/demo_trim.hpp`), for `replay merge --trim` | A merge of its demos cannot be trimmed, and says so |
 | `demo_power` | The power a player holds whose run is worth watching ("quad"), for a recording's moments | No moment of a power's run is found in its recordings |
 | `sample_recording` | A short match of its own in code, which the tests of every game play | Its tests fail |
 | `broadcast_part`, `live_eye` | Its servers' recordings and live broadcasts | |
@@ -151,12 +151,12 @@ The build finds a row by its file and its name (`se_module_table` in
 | `bleeding_piece`, `corpse_marks`, `dying_acts` | Torn bodies (`r_blood_gibs`) and limp ones (`v_ragdoll`); a death that still acts stays animated until it is over | Its bodies die by their frames alone |
 | `carriers` | The mark over a carrier's head | |
 
-What strikes the player is told to his view through `client/head_knocks.hpp` (`knock_blow`,
+What strikes the player is told to his view through `client/view/head_knocks.hpp` (`knock_blow`,
 `knock_landing`), and his view moves with it (`v_jolt`).
 
 ## Its effects: `FxModule` (steps 7 and 10)
 
-`games/shooters_edge/client/world_fx.hpp`. The shared effect loop draws trails, blasts, blood, marks
+`games/shooters_edge/client/effects/world_fx.hpp`. The shared effect loop draws trails, blasts, blood, marks
 and light for every game; the row says what this game's events mean to it.
 
 | Members | What for |
@@ -173,7 +173,7 @@ and light for every game; the row says what this game's events mean to it.
 
 ## Its 2D: `GameScreen` (step 9)
 
-`games/shooters_edge/client/game_screen.hpp`, a class whose calls all have a plain answer.
+`games/shooters_edge/client/module/game_screen.hpp`, a class whose calls all have a plain answer.
 
 | Members | What for |
 | --- | --- |
@@ -220,7 +220,7 @@ game): `game`, `name`, `letters`, `banner`, `banner_over`, `tile`, `mode_folder`
 `letters_gain`, `ground`, `panel`, `ink`, `dim`, `line`, `accent`, `letters_shape`,
 `letters_close`, `banner_tiles`, `smooth`.
 
-`games/shooters_edge/client/hub_board.hpp`: `layout` (the game's own board code run on a server's
+`games/shooters_edge/client/hud/hub_board.hpp`: `layout` (the game's own board code run on a server's
 status record), `pictures`, `letters`, `sheet` (the letters' file, for a game without a glyph sheet).
 
 ## Its staged pictures: `StageHooks` (step 7)
@@ -238,13 +238,13 @@ game, or a list of the games by name:
 | Step | Files |
 | --- | --- |
 | 0. The build | `CMakeLists.txt`, `Makefile` (`ONE_GAMES`, `ONE_GAME_ID_<name>`, `SE_ALONE_<id>`, the install's folder), `.github/workflows/ci.yml` and `cache.yml` (the games built alone), `games/shooters_edge/CMakeLists.txt` (the module ids, `se_netclient_<id>`), `games/shooters_edge/classic/CMakeLists.txt` (`se_defs_ids`), `bot/CMakeLists.txt`, `tools/check-plugins.mjs`, `tools/lift.mjs` |
-| 2. Load order and materials | `games/shooters_edge/classic/content/load_order.cpp`, `classic/content/materials.cpp`, `client/install_search.hpp` |
+| 2. Load order and materials | `games/shooters_edge/classic/content/load_order.cpp`, `classic/content/materials.cpp`, `client/content/install_search.hpp` |
 | 5. The body | `genres/shooter/body_boxes.hpp` |
-| 6. The picture | `classic/map_look.cpp` (`kMapLooks`: how its rooms are lit above quality 0, the lamps hung in its maps in its own style, its sky, air and models' light), `kits/brush/material.hpp` (a new dialect of material script), `kits/brush/light_sources.hpp` (what in its maps shines) |
+| 6. The picture | `classic/map_look.cpp` (`kMapLooks`: how its rooms are lit above quality 0, the lamps hung in its maps in its own style, its sky, air and models' light), `kits/bsp/material.hpp` (a new dialect of material script), `kits/bsp/light_sources.hpp` (what in its maps shines) |
 | 7. The hand | `classic/own_arsenal.hpp` (`kOwnHeld`: which weapon of ours is held in each of its weapons' places) |
 | 10. Classic enhance | `games/shooters_edge/classic/enhance_games.hpp` and `enhance_games.cpp` (`kReachGames`: each switch, whether it reaches this game, and why not) |
-| 15. Remix | `profiles/remix.hpp`, `own_remix.hpp`, `lent_remix.hpp`, `remix_arsenal.hpp`, `remix_monsters.hpp`, `remix_sounds.hpp`; `client/remix.cpp`, `client/remix_entities.cpp`, `client/own_held.cpp`; `classic/own_icons.cpp`, `classic/told_shot.hpp`, `classic/held_parts.cpp`, `classic/lay_items.hpp`; the `cr_` rows of `menu/main_menu_table.cpp` and of every game's own remix page |
-| 15. Each older game | Its side of the pairing: the slots, ammunition and words the new game's things take under its rules (`q2/server/q2_lent_arms.cpp`, `q3/server/q3_lent_wear.cpp`, `q1/server/q1_programs.cpp`), and its reading of the new game's maps (`q3/server/q3_foreign_map.cpp`) |
+| 15. Remix | `profiles/remix.hpp`, `own_remix.hpp`, `lent_remix.hpp`, `remix_arsenal.hpp`, `remix_monsters.hpp`, `remix_sounds.hpp`; `client/remix/remix.cpp`, `client/remix/remix_entities.cpp`, `client/held/own_held.cpp`; `classic/own_icons.cpp`, `classic/told_shot.hpp`, `classic/held_parts.cpp`, `classic/lay_items.hpp`; the `cr_` rows of `menu/main_menu_table.cpp` and of every game's own remix page |
+| 15. Each older game | Its side of the pairing: the slots, ammunition and words the new game's things take under its rules (`games/q2/server/q2_lent_arms.cpp`, `games/q3/server/q3_lent_wear.cpp`, `games/q1/server/q1_programs.cpp`), and its reading of the new game's maps (`games/q3/server/q3_foreign_map.cpp`) |
 
 To see them all, list the shared files that name the last game ported:
 `git grep -l '"<its id>"' -- kits genres tools bot games/shooters_edge`.

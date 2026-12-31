@@ -1,6 +1,6 @@
-// Whom single player's fire and lightning reach (rtcw/server/rtcw_game_fires.hpp): a flamethrower
-// held on a character sets it alight after about a second, but not past its range nor through a
-// wall; a lit trap burns the player; a tesla strikes the four nearest foes ahead.
+// Whom single player's fire and lightning reach (games/rtcw/server/rtcw_game_fires.hpp): a
+// flamethrower held on a character sets it alight after about a second, but not past its range nor
+// through a wall; a lit trap burns the player; a tesla strikes the four nearest foes ahead.
 //
 // ge:summary Test: flamethrower, fire trap, burning zombie and tesla on bodies, near, far, walled
 // ge:keywords test rtcw rtcw_fires flamethrower tesla fire-trap zombie flame harm reach
@@ -9,21 +9,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_fires.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_fires.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_perils.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 using Who = gc::RtcwCastCharacter;

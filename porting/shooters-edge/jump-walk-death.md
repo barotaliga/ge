@@ -1,6 +1,6 @@
 # The jump heard, walking, and the view weapon at death
 
-Clean-room answers (a reader session read the original multiplayer release, the modern client and the modern server; no code). Built from: the arena and campaign variants' jump and swim sounds (`games/shooters_edge/qc`), the window's controls with no walking (`client/controls.hpp`), the held weapon at death (`view/hand.hpp`: our own sinking, which no classic client draws).
+Clean-room answers (a reader session read the original multiplayer release, the modern client and the modern server; no code). Built from: the arena and campaign variants' jump and swim sounds (`games/shooters_edge/qc`), the window's controls with no walking (`client/window/controls.hpp`), the held weapon at death (`view/hand.hpp`: our own sinking, which no classic client draws).
 
 Sources read: id Software's GPL source release of the classic multiplayer game (its client, its
 server and its deathmatch QC mod), the modern client ezQuake (current main branch, shallow clone,

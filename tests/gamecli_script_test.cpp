@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
 
 namespace fs = std::filesystem;

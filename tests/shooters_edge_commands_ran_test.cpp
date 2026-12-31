@@ -23,7 +23,7 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/server/commands_ran.hpp"
 
 namespace gn = ge::net;

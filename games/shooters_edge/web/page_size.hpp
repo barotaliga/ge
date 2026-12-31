@@ -16,7 +16,7 @@
 
 #include "gpu/device.hpp"
 #include "gpu/surface.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "web/browser.hpp"
 
 namespace shooters_edge::web {

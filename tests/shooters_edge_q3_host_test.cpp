@@ -7,9 +7,9 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_host_trial.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_host_trial.hpp"
 
 namespace cn = shooters_edge::net;
 

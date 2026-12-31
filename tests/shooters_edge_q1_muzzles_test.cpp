@@ -1,12 +1,12 @@
-// Tests: where monsters' shots start in Quake's campaign (games/shooters_edge/q1/defs/
-// q1_muzzles.hpp, q1/server/rules_campaign*.cpp): each of Quake's own from the place measured on
-// the original game, and each of Quake II's mixed in (classic remix's `cr_monsters q2`) from its
+// Tests: where monsters' shots start in Quake's campaign (games/shooters_edge/games/q1/defs/
+// q1_muzzles.hpp, games/q1/server/rules_campaign*.cpp): each of Quake's own from the place measured
+// on the original game, and each of Quake II's mixed in (classic remix's `cr_monsters q2`) from its
 // own gun as in Quake II, none from its eye.
 //
 // ge:summary Tests: monsters' muzzles in Quake's campaign, Quake's own and Quake II's mixed in
 // ge:keywords test q1 monster muzzle gun-place shot-start campaign cr_monsters remix
-// ge:skill shooter progs testing
-#include "shooters_edge/q1/defs/q1_muzzles.hpp"
+// ge:skill shooter quakec testing
+#include "shooters_edge/games/q1/defs/q1_muzzles.hpp"
 
 #include <cmath>
 #include <string>
@@ -16,17 +16,17 @@
 #include "check.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_muzzles.hpp"
+#include "shooters_edge/games/q2/defs/q2_muzzles.hpp"
 #endif
 
 namespace gc = ge::classic;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

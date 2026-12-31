@@ -1,13 +1,13 @@
 // Tests: every player's own client recording written by the server (sv_demo_pov,
-// games/shooters_edge/q1/net/qw_pov_record.hpp) over engine/net's simulated network: two scripted
-// clients record their own games from before they connect while the server writes one file for
-// each; with nothing lost, every packet's bytes in the server's file are the bytes in the client's
-// own, in the same order, and so are the commands; each file plays to its end in the demo reader.
-// Our client sends its clock (kGeClock), so the whole file is the client's own byte for byte, times
-// too, and over a link that loses packets the lost ones are left out as the client never had them.
-// A classic client sends none: over a lossy link its file holds more packets than the client's
-// (what was lost on the way) and still as many commands as were sent, the lost ones taken from
-// the next packet.
+// games/shooters_edge/games/q1/net/qw_pov_record.hpp) over engine/net's simulated network: two
+// scripted clients record their own games from before they connect while the server writes one file
+// for each; with nothing lost, every packet's bytes in the server's file are the bytes in the
+// client's own, in the same order, and so are the commands; each file plays to its end in the demo
+// reader. Our client sends its clock (kGeClock), so the whole file is the client's own byte for
+// byte, times too, and over a link that loses packets the lost ones are left out as the client
+// never had them. A classic client sends none: over a lossy link its file holds more packets than
+// the client's (what was lost on the way) and still as many commands as were sent, the lost ones
+// taken from the next packet.
 //
 // ge:summary Tests: the server's per-player recordings against the clients' own, byte for byte
 // ge:keywords test sv_demo_pov pov client-recording byte-identical commands packets lost
@@ -24,16 +24,16 @@
 #include "hub/upload.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/classic/recorded_start.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_pov_record.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_pov_record.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -82,7 +82,7 @@ Records records_of(const std::vector<uint8_t>& f) {
 }
 
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

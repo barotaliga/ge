@@ -1,4 +1,4 @@
-// LAB `se-tv`: A MATCH SERVED TO CLASSIC RELAYS (games/shooters_edge/q1/net/qw_qtv.hpp). Two
+// LAB `se-tv`: A MATCH SERVED TO CLASSIC RELAYS (games/shooters_edge/games/q1/net/qw_qtv.hpp). Two
 // clients play the test mod's arena over the simulated network while relays connect to the
 // server's stream port over loopback TCP at the given seconds; each is sent the whole signon when
 // it is let in (its catch-up) and then the match as it is played. It answers each relay's catch-up
@@ -23,13 +23,13 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_qtv.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_qtv.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace {
 
@@ -59,7 +59,7 @@ struct Relay {
 };
 
 struct Match {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -84,7 +84,7 @@ void run(gl::Lab& lab) {
   std::string error;
   if (!sv::build_test_mod(m.progs, error))
     return lab.fail("the test mod did not build: " + error,
-                    "next: run tests/shooters_edge_qw_qtv_test.cpp; skill: progs.");
+                    "next: run tests/shooters_edge_qw_qtv_test.cpp; skill: quakec.");
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;
   m.qc = sv::make_qc_server(m.progs, so, error);
@@ -93,7 +93,7 @@ void run(gl::Lab& lab) {
   map.models = sv::arena_models();
   map.entities = sv::kArenaEntities;
   if (!m.qc || !sv::load_map(*m.qc, map, error))
-    return lab.fail("the arena did not load: " + error, "next: run the se-mod lab; skill: progs.");
+    return lab.fail("the arena did not load: " + error, "next: run the se-mod lab; skill: quakec.");
   gn::LinkConditions lan;
   gn::conditions_preset("lan", lan);
   m.net = gn::make_sim_network(1, lan);
@@ -274,14 +274,14 @@ void run(gl::Lab& lab) {
              "next: run tests/shooters_edge_qw_qtv_test.cpp; skill: net.");
   if (!all_heard)
     lab.fail("the relay's chat or its viewer's join did not come back in every stream",
-             "next: read up_command in games/shooters_edge/q1/net/qw_qtv.cpp; skill: net.");
+             "next: read up_command in games/shooters_edge/games/q1/net/qw_qtv.cpp; skill: net.");
 }
 
 const gl::LabSpec kSpec{
     "se-tv",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_qtv: the server's stream port, relays let in, the match "
+    "games/shooters_edge/games/q1/net/qw_qtv: the server's stream port, relays let in, the match "
     "streamed to each, chat and viewers sent up",
     "net",
     "Served to classic relays that join at different times, what does each one's catch-up cost, "

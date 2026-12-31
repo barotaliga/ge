@@ -1,7 +1,7 @@
 ---
 title: A server that says goodbye on its socket must be freed before the socket
 date: 2026-11-30
-scope: games/shooters_edge/client/listen.hpp
+scope: games/shooters_edge/client/listen/listen.hpp
 concepts: [sv-master, master-beat, listen-server, destruction-order, use-after-free]
 ---
 

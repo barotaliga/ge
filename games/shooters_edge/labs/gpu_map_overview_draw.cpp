@@ -3,7 +3,7 @@
 //
 // ge:summary Lab map-overview's overlay drawn: areas, pills, glows, trick arrows, photo views
 // ge:keywords lab map-overview overlay wash pill glow trick-arrow found-jump photo-views
-// ge:skill map-design brush labs
+// ge:skill map-design bsp labs
 #include "shooters_edge/labs/gpu_map_overview.hpp"
 
 #include <algorithm>
@@ -19,12 +19,12 @@
 #include <vector>
 #include "assets/pcx.hpp"
 #include "bot/brain/jump_finder.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/app/overview_floors.hpp"
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/app/overview_floors.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "lab/lab.hpp"
@@ -35,7 +35,7 @@
 #include "shooter/bsp_world.hpp"
 #include "shooter/intent_draft.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/livemap/icons.hpp"
 #include "ui/draw.hpp"
 #include "ui/font.hpp"

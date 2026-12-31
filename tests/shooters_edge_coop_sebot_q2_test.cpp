@@ -1,5 +1,5 @@
 // Tests: sebot clients as the companions of the window's Quake II single-player game
-// (client/listen.hpp's `listen_company_port`, the window's `addbot`; the rig
+// (client/listen/listen.hpp's `listen_company_port`, the window's `addbot`; the rig
 // bot/squad/company.hpp). The game turns cooperative while a companion plays and opens its own port
 // for it: a sebot client of `--coop=escort` joins over the network, takes the window's player for
 // its leader, keeps near him as he walks off and stays through a level change; once it leaves the
@@ -23,15 +23,15 @@
 #include "bot/brain/party.hpp"
 #include "bot/q2/squad_q2.hpp"
 #include "bot/squad/company.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/net/module_listen.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -39,7 +39,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 namespace se = shooters_edge::net;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 br::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
@@ -72,9 +72,9 @@ std::vector<uint8_t> brush_hall() {
   return bsp;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(cl::baseline_progs(out, error), error);
     return out;

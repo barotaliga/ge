@@ -1,4 +1,4 @@
-// A jump in time and the effects drawn over it (client/demo_video.hpp's `demo_fx_jump`): the
+// A jump in time and the effects drawn over it (client/demos/demo_video.hpp's `demo_fx_jump`): the
 // players standing where the recording is watched from now did not just arrive there, so nobody is
 // built up out of dust and the eye's own view opens in no flash; one who does come later still
 // does.
@@ -9,10 +9,10 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

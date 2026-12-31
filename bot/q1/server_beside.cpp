@@ -10,7 +10,7 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace shooters_edge::net {
 

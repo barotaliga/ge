@@ -1,5 +1,5 @@
 // Tests: the listen server the `shooters_edge` window runs, driven headless. The baseline mod
-// compiled from the sources built into the game; the fixture map (kits/brush) found in a pack
+// compiled from the sources built into the game; the fixture map (kits/bsp) found in a pack
 // through the search path (a later pack overrides an earlier one); save slots; a game stopped lets
 // go of its servers and map and starts again; a hosted match and the router; the player spawned in
 // the hall on a rocket launcher ROCKET-JUMPS (held to the bit by its golden rows); a mod's compiled
@@ -9,7 +9,7 @@
 // ge:summary golden
 // ge:keywords test listen-server rocket-jump search-path pak baseline-mod listen_stop golden
 // ge:keywords fixture hosting sv_master falldamage
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 
 #include <algorithm>
 #include <bit>
@@ -26,35 +26,35 @@
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
 #include "bot/brain/party.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "save/file.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/listen_sound.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/weapon_groups.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/held/weapon_groups.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/listen/listen_sound.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qvm_server.hpp"
+#include "shooters_edge/games/q1/server/qvm_test_mod.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/client/q2_held.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_native.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qvm_server.hpp"
-#include "shooters_edge/q1/server/qvm_test_mod.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
-#include "shooters_edge/q2/client/q2_held.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "temp_dir.hpp"
@@ -64,7 +64,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace sh = ge::shooter;
 
@@ -107,9 +107,9 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
   return out;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(cl::baseline_progs(out, error), error);
     return out;
@@ -495,7 +495,8 @@ TEST(the_rocket_jump_holds_its_golden_rows) {
   const Rjump& r = the_jump();
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/client/listen.hpp's own record: frame, the player's x y z, "
+    out << "# games/shooters_edge/client/listen/listen.hpp's own record: frame, the player's x y "
+           "z, "
            "vz, health as float bits (tests/shooters_edge_listen_test.cpp)\n";
     for (const auto& row : r.rows) {
       for (size_t i = 0; i < row.size(); i++)

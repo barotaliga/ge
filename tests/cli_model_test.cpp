@@ -1,4 +1,4 @@
-// engine/cli/model.hpp and json_tree.hpp, held on a hand-written model:
+// engine/cli/ge/model.hpp and json_tree.hpp, held on a hand-written model:
 //
 //   * THE TREE: a document read and written back keeps its keys' order and its numbers' spelling,
 //     escapes and \u sequences round-trip, and a broken document says where.
@@ -18,8 +18,8 @@
 
 #include "assets/gltf.hpp"
 #include "check.hpp"
-#include "cli/json_tree.hpp"
-#include "cli/model.hpp"
+#include "cli/ge/json_tree.hpp"
+#include "cli/ge/model.hpp"
 #include "temp_dir.hpp"
 
 namespace c = ge::cli;

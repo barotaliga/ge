@@ -486,7 +486,7 @@ std::vector<Row> table() {
   e.strip.line_gap = 2, e.strip.align = 2, e.strip.text_size = kOverlayType;
   put(team, e, kAll);
   // Whose eyes a watcher sees through and the match's score, two lines over the middle of the
-  // status bar (client/hud_overlays.hpp fills them, only while watching). They stack on the
+  // status bar (client/hud/hud_overlays.hpp fills them, only while watching). They stack on the
   // bottom anchor over whatever the look puts there, the score nearest the bar.
   e = {
       .id = "teamscores",
@@ -501,8 +501,8 @@ std::vector<Row> table() {
   e.id = "watching";
   e.help = "the watched player's name and frags, while watching (hud_element watching show 0: off)";
   put(watching, e, kAll);
-  // The place the viewer stands in (client/hud_overlays.hpp writes it), small and centred under the
-  // crosshair's middle third; off until asked for.
+  // The place the viewer stands in (client/hud/hud_overlays.hpp writes it), small and centred under
+  // the crosshair's middle third; off until asked for.
   e = {.id = "place",
        .kind = Kind::strip,
        .anchor = Anchor::bottom,

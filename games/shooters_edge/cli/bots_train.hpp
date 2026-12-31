@@ -1,6 +1,6 @@
 // `secli bots train`: THE BOTS' NET TRAINED AGAIN ON NEW RECORDINGS, a store kept between runs so a
 // daily job (cron) adds each day's games to what the net already learnt (docs/goals/M82.md § M82d;
-// the rows client/demo_rows.hpp, the trainer kits/shooterbots/train/botml_train.py, the net
+// the rows client/demos/demo_rows.hpp, the trainer kits/shooterbots/train/botml_train.py, the net
 // kits/shooterbots/net.hpp, sebot's `--net`, bot/brain/nets.hpp).
 //
 //   bots train <recording|folder>...   every recording named or found under a folder that the store
@@ -63,7 +63,7 @@
 
 #include <vector>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 
 namespace shooters_edge::cli {
 

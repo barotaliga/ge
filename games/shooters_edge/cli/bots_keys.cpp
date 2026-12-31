@@ -17,8 +17,8 @@
 
 #include "core/json_write.hpp"
 #include "core/num_text.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/mvd_keys.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/mvd_keys.hpp"
 
 namespace shooters_edge::cli {
 

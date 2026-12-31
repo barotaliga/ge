@@ -4,7 +4,7 @@
 // ge:summary Tests: a character's feet as it turns on the spot, and a hurt player's flinch
 // ge:keywords rtcw rtcw_figure_motion step_rtcw_motion turn shuffle flinch pain idle slack
 // ge:skill assets testing
-#include "shooters_edge/rtcw/defs/rtcw_figure_motion.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_motion.hpp"
 
 #include <cmath>
 #include <cstdint>

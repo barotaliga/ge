@@ -2,9 +2,9 @@
 // a page, and what it is started with for one (engine/hub/relays.hpp).
 //
 // - **A relay carries the match**: `setv` takes the relay's stream and broadcasts it on our TV wire
-//   and to browsers as the match of that server (q1/net/qw_relay_web.hpp), with no delay of its
-//   own: the relay holds the match back. A relay named by its host's name is looked up by `setv` as
-//   it starts, never by the hub.
+//   and to browsers as the match of that server (games/q1/net/qw_relay_web.hpp), with no delay of
+//   its own: the relay holds the match back. A relay named by its host's name is looked up by
+//   `setv` as it starts, never by the hub.
 // - **None does** (`RelayAsk::direct`): `setv` joins the server itself as a spectator and
 // broadcasts
 //   what it sees, behind the match by our TV's delay (net/tv_delay.hpp). That takes a game whose TV

@@ -1,11 +1,11 @@
 // Tests: a sebot client as a co-op campaign's companion (bot/squad/team.hpp's `coop`). Our
-// dedicated coop server (q1/net/qw_coop_game.hpp) runs the campaign on the fixture halls with a
-// start and coop starts, a visitor joins as the person, and a sebot client of `--coop=escort`
+// dedicated coop server (games/q1/net/qw_coop_game.hpp) runs the campaign on the fixture halls with
+// a start and coop starts, a visitor joins as the person, and a sebot client of `--coop=escort`
 // joins beside him: it takes him for its leader, keeps at his shoulder and shoots the rifleman
 // that comes for him; helpers plan their way through. And the window's
 // campaign: single player turned cooperative for a companion, its coop door opened for a sebot
-// client (client/listen.hpp's `listen_coop_port`), the window's player its leader, the game single
-// player again once it leaves; a recording of the campaign takes the companion in.
+// client (client/listen/listen.hpp's `listen_coop_port`), the window's player its leader, the game
+// single player again once it leaves; a recording of the campaign takes the companion in.
 //
 // ge:summary Tests: a sebot client as a co-op campaign's companion at the person's shoulder
 // ge:keywords test coop co-op sebot companion escort leader dedicated-coop campaign
@@ -19,20 +19,20 @@
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/beside.hpp"
 #include "bot/squad/company.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
-#include "progs/entity_text.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_coop_game.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "quakec/entity_text.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_coop_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
 
@@ -46,9 +46,9 @@ namespace gs = ge::server;
 
 constexpr uint16_t kPort = 27500, kClientPort = 27001;
 
-const ge::progs::Progs& campaign_mod() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& campaign_mod() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(sv::campaign_mod(out, error), error);
     return out;
@@ -59,9 +59,9 @@ const ge::progs::Progs& campaign_mod() {
 // The fixture halls with a start in the hall and three coop starts beside it; with `army`, a
 // rifleman at the hall's east end facing them.
 std::vector<uint8_t> halls_bytes(bool army) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   const auto add = [&f](const char* classname, const char* at, const char* angle) {
-    ge::brush::Entity e;
+    ge::bsp::Entity e;
     e.pairs = {{"classname", classname}, {"origin", at}, {"angle", angle}};
     f.entities.push_back(e);
   };
@@ -72,7 +72,7 @@ std::vector<uint8_t> halls_bytes(bool army) {
   if (army) add("monster_army", "440 192 24", "180");
   std::vector<uint8_t> out;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v29, &out, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(f, ge::bsp::Family::v29, &out, &error), error);
   return out;
 }
 
@@ -253,14 +253,14 @@ TEST(the_window_s_campaign_opens_its_coop_door_for_a_sebot_companion) {
   CHECK(l.server->cvars.find("coop")->on() && !l.server->cvars.find("deathmatch")->on());
   CHECK(se::company_wait(w.company, l));
   w.run(400);
-  if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 1.0f);
+  if (coop_global >= 0) CHECK(ge::quakec::global_float(q.q.vm, coop_global) == 1.0f);
   const se::BotSeat* seat = se::company_seat(w.company, 0);
   CHECK(seat != nullptr && seat->fighter != nullptr && seat->fighter->escort.leader == 0);
   CHECK(cl::listen_save_problem(l).find("companion") != std::string::npos);  // no saving now
   CHECK(se::company_remove(w.company));  // it says goodbye: the game is single player again
   for (int f = 0; f < 200 && l.companion_coop; f++) w.run(1);
   CHECK(!l.companion_coop && !l.server->cvars.find("coop")->on());
-  if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 0.0f);
+  if (coop_global >= 0) CHECK(ge::quakec::global_float(q.q.vm, coop_global) == 0.0f);
   CHECK(cl::listen_save_problem(l) == alone);
   CHECK(!l.prints.empty() && l.prints.back() == "You play alone again.\n");
 }

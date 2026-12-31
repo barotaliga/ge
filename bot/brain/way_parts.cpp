@@ -19,7 +19,7 @@
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/nav_breakout.hpp"
 #include "bot/brain/pilot_parts.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/map_spec.hpp"
@@ -95,8 +95,8 @@ int32_t way_hurt_box(const sb::NavGraph& g, sh::Vec3f mins, sh::Vec3f maxs) {
 // takes its group's name. Quake II pairs doors by an explicit team instead.
 void name_linked_doors(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
                        std::vector<sb::EntityBlock>& blocks) {
-  if (spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
-      spec.brushes->family != ge::brush::Family::bsp2)
+  if (spec.brushes && spec.brushes->family != ge::bsp::Family::v29 &&
+      spec.brushes->family != ge::bsp::Family::bsp2)
     return;
   std::vector<size_t> door_block;
   std::vector<int> door_ent;

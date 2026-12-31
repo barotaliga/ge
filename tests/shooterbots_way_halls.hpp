@@ -4,7 +4,7 @@
 // ge:summary Test levels of boxes in the version 38 family for the way search, with a
 // ge:summary removable bar
 // ge:keywords test fixture hall way level version-38 ladder water lava bar box brush
-// ge:skill shooterbots testing brush
+// ge:skill shooterbots testing bsp
 #pragma once
 
 #include <algorithm>
@@ -13,9 +13,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
@@ -35,9 +35,9 @@ inline shooter::MoveSettings hall_move() {
 }
 
 struct Hall {
-  brush::BrushWorld w;
-  brush::Map map;
-  std::unique_ptr<brush::BrushTracer> tracer;
+  bsp::BrushWorld w;
+  bsp::Map map;
+  std::unique_ptr<bsp::BrushTracer> tracer;
   shooter::MoveWorld world, open;
   shooterbots::WayWorld way;
   shooter::MoveSettings move;
@@ -54,7 +54,7 @@ struct Hall {
 
   void add(float x0, float y0, float z0, float x1, float y1, float z1, int32_t contents) {
     const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
-    w.models[0].push_back(brush::box_brush(lo, hi, contents, "world/wall"));
+    w.models[0].push_back(bsp::box_brush(lo, hi, contents, "world/wall"));
   }
   void solid(float x0, float y0, float z0, float x1, float y1, float z1) {
     add(x0, y0, z0, x1, y1, z1, shooter::kSqSolid);
@@ -68,15 +68,15 @@ struct Hall {
     solid(x0, std::min(y0, low_y), z0, x1, std::max(y0, low_y), z1);
     const float over = low_y > y0 ? 1.f : -1.f, up = std::fabs(low_y - y1) / (z1 - z0);
     const float n[3] = {0, over, up};
-    brush::add_side(&w.models[0].back(), n, (over * low_y + up * z0) / std::sqrt(1 + up * up),
-                    "world/wall");
+    bsp::add_side(&w.models[0].back(), n, (over * low_y + up * z0) / std::sqrt(1 + up * up),
+                  "world/wall");
   }
   // Rungs up a block's side toward -x that leans back: `back` further on for each unit up.
   void leaning_ladder(float x0, float y0, float z0, float x1, float y1, float z1, float back) {
     ladder(x0, y0, z0, x1, y1, z1);
     const float n[3] = {-1, 0, back};
-    brush::add_side(&w.models[0].back(), n, (back * z0 - x0) / std::sqrt(1 + back * back),
-                    "world/wall");
+    bsp::add_side(&w.models[0].back(), n, (back * z0 - x0) / std::sqrt(1 + back * back),
+                  "world/wall");
   }
   void water(float x0, float y0, float z0, float x1, float y1, float z1) {
     add(x0, y0, z0, x1, y1, z1, shooter::kSqWater);
@@ -103,9 +103,9 @@ struct Hall {
   void build() {
     std::vector<uint8_t> bytes;
     std::string error;
-    CHECK_MSG(brush::write_brush_world(w, &bytes, &error), error);
-    CHECK_MSG(brush::read_bsp(bytes, &map, &error), error);
-    tracer = std::make_unique<brush::BrushTracer>(map);
+    CHECK_MSG(bsp::write_brush_world(w, &bytes, &error), error);
+    CHECK_MSG(bsp::read_bsp(bytes, &map, &error), error);
+    tracer = std::make_unique<bsp::BrushTracer>(map);
     world.count = 1;
     world.solids[0] =
         shooter::brushes_solid(*tracer, 0, {}, {-4096, -4096, -4096}, {4096, 4096, 4096});

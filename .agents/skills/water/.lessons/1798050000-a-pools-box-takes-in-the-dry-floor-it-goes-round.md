@@ -1,7 +1,7 @@
 ---
 title: A pool's box takes in the dry floor it goes round
 date: 2026-12-23
-scope: kits/brush/app/pool_cut.cpp, kits/brush/app/bsp_liquids.cpp
+scope: kits/bsp/app/pool_cut.cpp, kits/bsp/app/bsp_liquids.cpp
 concepts: [pool, box, dry, corridor, leak, pool-cut, seam]
 ---
 

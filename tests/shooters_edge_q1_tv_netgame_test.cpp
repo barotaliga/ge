@@ -1,6 +1,6 @@
-// games/shooters_edge/q1/net/q1_tv_netgame.hpp: a recording served as a netgame on the
+// games/shooters_edge/games/q1/net/q1_tv_netgame.hpp: a recording served as a netgame on the
 // single-player protocol, on the simulated network. A scripted client written from the transport's
-// facts (q1/net/q1_netgame_watcher.hpp, not from our face) connects, reassembles the
+// facts (games/q1/net/q1_netgame_watcher.hpp, not from our face) connects, reassembles the
 // reliable messages, acknowledges every fragment, answers each `signonnum` with the stage's
 // commands and then takes frame datagrams: the server's time rising, entity updates, the recorded
 // view as a `setangle`. At the end of the recording it is sent "reconnect" and the level again.
@@ -17,10 +17,10 @@
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/q1_netgame_watcher.hpp"
-#include "shooters_edge/q1/net/q1_tv_netgame.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/q1_netgame_watcher.hpp"
+#include "shooters_edge/games/q1/net/q1_tv_netgame.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

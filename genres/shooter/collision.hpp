@@ -25,7 +25,7 @@
 // own, and from the set's defaults (`options`) when another game's body runs it.
 //
 // THE TRACE'S RULES go with the set (`trace_rules`): on a map of brushes the server sets its
-// tracer to them (`ge::brush::BrushTracer::set_rules`); a map of clip hulls has one way to trace.
+// tracer to them (`ge::bsp::BrushTracer::set_rules`); a map of clip hulls has one way to trace.
 //
 // ge:summary A game's collision half as one set: slide, step, ground and trace rules any body runs
 // ge:keywords collision collision-set collide-body slide step-slide find-ground ground-reach
@@ -40,7 +40,7 @@
 
 #include "shooter/vec.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 enum class TraceRules : uint8_t;
 }
 
@@ -125,11 +125,11 @@ struct CollideBody {
 };
 
 struct CollisionSet {
-  std::string_view id;                // the game's: "q1", "q2", "q3"
-  ge::brush::TraceRules trace_rules;  // how a map of brushes is traced under this set
-  uint32_t options = 0;               // its switches when another game's body runs it
-  float step = 18;                    // the highest ledge it climbs
-  float reach = 0;                    // how far under the feet it looks for the ground
+  std::string_view id;              // the game's: "q1", "q2", "q3"
+  ge::bsp::TraceRules trace_rules;  // how a map of brushes is traced under this set
+  uint32_t options = 0;             // its switches when another game's body runs it
+  float step = 18;                  // the highest ledge it climbs
+  float reach = 0;                  // how far under the feet it looks for the ground
   void (*move)(CollideBody& b, CollideMedium medium, bool falling) = nullptr;
   void (*find_ground)(CollideBody& b) = nullptr;
 };

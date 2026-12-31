@@ -1,7 +1,7 @@
 ---
 title: Draw a joined game through the reader that plays its recordings, fed by the client end's own recorder
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_remote.cpp
+scope: games/shooters_edge/games/q3/net/q3_remote.cpp
 concepts: [remote, join, recording-reader, growing-recording, client-end, hands, move-packets, lab-step]
 ---
 

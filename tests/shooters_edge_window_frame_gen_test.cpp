@@ -1,9 +1,10 @@
-// The window's frame generation (games/shooters_edge/client/window_frame_gen.hpp). On any adapter:
-// off, in classic mode, with HDR or the side presenter it is not opened and the worlds keep the
-// surface's format; a frame drawn while the shared images are not there goes into the plain target
-// and is shown as drawn: in the surface's image when the window acquired it, or, with the stand-in,
-// in one image asked for after the scene and presented once. On a Mac with MetalFX's interpolator:
-// the second frame is a made one, presented, and the drawn one follows in a second image.
+// The window's frame generation (games/shooters_edge/client/window/window_frame_gen.hpp). On any
+// adapter: off, in classic mode, with HDR or the side presenter it is not opened and the worlds
+// keep the surface's format; a frame drawn while the shared images are not there goes into the
+// plain target and is shown as drawn: in the surface's image when the window acquired it, or, with
+// the stand-in, in one image asked for after the scene and presented once. On a Mac with MetalFX's
+// interpolator: the second frame is a made one, presented, and the drawn one follows in a second
+// image.
 //
 // ge:summary Tests for the window's frame generation: refusals, the plain frame, two presents
 // ge:keywords test vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_stand_in
@@ -18,7 +19,7 @@
 #include "gpu_support.hpp"
 #include "render/frame.hpp"
 #include "render/frame_gen.hpp"
-#include "shooters_edge/client/window_frame_gen.hpp"
+#include "shooters_edge/client/window/window_frame_gen.hpp"
 
 namespace {
 

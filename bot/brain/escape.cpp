@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/parallel.hpp"
@@ -307,7 +307,7 @@ NavEscapeCounts nav_add_escapes(const MoveWorld& world, const MoveSettings& move
     ge::core::parallel_bands(n, workers, [&](size_t lo, size_t hi) {
       // A brush map's tracer keeps scratch of its own: each thread traces its own copy.
       MoveWorld on = world;
-      std::vector<ge::brush::BrushTracer> own;
+      std::vector<ge::bsp::BrushTracer> own;
       own.reserve(static_cast<size_t>(on.count));
       for (int i = 0; i < on.count; i++)
         if (on.solids[i].tracer != nullptr) {

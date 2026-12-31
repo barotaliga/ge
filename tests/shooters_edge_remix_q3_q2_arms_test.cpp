@@ -14,15 +14,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q2/defs/q2_arms.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
@@ -41,7 +41,7 @@ sv::MapSpec hall_spec() {
   sv::MapSpec spec;
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(hall, &hall->map);
   return spec;
 }
 
@@ -333,7 +333,7 @@ TEST(quake_twos_chaingun_spins_down_before_it_fires_again) {
 }
 
 // Each slot carries Quake II's own files, which Quake III Arena's window draws and plays in its
-// place (q3/client/q3_worn_things.hpp): the view model, the fire, the model it is held as.
+// place (games/q3/client/q3_worn_things.hpp): the view model, the fire, the model it is held as.
 TEST(quake_twos_weapons_carry_their_own_files_by_the_slot) {
   const sv::Q3Wear* wear = sv::q3_wear("q2");
   if (wear == nullptr) return;

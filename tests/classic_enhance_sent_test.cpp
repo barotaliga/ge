@@ -3,8 +3,8 @@
 // folder, refused.
 //
 // ge:summary Tests a hub's packed pictures: read back, placed as a cache, read by cached_texture
-// ge:keywords test classicenhance sent-picture packed-picture place_sent content_cache hub browser
-// ge:skill classic classicenhance testing
+// ge:keywords test enhance sent-picture packed-picture place_sent content_cache hub browser
+// ge:skill classic enhance testing
 #include "shooters_edge/classic/enhance/sent.hpp"
 
 #include <cstdint>

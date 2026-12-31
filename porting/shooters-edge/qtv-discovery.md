@@ -25,5 +25,5 @@ Nothing here was read from GPL source.
 | ezQuake | The client's QTV browser (`qtv_api_url`) and `qtvplay` | GPL-2.0 |
 | vikpe/qw-hub-api, quakeworld/serverstat, quakeworld/masterstat, hub.quakeworld.nu | How the hub reads masters and servers | MIT |
 
-Code for M92 lands in `games/shooters_edge/q1/net/` (GPL-2.0-or-later). A GPL-2.0-only source,
+Code for M92 lands in `games/shooters_edge/games/q1/net/` (GPL-2.0-or-later). A GPL-2.0-only source,
 and anything bound for an MPL directory, goes through the clean room.

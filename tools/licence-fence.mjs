@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Keeps searches out of the GPL-3.0 directories of this tree (a game module such as
-// games/shooters_edge/rtcw/, its bots' half, its tests, its porting data) in a session that has not said it works
+// games/shooters_edge/games/rtcw/, its bots' half, its tests, its porting data) in a session that has not said it works
 // there. A search over all of games/shooters_edge/ otherwise prints GPL-3.0 code, and a session
 // that has read a line of it may write no GPL-2.0 and no MPL code (AGENTS.md, ONE LICENCE PER SESSION).
 //

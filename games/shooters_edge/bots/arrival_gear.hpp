@@ -14,9 +14,9 @@
 // Health is full on arrival. Quake's keys stay behind (its level change takes them); Quake II's
 // carry on, less those an earlier map's locks took, as a single player's do.
 //
-// QUAKE: its module's (q1/bots/q1_arrival_gear.hpp), on the campaign host. QUAKE II: its module's
-// (q2/bots/q2_arrival_gear.hpp), each earlier map started on a scratch server. Both on the rule and
-// the share here.
+// QUAKE: its module's (games/q1/bots/q1_arrival_gear.hpp), on the campaign host. QUAKE II: its
+// module's (games/q2/bots/q2_arrival_gear.hpp), each earlier map started on a scratch server. Both
+// on the rule and the share here.
 //
 // ge:summary Gear on arrival: the rule every game's walk keeps, the kept share and a map's leg
 // ge:keywords arrival-gear realistic-gear starting-gear loadout carried-gear campaign each-map

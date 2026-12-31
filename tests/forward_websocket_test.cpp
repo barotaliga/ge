@@ -1,5 +1,5 @@
-// engine/forward/websocket.hpp: a page's WebSocket through the forwarder to a game server on UDP.
-// On loopback, a TCP stream that speaks WebSocket stands in for the page and a UDP socket that
+// engine/hops/forward/websocket.hpp: a page's WebSocket through the forwarder to a game server on
+// UDP. On loopback, a TCP stream that speaks WebSocket stands in for the page and a UDP socket that
 // echoes for the server: a message on the link reaches the server from the forward's own socket and
 // its answer comes back as one message; a server the forward does not allow closes the link with
 // the refusal as the close's reason; a page that leaves drops its client; and the handshake reads
@@ -8,7 +8,7 @@
 // ge:summary Test: the forwarder's WebSocket face, a page's link to a UDP server and back
 // ge:keywords test forward websocket ws-forward link datagram loopback echo allow-list close-reason
 // ge:skill net testing
-#include "forward/websocket.hpp"
+#include "hops/forward/websocket.hpp"
 
 #include <chrono>
 #include <string>

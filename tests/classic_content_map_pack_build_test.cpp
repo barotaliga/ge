@@ -9,15 +9,15 @@
 // ge:summary Test: plan_map_pack's packed, installed and missing; the pack played; loose_maps;
 // ge:summary a 46 map's materials followed and read out of its pack
 // ge:keywords test classic content map-pack plan_map_pack loose_maps repack
-// ge:skill classic vfs brush testing
+// ge:skill classic vfs bsp testing
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "brush/material.hpp"
-#include "brush/write.hpp"
+#include "bsp/material.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_pack_build.hpp"
@@ -41,8 +41,8 @@ void write(const fs::path& p, const std::vector<uint8_t>& b) {
   f.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
 }
 
-ge::brush::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   e.pairs = std::move(pairs);
   return e;
 }
@@ -50,14 +50,14 @@ ge::brush::Entity entity(std::vector<std::pair<std::string, std::string>> pairs)
 // A map whose entities name a loose sound, a sound of the game's own pack, a loose model under a
 // key of a mod's own, and a sound nobody has.
 std::vector<uint8_t> the_map() {
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
   fx.entities.push_back(entity({{"classname", "ambient"}, {"noise", "keep/wind.wav"}}));
   fx.entities.push_back(entity({{"classname", "ambient"}, {"noise", "misc/base.wav"}}));
   fx.entities.push_back(entity({{"classname", "goal"}, {"mdl", "progs/flag.mdl"}}));
   fx.entities.push_back(entity({{"classname", "ambient"}, {"noise", "keep/lost.wav"}}));
   std::vector<uint8_t> out;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(fx, ge::brush::Family::v29, &out, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(fx, ge::bsp::Family::v29, &out, &error), error);
   return out;
 }
 
@@ -141,8 +141,8 @@ TEST(a_46_maps_materials_follow_it_into_its_pack_and_are_read_out_of_it) {
   const fs::path root = fs::temp_directory_path() / "ge_se_map_pack_build_q3";
   ge::test::clear_dir(root);
   const fs::path base = root / std::string(q3.base_dir);
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
-  for (ge::brush::FixtureRoom& room : fx.rooms) {
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
+  for (ge::bsp::FixtureRoom& room : fx.rooms) {
     room.floor = "textures/base/floor";
     room.wall = "textures/keep/wall";
     room.ceiling = "textures/keep/sky";
@@ -150,7 +150,7 @@ TEST(a_46_maps_materials_follow_it_into_its_pack_and_are_read_out_of_it) {
   fx.rooms[1].wall = "textures/keep/trim";  // no script, no picture: missing
   std::vector<uint8_t> map;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(fx, ge::brush::Family::v46, &map, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(fx, ge::bsp::Family::v46, &map, &error), error);
   // The game's own pack: a script and its picture, installed.
   write(base / "pak0.pk3",
         ge::vfs::write_stored_zip(
@@ -165,7 +165,7 @@ TEST(a_46_maps_materials_follow_it_into_its_pack_and_are_read_out_of_it) {
   write(base / "textures" / "keep" / "wall_a.jpg",
         bytes_of("wall"));  // a .tga written, a .jpg kept
   for (int side = 0; side < 6; side++)
-    write(base / ge::brush::sky_side("env/keep", side), bytes_of("sky"));
+    write(base / ge::bsp::sky_side("env/keep", side), bytes_of("sky"));
   write(base / "textures" / "fixture" / "vault.jpg", bytes_of("vault"));  // the vault's plain one
 
   cc::SearchPath files;
@@ -206,7 +206,7 @@ TEST(a_46_maps_materials_follow_it_into_its_pack_and_are_read_out_of_it) {
   CHECK(cc::find_file(again, "maps/arena.bsp", store).size() == map.size());
   // The pack's script is read after the game's, and its pictures are there.
   const cc::MaterialSet set = cc::open_materials(again, {}, "arena");
-  const ge::brush::Material* keep = set.book.find("textures/keep/wall");
+  const ge::bsp::Material* keep = set.book.find("textures/keep/wall");
   CHECK(keep != nullptr && keep->file == "scripts/keep.shader");
   CHECK(set.book.find("textures/base/floor") != nullptr);
   CHECK(cc::material_files(again).has_picture("textures/keep/wall_a.tga"));

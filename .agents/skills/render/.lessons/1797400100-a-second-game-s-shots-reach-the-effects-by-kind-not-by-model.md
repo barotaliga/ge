@@ -1,7 +1,7 @@
 ---
 title: A second game's shots reach the effects by their kind, not by their model or its flags
 date: 2026-11-13
-scope: games/shooters_edge/client/listen.cpp
+scope: games/shooters_edge/client/listen/listen.cpp
 concepts: [missiles, shot-kind, q2, weapon-effects, rail, bfg, bolt, monster, named-effect]
 ---
 

@@ -1,5 +1,5 @@
-// What shows over other players' heads (games/shooters_edge/client/signs.hpp), as switches a game
-// chooses to offer: nothing is on until a player asks, and a game that does not call
+// What shows over other players' heads (games/shooters_edge/client/hud/signs.hpp), as switches a
+// game chooses to offer: nothing is on until a player asks, and a game that does not call
 // `add_sign_cvar` or `add_carrier_cvar` in its own layer has no such setting at all. Both are held
 // off in classic mode.
 //

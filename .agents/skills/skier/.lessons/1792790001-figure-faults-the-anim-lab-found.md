@@ -1,7 +1,7 @@
 ---
 title: The placeholder figure's faults the anim lab found on its first run
 date: 2026-10-22
-scope: kits/skier/app/figure.cpp
+scope: games/fall_line/kits/skier/app/figure.cpp
 concepts: [figure, pose, anim, lean, edge, clip, pop, ski-roll]
 ---
 

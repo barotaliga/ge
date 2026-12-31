@@ -1,7 +1,7 @@
 ---
 title: A zone that grew is split into temporary zones before its newest file is blamed
 date: 2026-12-23
-scope: games/shooters_edge/client/figure_boxes.cpp, games/shooters_edge/client/world_extras.cpp
+scope: games/shooters_edge/client/figures/figure_boxes.cpp, games/shooters_edge/client/world/world_extras.cpp
 concepts: [temporary-zones, figure-box, memo, se-timedemo, same-bytes]
 ---
 

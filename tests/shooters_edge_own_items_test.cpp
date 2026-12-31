@@ -1,6 +1,6 @@
-// Our own armour and health made the window's model kinds (client/world_models_items.cpp): a file
-// one of ours stands in for becomes a kind with a mesh for each of the file's skins, all in one
-// picture listed once for the whole group, standing where the game's own stands; no other file
+// Our own armour and health made the window's model kinds (client/world/world_models_items.cpp): a
+// file one of ours stands in for becomes a kind with a mesh for each of the file's skins, all in
+// one picture listed once for the whole group, standing where the game's own stands; no other file
 // is touched.
 //
 // ge:summary Tests our own items as the window's kinds: a mesh a skin, one picture, the place
@@ -14,8 +14,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/own_items.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_models_internal.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models_internal.hpp"
 
 namespace cl = ge::classic;
 namespace gr = ge::render;

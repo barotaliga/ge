@@ -18,32 +18,32 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "progs/entity_text.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/entity_text.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_arena_map.hpp"
-#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_arena_map.hpp"
+#include "shooters_edge/client/remix/remix_pictures.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -52,16 +52,16 @@ namespace cl = shooters_edge::client;
 
 namespace pf = shooters_edge::profiles;
 
-std::string value(const ge::progs::EntityBlock& b, const char* key) {
+std::string value(const ge::quakec::EntityBlock& b, const char* key) {
   for (const auto& [k, v] : b.pairs)
     if (k == key) return v;
   return "";
 }
 
-std::vector<ge::progs::EntityBlock> blocks_of(const std::string& text) {
-  std::vector<ge::progs::EntityBlock> b;
+std::vector<ge::quakec::EntityBlock> blocks_of(const std::string& text) {
+  std::vector<ge::quakec::EntityBlock> b;
   std::string error;
-  CHECK(ge::progs::parse_entity_text(text.c_str(), b, error));
+  CHECK(ge::quakec::parse_entity_text(text.c_str(), b, error));
   return b;
 }
 
@@ -72,7 +72,7 @@ TEST(a_mission_pack_s_own_campaign_keeps_its_weapons_and_a_match_over_it_wears) 
   // campaign and fires its own weapons, so the remix wears none (no other game's bar or held set
   // over weapons the rules never hand out); a match there is the engine's rules, which wear them.
   cl::GameContent content;
-  const ge::progs::Progs program;
+  const ge::quakec::Progs program;
   content.campaign = &program;
   cl::RemixFiles r;
   r.pack = "rogue";
@@ -652,7 +652,7 @@ TEST(a_running_match_s_next_map_takes_the_remix_settings_as_they_stand_now) {
 // marks, whoever a teleporter lands is as high as there, a mover keeps its own game's pace, and a
 // match's leavings are gone.
 TEST(an_arena_map_s_pads_teleporters_and_movers_are_the_played_game_s) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.models.resize(2);
   for (int k = 0; k < 3; k++) map.models[1].mins[k] = 0, map.models[1].maxs[k] = 64;
   const char* text = R"({"classname" "worldspawn"}
@@ -668,7 +668,7 @@ TEST(an_arena_map_s_pads_teleporters_and_movers_are_the_played_game_s) {
   std::string out, error;
   CHECK_MSG(cl::arena_map_entities(text, map, "q1", out, error), error);
   std::vector<std::string> classes;
-  for (const ge::progs::EntityBlock& b : blocks_of(out)) {
+  for (const ge::quakec::EntityBlock& b : blocks_of(out)) {
     const std::string cls = value(b, "classname");
     classes.push_back(cls);
     if (cls == "trigger_push") {
@@ -820,7 +820,7 @@ TEST(cr_sounds_hears_the_older_games_as_return_to_castle_wolfenstein) {
 // III Arena's by its version, its entities put in those rules' words, the played game's items at
 // its own.
 TEST(a_return_to_castle_wolfenstein_map_is_played_by_the_older_games) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::BrushWorld floor;
   floor.models.resize(2);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
@@ -900,7 +900,7 @@ TEST(another_games_pictures_are_read_from_its_own_install_alone) {
 }
 
 TEST(a_map_for_rtcw_has_brushes_and_keeps_its_own_entity_text) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::Fixture f = br::sample_fixture();
   br::Entity start;
   start.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "256 192 32"}};

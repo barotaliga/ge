@@ -1,10 +1,11 @@
-// games/shooters_edge/client/own_thing_maps.hpp: a player's bumps, shine and glow beside a model's
-// picture are laid on the material the model is drawn by, with his picture or with the game's; a
-// picture with none leaves its material as it was, and so does one that begins with a reflection.
+// games/shooters_edge/client/world/own_thing_maps.hpp: a player's bumps, shine and glow beside a
+// model's picture are laid on the material the model is drawn by, with his picture or with the
+// game's; a picture with none leaves its material as it was, and so does one that begins with a
+// reflection.
 //
 // ge:summary Tests a player's bumps and glow laid on the models of a game drawn by materials
 // ge:keywords test own-textures own-maps models dress_things luma normal-map wear_surface
-// ge:skill classic brush testing
+// ge:skill classic bsp testing
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -13,20 +14,20 @@
 #include <vector>
 
 #include "assets/tga.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/app/material_surface.hpp"
-#include "brush/map.hpp"
-#include "brush/material.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/app/material_surface.hpp"
+#include "bsp/map.hpp"
+#include "bsp/material.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/own_thing_maps.hpp"
+#include "shooters_edge/client/world/own_thing_maps.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace ct = ge::classic::content;
 namespace fs = std::filesystem;
 namespace sc = shooters_edge::client;
