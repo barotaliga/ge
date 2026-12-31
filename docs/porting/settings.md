@@ -72,6 +72,11 @@ procedure.
   server keeps every limit: he could tell a player what he sees.
 - A NEW SETTING THAT SHOWS OR DOES MORE FOR A PLAYER THAN THE ORIGINAL DID goes on that shared
   list (`kOurs` in `classic/rulesets.cpp`) in the same change, whichever game it was made for.
+- THE MODERN PICTURE IS ALLOWED, WHAT IT WOULD GIVE AWAY IS NOT: a ruleset keeps the level's own
+  reflections (`r_mirrors 2`) and shadows, and holds what would tell of a player, an item or a
+  shot out of view: their reflections, their shadows (`r_shadows_live 0`, whatever the light, a
+  rocket's too), their light reaching further than the game's (`r_fx_lights_reach 0`), liquids
+  clearer than the map (`r_water_clear 2`). An effect that draws players or items asks these.
 
 ## The common names across the games
 

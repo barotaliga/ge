@@ -216,6 +216,10 @@ struct Options {
   // faces by their gloss (the relief's roughness, else a polished stone's), at this strength; 0
   // none. The frame group must bind the kept scene.
   double reflections = 0;
+  // The map drawn again for a mirror (bsp_views.hpp's water views, the room probe, the glass's kept
+  // rooms) shows none of the moment's lights: a rocket's or a carried power's glow in a pool would
+  // tell of what is out of view. The caller keeps the kept scene to the map alone.
+  bool mirror_level = false;
   // AMBIENT OCCLUSION over the frame (render/ao.hpp, applied after the map and its models are
   // drawn: `encode_ao_apply`): the share of the light a closed corner loses, 0 none (the pass not
   // run), and how far a surface still shades another, m. Read by the frame that draws the map.
@@ -512,6 +516,10 @@ struct DynamicLight {
   // as much again), not light of its own, so a dark wall stays dark under it. How a 46 map's
   // game lights a wall.
   bool of_wall = false;
+  // How wide the glow it comes off is, m (0: a spark's): under the living light what stands closer
+  // than this is lit little more than what stands this far off, so a glowing thing lying by a wall
+  // does not burn it out.
+  double wide_m = 0;
   // The entity it rides on (0: none): that entity's own model is not lit by it, so a glow that
   // comes off part of a model (a grenade's painted ends) lights the room, not the rest of it.
   int entity = 0;

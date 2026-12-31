@@ -42,9 +42,10 @@ void make_view(gpu::Device& device, BspView& v, const char* label, uint32_t w, u
 }
 
 // The view's block off the frame's: its own camera, its size, no motion, no cull, the clip plane;
-// `coarse`: read small or rippled, so shaded for less (bsp.wgsl's `coarse_view`).
+// `coarse`: read small or rippled, so shaded for less (bsp.wgsl's `coarse_view`); `level`: a mirror
+// of the level alone, with none of the moment's lights (Options::mirror_level).
 void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const float inv[16],
-           const float eye[3], const float plane[4], bool coarse) {
+           const float eye[3], const float plane[4], bool coarse, bool level) {
   v.staged = main;
   std::memcpy(v.staged.view_proj, vp, sizeof v.staged.view_proj);
   std::memcpy(v.staged.prev_view_proj, vp, sizeof v.staged.prev_view_proj);
@@ -57,6 +58,7 @@ void stage(BspView& v, const r::FrameUniforms& main, const float vp[16], const f
   std::memset(v.staged.planes, 0, sizeof v.staged.planes);
   for (int k = 0; k < 4; ++k) v.staged.planes[5][k] = plane[k];
   v.staged.planes[4][0] = coarse ? 1.0f : 0.0f;
+  v.staged.planes[4][1] = level ? 1.0f : 0.0f;
   std::memset(v.staged.eye_delta, 0, sizeof v.staged.eye_delta);
   std::memset(v.staged.jitter, 0, sizeof v.staged.jitter);
 }
@@ -143,7 +145,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   // The solid faces by their own shorter shader where the look has one: the whole one of them,
   // since no cull has parted a view's faces by the light that reaches them.
   if (living_now(d, d.options)) {
-    draw_living_faces(d, pipelines, pass, v.frame, false, share);
+    draw_living_faces(d, pipelines, pass, v.frame, false, share, v.staged.planes[4][1] > 0);
     ++rec.current().draws;
     pass.SetPipeline(pipelines.render(d.p_others));
     draw_faces(std::span(kDrawn).subspan(1));
@@ -222,7 +224,7 @@ void size_bsp_views(BspViews& views, uint32_t width, uint32_t height) {
 }
 
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUniforms& main, int body,
-                       double level, bool below, const float box[4], double up_level) {
+                       double level, bool below, const float box[4], double up_level, bool alone) {
   views.body = body;
   views.below = below;
   views.level = level;
@@ -248,7 +250,7 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
     // bright line where the water meets the wall.
     const float cut = h + (below ? kMirrorSkirt : -kMirrorSkirt);
     const float plane[4] = {0, below ? -1.0f : 1.0f, 0, below ? cut : -cut};
-    stage(views.mirror, main, vp, inv, eye, plane, true);
+    stage(views.mirror, main, vp, inv, eye, plane, true, alone);
     device.queue.WriteBuffer(views.mirror.uniforms, 0, &views.mirror.staged,
                              sizeof views.mirror.staged);
   }
@@ -265,7 +267,7 @@ void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUnifo
     views.up_shift[0] = main.eye[0] - at[0];
     views.up_shift[1] = main.eye[2] - at[1];
     const float eye[3] = {at[0], top, at[1]};
-    stage(views.up, main, vp, inv, eye, plane, true);
+    stage(views.up, main, vp, inv, eye, plane, true, alone);
     device.queue.WriteBuffer(views.up.uniforms, 0, &views.up.staged, sizeof views.up.staged);
   }
 }
@@ -300,7 +302,7 @@ void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe
 }
 
 void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::FrameUniforms& main,
-                       bool on) {
+                       bool on, bool alone) {
   probe.on = on && probe.room.size > 0;
   if (!probe.on) {
     probe.turn = 0;
@@ -319,7 +321,7 @@ void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::Frame
     BspView& v = probe.faces[f];
     float vp[16], inv[16];
     r::cube_face_matrices(f, r::kRoomProbeNear, vp, inv);
-    stage(v, main, vp, inv, main.eye, keep_all, true);
+    stage(v, main, vp, inv, main.eye, keep_all, true, alone);
     device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
   }
 }
@@ -392,9 +394,9 @@ wgpu::BindGroup bsp_face_sky(gpu::Device& device, const BspDraw& draw, const Bsp
 }
 
 void prepare_bsp_face(gpu::Device& device, BspView& v, const r::FrameUniforms& main,
-                      const float vp[16], const float inv[16], const float eye[3]) {
+                      const float vp[16], const float inv[16], const float eye[3], bool alone) {
   const float keep_all[4] = {0, 0, 0, 1};
-  stage(v, main, vp, inv, eye, keep_all, true);
+  stage(v, main, vp, inv, eye, keep_all, true, alone);
   v.staged.planes[4][0] = 2.0f;  // bsp.wgsl's kept_view
   device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
 }
@@ -434,7 +436,7 @@ void prepare_bsp_portal(gpu::Device& device, BspPortal& portal, const r::FrameUn
                         const float plane[4]) {
   portal.view.on = view_proj != nullptr && portal.view.width > 0;
   if (!portal.view.on) return;
-  stage(portal.view, main, view_proj, inverse, eye, plane, false);
+  stage(portal.view, main, view_proj, inverse, eye, plane, false, false);
   device.queue.WriteBuffer(portal.view.uniforms, 0, &portal.view.staged, sizeof portal.view.staged);
 }
 

@@ -100,10 +100,12 @@ void size_bsp_views(BspViews& views, uint32_t width, uint32_t height);
 // what lies under the plane when `below`, and then the view up too, from the point of the body's
 // top `box` (x0, z0, x1, z1, m) nearest the eye at `up_level` (m; the default: `level`); `main` the
 // frame's own uniforms as filled for this frame. An eye in the air under a body's underside asks
-// for the mirror at its floor, `below`, and the view up from its top.
+// for the mirror at its floor, `below`, and the view up from its top. `alone` (here and in the
+// probe and the kept faces below): the level alone, with none of the moment's lights on it
+// (Options::mirror_level).
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const render::FrameUniforms& main,
                        int body, double level, bool below, const float box[4],
-                       double up_level = -1e300);
+                       double up_level = -1e300, bool alone = false);
 // "bsp.views": the map into the views prepared of every set (an empty row when none is).
 void encode_bsp_views(const BspDraw& draw, std::span<const BspViews> sets,
                       const gpu::PipelineSet& pipelines, render::FrameRecorder& rec,
@@ -114,7 +116,7 @@ void create_bsp_probe(gpu::Device& device, gpu::PipelineSet& pipelines, BspProbe
                       const wgpu::BindGroupLayout& layout, const render::Sky& sky);
 // This frame's faces (kProbeFacesAFrame in turn) from `main`'s eye, or none when not `on`.
 void prepare_bsp_probe(gpu::Device& device, BspProbe& probe, const render::FrameUniforms& main,
-                       bool on);
+                       bool on, bool alone = false);
 // "bsp.probe": the six faces drawn and kept (an empty row when the probe is off). Encoded before
 // the passes that read the cube.
 void encode_bsp_probe(const BspDraw& draw, const BspProbe& probe, const gpu::PipelineSet& pipelines,
@@ -149,7 +151,8 @@ void create_bsp_face(gpu::Device& device, BspView& view, const wgpu::BindGroupLa
                      const render::Sky& sky, uint32_t size, const wgpu::Buffer& uniforms,
                      const wgpu::TextureView& colour, const wgpu::TextureView& depth);
 void prepare_bsp_face(gpu::Device& device, BspView& view, const render::FrameUniforms& main,
-                      const float view_proj[16], const float inverse[16], const float eye[3]);
+                      const float view_proj[16], const float inverse[16], const float eye[3],
+                      bool alone = false);
 // The engine's sky past the view's open sky faces (`sky` null: none), and the group its mask is
 // read by, which bsp_face_sky makes (again when `draw`'s own are made).
 struct BspFaceSky {

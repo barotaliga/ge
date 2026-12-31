@@ -393,7 +393,7 @@ TEST(the_competitive_settings_are_every_classic_games) {
       "r_drawflame",     "crosshair_image",  "v_contentblend",    "v_damagecshift",
       "v_quadcshift",    "v_pentcshift",     "v_suitcshift",      "v_ringcshift",
       "v_cshiftpercent", "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head",
-      "r_water_clear",   "r_mirrors",        "r_shadows_live"};
+      "r_water_clear",   "r_mirrors",        "r_shadows_live",    "r_fx_lights_reach"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
     for (const char* n : names) {
