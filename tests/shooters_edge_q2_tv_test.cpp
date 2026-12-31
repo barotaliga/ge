@@ -23,7 +23,9 @@ TEST(the_broadcast_writes_the_bytes_the_file_has) {
   const std::vector<uint8_t> rec = cl::q2_fixture(25, 5);
   std::vector<uint8_t> file;
   std::string error;
-  CHECK(cl::pack_demo(rec, file, error));
+  cl::DemoPackOptions plain;
+  plain.describe = false;  // a finished file's own description is not in the broadcast
+  CHECK(cl::pack_demo(rec, file, error, plain));
   // Given the words a hub files the match by (a finished file knows them up front).
   ge::replay::Meta head, last_meta;
   cl::demo_hub_meta(rec, head, last_meta);

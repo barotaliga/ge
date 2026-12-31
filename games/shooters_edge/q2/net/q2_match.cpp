@@ -810,6 +810,11 @@ void q2_match_map_change(Q2Match& m, bool restart, double now) {
   m.held_out = 0;  // the sidelines open with the warmup
 }
 
+std::string q2_match_team(const Q2Match& m, int slot) {
+  if (!m.teams_on || seat_team(m, slot) == gs::Team::none) return {};
+  return gs::teams_name(m.teams, seat_team(m, slot));
+}
+
 bool q2_match_report(Q2Match& m, ge::net::MatchReport& out) {
   if (!m.report_ready) return false;
   out = std::move(m.report);

@@ -10,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -83,7 +84,8 @@ void q2_pov_sent(Q2NetServer& s, int slot, std::span<const uint8_t> payload) {
   }
   if (payload.empty()) return;  // a keep-alive: no block in the client's file either
   put_shared(seat, payload);
-  seat.blocks++;
+  if (seat.blocks++ == 0 && seat.started_unix > 0)  // when it began, after the server's hello
+    client::q2_line_block(ge::classic::recorded_start_line(seat.started_unix), seat.bytes);
 }
 
 void q2_pov_end(Q2NetServer& s, int slot) {

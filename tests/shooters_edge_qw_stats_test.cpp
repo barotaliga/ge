@@ -12,6 +12,8 @@
 #include "bot/q1/server_beside.hpp"
 #include "check.hpp"
 #include "net/report.hpp"
+#include "replay/metadata.hpp"
+#include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -19,11 +21,13 @@
 
 namespace se = shooters_edge::net;
 namespace gn = ge::net;
+namespace md = ge::replay::metadata;
 
 namespace {
 
-// Four sebot clients play a half-minute match on the halls; the server's report of it.
-gn::MatchReport bot_match() {
+// Four sebot clients play a half-minute match on the halls; the server's report of it, and what a
+// recording of it says (`ServerGame::demo_match`).
+gn::MatchReport bot_match(md::Demo& demo) {
   ge::server::ServerConfig c;
   c.hostname = "Stats Night";
   c.maxclients = 8;
@@ -37,6 +41,8 @@ gn::MatchReport bot_match() {
   for (int f = 0; f < 3500 && r.s.reports.empty(); f++)
     shooters_edge::net::server_beside_frame(r);  // 45 s
   gn::MatchReport out = r.s.reports.empty() ? gn::MatchReport{} : r.s.reports.back();
+  md::Match& m = md::add_match(demo, out);
+  r.s.game->demo_match(r.s.state, out, demo, m);
   shooters_edge::net::server_beside_close(r);
   return out;
 }
@@ -64,7 +70,8 @@ TEST(classic_stats_every_column_is_named_once) {
 }
 
 TEST(classic_stats_a_bot_match_reports_them_consistently) {
-  const gn::MatchReport r = bot_match();
+  md::Demo demo;
+  const gn::MatchReport r = bot_match(demo);
   CHECK_MSG(!r.players.empty(), "the match left no report");
   // The weapon stats, then the aim spread (tally.hpp).
   CHECK(r.columns.size() == static_cast<size_t>(se::kMatchStats) + 1);
@@ -92,6 +99,21 @@ TEST(classic_stats_a_bot_match_reports_them_consistently) {
             std::to_string(given) + " given, " + std::to_string(taken) + " taken");
   CHECK_MSG(kills > 0 && kills <= deaths,
             std::to_string(kills) + " kills by weapon, " + std::to_string(deaths) + " deaths");
+
+  // The recording's metadata tells the same.
+  const std::vector<md::Match>& matches = md::known(demo.matches);
+  CHECK(demo.game == "quakeworld" && !demo.mod && matches.size() == 1);
+  if (matches.size() != 1) return;
+  const std::vector<md::MatchPlayer>& rows = md::known(matches[0].players);
+  CHECK(rows.size() == r.players.size());
+  int64_t told_hits = 0, told_given = 0;
+  for (const md::MatchPlayer& p : rows) {
+    if (!p.stats) continue;
+    told_given += p.stats->damage_given.value_or(0);
+    for (const auto& [weapon, w] : p.stats->weapons) told_hits += w.hits.value_or(0);
+  }
+  CHECK_MSG(told_hits == hits, std::to_string(told_hits) + " of " + std::to_string(hits));
+  CHECK_MSG(told_given == given, std::to_string(told_given) + " of " + std::to_string(given));
 }
 
 TEST(classic_stats_the_end_lines_read_like_a_game) {

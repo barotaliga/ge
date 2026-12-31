@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_client.hpp"
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q2/client/q2_demo_hidden.hpp"
 #include "shooters_edge/q2/net/q2_client_internal.hpp"
 
@@ -157,7 +158,10 @@ void read_payload(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   }
   if (q2_demo(c).state.levels != levels) {
     c.levels += q2_demo(c).state.levels - levels;
-    c.level_from = block_at;  // a new level begins with this payload
+    c.level_from = block_at;          // a new level begins with this payload
+    if (c.level_record != nullptr) {  // and says when
+      client::q2_line_block(ge::classic::recorded_start_now(), *c.level_record);
+    }
   }
   if (q2_demo(c).other_moves_read != c.moves_read) {
     c.moves_read = q2_demo(c).other_moves_read;

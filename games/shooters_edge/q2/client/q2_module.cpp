@@ -214,6 +214,7 @@ void obituaries(ge::shooter::ObituaryBook& book) {
 
 }  // namespace
 
+constexpr std::string_view kMetadataGames[] = {"quake2"};
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQ2MetadataReader};
 void q2_demo_board(const DemoState& s, DemoBoard& b);  // q2_demo_board.cpp
 bool q2_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
@@ -228,6 +229,7 @@ const ClientModule q2_client_module{
     .demo_next = &next_q2,
     .demo_board = &q2_demo_board,
     .metadata_readers = kMetadata,
+    .metadata_games = kMetadataGames,
     .metadata_words = &q2_metadata_words,
     .demo_trim = &q2_trim,
     .demo_power = &q2_demo_power,

@@ -92,6 +92,8 @@ struct ClientRecorder {
   ge::vfs::ZstdStream pack;  // packed: the stream and its output
   int64_t plain = 0, flushed_at = 0;  // packed: plain bytes fed, and at the last flush
   std::vector<uint8_t> own;           // own voice messages for the next packet's record
+  // When the recording began (classic/recorded_start.hpp), for the next packet with room for it.
+  std::string start_line;
   int64_t packets = 0, commands = 0, voice_messages = 0, own_messages = 0, stripped = 0;
 };
 

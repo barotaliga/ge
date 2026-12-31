@@ -1,5 +1,5 @@
 // THE LOADED GAME'S RECORDINGS KEPT KNOWN: the engine's library (replay/library.hpp) told what this
-// game's recordings are called, how one is read (demo_board.hpp: its last level's scoreboard, the
+// game's recordings are called, how one is read (demo_facts.hpp: its last match's scoreboard, the
 // map, the day) and where they lie, for DEMOS in the menu (replay/recordings_page.hpp) and the
 // console's `demo_find`. One library for the window; another game loaded turns it to that game's.
 //
@@ -25,7 +25,7 @@
 //
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
 // ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
-// ge:keywords recording_of read_recording demo_folders pause page_story recordings-setup hands
+// ge:keywords recording_reader read_recording demo_folders pause page_story recordings-setup hands
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once
@@ -56,12 +56,8 @@ class GameMenu;
 
 namespace shooters_edge::client {
 
-struct DemoBoard;
 struct GameAdapter;
 
-// A board's words and figures as the library keeps them: the names as the game writes them, a
-// client recording's own player where nobody else is told.
-void recording_of(DemoBoard board, ge::replay::RecordingFacts& out);
 // The library's reader for `game`.
 ge::replay::RecordingReader recording_reader(const GameAdapter& game);
 

@@ -153,6 +153,7 @@ ge::hub::HubSpec spec() {
   s.demo_pack = [](std::string_view name, std::span<const uint8_t> recording,
                    std::vector<uint8_t>& out, std::string& error) {
     shooters_edge::client::DemoPackOptions o;
+    o.name = std::string(name);
     if (const std::string_view g = shooters_edge::hub::recording_game(name); !g.empty())
       o.meta.emplace_back("variant", g);
     return shooters_edge::client::pack_demo(recording, out, error, o);

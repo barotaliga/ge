@@ -1,7 +1,7 @@
 // The loaded game's recordings for DEMOS (demo_library.hpp).
 //
-// ge:summary A demo's board as the library's facts, the reader, and the packs' recordings read
-// ge:keywords demo-library recording_of recording_reader show_game packed demos side-work thread
+// ge:summary The library's reader, the page's story, and the packs' recordings read
+// ge:keywords demo-library recording_reader show_game packed demos side-work thread
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #include "shooters_edge/client/demo_library.hpp"
@@ -17,7 +17,7 @@
 
 #include "shooter/match_timeline.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
-#include "shooters_edge/client/demo_board.hpp"
+#include "shooters_edge/client/demo_facts.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_sites.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -30,50 +30,18 @@ namespace gr = ge::replay;
 namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
-constexpr const char* kReader = "board 2";
+constexpr const char* kReader = "metadata 1";
 constexpr std::chrono::seconds kReadWait{10};  // for the window's next frame
 constexpr double kEndS = 10;                   // watched to this near its end: to its end
 
 }  // namespace
 
-void recording_of(DemoBoard board, gr::RecordingFacts& out) {
-  out.format = board.game;
-  out.game = board.game;
-  out.map = std::move(board.map);
-  out.map_title = std::move(board.title);
-  out.mode = std::move(board.mode);
-  out.server = std::move(board.server);
-  out.recorder = std::move(board.recorder);
-  out.start_s = board.start_s;
-  out.duration_ms = static_cast<int64_t>(board.length_s * 1000);
-  out.teamplay = board.board.teamplay && !board.teams.empty();
-  for (size_t i = 0; i < board.board.rows.size(); i++) {
-    menu::ScoreRow& r = board.board.rows[i];
-    const menu::RowColours c = board.board.colour(i);
-    gr::RecordedPlayer p;
-    p.name = std::move(r.name);
-    p.team = std::move(r.team);
-    p.score = r.score;
-    p.ping = r.ping_ms;
-    p.minutes = r.minutes;
-    p.spectator = r.spectator;
-    p.top = static_cast<uint8_t>(c.top);
-    p.bottom = static_cast<uint8_t>(c.bottom);
-    out.players.push_back(std::move(p));
-  }
-  for (DemoTeamScore& t : board.teams) out.teams.push_back({std::move(t.name), t.score});
-}
-
 gr::RecordingReader recording_reader(const GameAdapter& game) {
   return [game = std::make_shared<const GameAdapter>(game)](
              const std::string& path, gr::RecordingFacts& out, std::string& why) {
-    DemoBoard board;
-    if (!read_demo_board_file(path, board, why, game.get())) {
-      if (board.other_game) out.read = gr::ReadState::elsewhere;
-      return false;
-    }
-    recording_of(std::move(board), out);
-    return true;
+    const ListedDemo told = list_demo_file(path, game.get(), out, why);
+    if (told == ListedDemo::other_game) out.read = gr::ReadState::elsewhere;
+    return told == ListedDemo::read;
   };
 }
 
@@ -295,15 +263,11 @@ void DemoLibrary::read_packed() {
     std::vector<uint8_t> others(p.facts.size(), 0);
     ge::core::run_pieces(p.facts.size(), {.beside_a_game = true}, p.job.leg(), [&](size_t i) {
       if (p.job.given_up()) return;
-      DemoBoard board;
       gr::RecordingFacts& f = p.facts[i];
-      if (read_demo_board_bytes(std::exchange(p.bytes[i], {}), f.name, board, f.why, game)) {
-        recording_of(std::move(board), f);
-        f.read = gr::ReadState::ok;
-      } else {
-        f.read = gr::ReadState::refused;
-        others[i] = board.other_game ? 1 : 0;
-      }
+      const ListedDemo told =
+          list_demo_bytes(std::exchange(p.bytes[i], {}), f.name, game, f, f.why);
+      f.read = told == ListedDemo::read ? gr::ReadState::ok : gr::ReadState::refused;
+      others[i] = told == ListedDemo::other_game ? 1 : 0;
     });
     size_t kept = 0;  // another game's is no row of this one's
     for (size_t i = 0; i < p.facts.size(); i++)
