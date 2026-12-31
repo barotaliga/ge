@@ -367,15 +367,18 @@ void run(gl::Lab& lab) {
              sheet_of(pics, {"0.10 S", "0.60 S"}, 2), Det::measured);
   }
 
-  // NO TWO ALIKE: twenty rockets on one spot, only their seeds apart.
+  // NO TWO ALIKE: twenty rockets on one spot (five at the smoke pass's size), only their seeds
+  // apart.
+  const int brief = std::min(settle, 4);
+  const uint32_t seeds = settle < 4 ? 5 : 20;
   for (const auto& [id, m] : {std::pair{"unlike-early", 0.12}, std::pair{"unlike-fire", 0.35},
                               std::pair{"unlike-smoke", 1.1}}) {
     if (lab.wants(id)) {
       std::vector<gl::Picture> pics;
       std::vector<std::string> names;
-      for (uint32_t i = 0; i < 20; ++i) {
+      for (uint32_t i = 0; i < seeds; ++i) {
         const gr::Blast b = blast_at(kMid, 0, 108, i, gr::blast_look_by_id("explosion.rocket"));
-        pics.push_back(settled(*device, s, eye_at(kMid, 1.7, 100, -0.02, 0.6, m, 0), {b}, 4));
+        pics.push_back(settled(*device, s, eye_at(kMid, 1.7, 100, -0.02, 0.6, m, 0), {b}, brief));
         names.push_back(std::to_string(i + 1));
       }
       const std::string when = fixed(m, 2);
@@ -427,7 +430,7 @@ void run(gl::Lab& lab) {
         // From the side, so what it does against the wall shows.
         gr::FrameView v = eye_at(b.at[0] - 7, 1.7, b.at[2], -0.02, 0.6, m, 0);
         v.heading = 1.5707963267948966;
-        pics.push_back(settled(*device, s, v, {b}, 4));
+        pics.push_back(settled(*device, s, v, {b}, brief));
         names.push_back(std::string(name) + " " + fixed(m, 2) + " S");
       }
     }
