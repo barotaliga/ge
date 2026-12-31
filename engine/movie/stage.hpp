@@ -89,8 +89,9 @@ struct Stage {
   // The corners of a way on foot from `a` to `b`, both ends in it; false when there is none.
   // Without it, or when it fails, the actor goes straight.
   std::function<bool(const Vec3& a, const Vec3& b, std::vector<Vec3>& way)> way;
-  // The open share (0..1) of a line: a following camera stays this side of a wall.
-  std::function<double(const Vec3& from, const Vec3& to)> clear;
+  // The open share (0..1) of a line: a following camera stays this side of a wall. Whose walls: the
+  // map `footage` was taken on, or the film's own when null, whichever was drawn last.
+  std::function<double(const Vec3& from, const Vec3& to, const Footage* footage)> clear;
   // A sound file's length in seconds, negative when there is none; a voice's loudness into
   // `loudness` when it is given.
   std::function<double(std::string_view file, Loudness* loudness)> sound_length;
