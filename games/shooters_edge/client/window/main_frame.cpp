@@ -225,9 +225,10 @@ FrameEnd main_frame(MainRun& r) {
   auto& win = r.early.win;
   auto& window = r.window;
   auto& world = r.world;
-  const std::string map_unfed = next_map;
+  const std::string map_unfed = next_map, demo_unfed = bench_ask;
   commands.feed(console, ge::platform::now_ns());
-  const bool map_fed = next_map != map_unfed;  // a map asked for by them is the player's ask
+  const bool map_fed = next_map != map_unfed;     // a map asked for by them is the player's ask
+  const bool demo_fed = bench_ask != demo_unfed;  // and a demo
   cl::listen_router(listen, router, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   start_due_bots(r.early);                      // a hosted match's BOTS row: sebot children
   ge::platform::profile_tick(console, pacing);  // `profile N`: before any zone opens
@@ -244,6 +245,7 @@ FrameEnd main_frame(MainRun& r) {
   cl::hear_ears(synth, under_ear, two_ears);         // s_hrtf
   picture.q2fx.plain_stereo = !two_ears;             // al_merge_looping 1 merges only then
   if (std::exchange(attract_at_start, false) && !remote.active && next_map.empty() &&  // +map
+      bench_ask.empty() &&  // nor +playdemo
       !start_attract())
     next_map = game_content.first_map;
   else if (attract_asked && std::exchange(menu_at_start, false))  // as SELECT GAME starts one
@@ -302,7 +304,10 @@ FrameEnd main_frame(MainRun& r) {
   ge::input::update(held, queue);
   // What the console and menu ask this frame, against before (a demo held behind it, below).
   const std::string map_before = map_fed ? map_unfed : next_map;
-  const std::string demo_before = bench_ask;  // a title demo asked for and not started yet
+  // A title demo asked for and not started yet; any other demo waiting is the player's ask, also
+  // one from the command line or a commands file, which run before this.
+  const std::string demo_before =
+      cl::demo_asked_before(bench_ask, demo_unfed, demo_fed, attract_asked);
   const bool joined_before = remote.active;
   // A game's own page over the level has every key and the pointer (game_screen.hpp).
   cl::GameScreen* const page = (listen.map || remote.active) && !bench.active

@@ -133,3 +133,27 @@ TEST(a_map_of_materials_names_the_pictures_its_scripts_draw_with) {
   CHECK(holds(more, plain + ".jpg"));
   CHECK(!holds(more, "textures/far/other.tga"));
 }
+
+TEST(a_map_is_read_by_its_own_games_rules_whichever_game_is_first) {
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v46, &bsp, &error),
+            error);
+  bsp[4] = 47;  // the header's version: the later game's, whose scripts have words of their own
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::read_bsp(bsp, &map, &error), error);
+  CHECK(!map.textures.empty());
+  if (map.textures.empty()) return;
+  const std::string script = map.textures[0].name + "\n{\n{\nmapcomp textures/far/deep.tga\n}\n" +
+                             "{\nmapnocomp textures/far/deep.tga\n}\n}\n";
+  std::vector<uint8_t> pak;
+  CHECK_MSG(ge::vfs::write_pak({{"scripts/a.shader", {script.begin(), script.end()}},
+                                {"textures/far/deep.jpg", {1, 2, 3, 4}}},
+                               &pak, &error),
+            error);
+  se::SearchPath files;
+  CHECK_MSG(se::add_archive(files, "a.pak", std::move(pak), error), error);
+  std::vector<std::string> more;
+  se::content_needs("maps/yard.bsp", bsp, files.vfs, more);
+  CHECK(holds(more, "textures/far/deep.jpg"));
+}

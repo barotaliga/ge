@@ -163,6 +163,14 @@ TEST(the_prints_become_notify_lines_and_the_chat_lasts_longer) {
   const std::vector<cl::DemoPrint> done = join.feed({0, "\n\nnext"});
   CHECK(done.size() == 1 && done[0].text == "You got the Nailgun");
   CHECK(join.pending == "next");
+
+  // A line for the console alone is not shown over the picture.
+  cl::DemoNotices quiet;
+  s.centre.clear();
+  s.prints = {{1, "Benny fell\n", true}, {2, "Match over\n"}};
+  quiet.take(s, 30);
+  got = quiet.at(30);
+  CHECK(got.size() == 1 && got[0].text == "Match over");
 }
 
 TEST(video_cfg_puts_back_the_newer_look_then_reads_the_players_file_then_the_command_line) {

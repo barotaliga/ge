@@ -25,6 +25,7 @@
 // ge:test tests/shooters_edge_demo_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,6 +39,13 @@
 #include "shooters_edge/client/demos/timedemo.hpp"
 
 namespace shooters_edge::client {
+
+// What a line is to the window that shows it.
+enum class HeardLine : uint8_t {
+  news,   // told on the notify lines or the feed
+  chat,   // a chat print's (print level 3)
+  quiet,  // for the console alone (DemoPrint::quiet)
+};
 
 // The lines a printed text shows (see above).
 std::vector<std::string> print_lines(const std::string& text);
@@ -63,10 +71,10 @@ class DemoHearing {
   // One drawn frame: what `h` gathered played, its ended lines appended to `lines` (a line's
   // start printed without its newline waits for the rest, from later prints) and its centre
   // message (if any, its lines on one line) in `centre`; `h` emptied. `dt` moves the ambience, s.
-  // True when a centre message came (the caller shows it for a while). `chat`, when given, gets
-  // one flag a line: whether it was a chat print's (print level 3).
+  // True when a centre message came (the caller shows it for a while). `kinds`, when given, gets
+  // what each line is.
   bool frame(const DemoState& s, DemoHeard& h, float dt, std::vector<std::string>& lines,
-             std::string& centre, std::vector<bool>* chat = nullptr);
+             std::string& centre, std::vector<HeardLine>* kinds = nullptr);
   // The demo over: everything it plays stopped (its recordings freed once their fades end, at a
   // later `frame` or `stop`).
   void stop();
@@ -86,8 +94,8 @@ class DemoHearing {
   std::string heard_;
   RetiredSounds retired_;  // the last folders' and demos' sounds, until their voices fade
   std::unique_ptr<DemoVoices> voices_;
-  std::string partial_;        // printed text not yet ended by a newline
-  bool partial_chat_ = false;  // partial_ began in a chat print
+  std::string partial_;                       // printed text not yet ended by a newline
+  HeardLine partial_kind_ = HeardLine::news;  // what the print it began in was
 };
 
 }  // namespace shooters_edge::client
