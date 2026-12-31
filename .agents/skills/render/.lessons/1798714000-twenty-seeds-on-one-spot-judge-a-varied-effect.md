@@ -2,7 +2,7 @@
 title: Judge a varied effect by twenty seeds on one spot of a real map, and give its small parts the big one's tones
 date: 2026-12-31
 scope: engine/render
-concepts: [explosion, seed, variation, blast_nature, puff, se-weapon-fx, film]
+concepts: [explosion, seed, variation, blast-nature, puff, se-weapon-fx, film]
 ---
 
 - An effect a game lays in parts (a blast and its puffs) must not deal each part its own tones: a
