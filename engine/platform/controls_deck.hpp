@@ -5,6 +5,8 @@
 // same place, his settings and keys, and the game's own player does what he did.
 //
 //   controls_record [name]   start; again: stop
+//                            (while one watches: the player being watched, not one's own hands)
+//   +controls_record [name]  on a key: records while it is held
 //   controls_stop            stop recording, or stop a play-back
 //   controls_play <file> [words]   a file by name (in the folder), by path, or `last`
 //       clock      by the wall clock, not frame by frame    fast   without waiting
@@ -63,6 +65,7 @@
 #include "console/settings_loan.hpp"
 #include "input/controls_log.hpp"
 #include "input/controls_tape.hpp"
+#include "input/controls_watch.hpp"
 #include "input/move_script.hpp"
 #include "input/state.hpp"
 #include "platform/window.hpp"
@@ -93,6 +96,15 @@ struct ControlsHost {
   // How the player stands now, and what a mouse count turns his view by; none with no map. A
   // movement script needs it, and the log.
   std::function<std::optional<input::ControlsSense>()> sense = {};
+  // THE PLAYER WATCHED in a demo, as a spectator or on a TV stream (input/controls_watch.hpp):
+  // every moment of him since this was last asked, the present one last (so play-back at many times
+  // the speed loses nothing), and only that one when time stands still. Empty: nobody is watched,
+  // and `controls_record` records the devices. `describe` then says what `load` needs to play that
+  // map oneself.
+  std::function<std::vector<input::Watched>()> watched = {};
+  std::function<input::WatchHands()> hands = {};
+  // The game's movement, for a source without commands; without it such a one is refused.
+  input::FitStep moves = {};
   // The console and the menus closed: a recording begins and is played with neither up.
   std::function<void()> to_game;
   // The game's folder: recordings go to `controls` in it.
@@ -112,7 +124,7 @@ class ControlsDeck {
   // Stops whatever runs, the player's own settings back. Before the game saves and quits.
   void close();
 
-  bool recording() const { return file_.is_open(); }
+  bool recording() const { return file_.is_open() || watch_.has_value(); }
   bool playing() const { return phase_ != Phase::off; }
 
  private:
@@ -126,6 +138,11 @@ class ControlsDeck {
   void ask_play(const console::Args& args, bool here);
   void begin_record(uint64_t clock, const InputSnapshot& in);
   void end_record();
+  void begin_watch(const input::Watched& first);
+  void watch_frame();
+  void end_watch(const std::string& why);
+  std::filesystem::path new_file(const input::ControlsStart& start) const;
+  void print_whole(const std::string& text) const;
   void begin_play(uint64_t clock);
   void end_play(std::string_view how, input::Queue* q);
   void play_script(uint64_t now, input::Queue& q);
@@ -151,10 +168,12 @@ class ControlsDeck {
   uint64_t clock_ = 0;              // the game's clock last returned
 
   bool want_record_ = false, want_stop_ = false;
+  bool held_record_ = false;  // begun by a key that is held
   std::string name_;
   std::ofstream file_;
   std::filesystem::path path_, last_;
   input::ControlsRecorder recorder_;
+  std::optional<input::ControlsWatch> watch_;  // instead of the recorder, while one watches
 
   Phase phase_ = Phase::off;
   input::ControlsFile tape_;

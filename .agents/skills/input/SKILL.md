@@ -75,7 +75,8 @@ never a skier or a gun. A game's actions and its default bindings file live in t
   an axis-as-button's threshold exactly puts the two backends either side of it: move the
   script, not the threshold.
 - **`input-controls`** (scenario): recorded controls played back at each pace, and how far each
-  strays; a player's bug is reproduced this way (`docs/input.md` § Your controls recorded). Moves written from
+  strays; a player's bug is reproduced this way (`docs/input.md` § Your controls recorded; a
+  player watched: § Another player's controls, `controls_watch.hpp`). Moves written from
   nothing: the `move-scripts` skill.
 - **`input-session`** (scenario): keys, a mouse, a pad, a wheel with pedals and a touch screen
   through a skier's, a shooter's and a racer's maps; the event log replayed to the bit; players;

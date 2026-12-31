@@ -14,10 +14,11 @@
 //   movie_scene <scene> [once]  that scene over and over while its lines are changed; `all`: on
 //   movie_still [time] [size]   a picture of now, or of a time, in movies/stills
 //   movie_sheet [film] [scene <scene>] [cuts|<n>]    many on one picture, labelled
-//   movie_has <file>            what the game has for it: figures, animations, effects, recordings
-//   movie_trace [film] [scene <scene>] [from] [to]    the camera and the models in numbers, and
-//   what
-//                               looks wrong in them (trace.hpp), in movies/traces
+//   movie_trace [film] [scene <scene>] [from] [to]
+//                               the camera and the models in numbers, and what looks wrong in them
+//                               (trace.hpp), in movies/traces
+//   movie_map [file] [scene <s>] everyone's way and the camera's on the map from above
+//   movie_has <file> [word]     what the game has for it: figures, animations, effects, recordings
 //   movie_then <command>        once what was asked is done (a script: movie_then quit)
 //
 // A GAME makes one with its `MovieHost` and calls `frame` once a picture: what it returns is the
@@ -26,7 +27,7 @@
 // ge:summary Console commands that play, seek, save and pack a .ges film, with the game's hooks
 // ge:keywords movie_play movie_seek movie_pause movie_save movie_pack movie_speed movie_where
 // ge:keywords movie_scene movie_still movie_sheet movie_has movie_then contact-sheet
-// ge:keywords movie_trace movie deck console host live-reload machinima preview
+// ge:keywords movie_trace movie_map movie deck console host live-reload machinima preview
 // ge:skill movie console
 // ge:test tests/movie_deck_test.cpp
 #pragma once
@@ -41,6 +42,7 @@
 
 #include "console/console.hpp"
 #include "movie/film.hpp"
+#include "movie/film_map.hpp"
 #include "movie/look.hpp"
 #include "movie/pack.hpp"
 #include "movie/shots.hpp"
@@ -60,12 +62,20 @@ struct MovieHost {
   Allows allows;
   // The game's own view back; its settings already are.
   std::function<void()> left;
+  // Whether what this moment shows can be drawn now; while a recording's map is still loading (it
+  // was named in `Moment::next`) the film waits where it is. Null: always.
+  std::function<bool(const Moment&)> ready;
+  // The whole picture last shown, for a scene that dissolves or wipes in over it. Null: it cuts.
+  std::function<bool(ui::Image&)> keep;
   std::function<void()> to_game;                  // the console and the menus closed
   std::function<std::filesystem::path()> folder;  // the game's: films are in `movies` in it
   audio::Synth* synth = nullptr;                  // what is heard now; null: a silent film
   // Everything the game would draw in this moment, nothing drawn (trace.hpp). Null: the film's own
   // actors are all that is known.
   DrawnAt drawn;
+  // The map from above for `movie_map`, asked once `ready` said yes to a moment on it. Null: a
+  // grid.
+  MapFrom above;
   // Drawing and the game's own sounds for a film being saved, and a file of the game's (a sound).
   FilmHooks hooks;
 };
@@ -80,6 +90,9 @@ class MovieDeck {
   // `dt` seconds on. Null: no film is up.
   const Moment* frame(double dt);
   void close();
+  // What lies over the picture, over the frame the game drew from the moment.
+  void draw(ui::DrawList& list) const { draw_over(now_, list, {true, &art_, &held_}); }
+  const Art& art() const { return art_; }  // a page's picture, behind those shown on it
 
   bool playing() const { return phase_ == Phase::playing; }
   bool saving() const { return save_ != nullptr; }
@@ -101,11 +114,13 @@ class MovieDeck {
   void scene(const console::Args& a);
   void still_of(const console::Args& a);
   void sheet(const console::Args& a);
-  void has() const;
+  void has(const std::string& about) const;
   void begin(const console::Args& a, const std::string& film);
   void take_sheet();
   void trace(const console::Args& a);
   void take_trace();
+  void map(const console::Args& a);
+  void take_map();
   void done();
   FilmHooks hooks() const;
   std::filesystem::path free_name(const std::string& folder, const std::string& name,
@@ -135,13 +150,23 @@ class MovieDeck {
   std::string trace_scene_;
   std::vector<double> trace_times_;
   std::unique_ptr<Trace> trace_;
-  std::string then_;
+  std::string map_scene_;
+  std::unique_ptr<FilmMap> map_;
+  struct MapPart {
+    Span span;
+    std::string title, name;  // `name`: after the film's in its file's
+  };
+  std::vector<MapPart> map_left_;  // still to be drawn, the last first
+  std::string then_, has_about_;
   Moment now_;
+  Art art_;
+  ui::Image held_;
+  bool shown_ = false;  // `now_` is this film's and was drawn
   double at_ = 0, speed_ = 1, since_look_ = 0;
   Look sheet_look_;
   Phase phase_ = Phase::off;
-  bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, has_asked_ = false,
-       once_ = false;
+  bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, map_asked_ = false,
+       has_asked_ = false, once_ = false;
   bool starting_ = false, close_after_ = false, paused_ = false;
 };
 

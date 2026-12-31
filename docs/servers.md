@@ -951,6 +951,20 @@ earlier than the delay, the one who came at 15 s starting at the keyframe of 10 
 
 The longest lags are the late spectator's catch-up from its keyframe.
 
+### A watched player's commands
+
+`engine/replay/watched_wire.hpp`. A recording and a TV stream carry what every player pressed
+(`docs/tv.md` § Players' input); a spectator on the server itself is sent where players are and no
+more. A client of ours that watches one player can ask for his commands (`watch_commands`), so it can
+show his keys live and record what he really did (`docs/input.md` § Another player's controls).
+
+- **Who gets them** (`may_watch_commands`): a spectator whose client asked, of the one player they
+  follow. Never someone in the match, never a client that did not ask, and nobody with
+  `sv_demo_inputs 0`, which keeps them out of recordings and TV too.
+- **On the wire**: each packet numbers its first command and holds again what the two packets before
+  it held, so up to two lost in a row lose nothing and the client counts what a longer gap did. How a
+  game's protocol carries the bytes is the game's.
+
 ## Fast downloads: the server's files over HTTPS
 
 A player who lacks a map waits for it. Over the game's own channel a file comes in pieces paced by

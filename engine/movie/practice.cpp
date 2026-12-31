@@ -107,9 +107,42 @@ scene "Again" from first 0:03 to 0:05 at speed 0.5
   high zooms to 2 over 3
 )";
 
+constexpr std::string_view kPages =
+    R"(# Pages, titles and transitions round the practice hall's recording.
+movie "At home"
+demo first round.demo
+player ada "Ada"
+actor rook figure guard at 0 0 0
+camera high at 40 40 90 looks at ada lens 20
+titles font square colour gold
+
+page "Opening" over 101c28
+  rook shown at 0.76 0.52 size 0.8 turned 60 turning -12
+  together
+    rook plays run for 4
+    title "The practice hall" at 0.32 0.42 size 0.085 comes sliding right goes fading for 4
+    at 1 title "presents" at 0.32 0.56 size 0.06 colour white font typewriter comes typing for 3
+  end
+page "Chapter one" over black with black 1
+  title "At home" size 0.16 font gothic colour e0d8c0 comes growing 0.8 for 2.5
+scene "The chase" from first 0:02 to 0:05 with dissolve 1
+  cut to high
+page "Card" over 7a1f18 with wipe left 0.8
+  title "Meanwhile," "in the same hall" for 2
+scene "The catch" from first 0:12 to 0:14 with flash
+page "The end" over black with dissolve 0.6
+  credits over 6 colour white
+    "Directed by" "Rook"
+    "Filmed by" "Knox"
+    ""
+    "Nobody was hurt."
+  end
+)";
+
 void practice_recording(Footage& f) {
   f.map = "hall";
   f.seconds = 20;
+  f.events = {{4.5, "Ada caught Bo at the door"}, {13, "Bo fell"}};
   f.players = {{"Ada", 22, {}}, {"Bo", 22, {}}};
   for (int i = 0; i <= 20 * 30; i++) {
     const double t = i / 30.0;
@@ -127,11 +160,29 @@ void practice_recording(Footage& f) {
 }  // namespace
 
 std::string_view practice_cuts() { return kCuts; }
+std::string_view practice_pages() { return kPages; }
 std::string_view practice_film() { return kFilm; }
 
 double practice_floor(double x, double z) {
   if (z < 260 || x < 540) return 0;
   return std::min(24.0, 8.0 * (1 + std::floor((x - 540) / 16)));
+}
+
+bool practice_above(const MapAsk& ask, overview::Picture& out) {
+  const overview::Frame fr = overview::frame_for(ask.lo, ask.hi, ask.px);
+  overview::Floors floors = overview::empty_floors(fr, 2);
+  for (int j = 0; j < floors.h; j++)
+    for (int i = 0; i < floors.w; i++) {
+      const double x = fr.lo[0] + ((i + 0.5) / floors.ss - fr.pad) / fr.scale;
+      const double y = fr.hi[1] - ((j + 0.5) / floors.ss - fr.pad) / fr.scale;
+      const bool wall = std::fabs(x - kWall) < 6 && (y < kDoor0 || y > kDoor1);
+      if (x < 0 || x > 640 || y < 0 || y > 400 || wall) continue;
+      const size_t at = size_t(j) * size_t(floors.w) + size_t(i);
+      floors.top[at] = static_cast<float>(practice_floor(x, y));
+      floors.rgb[at * 3] = 0.52f, floors.rgb[at * 3 + 1] = 0.5f, floors.rgb[at * 3 + 2] = 0.46f;
+    }
+  overview::picture_from_floors(floors, fr, &out);
+  return true;
 }
 
 Stage practice_stage() {
@@ -148,6 +199,7 @@ Stage practice_stage() {
   f.run = {"run", 110, 200};
   f.eyes = 52;
   s.figures = {f};
+  s.sounds = {"bell.wav"};
   s.effects = {{"explosion", 0.8, 0}, {"rocket", 5, 900}};
   s.things = {"torch", "shotgun"};
   s.stand = [](const Vec3& at) { return Vec3{at.x, practice_floor(at.x, at.z), at.z}; };

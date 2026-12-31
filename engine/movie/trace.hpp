@@ -95,6 +95,7 @@ class Trace {
   int64_t first_ = 0, next_ = 0, last_ = 0;
   Seen lens_;
   int shot_ = -1;
+  int filmed_ = -1;  // the shot of the picture before
   Source source_;
   std::map<std::string, Seen> seen_;
   std::vector<Going> faults_;

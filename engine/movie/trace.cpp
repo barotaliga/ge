@@ -47,6 +47,12 @@ std::string clock(double t) {
   return words("%d:%05.2f", minutes, t - 60 * minutes);
 }
 
+// Whether the film put them somewhere else since the picture before this one.
+bool put(const ActorTrack& a, double t) {
+  return std::ranges::any_of(a.leaps,
+                             [&](const Leap& l) { return l.at_s <= t && l.at_s > t - kDt - 1e-6; });
+}
+
 }  // namespace
 
 Trace::Trace(const Plan& plan, double from_s, double to_s, DrawnAt drawn)
@@ -103,6 +109,7 @@ void Trace::row(const Moment& m, const char* kind, const std::string& name, cons
 }
 
 void Trace::camera(const Moment& m) {
+  if (m.camera < 0 && m.eyes < 0) return void(lens_ = {});  // a page has none
   const std::string name = m.camera < 0 ? "eyes of " + plan_.actors[size_t(m.eyes)].name
                                         : plan_.cameras[size_t(m.camera)].name;
   const camera::Pose& p = m.steady;
@@ -114,11 +121,8 @@ void Trace::camera(const Moment& m) {
     turn = core::angle_diff(lens_.yaw, p.yaw), nod = p.pitch - lens_.pitch;
     // It went with whom it films to where they were moved: a cut, not a jerk.
     const bool moved = size(step) > kLeap || std::fabs(turn) > 0.5;
-    const bool leapt = moved && std::ranges::any_of(plan_.actors, [&](const ActorTrack& a) {
-                         return std::ranges::any_of(a.leaps, [&](const Leap& l) {
-                           return l.at_s <= m.t && l.at_s > m.t - kDt - 1e-6;
-                         });
-                       });
+    const bool leapt = moved && std::ranges::any_of(
+                                    plan_.actors, [&](const ActorTrack& a) { return put(a, m.t); });
     if (leapt) lens_ = {}, step = {0, 0, 0}, turn = nod = 0;
   }
   if (lens_.pictures > 1) {
@@ -169,7 +173,7 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
     fault("flickers", d.name, m.t, double(next_ - s.at - 1));
   if (!before || d.moved) s = {};
   // What it does is judged by the recording's time, slowed or hurried as that is.
-  const double pace = m.source.footage ? std::fabs(m.source.speed) : 1;
+  const double pace = m.source.footage ? std::fabs(m.source.speed) : m.pace;
   const double frames = kSkip * std::max(1.0, pace);
   Vec3 step{0, 0, 0};
   double turn = 0, change = 0;
@@ -207,6 +211,9 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
 
 void Trace::next() {
   const Moment m = moment_at(plan_, time());
+  // Nobody sees who is put elsewhere as the film cuts.
+  const bool cut = m.shot != filmed_;
+  filmed_ = m.shot;
   cut_to(m.source);
   camera(m);
   for (const ActorMoment& a : m.actors) {
@@ -221,18 +228,21 @@ void Trace::next() {
       d.frame = static_cast<int>(std::floor(a.legs.at_s * 10));
       d.last_frame = static_cast<int>(std::floor(a.legs.last_s * 10)), d.mix = a.legs.last_share;
     }
-    d.moved = std::ranges::any_of(
-        t.leaps, [&](const Leap& l) { return l.at_s <= m.t && l.at_s > m.t - kDt - 1e-6; });
+    d.moved = cut || put(t, m.t);
     thing(m, d, false);
   }
   if (drawn_) {
     std::vector<Drawn> all;
     drawn_(m, all);
     for (Drawn& d : all) {
-      const bool ours = std::ranges::any_of(m.actors, [&](const ActorMoment& a) {
+      const auto ours = std::ranges::find_if(m.actors, [&](const ActorMoment& a) {
         return plan_.actors[size_t(a.actor)].name == d.name;
       });
-      if (ours) d.name += " (drawn)";  // beside what the film says of them
+      d.moved |= cut;
+      if (ours != m.actors.end()) {
+        d.moved |= put(plan_.actors[size_t(ours->actor)], m.t);
+        d.name += " (drawn)";  // beside what the film says of them
+      }
       thing(m, d, m.source.footage != nullptr);
     }
   }

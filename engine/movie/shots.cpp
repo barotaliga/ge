@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "movie/page.hpp"
 #include "movie/words.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
@@ -41,6 +42,27 @@ int scene_at(const Plan& plan, double t) {
   int n = 0;
   while (size_t(n) + 1 < plan.scenes.size() && plan.scenes[size_t(n) + 1].from_s <= t) n++;
   return n;
+}
+
+std::vector<ShotsSpan> by_shots(const Plan& plan, Span span) {
+  constexpr size_t kBusy = 6, kEach = 5;
+  std::vector<size_t> in;
+  for (size_t i = 0; i < plan.shots.size(); i++) {
+    const double to = i + 1 < plan.shots.size() ? plan.shots[i + 1].from_s : plan.seconds;
+    if (to > span.from_s && plan.shots[i].from_s < span.to_s) in.push_back(i);
+  }
+  std::vector<ShotsSpan> out;
+  if (in.size() <= kBusy) return out;
+  // As even as they go: seven are four and three, not five and two.
+  const size_t parts = (in.size() + kEach - 1) / kEach;
+  for (size_t p = 0; p < parts; p++) {
+    const size_t a = in.size() * p / parts, b = in.size() * (p + 1) / parts;
+    out.push_back({{std::max(span.from_s, plan.shots[in[a]].from_s),
+                    b < in.size() ? plan.shots[in[b]].from_s : span.to_s},
+                   static_cast<int>(in[a]) + 1,
+                   static_cast<int>(in[b - 1]) + 1});
+  }
+  return out;
 }
 
 int scene_named(const Plan& plan, const std::string& word) {
@@ -91,25 +113,28 @@ std::string where_text(const Plan& plan, double t) {
 }
 
 std::string camera_text(const Plan& plan, const Moment& m) {
+  if (m.camera < 0 && m.eyes < 0) return "a page";
   if (m.camera < 0) return "the eyes of " + plan.actors[size_t(m.eyes)].name;
   return plan.cameras[size_t(m.camera)].name + ", " + std::to_string(std::lround(m.lens.mm)) +
          " mm";
 }
 
-bool still(const Moment& m, const FilmHooks& hooks, int width, int height, lab::Picture& out,
-           std::string& error) {
+bool still(const Plan& plan, double t, const FilmHooks& hooks, const Art* art, int width,
+           int height, lab::Picture& out, std::string& error) {
   out = lab::create_picture(width, height, {0, 0, 0});
-  if (!hooks.draw || !hooks.draw(m, out, error)) {
-    if (error.empty()) error = "the game drew no picture";
+  if (!hooks.draw) {
+    error = "the game drew no picture";
     return false;
   }
-  draw_over(m, out);
-  return true;
+  ui::Image held;
+  const Over over{true, art, &held};
+  return drawn_before(plan, t, hooks, over, width, height, held, error) &&
+         draw_moment(moment_at(plan, t), hooks, over, out, error);
 }
 
-Sheet::Sheet(const Plan& plan, std::vector<double> times, int columns, int width)
-    : plan_(plan), times_(std::move(times)), columns_(columns), width_(width) {
-  const double shape = plan.script.picture > 0 ? plan.script.picture : 16.0 / 9;
+Sheet::Sheet(const Plan& plan, const Art* art, std::vector<double> times, int columns, int width)
+    : plan_(plan), art_(art), times_(std::move(times)), columns_(columns), width_(width) {
+  const double shape = plan.script.picture > 0 ? plan.script.picture : kWindow;
   height_ = std::max(2, static_cast<int>(std::lround(width / shape)));
   columns_ = std::max(1, std::min(columns, static_cast<int>(times_.size())));
   const int rows = (static_cast<int>(times_.size()) + columns_ - 1) / columns_;
@@ -123,8 +148,19 @@ bool Sheet::next(const FilmHooks& hooks, std::string& error) {
   const Moment m = moment_at(plan_, t);
   lab::Picture big;
   // Drawn at twice the size: thin things stay whole when it is shrunk.
-  if (!still(m, hooks, width_ * 2, height_ * 2, big, error)) return false;
-  const lab::Picture small = lab::resized(big, width_, height_);
+  // In a window as the film's own is, its bars cut away after: the lens is that window's.
+  const int w2 = width_ * 2, h2 = height_ * 2;
+  const int w = std::max(w2, static_cast<int>(std::lround(h2 * kWindow))),
+            h = std::max(h2, static_cast<int>(std::lround(w2 / kWindow)));
+  if (!still(plan_, t, hooks, art_, w, h, big, error)) return false;
+  const Frame f = frame_of(plan_.script.picture, w, h);
+  const int x0 = static_cast<int>(f.x), y0 = static_cast<int>(f.y);
+  lab::Picture inside =
+      lab::create_picture(static_cast<int>(f.w), static_cast<int>(f.h), {0, 0, 0});
+  for (int r = 0; r < inside.height; r++)
+    std::copy_n(big.rgba.begin() + std::ptrdiff_t{4} * ((y0 + r) * w + x0), 4 * inside.width,
+                inside.rgba.begin() + std::ptrdiff_t{4} * r * inside.width);
+  const lab::Picture small = lab::resized(inside, width_, height_);
   const int x = kGap + static_cast<int>(next_) % columns_ * (width_ + kGap);
   const int y = kGap + static_cast<int>(next_) / columns_ * (height_ + kStrip + kGap);
   for (int r = 0; r < height_; r++)

@@ -30,6 +30,9 @@ struct Game {
     fs::remove_all(at);
     fs::create_directories(at / "movies");
     console.set_sink([this](std::string_view line) { said += std::string(line) + "\n"; });
+    remake(host());
+  }
+  mv::MovieHost host() {
     mv::MovieHost h;
     h.refuses = [this] { return no; };
     h.stage = [this](const mv::Script&, const mv::FilmFiles&, mv::Stage& s, std::string&) {
@@ -43,6 +46,10 @@ struct Game {
       std::ranges::fill(p.rgba, uint8_t(90));
       return true;
     };
+    return h;
+  }
+  void remake(const mv::MovieHost& h) {
+    deck.reset();
     deck = std::make_unique<mv::MovieDeck>(console, h);
   }
   ~Game() { fs::remove_all(at); }
@@ -129,6 +136,13 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   for (int i = 0; i < 4; i++) g.deck->frame(0.1);
   CHECK(!g.deck->playing());
   CHECK(g.said.find("figure guard: ") != g.said.npos && g.said.find("gone") != g.said.npos);
+  g.said.clear();
+  g.film("demo first round.demo\nplayer ada \"Ada\"\nscene \"s\" from first 1 to 3\n");
+  g.type("movie_has night caught");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(g.said.find("demo first 0:04.50 Ada caught Bo at the door") != g.said.npos);
+  CHECK(g.said.find("figure") == g.said.npos);
+  g.film(kFilm, 2);
   g.type("movie_sheet night cuts");
   g.type("movie_then echo sheeted");
   for (int i = 0; i < 9; i++) g.deck->frame(0.1);
@@ -137,6 +151,27 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   g.type("movie_save night 64x36@10 scene s");
   for (int i = 0; i < 60; i++) g.deck->frame(0.1);
   CHECK(fs::exists(g.at / "movies/night.mp4"));
+}
+
+TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {
+  Game g;
+  g.film("page \"a\"\n  wait 0.5\npage \"b\" with dissolve 1\n  wait 2\n");
+  bool loaded = false;
+  int kept = 0;
+  mv::MovieHost h = g.host();
+  h.ready = [&](const mv::Moment& m) { return m.t < 0.45 || loaded; };
+  h.keep = [&](ge::ui::Image& i) {
+    kept++;
+    i = ge::ui::make_image(8, 8, {1, 1, 1, 1});
+    return true;
+  };
+  g.remake(h);
+  g.type("movie_play night");
+  for (int i = 0; i < 12; i++) g.deck->frame(0.1);
+  CHECK(g.deck->playing() && g.deck->at() < 0.55 && kept == 0);
+  loaded = true;
+  for (int i = 0; i < 6; i++) g.deck->frame(0.1);
+  CHECK(kept == 1 && g.deck->at() > 0.9);  // once for the whole dissolve
 }
 
 TEST(refused_where_it_may_not_play) {
@@ -210,4 +245,39 @@ TEST(a_film_in_numbers) {
   int rows = 0;
   while (std::getline(in, line)) rows += !line.starts_with('#');
   CHECK(rows == 1 + 61 * 2);
+}
+
+TEST(a_film_from_above) {
+  Game g;
+  mv::MovieHost h = g.host();
+  int asked = 0;
+  h.above = [&](const mv::MapAsk& ask, ge::overview::Picture& out) {
+    asked++;
+    return mv::practice_above(ask, out);
+  };
+  g.remake(h);
+  g.film(std::string(mv::practice_pages()));
+  g.type("movie_map night");
+  g.type("movie_then echo after");
+  for (int i = 0; i < 2000 && g.said.find("after") == std::string::npos; i++)
+    g.deck->frame(1.0 / 60);
+  // The two scenes and the whole film; a page has no map.
+  CHECK(asked == 3 && !g.deck->playing());
+  for (const char* name : {"night-scene-3.png", "night-scene-5.png", "night.png"})
+    CHECK_MSG(fs::exists(g.at / "movies/maps" / name), name);
+  CHECK(!fs::exists(g.at / "movies/maps/night-scene-1.png"));
+  // One scene of eight shots: the whole, and four shots each.
+  std::string busy =
+      "map hall\nactor r figure guard at 100 200 0\ncamera c at 40 40 60 looks at r\n"
+      "camera d at 200 40 60 looks at r\nscene \"s\"\n";
+  for (int i = 0; i < 4; i++) busy += "  cut to c\n  wait 0.3\n  cut to d\n  wait 0.3\n";
+  g.film(busy);
+  g.said.clear();
+  g.type("movie_map night");
+  g.type("movie_then echo after");
+  for (int i = 0; i < 2000 && g.said.find("after") == std::string::npos; i++)
+    g.deck->frame(1.0 / 60);
+  CHECK(asked == 6);
+  for (const char* name : {"night-scene-1-shots-1-4.png", "night-scene-1-shots-5-8.png"})
+    CHECK_MSG(fs::exists(g.at / "movies/maps" / name), name);
 }
