@@ -84,9 +84,9 @@ std::vector<MenuEvent> press(Menu& m, std::string_view id) {
 TEST(menu_has_the_classic_pages_and_rows) {
   const Menu m = sm::build_menu();
   const Page& root = *m.page("main");
-  CHECK(root.items.size() == 6);  // no HELP: its pages show only at the free episode's end
-  const char* rows[] = {"games", "single", "multi", "demos", "options", "quit"};
-  for (size_t i = 0; i < 6; i++) CHECK(root.items[i].id == rows[i]);
+  CHECK(root.items.size() == 7);  // no HELP: its pages show only at the free episode's end
+  const char* rows[] = {"games", "single", "multi", "demos", "films", "options", "quit"};
+  for (size_t i = 0; i < 7; i++) CHECK(root.items[i].id == rows[i]);
   for (const char* p : {"single", "multi", "host", "setup", "options", "video", "help", "quit"})
     CHECK_MSG(m.page(p) != nullptr, std::string("no page ") + p);
   CHECK(m.page("single")->items.size() == 4);  // three rows, as the classic strip, and BACK
@@ -104,6 +104,43 @@ TEST(menu_has_the_classic_pages_and_rows) {
   CHECK(m.page("enhanced") == nullptr);
   CHECK(item(m, "options", "weather") == nullptr);  // no weather over the classic levels
   CHECK((item(m, "video", "r_quality") != nullptr) == SE_CLASSIC_ENHANCE);
+}
+
+TEST(films_lists_the_movies_folder_and_plays_or_saves_one) {
+  World w;
+  const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_films_page_test";
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir / "movies" / "stills");
+  for (const char* f : {"night duel.ges", "arena.gesz", "arena.ges", "arena.mp4"})
+    std::ofstream(dir / "movies" / f) << "movie";
+  w.con.set_search_path({dir});
+  for (const char* c : {"movie_play", "movie_save"})
+    w.con.add_command(c, "", [&w, c](ge::console::Console&, const ge::console::Args& a) {
+      w.ran.push_back(std::string(c) + "|" + a[1] + (a.size() > 2 ? "|" + a[2] : ""));
+    });
+  for (const sm::MenuTable* table : {&sm::classic_menu(), &sm::q2_menu()}) {
+    w.ran.clear();
+    sm::Host host{.console = &w.con, .table = table};
+    Menu m = sm::build_menu(*table);
+    sm::refresh(m, host);
+    const auto go = [&](std::string_view id) {
+      sm::Outcome last = sm::Outcome::none;
+      for (const MenuEvent& e : press(m, id))
+        if (const sm::Outcome o = sm::apply_event(e, m, host); o != sm::Outcome::none) last = o;
+      return last;
+    };
+    go("films");
+    CHECK(m.top().id == "films");
+    CHECK(m.top().items.size() == 3);  // two films, once each, and BACK
+    CHECK(m.top().items[0].text == "arena" && m.top().items[1].text == "night duel");
+    go("film:night duel");
+    CHECK(m.top().id == "film" && item(m, "film", "name")->text == "night duel");
+    sm::refresh(m, host);
+    CHECK(go("play") == sm::Outcome::close && go("editor") == sm::Outcome::close);
+    CHECK(w.ran.size() == 2 && w.ran[0] == "movie_play|night duel" &&
+          w.ran[1] == "movie_save|night duel|editor");
+  }
+  std::filesystem::remove_all(dir);
 }
 
 TEST(play_rows_dim_until_a_game_is_open) {

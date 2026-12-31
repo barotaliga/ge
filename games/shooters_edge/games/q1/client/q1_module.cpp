@@ -20,6 +20,7 @@
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/q1_film.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/client/q1_skies.hpp"
 #include "shooters_edge/games/q1/client/q1_trim.hpp"
@@ -80,6 +81,7 @@ const ClientModule q1_client_module{
     .modelless_is_hidden = true,
     .sample_recording = &q1_sample_recording,
     .adapter = &qw_adapter,
+    .film_cast = &q1_film_cast,
     .sky_rows = &q1_sky_rows,
     .window_rows = &q1_window_rows,
     .add_cvars = &add_q1_cvars,

@@ -48,6 +48,7 @@
 #include "render/bloom.hpp"
 #include "render/casings.hpp"
 #include "render/clouds.hpp"
+#include "render/dof.hpp"
 #include "render/explosions.hpp"
 #include "render/far_land.hpp"
 #include "render/fog.hpp"
@@ -232,7 +233,8 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   ::ge::render::FrameGroup frame;  // group 0, and its parts for the passes that read few
   // The post pass's groups: [look][the history it reads] (classic, modern; with r_scale under 1
   // the TAA history the last resolve wrote, else the HDR target for both).
-  wgpu::BindGroup post_group[2][2];
+  // The third is the modern one with a film's lens (world_draw_lens.cpp), once one was asked for.
+  wgpu::BindGroup post_group[3][2];
   // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
   // resolve to the output while it is under 1 or smoothed at full size (its jitter counted by
   // `taa_frame`).
@@ -278,7 +280,9 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   ba::BspProbe room;
   TeleView tele;  // the view through a teleporter (r_teleports_view)
   gr::FrameHistory history;
-  gr::Post post[2];
+  gr::Post post[3];
+  gr::Dof lens;            // a film camera's depth of field, made while `lens_made`
+  bool lens_made = false;  // by the first frame with one
   // The 2D with the software renderers' whole-screen tint over it, drawn in the 2D's place; empty
   // in a frame with none.
   ge::ui::DrawList tinted_2d;
@@ -570,6 +574,12 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
 // The look the world is drawn in: the one it was read for until it is made again (world_draw.cpp).
 look::Look world_look(const WorldDraw& f);
 
+// A film's lens (world_draw_lens.cpp): bound to the frame's targets, and set for this frame before
+// anything of it is staged. Gives the post pass to draw with: `p`, or the one with the lens.
+inline constexpr int kPostLens = 2;
+void bind_film_lens(ge::gpu::Device& d, WorldDraw& f, const wgpu::TextureView inputs[2]);
+int prepare_film_lens(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx, int p);
+
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
   f.resolved = f.picture && look::resolves(*f.picture, world_look(f));
@@ -612,6 +622,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   for (int p = 0; p < 2; ++p)
     for (int k = 0; k < 2; ++k)
       f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
+  bind_film_lens(d, f, inputs);
   gr::bind_particle_targets(d, f.particles, f.targets);
   if (!f.explosions_later) gr::bind_explosion_targets(d, f.explosions, f.targets);
   if (!f.strikes_later) gr::bind_strike_targets(d, f.strikes, f.targets);

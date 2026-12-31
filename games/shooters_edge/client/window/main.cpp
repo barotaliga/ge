@@ -441,6 +441,7 @@ int run_main(int argc, char** argv) {
   cl::add_place_cvars(console.cvars(), sp::game_or_home(args.profile).place_range);
   // controls_record, controls_play and the rest: before the + lines, which may play one.
   ge::platform::ControlsDeck deck(console, main_window::controls_host(early, stages));
+  main_window::WindowFilmsPtr films = main_window::window_films(early, stages);  // movie_play ...
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
   cl::settle_settings(console.cvars(), chosen, data.folders);
@@ -907,6 +908,7 @@ int run_main(int argc, char** argv) {
                     .router = router,
                     .devices = devices,
                     .deck = deck,
+                    .films = films,
                     .frame_start_ns = frame_start_ns,
                     .game_t = game_t,
                     .gate = gate,
@@ -986,6 +988,7 @@ int run_main(int argc, char** argv) {
     if (end.kind == FrameEnd::stop) break;
   }
   main_window::note_watched(*stages);  // a demo still up
+  main_window::close_films(*films, speaker.get());
   deck.close();  // a recording under way ends well; one played gives the settings back, then saved
   if (quit) {    // the player's exit hook first (f_exit, console/cfg.hpp), then the save
     ge::console::run_exit_hook(console);
