@@ -57,6 +57,16 @@ TEST(a_clip_is_read_off_the_demos_clock) {
   CHECK(why.find("--from=soon") != std::string::npos && why.find("m:ss") != std::string::npos);
 }
 
+TEST(pictures_of_demos_take_a_folder_a_format_and_a_size) {
+  cl::Args a;
+  std::string error;
+  CHECK(parse_words(
+      {"-demopictures", "demos", "--out=shots", "--format=png", "--size=640x480", "-again"}, a,
+      error));
+  CHECK(a.demopictures == "demos" && a.out == "shots" && a.format == "png" && a.again);
+  CHECK(a.width == 640 && a.height == 480 && !cl::played_live(a));
+}
+
 TEST(benchmark_names_its_new_name) {
   cl::Args a;
   std::string why;
