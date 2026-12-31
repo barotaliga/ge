@@ -599,6 +599,7 @@ TEST(zoom_narrows_the_view_and_slows_the_mouse_while_held) {
 TEST(view_height_lifts_the_eye_and_stops_the_bob) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
+  v.set("v_bob", "0.02", con::Source::local);  // the classic bob, off to begin with
   cl::ViewState st;
   cl::apply_view_cvars(w.camera, st);
   CHECK(st.row.eye_lift_m == 0 && st.row.bob > 0);  // 0: the game's own eye and bob
@@ -719,7 +720,7 @@ TEST(every_game_starts_with_the_same_wide_and_still_view) {
     for (const auto& [name, value] :
          {std::pair{"fov", "110"}, std::pair{"r_viewmodel_fov", "95"},
           std::pair{"v_rollangle", "0"}, std::pair{"r_viewmodel_sway", "0"},
-          std::pair{"v_breath", "0"}}) {
+          std::pair{"v_breath", "0"}, std::pair{"v_bob", "0"}}) {
       const con::Cvar* c = v.find(name);
       CHECK_MSG(c != nullptr && c->value == value && c->is_default(),
                 std::string(game.id) + ": " + name + " is " + (c ? c->value : "missing"));
@@ -729,5 +730,11 @@ TEST(every_game_starts_with_the_same_wide_and_still_view) {
     if (id != "q3" && id != "rtcw") continue;
     const con::Cvar* lean = v.find("cg_runroll");
     CHECK(lean != nullptr && lean->number == 0 && lean->is_default());
+    // So is Quake III Arena's own bob, as v_bob is.
+    if (id != "q3") continue;
+    for (const char* name : {"cg_bobup", "cg_bobpitch", "cg_bobroll"}) {
+      const con::Cvar* bob = v.find(name);
+      CHECK_MSG(bob != nullptr && bob->number == 0 && bob->is_default(), name);
+    }
   }
 }

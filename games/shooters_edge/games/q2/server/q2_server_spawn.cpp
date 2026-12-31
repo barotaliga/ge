@@ -201,16 +201,19 @@ void register_cvars(Q2Server& s) {
        .help = "The aim help's leeway up and down for a player granted it, in units at the target.",
        .values = "0: no vertical help; N: that many units (48 the default)"});
   // The view's motion (games/shooters_edge/games/q2/defs/q2_view.hpp): the run's tilt and the
-  // stride's bob. The lean is off to begin with, as v_rollangle is; Q2ViewSettings keeps the
-  // original's.
+  // stride's bob. The lean and the bob are off to begin with, as v_rollangle and v_bob are;
+  // Q2ViewSettings keeps the original's.
   for (const auto& [name, fallback, help] :
        {std::tuple{"run_pitch", "0.002", "How far running forward dips the view, a unit of speed."},
         std::tuple{"run_roll", "0",
                    "How far running sideways rolls the view, a unit of speed (0.005 in the "
                    "original)."},
-        std::tuple{"bob_up", "0.005", "How far the stride lifts the eye, a unit of speed."},
-        std::tuple{"bob_pitch", "0.002", "How far the stride nods the view, a unit of speed."},
-        std::tuple{"bob_roll", "0.002", "How far the stride rocks the view, a unit of speed."}})
+        std::tuple{"bob_up", "0",
+                   "How far the stride lifts the eye, a unit of speed (0.005 in the original)."},
+        std::tuple{"bob_pitch", "0",
+                   "How far the stride nods the view, a unit of speed (0.002 in the original)."},
+        std::tuple{"bob_roll", "0",
+                   "How far the stride rocks the view, a unit of speed (0.002 in the original)."}})
     s.cvars.add({.name = name,
                  .fallback = fallback,
                  .flags = con::kServer,
