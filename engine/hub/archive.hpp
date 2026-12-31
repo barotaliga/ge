@@ -61,6 +61,14 @@ struct DemoTeam {
   bool scored = false;
 };
 
+// A picture inside the recording (demo_pictures.hpp), by its place there.
+struct DemoPicture {
+  int64_t time_ms = 0;
+  int width = 0, height = 0;
+  bool result = false;  // the closing scores; else a moment of the match
+  std::string text;
+};
+
 struct DemoRow {
   std::string sha;  // 64 lower-case hex characters
   std::string game;
@@ -81,6 +89,7 @@ struct DemoRow {
   uint64_t report_id = 0;
   int64_t report_start_s = 0;
   std::string report_server;
+  std::vector<DemoPicture> pictures;
 };
 
 struct ArchiveStats {
@@ -161,7 +170,8 @@ DemoPage archive_search(const Archive& a, const DemoQuery& q, int64_t now_s);
 // THE ARCHIVE'S PATHS (archive_api.cpp): `/v1/demos` (the search as JSON: rows, total, page,
 // pages; the scores when asked for), `/v1/demos/{sha256}` (one demo's summary),
 // `/d/{abc}/{sha256}.ged` (the file, cached a year), `/r/{abc}/{sha256}.inputs` (a run's) and
-// `/d/{abc}/{sha256}.json` (its summary). True when `target` is one of them, with the answer in
+// `/d/{abc}/{sha256}.json` (its summary), `/d/{abc}/{sha256}-{n}.jpg` (a picture inside it,
+// demo_pictures.hpp). True when `target` is one of them, with the answer in
 // `out`; a hub with no archive (`a` null) answers them 404 with the flag to pass.
 bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, Answer& out);
 std::string demo_json(const DemoRow& r, const std::string& plays = "");

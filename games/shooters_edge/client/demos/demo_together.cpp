@@ -398,6 +398,7 @@ TimedemoStep take_view(Together& m, int on, int to, double match_s, Timedemo& t,
   next.run.quit_after = t.quit_after;
   next.run.smooth = t.smooth;
   next.run.lerp.curve = t.lerp.curve;
+  next.run.lerp.even = t.lerp.even;
   next.run.lerp.strides = t.lerp.strides;
   // A demo ends when its last frame is read: stood a moment short of it.
   const TimedemoStep step = demo_seek(next.run, line, error);

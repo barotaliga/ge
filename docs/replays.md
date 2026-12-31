@@ -839,7 +839,12 @@ reads and writes it, which every program here uses:
 - **`replay/metadata_own.hpp`**: what a `.ged` says of itself (M184): the whole JSON, packed, as the
   final meta's word `metadata`. `own_of_file` reads it off the file's end, `write_own` puts it into any
   `.ged` (and closes one that broke off), `cut_to` makes it right for a trimmed one. The bytes:
-  [`ged.md`](ged.md).
+  [`ged/README.md`](ged/README.md).
+- **`replay/pictures.hpp`**: small pictures inside a `.ged` (M201), the final meta's word `pictures`:
+  `make_picture` makes a drawn frame small (about 480x270 in its own shape) and encodes it,
+  `put_pictures` writes them into any `.ged`, `pictures_of_file` reads them off its end. DEMOS and the
+  hub show them by themselves (`replay/picture_shelf.hpp` reads the picked recording's on a thread).
+  The bytes and the limits: [`ged/README.md`](ged/README.md) § 9.
 - **`replay/metadata_block.hpp`**: the standard's metadata block (its § 10.1) at the end of a demo of any
   other format: found, read, written and taken out without knowing the format. Every reader here finds
   one first and hands the game's own reader what stands before it. Nothing writes one into a game's
