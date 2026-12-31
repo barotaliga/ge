@@ -128,6 +128,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   // A full-colour game's other folders of 2D pictures its HUD and menus draw, beside `pictures`
   // (Quake III Arena's item icons, menu art, Team Arena's menu assets, level shots).
   std::span<const std::string_view> more_pictures = {};
+  // Which list `more_pictures` is, counted from 1: raised when a folder joins it, so a cache made
+  // of the shorter list draws the new folder's (enhance/pipeline.cpp).
+  int more_pictures_version = 1;
   // The first palette index the game draws at full brightness (a texture's, a skin's): Quake's
   // last 32 colours; 256 for a game whose texels are all lit by the light (Quake II, whose lamps
   // are its surface lights, `bsp::Texture::lamp`).
@@ -251,7 +254,8 @@ inline constexpr ReleasePack kRtcwReleases[] = {
      "bb6ee2302de55cd35a3145b790e43958fa92a98d3494b9fa96b457d030b0c05d", 2},
 };
 
-inline constexpr std::string_view kRtcwMorePictures[] = {"fonts/", "icons/", "ui/", "levelshots/"};
+inline constexpr std::string_view kRtcwMorePictures[] = {"fonts/", "icons/", "ui/", "ui_mp/",
+                                                         "levelshots/"};
 
 inline constexpr Profile kProfiles[] = {
     {
@@ -370,6 +374,7 @@ inline constexpr Profile kProfiles[] = {
         .words = {kRtcwMetal, kRtcwWood, kRtcwStone},
         .releases = kRtcwReleases,
         .more_pictures = kRtcwMorePictures,
+        .more_pictures_version = 2,  // 2: the multiplayer's (ui_mp/)
         .tga_from_bottom = true,
         .pack_things = true,
     },
