@@ -78,6 +78,18 @@ TEST(pages_need_no_map_and_scenes_after_them_find_their_camera) {
   CHECK(mv::moment_at(p, 1.5).actors.empty() && mv::moment_at(p, 2.5).actors.size() == 1);
 }
 
+TEST(someone_only_pages_show_needs_no_place) {
+  mv::Plan p;
+  CHECK(planned("actor r figure guard\npage \"a\"\n  r shown at 0.5 0.5 size 0.5\n  wait 1\n", p));
+  CHECK(mv::moment_at(p, 0.5).actors.size() == 1);
+  const std::string map = "map hall\ncamera c at 9 9 9\nactor r figure guard\n";
+  CHECK(planned(map + "page \"a\"\n  r shown at 0.5 0.5\n  wait 1\nscene \"s\"\n  wait 1\n", p));
+  CHECK(mv::moment_at(p, 0.5).actors.size() == 1 && mv::moment_at(p, 1.5).actors.empty());
+  std::string says;
+  CHECK(!planned(map + "scene \"s\"\n  r says \"Hello\"\n", p, &says));
+  CHECK_MSG(says.find("say where \"r\" is") != says.npos, says);
+}
+
 TEST(a_title_comes_stays_and_goes) {
   mv::Plan p;
   CHECK(

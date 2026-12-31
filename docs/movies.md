@@ -135,7 +135,7 @@ page "The end" with dissolve
 | Line | What |
 | --- | --- |
 | `page "<name>" [over <colour>` or `over picture <file>]` | Black without a word. A picture covers it |
-| `<actor> shown at <across> <down> [size <s>] [turned <deg>] [turning <deg a second>]` | On a page: where in the picture, 0 to 1 each way, and how much of its height they fill. It plays its animations, holds and speaks as anywhere |
+| `<actor> shown at <across> <down> [size <s>] [turned <deg>] [turning <deg a second>]` | On a page: where in the picture, 0 to 1 each way, and how much of its height they fill. It plays its animations, holds and speaks as anywhere. Someone only pages show needs no `at` |
 | `title "<row>" ["<row>" ...]` | Rows of words, on a page or over a scene |
 | `picture <file>` | A `.png`, `.jpg` or `.tga`, see-through where it is |
 | `credits over <t>` ... `end` | Rows that roll up: one in the middle, or a part and a name; `""` is a gap |

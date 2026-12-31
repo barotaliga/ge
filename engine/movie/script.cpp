@@ -152,8 +152,6 @@ struct Reader {
     if (a.figure.empty() == a.model.empty())
       w.refuse(prop ? "a prop needs `model <file>`"
                     : "an actor needs `figure <name>` or `model <file>`, one of them");
-    else if (!a.at.given)
-      w.refuse("say where \"" + a.name + "\" is: at <mark>, or at <x> <y> <z>");
     else
       s.actors.push_back(a);
   }
@@ -638,6 +636,27 @@ struct Reader {
     }
   }
 
+  // Whether anything on the map has to do with him: then he needs a place there.
+  static bool names(const std::vector<Direction>& ds, const std::string& who) {
+    const auto is = [&](const Place& p) { return p.name == who; };
+    return std::ranges::any_of(ds, [&](const Direction& d) {
+      return d.who == who || std::ranges::any_of(d.places, is) || std::ranges::any_of(d.via, is) ||
+             is(d.facing.toward) || names(d.inside, who);
+    });
+  }
+  bool on_the_map(const std::string& who) const {
+    const auto is = [&](const Place& p) { return p.name == who; };
+    return std::ranges::any_of(
+               s.scenes, [&](const auto& x) { return !x.page && names(x.directions, who); }) ||
+           std::ranges::any_of(s.marks, [&](const auto& m) { return is(m.facing.toward); }) ||
+           std::ranges::any_of(s.actors,
+                               [&](const auto& a) { return is(a.at) || is(a.facing.toward); }) ||
+           std::ranges::any_of(s.cameras, [&](const auto& c) {
+             return c.follows == who || is(c.at) || is(c.facing.toward) ||
+                    std::ranges::any_of(c.looks_at, is) || std::ranges::any_of(c.focus_on, is);
+           });
+  }
+
   void read(std::string_view text) {
     for (const auto& [n, raw] : input::text::lines(text)) {
       line = n;
@@ -658,6 +677,13 @@ struct Reader {
     for (const MarkLine& m : s.marks) check(m.line, m.facing);
     for (const ActorLine& a : s.actors)
       if (a.player.empty()) check(a.line, a.at), check(a.line, a.facing);
+    // Someone only pages show needs no place, and is in no scene.
+    for (ActorLine& a : s.actors) {
+      if (!a.player.empty() || a.at.given) continue;
+      a.hidden = true;
+      if (on_the_map(a.name))
+        bad(a.line, "say where \"" + a.name + "\" is: at <mark>, or at <x> <y> <z>");
+    }
     for (const CameraLine& c : s.cameras) {
       check(c.line, c.at);
       check(c.line, c.facing);

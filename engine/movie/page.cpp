@@ -14,8 +14,7 @@
 namespace ge::movie {
 namespace {
 
-constexpr double kPageTan = 0.2;      // of half the page's height: a long lens, so nobody bulges
-constexpr double kWindow = 16.0 / 9;  // the shape a film without one is taken to have
+constexpr double kPageTan = 0.2;  // of half the page's height: a long lens, so nobody bulges
 constexpr double kEyesToTop = 1.1;
 constexpr double kPropTall = 32;
 

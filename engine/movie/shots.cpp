@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "movie/page.hpp"
 #include "movie/words.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
@@ -112,7 +113,7 @@ bool still(const Plan& plan, double t, const FilmHooks& hooks, const Art* art, i
 
 Sheet::Sheet(const Plan& plan, const Art* art, std::vector<double> times, int columns, int width)
     : plan_(plan), art_(art), times_(std::move(times)), columns_(columns), width_(width) {
-  const double shape = plan.script.picture > 0 ? plan.script.picture : 16.0 / 9;
+  const double shape = plan.script.picture > 0 ? plan.script.picture : kWindow;
   height_ = std::max(2, static_cast<int>(std::lround(width / shape)));
   columns_ = std::max(1, std::min(columns, static_cast<int>(times_.size())));
   const int rows = (static_cast<int>(times_.size()) + columns_ - 1) / columns_;
@@ -126,8 +127,19 @@ bool Sheet::next(const FilmHooks& hooks, std::string& error) {
   const Moment m = moment_at(plan_, t);
   lab::Picture big;
   // Drawn at twice the size: thin things stay whole when it is shrunk.
-  if (!still(plan_, t, hooks, art_, width_ * 2, height_ * 2, big, error)) return false;
-  const lab::Picture small = lab::resized(big, width_, height_);
+  // In a window as the film's own is, its bars cut away after: the lens is that window's.
+  const int w2 = width_ * 2, h2 = height_ * 2;
+  const int w = std::max(w2, static_cast<int>(std::lround(h2 * kWindow))),
+            h = std::max(h2, static_cast<int>(std::lround(w2 / kWindow)));
+  if (!still(plan_, t, hooks, art_, w, h, big, error)) return false;
+  const Frame f = frame_of(plan_.script.picture, w, h);
+  const int x0 = static_cast<int>(f.x), y0 = static_cast<int>(f.y);
+  lab::Picture inside =
+      lab::create_picture(static_cast<int>(f.w), static_cast<int>(f.h), {0, 0, 0});
+  for (int r = 0; r < inside.height; r++)
+    std::copy_n(big.rgba.begin() + std::ptrdiff_t{4} * ((y0 + r) * w + x0), 4 * inside.width,
+                inside.rgba.begin() + std::ptrdiff_t{4} * r * inside.width);
+  const lab::Picture small = lab::resized(inside, width_, height_);
   const int x = kGap + static_cast<int>(next_) % columns_ * (width_ + kGap);
   const int y = kGap + static_cast<int>(next_) / columns_ * (height_ + kStrip + kGap);
   for (int r = 0; r < height_; r++)

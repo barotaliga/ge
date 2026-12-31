@@ -17,6 +17,9 @@
 namespace ge::movie {
 
 camera::Pose page_pose();
+// The window a lens is meant for, and the shape of a film that says none.
+inline constexpr double kWindow = 16.0 / 9;
+
 Vec3 page_place(const Plan& plan, const ActorTrack& actor, const Posed& posed);
 Flat flat_at(const Block& block, double t);
 // The transition at `t` into `m`: its fade, its white or its join.

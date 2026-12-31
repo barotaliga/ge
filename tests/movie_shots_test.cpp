@@ -38,4 +38,18 @@ TEST(times_and_a_sheet) {
   std::string error;
   while (!sheet.finished()) CHECK(sheet.next(hooks, error));
   CHECK(drawn == 5 && sheet.picture().width == 3 * 170 + 10);
+
+  // The game draws the window the lens is meant for; the sheet shows what the bars leave of it.
+  plan.script.picture = 2.39;
+  int wide = 0, high = 0;
+  hooks.draw = [&](const mv::Moment&, ge::lab::Picture& p, std::string&) {
+    wide = p.width, high = p.height;
+    std::ranges::fill(p.rgba, uint8_t(200));
+    return true;
+  };
+  mv::Sheet narrow(plan, nullptr, {plan.seconds / 2}, 1, 239);
+  CHECK(narrow.next(hooks, error) && std::abs(double(wide) / high - 16.0 / 9) < 0.01);
+  const ge::lab::Picture& p = narrow.picture();
+  const auto at = [&](int x, int y) { return p.rgba[size_t(4) * size_t(y * p.width + x)]; };
+  CHECK(at(20, 11) > 150 && at(20, 10 + 98) > 150);  // no bar at its top nor at its foot
 }
