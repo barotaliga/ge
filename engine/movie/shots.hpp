@@ -22,6 +22,13 @@ struct Span {
 Span span_of(const Plan& plan, int scene);
 int scene_at(const Plan& plan, double t);
 // By name in any case, or by number from 1; -1: none.
+// A span with more than six shots in it as pieces of at most five, in order, each with the numbers
+// of its first and last shot in the film; nothing when it has fewer.
+struct ShotsSpan {
+  Span span;
+  int first = 0, last = 0;  // from 1
+};
+std::vector<ShotsSpan> by_shots(const Plan& plan, Span span);
 int scene_named(const Plan& plan, const std::string& word);
 
 struct Look {
@@ -37,14 +44,16 @@ std::vector<double> times_of(const Plan& plan, Span span, const Look& look);
 std::string where_text(const Plan& plan, double t);
 std::string camera_text(const Plan& plan, const Moment& m);
 
-// The moment as a finished picture, words and bars and all.
-bool still(const Moment& m, const FilmHooks& hooks, int width, int height, lab::Picture& out,
-           std::string& error);
+// The film at `t` as a finished picture, words and bars and all.
+bool still(const Plan& plan, double t, const FilmHooks& hooks, const Art* art, int width,
+           int height, lab::Picture& out, std::string& error);
 
 // Many small ones on one picture, taken one at a time so a window lives on.
 class Sheet {
  public:
-  Sheet(const Plan& plan, std::vector<double> times, int columns = 4, int width = 480);
+  // `art`: the film's fonts and pictures, which outlive it.
+  Sheet(const Plan& plan, const Art* art, std::vector<double> times, int columns = 4,
+        int width = 480);
   bool finished() const { return next_ >= times_.size(); }
   double time() const { return times_[next_]; }
   size_t size() const { return times_.size(); }
@@ -53,6 +62,7 @@ class Sheet {
 
  private:
   const Plan& plan_;
+  const Art* art_;
   std::vector<double> times_;
   int columns_, width_, height_;
   size_t next_ = 0;

@@ -24,6 +24,7 @@
 #include "movie/film.hpp"
 #include "movie/moment.hpp"
 #include "movie/practice.hpp"
+#include "movie/shots.hpp"
 #include "movie/trace.hpp"
 
 namespace {
@@ -35,19 +36,13 @@ using ge::core::Vec3;
 
 constexpr gl::Rgba kFloor{66, 72, 84}, kLine{92, 100, 116}, kWallLine{150, 158, 172};
 constexpr gl::Rgba kRook{232, 150, 60}, kKnox{110, 190, 240}, kProp{150, 130, 90};
-constexpr gl::Rgba kWords{250, 240, 200}, kBlack{0, 0, 0};
-
-gl::Rgba faded(gl::Rgba c, double fade) {
-  const auto f = [&](uint8_t v) { return static_cast<uint8_t>(double(v) * (1 - fade)); };
-  return {f(c.r), f(c.g), f(c.b)};
-}
+constexpr gl::Rgba kWords{250, 240, 200};
 
 struct Stroke {
   gl::Picture& pic;
   sk::Lens lens;
-  double fade;
   void line(const Vec3& a, const Vec3& b, gl::Rgba c, double thick = 1) {
-    sk::segment(pic, lens, a, b, faded(c, fade), thick);
+    sk::segment(pic, lens, a, b, c, thick);
   }
 };
 
@@ -87,19 +82,25 @@ void figure(Stroke& s, const mv::Plan& plan, const mv::ActorMoment& a) {
   double x = 0, y = 0;
   sk::screen(s.lens, head, x, y);
   const double r = 5.5 / (head.z * s.lens.b.ty) * s.lens.h * 0.5;
-  gl::fill_disc(s.pic, x, y, r + 1, faded(c, s.fade));
+  gl::fill_disc(s.pic, x, y, r + 1, c);
   // The nose says where he looks, the bar over his head how far his mouth is open.
   const double lx = sk::libm::sin(a.look_yaw), lz = sk::libm::cos(a.look_yaw);
   const Vec3 h = at(0, 0, tall * 0.94);
   s.line(h, {h.x + lx * 14, h.y, h.z + lz * 14}, kWords, 2);
   if (a.speaking)
-    gl::fill_rect(s.pic, x - 1, y - r - 4 - 14 * a.mouth, 3, 2 + 14 * a.mouth,
-                  faded(kWords, s.fade));
+    gl::fill_rect(s.pic, x - 1, y - r - 4 - 14 * a.mouth, 3, 2 + 14 * a.mouth, kWords);
 }
 
 gl::Picture frame(const mv::Plan& plan, const mv::Moment& m, int w, int h) {
-  gl::Picture pic = gl::create_picture(w, h, faded({28, 32, 40}, m.fade));
-  Stroke s{pic, {m.pose, sk::basis(m.pose, double(w) / h), w, h}, m.fade};
+  gl::Picture pic = gl::create_picture(w, h, {28, 32, 40});
+  Stroke s{pic, {m.pose, sk::basis(m.pose, double(w) / h), w, h}};
+  if (m.page) {
+    const mv::Tint& t = m.page->over->tint;
+    const auto part = [](float v) { return static_cast<uint8_t>(std::lround(v * 255)); };
+    gl::fill_rect(pic, 0, 0, w, h, {part(t.r), part(t.g), part(t.b)});
+    for (const mv::ActorMoment& a : m.actors) figure(s, plan, a);
+    return pic;
+  }
   for (int i = 0; i <= 640; i += 40)
     for (int j = 0; j < 400; j += 40) {
       const auto g = [](double x, double z) { return Vec3{x, mv::practice_floor(x, z), z}; };
@@ -140,30 +141,27 @@ gl::Picture frame(const mv::Plan& plan, const mv::Moment& m, int w, int h) {
              {255, 190, 70}, 2);
     }
   }
-  if (m.picture > double(w) / h) {
-    const double bar = (h - w / m.picture) / 2;
-    gl::fill_rect(pic, 0, 0, w, bar, kBlack);
-    gl::fill_rect(pic, 0, h - bar, w, bar, kBlack);
+  return pic;
+}
+
+// A storyboard's picture: the world, what lies over it, and the time, camera and lens.
+gl::Picture cell(const mv::Plan& plan, const mv::Art& art, double t, int w, int h,
+                 bool label = true) {
+  const mv::Moment m = mv::moment_at(plan, t);
+  gl::Picture pic = frame(plan, m, w, h);
+  ge::ui::Image held;
+  if (m.join.turn >= mv::Turn::dissolve) {
+    double from = 0;
+    for (const mv::Join& j : plan.joins)
+      if (j.at_s <= t) from = j.at_s;
+    held.width = w, held.height = h;
+    held.rgba = cell(plan, art, from - 1e-3, w, h, false).rgba;
   }
-  int row = 0;
-  for (const mv::Subtitle* t : m.words) {
-    // Two rows at most, as many letters each as fit.
-    std::string rest = t->who.empty() ? t->text : t->who + ": " + t->text;
-    const size_t fits = size_t((w - 12) / gl::kGlyphW);
-    while (!rest.empty()) {
-      size_t cut = rest.size() <= fits ? rest.size() : rest.rfind(' ', fits);
-      if (cut == std::string::npos) cut = fits;
-      const std::string part = rest.substr(0, cut);
-      gl::draw_text(pic, (w - gl::text_width(part)) / 2.0,
-                    (t->title ? h / 2.0 : h - 22.0) + 10 * row++, part, kWords);
-      rest.erase(0, std::min(rest.size(), cut + 1));
-    }
-  }
-  const std::string at = sk::num(m.t, 2) + " " +
-                         (m.camera < 0 ? "EYES OF " + plan.actors[size_t(m.eyes)].name
-                                       : plan.cameras[size_t(m.camera)].name) +
-                         " " + sk::num(m.lens.mm, 0) + "MM BLUR " + sk::num(m.blur, 1);
-  gl::draw_text(pic, 4, 3, at, kLine);
+  mv::draw_over(m, pic, {true, &art, &held});
+  if (label)
+    gl::draw_text(pic, 4, 3,
+                  sk::num(m.t, 2) + " " + mv::camera_text(plan, m) + " BLUR " + sk::num(m.blur, 1),
+                  {150, 158, 172});
   return pic;
 }
 
@@ -179,11 +177,7 @@ void save(gl::Lab& lab, const mv::Plan& plan, const std::string& file) {
     return lab.fail("no such size: " + lab.arg("size"), "next: say it as 720p30 or 1280x720@30");
   mv::FilmHooks hooks;
   hooks.draw = [&](const mv::Moment& m, gl::Picture& p, std::string&) {
-    mv::Moment bare = m;  // the bars and the words are the film's own to draw
-    bare.words.clear();
-    bare.picture = 0;
-    bare.fade = 0;
-    p = frame(plan, bare, o.width, o.height);
+    p = frame(plan, m, o.width, o.height);
     return true;
   };
   hooks.read = [](const std::string&, std::vector<uint8_t>& bytes) {
@@ -214,13 +208,17 @@ double fingerprint(const mv::Moment& m) {
   for (const mv::ActorMoment& a : m.actors)
     sum += a.pos.x + 3 * a.pos.z + 5 * a.yaw + 7 * a.look_yaw + 11 * a.legs.at_s +
            13 * a.legs.clip + 17 * a.legs.last_share + 19 * a.mouth;
-  sum += 29 * m.source.at_s;
+  sum += 29 * m.source.at_s + 31 * m.white + 37 * m.join.share;
+  for (const mv::Flat& f : m.flats)
+    sum += 41 * f.alpha + 43 * f.dx + 47 * f.dy + 53 * f.scale + 59 * f.letters;
   return sum + double(m.words.size()) * 101 + double(m.under.size()) * 211;
 }
 
 void run(gl::Lab& lab) {
-  const bool cuts = lab.arg("film") == "cuts";
-  std::string text(cuts ? mv::practice_cuts() : mv::practice_film());
+  const std::string& film = lab.arg("film");
+  std::string text(film == "cuts"    ? mv::practice_cuts()
+                   : film == "pages" ? mv::practice_pages()
+                                     : mv::practice_film());
   if (const std::string& file = lab.arg("file"); !file.empty()) {
     std::ifstream in(file, std::ios::binary);
     text.assign(std::istreambuf_iterator<char>(in), {});
@@ -300,6 +298,8 @@ void run(gl::Lab& lab) {
 
   // Three pictures a shot: as it begins, half way, and as it ends.
   const int w = 400, h = 225;
+  mv::Art art;
+  art.load(plan.script, {}, {});
   std::vector<gl::Picture> cells;
   std::vector<std::vector<std::string>> rows;
   for (size_t i = 0; i < plan.shots.size(); i++) {
@@ -307,11 +307,12 @@ void run(gl::Lab& lab) {
                  to = i + 1 < plan.shots.size() ? plan.shots[i + 1].from_s : plan.seconds;
     if (to - from < 0.05) continue;
     const int c = plan.shots[i].camera;
-    rows.push_back({c < 0 ? "eyes of " + plan.actors[size_t(plan.shots[i].eyes)].name
-                          : plan.cameras[size_t(c)].name,
+    rows.push_back({c < 0 && plan.shots[i].eyes < 0 ? "a page"
+                    : c < 0 ? "eyes of " + plan.actors[size_t(plan.shots[i].eyes)].name
+                            : plan.cameras[size_t(c)].name,
                     sk::num(from), sk::num(to)});
     for (const double k : {0.02, 0.5, 0.96})
-      cells.push_back(frame(plan, mv::moment_at(plan, from + (to - from) * k), w, h));
+      cells.push_back(cell(plan, art, from + (to - from) * k, w, h));
   }
   lab.table({"THE SHOTS", {"camera", "from (s)", "to (s)"}, rows});
   rows.clear();
@@ -329,6 +330,20 @@ void run(gl::Lab& lab) {
       "Rook walks through the door, not the wall; the two look at each other as they speak; in the "
       "dolly zoom knox stays as large while the room opens behind.";
   lab.shot(shot, sk::sheet(cells, 3, w, h));
+
+  mv::FilmMap map(plan, mv::span_of(plan, -1), "The whole film", {}, mv::practice_above);
+  while (!map.finished()) map.next();
+  for (size_t i = 0; i < map.pictures(); i++) {
+    shot.id = "from-above" + (i == 0 ? "" : "-" + std::to_string(i + 1));
+    shot.title = "THE FILM FROM ABOVE AND FROM THE SIDE";
+    shot.caption =
+        "Everyone's way, the camera's in gold with what it sees, and the time along each. The "
+        "numbers along the edges are the map's own.";
+    shot.look_for =
+        "The ways go through the door; every shot's number stands where its camera begins; no "
+        "label hides another.";
+    lab.shot(shot, map.picture(i));
+  }
 }
 
 const gl::LabSpec kSpec = {
@@ -338,7 +353,9 @@ const gl::LabSpec kSpec = {
     "engine/movie: script, plan, moment",
     "movie",
     "Does a film written as text play as people and cameras move, the same from any moment?",
-    {{"film", "scene", "scene: the hall's staged film; cuts: its frag movie, from a recording"},
+    {{"film", "scene",
+      "scene: the hall's staged film; cuts: its frag movie, from a recording; pages: titles, "
+      "transitions and credits"},
      {"file", "", "a .ges file to play in the practice hall instead of its own film"},
      {"rate", "60", "moments a second"},
      {"save", "", "also save the film here: a .mov for an editor, an .mp4 to upload"},

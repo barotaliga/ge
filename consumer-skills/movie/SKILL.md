@@ -1,0 +1,351 @@
+---
+name: movie
+description: "Use when a player wants to make a film in a game on this engine, from an idea to a finished video: a story played by the game's figures (machinima), a frag movie cut from recorded matches, or both. How to work with the player, finding moments in recordings, every word of the .ges film file with an example (cameras and lenses, actors, dialogue and subtitles, music, effects, title pages, fonts, transitions, credits, config files), looking at stills and sheets, changing it, and saving it for a video site or a video editor. All of it works with no window open."
+---
+
+# Making a film
+
+A film is a text file, `night.ges`, in the game's `movies` folder. You write it, look at it as
+pictures, change it, and save it as a video. The game does the acting and the filming.
+
+## The way of working
+
+1. **Ask the player** what you cannot guess, once and together: what it is about, how long, staged or
+   from recordings (and which, and who the hero is), the mood, the music and voices they have, and
+   where it goes (a video site, or their own video editor).
+2. **See what there is.** `movie_has <film>` in the game's console lists figures and their animations,
+   effects, things to hold, models, sounds, fonts and, for each recording, who is in it, when they lived
+   and what happened when. It needs a film to ask for: begin with the two or three lines that name the
+   `game`, the `map` or the `demo` files, and one empty scene.
+3. **Write the outline first**: the scenes in order, each with one line of what it is for and how long.
+   Show the player that, not the file.
+4. **One scene at a time.** Write it, `movie check` it, look at its sheet, change it. Then the next.
+5. **Look with your own eyes.** Read the sheet as a picture: is the one who matters in the picture, large
+   enough, not cut off, not behind a wall? Does each cut show something new? Never tell the player a scene is
+   good unseen.
+   **Then look at it from above**: `movie_map night scene 2` draws the map with everyone's way, the camera's
+   with what it sees, and the times along them, from the side too when someone leaves the ground. Do
+   it before any drawing of pictures when you stage actors: it shows at once that two meet at the
+   same time and place, that a camera looks past the one it is for, or that a way goes through a wall.
+   Never save a film whose map you have not looked at.
+   A sheet does not move, so also run `movie_trace` on every scene: it finds what shakes, jerks, slides or
+   stands in a wall. Never show the player a film before it says that nothing looks wrong, or before
+   you have looked at each line it gives.
+6. **Titles, sound, subtitles** once the pictures hold. Then the whole film's sheet by its cuts.
+7. **A rough video** for the player to watch, their changes, then the real one.
+
+A film of one to three minutes is long. Shots of 2 to 5 seconds; shorter as it gets faster. A pause
+before the big moment, and one after it.
+
+### With no window
+
+The game's own program runs the console's commands and quits:
+
+```sh
+<game> +exec film.cfg        # film.cfg: movie_sheet night cuts     then: movie_then quit
+<game's CLI> movie check night.ges     # every line that does not read; also `ge movie check`
+<game's CLI> movie show night.ges      # its scenes, cameras and files
+<game's CLI> movie guide               # this text
+```
+
+`movie_then <command>` runs once what was asked is done. Pictures land in `movies/stills`.
+
+| Command | What it gives |
+| --- | --- |
+| `movie_has night [figures, demos, sounds or any word]` | what the game and the recordings have; a word keeps only the lines with it |
+| `movie_sheet night scene 2 [12]` | that many pictures of a scene on one, evenly spread |
+| `movie_sheet night cuts` | one as each shot begins and as each camera move is done |
+| `movie_still 0:12.4 4k` | one picture, large, of the film that is playing |
+| `movie_map night [scene 2]` | the map from above and from the side: who is where when, the camera's way and view; a picture a scene and one of the whole film, in `movies/maps` |
+| `movie_trace night [scene 2]` | what looks wrong as it moves, each with its time and who; and a file of the camera and every model, 60 rows a second |
+| `movie_save night rough scene 2` | a small quick video of one scene |
+| `movie_play night`, `movie_seek 1:05`, `movie_pause`, `movie_scene 2`, `movie_where` | in a window: played, one scene over and over as the file is saved again; where the camera is, as a film writes it |
+| `movie_save night` | an `.mp4` to send or put on a video site as it is; `4k60`, `1080p60`, `2560x1440@30` |
+| `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it; `prores` on a Mac is a seventh of its size |
+| `movie_pack night` | `night.gesz`: the film with all its files, to pass on |
+
+## A whole film
+
+A title page, a scene from a recording, a staged one, and the end:
+
+```ges
+movie "The last quad"
+by "Ada"
+game quake
+map e1m1                              # for the staged scenes; a recording has its own
+picture 2.39                          # a cinema's shape, with bars; or: picture 16 to 9
+config night.cfg
+demo final final-dm3.ged
+player ada "Ada"
+mark lift 480 -300 88
+mark hall 480 100 88 facing 90
+actor rook figure player holds shotgun at lift
+actor knox figure player colours 4 13 at hall facing rook
+camera chase behind ada 110 up 26
+camera wide at 560 -420 180 looks at rook lens 35
+camera close at 440 60 100 looks at knox lens 85 aperture 2
+titles colour gold
+
+page "Opening" over 101820
+  rook shown at 0.75 0.5 size 0.8 turned 40 turning -10
+  rook plays run for 4 meanwhile
+  title "Ada presents" at 0.3 0.45 size 0.1 comes sliding right goes fading for 4
+
+scene "The quad" from final 4:12 to 4:20 with dissolve 1
+  music theme.flac volume 0.7
+  cut to chase
+  on 4:17 speed to 0.25 over 0.3      # slow as the rocket lands
+  on 4:18 cut to eyes of ada
+  on 4:19 speed to 1 over 0.2
+
+scene "After" with black 1
+  cut to wide
+  wide pushes in 60 over 4
+  rook walks to hall
+  rook says "Was that you?" voice rook-01.wav
+  cut to close
+  knox says "Who else?"
+  close dolly zooms to 0.5 over 2
+  fade out over 1
+
+page "The end"
+  credits over 10
+    "Directed by" "Ada"
+    "Filmed on" "dm3 and e1m1"
+    ""
+    "Thank you for watching."
+  end
+```
+
+`#` begins a comment. Words with spaces stand in quotes. A place is a mark's, an actor's, a prop's or a
+camera's name, or three numbers `x y z` as the game counts them (its own position command, or
+`movie_where`, gives them). Times are seconds or `minutes:seconds`.
+
+## When things happen
+
+One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the next
+line until they are done; a cut, a camera's move, a look, a sound, an effect do not. So a scene of
+nothing but cuts and camera moves lasts no time: give it a `wait`.
+
+```ges
+map hall
+actor rook figure guard at 0 0 0
+actor knox figure guard at 80 0 0
+camera wide at 40 -200 60 looks at rook and knox
+scene "Together"
+  cut to wide
+  wait 0.5
+  rook walks to 60 0 0 meanwhile      # the next line begins with this one
+  knox looks at rook
+  together                            # all of these at once; on when the last is done
+    rook says "Now."
+    in order                          # inside it, a run of lines one after another
+      wait 0.6
+      knox plays wave
+    end
+  end
+  at 6 sound bell.wav                 # that far into the scene
+```
+
+In a recording's scene `on 4:17 <line>` begins when the recording is there. A line of `at` or `on`
+does not hold up the others.
+
+## Above the scenes
+
+| Line | |
+| --- | --- |
+| `movie "<name>"`, `by "<who>"`, `game <game>`, `map <map>` | what it is and where |
+| `picture 2.39`, `picture 16 to 9` | the picture's shape; without it the window's |
+| `fov 75`, `sensor 24` | the field of view a film begins with; the height in mm a lens is seen over |
+| `config <file>`, `set <setting> <value>` | the look, § Its look; in a scene too |
+| `mark <name> <x> <y> <z> [facing <degrees or name>]` | a place by name; in a scene too |
+| `actor <name> figure <figure> at <place>` or `model <file>` | with `facing`, `skin <skin>`, `colours <top> <bottom>`, `holds <thing>`, `scale <n>`, `hidden` (until it `appears`) |
+| `prop <name> model <file> at <place>` | something that only stands, or is moved by the film |
+| `camera <name> ...` | § Cameras; in a scene too |
+| `demo <name> <file>`, `player <name> "<name in it>"` | a recording, and someone in it (or `#3`, by number) |
+| `font <name> <file>`, `titles ...`, `subtitles ...` | § Pages and titles |
+
+## Scenes
+
+`scene "<name>"` is a staged one on the film's map, as long as its lines take. `speed to 0.25 over 0.3`
+puts everyone in it in slow motion while the cameras, words and sounds go on as they were.
+`scene "<name>" from <demo> <when> to <when> [at speed <n>]` is a stretch of a recording, as long as the
+stretch; the same moment may be shown again from elsewhere. `speed to 0.25 over 0.3` slows it, `speed to 1`
+brings it back. The players of a recording do what was recorded; everything else (cameras, music, titles,
+effects) works in it. A staged actor cannot walk into it.
+
+Good kills: begin 2 to 4 seconds before, so one sees what they are up against; slow down only the
+last half second; end a second after. Show the victim's side once. Not every kill needs slow motion.
+
+`with <how> [<seconds>]` at the end of a `scene` or `page` line is how it follows the one before:
+`dissolve`, `black`, `white`, `flash`, `wipe left` (or `right`, `up`, `down`); a cut without it. Most
+should be cuts; a dissolve says time or place changed.
+
+## Actors
+
+```ges
+map hall
+mark door 120 40 0
+mark desk 200 40 0 facing 180
+actor rook figure guard at 0 0 0 hidden
+actor knox figure guard holds torch at desk
+prop crate model crate.mdl at 60 80 0
+camera wide at 100 -200 80 looks at rook
+scene "Everything they do"
+  cut to wide
+  rook appears at 0 0 0
+  rook walks to desk via door         # or runs to; round walls by itself where the game knows a way
+  rook turns to 90 over 0.5
+  rook looks at knox                  # with head and eyes, as it goes on; looks ahead: no more
+  rook looks ahead
+  rook says "Hello there." voice hello.wav
+  knox plays wave                     # an animation of its figure, once
+  knox plays fall and stays           # and lies there
+  rook holds shotgun                  # or: holds nothing
+  rook fires at crate
+  crate moves to 60 200 40 over 3 evenly     # carried, not walked: a lift, a flying thing
+  rook jumps to desk high 60          # one throw through the air, its top 60 over the higher end
+  rook stands                         # stops what it is doing
+  rook leaves                         # gone from the scene
+```
+
+Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
+are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
+
+## Cameras
+
+A camera stands `at` a place, or keeps `behind <actor> <n>` (or `ahead of`) with `up <n>` and `side <n>`. It is
+aimed by `looks at <who>` (`and <who>`: the middle of them), or `facing <degrees>` and `tilt <degrees>`.
+
+```ges
+map hall
+actor rook figure guard at 0 0 0
+actor knox figure guard at 80 0 0
+camera wide at 40 -200 60 looks at rook lens 28
+camera close at 60 -40 56 looks at knox lens 85 aperture 2 focus on knox
+camera low at 0 -90 12 facing 90 tilt 15 roll 3 fov 60 handheld 0.3
+camera face ahead of rook 60 up 50 side 8 looks at rook zoom 1.5 focus 60 aperture off
+scene "Every move"
+  cut to wide
+  wide pushes in 60 over 3            # and pulls back 60: a dolly
+  wide slides left 40 over 2          # or right: a track
+  wide rises 80 over 3                # and sinks: a crane
+  wait 3
+  cut to low
+  low pans right 30 over 2            # or left; the head turned
+  low tilts up 10 over 2              # or down
+  low rolls left 5 over 2             # or right
+  low handheld off
+  low shakes 0.8 for 0.7              # a blast near by
+  wait 2
+  cut to close
+  close lens to 135 over 2            # or zooms to 2, or fov to 40
+  close focuses on rook over 1        # the sharpness moves from one to the other
+  close focuses at 120 over 1
+  close aperture to 1.4 over 1
+  close orbits knox 180 over 6
+  wait 6
+  cut to wide
+  wide moves to 0 -300 200 via 100 -250 120 over 5     # its own way, still aimed at rook
+  wide looks at rook and knox over 1
+  wide follows rook behind 90 up 30 side 20 over 1
+  wide follows knox ahead 90 over 1
+  wait 5
+  cut to close
+  close dolly zooms to 0.4 over 1.5 suddenly
+  wait 2
+  cut to eyes of knox                 # through their eyes
+  wait 1
+```
+
+A move begins and ends gently; `evenly` is one pace throughout, `suddenly` is a start with a jerk.
+
+| To say | Do |
+| --- | --- |
+| where we are | a wide lens (20 to 28 mm), high or far, slow or still |
+| two who talk | over one's shoulder at 50 mm, then the other; stay on the same side of both |
+| what they feel | 85 mm, `aperture 2`, close, at the height of the eyes; a slow push in |
+| strength, threat | from below; weakness from above |
+| dread, a sudden understanding | `dolly zooms to 0.4`: they keep their size as the room opens behind them |
+| speed | behind them, a wide lens, low |
+| unease | `handheld 0.3`, `roll 5` |
+
+## Effects, sound, light
+
+```ges
+map hall
+mark hall 100 0 40
+actor rook figure guard at 0 0 0
+camera wide at 40 -200 60 looks at rook
+scene "Everything else"
+  fade in over 1 meanwhile
+  cut to wide
+  music theme.flac volume 0.6 over 2  # over: how long it takes to come in
+  sound bell.wav at hall volume 0.8   # without a place it is heard everywhere
+  effect explosion at hall
+  effect rocket from hall to rook at speed 900
+  trigger door1                       # a thing of the map's own, by the name it has there
+  wait 3
+  music stops over 2
+  fade out over 1
+```
+
+Music is lower by itself while someone speaks. A file is looked for beside the film first, then in the game.
+
+## Pages and titles
+
+A `page` is a scene with no world: `over <colour>` or `over picture <file>`, black without either. Someone
+is `shown at <across> <down>` (0 to 1 each) with `size` (their share of its height), `turned` and `turning`
+(degrees a second), and plays, holds and speaks as anywhere.
+
+```ges
+font poster fonts/poster.ttf
+font theirs game
+titles font poster colour gold size 0.09
+subtitles font typewriter colour white size 0.05
+actor rook figure guard at 0 0 0
+page "Presents" over picture wall.png
+  rook shown at 0.7 0.5 size 0.9 turned 45 turning 20
+  together
+    rook plays run for 5
+    picture logo.png at 0.25 0.3 size 0.3 comes growing 0.8 goes at once for 5
+    title "Night" "watch" at 0.3 0.6 font theirs aligned left comes typing goes sliding down for 5
+  end
+page "Three hours earlier" over black with wipe left
+  title "Three hours earlier" comes fading 1 goes fading 1 for 3
+page "Thanks" over 101820 with flash
+  credits over 8 colour e0d8c0
+    "Rook" "Himself"
+    "The end"
+  end
+```
+
+`title "<row>" "<row>"` works over any scene too. All of them take `at <across> <down>`, `size <share of
+the height>`, `font`, `colour`, `aligned left`, `right` or `middle`, and `comes` and `goes` with a way and a time:
+`fading`, `sliding left` (`right`, `up`, `down`), `growing`, `typing`, `at once`. A colour is six digits
+with no `#` (`e0d8c0`), or white, black, grey, red, orange, gold, yellow, green, cyan, blue, purple, pink or
+brown. A font is a TrueType file, a picture of 16 x 16 console letters, `game` for the
+game's own, or one of the engine's by name (`movie_has <film> fonts`).
+
+## Its look
+
+`config night.cfg` is a list of the game's own picture and sound settings, for the whole film above the
+scenes or for one scene in it; `set <setting> <value>` is one. Nothing of the player's own is changed: theirs
+are back when the film ends. Commands, binds and passwords in it are left out.
+
+## When it goes wrong
+
+- `movie_trace` says the camera `is pressed by a wall` or `stands in a wall`: another place for it, or
+  nearer behind. It `whips round`: someone passes close by; farther off, or a cut before. Someone
+  `leaps` or `whirls` in view: put a cut there. A player of a recording `slides` or `skips`: the
+  recording is so; take another moment of it. Its file has, picture by picture, `step` (how far it went)
+  and `change` (how much that differs from the picture before: near 0 is smooth).
+- The film does not open on a phone: it was saved on Linux, which makes AV1 with Opus. Turn it into what
+  every phone plays before you send it: `ffmpeg -i night.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac
+  -b:a 320k -movflags +faststart night-phone.mp4`. Films saved on macOS and Windows are so already.
+- A line that does not read is named with what may stand there. All are named at once: fix them all.
+- Black pictures: no `cut to` yet, a camera inside a wall, or a `fade out` with no `fade in` after it.
+- Someone is not there: `hidden` with no `appears`, or `leaves` before.
+- The film is shorter than meant: camera moves do not hold it up; `wait`.
+- A walk through a wall: name marks on the way with `via`.
+- Films do not play on a server someone else runs, or under a competition's rules.

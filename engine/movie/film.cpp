@@ -23,6 +23,7 @@ namespace fs = std::filesystem;
 constexpr int kUploadSound = 384000;  // bits a second
 constexpr double kUploadBits = 0.15;  // a pixel, for the room it is expected to take
 constexpr double kKeySeconds = 0.5;
+constexpr double kJustBefore = 1e-3;
 constexpr int64_t kRoomLeft = int64_t{1} << 30;
 
 fs::path path_of(const std::string& s) { return {std::u8string(s.begin(), s.end())}; }
@@ -135,6 +136,10 @@ bool SaveFilm::open(const Plan& plan, FilmOptions o, FilmHooks hooks, std::strin
     }
   }
   track_ = std::make_unique<Soundtrack>(plan, hooks_.read);
+  art_.load(plan.script, hooks_.read, hooks_.letters);
+  missing_ = track_->missing();
+  missing_.insert(missing_.end(), art_.missing().begin(), art_.missing().end());
+  held_ = {};
   synths_.clear();
   for (uint32_t i = 0; i < (editor ? 3u : 1u); i++)
     synths_.push_back(std::make_unique<audio::Synth>(i + 1));
@@ -160,6 +165,33 @@ bool SaveFilm::open(const Plan& plan, FilmOptions o, FilmHooks hooks, std::strin
   return upload_->open(a, error);
 }
 
+bool draw_moment(const Moment& m, const FilmHooks& hooks, const Over& over, lab::Picture& picture,
+                 std::string& error) {
+  const bool empty_page = m.page && m.actors.empty();  // draw_over fills it
+  if (!empty_page && !hooks.draw(m, picture, error)) {
+    if (error.empty()) error = "the game drew no picture";
+    return false;
+  }
+  draw_over(m, picture, over);
+  return true;
+}
+
+bool drawn_before(const Plan& plan, double t, const FilmHooks& hooks, const Over& over, int width,
+                  int height, ui::Image& held, std::string& error) {
+  held = {};
+  if (moment_at(plan, t).join.turn < Turn::dissolve) return true;
+  double from = 0;
+  for (const Join& j : plan.joins)
+    if (j.at_s <= t) from = j.at_s;
+  lab::Picture before = lab::create_picture(width, height, {0, 0, 0});
+  const Moment last = moment_at(plan, std::max(0.0, from - kJustBefore));
+  if (!draw_moment(last, hooks, {over.words, over.art, nullptr}, before, error)) return false;
+  held.width = width;
+  held.height = height;
+  held.rgba = std::move(before.rgba);
+  return true;
+}
+
 bool SaveFilm::next(std::string& error) {
   if (finished()) return true;
   const auto at = [&](int64_t k) { return opt_.from + static_cast<double>(k) / opt_.fps; };
@@ -168,8 +200,21 @@ bool SaveFilm::next(std::string& error) {
   picture_.width = opt_.width;
   picture_.height = opt_.height;
   picture_.rgba.resize(size_t(opt_.width) * size_t(opt_.height) * 4);
-  if (!hooks_.draw(now, picture_, error)) return false;
-  draw_over(now, picture_, opt_.words.value_or(opt_.kind == FilmKind::upload));
+  if (now.join.turn >= Turn::dissolve) {
+    // The first picture of the scene coming in: what is in `picture_` is the last one's.
+    if (held_.empty() && frame_ > 0) {
+      held_.width = opt_.width;
+      held_.height = opt_.height;
+      held_.rgba = picture_.rgba;
+    }
+  } else {
+    held_ = {};
+  }
+  const Over over{opt_.words.value_or(opt_.kind == FilmKind::upload), &art_, &held_};
+  if (frame_ == 0 &&
+      !drawn_before(*plan_, from, hooks_, over, opt_.width, opt_.height, held_, error))
+    return false;
+  if (!draw_moment(now, hooks_, over, picture_, error)) return false;
   const Stems s = stems();
   track_->play(now, from, to, s);
   if (hooks_.sounds) hooks_.sounds(now, from, to, *s.effects);

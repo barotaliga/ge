@@ -30,6 +30,7 @@
 #include "capture/editor_mov.hpp"
 #include "movie/moment.hpp"
 #include "movie/soundtrack.hpp"
+#include "movie/words.hpp"
 
 namespace ge::movie {
 
@@ -61,7 +62,17 @@ struct FilmHooks {
   // played on `effects`. May be empty.
   std::function<void(const Moment&, double from, double to, audio::Synth& effects)> sounds;
   ReadFile read;
+  Art::GameLetters letters;  // the game's own, for `font <name> game`. May be empty.
 };
+
+// The moment drawn with what lies over it.
+bool draw_moment(const Moment& m, const FilmHooks& hooks, const Over& over, lab::Picture& picture,
+                 std::string& error);
+
+// What a scene that dissolves or wipes in at `t` comes in over: the last picture before it, drawn
+// anew for a still or a film begun in the middle of it. Empty when nothing comes in then.
+bool drawn_before(const Plan& plan, double t, const FilmHooks& hooks, const Over& over, int width,
+                  int height, ui::Image& held, std::string& error);
 
 class SaveFilm {
  public:
@@ -77,7 +88,7 @@ class SaveFilm {
   int64_t frames() const { return frames_; }
   // What a film of this length takes on the disk, about.
   int64_t expected_bytes() const;
-  const std::vector<std::string>& missing() const { return track_->missing(); }
+  const std::vector<std::string>& missing() const { return missing_; }
   const std::vector<uint8_t>& memory() const;
   // The words' file beside the video; "" when it has none.
   const std::string& words_file() const { return srt_; }
@@ -96,7 +107,10 @@ class SaveFilm {
   std::vector<std::unique_ptr<audio::Synth>> synths_;  // one, or a stem each
   std::unique_ptr<capture::AvExport> upload_;
   std::unique_ptr<capture::EditorMov> editor_;
+  Art art_;
+  std::vector<std::string> missing_;
   lab::Picture picture_;
+  ui::Image held_;  // the picture before, while a scene comes in over it
   std::vector<float> samples_;
   std::string srt_;
   int64_t frame_ = 0, frames_ = 0;
