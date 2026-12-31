@@ -25,6 +25,7 @@ struct TilePoints {
   float p[kPoints * kPoints][3];
   uint32_t tri[kPoints * kPoints];
   bool used[kPoints * kPoints];
+  bool moved[kPoints * kPoints];  // it is no place on a face: `p` is the nearest that is
   float away[kPoints * kPoints];  // cells from its place on the grid to where it stands
   int count = 0;
 };

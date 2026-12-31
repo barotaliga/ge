@@ -1624,7 +1624,11 @@ out at the pixel, every frame, from the lamps as they are now.
   guest has gone a fiftieth of its distance (`render/relight_guests.hpp`, `RelightSettings::stale`):
   a blast that stands still is traced once however it flares and fades, a rocket by the tiles near
   it every frame and by those far off every few. 26 rays round the tile's rim and through its middle
-  come first, and only a tile they disagree about sends the rest. A tile the frame
+  come first, and only a tile they disagree about sends the rest, up to eight a point. Where the soft
+  edge is wide (half the points around are partly lit) the shares are evened out with their
+  neighbours', or the rays' steps show as blotches (`evened`). Only points that lie on a face send
+  rays: one past a face's rim stands inside the wall there and sees the wall's far side, which lit
+  a pillar's foot from behind (`TilePoints::moved`). A tile the frame
   cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
   rays, after the ones in sight. A spot (a flashlight) is a guest like any other: only the tiles in
   its beam, and 0.1 rad past it so they are ready when it turns, hold it. The shares they keep are

@@ -526,6 +526,7 @@ void tile_points(const bake::Scene& scene, const Field& field, const Lattice& la
       const int o = j * kPoints + i;
       out.used[o] = best <= kReach * kReach;
       out.count += out.used[o] ? 1 : 0;
+      out.moved[o] = at[0] != q[0] || at[1] != q[1];
       out.away[o] = static_cast<float>(std::sqrt(best));
       out.tri[o] = lattice.tris[first + which];
       for (int k = 0; k < 3; k++) {
