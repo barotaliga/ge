@@ -14,7 +14,8 @@
 // room still wavers.
 //
 // ge:summary A map's torches and large flames as render::Flame gas synced to their lights; bonfires
-// ge:keywords brush bsp torch flame fire wall-torch light-entity flicker-sync bsp_fires bend_fires bonfire
+// ge:keywords brush bsp torch flame fire wall-torch light-entity flicker-sync bsp_fires bonfire
+// ge:keywords bend_fires fire_lean passing-wind
 // ge:keywords brazier sparks bonfire_sparks place_fires fire_air draught wind r_bonfires lantern
 // ge:keywords fire-pace r_fire_speed fire_flicker flame-puffs
 // ge:skill bsp render

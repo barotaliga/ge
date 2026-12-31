@@ -2,7 +2,8 @@
 // a large flame as a bonfire, its tongues, its air and its sparks; a caged one as a lantern.
 //
 // ge:summary The map's fires as flames: the preset by kind, the base, the light's level, bonfires
-// ge:keywords brush bsp torch flame fire bsp_fires bend_fires bonfire sparks place_fires fire_air lantern
+// ge:keywords brush bsp torch flame fire bsp_fires bonfire sparks place_fires fire_air lantern
+// ge:keywords bend_fires fire_lean passing-wind
 // ge:skill bsp render
 // ge:test tests/bsp_bsp_flames_test.cpp
 #include "bsp/app/bsp_flames.hpp"
