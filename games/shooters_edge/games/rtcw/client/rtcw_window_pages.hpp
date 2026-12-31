@@ -76,6 +76,7 @@ class RtcwWindowPages {
   std::string map_, system_;                // the level's name, and what its server tells of it
   int levels_ = -1;
   int32_t opened_ = 0, closed_ = 0, told_ = 0;  // as last followed
+  int32_t started_ = 0;                         // rtcw_play_started() as the briefing opened
   bool playing_ = false, rolling_ = false;      // rolling: the credits are up
   bool scene_ = false;                          // a scene's camera has the view
   float pointer_x_ = 0, pointer_y_ = 0;         // on the field of 640 x 480

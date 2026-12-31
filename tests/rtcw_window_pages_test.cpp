@@ -147,6 +147,21 @@ TEST(a_level_waits_behind_its_briefing_until_the_click_that_begins_it) {
   CHECK(v.hud.fade_to == 0 && v.hud.fade_ms > 0);
 }
 
+// A recording of the player's controls passes the briefing for him (NetModule::serve_past_opening).
+TEST(a_briefing_goes_away_when_the_level_is_begun_without_its_button) {
+  Watch play = level({{"rockandroll"}, {}, {}});
+  Window w;
+  CHECK(play.next().waits);
+  w.show(play.demo.state);
+  CHECK(w.screen.page().up);
+  cl::rtcw_play_starts();
+  w.show(play.demo.state);  // still the frame before: the page held the world
+  CHECK(!w.screen.page().up);
+  CHECK(!play.next().waits);
+  w.show(play.demo.state);
+  CHECK(!w.screen.page().up);
+}
+
 TEST(a_watched_level_begins_with_nobody_asked) {
   Watch play = level({{"rockandroll"}, {}});
   Window w;

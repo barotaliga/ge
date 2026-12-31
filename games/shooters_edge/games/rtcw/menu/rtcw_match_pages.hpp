@@ -58,6 +58,13 @@ struct RtcwMatchPick {
   int32_t gun = 0;  // the weapon's number; 0 until something was picked
   // What every move carries of it.
   int8_t setup() const;
+  // The three settings that keep it (`mp_team`, `mp_playerType`, `mp_weapon`), numbers as text; one
+  // that names nothing is the first of its kind.
+  static RtcwMatchPick kept(const std::string& team, const std::string& type,
+                            const std::string& weapon);
+  int32_t team() const { return side - hud::kRtcwAxis; }  // as `mp_team` counts
+  // What the server is told to put him there.
+  std::string asks() const;
 };
 
 struct RtcwMatchPagesHost {
@@ -65,6 +72,7 @@ struct RtcwMatchPagesHost {
   ge::gen3::MenuHost menus;
   ge::gen3::MenuFrame frame;                          // what they show of it
   std::function<bool(const std::string& name)> film;  // whether the packs have it
+  std::function<void()> picked;                       // the page is put away with its pick made
 };
 
 class RtcwMatchPages {
@@ -127,6 +135,7 @@ class RtcwMatchPages {
   void chat_lines(std::vector<ge::gen3::MenuPiece>& out, const ge::gen3::MenuPiece& at) const;
 
   std::function<bool(const std::string&)> film_;
+  std::function<void()> picked_;
   std::function<void(std::string_view, const std::string&)> set_out_;
   std::function<void(const std::string&)> command_;
   std::function<std::string(std::string_view)> setting_out_;

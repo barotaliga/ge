@@ -27,6 +27,12 @@ namespace g3 = ge::gen3;
 namespace gc = ge::classic;
 
 constexpr size_t kKeptSide = 3;
+constexpr const char *kTeamKept = "mp_team", *kClassKept = "mp_playerType", *kGunKept = "mp_weapon";
+
+std::string value_of(const ge::console::Console& c, std::string_view name) {
+  const ge::console::Cvar* v = c.cvars().find(name);
+  return v != nullptr ? v->value : std::string();
+}
 
 }  // namespace
 
@@ -48,11 +54,25 @@ menu::RtcwMatchPagesHost RtcwMatchWindow::host() {
     const ge::console::Cvar* cvar = std::as_const(*console_).cvars().find(name);
     return cvar != nullptr ? cvar->value : std::string();
   };
+  h.picked = [this] { keep_pick(); };
   h.film = [this](const std::string& name) {
     std::string bytes;
     return open_ && open_(g3::film_path(name), bytes);
   };
   return h;
+}
+
+void RtcwMatchWindow::keep(const char* name, int32_t number) {
+  const std::string text = std::to_string(number);
+  if (console_ != nullptr && value_of(*console_, name) != text)
+    console_->cvars().set(name, text, ge::console::Source::local);
+}
+
+void RtcwMatchWindow::keep_pick() {
+  if (pages.pick.side == hud::kRtcwWatchers) return;  // the side he last fought on is kept
+  keep(kTeamKept, pages.pick.team());
+  keep(kClassKept, int32_t(pages.pick.play_as));
+  keep(kGunKept, pages.pick.gun);
 }
 
 void RtcwMatchWindow::add_words() {
@@ -102,6 +122,7 @@ void RtcwMatchWindow::close() {
   pages.close();
   films_ = {};
   joined_ = called_ = played_ = false;
+  took_ = 0;
   told.clear();
 }
 
@@ -109,9 +130,24 @@ void RtcwMatchWindow::open_sides() {
   if (joined_) pages.open_sides(side_);
 }
 
+// A side come to without the page (a typed word, the server's own choice): the pick follows it.
+void RtcwMatchWindow::took_side(const gc::RtcwPlayerState& me) {
+  if (side_ == 0 || side_ == hud::kRtcwWatchers || pages.sides_up()) return;
+  if (me.move_type != gc::kRtcwMoveNormal || (me.move_flags & gc::kRtcwFlagLimbo) != 0) return;
+  const auto now = menu::RtcwPlayAs(std::clamp(me.stats[gc::kRtcwStatPlayerClass], 0, 3));
+  const int32_t stands = side_ * 4 + int32_t(now);
+  if (std::exchange(took_, stands) == stands) return;
+  if (pages.pick.side != side_ || pages.pick.play_as != now)
+    pages.pick = {.side = side_, .play_as = now, .gun = 0};
+  keep_pick();
+}
+
 void RtcwMatchWindow::follow(const RtcwDemoView& view, int32_t now_ms) {
   const gc::RtcwPlayerState& me = view.player;
-  joined_ = true;
+  if (!std::exchange(joined_, true) && console_ != nullptr) {
+    const auto kept = [this](const char* name) { return value_of(*console_, name); };
+    pages.pick = menu::RtcwMatchPick::kept(kept(kTeamKept), kept(kClassKept), kept(kGunKept));
+  }
   now_ms_ = now_ms;
   if (language_ != hud::rtcw_language() && open_) {  // the pages again, in its words
     read(g3::ScriptOpen(open_));
@@ -120,6 +156,7 @@ void RtcwMatchWindow::follow(const RtcwDemoView& view, int32_t now_ms) {
   const int32_t side = me.persistant[kKeptSide];
   side_ = (me.move_flags & gc::kRtcwFlagFollow) != 0 ? 0 : side;
   played_ = played_ || (side_ != 0 && side_ != hud::kRtcwWatchers);
+  took_side(me);
   pages.tell(view.match.texts, view.match.page_chat);
   const bool over = me.move_type == gc::kRtcwMoveIntermission;
   const bool begins = view.match.texts && view.match.texts->counts_to != 0;
