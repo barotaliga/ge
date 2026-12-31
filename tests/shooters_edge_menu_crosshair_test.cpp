@@ -29,6 +29,7 @@ TEST(the_crosshair_row_in_each_games_menu_sets_the_style_and_shows_it) {
     ge::hud::add_crosshair_cvars(con.cvars(), s);
     sm::GameMenu g;
     g.add_cvars(con);
+    con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
     g.set_table(*game.table);
     sm::Host host{.console = &con, .table = game.table, .crosshair = &s};
     g.show(host, game.page);

@@ -404,6 +404,7 @@ const MenuTable& q3_menu() {
                                .act = act_q3,
                                .host_rules = host_rules,
                                .controls = kQ3Controls,
+                               .modern = &q3_modern_parts(),
                                .sounds = &kQ3Sounds};
   return table;
 }

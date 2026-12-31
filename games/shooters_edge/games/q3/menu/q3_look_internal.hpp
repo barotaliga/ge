@@ -228,10 +228,24 @@ inline bool column_page(const ui::Page& page, const Q3MenuArt& art) {
 inline Q3Layout screen_of(const OwnLookFrame& frame) {
   Q3Layout l;
   const auto width = static_cast<float>(frame.width), height = static_cast<float>(frame.height);
-  l.scale = std::min(width / kScreenW, height / kScreenH);
+  l.scale = std::min(width / kScreenW, height / kScreenH) * frame.size.clamped();
   l.x = (width - kScreenW * l.scale) / 2;
   l.y = (height - kScreenH * l.scale) / 2;
   return l;
+}
+
+// A box at the screen's foot and side (the way back, the frame's left half) where a page of rows
+// has more room: as far down and out as the room goes.
+inline ui::Rect q3_foot_box(const Q3Layout& l, ui::Rect r) {
+  r.x += (r.x < kMiddle - r.w / 2 ? -1.0f : 1.0f) * l.more_across / 2;
+  r.y += l.more_down;
+  return r;
+}
+// Half of the round frame there: taller, and further out by half of what the rows gain.
+inline ui::Rect q3_side_frame(const Q3Layout& l, ui::Rect r) {
+  r.x += (r.x < kMiddle - r.w / 2 ? -1.0f : 1.0f) * l.more_across / 4;
+  r.h += l.more_down;
+  return r;
 }
 
 inline float small_width(std::string_view text) {
@@ -265,8 +279,9 @@ inline std::string ascii_upper(std::string text) {
 
 // The rows of small letters a page shows of its `n`: `first` on, as many as fit, the `focus`ed
 // one among them.
-inline std::pair<size_t, size_t> shown_rows(size_t n, size_t focus) {
-  const size_t fit = static_cast<size_t>((kRowsFloor - kRowsTop) / kRowPitch);
+// `more`: screen px a smaller menu gives them (`Q3Layout::more_down`).
+inline std::pair<size_t, size_t> shown_rows(size_t n, size_t focus, float more) {
+  const size_t fit = static_cast<size_t>((kRowsFloor - kRowsTop + more) / kRowPitch);
   if (n <= fit) return {0, n};
   const size_t first = std::min(focus > fit / 2 ? focus - fit / 2 : 0, n - fit);
   return {first, first + fit};

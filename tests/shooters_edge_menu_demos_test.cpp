@@ -90,6 +90,7 @@ struct World {
     put("other/fun.dem", "yard ffa ada 3 eli 2 gus 1");
     con.add_command("playdemo", "", [](ge::console::Console&, const ge::console::Args&) {});
     menu.add_cvars(con);
+    con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
     library.set_extensions({".dem"});
     library.set_reader(read_line, "line 1");
     settings.library = &library;

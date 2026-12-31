@@ -139,6 +139,9 @@ void q2_classic_title(const ClassicPen& pen, const ClassicTitle& t) {
     return;
   }
   if (t.page == "quit" || t.page == "newgame") return;  // the question in its box
+  // The modern menu's own names; its banners where they say the same.
+  if (pen.art.modern && t.page != "video" && t.page != "multi" && banner_title(pen, t.words, kTop))
+    return;
   if (const ui::Image* banner = art.find(banner_of(t.page))) {
     pen.picture(banner, std::floor((kScreenW - art.width_of(*banner)) / 2), kTop);
     return;

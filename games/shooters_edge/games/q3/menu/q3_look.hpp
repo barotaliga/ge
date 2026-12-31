@@ -189,6 +189,8 @@ std::shared_ptr<const Q3MenuArt> load_q3_menu_art(const FindFile& find,
 struct Q3Layout {
   float scale = 1;     // window px a screen px
   float x = 0, y = 0;  // the 640 x 480 screen's top left in the window
+  // Screen px a smaller menu gives a page of rows over its own, down and across (`menu_fill`).
+  float more_down = 0, more_across = 0;
   // How the page is drawn: the root, a page of doors, the page over an arena, or rows of values.
   enum class Kind : uint8_t { root, doors, arena, rows } kind = Kind::rows;
   float size = 1;         // the capitals' size on a column (the arena's page three quarters)

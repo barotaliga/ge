@@ -109,8 +109,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.picture(art.find("player_models_ports"), kModelPorts);
   } else if (layout.kind == Kind::doors ||
              (layout.kind == Kind::rows && !layout.host_rules && !layout.levels)) {
-    pen.picture(art.find("frame2_l"), kFrameLeft);
-    pen.picture(art.find("frame1_r"), kFrameRight);
+    pen.picture(art.find("frame2_l"), q3_side_frame(layout, kFrameLeft));
+    pen.picture(art.find("frame1_r"), q3_side_frame(layout, kFrameRight));
   }
   if (layout.configs) {
     pen.picture(art.find("arrows_horz_0"), kFilesArrows);
@@ -175,8 +175,9 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     const bool focus = static_cast<int>(i) == page.focus && it.stop();
     const float x = screen_x(box), y = screen_y(box);
     if (static_cast<int>(i) == layout.back) {
-      pen.picture(art.find("back_0"), kBack);
-      if (focus) pen.picture(art.find("back_1"), kBack, shade(kWhite, 1, pulse));
+      const ui::Rect corner = q3_foot_box(layout, kBack);
+      pen.picture(art.find("back_0"), corner);
+      if (focus) pen.picture(art.find("back_1"), corner, shade(kWhite, 1, pulse));
       continue;
     }
     if (static_cast<int>(i) == layout.fight) {  // DIFFICULTY: FIGHT as the packs' picture
@@ -245,7 +246,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.small(art.small, it.text, x, y, ink);
     if (focus && blink) pen.sign(art.small, 13, layout.middle - kSmallW / 2, y, ink);
     float vx = layout.middle + kSmallW;
-    if (it.kind == ui::ItemKind::slider) {
+    if (it.kind == ui::ItemKind::slider && it.why.empty()) {
       const double span = it.max - it.min;
       const float share =
           span > 0 ? static_cast<float>(std::clamp((it.value - it.min) / span, 0.0, 1.0)) : 0;
@@ -301,7 +302,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.controls) {
     const std::string name = ascii_upper(q3_models_shown().player);
     if (art.words.spells(name))
-      pen.words(art.words, name, kMiddle - art.words.width(name) / 2, kControlsNameTop, 1, kOrange);
+      pen.words(art.words, name, kMiddle - art.words.width(name) / 2,
+                kControlsNameTop + layout.more_down, 1, kOrange);
   }
   if (layout.kind == Kind::root) {
     pen.small(art.small, kRights, kMiddle - small_width(kRights) / 2, kRightsTop, kDarkRed);
@@ -312,8 +314,8 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
   if (layout.kind == Kind::rows && !layout.bots && !layout.configs && !layout.save_config &&
       page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     std::string_view hint = page.items[static_cast<size_t>(page.focus)].hint;
-    const size_t fit = static_cast<size_t>((kScreenW - 2 * kBack.w) / kSmallW);
-    float y = layout.controls ? kControlsHintTop : kHintTop;
+    const size_t fit = static_cast<size_t>((kScreenW + layout.more_across - 2 * kBack.w) / kSmallW);
+    float y = (layout.controls ? kControlsHintTop : kHintTop) + layout.more_down;
     for (int line = 0; line < 2 && !hint.empty(); ++line, y += kSmallH) {
       size_t take = hint.size();
       if (take > fit) {
