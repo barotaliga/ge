@@ -19,6 +19,7 @@
 #include "hub/archive.hpp"
 #include "hub/board.hpp"
 #include "hub/content.hpp"
+#include "hub/files_page.hpp"
 #include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
@@ -29,6 +30,7 @@
 #include "hub/skin.hpp"
 #include "hub/stills.hpp"
 #include "hub/waiting.hpp"
+#include "web/lock.hpp"
 
 namespace ge::hub {
 
@@ -199,6 +201,17 @@ std::vector<std::string> viewer_packs(const Site& site) {
   return out;
 }
 
+// What the page's viewer is told of the files it gets: that they come locked (web/unlock.hpp), and
+// whose own copy the visitor may have here (web/own_files.hpp).
+std::string own_files_words(const Site& site, const HubSpec& spec,
+                            const std::vector<std::string>& args) {
+  constexpr std::string_view kGame = "--game=";
+  std::string game = spec.id;
+  for (const std::string& a : args)
+    if (a.rfind(kGame, 0) == 0) game = a.substr(kGame.size());
+  return std::string(site.locked ? ",geLocked:true" : "") + ",geOwnGame:" + script_str(game);
+}
+
 // The picture's place: the viewer started with `args`, or the reason there is none.
 // `content`: the only pack handed on (what a demo or a map needs, content.hpp); else every pack
 // beside the viewer, then `last` ("" none) over them all (a live match's map from a folder).
@@ -218,7 +231,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   for (const std::string& a : args) list += (list.empty() ? "" : ",") + script_str(a);
   if (!content.empty()) {
     list += "," + script_str("--pack=/" + content);  // only what the demo needs (content.hpp)
-  } else if (!several_games(site)) {  // else the viewer asks for each map's files by its name
+  } else if (!several_games(site) &&
+             !site.free()) {  // else the viewer asks for each map's files by its name
     for (const std::string& pack : viewer_packs(site))
       list += "," + script_str("--pack=/viewer/" + pack);
     if (!last.empty()) list += "," + script_str("--pack=/" + last);
@@ -228,6 +242,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   // the page counts as the bytes come.
   std::error_code ec;
   const auto wasm_size = fs::file_size(fs::path(site.viewer_dir) / (name + ".wasm"), ec);
+  // In the files' addresses, so a hub with a new viewer never gets an old one the browser kept.
+  const std::string made = "?v=" + std::to_string(ec ? 0 : wasm_size);
   std::string h = "<div class=\"viewer\" id=\"viewer\">";
   h += "<canvas id=\"view\" width=\"1280\" height=\"720\"></canvas>" + loading_scene(spec, look);
   h += "<div class=\"load\"><p id=\"viewer-status\">Downloading the game...</p>";
@@ -241,8 +257,9 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        ".observe(line,{childList:true});})();</script>";
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
-  h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list +
-       "]};</script>" + page_settings_script() + finer_script(spec);
+  h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list + "]" +
+       own_files_words(site, spec, args) + "};</script>" + page_settings_script() +
+       (site.free() ? "" : finer_script(spec));
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.
   h +=
@@ -271,13 +288,13 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "at http://localhost\"+(location.port?\":\"+location.port:\"\")+\"/. Or play it in the "
        "game below.\";return;}"
        "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
-       name +
-       ".js\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
+       name + ".js" + made +
+       "\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
        "could not be loaded from this hub. Load the page again to "
        "retry.\";};document.body.appendChild(s);}"
        "fetch(\"/viewer/" +
-       name +
-       ".wasm\").then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();"
+       name + ".wasm" + made +
+       "\").then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();"
        "function step(){return rd.read().then(function(d){if(d.done)return;parts.push(d.value);"
        "got+=d.value.length;if(total){bar.max=total;bar.value=Math.min(got,total);}"
        "line.textContent=\"Downloading the game (once)... \"+mb(got)+(total?\" of "
@@ -286,7 +303,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "at=0;parts.forEach(function(p){b.set(p,at);at+=p.length;});Module.wasmBinary=b;"
        "bar.hidden=true;line.textContent=\"Downloaded. Starting the "
        "game...\";start();},function(){bar.hidden=true;start();});})();</script></div>";
-  return h;
+  return h + free_note(site);
 }
 
 std::string scheme_of(const HubSpec& spec) { return link_scheme(spec.id); }
@@ -390,8 +407,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   MapGate gate;
   std::string map_pack, content;
   const std::string game = source && spec.game_of ? spec.game_of(source->status) : std::string();
-  if (source && no_viewer.empty() && several_games(site) && viewer_built(site, spec)) {
-    // Several games: the match's map alone, from its own game's files.
+  if (source && no_viewer.empty() && (several_games(site) || (site.free() && spec.map_files)) &&
+      viewer_built(site, spec)) {
+    // Several games, or only free content: the match's map alone, from its own game's files.
     const std::string& map = source->status.map;
     const FilesGate files = files_gate(site, game);
     no_viewer = files.no_viewer;
@@ -604,6 +622,23 @@ std::string play_lists(const Site& site, const std::string& only, std::set<std::
   return h;
 }
 
+// A map of the visitor's own asked for by its name, on a hub that sends only free content.
+std::string own_map_form(const Site& site, const std::string& only) {
+  std::string h =
+      "<form class=\"search\" action=\"/play\"><input name=\"map\" required "
+      "maxlength=\"32\" pattern=\"[a-z0-9_\\-]+\" placeholder=\"A map of your own\" "
+      "aria-label=\"A map of your own\">";
+  if (several_games(site)) {
+    h += "<select name=\"game\" aria-label=\"Its game\">";
+    for (const HubGame& g : site.games->list())
+      if (g.map_files)
+        h += "<option value=\"" + html_escape(g.id) + "\"" + (g.id == only ? " selected" : "") +
+             ">" + html_escape(g.name) + "</option>";
+    h += "</select>";
+  }
+  return h + "<button>Play</button></form>" + free_note(site);
+}
+
 Answer play_list(const HubSpec& spec, const Site& site, const std::string& only) {
   std::string h = nav(spec, "Play") + "<main><h2>Play</h2>";
   std::set<std::string> games;  // those on the page, whose looks it needs
@@ -612,7 +647,7 @@ Answer play_list(const HubSpec& spec, const Site& site, const std::string& only)
       several_games(site) ? std::vector<std::string>() : play_maps(spec, site);
   const std::string lists =
       several_games(site) ? play_lists(site, only, games, waiting) : std::string();
-  if (!built(site, player_name(spec)) || (maps.empty() && lists.empty())) {
+  if (!built(site, player_name(spec)) || (maps.empty() && lists.empty() && !site.free())) {
     h += "<p class=\"none\">This hub does not serve the game to play in a browser yet. Join a "
          "server from <a href=\"/\">the front page</a> in the game instead.</p>";
   } else {
@@ -626,6 +661,7 @@ Answer play_list(const HubSpec& spec, const Site& site, const std::string& only)
       tiles.push_back({game, m, "/play/" + m});
       games.insert(game);
     }
+    if (site.free()) h += own_map_form(site, only);
     if (!tiles.empty()) h += map_tiles(site.stills, tiles, waiting);
     h += lists;
   }
@@ -663,7 +699,9 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
     maps = play_maps(spec, site);
   }
   const std::string at = "/play/" + (game.empty() ? std::string() : game + "/");
-  if (!map_name_ok(map) || std::find(maps.begin(), maps.end(), map) == maps.end()) {
+  // On a hub that sends only free content any map may be the visitor's own.
+  const bool own_map = site.free() && (!several_games(site) || site.games->find(game) != nullptr);
+  if (!map_name_ok(map) || (!own_map && std::find(maps.begin(), maps.end(), map) == maps.end())) {
     return not_found(spec, "No such map",
                      "The hub holds no map by that name. The maps are on <a "
                      "href=\"/play\">the Play page</a>.",
@@ -818,6 +856,9 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
         "the viewer's files are names of letters, digits, '_', '-' and '.', ending .js, "
         ".wasm, .data, .json, .pak or .pk3");
   }
+  if (is_pack(name) && site.free()) {
+    return refuse("this hub sends only free content; the page takes the rest from your own copy");
+  }
   if (site.viewer_dir.empty()) {
     return refuse("this hub serves no viewer: start it with --viewer=<dir>, the build's " +
                   viewer_name(spec) + " folder");
@@ -826,13 +867,14 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
   const fs::path file = fs::path(site.viewer_dir) / std::string(name);
   Answer a;
   std::ifstream f;
-  if (site.gzip) {
+  if (site.gzip && !is_pack(name)) {  // a pack goes out locked (lock.hpp), not packed twice
     f.open(file.string() + ".gz", std::ios::binary);
     if (f.is_open()) a.encoding = "gzip";
   }
   if (!f.is_open()) f.open(file, std::ios::binary);
   if (!f.is_open()) return refuse("no " + std::string(name) + " in the hub's viewer folder");
   a.type = type;
+  if (is_pack(name)) a.lock = web::viewer_lock_id(name);
   a.body.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
   a.max_age_s = kViewerMaxAgeS;
   return a;
@@ -872,6 +914,11 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (finer_answer(path, site, out) || content_answer(path, site, out, &spec)) return true;
   if (plays_maps(spec) && path == "/play") {
+    if (const std::string map = query_param(target, "map"); site.free() && !map.empty()) {
+      const std::string game = picked_game(spec, target);
+      out = play_page(spec, (game.empty() ? "" : game + "/") + map, site);
+      return true;
+    }
     out = play_list(spec, site, picked_game(spec, target));
     return true;
   }

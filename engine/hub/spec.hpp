@@ -136,6 +136,10 @@ struct HubGame {
                      std::vector<std::string>& names, std::string& error)>
       map_files;
   std::function<bool(std::string_view map)> map_shown;
+  // The folders of its install that hold its packs, lower case, in the order it mounts them
+  // ("baseq2"): what the Your files page takes of a visitor's own copy (files_page.hpp). Empty: the
+  // packs lie in the picked folder itself.
+  std::vector<std::string> own_folders;
 };
 
 // A row of the Settings page (settings_page.hpp): one setting of the game's console.
@@ -163,6 +167,7 @@ struct HubSpec {
   // The pages' look (style.cpp): "" the engine's own, "arena" (warm charcoal and ember), "alpine"
   // (glacier and night sky). Only colours change; every page has the same shapes.
   std::string look;
+  std::vector<std::string> own_folders;  // as `HubGame::own_folders`, for a hub of one game
   // What a game's place is called on the pages ("map"; Fall Line's runs name a "seed"): the Demos
   // page's column and search field, and the word before a place that is only a number.
   std::string map_word = "map";

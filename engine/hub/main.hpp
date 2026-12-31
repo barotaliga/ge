@@ -89,6 +89,10 @@ struct HubOptions {
   // MAPS THE HUB LACKS (map_backends.hpp): each game's web map sources, as the game reads them,
   // keyed by game ("" for a hub of one game). The keys are the settings `hub_map_backends_<game>`.
   std::map<std::string, std::string> map_backends;
+  // WHAT IS SENT (docs/hub.md § The lock, § Only free content): the game's files locked (lock.hpp),
+  // and `all` the hub has or only what lies in the folder `free`.
+  int lock = 1;
+  std::string send = "all", free;
   std::string cfg;  // the hub.cfg read ("" none was)
   bool help = false;
   // `--cfg-trace[=<setting>]`: say what was read and which place set what, and stop.

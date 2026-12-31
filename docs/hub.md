@@ -427,7 +427,7 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | When it stops | The page counts the download, then shows the viewer's own step (`#viewer-status`: the files, the map, the picture). A viewer that ends by itself (an abort, an error nobody caught) would leave its last step standing as if still at it, so the page takes those (`Module.onAbort`, `error`, `unhandledrejection`) and says that the game stopped, at which step and what it said last |
 | One thread | A hub page is one thread: the browser gives shared memory only to an isolated page, and Emscripten's C library then refuses every `std::thread` and `std::async`, which ends the program. A web viewer therefore brings its own `pthread_create` (`engine/web/inline_threads.cpp`): the work runs at once on the page's thread, whole, and is over when the call returns, so a fork and join, or a bake handed out beside the frames, gives the same bits later. A worker that waits to be woken cannot work there; its wait stops the viewer with those words |
 | A secure page | A browser gives WebGPU only to a SECURE page: https, or `localhost` on the hub's own machine. Plain http on any other host, `0.0.0.0` with it, has no WebGPU, so the page checks `isSecureContext` and `navigator.gpu` before it fetches the viewer and says which page to open instead. A hub bound to every address prints `http://localhost:<port>/`, and a request whose Host is `0.0.0.0` (or `[::]`) is redirected there (307, `local_host` in `engine/hub/http.hpp`). A hub read across a network needs the operator's https proxy (§ Hosting it) for its pictures |
-| Content rights | A hub serves only content its operator may share. For Quake that is the free pack and the operator's own; a level whose content the hub may not serve is shown in the installed game instead |
+| Content rights | A hub serves only content its operator may share. One that may share only the free content says so with `hub_send free` (§ Only free content), and its visitors bring the rest |
 
 ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
 own status query (`--browse-master`) may name relays that carry its match on the game's own stream
@@ -660,7 +660,7 @@ The work is the hub's computer's, done once; a visitor's browser only downloads 
 | --- | --- |
 | `HubSpec::finer_files` | The game's word: the finer files it has by now for a plain pack's names, and whether more are being made. Asked on a thread of the hub's, again each minute while there is more and a page asks |
 | `/content/<plain pack's sha>.finer` (`engine/hub/finer.hpp`) | Their list, in the content list's form (`web/file_list.hpp`), with a `more` line while it grows; 202 with the wait answer before the first; 404 for none. Kept on disk, so a hub started again answers at once. The files lie with the plain ones (`/content/f/<sha>.zst`), as they are when zstd does not shrink them |
-| `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. Low priority, three at a time, hashed off the frame, kept in the browser's `ge-content`. `kept`, before the first frame, gives all of it when the browser has it from before |
+| `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. Low priority, three at a time, hashed off the frame, kept in the browser's store (§ The lock). `kept`, before the first frame, gives all of it when the browser has it from before |
 | `--finer`, `web::page_finer` | Whether the visitor wants them: as the game starts, and now. The Finer pictures button stands beside Theatre; the choice is the browser's (`localStorage`, `finer`), and on when none was made, off when the browser is set to save data |
 | The strip (`engine/hub/busy_strip.hpp`, `/busy`) | What the hub is busy with (`core::busy_rows`), above every page's foot with a bar while it runs; no trace of it otherwise |
 
@@ -706,6 +706,47 @@ free part is split up, then stays: q3dm6 made again 17 times went from 665 to 77
 and no further; dm2 made again 10 times stayed at 766 MB.
 
 A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
+
+## The lock
+
+What the hub sends of a game is locked: each file sealed (XChaCha20-Poly1305) under a key of its own,
+which only the hub's pages are given and which they hold in memory. It makes the files awkward to
+save and useless when passed on. **It is no protection against somebody who means to have them:**
+the page must hold the key to draw, so a visitor who reads the page's memory has both. A hub that
+may not share a file must not send it (§ Only free content).
+
+| Piece | What it does |
+| --- | --- |
+| A locked file (`engine/web/lock.hpp`) | `GELOCK01`, the file's hash, a nonce, the tag, the bytes. Content packs, their files (plain and finer) and the packs beside the viewer go out so; file lists, pages, pictures and demos do not |
+| The keys (`engine/hub/lock.hpp`) | Each file's is made of the hub's master key and the file's hash, so it never changes. The master key is drawn once and kept in the archive's `lock.key`, its owner's to read. Delete it and every visitor fetches the files once more |
+| A visit | The page opens one with a key pair made for it (`/unlock/visit`), and the hub answers with its own half; `/unlock/<visit>/<hash or list>` then gives the keys, sealed for that page alone. Only a browser's request from the hub's own pages is answered (`Sec-Fetch-Site`), and a visit ends after 15 minutes |
+| The page (`engine/web/unlock.hpp`) | Opens each file where it lies in memory. What the browser keeps (`ge-locked`) is locked too |
+| A later visit | A visit that has ended is opened again by itself, and the new one's keys open what the browser kept before, so nothing is fetched twice |
+
+The files on the hub's disk stay as they are and are locked as they are sent: 75 MB takes about 0.2 s.
+`hub_lock 0` sends them plain.
+
+## A visitor's own files
+
+`/files` (`engine/hub/files_page.hpp`), Your files: the visitor picks the folder of their own copy of a
+game, and the browser copies its packs into its own storage. They never go to the hub. A page then
+looks there first (`engine/web/own_files.hpp`): from a hub that sends everything it takes a file whose
+bytes are the ones asked for, and fetches the rest. The packs are read by place, so half a gigabyte
+costs the page only the files it draws with. Loose files in the folder are not taken, only packs.
+The game names the folders of its install that hold them (`HubGame::own_folders`).
+
+## Only free content
+
+`hub_send free` with `hub_free <folder>` (laid out as `hub_content`) makes a hub send nothing of a game
+but what lies in that folder. The pages' pictures and letters come from it too, no maps are fetched
+and nothing is upscaled for sending. What a match needs and the folder lacks is named in the file
+list (`own`, or `need` for the map), and the page takes it from the visitor's own copy, whose files
+also go over the free ones; a visitor without the map is told to choose their folder. The game may
+walk what its own map draws from (`FileStore::own_walk`); without that the page takes the packs'
+other files whole, up to 128 MB. Packs made while the hub sent everything lie
+elsewhere and are never served. The Play page takes the name of any map of the visitor's own.
+
+A hub that anybody can reach and that sends everything says so as it starts.
 
 ## Playing in a browser
 

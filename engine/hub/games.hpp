@@ -62,9 +62,11 @@ class Games {
 
   // Every game of `spec.plays` within `shown` (hub_games' list; empty: all) taken and its files
   // opened from the hub's `--content` word. `fetched_in`: the viewer's folder ("" none).
+  // `free`: the hub sends only free content, so a game with none is open all the same, empty (a
+  // visitor's own copy fills it, files_page.hpp).
   // `worker` false opens them before it returns (tests).
   void start(const HubSpec& spec, const std::vector<std::string>& shown, const std::string& content,
-             const std::string& fetched_in, bool worker = true);
+             const std::string& fetched_in, bool worker = true, bool free = false);
 
   // The games taken, in the spec's order; empty on a hub of one game.
   const std::vector<HubGame>& list() const { return games_; }
@@ -93,7 +95,7 @@ class Games {
   mutable std::vector<Held> held_;  // beside `games_`
   std::vector<std::string> said_;
   std::thread worker_;
-  bool stop_ = false;
+  bool stop_ = false, free_ = false;
 };
 
 // A loose game folder mounted over `sp`, its maps' own packs (`maps/*.pak`, `*.pk3`) over it.

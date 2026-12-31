@@ -20,6 +20,7 @@
 #include "input/event.hpp"
 #include "input/state.hpp"
 #include "net/pieces.hpp"
+#include "web/unlock.hpp"
 
 namespace {
 
@@ -76,7 +77,7 @@ EM_ASYNC_JS(double, ge_web_paint, (),
             { return await new Promise(function(done) { requestAnimationFrame(done); }); });
 
 EM_JS(void, ge_web_say, (const char* line), {
-  const t = UTF8ToString(line);
+  const t = Module.geInstead || UTF8ToString(line);
   const e = document.getElementById("viewer-status");
   if (e) e.textContent = t;
   if (t) console.log(t);
@@ -739,9 +740,12 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
                        : "the hub answered " + std::to_string(status) + " for " + url;
     return false;
   }
-  out.assign(data, data + len);
+  // A locked file is opened where it lies, before the copy: never twice in memory.
+  size_t at = 0, size = static_cast<size_t>(len);
+  const bool ok = unlock(data, at, size, error);
+  if (ok) out.assign(data + at, data + at + size);
   std::free(data);
-  return true;
+  return ok;
 }
 
 double next_frame() { return ge_web_paint(); }

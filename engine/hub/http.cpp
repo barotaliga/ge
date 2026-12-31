@@ -13,11 +13,14 @@
 #include "core/json_write.hpp"
 #include "hub/account_page.hpp"
 #include "hub/busy_strip.hpp"
+#include "hub/content.hpp"
 #include "hub/games.hpp"
+#include "hub/lock.hpp"
 #include "hub/pages.hpp"
 #include "hub/skin.hpp"
 #include "hub/stats_page.hpp"
 #include "net/demo_upload.hpp"
+#include "web/lock.hpp"
 
 namespace ge::hub {
 
@@ -38,6 +41,10 @@ const char* reason(int code) {
       return "OK";
     case 202:
       return "Accepted";
+    case 401:
+      return "Unauthorized";
+    case 403:
+      return "Forbidden";
     case 307:
       return "Temporary Redirect";
     case 400:
@@ -163,6 +170,14 @@ bool upload_step(HttpServer& s, HttpConn& c, const HttpRequest& req, int64_t now
   return false;
 }
 
+// Where the content the lock names lies.
+std::string kept_in(const HttpServer& s) {
+  Site site;
+  site.archive = s.archive;
+  site.free_dir = s.free_dir;
+  return content_dir(site);
+}
+
 bool drained(const HttpConn& c) {
   return c.out_at >= c.out.size() && c.stream.out_head >= c.stream.out.size();
 }
@@ -196,6 +211,8 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.upload_signature.clear();
   out.expect_continue = false;
   out.cookies.clear();
+  out.visitor.clear();
+  out.same_origin = false;
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
     const size_t from = at + 2;
@@ -230,6 +247,10 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         out.expect_continue = lower_ascii(v) == "100-continue";
       } else if (name == "cookie") {
         out.cookies = std::string(v);
+      } else if (name == web::kVisitHeader) {
+        out.visitor = std::string(v);
+      } else if (name == "sec-fetch-site") {
+        out.same_origin = v == "same-origin";
       } else if (name == "x-ge-server") {
         out.upload_server = std::string(v);
       } else if (name == "x-ge-claim") {
@@ -261,7 +282,8 @@ std::string http_response(const Answer& a, bool head_only) {
                        : std::string("Cache-Control: no-store\r\n");
   if (a.vary_cookie) r += "Vary: Cookie\r\n";
   if (!a.cookie.empty()) r += "Set-Cookie: " + a.cookie + "\r\n";
-  r += "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+  if (!a.own_page) r += "Access-Control-Allow-Origin: *\r\n";
+  r += "Connection: close\r\n\r\n";
   if (!head_only) r += a.body;
   return r;
 }
@@ -437,10 +459,17 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         dress_page(own, p, spec, s.stills, req.target);
         show_busy(own, shown_jobs());
         send(c, http_response(own, req.method == "HEAD"));
+      } else if (Answer key;
+                 s.lock != nullptr &&
+                 s.lock->answer(path, {req.visitor, req.same_origin}, kept_in(s), s.unix_s, key)) {
+        s.stats.answered++;
+        send(c, http_response(key, req.method == "HEAD"));
       } else {
-        Answer a = hub_answer(p, spec, req.target, now_us,
-                              Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills,
-                                   s.relays, s.relay_demos, s.games, s.finer});
+        Answer a = hub_answer(
+            p, spec, req.target, now_us,
+            Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
+                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir});
+        if (s.lock != nullptr) s.lock->lock(a);
         dress_page(a, p, spec, s.stills, req.target);
         show_busy(a, shown_jobs());
         if (a.events && a.code == 200 && open_streams(s) >= kMaxEventStreams) {
