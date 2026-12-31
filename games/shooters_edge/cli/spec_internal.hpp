@@ -157,6 +157,7 @@ int cmd_demos_split(gc::Ctx& ctx);
 // same export as `replay export` (the engine's, over cli/demo_formats.hpp); a plain multiview
 // recording is packed as a replay file first. Written beside the file.
 int cmd_demos_export(gc::Ctx& ctx);
+int cmd_demos_pictures(gc::Ctx& ctx);
 
 // `demos merge <series> <recording>...`: the recordings, replay files and series in order as one
 // demo series (`<series>.geds`); a classic recording is packed as a replay file first.
