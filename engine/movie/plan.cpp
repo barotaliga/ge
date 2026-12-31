@@ -78,14 +78,19 @@ struct Maker {
   }
   static bool placed(const Direction& d) { return d.at >= 0 || d.on >= 0; }
 
+  // The staged world's, as the lines have said it so far; `make_plan` goes through them again with
+  // it, since what is slowed takes longer.
+  std::vector<Stretch::Pace> said{Stretch::Pace{}};
+
   double pace(const Direction& d, double t) {
-    if (!stretch) return t;
-    if (stretch->paces.back().from_s > t) {
+    std::vector<Stretch::Pace>& paces = stretch ? stretch->paces : said;
+    if (paces.back().from_s > t) {
       warn(d.line, "a change of speed must be written after the ones before it in time");
       return t;
     }
     const double done = t + std::max(0.0, d.seconds);
-    stretch->paces.push_back({t, done, stretch->speed(t), d.amount});
+    const Stretch so_far{0, 0, 0, 0, paces};
+    paces.push_back({t, done, so_far.speed(t), d.amount});
     return t;
   }
 
@@ -335,7 +340,7 @@ struct Maker {
         if (d.seconds < 0 && speed > 0)
           lasts = core::hypot3(h.to.x - h.from.x, h.to.y - h.from.y, h.to.z - h.from.z) / speed;
       }
-      h.to_s = t + lasts;
+      h.to_s = plan.after(t, lasts);
     }
     plan.happenings.push_back(h);
     // What flies is waited for, so what it does where it lands is the next line.
@@ -394,6 +399,7 @@ struct Maker {
       case Verb::walk:
       case Verb::run:
       case Verb::move:
+      case Verb::jump:
         return go(a, d, t);
       case Verb::appear: {
         if (!d.places.empty()) put(a, d.places[0], d.facing, t);
@@ -443,10 +449,11 @@ struct Maker {
           return t;
         }
         const Clip& k = a.figure->clips[size_t(c)];
-        const double done = t + (d.seconds >= 0 ? d.seconds : k.seconds);
+        const double lasts = d.seconds >= 0 ? d.seconds : k.seconds;
+        const double done = plan.after(t, lasts);
         if (walking(a, t) && !a.figure->upper_free)
           warn(d.line, a.name + " is walking: the feet will slide while this animation plays");
-        a.clips.push_back({t, done, c, k.loops || done - t > k.seconds * 1.01, d.stays});
+        a.clips.push_back({t, done, c, k.loops || lasts > k.seconds * 1.01, d.stays});
         return done;
       }
       case Verb::say:
@@ -455,7 +462,7 @@ struct Maker {
         Happening h;
         h.kind = Happening::Kind::fire;
         h.from_s = t;
-        h.to_s = t + 1;
+        h.to_s = plan.after(t, 1);
         h.actor = int(&a - plan.actors.data());
         h.line = d.line;
         for (const Held& k : a.held)
@@ -478,9 +485,8 @@ struct Maker {
   }
 
   static bool walking(const ActorTrack& a, double t) {
-    return std::ranges::any_of(a.moves, [&](const Move& m) {
-      return m.on != Move::On::carried && t >= m.from_s && t < m.to_s;
-    });
+    return std::ranges::any_of(
+        a.moves, [&](const Move& m) { return m.feet() && t >= m.from_s && t < m.to_s; });
   }
 
   void put(ActorTrack& a, const Place& p, const Facing& facing, double t) {
@@ -494,13 +500,30 @@ struct Maker {
     if (f.kind != Facing::Kind::none || a.body.empty()) a.body.push_back(gaze(f, t));
   }
 
+  // Thrown from where it is: how high decides how long, or how long how high.
+  void thrown(Move& m, const Direction& d) const {
+    constexpr double kLow = 45;  // a hop on the spot, units
+    const Vec3 &a = m.way.front(), &b = m.way.back();
+    const double up = b.y - a.y, far = plan_length(a, b), fall = std::max(1.0, stage().gravity);
+    m.seconds = d.seconds >= 0 ? d.seconds : d.speed > 0 ? core::hypot(far, up) / d.speed : -1;
+    m.arc = fall * m.seconds * m.seconds / 2;
+    if (d.high < 0 && m.seconds >= 0) return;
+    // Its top over where it starts; thrown at 45 degrees unless it is said.
+    const double high = d.high >= 0 ? d.high : std::max(kLow, far / 4);
+    const double top = std::max(0.0, up) + high;
+    m.arc = 2 * top - up + 2 * std::sqrt(top * (top - up));
+    if (m.seconds < 0) m.seconds = std::sqrt(2 * m.arc / fall);
+  }
+
   double go(ActorTrack& a, const Direction& d, double t) {
     Move m;
     m.from_s = t;
-    m.on = d.verb == Verb::walk  ? Move::On::feet_walk
-           : d.verb == Verb::run ? Move::On::feet_run
-                                 : Move::On::carried;
-    const bool feet = m.on != Move::On::carried;
+    m.on = d.verb == Verb::walk   ? Move::On::feet_walk
+           : d.verb == Verb::run  ? Move::On::feet_run
+           : d.verb == Verb::jump ? Move::On::air
+                                  : Move::On::carried;
+    m.ease = d.ease;
+    const bool feet = m.feet(), air = m.on == Move::On::air;
     if (a.moves.back().to_s > t + 1e-9)
       warn(d.line, a.name + " is still on the way somewhere: this begins from there");
     std::vector<Vec3> corners{actor_place(plan, int(&a - plan.actors.data()), t)};
@@ -520,7 +543,10 @@ struct Maker {
         corners.push_back(to);
       }
     }
-    lay(corners, feet, m.way, m.at);
+    if (air)
+      m.way = std::move(corners), m.at = {0, plan_length(m.way[0], m.way[1])};
+    else
+      lay(corners, feet, m.way, m.at);
     m.length = m.at.back();
     const Gait gait = !a.figure ? Gait{} : d.verb == Verb::run ? a.figure->run : a.figure->walk;
     double speed = d.speed > 0           ? d.speed
@@ -528,13 +554,19 @@ struct Maker {
                    : d.verb == Verb::run ? kRun
                                          : kWalk;
     // The start and the stop take what a move at one speed would not.
-    m.to_s =
-        t + (d.seconds >= 0 ? d.seconds : m.length / speed + std::min(kStart, m.length / speed));
+    const double least = m.length / speed;
+    m.seconds = d.seconds >= 0 ? d.seconds
+                               : least + std::min(kStart, least) * (m.ease == Ease::even     ? 0
+                                                                    : m.ease == Ease::sudden ? 0.5
+                                                                                             : 1);
+    if (air) thrown(m, d);
+    m.to_s = plan.after(t, m.seconds);
     const int index = static_cast<int>(a.moves.size());
     const double done = m.to_s;
-    const bool moved = m.length > 1;
+    const bool far = m.length > 1;
     a.moves.push_back(std::move(m));
-    if (feet && moved) {
+    const bool looks = !a.head.empty() && a.head.back().to == Gaze::To::aim;
+    if (far && (feet || (air && a.figure && !looks))) {
       Gaze g;
       g.from_s = t;
       g.to = Gaze::To::way;
@@ -546,7 +578,7 @@ struct Maker {
     const Facing& f = d.facing.kind != Facing::Kind::none || !mark ? d.facing : mark->facing;
     if (f.kind != Facing::Kind::none)
       a.body.push_back(gaze(f, done));
-    else if (feet && !a.head.empty() && a.head.back().to == Gaze::To::aim) {
+    else if (feet && looks) {
       Gaze g = a.head.back();
       g.from_s = done;
       a.body.push_back(g);
@@ -667,6 +699,7 @@ struct Maker {
   // A scene that plays a recording lasts as its stretch does.
   void scene(const SceneLines& s, double& t) {
     scene_s = t;
+    if (said.back().to != 1 && said.back().from_s <= t) said.push_back({t, t, 1, 1});
     first_shot(s, t);
     plan.scenes.push_back({t, s.name});
     if (s.with.turn != Turn::cut) {
@@ -764,9 +797,7 @@ struct Maker {
       constexpr double kElsewhere = 24;
       for (size_t i = 1; i < a.moves.size(); i++) {
         const Move &m = a.moves[i], &before = a.moves[i - 1];
-        const Vec3 from = along(
-            before.way, before.at,
-            travelled(before.at.back(), before.to_s - before.from_s, m.from_s - before.from_s));
+        const Vec3 from = moved(before, plan.since(before.from_s, m.from_s));
         const Vec3& to = m.way[0];
         if (core::hypot3(to.x - from.x, to.y - from.y, to.z - from.z) > kElsewhere)
           a.leaps.push_back({m.from_s, false});
@@ -786,7 +817,7 @@ struct Maker {
 
   void make() {
     film_tan = tan_half_of({-1, script().fov, -1, -1}, 0.5, script().sensor);
-    footage();
+    if (plan.footage.empty()) footage();
     cast();
     if (!ok) return;
     double t = 0;
@@ -824,6 +855,23 @@ struct Maker {
   }
 };
 
+// Of all but the recordings, which are read once, and the world's clock.
+void empty(Plan& plan) {
+  plan.seconds = 0;
+  plan.actors.clear();
+  plan.cameras.clear();
+  plan.shots.clear();
+  plan.fades.clear();
+  plan.subtitles.clear();
+  plan.sounds.clear();
+  plan.happenings.clear();
+  plan.scenes.clear();
+  plan.blocks.clear();
+  plan.pages.clear();
+  plan.joins.clear();
+  plan.stretches.clear();
+}
+
 }  // namespace
 
 const Page* Plan::page(double t) const {
@@ -842,17 +890,28 @@ double reading_time(std::string_view text) {
   return std::max(1.2, 0.5 + static_cast<double>(text.size()) / 16);
 }
 
-double travelled(double length, double seconds, double t) {
+double travelled(double length, double seconds, double t, Ease ease) {
   if (t >= seconds) return length;
   if (t <= 0) return 0;
+  if (ease == Ease::even) return length * t / seconds;
   const double ramp = std::min(kStart, seconds / 2);
-  const double top = length / (seconds - ramp);
-  if (t < ramp) return top * t * t / ramp / 2;
+  const bool slow = ease == Ease::gentle;
+  const double top = length / (seconds - (slow ? ramp : ramp / 2));
+  if (slow && t < ramp) return top * t * t / ramp / 2;
   if (t > seconds - ramp) {
     const double left = seconds - t;
     return length - top * left * left / ramp / 2;
   }
-  return top * (t - ramp / 2);
+  return top * (slow ? t - ramp / 2 : t);
+}
+
+Vec3 moved(const Move& m, double t) {
+  if (m.on != Move::On::air)
+    return along(m.way, m.at, travelled(m.at.back(), m.seconds, t, m.ease));
+  const double w = m.seconds > 0 ? core::clamp(t / m.seconds, 0, 1) : 1;
+  Vec3 at = mix(m.way.front(), m.way.back(), w);
+  at.y += m.arc * w * (1 - w);
+  return at;
 }
 
 Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s) {
@@ -866,24 +925,24 @@ Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s
 bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& problems) {
   plan.script = std::move(script);
   plan.stage = std::move(stage);
-  plan.seconds = 0;
-  plan.actors.clear();
-  plan.cameras.clear();
-  plan.shots.clear();
-  plan.fades.clear();
-  plan.subtitles.clear();
-  plan.sounds.clear();
-  plan.happenings.clear();
-  plan.scenes.clear();
-  plan.blocks.clear();
-  plan.pages.clear();
-  plan.joins.clear();
   plan.footage.clear();
-  plan.stretches.clear();
-  Maker m{plan, problems};
-  m.make();
+  plan.clock.paces = {Stretch::Pace{}};
+  const size_t before = problems.size();
+  bool ok = false;
+  // Where the world is slowed, what ends after that is later. When a change of speed begins hangs
+  // only on the ones before it, so each time through sets one more of them right.
+  for (size_t known = 1;; known++) {
+    problems.resize(before);
+    empty(plan);
+    Maker m{plan, problems};
+    m.make();
+    ok = m.ok;
+    if (!ok || known >= m.said.size()) break;
+    m.said.resize(known + 1);
+    plan.clock.paces = std::move(m.said);
+  }
   std::ranges::stable_sort(problems, {}, &Problem::line);
-  return m.ok;
+  return ok;
 }
 
 }  // namespace ge::movie

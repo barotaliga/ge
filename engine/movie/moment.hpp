@@ -34,7 +34,7 @@ struct Playing {
 struct ActorMoment {
   int actor = 0;
   Vec3 pos{0, 0, 0};
-  Vec3 vel{0, 0, 0};    // units a second
+  Vec3 vel{0, 0, 0};    // units a second of the world's
   double yaw = 0;       // the body's
   double look_yaw = 0;  // the head's, held to what a neck does
   double look_pitch = 0;
@@ -55,7 +55,7 @@ struct Lens {
 // A happening (plan.hpp) that is under way.
 struct Under {
   const Happening* what = nullptr;
-  double age_s = 0;
+  double age_s = 0;   // the world's seconds: slowed with it
   Vec3 pos{0, 0, 0};  // where it is now: its place, or how far it has flown
 };
 
@@ -88,6 +88,9 @@ struct Moment {
   int camera = 0;                   // -1: through the eyes of
   int eyes = -1;                    // this actor; -1 too: a page as it lies
   Source source;
+  // The staged world's clock and how fast it runs (a scene's `speed to`): what the game itself
+  // keeps going, a trail or smoke, goes by it.
+  double world_s = 0, pace = 1;
   // A page: no world is drawn, only `actors` over its colour or picture. With no actors on it the
   // game draws nothing at all (words.hpp fills it).
   const Page* page = nullptr;

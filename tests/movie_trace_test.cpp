@@ -125,3 +125,18 @@ TEST(slow_motion_cuts_and_what_is_carried) {
   CHECK(has(traced(film, game(2, false)), "body slides at 300 units a second on one frame"));
   CHECK(has(traced(film, game(2, true)), "nothing looks wrong"));
 }
+
+TEST(someone_put_elsewhere_as_the_film_cuts) {
+  const std::string film =
+      std::string(kFilm) +
+      "  r appears at 400 200 0\n  cut to c\n  wait 1\n  r jumps to 100 200 0\n"
+      "  wait 1\n";
+  // The game's own drawing of them goes there too, and says nothing of it.
+  CHECK(has(traced(film,
+                   [](const mv::Moment& m, std::vector<mv::Drawn>& out) {
+                     mv::Drawn d;
+                     d.name = "r", d.pos = m.actors[0].pos, d.yaw = m.actors[0].yaw;
+                     out.push_back(d);
+                   }),
+            "nothing looks wrong"));
+}

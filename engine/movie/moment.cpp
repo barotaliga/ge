@@ -79,7 +79,7 @@ Vec3 place(const Plan& plan, const ActorTrack& a, double t) {
     return recorded(plan, a, t, k) ? k.pos : Vec3{0, 0, 0};
   }
   const Move& m = move_at(a, t);
-  return along(m.way, m.at, travelled(m.at.back(), m.to_s - m.from_s, t - m.from_s));
+  return moved(m, plan.since(m.from_s, t));
 }
 
 double eyes(const Plan& plan, const ActorTrack& a, double t) {
@@ -169,26 +169,27 @@ Vec3 middle(const Plan& plan, const Aim& aim, double t) {
 }
 
 // A turn through a list of goals: each reached from the one before along the side it began on.
-double turned(const std::vector<Gaze>& goals, double t, double rate,
+double turned(const Plan& plan, const std::vector<Gaze>& goals, double t, double rate,
               const std::function<double(const Gaze&, double)>& goal, int last) {
   if (last < 0) return 0;
   const Gaze& g = goals[size_t(last)];
   const double to = goal(g, t);
-  if (last == 0 || t - g.from_s > 1.5) return to;
+  const double into = plan.since(g.from_s, t);
+  if (last == 0 || into > 1.5) return to;
   const double first =
-      core::angle_diff(turned(goals, g.from_s, rate, goal, last - 1), goal(g, g.from_s));
+      core::angle_diff(turned(plan, goals, g.from_s, rate, goal, last - 1), goal(g, g.from_s));
   const double takes = core::clamp(std::fabs(first) / rate, 0.2, 0.9);
-  const double w = share(0, takes, t - g.from_s);
+  const double w = share(0, takes, into);
   if (w >= 1) return to;
-  const double from = turned(goals, t, rate, goal, last - 1);
+  const double from = turned(plan, goals, t, rate, goal, last - 1);
   const double now = first + core::angle_diff(first, to - from);
   return from + now * w;
 }
 
-// Which way a move is going, `t` into the film: over a stretch of it, so corners are leant into.
+// Which way a move is going, `t` into it: over a stretch of it, so corners are leant into.
 double heading_along(const Move& m, double t) {
   constexpr double kAhead = 18;
-  const double s = travelled(m.at.back(), m.to_s - m.from_s, t - m.from_s);
+  const double s = travelled(m.at.back(), m.seconds, t, m.ease);
   const double a = core::clamp(s - kAhead / 3, 0, std::max(0.0, m.at.back() - kAhead));
   const Vec3 from = along(m.way, m.at, a), to = along(m.way, m.at, a + kAhead);
   return libm::atan2(to.x - from.x, to.z - from.z);
@@ -211,10 +212,13 @@ struct Figured {
     }
     const auto goal = [&](const Gaze& g, double at) {
       if (g.to == Gaze::To::aim) return toward(g.aim, at);
-      if (g.to == Gaze::To::way) return heading_along(a.moves[size_t(g.move)], at);
+      if (g.to == Gaze::To::way) {
+        const Move& m = a.moves[size_t(g.move)];
+        return heading_along(m, plan.since(m.from_s, at));
+      }
       return g.yaw;
     };
-    return turned(a.body, t, kTurnRate, goal, std::max(0, begun(a.body, t)));
+    return turned(plan, a.body, t, kTurnRate, goal, std::max(0, begun(a.body, t)));
   }
   void head(double t, double body_yaw, double& yaw, double& pitch) const {
     const int last = begun(a.head, t);
@@ -227,12 +231,12 @@ struct Figured {
     };
     // The first look is turned to from straight ahead.
     const Gaze& g = a.head[size_t(last)];
-    const double w = share(0, 0.35, t - g.from_s);
+    const double w = share(0, 0.35, plan.since(g.from_s, t));
     if (last == 0) {
       const double off = core::angle_diff(body_yaw, goal(g, t));
       yaw = body_yaw + core::clamp(off, -kNeck, kNeck) * w;
     } else {
-      const double at = turned(a.head, t, kHeadRate, goal, last);
+      const double at = turned(plan, a.head, t, kHeadRate, goal, last);
       yaw = body_yaw + core::clamp(core::angle_diff(body_yaw, at), -kNeck, kNeck);
     }
     const auto nod = [&](const Gaze& to) {
@@ -254,18 +258,26 @@ struct Figured {
   void gait(double t, int& clip, double& at) const {
     const Figure& f = *a.figure;
     const Move& m = move_at(a, t);
-    if (t < m.to_s && m.on != Move::On::carried && m.length > 1) {
+    const double into = plan.since(m.from_s, t);
+    if (t < m.to_s && m.feet() && m.length > 1) {
       const Gait& g = m.on == Move::On::feet_run ? f.run : f.walk;
       if (const int c = f.clip(g.clip); c >= 0) {
         const Clip& k = f.clips[size_t(c)];
-        const double s = travelled(m.length, m.to_s - m.from_s, t - m.from_s);
+        const double s = travelled(m.length, m.seconds, into, m.ease);
         clip = c;
-        at = clip_time(k, true, g.stride > 0 ? s / g.stride * k.seconds : t - m.from_s);
+        at = clip_time(k, true, g.stride > 0 ? s / g.stride * k.seconds : into);
+        return;
+      }
+    }
+    if (t < m.to_s && m.on == Move::On::air) {
+      if (const int c = f.clip(f.air); c >= 0) {
+        clip = c;
+        at = clip_time(f.clips[size_t(c)], f.clips[size_t(c)].loops, into);
         return;
       }
     }
     clip = f.clip(f.idle);
-    if (clip >= 0) at = clip_time(f.clips[size_t(clip)], true, t);
+    if (clip >= 0) at = clip_time(f.clips[size_t(clip)], true, plan.clock.at(t));
   }
   // What it does by a direction, over its legs' own; false when nothing.
   bool told(double t, int& clip, double& at) const {
@@ -274,12 +286,13 @@ struct Figured {
     const ClipCue& c = a.clips[size_t(i)];
     if (c.to_s <= c.from_s || (t >= c.to_s && !c.stays)) return false;
     clip = c.clip;
-    at = clip_time(a.figure->clips[size_t(clip)], c.loops && t < c.to_s, t - c.from_s);
+    at = clip_time(a.figure->clips[size_t(clip)], c.loops && t < c.to_s, plan.since(c.from_s, t));
     return true;
   }
   void doing(double t, bool upper, int& clip, double& at) const {
     clip = -1, at = 0;
-    const bool walks = a.figure->upper_free && t < move_at(a, t).to_s;
+    const Move& m = move_at(a, t);
+    const bool walks = a.figure->upper_free && m.feet() && t < m.to_s;
     if ((upper || !walks) && told(t, clip, at)) return;
     gait(t, clip, at);
   }
@@ -289,7 +302,7 @@ struct Figured {
     // The last change of clip within reach: what was playing just before it runs on under it.
     double changed = -1;
     const auto edge = [&](double at) {
-      if (at > 0 && at <= t && t - at < kChange) changed = std::max(changed, at);
+      if (at > 0 && at <= t && plan.since(at, t) < kChange) changed = std::max(changed, at);
     };
     for (const ClipCue& c : a.clips) edge(c.from_s), edge(c.stays ? -1 : c.to_s);
     for (const Move& m : a.moves) edge(m.from_s), edge(m.to_s);
@@ -300,8 +313,9 @@ struct Figured {
     if (before < 0 || before == p.clip) return p;
     const Clip& k = a.figure->clips[size_t(before)];
     p.last = before;
-    p.last_s = k.loops ? clip_time(k, true, at + t - changed) : at;
-    p.last_share = 1 - share(changed, changed + kChange, t);
+    const double ago = plan.since(changed, t);
+    p.last_s = k.loops ? clip_time(k, true, at + ago) : at;
+    p.last_share = 1 - share(0, kChange, ago);
     return p;
   }
 
@@ -728,11 +742,13 @@ Moment moment_at(const Plan& plan, double t) {
     x.actor = static_cast<int>(i);
     x.pos = place(plan, a, t);
     const Move& mv = move_at(a, t);
-    x.moving = t < mv.to_s && mv.at.back() > 0;
+    x.moving = t < mv.to_s && (mv.at.back() > 0 || mv.arc > 0);
     if (x.moving) {
       constexpr double kD = 1.0 / 120;
-      const double t0 = std::max(mv.from_s, t - kD), t1 = std::min(mv.to_s, t + kD);
-      x.vel = add({0, 0, 0}, add(place(plan, a, t1), place(plan, a, t0), -1), 1 / (t1 - t0));
+      // Of this move alone: the next may begin somewhere else.
+      const double into = plan.since(mv.from_s, t);
+      const double t0 = std::max(0.0, into - kD), t1 = std::min(mv.seconds, into + kD);
+      if (t1 > t0) x.vel = add({0, 0, 0}, add(moved(mv, t1), moved(mv, t0), -1), 1 / (t1 - t0));
     }
     x.yaw = f.body(t);
     f.head(t, x.yaw, x.look_yaw, x.look_pitch);
@@ -755,6 +771,7 @@ Moment moment_at(const Plan& plan, double t) {
   if (const Stretch* st = plan.stretch(std::min(t, plan.seconds - 1e-6)))
     m.source = {&plan.footage[size_t(st->footage)], st->footage, st->at(t), st->speed(t)};
 
+  m.world_s = plan.clock.at(t), m.pace = plan.clock.speed(t);
   for (const Stretch& s : plan.stretches)
     if (s.from_s > t && s.footage != m.source.index) {
       m.next = {&plan.footage[size_t(s.footage)], s.footage, s.start, s.speed(s.from_s)};
@@ -796,8 +813,8 @@ Moment moment_at(const Plan& plan, double t) {
   for (const Happening& h : plan.happenings) {
     if (h.from_s > t) break;
     if (t >= h.to_s) continue;
-    Under u{&h, t - h.from_s, h.from};
-    if (h.flies) u.pos = lerp3(h.from, h.to, (t - h.from_s) / (h.to_s - h.from_s));
+    Under u{&h, plan.since(h.from_s, t), h.from};
+    if (h.flies) u.pos = lerp3(h.from, h.to, u.age_s / plan.since(h.from_s, h.to_s));
     m.under.push_back(u);
   }
   for (const Subtitle& s : plan.subtitles) {

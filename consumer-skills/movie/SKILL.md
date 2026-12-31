@@ -167,7 +167,8 @@ does not hold up the others.
 
 ## Scenes
 
-`scene "<name>"` is a staged one on the film's map, as long as its lines take.
+`scene "<name>"` is a staged one on the film's map, as long as its lines take. `speed to 0.25 over 0.3`
+puts everyone in it in slow motion while the cameras, words and sounds go on as they were.
 `scene "<name>" from <demo> <when> to <when> [at speed <n>]` is a stretch of a recording, as long as the
 stretch; the same moment may be shown again from elsewhere. `speed to 0.25 over 0.3` slows it, `speed to 1`
 brings it back. The players of a recording do what was recorded; everything else (cameras, music, titles,
@@ -203,6 +204,7 @@ scene "Everything they do"
   rook holds shotgun                  # or: holds nothing
   rook fires at crate
   crate moves to 60 200 40 over 3 evenly     # carried, not walked: a lift, a flying thing
+  rook jumps to roof high 60          # one throw through the air, its top 60 over the higher end
   rook stands                         # stops what it is doing
   rook leaves                         # gone from the scene
 ```

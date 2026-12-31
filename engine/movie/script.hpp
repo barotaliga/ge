@@ -164,11 +164,12 @@ enum class Verb : uint8_t {
   sound,
   effect,
   trigger,
-  speed,  // of the recording a scene plays
+  speed,  // of the recording a scene plays, or of everyone in a staged one
   // An actor's.
   walk,
   run,
   move,  // a prop, or an actor carried: at a speed or over a time, not on its feet
+  jump,  // through the air: thrown, falling as things fall
   stand,
   appear,
   shown,  // on a page: places[0] is across and down, amount its share of the height
@@ -286,6 +287,7 @@ struct Direction {
   double on = -1;                       // when the recording is there
   bool eyes = false;                    // `cut to eyes of`: `who` is an actor
   double behind = 0, up = 0, side = 0;  // `follows`
+  double high = -1;                     // `jumps`: over the higher of its ends; negative: its own
   Ease ease = Ease::gentle;
   BlockLine block;
   bool turning = false;  // `shown`: at `speed` degrees a second

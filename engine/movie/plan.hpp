@@ -46,10 +46,15 @@ struct Aim {
 
 struct Move {
   double from_s = 0, to_s = 0;
+  double seconds = 0;      // what it takes by the world's clock (Plan::clock)
   std::vector<Vec3> way;   // evenly spaced but the last; one point: simply there
   std::vector<double> at;  // how far along each stands
   double length = 0;       // over the ground
-  enum class On : uint8_t { feet_walk, feet_run, carried } on = On::carried;
+  enum class On : uint8_t { feet_walk, feet_run, carried, air } on = On::carried;
+  Ease ease = Ease::gentle;
+  // `air`: the way is the straight line, and halfway it is a quarter of this over it.
+  double arc = 0;
+  bool feet() const { return on == On::feet_walk || on == On::feet_run; }
 };
 
 // Turned to at `from_s`, until the next.
@@ -218,6 +223,10 @@ struct Plan {
   std::vector<Happening> happenings;
   std::vector<Footage> footage;    // the script's demos, in their order
   std::vector<Stretch> stretches;  // the scenes that play one
+  // The staged world's clock: slower than the film where a staged scene says `speed to`. Every
+  // time in the plan is the film's; what someone DOES (a walk, an animation, an effect) is as far
+  // on as `since` says, and words, titles, sounds and cameras go by the film.
+  Stretch clock{0, 0, 1e9, 0, {Stretch::Pace{}}};
   std::vector<SceneMark> scenes;
   std::vector<Block> blocks;
   std::vector<Page> pages;
@@ -225,6 +234,11 @@ struct Plan {
 
   const Page* page(double t) const;        // the one up; null: a scene
   const Stretch* stretch(double t) const;  // the one playing; null: none
+  // The world's seconds from `from` to `t`; the film's time `lasts` of the world's after `t`.
+  double since(double from, double t) const { return clock.at(t) - clock.at(from); }
+  double after(double t, double lasts) const {
+    return clock.paces.size() < 2 ? t + lasts : clock.film(clock.at(t) + lasts);
+  }
 
   Plan() = default;
   Plan(const Plan&) = delete;  // the tracks point into the script and the stage
@@ -239,8 +253,10 @@ bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& pro
 double reading_time(std::string_view text);
 
 // Where along a move of `length` that takes `seconds` a body is `t` into it: a gentle start and
-// stop.
-double travelled(double length, double seconds, double t);
+// stop; `even`, one pace from its first moment to its last; `sudden`, only the stop is gentle.
+double travelled(double length, double seconds, double t, Ease ease = Ease::gentle);
+// Where a move is, `t` of the world's seconds into it.
+Vec3 moved(const Move& m, double t);
 // The point `s` along a way.
 Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s);
 

@@ -222,7 +222,9 @@ struct Reader {
   bool tail(Words& w, Direction& d) {
     if (w.take("over") || w.take("for"))
       d.seconds = w.time("how long");
-    else if (w.take("via"))
+    else if (d.verb == Verb::jump && w.take("high"))
+      d.high = w.positive("how high");
+    else if (d.verb != Verb::jump && w.take("via"))
       d.via = w.places("a mark");
     else if (w.take2("at", "speed"))
       d.speed = w.positive("speed");
@@ -275,6 +277,9 @@ struct Reader {
       d.places = {w.place("a mark")};
     } else if (w.take2("moves", "to")) {
       d.verb = Verb::move;
+      d.places = {w.place("a mark")};
+    } else if (w.take2("jumps", "to")) {
+      d.verb = Verb::jump;
       d.places = {w.place("a mark")};
     } else if (w.take("stands")) {
       d.verb = Verb::stand;
@@ -486,8 +491,8 @@ struct Reader {
     } else if (w.take2("speed", "to")) {
       d.verb = Verb::speed;
       d.amount = w.positive("speed (1: as it was, 0.25: a quarter)");
-      if (w.wrong.empty() && s.scenes.back().demo.empty())
-        w.refuse("only a recording has a speed: scene \"<name>\" from <demo> <when>");
+      if (w.wrong.empty() && s.scenes.back().page)
+        w.refuse("a page has no speed: `turning <degrees a second>` says how fast someone turns");
     } else if (w.take("trigger")) {
       d.verb = Verb::trigger;
       d.text = w.word("the thing's name in the map");

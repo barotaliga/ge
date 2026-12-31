@@ -54,6 +54,7 @@ struct Figure {
   std::vector<Clip> clips;
   std::string idle;  // the clip it stands in
   std::string talk;  // the one it speaks in; "" goes on standing
+  std::string air;   // the one it is in the air with; "" as it stands
   Gait walk, run;
   double eyes = 0;          // its eyes over its place, units
   bool upper_free = false;  // the body can do one thing while the legs do another
@@ -79,6 +80,7 @@ struct Footage;  // footage.hpp
 struct Stage {
   Axes axes = Axes::z_up;
   double unit_m = 1.0 / 32;
+  double gravity = 800;  // units a second a second: what a jump or a throw falls by
   std::vector<Figure> figures;
   std::vector<Effect> effects;
   std::vector<std::string> things;  // what an actor can hold; empty: anything

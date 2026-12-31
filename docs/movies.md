@@ -77,12 +77,23 @@ cameras, marks and config if it wants them.
 **Anyone:** `cut to <camera>`, `cut to eyes of <actor>`, `wait <t>`, `fade in|out over <t>`,
 `title ... for <t>`, `picture <file> for <t>`, `music <file> [volume <n>] [over <t>]`, `music stops over <t>`,
 `sound <file> [at <place>]`, `effect <name> at <place>` or `from <place> to <place> [at speed <n>]`,
-`trigger <thing of the map>`, `speed to <n> over <t>` (a recording's).
+`trigger <thing of the map>`, `speed to <n> over <t>` (slow motion, below).
 
-**An actor:** `walks to`, `runs to`, `moves to` (carried), `stands`, `appears [at]`, `leaves`,
+**An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
 `looks at <who, and who>`, `looks ahead`, `turns to`, `says "<words>" [voice <file>]`,
 `plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`. Ways go round walls where the
 game knows a way; `via <mark>` says which.
+
+A **jump** goes in one throw from where they are, falling as the game's things fall: how high decides
+how long it takes. `high <n>` is how far over the higher of its two ends its top is (without it, thrown
+at 45 degrees); `over <t>` or `at speed <n>` says how long instead, and with `high` too it floats or
+snaps as it must. `moves to ... evenly` is one pace from its first moment to its last, so several in a
+row are one movement; without it each starts and stops gently.
+
+**Slow motion.** `speed to 0.25 over 0.3` slows what everyone DOES, in a recording's scene and in a staged
+one: walks, jumps, animations, effects on their way. Words, titles, sounds, `wait` and the cameras go by
+the film's own time, so a camera can go round someone hanging in the air. A line that waits for a slowed
+walk waits as long as it then takes. The next scene is as fast as it was made.
 
 **A camera** has two things, where it is and what it is aimed at, and each moves on its own:
 
@@ -367,6 +378,9 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 4. **A recording's scene** (`Moment::source`): the recording read to `at_s`, forward or back, at
    `speed`, on whatever map it is; its own free or following view replaced by the moment's camera, or
    by the player `eyes` with their weapon and no status bar.
+   In a staged scene `Moment::world_s` and `pace` are the world's clock and how fast it runs: what the
+   game keeps going itself (trails, smoke, falling pieces) goes by it, as `Under::age_s` and
+   `ActorMoment::vel` already do. `Stage::gravity` and `Figure::air` are for its jumps.
 5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`ready` and `keep`**: `Moment::next` names the next recording and `next_in_s` how soon: load its map
