@@ -348,7 +348,7 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     fx::Light light;
     put(engine_point(at), light.pos);
     light.radius = 6;
-    light.wide_m = 1.5;  // the whole body glows: a wall beside it is lit, not burned out
+    light.wide_m = 2.5;  // the whole body glows: a wall beside it is lit, not burned out
     const bool blue = (effects & kGlowBlue) != 0, red = (effects & kGlowRed) != 0;
     light.colour[0] = red ? 1.6 : blue ? 0.35 : 1.0;
     light.colour[1] = red && blue ? 0.5 : blue || red ? 0.35 : 0.9;

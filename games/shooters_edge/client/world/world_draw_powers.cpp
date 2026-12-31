@@ -43,7 +43,7 @@ constexpr double kFloorReachU = 160;  // how far under a body its floor is looke
 constexpr double kMovedU = 2;         // a body moved this far has its floor looked for again
 // A power's light on the room: seen on the floor and the walls round it beside the lamps', and what
 // stands in its way throws a shadow.
-constexpr double kItemLightM = 5, kWornLightM = 6, kPowerLight = 6, kPowerWideM = 1.5;
+constexpr double kItemLightM = 5, kWornLightM = 6, kPowerLight = 5, kPowerWideM = 2.5;
 constexpr size_t kMostLights = 6;
 constexpr double kWidestM = 3;  // no wing, needle or flame stands further off its body's middle
 constexpr float kHeldRushMs = 1.2f;    // a weapon in hand's slipstream, m/s: ever back past the eye
