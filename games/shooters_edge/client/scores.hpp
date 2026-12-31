@@ -42,7 +42,8 @@ ScoresScreen scores_screen(const Listen& l, bool held, bool teams_held = false);
 // That screen drawn over the game: a campaign's intermission or text, else its solo scorebar
 // (and the level's statistics with `level_stats`, `scr_levelstats`); a match's players' board, or
 // the teams' board when the player is dead. `board` keeps the board's columns for the session;
-// `bar_unit` the status bar's size as the HUD drew it (hud::status_bar_unit), the strip's too.
+// `bar_unit` the status bar's size as the HUD drew it (hud::status_bar_unit), the strip's too
+// (below 0: no strip, the board alone, and a campaign's figures on the level card).
 void draw_scores(ge::ui::DrawList& dl, const Listen& l, const menu::ClassicArt& art, int w, int h,
                  bool held, bool level_stats, menu::BoardView& board, bool teams_held = false,
                  bool show_pause = true, double print_speed = kPrintSpeed, float bar_unit = 0);
@@ -59,11 +60,15 @@ bool draw_joined_level_end(ge::ui::DrawList& dl, const DemoState& ds, const menu
 // slot marked).
 bool watched_match(const DemoState& ds);
 menu::Scoreboard scores_of(const DemoState& ds);
-// While `held` (or `teams_held`): a single-player game's solo strip (its kills and secrets, the
-// level's clock and title); a match's players' board, or the teams' board, with its strip.
-// At a match's end its board stands with nothing held; nothing at a single-player level's end
-// (draw_joined_level_end) or for Quake II's recordings, whose layouts are their own;
-// `level_stats` (scr_levelstats) adds the solo level card, as on a map played here.
+// What it shows: while `held` (or `teams_held`) a single-player game's solo strip, a match's
+// players' or teams' board; unasked, while the player himself is dead (never one a watcher
+// follows) and at a match's end, the teams' board (the players' with teamplay off). None at a
+// single-player level's end, whose screens are its own, and in a game that draws its own board
+// (Quake II's layouts, a module's view).
+ScoresScreen watched_scores_screen(const DemoState& ds, bool held, bool teams_held = false);
+// That screen drawn: the solo strip (its kills and secrets, the level's clock and title), or the
+// board with its strip; `level_stats` (scr_levelstats) adds the solo level card, as on a map
+// played here.
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit = 0, bool level_stats = false);

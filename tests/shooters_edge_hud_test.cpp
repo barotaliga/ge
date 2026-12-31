@@ -359,7 +359,7 @@ TEST(the_classic_bar_sits_flush_on_the_bottom_and_lifts_the_gun_only_while_drawn
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(se::status_lift(hud, 720) == 0.0f);
-  CHECK(se::status_bar_unit(hud) == 0.0f);
+  CHECK(se::status_bar_unit(hud) < 0);  // no strip over this look's own figures
 }
 
 TEST(hud_vitals_right_mirrors_every_look_but_the_classic_bars) {

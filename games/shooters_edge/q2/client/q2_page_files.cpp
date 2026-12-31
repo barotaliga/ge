@@ -42,6 +42,9 @@ constexpr std::string_view kBasics[] = {
     "pics/anum_7.pcx",
     "pics/anum_8.pcx",
     "pics/anum_9.pcx",
+    // The scoreboard's marks behind the viewer's own row and the one who killed him.
+    "pics/tag1.pcx",
+    "pics/tag2.pcx",
 };
 
 constexpr std::string_view kFigures[] = {"players/"};

@@ -39,7 +39,8 @@ Line Fall Line is in `games/fall_line/` (G8).
 5. **G5: Native on desktop and mobile.** The engine runs as a native app on macOS, Linux
    and Windows, and in the stores on iOS, iPadOS, the Mac App Store and Android, from
    one codebase. The one web build is a game's VIEWER for its hub's pages (WebAssembly and
-   WebGPU, `docs/hub.md`): it watches broadcasts and demos and plays nothing.
+   WebGPU, `docs/hub.md`): it watches broadcasts and demos, and plays a match
+   on the hub's Play and Play here pages (M171).
 6. **G6: Consumed by agents.** Downstream game repos that use the engine are also
    built by agents, so the engine is a product for agents too. Every error, assert
    and log line says what went wrong, where, and the next action to take, so it reads
@@ -79,7 +80,7 @@ Line Fall Line is in `games/fall_line/` (G8).
   (M126, planned and not started) is a multiplayer game beside the classic ones, with no monsters
   and no campaign. Until it lands, Shooter's Edge is the menu over the moon backdrop, and its free
   arena is only the headless tests' fixture.
-- A web build of a game. The engine's games are native only; the web viewer (G5) only watches.
+- A web build of a game. The engine's games are native only; the web viewer (G5) lives on its hub's pages.
 
 ## Milestones
 
