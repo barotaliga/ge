@@ -92,12 +92,12 @@ struct Toy {
 struct World {
   gn::SimNetwork net = gn::make_sim_network(5, gn::LinkConditions{});
   std::vector<Toy> servers;
-  gn::Transport master, hub;
+  gn::Transport master, hub, poll;  // the poller's socket is not the browse's
   std::vector<uint32_t> listed;
   Poller poller;
   Browse browse;
 
-  World() {
+  explicit World(bool ask_ours = false) {
     servers.reserve(8);
     for (uint32_t n : {20u, 21u, 30u}) {
       gn::LinkConditions lc;
@@ -110,6 +110,7 @@ struct World {
     gn::open_sim_transport(master, net, gn::sim_address(50, 27000));
     listed = {20, 21};
     gn::open_sim_transport(hub, net, gn::sim_address(1, 27001));
+    gn::open_sim_transport(poll, net, gn::sim_address(1, 27003));
     PollerConfig pc;  // no engine master: the browse alone fills the index
     poller_init(poller, pc, 0);
     BrowseConfig bc;
@@ -117,6 +118,7 @@ struct World {
     bc.servers = {gn::sim_address(30, kPort)};
     bc.refresh_us = 10000000;
     bc.drop_us = 25000000;
+    bc.ask_ours = ask_ours;
     browse_init(browse, bc, toy(), hub, 0);
   }
   void add(uint32_t node, const std::string& reply) {
@@ -146,7 +148,7 @@ struct World {
         gn::transport_send(master, at, r.data(), r.size(), now);
       }
       browse_update(browse, poller, now);
-      poller_update(poller, hub, now);  // asks nothing: every node is browsed
+      poller_update(poller, poll, now);  // asks only the server named by hand
     }
   }
   const HubNode* node(uint32_t n) const { return poller_find(poller, gn::sim_address(n, kPort)); }
@@ -206,6 +208,54 @@ TEST(servers_from_the_master_and_by_name_are_browsed_nodes) {
   CHECK(w.browse.stats.changes == 4);
   CHECK(w.node(20)->status.players[0].score == 13);
   CHECK(w.node(20)->status.phase == gn::StatusPhase::playing);
+}
+
+TEST(our_own_server_named_by_hand_shows_its_sides) {
+  World w(true);
+  // Its game's own answer has no word for the sides; the engine's record of the same server does.
+  w.servers[2].reply = "Named|halls|ffa||16|ann::3:;bo::9:";
+  w.run(0, 1000000);
+  // The engine's status ask goes to the one named by hand alone.
+  CHECK(w.poller.stats.asks > 0 && w.node(30)->both && !w.node(20)->both && !w.node(21)->both);
+  CHECK(w.node(30)->status.teams.empty() && w.node(30)->status.players[0].team.empty());
+  HubNode* n = nullptr;
+  for (HubNode& one : w.poller.nodes)
+    if (one.address == gn::sim_address(30, kPort)) n = &one;
+  CHECK(n != nullptr);
+  if (n == nullptr) return;
+  gn::Status own;
+  own.phase = gn::StatusPhase::countdown;
+  own.players.resize(2);
+  own.players[0].name = "ann";
+  own.players[0].team = "red";
+  own.players[1].name = "bo";
+  own.players[1].team = "blue";
+  own.teams = {{"red", 0, 0}, {"blue", 1, 0}};
+  own.keys = {{"map", "other"}, {"round", "2"}};
+  // The ask that is out is answered: the cookie, then the record.
+  w.poller.config.protocol = gn::protocol_id("hub_test", 1);
+  n->asked_us = -1;
+  n->due_us = 1000000;
+  for (int64_t now = 1005000; now < 2500000; now += 5000) {
+    uint8_t buf[2048], out[gn::kMaxDatagram];
+    gn::Address at;
+    gn::sim_advance(w.net, now);
+    for (int k = 0; (k = gn::transport_receive(w.servers[2].t, buf, sizeof buf, at, now)) >= 0;) {
+      const size_t a = gn::status_answer(buf, static_cast<size_t>(k), at, w.poller.config.protocol,
+                                         7, now, own, out, sizeof out);
+      if (a) gn::transport_send(w.servers[2].t, at, out, a, now);
+    }
+    poller_pump(w.poller, w.poll, now);
+    browse_update(w.browse, w.poller, now);
+  }
+  const HubNode* got = w.node(30);
+  CHECK(got && got->own_us > 0 && !got->own_new);
+  CHECK(got->status.teams.size() == 2 && got->status.teams[0].name == "blue");
+  CHECK(got->status.teams[0].colour != 0 && got->status.players[0].team == "red");
+  CHECK(got->status.phase == gn::StatusPhase::countdown && got->status.name == "Named");
+  // The answer's own keys stay, the record's others join them.
+  CHECK(got->status.keys.size() == 3 && got->status.keys[1].second == "halls");
+  CHECK(got->status.keys[2].first == "round");
 }
 
 TEST(a_carried_server_is_asked_between_the_refreshes) {

@@ -45,7 +45,15 @@ fs::path fresh(const char* name) {
   return p;
 }
 
-const gc::Spec& se() { return shooters_edge::cli::spec(); }
+// The game's Spec without the masters shipped with it, so no test asks the internet's.
+const gc::Spec& se() {
+  static const gc::Spec spec = [] {
+    gc::Spec s = shooters_edge::cli::spec();
+    s.masters.shipped = {};
+    return s;
+  }();
+  return spec;
+}
 
 // The per-user folder (gc::prefs_dir: the series' shared settings, sb_masters among them) under
 // `root` too, so a machine's own settings never reach a test (a player's masters would make it ask
@@ -242,6 +250,7 @@ TEST(servers_players_and_rcon_on_the_loopback) {
   CHECK(j["result.servers.0.mode"].text == "ffa");
   CHECK(j["result.servers.0.players"].text == "2");
   CHECK(j["result.servers.0.from"].text == "named");
+  CHECK_MSG(j["result.masters"].number == 0, out);  // none but this machine is asked
   // A filter that passes none.
   CHECK(run({"servers", "--lan=0", "--server=" + s.address(), "--has=ctf", "--json"}, out, root) ==
         0);

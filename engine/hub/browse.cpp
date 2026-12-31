@@ -54,6 +54,31 @@ std::string browse_line(const Browse& b) {
   return line;
 }
 
+namespace {
+
+// One of our own servers' record laid over its game's status answer: who plays on which side, the
+// scores and the phase are the record's; the answer's keys stay, since they say which game it is.
+void lay_over(gn::Status& s, const gn::Status& own) {
+  s.players = own.players;
+  s.teams = own.teams;
+  for (size_t i = 0; i < s.teams.size(); i++)
+    if (s.teams[i].colour == 0) s.teams[i].colour = team_rgb(s.teams[i].name, i);
+  std::stable_sort(
+      s.teams.begin(), s.teams.end(),
+      [](const gn::StatusTeam& a, const gn::StatusTeam& b) { return a.score > b.score; });
+  if (own.phase != gn::StatusPhase::unknown) s.phase = own.phase;
+  if (own.time_left_s >= 0) s.time_left_s = own.time_left_s;
+  if (!own.mode.empty()) s.mode = own.mode;
+  for (const auto& [k, v] : own.keys) {
+    if (s.keys.size() >= 24) break;
+    const bool said =
+        std::any_of(s.keys.begin(), s.keys.end(), [&k](const auto& had) { return had.first == k; });
+    if (!said) s.keys.emplace_back(k, v);
+  }
+}
+
+}  // namespace
+
 void browse_init(Browse& b, const BrowseConfig& config, const gn::ServerQuery& query,
                  gn::Transport& socket, int64_t now_us) {
   b.config = config;
@@ -91,6 +116,9 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
       n.first_us = now_us;
       n.browsed = true;
       n.browsed_for = b.config.game;
+      n.both = b.config.ask_ours && std::find(b.config.servers.begin(), b.config.servers.end(),
+                                              e.address) != b.config.servers.end();
+      n.due_us = now_us;
       p.nodes.push_back(std::move(n));
       it = p.nodes.end() - 1;
       b.stats.added++;
@@ -99,7 +127,7 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     }
     // The engine's own master lists it (its own record wins), or another game's browse read it.
     if (!ours(*it)) continue;
-    if (it->heard_us >= e.heard_us) {  // already taken
+    if (it->heard_us >= e.heard_us && !it->own_new) {  // already taken
       // A match someone can watch here is asked again between the refreshes, so its Watch page
       // shows the scores the viewer plays; the others wait for the next refresh.
       if (!e.again && node_carried(*it) && now_us - e.heard_us >= p.config.busy_us)
@@ -107,6 +135,9 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
       continue;
     }
     gn::Status s = status_of(e.info);
+    if (it->own_us >= 0 &&
+        now_us - it->own_us <= 3 * std::max(b.config.refresh_us, p.config.status_us))
+      lay_over(s, it->own);
     // Some servers end their names with a mark that is a shape in the game's letters and no text:
     // a last byte whose loss leaves the text as it is goes, and the spaces before it.
     for (std::string text = plain_text(s.name); !s.name.empty();) {
@@ -136,6 +167,7 @@ void browse_update(Browse& b, Poller& p, int64_t now_us, int64_t unix_s) {
     it->hidden = !record_shown(p, it->status);
     it->have = !it->hidden;
     it->heard_us = now_us;
+    it->own_new = false;
     b.stats.merged++;
   }
   poller_attach_broadcasts(p);  // a record taken here lost the broadcasts laid on it

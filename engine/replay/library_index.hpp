@@ -22,13 +22,15 @@
 
 namespace ge::replay {
 
-inline constexpr uint32_t kLibraryIndexVersion = 1;
+inline constexpr uint32_t kLibraryIndexVersion = 2;  // 1, without `beside`, is still read
 
 // A recording read, and the file's own time as the disk has it: the file is the same while its
-// size and this are.
+// size and this are, and `beside`, the number of what lies beside it
+// (RecordingLibrary::set_beside).
 struct KeptRecording {
   RecordingFacts facts;
   int64_t stamp = 0;
+  uint64_t beside = 0;
 };
 
 std::vector<uint8_t> write_library_index(std::string_view reader,
