@@ -5,6 +5,7 @@
 // ge:summary Tests a Wolfenstein recording's metadata: rounds, sides, deaths, winner, campaign
 // ge:keywords test rtcw demo-metadata stopwatch round winner class objectives campaign secrets
 // ge:skill replay testing
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -95,7 +96,7 @@ class Match {
   }
 
   void run(double seconds, Lines said = {}) {
-    for (int n = 0; n < int(seconds * 20 + 0.5); ++n, said.clear()) tape.tick(said);
+    for (int n = 0; n < std::lround(seconds * 20); ++n, said.clear()) tape.tick(said);
   }
   void dies(int32_t dead, int32_t by, int32_t cause) {
     constexpr int32_t kAtAPlace = 40, kDied = 86;
@@ -151,7 +152,7 @@ TEST(a_stopwatchs_two_rounds_are_two_matches_with_their_own_figures) {
   CHECK(d.game == "rtcw" && md::known(d.recording).type == "dm_60");
   CHECK(md::known(d.recording).view == "player" && !d.mod);
   CHECK(md::known(d.server).name == "Bunker");
-  CHECK(md::known(d.players).size() == 3 && !d.players->at(0).colors);
+  CHECK(md::known(d.players).size() == 3 && !md::known(d.players).at(0).colors);
   const auto& all = md::known(d.matches);
   CHECK_MSG(all.size() == 2, std::to_string(all.size()));
   if (all.size() != 2) return;
@@ -181,7 +182,7 @@ TEST(a_stopwatchs_two_rounds_are_two_matches_with_their_own_figures) {
   CHECK(md::known(second.winner).team == "Allies");
   CHECK(of(d, second, "Joe").score == 1 && of(d, second, "Hans").score == 0);
   CHECK(weapon(of(d, second, "Joe"), "thompson").kills == 1);
-  CHECK(md::known(second.teams).at(0).name == "Allies" && second.teams->at(0).score == 1);
+  CHECK(md::known(second.teams).at(0).name == "Allies" && md::known(second.teams).at(0).score == 1);
 }
 
 TEST(a_recording_begun_in_the_middle_counts_nothing_as_whole) {
@@ -223,7 +224,7 @@ TEST(a_campaigns_level_has_its_skill_its_tally_and_no_scores) {
 
   const md::Demo d = read(t.file, "village.dm_49");
   CHECK(md::known(d.recording).type == "dm_49" && !d.server);
-  CHECK(md::known(d.players).size() == 1 && d.players->at(0).name == "Blazkowicz");
+  CHECK(md::known(d.players).size() == 1 && md::known(d.players).at(0).name == "Blazkowicz");
   const auto& all = md::known(d.matches);
   CHECK_MSG(all.size() == 2, std::to_string(all.size()));
   if (all.size() != 2) return;
