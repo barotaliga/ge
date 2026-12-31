@@ -431,7 +431,10 @@ config stays as it was; with none the series' config is the one reset), but keep
 played: `fs_basegame`, `fs_basedir_<id>`, `fs_artifacts_basedir`, `fs_game`), so a restart comes back
 to the same game; with a name it deletes that named config alone. `cfg_reset` is everything: every
 config (the series', each game's own file and own config) and the games set up, so the next start is
-a first run.
+a first run. Only the player's own word does that (typed, a key, a menu, the command line). In a
+file (a mod's `autoexec.cfg`, someone's config run with `exec`) either command puts the settings and
+keys back, keeps the games and deletes and saves nothing; in the files read at the start or when a
+game is loaded it is left out, with a line saying so (`ConfigsRunning`, `classic/game_configs.hpp`).
 
 **The config opened.** `cfg_open [name]` opens the player's config (the one the settings are saved
 to; with a name, `<name>.cfg` beside it) in the program the system opens a .cfg with, and
