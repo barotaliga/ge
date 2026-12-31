@@ -243,6 +243,9 @@ porting ends, and nothing outside it may depend on it except `make golden`.
 - **GREEN, THEN MERGE** (G7). CI must pass on every row. A PR you open is yours to drive
   to green, and you merge it (squash) once it is green. Never skip or weaken a test to
   get there.
+- **A SHARED FEATURE ENDS ON THE PORTING CHECKLIST.** A feature the classic games share is done only
+  when its row is in [`docs/porting/features.md`](docs/porting/features.md) (what a new game hands in,
+  even "nothing", and how to see it working) and every game already in is connected or named a gap.
 - **WHEN A TASK IS DONE, NAME THE NEXT STEP.** Update the roadmap row's status file
   (`docs/goals/<row>.md`), then name the next open milestone row as the follow-up.
 - **SHOW THE WORK IN PICTURES.** Every progress report and every finished PR comes with

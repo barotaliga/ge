@@ -63,6 +63,9 @@ on an older generation links that generation's kit.
 
 ## From the first day
 
+**The one checklist is [`features.md`](features.md)**: every feature the games share, where a new game
+connects it, and how to see that it works. The table below is only what cannot wait.
+
 These are in every game already in. None is a last step: each decides something about the first
 recording read, the first model placed or the first weapon fired, and each was costly to add under
 a finished port. Plan them in the ledger before the first line of code, with
@@ -100,7 +103,7 @@ a finished port. Plan them in the ledger before the first line of code, with
 | Demos, TV and video | [`demos.md`](demos.md) | Recording formats, playback and seeking, conversion, highlights, TV, proxy and forward faces, video |
 | Bots | [`bots.md`](bots.md) | What a bot shares across games and what each game's bot owns |
 | Online services | [`online.md`](online.md) | Accounts, logins, the master and browser, the hub, voice, lobbies, matchmaking |
-| Small features | [`features.md`](features.md) | A catalogue of the small things (visible weapons, cheat checks, arrivals, the live map, place names, aids, filters...): home, games, default |
+| Every shared feature | [`features.md`](features.md) | THE CHECKLIST: each shared feature, big or small, where a new game connects it, how to see that it works; whoever builds a feature adds its row |
 
 ## The layers
 
