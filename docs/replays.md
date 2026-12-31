@@ -986,7 +986,10 @@ is any game's.
   change them from the console; a menu sets `watched_ms` and `seen_s` when it plays one.
 - **What belongs together** (`library_groups.hpp`), worked out with the list (`rows.groups`). Copies
   are one match recorded more than once: map, mode, scores and players the same, started within ten
-  minutes; the best is first (everybody's view before one player's, then the larger file). A series
+  minutes; or the same map and players at the same time (both say when, and they lie over one another
+  for a minute or most of the shorter), since a player's own recording begins late or stops early.
+  Names alone join nothing, and one pair of eyes at two times is two matches. The best is first
+  (everybody's view before one player's, then the larger file). A series
   is matches in a row between the same two teams or duellists, no more than 45 minutes from one's end
   to the next's start, with the maps each side won. Only a start the recording itself tells counts.
 - **The player's own matches** (`library_record.hpp`). `MyMatches` holds the names a player goes by; a

@@ -85,8 +85,8 @@ void RecordingsPage::State::take_net() {
   net = std::move(now);
   found.clear();
   find();
-  for (size_t i = 0; i < found.size() && !kept.empty(); i++)
-    if (const std::string& path = facts(found[i]).path; path == kept || path == file) at = i;
+  for (const std::string& path : {kept, file})
+    if (const size_t i = place_of(path); !path.empty() && i < found.size()) at = i;
 }
 
 // True when the recording is still on the net: it is fetched, and what was asked of it is done

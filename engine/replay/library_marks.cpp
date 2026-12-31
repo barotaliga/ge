@@ -163,6 +163,7 @@ struct RecordingMarks::State {
   uintmax_t bytes = 0;
   // `over`'s last answer, and what it was worked out from.
   std::vector<const RecordingMark*> laid;
+  std::vector<std::unique_ptr<RecordingMark>> shared;  // those of matches with copies
   const RecordingRows* laid_over = nullptr;
   uint64_t laid_list = 0, laid_number = 0;
 
@@ -289,14 +290,41 @@ bool RecordingMarks::change(const RecordingFacts& facts,
   return st.write();
 }
 
+std::unique_ptr<RecordingMark> RecordingMarks::of_row(const RecordingRows& rows, size_t row) const {
+  const RecordingMark* own = find(rows[row]);
+  const int32_t group = rows.groups.copies_of[row];
+  auto out = own != nullptr ? std::make_unique<RecordingMark>(*own) : nullptr;
+  if (group < 0) return out;
+  for (const uint32_t other : rows.groups.all[static_cast<size_t>(group)].rows) {
+    const RecordingMark* m = other == row ? nullptr : find(rows[other]);
+    if (m == nullptr) continue;
+    if (out == nullptr) out = std::make_unique<RecordingMark>();
+    out->favourite = out->favourite || m->favourite;
+    out->finished = out->finished || m->finished;
+    out->seen_s = std::max(out->seen_s, m->seen_s);
+    if (out->note.empty()) out->note = m->note;
+    change_tags(out->tags, m->tags);
+  }
+  if (out != nullptr) make_plain(*out);
+  return out;
+}
+
 std::span<const RecordingMark* const> RecordingMarks::over(const RecordingRows& rows) const {
   State& st = *st_;
   if (st.marks.empty()) return {};
   if (st.laid_over != &rows || st.laid_list != rows.number || st.laid_number != st.number ||
       st.laid.size() != rows.size()) {
     st.laid.clear();
+    st.shared.clear();
     st.laid.reserve(rows.size());
-    for (size_t i = 0; i < rows.size(); i++) st.laid.push_back(find(rows[i]));
+    for (size_t i = 0; i < rows.size(); i++) {
+      if (rows.groups.copies_of[i] < 0) {
+        st.laid.push_back(find(rows[i]));
+        continue;
+      }
+      st.shared.push_back(of_row(rows, i));
+      st.laid.push_back(st.shared.back().get());
+    }
     st.laid_over = &rows;
     st.laid_list = rows.number;
     st.laid_number = st.number;
