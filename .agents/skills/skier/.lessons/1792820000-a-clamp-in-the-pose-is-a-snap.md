@@ -1,7 +1,7 @@
 ---
 title: A hard clamp anywhere in a pose is a snap; one lag on the lean is a pop; a ski rolled about its waist cuts the snow
 date: 2026-10-22
-scope: kits/skier/app/rig_pose.cpp, kits/skier/labs/anim_lab.cpp
+scope: games/fall_line/kits/skier/app/rig_pose.cpp, games/fall_line/kits/skier/labs/anim_lab.cpp
 concepts: [pose, poser, ik, clamp, snap, pop, lag, smooth-max, sidecut, edge-pivot]
 ---
 

@@ -1,6 +1,6 @@
-// Tests: the dedicated coop server (q1/net/qw_coop_game.hpp): with `sv_coop 1` the server runs
-// our campaign in coop, a client who connects enters it on a free coop start,
-// a browser's status query lists it as coop, and the server's table hands every call to it.
+// Tests: the dedicated coop server (games/q1/net/qw_coop_game.hpp): with `sv_coop 1` the server
+// runs our campaign in coop, a client who connects enters it on a free coop start, a browser's
+// status query lists it as coop, and the server's table hands every call to it.
 //
 // ge:summary Tests: the dedicated coop server: the campaign, a client joining, listed as coop
 // ge:keywords test coop co-op dedicated-coop sv_coop status server-browser
@@ -13,13 +13,13 @@
 
 #include "check.hpp"
 #include "net/sim_network.hpp"
-#include "progs/qc_compile.hpp"
+#include "quakec/qc_compile.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_coop_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_coop_game.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -33,9 +33,9 @@ namespace gs = ge::server;
 constexpr uint16_t kPort = 27500, kClientPort = 27001, kBrowserPort = 27002;
 
 // Our campaign mod, compiled from its sources.
-const ge::progs::Progs& campaign_mod() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& campaign_mod() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(shooters_edge::server::campaign_mod(out, error), error);
     return out;

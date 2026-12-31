@@ -11,10 +11,10 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "shooters_edge/livemap/pawn.hpp"
 #include "shooters_edge/livemap/watch.hpp"
@@ -23,7 +23,7 @@
 
 namespace cl = shooters_edge::client;
 namespace lv = shooters_edge::livemap;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 
 namespace {
 

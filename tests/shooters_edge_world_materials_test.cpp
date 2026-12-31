@@ -1,4 +1,4 @@
-// games/shooters_edge/client/world_materials.hpp: a map of another family asks nothing of its
+// games/shooters_edge/client/world/world_materials.hpp: a map of another family asks nothing of its
 // materials; a 46 map read for either look gives a picture for each of its textures and its
 // scene reads; the loaded game's things are made with the scene of either look; a frame's eye is
 // turned into a map's (units, degrees, both fields of view); a frame's doors and lifts stand
@@ -8,30 +8,30 @@
 // ge:summary Tests for the window's 46 maps: the read for each look, the eye's conversion
 // ge:keywords test shooters-edge world-materials read_materials materials_view v46 classic-picture
 // ge:keywords place_brush_models doors lifts placed-model material_options material-rules
-// ge:skill render brush testing
+// ge:skill render bsp testing
 #include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "brush/app/bsp_sky.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/bsp_sky.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/world_materials.hpp"
-#include "shooters_edge/client/world_models.hpp"
-#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/world/world_materials.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace cc = ge::classic::content;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sc = shooters_edge::client;
 
 struct Set {
@@ -56,7 +56,7 @@ bool things_whole = false;
 
 class NoThings final : public sc::WorldThings {
  public:
-  ge::brush::app::MeshRoom room() const override { return {}; }
+  ge::bsp::app::MeshRoom room() const override { return {}; }
   sc::ThingsDrawn frame(const sc::ThingsFrame&) override { return {}; }
   bool stood_in() const override { return false; }
 };
@@ -70,11 +70,11 @@ std::unique_ptr<sc::WorldThings> make_no_things(const sc::ThingsRead& read) {
 
 // What a game's adapter was asked about its map's scripts.
 std::string options_map;
-ge::brush::MaterialRules options_rules = ge::brush::MaterialRules::rtcw_multi;
+ge::bsp::MaterialRules options_rules = ge::bsp::MaterialRules::rtcw_multi;
 int options_asked = 0;
 
 void note_options(const sc::GameAdapter&, const cc::SearchPath&, std::string_view map,
-                  ge::brush::MaterialOptions& options) {
+                  ge::bsp::MaterialOptions& options) {
   ++options_asked;
   options_map = map;
   options_rules = options.rules;
@@ -97,7 +97,7 @@ TEST(a_games_adapter_is_asked_how_its_maps_scripts_are_read) {
   CHECK(read != nullptr);
   CHECK(options_asked == 2);
   CHECK(options_map == cc::kFixtureMap);
-  CHECK(options_rules == ge::brush::MaterialRules::q3);
+  CHECK(options_rules == ge::bsp::MaterialRules::q3);
   // No game: the first rules, and no adapter asked.
   read = sc::read_materials(set.files, cc::kFixtureMap, set.map_file, true, 1.0f);
   CHECK(read != nullptr);
@@ -122,7 +122,7 @@ TEST(a_46_map_is_read_for_either_look) {
     CHECK(read != nullptr);
     if (!read) continue;
     CHECK(sc::materials_pictures(*read).size() == set.map.textures.size());
-    ge::brush::app::SkyPick sky;
+    ge::bsp::app::SkyPick sky;
     std::string error;
     CHECK(sc::read_materials_scene(*read, set.files, set.map, sky, error));
     CHECK(error.empty());
@@ -140,7 +140,7 @@ TEST(the_games_things_are_made_with_the_scene_of_either_look) {
     if (!read) continue;
     things_made = 0;
     things_whole = false;
-    ge::brush::app::SkyPick sky;
+    ge::bsp::app::SkyPick sky;
     std::string error;
     CHECK(sc::read_materials_scene(*read, set.files, set.map, sky, error, make_no_things, figures));
     CHECK(things_made == 1);
@@ -158,7 +158,7 @@ TEST(a_frames_eye_is_a_maps_in_units_and_degrees) {
   view.fov_y = 2.0 * std::atan(0.75);
   view.time_s = 3.5;
   view.near_m = 0.1;
-  const ge::brush::app::MaterialView eye = sc::materials_view(view, 640, 480);
+  const ge::bsp::app::MaterialView eye = sc::materials_view(view, 640, 480);
   CHECK(std::fabs(eye.eye[0] - 40) < 1e-3f && std::fabs(eye.eye[1] + 80) < 1e-3f &&
         std::fabs(eye.eye[2] - 20) < 1e-3f);
   CHECK(std::fabs(eye.yaw - 90) < 1e-3f);
@@ -180,9 +180,9 @@ TEST(a_frames_doors_and_lifts_stand_where_its_entities_have_them) {
   frame[2].modelindex = 3;  // a door where the map built it
   frame[3].modelindex = 9;  // past the list
   // Where the map built each: 4 and 5 are in no entry of the list yet.
-  std::vector<ge::brush::app::PlacedModel> rest(5);
+  std::vector<ge::bsp::app::PlacedModel> rest(5);
   for (uint32_t n = 0; n < 5; ++n) rest[n].model = n + 1, rest[n].origin[2] = float(n + 1);
-  std::vector<ge::brush::app::PlacedModel> out(7);  // what the frame before left is dropped
+  std::vector<ge::bsp::app::PlacedModel> out(7);  // what the frame before left is dropped
   sc::place_brush_models(models, frame, rest, out);
   // Inline model 2 is listed and in no entity: not drawn. 4 and 5 are not listed: at rest.
   CHECK(out.size() == 4);
@@ -198,23 +198,23 @@ TEST(a_frames_doors_and_lifts_stand_where_its_entities_have_them) {
   sc::place_brush_models(models, {}, {}, out);
   CHECK(out.empty());
   // The modern look's movers the same: 1 and 3 by their entities, 2 gone, 4 and 5 at rest.
-  std::vector<ge::brush::app::Mover> movers;
+  std::vector<ge::bsp::app::Mover> movers;
   sc::place_brushes(models, frame, rest, true, 0, movers);
   CHECK(movers.size() == 5);
   if (movers.size() != 5) return;
   CHECK(!movers[0].hidden && movers[1].hidden && !movers[2].hidden && !movers[3].hidden);
-  CHECK(std::fabs(movers[2].offset[1] - 96 * ge::brush::kUnitM) < 1e-6);
-  CHECK(std::fabs(movers[4].offset[1] - 5 * ge::brush::kUnitM) < 1e-6);
+  CHECK(std::fabs(movers[2].offset[1] - 96 * ge::bsp::kUnitM) < 1e-6);
+  CHECK(std::fabs(movers[4].offset[1] - 5 * ge::bsp::kUnitM) < 1e-6);
   // The map alone: every one where the map built it.
   sc::place_brushes(models, {}, rest, false, 0, movers);
-  for (const ge::brush::app::Mover& mv : movers) CHECK(!mv.hidden);
+  for (const ge::bsp::app::Mover& mv : movers) CHECK(!mv.hidden);
 }
 
 TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
   ge::classic::Q3FxSwitches on;
   // The defaults are the look every map has been read with.
-  ge::brush::app::MaterialLook look = sc::q3_material_look(on);
-  const ge::brush::app::MaterialLook plain;
+  ge::bsp::app::MaterialLook look = sc::q3_material_look(on);
+  const ge::bsp::app::MaterialLook plain;
   CHECK(look.light_bits == plain.light_bits && look.display_bits == plain.display_bits);
   CHECK(look.light_scale == plain.light_scale && look.patch_detail == plain.patch_detail);
   CHECK(look.picture_gamma == 1);
@@ -244,10 +244,10 @@ TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
 // A blast's light in the modern look reaches as far as the game says it does and adds as much again
 // of the wall's own light; cut to half its reach, a rocket left the floor under it dark.
 TEST(a_blast_lights_the_room_out_to_its_whole_reach_in_the_modern_look) {
-  ge::brush::app::MovingLight blast;
+  ge::bsp::app::MovingLight blast;
   blast.radius = 300;
   blast.colour[0] = 1, blast.colour[1] = 0.75f, blast.colour[2] = 0;
-  const ge::brush::app::DynamicLight lit = sc::things_light(blast);
+  const ge::bsp::app::DynamicLight lit = sc::things_light(blast);
   CHECK(lit.radius == 300 * br::kUnitM);
   CHECK(lit.of_wall && lit.boost * 0.2 == 1);  // r_fx_lights stands at 0.2
   CHECK(lit.colour[0] == 1 && lit.colour[1] == 0.75 && lit.colour[2] == 0);

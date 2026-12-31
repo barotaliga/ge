@@ -6,7 +6,7 @@
 // ge:skill shooter testing
 #include "bot/brain/ears.hpp"
 #include "check.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 namespace bt = shooters_edge::bots;
 namespace sh = ge::shooter;

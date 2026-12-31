@@ -1,10 +1,10 @@
 // The thin strips along a classic gun's sharp edges, seen while it is clear glass
-// (games/shooters_edge/client/glass_edges.hpp).
+// (games/shooters_edge/client/held/glass_edges.hpp).
 //
 // ge:summary A classic gun's edge strips: which edges, how they lie, hidden as hands, the budget
 // ge:keywords glass_edges glass_edges_as_hands ends_in_glass_edge bevel crease edge-strips cloak
 // ge:skill shooter held-weapons
-#include "shooters_edge/client/glass_edges.hpp"
+#include "shooters_edge/client/held/glass_edges.hpp"
 
 #include <algorithm>
 #include <array>

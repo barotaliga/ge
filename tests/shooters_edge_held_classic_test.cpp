@@ -1,6 +1,6 @@
-// games/shooters_edge/client/world_held_classic.cpp (with an adapter): one of our own weapons held
-// in a 46 map's classic picture (r_quality 0) shows in the middle of the frame, where it is held,
-// and nowhere else; put away, the frame is the one before it byte for byte.
+// games/shooters_edge/client/held/world_held_classic.cpp (with an adapter): one of our own weapons
+// held in a 46 map's classic picture (r_quality 0) shows in the middle of the frame, where it is
+// held, and nowhere else; put away, the frame is the one before it byte for byte.
 //
 // ge:summary Test for our held weapon over a 46 map's classic picture: drawn, in place, taken away
 // ge:keywords test held-weapon classic-picture quality-0 v46 encode_held_classic draw_world
@@ -15,10 +15,10 @@
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {

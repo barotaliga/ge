@@ -35,9 +35,9 @@ std::optional<assets::Image> beside(const SearchPath& files, std::span<const std
 
 }  // namespace
 
-brush::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string> places,
-                            std::string_view over) {
-  brush::SurfaceMaps out;
+bsp::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string> places,
+                          std::string_view over) {
+  bsp::SurfaceMaps out;
   const std::optional<assets::Image> normal = beside(files, places, over, {"_norm", "_normal"});
   const std::optional<assets::Image> bump = beside(files, places, over, {"_bump", "_height"});
   const std::optional<assets::Image> rough = beside(files, places, over, {"_rough", "_roughness"});
@@ -62,8 +62,8 @@ brush::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string
     out.rgba[i * 4 + 3] = 191;
   }
   const auto sized = [&](const assets::Image& img) {
-    return brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height), out.width,
-                                  out.height);
+    return bsp::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height), out.width,
+                                out.height);
   };
   if (normal) {
     const std::vector<uint8_t> n = sized(*normal);
@@ -82,7 +82,7 @@ brush::SurfaceMaps own_maps(const SearchPath& files, std::span<const std::string
     const std::vector<uint8_t> b = sized(*bump);
     for (size_t i = 0; i < b.size(); i += 4) out.rgba[i + 2] = uint8_t(grey(&b[i]));
     out.tall = true;
-    if (!normal) brush::normals_from_height(out.rgba, out.width, out.height);
+    if (!normal) bsp::normals_from_height(out.rgba, out.width, out.height);
     out.normal = true;
   }
   if (rough || gloss) {

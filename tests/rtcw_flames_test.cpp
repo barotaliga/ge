@@ -1,5 +1,6 @@
-// The flamethrower's fire (shooters_edge/rtcw/client/rtcw_flames.cpp): how far it reaches, that it
-// is one stream at any frame rate, slides along a wall, and what is left when the trigger goes.
+// The flamethrower's fire (shooters_edge/games/rtcw/client/rtcw_flames.cpp): how far it reaches,
+// that it is one stream at any frame rate, slides along a wall, and what is left when the trigger
+// goes.
 //
 // ge:summary Flames: reach, one stream at any frame rate, along a wall, the pilot flame
 // ge:keywords rtcw rtcw_flames flamethrower fire stream jet flame pilot-flame test
@@ -9,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_flames.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_flames.hpp"
 
 namespace {
 

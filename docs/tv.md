@@ -12,8 +12,8 @@ adds a face only where its wire is foreign or its fields need a model. The rows 
 | Piece | Home | What it does | Who reaches it |
 | --- | --- | --- | --- |
 | **TV** | `engine/tv`, `ge_tv` | Takes a match from a source (a server, a file, another TV node, a proxy), holds it back by a delay, and fans it out to many viewers through trees of TV nodes; a late viewer starts from a keyframe | Viewers (native clients, a browser viewer over a WebSocket, the hub), other TV nodes |
-| **Proxy** | `engine/proxy`, `ge_proxy` | A hop that understands the game: sends packets more than once on a lossy link, compresses the link between two proxies, records, hands the player's view to a local TV | The player's client, or a client on the player's LAN |
-| **Forward** | `engine/forward`, `ge_forward` | An opaque hop to a better internet path, chained by the route carried in the connect; copies datagrams untouched after the handshake | Any client of any game |
+| **Proxy** | `engine/hops/proxy`, `ge_proxy` | A hop that understands the game: sends packets more than once on a lossy link, compresses the link between two proxies, records, hands the player's view to a local TV | The player's client, or a client on the player's LAN |
+| **Forward** | `engine/hops/forward`, `ge_forward` | An opaque hop to a better internet path, chained by the route carried in the connect; copies datagrams untouched after the handshake | Any client of any game |
 | **Replay file, version 2** | `engine/replay` | The one demo format: tracks, blocks, keyframes, an index; compressed by the field codec | Everything above, the game's demo player, `ge replay`, the hub |
 
 The names keep away from words already taken: "relay" is the NAT relay of `engine/net/reach`, and
@@ -26,8 +26,8 @@ games/<game>      faces: a foreign wire (the classic stream protocol, the classi
                   route key), a schema for the game's fields, the game's keyframe
 engine/tv         sources, delay, catch-up, fan-out, chat up, viewer list, files by SHA-256,
                   heartbeat to the master, TCP and WebSocket downstream
-engine/proxy      repeat per direction, link codec, record, observers into a local TV
-engine/forward    route in the handshake, allow list, keepalive, rate caps, route table, STUN
+engine/hops/proxy      repeat per direction, link codec, record, observers into a local TV
+engine/hops/forward    route in the handshake, allow list, keepalive, rate caps, route table, STUN
 engine/replay     replay file v2: header, tracks, blocks, keyframes, index; codec/: the field codec
 engine/net        sockets, connections, security, the simulated network, the server list
 ```
@@ -82,11 +82,11 @@ entry is a whole `.ged`, unchanged, so splitting a series gives back the very fi
   file's end, so a recording grows one finished level or match at a time, and a file cut short
   keeps every whole entry before the cut.
 - **Playing one.** Shooter's Edge's demo player opens a series as its first recording and, at its
-  end, the next as a new level of the same run (`client/demo.hpp`'s `demo_series_next`); a seek
+  end, the next as a new level of the same run (`client/demos/demo.hpp`'s `demo_series_next`); a seek
   back reaches the start of the recording playing.
 - **Recording one.** The window's `record <name>` writes `<name>.geds`: each level recorded while
   it plays and added to the file when the map changes; `stop`, a disconnect or quitting end the
-  last level and close it (`client/listen_record.hpp`). A crash loses only the level being played.
+  last level and close it (`client/listen/listen_record.hpp`). A crash loses only the level being played.
 - **Splitting and merging.** `secli demos split <series> [<n>...]` writes the entries beside it as
   `<series>-<n>-<entry>.ged`; `secli demos merge <series> <recording>...` makes one from replay
   files, series (flattened) and classic recordings (packed as replay files first), in order.
@@ -185,10 +185,10 @@ With the default delay a viewer who joins at a match's start has the header and 
 - **Drawing it** (`starts.hpp`): `starts_text(watch, now_ms)`, called every frame with the viewer's
   own clock, is "Starts in 45 seconds", "Starting", "The match has not started yet", or "" when
   there is nothing to wait for. Each game draws that line in its own letters.
-- **Shooter's Edge** (`client/tv_live.hpp`, `tv_waiting_line`) shows it until the picture comes, over
+- **Shooter's Edge** (`client/tv/tv_live.hpp`, `tv_waiting_line`) shows it until the picture comes, over
   the loaded game's own console background, with "Starting" through the player's lead and a waiting
   line for a node that says nothing: the window on its title's frame, the browser's viewer on the
-  canvas (`client/tv_waiting_screen.hpp`) and on the page's status line. The window's own game
+  canvas (`client/tv/tv_waiting_screen.hpp`) and on the page's status line. The window's own game
   behind it is neither shown nor heard meanwhile.
 
 ### Browsers, finished files and the master
@@ -209,7 +209,7 @@ With the default delay a viewer who joins at a match's start has the header and 
 ### A playlist on the air
 
 `setv --playlist=<list>` broadcasts recordings one after another, round and round, in place of a
-source (`engine/tv/playlist.hpp`, `games/shooters_edge/client/tv_playlist_host.hpp`, M57k). The
+source (`engine/tv/playlist.hpp`, `games/shooters_edge/client/tv/tv_playlist_host.hpp`, M57k). The
 list is a text file, a recording a line, then optionally its title; `#` starts a comment and a
 file's path is beside the list unless absolute:
 
@@ -234,7 +234,7 @@ duel_zero_vs_locktar.mvd
   (`get`), and plays it from that moment on its own clock; when it ends, the next one follows. A
   node with no playlist answers an empty one, and the viewer watches its stream as before.
 - **The viewer may step off the broadcast**, and nothing it does reaches anyone else
-  (`games/shooters_edge/client/tv_program.hpp`): the next or the previous recording (`.` and `,`),
+  (`games/shooters_edge/client/tv/tv_program.hpp`): the next or the previous recording (`.` and `,`),
   a shuffled order (S), the playlist opened (Tab; Up, Down and Enter, or a click on a row) and any
   entry played, and the demo player's own pause, skip, seek and speed. The strip along the top
   has the same as buttons. The viewer is LIVE while it plays the entry on the air within 3 s of
@@ -297,7 +297,7 @@ draws the page.
 
 `setv --source=<address>` points a node at recordings kept somewhere on the web and offers them
 as playlists to browse, each recording fetched only when a viewer first picks it
-(`games/shooters_edge/client/tv_demo_source.hpp`, M57m). It goes with `--playlist` and
+(`games/shooters_edge/client/tv/tv_demo_source.hpp`, M57m). It goes with `--playlist` and
 `--playlists` or stands alone, and may be given more than once (or as a list with commas).
 
 - **The address.** `archive:<item>[/<path>]` or an Internet Archive item's page
@@ -532,7 +532,7 @@ bit length through a tree, its sign, the three bits under the top bit, the rest 
 
 A game's face writes each field as its residual from a prediction, through a model of its own,
 under a context of its own. Shooter's Edge's face for the classic multiview records
-(`games/shooters_edge/client/demo_v2.hpp`) predicts:
+(`games/shooters_edge/client/demos/demo_v2.hpp`) predicts:
 
 - a player's origin and view angles from the line through the last two, carried on by the time
   since; the frame, weapon frame, skin and effects from the last;
@@ -591,7 +591,7 @@ raw, 25 as today's packed demo and 13 as `.ged`.
 ## The classic face
 
 Shooter's Edge's server offers the classic broadcaster's stream port
-(`games/shooters_edge/q1/net/qw_qtv.hpp`, M57c). A classic relay connects over TCP, asks in a few
+(`games/shooters_edge/games/q1/net/qw_qtv.hpp`, M57c). A classic relay connects over TCP, asks in a few
 lines of text (`QTV`, `VERSION: 1`, `RECEIVE`, its user info, its auth offers) and is answered
 `QTVSV 1` and `BEGIN`, a challenge, or an error with the classic words; then the match follows as
 a multiview recording written as it is played. Each relay has its own recorder hung on the server's
@@ -618,7 +618,7 @@ catch-up on the test arena is under 1 KB and the match about 4.5 KB a second, an
 plays to its end in the demo reader with the viewer's chat and join in it. A stream's signon is
 cut into records under 8000 bytes, which is what a relay takes.
 
-Our TV node's classic face (`games/shooters_edge/q1/net/qw_tv.hpp`) is a relay of its own: it
+Our TV node's classic face (`games/shooters_edge/games/q1/net/qw_tv.hpp`) is a relay of its own: it
 dials a stream port (ours or any server's), answers its challenge, reads the records after `BEGIN`
 and holds each for the delay (45 s by default; § How the delay counts) before it goes to the viewers, who ask the node as a
 relay asks a server, with the node's own password. A connection that falls is dialled again after
@@ -636,7 +636,7 @@ viewer's stream plays to the same end (every player, his frags and name, every e
 chat in it.
 
 Our client watches a broadcast with `watch <host>:<port> [password]` in the console
-(`games/shooters_edge/q1/net/qw_watch.hpp`): it asks as a relay asks, answers a challenge, and
+(`games/shooters_edge/games/q1/net/qw_watch.hpp`): it asks as a relay asks, answers a challenge, and
 hands the records to the demo reader a whole frame at a time, so the window draws the match as it
 draws a game it joined (the same view, sounds and lines). Still to come in M57c: the node writing
 its own name into the server info.
@@ -669,7 +669,7 @@ by record and editing it until the client took it.
 
 ## Forward
 
-`engine/forward` (`forward.hpp`). An opaque hop between a game's client and its server, for a
+`engine/hops/forward` (`forward.hpp`). An opaque hop between a game's client and its server, for a
 player whose own path to the server is worse than a path through a forwarder near them. It knows
 nothing of the game: once a route is up it copies datagrams both ways, byte for byte.
 
@@ -700,7 +700,7 @@ The `forward` lab gives the player's direct path each preset and puts the forwar
 
 A stranger's asks of every kind draw answers of at most a third of their size.
 
-**The classic face** (`games/shooters_edge/q1/net/qw_forward.hpp`) plugs into the forward's face
+**The classic face** (`games/shooters_edge/games/q1/net/qw_forward.hpp`) plugs into the forward's face
 seam (`ForwardFace`: the datagrams the forward does not take, a client admitted with
 `forward_admit` and connected when the face's handshake upstream is done) so classic clients and
 forwarders chain through ours. The route is the connect's `prx` user info key, the rest of the route
@@ -715,14 +715,14 @@ follows a client whose NAT gives it a new port by its qport on the same host.
 `tests/shooters_edge_qw_forward_test.cpp`: our classic client plays through one hop and through
 a chain of two to our classic server.
 
-**The route finder** (`engine/forward/routes.hpp`) picks the path with the lowest summed round trip
+**The route finder** (`engine/hops/forward/routes.hpp`) picks the path with the lowest summed round trip
 from what a server browser already measured: the player's own ping to every server and forwarder,
 and each forwarder's list of the servers it reaches with its own ping (the game's `RouteQuery`
 asks for it; Shooter's Edge's is the classic `pingstatus`). Hosts are matched without their ports,
 so a forwarder beside a server is that host, and ties go to the fewer hops. `<game>_cli route
 <address>` answers the route and the chain to give the game.
 
-**A fixed route** (`engine/forward/fixed.hpp`) is for a client that cannot name a route at all (an
+**A fixed route** (`engine/hops/forward/fixed.hpp`) is for a client that cannot name a route at all (an
 unmodified client of Quake II knows only a server's address). The forward's port sends every
 client to one destination: the player connects to the forward as if it were the server, and the
 forward gives the client its own socket upstream and copies both ways. A dialled route still works
@@ -736,7 +736,7 @@ proven on its third datagram, with no answer held back.
 
 ## Proxy
 
-`engine/proxy` (`proxy.hpp`, `trial.hpp`). Two hops that understand the slow link between them:
+`engine/hops/proxy` (`proxy.hpp`, `trial.hpp`). Two hops that understand the slow link between them:
 the player runs the near proxy beside the game's client and a far proxy runs near the server. The
 client connects to the near one as if it were the server; the far one opens a socket of its own to
 the server for that client. The game's hops to its proxies stay as the game sent them; between the
@@ -803,7 +803,7 @@ A classic datagram averages under 60 bytes, so the frame's ten bytes are a third
 the coded body itself is about 0.4 of the game's bytes. Against the link as it was (plain, and the
 eighteen-byte frame) the coder halves it; three coded copies cost about two of the game's bytes.
 
-**Recording** (`engine/proxy/record.hpp`): either proxy hands every game datagram it passes on to
+**Recording** (`engine/hops/proxy/record.hpp`): either proxy hands every game datagram it passes on to
 `ProxyConfig::tap`, with its session and direction, and `proxy_record` keeps them as a replay file:
 the client's datagrams in a `to_server` track and the server's in `to_client`, each a `messages`
 chunk stamped with its milliseconds, zstd-packed a block a second, `recorder=proxy` in the meta. The
@@ -835,8 +835,8 @@ coding 12%, so three copies coded cost about a third of one plain.
 ## Quake II's hops
 
 Quake II has no forwarder or proxy protocol of its own, so nothing about the hops goes in its
-connect: our Quake II client (`games/shooters_edge/q2/net/q2_client.hpp`, `via` in its config) dials
-the forward route with `engine/forward`'s dial before it asks for a challenge, then runs the
+connect: our Quake II client (`games/shooters_edge/games/q2/net/q2_client.hpp`, `via` in its config) dials
+the forward route with `engine/hops/forward`'s dial before it asks for a challenge, then runs the
 Quake II's handshake end to end to the first hop as if it were the server. The proxies need nothing
 from the client at all: the near proxy is the server's address to it, so a stock Quake II client
 reaches the proxies by address alone. The server sees the last hop's address and plays as usual.
@@ -869,15 +869,15 @@ to our `sesv +set fs_basegame q2` and to an unmodified server alike:
 
 **Our own server's broadcast** (`sesv +set fs_basegame q2 --tvport=27985`, and every recording the
 server makes: `sv_autorecord`, `serverrecord`) carries the match as Quake II's multiview stream
-(`q2/net/q2_game_tv.hpp`): the game state at each keyframe, then a block of what changed ten times a
+(`games/q2/net/q2_game_tv.hpp`): the game state at each keyframe, then a block of what changed ten times a
 second. `se -tv <host:port>` shows it through one player's eyes, `demo_track <slot>` moves to
-another, and a finished file opens the same way (`q2/client/q2_live_eye.hpp`). A server that runs a
+another, and a finished file opens the same way (`games/q2/client/q2_live_eye.hpp`). A server that runs a
 mod's own game library broadcasts no picture: watch it by joining.
 
 **For a server that is not ours, and for unmodified clients**, there is the relay. Quake II has no
 stream port and no TV of its own, and an unmodified client of Quake II knows only how to join a
 server. So that TV is a server to its viewers
-(`games/shooters_edge/q2/net/q2_tv_relay.hpp`):
+(`games/shooters_edge/games/q2/net/q2_tv_relay.hpp`):
 
 ```
 watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -> viewers
@@ -888,9 +888,9 @@ watcher (34) -> broadcast (replay v2) -> TV node (delay) -> Quake II face (34) -
   camera follow a player and its jump key moves it on, 20 s each; where a server has no such camera
   it flies behind and above one player at a time itself. Every 2 s it acknowledges no frame for 150 ms, so the server sends its
   next frame whole.
-- **The broadcast and the node** are the same as for any recording (`q2/net/q2_tv.hpp`,
+- **The broadcast and the node** are the same as for any recording (`games/q2/net/q2_tv.hpp`,
   `engine/tv`). The node holds the match back by the delay.
-- **The face** (`q2/net/q2_tv_face.hpp`) answers a viewer's challenge and connect as a server
+- **The face** (`games/q2/net/q2_tv_face.hpp`) answers a viewer's challenge and connect as a server
   would. It keeps the server data, every configstring as it stands, the baselines, and the blocks
   since the newest whole frame. Each viewer gets:
   - the signon, about 1 KB at a time. Each unit ends with a prompt the client echoes, since a
@@ -922,13 +922,13 @@ delay.
 ### A recording as the source
 
 `setv +set fs_basegame q2 --demo=<file.dm2> --port=27911` serves a recording to viewers in place
-of a live server (`q2/net/q2_tv_demo.hpp`). It feeds the recording's blocks to the same face at
+of a live server (`games/q2/net/q2_tv_demo.hpp`). It feeds the recording's blocks to the same face at
 the game's pace: a block that holds a frame is 100 ms. At the end the recording starts again. Each
 time round, the server data's count goes up by one, and the face tells every viewer the level
 changed (`changing`, then `reconnect`, as a server does). A client keeps its loading picture up
 until it signs on with a count it has not seen. A recording of an older protocol (26 on: the full
 game's own `demos/*.dm2` are 26) is converted to 34 when it is opened
-(`client/demo_convert.hpp`), since 34 is what every stock client takes; a packed file is unpacked
+(`client/demos/demo_convert.hpp`), since 34 is what every stock client takes; a packed file is unpacked
 the same way. A file a viewer asks to download (a model the recording names that its packs lack:
 the full game's demo1 names one) is refused at once (`svc_download`, size -1), so the client goes
 on rather than waiting on its loading screen.
@@ -940,7 +940,7 @@ frames a second.
 ### Classic clients at the TV
 
 Any multiplayer client of Quake, the oldest one too, can watch through our TV. It
-connects to the TV the way it connects to a server (`q1/net/qw_tv_udp.hpp`). What it gets is one
+connects to the TV the way it connects to a server (`games/q1/net/qw_tv_udp.hpp`). What it gets is one
 player's view in plain protocol 28, with no extensions, so it is never sent a message it may not
 know. Clients that speak the stream protocol still get the multiview stream unchanged from the
 classic face above, with free look; this face is for the clients that do not.
@@ -970,12 +970,12 @@ classic face above, with free look; this face is for the clients that do not.
   (`changing`, `reconnect`), because the viewer's own slot changes with it.
 
 `setv --demo=<client recording> --port=27900` plays a client recording into the face,
-round and round (`q1/net/qw_tv_recording.hpp`). The recording is played at its own pace from its
+round and round (`games/q1/net/qw_tv_recording.hpp`). The recording is played at its own pace from its
 first packet, and a silence longer than a second is cut to one. Each command record's angles are
 the view. Each time round, the spawn count goes up by one, so every viewer signs on again.
 
 A single-player recording (`setv --demo=<file.dem>`) is converted whole to a client recording
-when it is opened (`client/demo_convert.hpp`: the recorder's view as the recording's player,
+when it is opened (`client/demos/demo_convert.hpp`: the recorder's view as the recording's player,
 whole entity lists, a command record a frame), then played the same way, monsters and all.
 
 **A packet for each of the viewer's.** The face answers every packet a viewer sends with the
@@ -989,7 +989,7 @@ packet.
 **A multiview recording** (`setv --demo=<file.mvd>`, `UdpTvMultiview`) gives every player's view.
 The face has eight streams. The first is the clock (the lowest slot playing, followed when auto
 track is off),
-converted from the start (`client/demo_convert.hpp`, a multiview recording to one player's client
+converted from the start (`client/demos/demo_convert.hpp`, a multiview recording to one player's client
 recording, as it is read). Every other view is converted only while someone watches it: when a
 viewer asks for a player no stream carries (its track keys, or fire for the next player in the
 match), a free stream is turned to him. Its conversion reads the recording up to where the match
@@ -1000,7 +1000,7 @@ that speak the stream protocol keep the multiview stream and free look; this fac
 for them.
 
 **Auto track.** The view the TV follows is the hottest player's, not the lowest slot's. When the
-recording is opened, the cuts are worked out over the whole of it (`client/demo_autotrack.hpp`,
+recording is opened, the cuts are worked out over the whole of it (`client/demos/demo_autotrack.hpp`,
 the same plan a demo video's auto track uses), so a cut can land before a fight. At each cut the
 pick's view is turned on like a view asked for, and once it has a level the face follows it
 (`udp_tv_follow`): every viewer that chose no player of its own moves there. A move to another
@@ -1029,8 +1029,8 @@ view, and that view is let go once it is back on the followed one.
 (version 15) on `--netgame-port` (26000 by default, the port the single-player client tries when an
 address names none; 0 turns it off), so an unmodified single-player client watches it with
 `connect <host>`. A single-player recording is played as it is; a client or multiview recording is
-converted to one when it is opened (`client/demo_convert.hpp`; a multiview recording rides the
-lowest slot playing). `games/shooters_edge/q1/net/q1_tv_netgame.hpp` is the face.
+converted to one when it is opened (`client/demos/demo_convert.hpp`; a multiview recording rides the
+lowest slot playing). `games/shooters_edge/games/q1/net/q1_tv_netgame.hpp` is the face.
 
 **Who a viewer follows.** Each viewer of a multiview recording picks the player it watches: fire
 follows the next player, jump the one before, a weapon key (impulse 1 to 8) that player, and
@@ -1046,7 +1046,7 @@ binds 26000 itself, so it starts with another port (`-port 26100`) and connects 
 `connect "127.0.0.1:26000"` (quoted: its console splits a line at a colon). Checked by hand with
 the original single-player client of the time, built outside the tree and run as a black box,
 watching a 4on4 multiview recording for minutes. The `se-tv-netgame` lab measures the sign-on and the
-frames that arrive over each link, with the scripted client of `q1/net/q1_netgame_watcher.hpp`.
+frames that arrive over each link, with the scripted client of `games/q1/net/q1_netgame_watcher.hpp`.
 
 **The transport.** Every datagram but a control one is an 8-byte header, big-endian (the flags
 over the whole length, then a sequence), and its payload. The client asks to connect with a
@@ -1084,7 +1084,7 @@ transport's facts sign on, read every frame with the game's own reader, take the
 
 Quake II's client recording (a `.dm2`: blocks of a 32-bit length and one server packet's messages,
 ended by a length of -1) goes on the replay file through Shooter's Edge's face
-(`games/shooters_edge/q2/client/q2_demo.hpp`, M57f), on a `q2` track of field-coded chunks, ten
+(`games/shooters_edge/games/q2/client/q2_demo.hpp`, M57f), on a `q2` track of field-coded chunks, ten
 blocks (a second of its 10 Hz frames) a chunk and a keyframe every 30. Every message is walked and
 every field coded as the residual from its prediction: origins from the line through their last two,
 angles, frames and stats from their last, the entity number from the one before it in the list, the
@@ -1098,7 +1098,7 @@ made-up one of a minute packs to 39% of zstd. The format's facts are in the work
 (`porting/shooters-edge/q2-demo.md`).
 
 Quake II's TV is built here on the native format, since Quake II has no broadcaster of its own
-(`games/shooters_edge/q2/net/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
+(`games/shooters_edge/games/q2/net/q2_tv.hpp`): a broadcast takes the recording's blocks as they are
 played and writes the replay file as it goes, the same bytes `pack_demo` writes for the finished
 recording (it is built on the broadcast). A TV node takes it as any game's stream. Quake II's
 frames are deltas against the frames before them and its level starts once, so a broadcast
@@ -1107,7 +1107,7 @@ bytes a second that is small. The `se-q2-tv` lab plays the demo pack's recording
 through a node with a 2 s delay: it is broadcast at 617 bytes a second against the recording's
 2164, and a viewer who joins at 30 s gets the whole recording back byte for byte, as the first does.
 
-Games played on Quake II's rules record in the same form (`games/shooters_edge/q2/server/q2_wire.hpp`):
+Games played on Quake II's rules record in the same form (`games/shooters_edge/games/q2/server/q2_wire.hpp`):
 the server side writes protocol 34's messages from the runner's rows for one viewpoint (the signon
 as the game's recorder writes it, then a frame each 100 ms whose player state and entity list are
 deltas against the frame before), and `record <name>` in the window keeps each level as a `.ged` in `<name>.geds`.
@@ -1122,7 +1122,7 @@ sent 28 blocks to catch up, both viewers back byte for byte).
 ## The watcher
 
 A server with no broadcaster (a classic server with its stream port off, or one that never had one)
-is watched by way of a WATCHER (`games/shooters_edge/q1/net/qw_watcher.hpp`, M57h): our classic
+is watched by way of a WATCHER (`games/shooters_edge/games/q1/net/qw_watcher.hpp`, M57h): our classic
 client joined as a spectator, recording as a player's client recording does, its recording handed
 to a broadcast as it grows (`engine/tv/growing_file.hpp`: the recording's bytes in
 one-second zstd blocks on the `recording` track, the track `pack_demo` keeps a client recording on,
@@ -1141,7 +1141,7 @@ out of range, not in the game or a spectator's is refused with "Invalid client t
 bare `ptrack` stops it. The recording does not name whom it tracked, so playback finds him: a
 spectator's client recording rides the player whose command's view is within 2 degrees of the
 recorded view (and near the recorder, when its own record came), and falls back to the recorder's
-own view after 0.3 s with none (`client/demo.hpp`, `Demo::recorder`). `tests/shooters_edge_qw_follow_test.cpp`
+own view after 0.3 s with none (`client/demos/demo.hpp`, `Demo::recorder`). `tests/shooters_edge_qw_follow_test.cpp`
 holds it: the server tracks the watcher's pick, it stands where he does, it gets his stats, and its
 recording plays as his view; a player's `ptrack` is ignored and a bad slot refused.
 
@@ -1217,7 +1217,7 @@ share and the rate as functions of the fly's progress, so any game's spectator v
 `se-fly` lab films it on a recording.
 
 **Quake II's recordings.** A `.dm2` or an `.mvd2` gets the same map: its version 38 level read
-by the brush plugin with its wall textures from their own files (the map does not carry them), in
+by the bsp plugin with its wall textures from their own files (the map does not carry them), in
 Quake II's palette (`recording_palette`: its pictures' palette for any of its recordings, whatever its protocol version), its items' own
 `.md2` models, and each player in the look the recording names for his slot (`male/grunt`: the
 figure `players/male/tris.md2` in the picture `players/male/grunt.pcx`; the model number 255 the
@@ -1226,7 +1226,7 @@ Quake, which Quake II's maps of floors over floors show more often. The fly work
 same over it.
 
 **Every game's players.** Who stands where is one question asked of the shared state
-(`client/demo_players.hpp`), never of a model's number: a player shows when the frame has him, and
+(`client/demos/demo_players.hpp`), never of a model's number: a player shows when the frame has him, and
 the one whose recording it is stands under his own eye when the game sent him no entity of himself.
 A player whose model the map cannot draw (Quake III Arena's and Return to Castle Wolfenstein's come
 in parts) is a little person in his side's colour, turned his way, on his back when he is dead
@@ -1237,7 +1237,7 @@ plays a sample recording of every game in the window's table and fails when its 
 ## Players through walls
 
 A match watched (on TV, in a recording played back, from a spectator's seat on a server, and in a
-demo exported as a video) can show the players the walls hide (`games/shooters_edge/client/xray.hpp`
+demo exported as a video) can show the players the walls hide (`games/shooters_edge/client/tv/xray.hpp`
 over `engine/render/xray.hpp`, M57n): a thin line round each one's silhouette, his model's
 wireframe, or both, in one colour, out to a range so a long view does not draw the whole map. Only
 what is hidden is drawn: a player in the open is left as he is. A player in a live match never sees

@@ -31,9 +31,9 @@
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/q2/bots/q2_arsenal.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/server/messages.hpp"
 
 namespace sb = ge::shooterbots;

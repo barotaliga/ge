@@ -1,7 +1,7 @@
 // Tests: Return to Castle Wolfenstein's campaign step over the game
-// (games/shooters_edge/rtcw/server/rtcw_campaign_frame.hpp). A small level started: the scripted
-// entities' spawn events run, a wait lets a trigger through that reaches another entity and the
-// player, a move the entity waits for arrives in later frames, and an objective is met.
+// (games/shooters_edge/games/rtcw/server/rtcw_campaign_frame.hpp). A small level started: the
+// scripted entities' spawn events run, a wait lets a trigger through that reaches another entity
+// and the player, a move the entity waits for arrives in later frames, and an objective is met.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's campaign step: start, frames, moves, triggers
 // ge:keywords rtcw campaign-frame gotomarker trigger objectivemet spawn-event followcast
@@ -13,8 +13,8 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_frame.hpp"
 
 namespace {
 

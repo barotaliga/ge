@@ -14,20 +14,20 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooterbots_way_halls.hpp"
 #include "shooters_edge/classic/rtcw_laid_items.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-using ge::progs::EntityBlock;
+using ge::quakec::EntityBlock;
 
 // Model 0 the world; 1 a thick block, 2 a pane 4 thick.
-ge::brush::Map boxes() {
-  ge::brush::Map map;
+ge::bsp::Map boxes() {
+  ge::bsp::Map map;
   map.models.resize(3);
   const float thick[3] = {64, 64, 64}, pane[3] = {64, 4, 64};
   for (int k = 0; k < 3; k++) {
@@ -40,11 +40,11 @@ ge::brush::Map boxes() {
 struct Rewritten {
   std::vector<EntityBlock> all;
 
-  Rewritten(const ge::brush::Map& map, std::string_view text, std::string_view host,
+  Rewritten(const ge::bsp::Map& map, std::string_view text, std::string_view host,
             std::string_view script = {}, std::string_view name = "yard") {
     std::string out, error;
     CHECK_MSG(gc::rtcw_map_entities({name, text, script}, map, host, out, error), error);
-    CHECK_MSG(ge::progs::parse_entity_text(out.c_str(), all, error), error);
+    CHECK_MSG(ge::quakec::parse_entity_text(out.c_str(), all, error), error);
   }
   static std::string value(const EntityBlock& b, std::string_view key) {
     for (const auto& [k, v] : b.pairs)

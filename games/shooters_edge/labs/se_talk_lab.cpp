@@ -1,12 +1,12 @@
-// LAB `se-talk`: who hears a player near him? The classic server (q1/net/qw_server.hpp) plays
+// LAB `se-talk`: who hears a player near him? The classic server (games/q1/net/qw_server.hpp) plays
 // the baseline mod on a map with one client on each deathmatch spot; the first is the talker. He
 // says a line with `say_near` and talks with his voice aimed at the players near
-// (`voicetarg near`: q1/net/qw_talk.hpp), and each other client counts the lines he read and the
-// voice messages he was sent. The rule: within `--earshot` map units AND inside the hearing set of
-// the talker's place (no wall sound cannot pass). By default on the fixture halls (kits/brush,
-// a map written in code, its one spot joined by places at set distances from it); `--basedir`
-// with `--map` plays a map of a game folder's (the pictures
-// use the classic deathmatch maps of the registered pack, dm3 by default).
+// (`voicetarg near`: games/q1/net/qw_talk.hpp), and each other client counts the lines he read and
+// the voice messages he was sent. The rule: within `--earshot` map units AND inside the hearing set
+// of the talker's place (no wall sound cannot pass). By default on the fixture halls (kits/bsp, a
+// map written in code, its one spot joined by places at set distances from it); `--basedir` with
+// `--map` plays a map of a game folder's (the pictures use the classic deathmatch maps of the
+// registered pack, dm3 by default).
 //
 // Pictured: the map from above to scale, floor shaded by height, the earshot as a ring round the
 // talker, each listener a disc coloured by what reached him (green the line and the voice, red
@@ -27,7 +27,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -36,12 +36,12 @@
 #include "net/sim_network.hpp"
 #include "shooter/hull.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_talk.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_talk.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 
 namespace {
@@ -82,10 +82,10 @@ struct Talk {
 };
 
 // The deathmatch spots of the map's entity text, in its order.
-std::vector<sh::Vec3f> spots_of(const ge::brush::Map& m) {
+std::vector<sh::Vec3f> spots_of(const ge::bsp::Map& m) {
   std::vector<sh::Vec3f> out;
   for (const char* kind : {"info_player_deathmatch", "info_player_start"}) {
-    for (const ge::brush::Entity& e : m.entities) {
+    for (const ge::bsp::Entity& e : m.entities) {
       if (e.get("classname") != kind) continue;
       sh::Vec3f p;
       if (std::sscanf(e.get("origin").c_str(), "%f %f %f", &p.x, &p.y, &p.z) == 3) out.push_back(p);
@@ -100,7 +100,7 @@ Talk run_talk(const std::vector<uint8_t>& bytes, const std::string& name, int ea
   r.map = cl::map_from_bytes(bytes, name, r.error);
   if (!r.map) return r;
   cl::LoadedMap* map = r.map.get();
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, r.error)) return r;
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;
@@ -204,7 +204,7 @@ Talk run_talk(const std::vector<uint8_t>& bytes, const std::string& name, int ea
     r.listeners.push_back(l);
   }
   sb::map_world(map->spec.models[0], r.world);
-  const ge::brush::Model& w0 = map->bsp.map.models[0];
+  const ge::bsp::Model& w0 = map->bsp.map.models[0];
   r.lo = {w0.mins[0], w0.mins[1], w0.mins[2]};
   r.hi = {w0.maxs[0], w0.maxs[1], w0.maxs[2]};
   return r;
@@ -283,9 +283,8 @@ void run(gl::Lab& lab) {
       return;
     }
     bytes.assign(f.begin(), f.end());
-  } else if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                                   &error)) {
-    lab.fail("se-talk: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  } else if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+    lab.fail("se-talk: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
   const Talk r = run_talk(bytes, name, earshot);
@@ -314,7 +313,7 @@ void run(gl::Lab& lab) {
     lab.fail("se-talk: " + std::to_string(wrong) +
                  " listeners got what the earshot and the hearing set say they should not (or "
                  "missed what they should get)",
-             "Read talk_near in games/shooters_edge/q1/net/qw_talk.cpp and run "
+             "Read talk_near in games/shooters_edge/games/q1/net/qw_talk.cpp and run "
              "tests/shooters_edge_qw_talk_test.cpp. Skill: net.");
   lab.shot({"from-above",
             "WHO HEARS THE TALKER: " + name,
@@ -333,7 +332,8 @@ const gl::LabSpec kSpec{
     "se-talk",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_talk.hpp (say_near, voicetarg near: earshot and the hearing "
+    "games/shooters_edge/games/q1/net/qw_talk.hpp (say_near, voicetarg near: earshot and the "
+    "hearing "
     "set) on the classic server",
     "net",
     "Does a nearby line and a nearby voice reach exactly the players within earshot with no wall "

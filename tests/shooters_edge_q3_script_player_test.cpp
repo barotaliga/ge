@@ -16,11 +16,11 @@
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/labs/q3_play_game.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/labs/q3_play_game.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::labs;  // NOLINT(google-build-using-namespace)

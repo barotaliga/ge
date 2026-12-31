@@ -4,19 +4,19 @@
 // ge:summary Tests Quake III Arena served: a match played by joined clients, restarts, sight
 // ge:keywords q3 serve test match late-join leave restart sight areas visibility
 // ge:skill net shooter
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_sight.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_level.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_sight.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 
 using namespace shooters_edge::net;
 
@@ -108,12 +108,12 @@ namespace {
 
 // The fixture halls as a version 46 map: a hall, a side room, a corridor and a vault, each a
 // cluster, joined by doorways.
-ge::brush::Map halls() {
-  ge::brush::Map map;
+ge::bsp::Map halls() {
+  ge::bsp::Map map;
   std::string error;
   std::vector<uint8_t> bytes;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v46, &bytes, &error));
-  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v46, &bytes, &error));
+  CHECK(ge::bsp::read_bsp(bytes, &map, &error));
   return map;
 }
 
@@ -127,7 +127,7 @@ Q3Reach box_at(const Q3Sight& sight, ge::shooter::Vec3f p) {
 }  // namespace
 
 TEST(an_eye_sees_its_own_room_and_not_one_the_map_hides) {
-  const ge::brush::Map map = halls();
+  const ge::bsp::Map map = halls();
   Q3Sight sight;
   q3_sight_start(sight, &map);
   const Q3Eye hall = q3_sight_eye(sight, kInHall);
@@ -138,7 +138,7 @@ TEST(an_eye_sees_its_own_room_and_not_one_the_map_hides) {
     const Q3Eye there = q3_sight_eye(sight, other);
     CHECK(there.cluster >= 0 && there.cluster != hall.cluster);
     CHECK(q3_sight_sees(sight, hall, box_at(sight, other)) ==
-          ge::brush::cluster_sees(map, hall.cluster, there.cluster));
+          ge::bsp::cluster_sees(map, hall.cluster, there.cluster));
   }
   // The side room and the vault have no line between them.
   const Q3Eye side = q3_sight_eye(sight, kInSideRoom);
@@ -148,9 +148,9 @@ TEST(an_eye_sees_its_own_room_and_not_one_the_map_hides) {
 }
 
 TEST(a_shut_door_hides_the_area_behind_it_and_two_doors_count) {
-  ge::brush::Map map = halls();
+  ge::bsp::Map map = halls();
   // Each cluster its own area: every doorway is then a door between two areas.
-  for (ge::brush::Leaf& leaf : map.leaves) leaf.area = leaf.cluster;
+  for (ge::bsp::Leaf& leaf : map.leaves) leaf.area = leaf.cluster;
   Q3Sight sight;
   q3_sight_start(sight, &map);
   const Q3Eye hall = q3_sight_eye(sight, kInHall);
@@ -193,7 +193,7 @@ TEST(a_view_holds_what_the_flags_and_the_eye_allow_in_number_order) {
   CHECK(hall != nullptr);
   // The rules play in their hall; what is seen is decided on the fixture halls' rooms, where
   // the entities below are put by hand.
-  const ge::brush::Map rooms = halls();
+  const ge::bsp::Map rooms = halls();
   gn::SimNetwork net = gn::make_sim_network(1, {});
   gn::Transport socket;
   gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));
@@ -416,7 +416,7 @@ TEST(a_restart_asked_by_name_counts_down_first) {
 }
 
 TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   std::vector<uint8_t> bytes;
   std::string error;
   CHECK(br::write_bsp(br::sample_fixture(), br::Family::v46, &bytes, &error));
@@ -446,7 +446,7 @@ TEST(a_level_is_read_out_of_a_map_file_and_another_games_is_refused) {
 // Return to Castle Wolfenstein's maps are of the same family: refused like any other game's, and
 // with classic remix on played in these rules' words, its script heard.
 TEST(a_return_to_castle_wolfenstein_map_is_played_only_with_the_remix) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::BrushWorld w;
   w.models.resize(3);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
@@ -481,7 +481,7 @@ TEST(a_return_to_castle_wolfenstein_map_is_played_only_with_the_remix) {
 
 // The server info carries the match's phase as `status`, in the words every game's server says it
 // (Standby, Countdown, In progress, End), told again as it moves: a client records the match on
-// its own from it (client/match_auto.hpp), and a stock client passes a key it does not know.
+// its own from it (client/demos/match_auto.hpp), and a stock client passes a key it does not know.
 TEST(the_server_info_says_the_match_s_phase_as_it_moves) {
   namespace sv = shooters_edge::server;
   namespace gn = ge::net;
@@ -638,7 +638,7 @@ TEST(team_arenas_clients_read_the_persistent_power_third_and_the_rest_one_slot_o
   std::unique_ptr<sv::Q3ScenarioHall> hall = sv::q3_scenario_hall(&error);
   CHECK(hall != nullptr);
   if (hall == nullptr) return;
-  const ge::brush::Map rooms = halls();
+  const ge::bsp::Map rooms = halls();
   gn::SimNetwork net = gn::make_sim_network(1, {});
   gn::Transport socket;
   gn::open_sim_transport(socket, net, gn::sim_address(0, 27960));

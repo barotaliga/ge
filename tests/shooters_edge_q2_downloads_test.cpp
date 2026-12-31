@@ -1,5 +1,5 @@
-// games/shooters_edge/q2/net/q2_fetch.hpp, q2_downloads.hpp: what a Quake II client fetches on
-// joining. The level's files stage by stage (the map and models; the models' skins and frames,
+// games/shooters_edge/games/q2/net/q2_fetch.hpp, q2_downloads.hpp: what a Quake II client fetches
+// on joining. The level's files stage by stage (the map and models; the models' skins and frames,
 // sounds, pictures, figures and the sky; the map's wall textures), the paths a client may ask
 // for, the looks it replaces, and the download switches by kind of file.
 //
@@ -9,20 +9,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "morph/model.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q2/defs/q2_look.hpp"
-#include "shooters_edge/q2/net/q2_downloads.hpp"
-#include "shooters_edge/q2/net/q2_fetch.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q2/defs/q2_look.hpp"
+#include "shooters_edge/games/q2/net/q2_downloads.hpp"
+#include "shooters_edge/games/q2/net/q2_fetch.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
 
@@ -112,7 +112,7 @@ TEST(joining_fetches_the_level_stage_by_stage) {
 }
 
 TEST(the_download_switches_gate_each_kind_of_file) {
-  // allow_download and its kinds (q2/net/q2_downloads.hpp): each folder its switch, the rest
+  // allow_download and its kinds (games/q2/net/q2_downloads.hpp): each folder its switch, the rest
   // `others` (off by default), and nothing at all once `allow_download` is 0 or -1.
   cn::Q2Downloads d;
   CHECK(cn::q2_download_allowed(d, "maps/q2dm1.bsp"));

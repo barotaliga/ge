@@ -28,8 +28,8 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
@@ -88,7 +88,8 @@ void run(gl::Lab& lab) {
   }
   if (const cn::RtcwMpServe& serve = cn::rtcw_match_serve(server.state); !serve.running) {
     lab.fail("the server plays nothing on " + c.map + ": " + serve.fault,
-             "Read games/shooters_edge/rtcw/net/rtcw_match_dedicated.cpp's start_map. Skill: net.");
+             "Read games/shooters_edge/games/rtcw/net/rtcw_match_dedicated.cpp's start_map. Skill: "
+             "net.");
     return;
   }
   const auto rules = [&]() -> const sv::RtcwGameRules& {

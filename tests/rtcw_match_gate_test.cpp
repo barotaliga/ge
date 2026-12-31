@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_gate.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_gate.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_stage.hpp"
 
 namespace {
 

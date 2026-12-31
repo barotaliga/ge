@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "play/level_run.hpp"
 #include "shooter/brush_contents.hpp"
@@ -72,7 +72,7 @@ TEST(a_level_begun_again_from_its_save_is_the_level_that_was_saved) {
 }
 
 TEST(a_trail_is_drawn_over_the_floors_of_its_map) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::BrushWorld w;
   w.models.resize(1);
   const float lo[3] = {-256, -128, -16}, hi[3] = {256, 128, 0};

@@ -1,7 +1,7 @@
 ---
 title: Drive a plain walker beside a trained net before believing the net's score
 date: 2026-12-24
-scope: games/shooters_edge/labs/se_botml_lab.cpp, games/shooters_edge/client/demo_rows.cpp, bot/brain/net_pilot.cpp
+scope: games/shooters_edge/labs/se_botml_lab.cpp, games/shooters_edge/client/demos/demo_rows.cpp, bot/brain/net_pilot.cpp
 concepts: [bot-ml, net, se-botml, se-botnet, measure, baseline, imitation, knock, stall, drive]
 ---
 

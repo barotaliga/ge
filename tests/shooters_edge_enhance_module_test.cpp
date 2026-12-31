@@ -5,9 +5,9 @@
 // start at QUALITY 0's.
 //
 // ge:summary Tests classic enhance built in or left out: its settings and menu rows come and go
-// ge:keywords test classicenhance module plugins-off se_classic_enhance r_enhance menu settings
+// ge:keywords test enhance module plugins-off se_classic_enhance r_enhance menu settings
 // ge:keywords hold_level_zero quality-zero
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include <string>
 
 #include "check.hpp"

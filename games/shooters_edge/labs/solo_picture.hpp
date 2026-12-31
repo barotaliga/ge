@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "lab/raster.hpp"
 #include "overview/plate.hpp"
 #include "play/level_run.hpp"
@@ -32,23 +32,23 @@ namespace ov = ge::overview;
 
 // The highest floor of every column of `m`'s world, in its picture's colours where the map holds
 // it (`palette`; null: stone) under its lightmap.
-inline ov::Floors solo_floors(const ge::brush::Map& m, const ov::Frame& fr,
+inline ov::Floors solo_floors(const ge::bsp::Map& m, const ov::Frame& fr,
                               const ge::vfs::Palette* palette) {
   constexpr int kSamples = 2;  // a pixel, each way
   constexpr float kStone[3] = {0.52f, 0.46f, 0.38f};
   // The lightmaps' own brightness is for a dark room; where the pictures lie elsewhere, stone.
   const float lit_by = palette != nullptr ? 2.2f : 1.4f;
   ov::Floors out = ov::empty_floors(fr, kSamples);
-  const ge::brush::Model& world = m.models[0];
+  const ge::bsp::Model& world = m.models[0];
   for (uint32_t f = world.first_surface; f < world.first_surface + world.surface_count; f++) {
-    const ge::brush::Surface& s = m.surfaces[f];
-    if (s.kind == ge::brush::SurfaceKind::sky) continue;
-    const ge::brush::Texture& tex = m.textures[s.texture];
-    const bool wet = s.kind == ge::brush::SurfaceKind::liquid;
-    const ge::brush::Lightmap* lit =
+    const ge::bsp::Surface& s = m.surfaces[f];
+    if (s.kind == ge::bsp::SurfaceKind::sky) continue;
+    const ge::bsp::Texture& tex = m.textures[s.texture];
+    const bool wet = s.kind == ge::bsp::SurfaceKind::liquid;
+    const ge::bsp::Lightmap* lit =
         s.lightmap >= 0 ? &m.lightmaps[static_cast<size_t>(s.lightmap)] : nullptr;
     for (uint32_t i = s.first; i + 2 < s.first + s.count; i += 3) {
-      const ge::brush::Vertex* v[3];
+      const ge::bsp::Vertex* v[3];
       float x[3], y[3];
       for (int k = 0; k < 3; k++) {
         v[k] = &m.vertices[m.indices[i + static_cast<uint32_t>(k)]];
@@ -93,9 +93,9 @@ inline ov::Floors solo_floors(const ge::brush::Map& m, const ov::Frame& fr,
           }
           if (wet) {
             if (rgb[0] == kStone[0]) rgb[0] = 0.2f, rgb[1] = 0.35f, rgb[2] = 0.45f;
-            out.wkind[at] = tex.liquid == ge::brush::Liquid::lava    ? ov::kLava
-                            : tex.liquid == ge::brush::Liquid::slime ? ov::kSlime
-                                                                     : ov::kWater;
+            out.wkind[at] = tex.liquid == ge::bsp::Liquid::lava    ? ov::kLava
+                            : tex.liquid == ge::bsp::Liquid::slime ? ov::kSlime
+                                                                   : ov::kWater;
           } else if (lit != nullptr && lit->width > 0 && lit->height > 0) {
             const auto luxel = [](float t, uint32_t n) {
               return static_cast<size_t>(
@@ -124,8 +124,8 @@ struct SoloDrawn {
 // `r` over the map in `file`; false with the reason in `*error`.
 inline bool solo_picture(std::span<const uint8_t> file, const ge::vfs::Palette* palette,
                          const SoloDrawn& r, int most_px, gl::Picture* out, std::string* error) {
-  ge::brush::Map m;
-  if (!ge::brush::read_bsp(file, &m, error)) return false;
+  ge::bsp::Map m;
+  if (!ge::bsp::read_bsp(file, &m, error)) return false;
   double lo[3], hi[3];
   for (int k = 0; k < 3; k++) {
     lo[k] = static_cast<double>(m.models[0].mins[k]);

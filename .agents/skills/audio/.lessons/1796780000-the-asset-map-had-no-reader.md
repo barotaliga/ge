@@ -1,7 +1,7 @@
 ---
 title: A data file that says "read by the game" may have no reader; grep for one before trusting it
 date: 2026-11-07
-scope: games/shooters_edge/content/classic.assetmap, games/shooters_edge/client/own_sounds.cpp
+scope: games/shooters_edge/content/classic.assetmap, games/shooters_edge/client/sound/own_sounds.cpp
 concepts: [own-sounds, assetmap, silent, arena, search-path]
 ---
 

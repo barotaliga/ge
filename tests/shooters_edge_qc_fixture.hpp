@@ -4,7 +4,7 @@
 //
 // ge:summary Tests' fixture: the test mod's server on the arena, and builtins called by number
 // ge:keywords test fixture qc-server builtin-call test-mod arena
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #pragma once
 
 #include <initializer_list>
@@ -13,15 +13,15 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace qcfix {
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 // An argument as QC passes it: a float, a vector, text (an engine string) or an entity.

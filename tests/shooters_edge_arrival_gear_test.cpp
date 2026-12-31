@@ -1,7 +1,7 @@
-// Gear on arrival (q1/bots/q1_arrival_gear.hpp): the share of ammunition a map's monsters leave,
-// Quake II's campaign order read off its level changes, Quake II's body after an earlier map, and
-// Quake's leader arriving on a map with the coop hall's pickups carried by the program's level
-// change.
+// Gear on arrival (games/q1/bots/q1_arrival_gear.hpp): the share of ammunition a map's monsters
+// leave, Quake II's campaign order read off its level changes, Quake II's body after an earlier
+// map, and Quake's leader arriving on a map with the coop hall's pickups carried by the program's
+// level change.
 //
 // ge:summary Tests: gear on arrival: the kept share, Quake II's order and body, Quake's arrival
 // ge:keywords test arrival-gear gear_kept_share q2_campaign_order q2_arrival_body q1 parms
@@ -14,12 +14,12 @@
 
 #include "bot/q1/runs/q1_coop_episode.hpp"
 #include "bot/q1/runs/q1_coop_run.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q1/bots/q1_arrival_gear.hpp"
-#include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q1/bots/q1_arrival_gear.hpp"
+#include "shooters_edge/games/q2/bots/q2_arrival_gear.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
 
 namespace gc = ge::classic;
 
@@ -27,7 +27,7 @@ namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;

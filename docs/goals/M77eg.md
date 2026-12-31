@@ -21,7 +21,7 @@ Labs: none (`tests/gen3_bot_server_test.cpp`, `gen3_server_end_test.cpp`, `gen3_
 
 A game on it: `add_bot_server_settings` where its rules bind their settings, `kServerSettingNames` and
 `kServerCommandNames` on its `ServerGame`, and `gen3_file_line` and `vm_line` tried in its console
-line; Quake III Arena's `q3/net/q3_dedicated*.cpp` shows each. The server end's part needs nothing.
+line; Quake III Arena's `games/q3/net/q3_dedicated*.cpp` shows each. The server end's part needs nothing.
 
 **Return to Castle Wolfenstein's half (2026-12-27).** Its match server registers the bots' settings
 with the ones its bots have (`bot_enable`, `bot_minplayers`, `bot_thinktime`; they never chat, blast

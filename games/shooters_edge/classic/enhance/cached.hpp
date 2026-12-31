@@ -27,19 +27,19 @@
 //   beside it when the picture has see-through texels of its own. The same size rule.
 // - `cached_rebake`: lightmaps/<map>.gerb, the map's light rebaked (lightmaps.hpp), when it is
 //   whole and made for a map of the same vertices; lightmaps/<map>.src.gerb the same light made
-//   from the sources the player sees (`sourced`: brush/light_sources.hpp, r_light_sources 2).
+//   from the sources the player sees (`sourced`: bsp/light_sources.hpp, r_light_sources 2).
 // - `cached_sound`: sounds/<name> (its letter case ignored), a sound cleaned and brought to 48 kHz
 //   (sound.hpp), as the WAV the sounds' stage wrote; a game plays it in place of the pack's under
 //   s_upscale.
 //
 // ge:summary The enhanced cache read back by a game: the pack's folder, textures and skins by name
-// ge:keywords classicenhance cache read find_cache cached_texture cached_skins albedo emissive
+// ge:keywords enhance cache read find_cache cached_texture cached_skins albedo emissive
 // ge:keywords cached_surface normal-map height-map roughness relief parallax
 // ge:keywords upscaled texture skin replace renderer atlas cached_rebake gerb rebake bounce
 // ge:keywords cached_picture pictures 2d-art hud menu conchars density
 // ge:keywords cached_sound enhanced-sounds s_upscale any-case cached_skin skin-albedo
 // ge:keywords content_cache game-caches of_file remix other-game cache-by-file
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_cached_test.cpp
 #pragma once
 
@@ -53,7 +53,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "brush/rebake.hpp"
+#include "bsp/rebake.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::classic {
@@ -155,7 +155,7 @@ inline constexpr const char* kSourcedRebake = ".src";
 // a vertex; a load reads it beside its map). `sourced`: the light made from the sources the player
 // sees.
 bool cached_rebake(const std::filesystem::path& dir, std::string_view name, size_t vertices,
-                   brush::Rebaked* out, bool sourced = false);
+                   bsp::Rebaked* out, bool sourced = false);
 
 // The enhanced copy of sound `name` (its path under the game's sounds folder,
 // "weapons/rocket1i.wav" under Quake's `sound/`) as WAV bytes into `*wav`; false (and

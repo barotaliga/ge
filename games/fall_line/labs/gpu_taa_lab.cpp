@@ -3,9 +3,9 @@
 // frames at 60 a second, and photographs the last; then it cuts and draws that same camera still
 // for one jitter cycle (the converged reference) twice, and once more with no history (a single
 // jittered frame: the aliasing TAA-U removes). With --scenario it rides that ride scenario
-// (kits/skier/scenarios.hpp) on its own map instead, two steps a frame, from the chase camera:
-// the skinned skier's limbs swing between frames, and their own motion vectors are what keeps
-// them sharp (render/skinning.hpp's last positions).
+// (games/fall_line/kits/skier/scenarios.hpp) on its own map instead, two steps a frame, from the
+// chase camera: the skinned skier's limbs swing between frames, and their own motion vectors are
+// what keeps them sharp (render/skinning.hpp's last positions).
 //
 // GHOSTING is the moving frame against the converged still: the mean change of a channel, in
 // 8-bit levels, and the share of pixels off by more than 8 levels (history that clipping failed
@@ -108,7 +108,8 @@ void run(ge::lab::Lab& lab) {
     scenario = ge::skier::find_scenario(ride);
     if (!scenario) {
       lab.fail("no ride scenario `" + ride + "`",
-               "next: name a row of kits/skier/scenarios.cpp (turns, carve-hard, kicker).");
+               "next: name a row of games/fall_line/kits/skier/scenarios.cpp (turns, carve-hard, "
+               "kicker).");
       return;
     }
   }

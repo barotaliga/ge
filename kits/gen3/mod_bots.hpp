@@ -29,7 +29,7 @@
 // ge:summary The bot library for a hosted game module: every library call answered
 // ge:keywords botlib bot-library hosted-module qagame trap-calls ai-calls aas-calls ea-calls
 // ge:keywords mod_bots_call bot-slots goal-state move-state weapon-state chat-state pc-source
-// ge:skill gen3 bots progs
+// ge:skill gen3 bots quakec
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #pragma once
 
@@ -40,7 +40,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_detours.hpp"
 #include "gen3/aas_route.hpp"
@@ -53,7 +53,7 @@
 #include "gen3/bot_weights.hpp"
 #include "gen3/botmap_movers.hpp"
 #include "gen3/script_reader.hpp"
-#include "progs/qvm.hpp"
+#include "quakec/qvm.hpp"
 
 namespace ge::gen3 {
 
@@ -83,7 +83,7 @@ struct ModBots {
   bool set_up = false, loaded = false, ready = false;
   std::unique_ptr<Aas> aas = std::make_unique<Aas>();
   std::unique_ptr<BotLib> lib;
-  std::vector<ge::brush::Entity> map_entities;
+  std::vector<ge::bsp::Entity> map_entities;
   std::vector<std::string> defines;  // global defines, every script read after them sees them
   BotCharacters characters;
   BotWeightBook weights;
@@ -107,7 +107,7 @@ bool mod_bots_takes(int32_t n);
 // Whether call `n` traces the world, so the host brings its world up to date first.
 bool mod_bots_traces(int32_t n);
 // Answers the library's call `a[0]` with its arguments from `vm`'s memory.
-int32_t mod_bots_call(ModBots& b, ge::progs::Qvm& vm, const int32_t* a);
+int32_t mod_bots_call(ModBots& b, ge::quakec::Qvm& vm, const int32_t* a);
 // Whether the library is set up and has its map.
 inline bool mod_bots_ready(const ModBots& b) { return b.set_up && b.ready; }
 

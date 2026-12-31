@@ -20,7 +20,7 @@ git branch --show-current
 - If a merge or rebase is in progress, finish or abort it before anything else.
 
 **Before the first search**, `node tools/licence-fence.mjs on` keeps `grep` and `rg` out of the
-GPL-3.0 module (`games/shooters_edge/rtcw/`): a session that has read a line of it may write no
+GPL-3.0 module (`games/shooters_edge/games/rtcw/`): a session that has read a line of it may write no
 GPL-2.0 and no MPL code. It says what it does not hold (`timeout grep`, `xargs grep`, `git grep`, `git diff`).
 A session whose task is that module skips it (`lift` skill § 0).
 

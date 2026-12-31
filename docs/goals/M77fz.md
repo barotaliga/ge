@@ -9,7 +9,7 @@ does it (`lift` § One licence per session). Each part stands alone:
 1. **Own moves** (M77cn): `hear_own_ahead` becomes `ge::gen3::own_events_ahead` and
    `own_events_answered` over one `OwnEvents` beside the run ahead; `take_items` becomes the game's
    `takes` and `took` handed to `run_ahead_take` (`kits/gen3/run_ahead.hpp`), the reach staying the
-   module's. Quake III Arena's `q3/net/q3_predict.cpp` is the pattern.
+   module's. Quake III Arena's `games/q3/net/q3_predict.cpp` is the pattern.
 2. **Words** (M77co): the module fills a `ge::classic::TargetWords` (who is aimed at, who hurt the player
    last, a player's name) and calls `add_target_words` with `keys` true; its own commands go.
 3. **Place line** (M77cp): the marked brushes go into `Locs::areas` and `place_here` answers; the words

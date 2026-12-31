@@ -1,4 +1,4 @@
-// `ge save inspect` (engine/cli/save.hpp): a save file's chunks listed with their tags, versions
+// `ge save inspect` (engine/cli/ge/save.hpp): a save file's chunks listed with their tags, versions
 // and bytes, and a damaged file refused as one error finding naming the file.
 //
 // ge:summary Test: ge save inspect on a good, a damaged and a missing save
@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/save.hpp"
+#include "cli/ge/save.hpp"
 #include "save/file.hpp"
 
 namespace fs = std::filesystem;

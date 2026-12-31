@@ -1,4 +1,4 @@
-// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE HOLDS (client/own_shots.hpp): in the modern look a
+// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE HOLDS (client/held/own_shots.hpp): in the modern look a
 // missile first seen near his eye starts at the drawn muzzle (square to the view) and is on its
 // true path a little way out; in the classic look it is moved by the gun's shift the player made,
 // and nothing moves with the gun where the game holds it; anyone else's is left where it is. The
@@ -12,7 +12,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/client/own_shots.hpp"
+#include "shooters_edge/client/held/own_shots.hpp"
 #include "shooters_edge/view/hand.hpp"
 
 namespace cl = shooters_edge::client;

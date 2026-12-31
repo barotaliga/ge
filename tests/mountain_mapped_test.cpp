@@ -1,8 +1,8 @@
-// kits/mountain/tarn/mapped.hpp: a real face's mapped lakes are laid on its map. Each is its
-// face's shore as the hints keep it, set into the ground under it; frozen to bear a skier, the
-// shore is filled flat at the surface; open, it is a bowl no deeper than `depth_of`; either way
-// the bank stands over the water out to its lip and grades to the ground round it, and no tree
-// stands in the water. A dealt map has none.
+// games/fall_line/kits/mountain/tarn/mapped.hpp: a real face's mapped lakes are laid on its map.
+// Each is its face's shore as the hints keep it, set into the ground under it; frozen to bear a
+// skier, the shore is filled flat at the surface; open, it is a bowl no deeper than `depth_of`;
+// either way the bank stands over the water out to its lip and grades to the ground round it, and
+// no tree stands in the water. A dealt map has none.
 //
 // ge:summary Test: a real face's mapped lakes laid on its map: the shore, the basin, the banks
 // ge:keywords test mapped-lake lay_mapped_lakes mapped_lakes lay_mapped depth_of shore on_lake

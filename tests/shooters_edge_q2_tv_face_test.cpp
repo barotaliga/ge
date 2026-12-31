@@ -1,10 +1,10 @@
-// games/shooters_edge/q2/net/q2_tv_face.hpp: our TV node's Quake II face on the simulated network.
-// A watcher of ours joins our Quake II server as a spectator and asks for a whole frame every two
-// seconds; its recording's blocks go to the face; viewers (our Quake II client, as an unmodified
-// one would) connect to the face as to a server, go through its signon and watch: one from the
-// start, one that joins late and starts at a whole frame, one over a lossy line; a wrong password
-// is refused in a player's words; and the relay end to end (watcher, TV node, face) brings a
-// viewer the match behind by its delay, its camera on the player.
+// games/shooters_edge/games/q2/net/q2_tv_face.hpp: our TV node's Quake II face on the simulated
+// network. A watcher of ours joins our Quake II server as a spectator and asks for a whole frame
+// every two seconds; its recording's blocks go to the face; viewers (our Quake II client, as an
+// unmodified one would) connect to the face as to a server, go through its signon and watch: one
+// from the start, one that joins late and starts at a whole frame, one over a lossy line; a wrong
+// password is refused in a player's words; and the relay end to end (watcher, TV node, face) brings
+// a viewer the match behind by its delay, its camera on the player.
 //
 // ge:summary Test: Quake II face of our TV, viewers watching a match relayed from a watcher
 // ge:keywords test q2 tv-node q2-face viewer late-joiner whole-frame lossy password
@@ -14,27 +14,27 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_tv_demo.hpp"
+#include "shooters_edge/games/q2/net/q2_tv_face.hpp"
+#include "shooters_edge/games/q2/net/q2_tv_relay.hpp"
 #include "shooters_edge/net/tv_pages.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_tv_demo.hpp"
-#include "shooters_edge/q2/net/q2_tv_face.hpp"
-#include "shooters_edge/q2/net/q2_tv_relay.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

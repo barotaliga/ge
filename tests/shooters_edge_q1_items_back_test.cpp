@@ -1,4 +1,4 @@
-// Quake's items coming back clocked off the pickups heard (q1/client/q1_items_back.hpp): the
+// Quake's items coming back clocked off the pickups heard (games/q1/client/q1_items_back.hpp): the
 // rules' times by kind and deathmatch, a pickup matched to its item gone, and what is never
 // clocked.
 //
@@ -6,7 +6,7 @@
 // ge:keywords q1 qw r_respawns item-back pickup respawn-time q1_clock_items_back deathmatch
 // ge:skill testing shooter
 #include "check.hpp"
-#include "shooters_edge/q1/client/q1_items_back.hpp"
+#include "shooters_edge/games/q1/client/q1_items_back.hpp"
 
 namespace cl = shooters_edge::client;
 

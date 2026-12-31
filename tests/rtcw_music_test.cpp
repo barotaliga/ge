@@ -4,7 +4,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's music orders, its queue and its fades
 // ge:keywords test rtcw rtcw_music music music-queue music-fade sound-fade
 // ge:skill audio classic testing
-#include "shooters_edge/rtcw/client/rtcw_music.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_music.hpp"
 
 #include <string>
 

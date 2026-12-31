@@ -1,4 +1,4 @@
-// `ge mod` END TO END (engine/cli/mod.hpp): `ge mod new` writes a Shooter's Edge mod from the
+// `ge mod` END TO END (engine/cli/ge/mod.hpp): `ge mod new` writes a Shooter's Edge mod from the
 // template with every placeholder filled; `ge mod build` builds it against this tree with CMake
 // into a package the engine's loader accepts; `ge mod check` passes it and refuses the fixture
 // built against mod ABI 2.0, naming the version; `ge mod pack` copies a package into one directory
@@ -12,7 +12,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/mod.hpp"
+#include "cli/ge/mod.hpp"
 #include "mod/manifest.hpp"
 #include "temp_dir.hpp"
 

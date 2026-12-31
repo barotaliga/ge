@@ -10,7 +10,7 @@
 #include <algorithm>
 
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/app/look_cvars.hpp"
+#include "shooters_edge/enhance/app/look_cvars.hpp"
 #endif
 
 namespace shooters_edge::look {
@@ -18,7 +18,7 @@ namespace shooters_edge::look {
 void add_picture_cvars(ge::console::Console& con, Picture& picture) {
 #if SE_CLASSIC_ENHANCE
   add_cvars(con, picture);
-  ge::classicenhance::add_look_cvars(con, picture);
+  ge::enhance::add_look_cvars(con, picture);
 #else
   add_unenhanced_picture_cvars(con, picture);
 #endif

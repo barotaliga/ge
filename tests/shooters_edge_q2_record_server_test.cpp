@@ -1,10 +1,10 @@
 // Tests: Quake II's dedicated server recorded by the server core (engine/server/record.hpp) and
 // played back (engine/server/playback.hpp) through its broadcast and watch hooks
-// (games/shooters_edge/q2/net/q2_game_tv.hpp). Two clients of Quake II play a hall served on the
-// simulated network while the core records it with a keyframe every 2 s; played back, every slot's
-// view equals the live server's at every frame, from the start and after a seek into the middle.
-// The file opens in the demo player from each player's eyes, and the same stream read as it grows
-// (a window on the server's TV port) gives that same recording.
+// (games/shooters_edge/games/q2/net/q2_game_tv.hpp). Two clients of Quake II play a hall served on
+// the simulated network while the core records it with a keyframe every 2 s; played back, every
+// slot's view equals the live server's at every frame, from the start and after a seek into the
+// middle. The file opens in the demo player from each player's eyes, and the same stream read as it
+// grows (a window on the server's TV port) gives that same recording.
 //
 // ge:summary Tests: Quake II's dedicated server recorded and played back from every view
 // ge:keywords test q2-game record playback player-view seek server-record q2_player_view
@@ -16,24 +16,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
-#include "shooters_edge/q2/client/q2_live_eye.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/client/q2_live_eye.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = ge::server;

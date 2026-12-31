@@ -10,13 +10,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_mark.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_mark.hpp"
 
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 namespace cl = shooters_edge::client;
 
 namespace {

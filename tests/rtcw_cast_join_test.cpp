@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_join.hpp"
 
 namespace {
 

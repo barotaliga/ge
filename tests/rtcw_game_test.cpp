@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's game state on the server (games/shooters_edge/rtcw/
+// Tests: Return to Castle Wolfenstein's game state on the server (games/shooters_edge/games/rtcw/
 // server/rtcw_game.hpp): a level begun holds a slot for every entity and player, and single
 // player's half only in single player.
 //
@@ -6,7 +6,7 @@
 // ge:keywords test rtcw rtcw-game rtcw_game_begin sp-entity clients
 // ge:skill testing shooter
 // ge:test tests/rtcw_game_test.cpp
-#include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game.hpp"
 #include "check.hpp"
 
 namespace sv = shooters_edge::server;

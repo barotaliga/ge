@@ -1,5 +1,5 @@
 // A SHOOTER'S TWO LOOKS (docs/shooters-edge.md § The picture): one switch over the world's renderer
-// (brush/app/bsp_draw.hpp) and the post pass (render/post.hpp), and every picture setting a shooter
+// (bsp/app/bsp_draw.hpp) and the post pass (render/post.hpp), and every picture setting a shooter
 // on classic maps shares, whatever the game.
 //
 // - CLASSIC: the maps as they were made to look: each texel a crisp square, the lightmaps' light
@@ -13,9 +13,9 @@
 // drawn at one of four: OFF (its classic-enhance switch off: the classic original) or on at LOW,
 // MEDIUM or HIGH (its `<switch>_quality`, high the default and the whole of it). A stop sets the
 // passes' parameters or leaves a pass out, never a code path of its own (`world_options`,
-// client/world_extras.hpp, the sky's `cloud_at` and `far_land_at` in client/world_draw.cpp).
-// A game's quality preset writes them with the rest of the picture (Shooter's Edge's
-// menu/quality.hpp).
+// client/world/world_extras.hpp, the sky's `cloud_at` and `far_land_at` in
+// client/world/world_draw.cpp). A game's quality preset writes them with the rest of the picture
+// (Shooter's Edge's menu/quality.hpp).
 //
 // The player tunes the picture with the cvars `add_cvars` registers over a `Picture`: vid_classic
 // (classic mode, enhance_switches.hpp) picks the look, and r_fx_lights, r_fx_glow and
@@ -51,9 +51,9 @@
 #include <utility>
 #include <vector>
 
-#include "brush/app/bsp_air.hpp"
-#include "brush/app/bsp_draw.hpp"
-#include "brush/map.hpp"
+#include "bsp/app/bsp_air.hpp"
+#include "bsp/app/bsp_draw.hpp"
+#include "bsp/map.hpp"
 #include "console/console.hpp"
 #include "render/post.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
@@ -96,9 +96,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   double lava_bright = 1;  // r_lava_bright: the lava's own glow, times the default
   double slime_fumes = 1;  // r_slime_fumes: the height of the fumes over the slime, 0 none
   double fire_glow = 1;    // r_fire_glow: the flames' own brightness, 1 as made
-  double fire_pace = ge::brush::app::kFirePace;   // r_fire_speed: the flames' pace, 1 a real fire's
-  double water_pace = ge::brush::app::kPoolPace;  // r_water_speed: the pools' pace, 1 real water's
-  double gamma = 1;  // gamma: the picture's brightness, below 1 brighter
+  double fire_pace = ge::bsp::app::kFirePace;   // r_fire_speed: the flames' pace, 1 a real fire's
+  double water_pace = ge::bsp::app::kPoolPace;  // r_water_speed: the pools' pace, 1 real water's
+  double gamma = 1;                             // gamma: the picture's brightness, below 1 brighter
   // The maps' light (Quake II's `intensity` and `gl_brightness`, Quake leaving them at these, and
   // every game's `r_modulate`): a face shows its painted colour times its luxel / 255 plus
   // `light_lift`, times `light_modulate` times `light_intensity` (`light_scale`). 2, 1 and 0: a
@@ -107,9 +107,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_anisotropy: the filtered textures' taps (0: the renderer's own 4; 1 none; up to 16).
   double anisotropy = 0;
   // r_fill_shadows: 1 lets every map light throw a figure's shadow and dims the bounce round him,
-  // 0 (the default) only the lights whose source shows (brush/app/bsp_draw.hpp's fill_shadows)
+  // 0 (the default) only the lights whose source shows (bsp/app/bsp_draw.hpp's fill_shadows)
   double fill_shadows = 0;
-  // r_light_sources: the map lit from the sources the player sees (brush/light_sources.hpp): 0 as
+  // r_light_sources: the map lit from the sources the player sees (bsp/light_sources.hpp): 0 as
   // the map placed its lights; 1 only the lights at a lamp, the sky or a glowing pool throw the
   // figures' shadows, the fill lights none; 2 (the modern look's) the fill lights handed to the
   // nearest source they see too, their light and shadows coming from it, and the rebake's light
@@ -118,9 +118,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_light_accents: 1 the bright details (a red button, a rune, an exit sign) light the walls
   // round them in their own colour, with no shadow; 0 none. Read with the map.
   double light_accents = 1;
-  // r_lamps, under the living light (client/hung_lamps.hpp): 1 hangs a lamp of our own at every
-  // light of the map with nothing seen to give it; 2 (the default) only where one would hang, and
-  // puts out the rest; 0 none: such lights glow softly and cast no shadow. Read with the map.
+  // r_lamps, under the living light (client/world/hung_lamps.hpp): 1 hangs a lamp of our own at
+  // every light of the map with nothing seen to give it; 2 (the default) only where one would hang,
+  // and puts out the rest; 0 none: such lights glow softly and cast no shadow. Read with the map.
   double lamps = 2;
   // r_figure_shadows: 1 (the default) lets a figure darken another in the modern look, from the
   // moving lights and the map's lamps, bent across a pool's surface (effects.hpp's LightWay); 0
@@ -134,7 +134,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // default)
   double shadows_moving = 2;
   // r_raytrace: the modern look's shadows and contact shade found by rays through the map and the
-  // figures (brush/app/bsp_draw.hpp's Options::raytrace): 0 off (the default), 1 every light's
+  // figures (bsp/app/bsp_draw.hpp's Options::raytrace): 0 off (the default), 1 every light's
   // shadows and r_ao by rays. r_raytrace_rays: the rays a pixel a light (1 to 8, 2 by default).
   double raytrace = 0;
   double raytrace_rays = 2;
@@ -142,19 +142,20 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // the frames (1), or traced at every pixel (0, the default: measured cheaper).
   double raytrace_half = 0;
   // r_living: the modern look's rooms lit by the map's own lamps as they burn, in place of its
-  // painted light (brush/app/bsp_living.hpp); r_living_mood: how much of the painted light's
+  // painted light (bsp/app/bsp_living.hpp); r_living_mood: how much of the painted light's
   // brightness it keeps, 0..1, read as the map's light is worked out; r_living_bright: how bright
   // it is shown; r_living_dark: how far the eye opens in the dark; r_living_shadows: how much
   // of the soft light the lamps take over, so their shadows show. -1: what suits the game's maps
-  // (client/world_living.hpp's living_wanted and living_look).
+  // (client/world/world_living.hpp's living_wanted and living_look).
   double living = -1;
   double living_mood = -1;
   double living_bright = -1;
   double living_dark = -1;
   double living_shadows = -1;
-  // r_flashlight, the lamp on the player's chest (client/flashlight.hpp): 0 none, 1 on by itself in
-  // the dark, 2 always on; how bright it is, how wide its beam (narrow reaches further), its
-  // colour as a temperature (K), how softly it follows a turn, how much it moves with his steps.
+  // r_flashlight, the lamp on the player's chest (client/view/flashlight.hpp): 0 none, 1 on by
+  // itself in the dark, 2 always on; how bright it is, how wide its beam (narrow reaches further),
+  // its colour as a temperature (K), how softly it follows a turn, how much it moves with his
+  // steps.
   int flashlight = 0;
   double flashlight_brightness = 1, flashlight_width = 1, flashlight_kelvin = 5000;
   double flashlight_inertia = 1, flashlight_movement = 1;
@@ -167,7 +168,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // (a floor looked down on mirrors the wall behind the eye's view); 0 (the default) none.
   double reflect_probe = 0;
   // r_glass: the maps' windows as real panes that mirror and are lit by the rooms on both their
-  // sides (brush/windows.hpp, brush/app/bsp_glass.hpp); 1 to 3 how many rooms the panes
+  // sides (bsp/windows.hpp, bsp/app/bsp_glass.hpp); 1 to 3 how many rooms the panes
   // keep and how finely (glass_settings).
   double glass = 3;
   // r_ao_radius: how far, in map units, a wall or a figure still shades a surface beside it under
@@ -191,17 +192,17 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // player's.
   ge::classic::Switches ce;
   // r_enhance: classic enhance as a whole, 0 the pack as it is whatever each classic-enhance switch
-  // says. Classic enhance registers it with the switches (classicenhance/app/look_cvars.hpp); a
+  // says. Classic enhance registers it with the switches (enhance/app/look_cvars.hpp); a
   // build without it sets it 0, so every switch reads off.
   bool enhance = true;
   bool enhance_applied = true;  // r_enhance as `apply_enhance` last applied it
-  // r_virtual_textures: the map's textures streamed a page at a time (brush/app/atlas_pages.hpp)
+  // r_virtual_textures: the map's textures streamed a page at a time (bsp/app/atlas_pages.hpp)
   // instead of held whole on the GPU; from the next map. Classic enhance registers it.
   bool virtual_textures = false;
   // r_shadows_live_quality, r_water_quality, r_skies_quality: low, medium or high, each its
   // switch's level when on (Stops).
   std::string shadows_quality = "high", water_quality = "high", skies_quality = "high";
-  ge::brush::app::AirCvars air;  // sv_wind and its kin, sv_hour: the wind and the sun's hour
+  ge::bsp::app::AirCvars air;  // sv_wind and its kin, sv_hour: the wind and the sun's hour
   // r_farland: the land round the map seen over its walls from high up (render/far_land.hpp):
   // auto or off (what the map's sky holds and no more) or a kind's name; read when the world is
   // made.
@@ -217,7 +218,8 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // classic remix's `cr_items se`, no setting of the picture's; read when the world is made.
   bool own_things = false;
   // r_skyname: the sky box drawn through every map's sky in place of the one its settings name
-  // (client/files.hpp's `sky_box_files`); empty, each map's own. Read when the world is made.
+  // (client/content/files.hpp's `sky_box_files`); empty, each map's own. Read when the world is
+  // made.
   std::string sky_name;
   // `sky <name> [rotate] [axis x y z]`: the sky box typed for one map
   // (shooters_edge/classic/sky_typed.hpp).
@@ -227,8 +229,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // GL_NEAREST_MIPMAP_NEAREST, ...) crisp, each texel a square; one that starts linear filtered
   // (`crisp_textures`).
   std::string texture_mode;
-  // r_loadlit: 1 a map's coloured light read from its .lit file (client/files.hpp's `map_lit`) and
-  // fetched from a server joined when the files lack it; 0 every map in its own grey light.
+  // r_loadlit: 1 a map's coloured light read from its .lit file (client/content/files.hpp's
+  // `map_lit`) and fetched from a server joined when the files lack it; 0 every map in its own grey
+  // light.
   bool load_lit = true;
   // r_colored_lights: whether the light keeps its colour, in every game and either look: the map's
   // light (its lightmaps, a .lit's, its rebake and its lamps, the light it gives the figures) and
@@ -327,7 +330,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   int picmip = 0;
   // vid_ref soft: the classic look drawn as the games' software renderers drew it: every texel lit
   // through the game's colourmap, its light stepped across the lightmap's blocks, the mip picked by
-  // the face's distance, the picture in the game's 256 colours (brush/app/bsp_draw.hpp's
+  // the face's distance, the picture in the game's 256 colours (bsp/app/bsp_draw.hpp's
   // Options::software). gl: as the 3D-card renderers drew it:
   // the textures filtered inside the nearest mip, each game's texel gamma and light rule (its
   // content row's gl_gamma, gl_light_gain, gl_light_cap), no texel lighting itself, no pull to the
@@ -402,14 +405,14 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // look's (render/underwater.hpp's `motes`); 0 by default: round a swimmer they read as bubbles.
   double water_specks = 0;
   // r_lerpmodels, r_lerpmove: the models' animation drawn between frames, and (in the window's own
-  // game) their places between the server's states (client/model_lerp.hpp); either look.
+  // game) their places between the server's states (client/figures/model_lerp.hpp); either look.
   bool lerp_models = true;
   int lerp_move =
       2;  // r_lerpmove: 0 each frame as sent, 1 straight between, 2 the speed carried on
   // cl_fakeshaft: how far the player's own lightning beam is turned from the server's line toward
   // where the view looks this frame (0: the server's line; 1: the view's, traced every frame, so
-  // the beam and the marks it burns sweep with the mouse; shooters_edge's client/own_beam.hpp).
-  // Either look.
+  // the beam and the marks it burns sweep with the mouse; shooters_edge's
+  // client/held/own_beam.hpp). Either look.
   double fake_shaft = 1;
 };
 // Registers vid_classic, r_fx_lights, r_fx_glow, r_bloom_strength, r_lava_glow, r_lava_bright,
@@ -422,7 +425,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
 // default is the value `picture` holds now (a game's own; above).
 void add_cvars(ge::console::Console& con, Picture& picture);
 // Binds `spec` over `field`, its default the value `field` holds now: for a plugin that adds its
-// own settings over the Picture (classic enhance's switches, classicenhance/app/look_cvars.hpp).
+// own settings over the Picture (classic enhance's switches, enhance/app/look_cvars.hpp).
 void bind_setting(ge::console::Cvars& cv, const ge::console::CvarSpec& spec, bool* field);
 void bind_setting(ge::console::Cvars& cv, const ge::console::CvarSpec& spec, std::string* field);
 // CE_ENABLED, once a frame: off, every classic-enhance switch in `picture.ce` reads off; turned on
@@ -441,7 +444,7 @@ bool crisp_textures(const Picture& picture, Look look);
 // never, 1 always, 2 as the game's own renderer first drew it: Quake's grey, or coloured by the
 // .lit it loads (r_loadlit); Quake II's software renderer grey, its 3D-card renderer coloured;
 // Quake III Arena's coloured.
-bool lights_coloured(const Picture& picture, ge::brush::Family family);
+bool lights_coloured(const Picture& picture, ge::bsp::Family family);
 
 // r_lightmap's faces: a middle grey (sRGB), so the light reads as it falls, neither burnt white
 // nor lost in the dark.
@@ -470,10 +473,10 @@ bool figures_cast(const Picture& picture);
 // The world renderer's options in `look`, over `base` (the game's other settings), at `stops`
 // (the shadows' and the skies' parts: the casters, the capsules, the pack's sky); the second at
 // the picture's own `custom_stops`.
-ge::brush::app::Options world_options(Look look, ge::brush::app::Options base,
-                                      const Picture& picture, const Stops& stops);
-ge::brush::app::Options world_options(Look look, ge::brush::app::Options base = {},
-                                      const Picture& picture = {});
+ge::bsp::app::Options world_options(Look look, ge::bsp::app::Options base, const Picture& picture,
+                                    const Stops& stops);
+ge::bsp::app::Options world_options(Look look, ge::bsp::app::Options base = {},
+                                    const Picture& picture = {});
 // SEE-THROUGH LIQUIDS: how opaque water, slime, lava and a teleporter's face are drawn (`out`, the
 // renderer's Options::liquid_alpha): the map's own (`map`, the worldspawn's `wateralpha`,
 // `slimealpha`, `lavaalpha`, `telealpha`; below 0 where it has none), else the player's cvars,
@@ -485,7 +488,7 @@ void liquid_alphas(const Picture& picture, const double map[4], bool allowed, do
 // water under r_mirrors 0 (its surface always mirrors something of the room).
 ge::classic::Switches liquids_drawn(const Picture& picture);
 // The map's own liquid alphas off its worldspawn's keys (below 0 where it has none).
-void map_liquid_alphas(const ge::brush::Map& map, double out[4]);
+void map_liquid_alphas(const ge::bsp::Map& map, double out[4]);
 // Whether a server's info allows see-through liquids: not when it sets `watervis` to 0.
 bool watervis_allowed(const std::vector<std::pair<std::string, std::string>>& serverinfo);
 // THE SKIES' STOPS: the map's cloud layer marched through the sky faces from medium up (off, the

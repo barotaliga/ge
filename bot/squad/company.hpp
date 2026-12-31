@@ -1,7 +1,7 @@
 // SEBOT COMPANIONS IN THE WINDOW'S OWN GAME, FOR A TEST OR A LAB: the window's single-player game
 // (Quake's campaign, Quake II's single player) with its port on a simulated network, and sebot
 // clients of `coop` "escort" or "helper" (bot/squad/team.hpp) joining it as the window's `addbot`
-// starts them: the game turned cooperative for them (client/listen.hpp's `listen_coop_port`,
+// starts them: the game turned cooperative for them (client/listen/listen.hpp's `listen_coop_port`,
 // `listen_company_port`), their maps read from the window's own files. `company_frame` advances
 // the network to the game's clock, runs the window's frame and ticks the companions.
 //
@@ -18,7 +18,7 @@
 #include "bot/squad/beside.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace shooters_edge::net {
 

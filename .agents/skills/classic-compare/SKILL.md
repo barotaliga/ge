@@ -68,7 +68,7 @@ the `frames ... seconds` line is out). It binds a fixed port: one at a time.
    --nohud --cmd "cg_drawGun 0" --pause --out <absolute path>` (a PNG and the state JSON; the
    capture is the fullscreen look: overbright on, through the gamma table).
 
-Our side's matching labs are the game's own (`q3/labs`: `q3-look`, `se-q3-world` with
+Our side's matching labs are the game's own (`games/q3/labs`: `q3-look`, `se-q3-world` with
 `--orig=<folder>` of the original's `<view>.png` and `<view>.json`), not `se-original`. A figure
 is compared only after it has acted (`classic` skill's `references/traps.md`: a figure that has only stood).
 

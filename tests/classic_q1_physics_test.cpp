@@ -1,6 +1,6 @@
 // QUAKE'S OWN ENTITY PHYSICS HELD TO THE RECORDINGS: every flight of
 // tests/golden/shooter_toss_recording.txt replayed through the copy of the physics Quake keeps for
-// itself (games/shooters_edge/q1/defs/q1_physics.hpp), each frame within the recordings'
+// itself (games/shooters_edge/games/q1/defs/q1_physics.hpp), each frame within the recordings'
 // tolerance, and the kit's frame handing its calls to the set a server names. So a change to the
 // shooter kit's own physics that Quake must not feel leaves this test as it was.
 //
@@ -14,7 +14,7 @@
 
 #include "check.hpp"
 #include "shooter/toss_recording.hpp"
-#include "shooters_edge/q1/defs/q1_framemove.hpp"
+#include "shooters_edge/games/q1/defs/q1_framemove.hpp"
 
 namespace sh = ge::shooter;
 
@@ -66,5 +66,5 @@ TEST(quakes_own_physics_keeps_every_recorded_flight) {
   CHECK_MSG(failed == 0,
             std::to_string(failed) +
                 " flights leave the recordings' tolerance on Quake's own physics: read the toss "
-                "in games/shooters_edge/q1/defs/q1_physics.cpp");
+                "in games/shooters_edge/games/q1/defs/q1_physics.cpp");
 }

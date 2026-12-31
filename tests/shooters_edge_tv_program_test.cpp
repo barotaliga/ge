@@ -1,4 +1,4 @@
-// Tests: a playlist on the air, both ends (games/shooters_edge/client/tv_playlist_host.hpp,
+// Tests: a playlist on the air, both ends (games/shooters_edge/client/tv/tv_playlist_host.hpp,
 // tv_program.hpp). A list of recordings is measured into a node's playlist (a file that does not
 // play is left out and said); two viewers who join at different times, on clocks of their own,
 // see the same recording at the same moment and stay live across its end into the next; a viewer
@@ -18,11 +18,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_playlist_host.hpp"
-#include "shooters_edge/client/tv_program.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/tv/tv_playlist_host.hpp"
+#include "shooters_edge/client/tv/tv_program.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"

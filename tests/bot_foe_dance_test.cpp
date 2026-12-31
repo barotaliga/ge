@@ -17,7 +17,7 @@
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;

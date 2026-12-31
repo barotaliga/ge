@@ -14,12 +14,12 @@
 #include <utility>
 
 #include "replay/stream.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_trim.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_trim.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "vfs/unpack.hpp"
 

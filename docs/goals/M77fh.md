@@ -5,7 +5,7 @@ Labs: `se-rtcw-interop`
 
 **Built (2026-12-23).**
 
-- **The game's half of the kit's packs** (`rtcw/net/rtcw_packs.hpp`): which packs are the game's own
+- **The game's half of the kit's packs** (`games/rtcw/net/rtcw_packs.hpp`): which packs are the game's own
   and never sent (`pak0-8`, `mp_pak0-8`, `sp_pak0-8`, `mp_bin`), which reads count a pack as used, and
   the three programs. A match tells its packs as each level starts, so the map's own pack is asked of
   every player who lacks it.

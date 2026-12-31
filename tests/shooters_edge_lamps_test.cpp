@@ -1,7 +1,7 @@
-// Our own lamps (content/models/lamps, client/hung_lamps.hpp): the four of the set read from the
-// content folder, flat-backed on their origin, small enough to hang anywhere the kit finds a place
-// for one, light enough to draw many of, their glass marked as glowing; and each turned so that it
-// shines the way its fitting looks.
+// Our own lamps (content/models/lamps, client/world/hung_lamps.hpp): the four of the set read from
+// the content folder, flat-backed on their origin, small enough to hang anywhere the kit finds a
+// place for one, light enough to draw many of, their glass marked as glowing; and each turned so
+// that it shines the way its fitting looks.
 //
 // ge:summary Tests our hung lamps: the built set's size, back, triangles and glow, and their turn
 // ge:keywords test r_lamps hung-lamp lamps placed_lamp with_lamps ceiling-lamp wall-lamp
@@ -15,7 +15,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/classic/own_items.hpp"
-#include "shooters_edge/client/hung_lamps.hpp"
+#include "shooters_edge/client/world/hung_lamps.hpp"
 
 namespace cl = ge::classic;
 using namespace shooters_edge::client;
@@ -47,7 +47,7 @@ void check_set(const char* named) {
     const float side = std::string(name).find("wall") != std::string::npos ? 8.8f : 14.5f;
     CHECK_MSG(std::max(f.max[1], -f.min[1]) <= side, name);
     CHECK_MSG(std::max(f.max[0], -f.min[0]) <= 14.5f, name);
-    CHECK_MSG(f.max[2] <= ge::brush::kFitOutM / ge::brush::kUnitM, name);
+    CHECK_MSG(f.max[2] <= ge::bsp::kFitOutM / ge::bsp::kUnitM, name);
     CHECK_MSG(i->body.indices.size() / 3 <= 1400, name);
     const std::vector<uint8_t>& marks = set->pictures[i->picture].whole.marks;
     CHECK_MSG(std::count(marks.begin(), marks.end(), cl::kOwnGlow) > 1000, name);
@@ -61,7 +61,7 @@ TEST(every_games_lamps_are_built_to_the_brief) {
 }
 
 TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
-  ge::brush::LampFitting f;
+  ge::bsp::LampFitting f;
   f.pos[0] = 1, f.pos[1] = 2, f.pos[2] = 3;
   const Placed up = placed_lamp(f, 2, {10}, true);
   CHECK(up.modelindex == 10 && up.entity == kHungLamp - 2 && up.hung);
@@ -78,7 +78,7 @@ TEST(a_lamp_is_turned_the_way_its_fitting_looks) {
   f.torch = true;
   const Placed own = placed_lamp(f, 0, {10, 7}, true, true);
   CHECK(own.modelindex == 7 && own.angles.x == 0 && own.angles.y == 0);
-  CHECK(std::fabs(own.origin.y - (3 + ge::brush::kFitOutM) / ge::brush::kUnitM) < 1e-3);
+  CHECK(std::fabs(own.origin.y - (3 + ge::bsp::kFitOutM) / ge::bsp::kUnitM) < 1e-3);
 }
 
 TEST(a_lamp_off_the_screen_is_left_out) {
@@ -111,7 +111,7 @@ TEST(a_lamp_changes_to_its_far_model_by_its_size_on_the_screen) {
 
 TEST(only_a_base_gets_electric_lamps) {
   const auto map = [](const char* worldtype, const std::vector<const char*>& things) {
-    ge::brush::Map m;
+    ge::bsp::Map m;
     m.entities.resize(1);
     m.entities[0].pairs = {{"classname", "worldspawn"}};
     if (worldtype != nullptr) m.entities[0].pairs.push_back({"worldtype", worldtype});
@@ -131,22 +131,22 @@ TEST(only_a_base_gets_electric_lamps) {
 
 // A 38 map is a base; a 46 one is what most of its walls are named for.
 TEST(a_maps_walls_say_what_is_hung) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   m.entities.push_back({});
-  m.family = ge::brush::Family::v38;
+  m.family = ge::bsp::Family::v38;
   CHECK(suits_lamps(m));
-  m.family = ge::brush::Family::v46;
+  m.family = ge::bsp::Family::v46;
   m.textures.resize(2);
   m.textures[0].name = "textures/base_wall/metal";
   m.textures[1].name = "textures/gothic_block/blocks";
   const auto face = [&m](uint32_t texture, float size) {
-    ge::brush::Surface s;
+    ge::bsp::Surface s;
     s.texture = texture;
     s.first = uint32_t(m.indices.size());
     s.count = 3;
     const float at[3][3] = {{0, 0, 0}, {size, 0, 0}, {0, size, 0}};
     for (const auto& p : at) {
-      ge::brush::Vertex v;
+      ge::bsp::Vertex v;
       for (int k = 0; k < 3; ++k) v.pos[k] = p[k];
       m.indices.push_back(uint32_t(m.vertices.size()));
       m.vertices.push_back(v);
@@ -170,7 +170,7 @@ TEST(a_maps_walls_say_what_is_hung) {
 
 // Under another game's rules nobody stands a model at a Quake map's torches: the window does.
 TEST(a_maps_own_torches_stand_where_the_map_names_them) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   const auto put = [&map](const char* name, const char* at) {
     map.entities.emplace_back().pairs = {{"classname", name}, {"origin", at}};
   };

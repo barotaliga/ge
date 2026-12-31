@@ -1,6 +1,6 @@
-// Tests: Ground Zero's map things (games/shooters_edge/q2/server/q2_gz_things.cpp) in a hall built
-// here: a steam jet's puff and its lasting form, the reactor core shown and hidden by uses, the
-// black light and the orb turning and gone in deathmatch, the player killer, and the disguise a
+// Tests: Ground Zero's map things (games/shooters_edge/games/q2/server/q2_gz_things.cpp) in a hall
+// built here: a steam jet's puff and its lasting form, the reactor core shown and hidden by uses,
+// the black light and the orb turning and gone in deathmatch, the player killer, and the disguise a
 // trigger gives, a shot betrays and the pack's command gives.
 //
 // ge:summary Tests: Ground Zero's steam jets, reactor core, black light, orb, killer, disguise
@@ -12,19 +12,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_gz.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_gz.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

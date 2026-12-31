@@ -31,6 +31,6 @@ bounds.
 
 Tests: `an_area_by_a_curve_and_a_slope_meeting_the_floor_edge_on_is_closed` (five halls of banks;
 the old build leaves areas open in four and no way over a bank in the fifth),
-`a_face_beside_a_cut_that_nearly_coincides_goes_to_one_half` (`tests/brush_tree_test.cpp`).
+`a_face_beside_a_cut_that_nearly_coincides_goes_to_one_half` (`tests/bsp_tree_test.cpp`).
 
 Next: M77ee (the threads and the watch lifted to the engine).

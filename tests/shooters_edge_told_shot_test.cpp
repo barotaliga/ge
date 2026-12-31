@@ -10,9 +10,9 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/told_shot.hpp"
-#include "shooters_edge/q2/client/q2_demo_dm2_internal.hpp"
-#include "shooters_edge/q2/defs/q2_told_shot.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_dm2_internal.hpp"
+#include "shooters_edge/games/q2/defs/q2_told_shot.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 #include "shooters_edge/server/messages.hpp"
 
 namespace cl = shooters_edge::client;

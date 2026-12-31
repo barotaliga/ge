@@ -1,9 +1,9 @@
-// Tests: Quake III Arena's player move (games/shooters_edge/q3/defs/q3_move.hpp). The numbers its
-// feel rests on, each on a world small enough to work out by hand: a dropped player comes to rest
-// an eighth over the floor; a run levels off at 320 and stops; a jump adds 270 and must be pressed
-// afresh; hops straight on gain nothing and a turning jump gains a great deal; an 18-unit stair is
-// climbed and a 24-unit one is not; a ducked player is half as tall and a quarter as fast; a
-// slick floor barely grips; deep water sinks a still player slowly and the bank is jumped; a
+// Tests: Quake III Arena's player move (games/shooters_edge/games/q3/defs/q3_move.hpp). The numbers
+// its feel rests on, each on a world small enough to work out by hand: a dropped player comes to
+// rest an eighth over the floor; a run levels off at 320 and stops; a jump adds 270 and must be
+// pressed afresh; hops straight on gain nothing and a turning jump gains a great deal; an 18-unit
+// stair is climbed and a 24-unit one is not; a ducked player is half as tall and a quarter as fast;
+// a slick floor barely grips; deep water sinks a still player slowly and the bank is jumped; a
 // landing says how hard it was; a command from the past does nothing and one far ahead is cut to
 // a second; a fixed step length gives the same move whatever the command's length; the rounding
 // is halves to even; a jump pad launches the living and raises its event once; a ladder of a
@@ -25,15 +25,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/brush_contents.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
@@ -429,12 +429,12 @@ TEST(a_jump_pad_launches_the_living_and_says_so_once) {
 // A hall of a version 38 map: a floor at 0 and a ladder 256 tall on a wall at y -256, traced by
 // Quake III's own rules (its stop an eighth short), as a server whose physics are Quake III's.
 struct LadderHall {
-  ge::brush::Map map;
-  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  ge::bsp::Map map;
+  std::unique_ptr<ge::bsp::BrushTracer> tracer;
   Q3BrushWorld brushes;
 
   LadderHall() {
-    namespace br = ge::brush;
+    namespace br = ge::bsp;
     namespace sh = ge::shooter;
     br::BrushWorld w;
     w.models.resize(1);
@@ -479,7 +479,7 @@ TEST(every_recorded_scenario_holds_golden) {
   if (std::getenv("GE_GOLDEN_WRITE") != nullptr) {
     std::ofstream out(ge::test::root_path(kGolden));
     out << "# Quake III Arena's move over the recorded scenarios "
-           "(games/shooters_edge/q3/defs/q3_move_scenarios):\n"
+           "(games/shooters_edge/games/q3/defs/q3_move_scenarios):\n"
            "# scenario, command, the hash of every state so far, origin, velocity, move flags and\n"
            "# time, ground, the events, the animations, the weapon, touches, water, xy speed.\n";
     for (const std::string& l : lines) out << l << "\n";

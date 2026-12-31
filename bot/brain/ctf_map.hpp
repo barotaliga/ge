@@ -11,12 +11,12 @@
 
 #include <array>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/vec.hpp"
 
 namespace ge::shooterbots {
 
 // The two bases, red's then blue's; false when either is missing (not a capture the flag map).
-bool ctf_bases(const ge::brush::Map& map, std::array<ge::shooter::Vec3f, 2>& out);
+bool ctf_bases(const ge::bsp::Map& map, std::array<ge::shooter::Vec3f, 2>& out);
 
 }  // namespace ge::shooterbots

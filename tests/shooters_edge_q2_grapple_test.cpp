@@ -1,5 +1,5 @@
-// The grapple of capture the flag (games/shooters_edge/q2/server/q2_grapple.hpp): the hook thrown
-// at a wall and at a man, the pull, and each way it is let go.
+// The grapple of capture the flag (games/shooters_edge/games/q2/server/q2_grapple.hpp): the hook
+// thrown at a wall and at a man, the pull, and each way it is let go.
 //
 // ge:summary Tests Quake II's grapple: the hook bites a wall, strikes flesh, pulls, and lets go
 // ge:keywords q2-grapple grapple hook cable pull let-go test
@@ -7,7 +7,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_grapple.hpp"
+#include "shooters_edge/games/q2/server/q2_grapple.hpp"
 #include "shooters_edge_q2_ctf_rig.hpp"
 
 namespace {

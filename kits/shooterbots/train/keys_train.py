@@ -2,7 +2,7 @@
 """The offline trainer of the KEYS MODEL (docs/goals/M82.md § M82f): keys rows in, a weights file out.
 
 A keys row is one stretch of a player's multiview track (his frame to his next) with the keys his own
-client recording says he held in it (games/shooters_edge/client/mvd_keys.hpp: the view, the heads).
+client recording says he held in it (games/shooters_edge/client/demos/mvd_keys.hpp: the view, the heads).
 `secli bots keys train <folder>` writes a rows file a game recorded both ways and runs this over them;
 the net it writes guesses every player's keys off any multiview recording (`secli bots train --keys`).
 It never runs in a game and CI never runs it.

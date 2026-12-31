@@ -1,7 +1,7 @@
 ---
 title: Believe frag messages only where they add up to the scoreboard
 date: 2026-12-30
-scope: games/shooters_edge/client/demo_metadata_write.cpp
+scope: games/shooters_edge/client/demos/demo_metadata_write.cpp
 concepts: [demo-metadata, obituaries, scoreboard, statistics, unknown]
 ---
 

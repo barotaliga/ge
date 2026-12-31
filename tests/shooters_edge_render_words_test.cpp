@@ -1,10 +1,10 @@
-// client/render_words.hpp: `sky` and `timerefresh` outside a level and in one, the typed sky box
-// and its turn, the usage line, and timerefresh's answer.
+// client/world/render_words.hpp: `sky` and `timerefresh` outside a level and in one, the typed sky
+// box and its turn, the usage line, and timerefresh's answer.
 //
 // ge:summary Test: the sky and timerefresh words: no map, the usage, the typed box, the line
 // ge:keywords test sky timerefresh sky_typed refresh_line render-words
 // ge:skill render testing
-#include "shooters_edge/client/render_words.hpp"
+#include "shooters_edge/client/world/render_words.hpp"
 
 #include <string>
 #include <vector>

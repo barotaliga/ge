@@ -35,10 +35,10 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 #include <fstream>
 #include <iterator>
@@ -403,7 +403,7 @@ void run(gl::Lab& lab) {
   if (b.judder > a.judder + 1e-9)
     lab.fail("se-demo-smooth: drawn between frames juddered more (" + to_fixed(b.judder, 2) +
                  " u) than as read (" + to_fixed(a.judder, 2) + " u)",
-             "next: read client/demo_lerp.cpp's lerp_at; skill: shooter");
+             "next: read client/demos/demo_lerp.cpp's lerp_at; skill: shooter");
 }
 
 const gl::LabSpec kSpec{

@@ -1,6 +1,6 @@
 // SHOOTER'S EDGE'S EFFECTS (docs/shooters-edge.md § The picture): what the game throws into the
 // air and flashes on the walls and the screen when something happens, on the engine's particles
-// (render/particles.hpp), the world's dynamic lights (brush/app/bsp_draw.hpp) and the post pass's
+// (render/particles.hpp), the world's dynamic lights (bsp/app/bsp_draw.hpp) and the post pass's
 // screen blend (view/screen_blend.hpp, over render/post.hpp's `set_post_blend`). Each effect is a
 // pure function of where it happens and a seed, so a replay throws the same sparks; every number is
 // our own, in metres, seconds and kelvin.
@@ -46,8 +46,8 @@
 #include <span>
 #include <vector>
 
-#include "brush/app/bsp_draw.hpp"
-#include "brush/app/casters.hpp"
+#include "bsp/app/bsp_draw.hpp"
+#include "bsp/app/casters.hpp"
 #include "render/morph.hpp"
 #include "render/particles.hpp"
 #include "shooters_edge/view/screen_blend.hpp"
@@ -56,7 +56,7 @@
 namespace shooters_edge::effects {
 
 using Particles = std::vector<ge::render::Particle>;
-using Light = ge::brush::app::DynamicLight;
+using Light = ge::bsp::app::DynamicLight;
 // The kinds of light a setting can put out or a look can strengthen (`Light::group`): a rocket's
 // or a missile's glow in flight, an explosion's, a power's glow round its carrier, a gun's flash
 // as it fires (a player's or a monster's); the rest (a bolt) none.
@@ -332,7 +332,7 @@ bool explosion_light(const double at[3], double age, Light* out);
 // most figures far off, which a pass over four arrays tells sooner than a box at a time.
 struct FigureRounds {
   std::vector<float> x, y, z, r2;  // m, and the radius squared (under 0: it hides nothing)
-  void take(std::span<const ge::brush::app::CasterBox> figures);
+  void take(std::span<const ge::bsp::app::CasterBox> figures);
 };
 // THE DYNAMIC LIGHTS ON A MODEL: the light the frame's dynamic lights add at `w` (engine metres)
 // in the floor probe's units (a luxel's byte over 255, what `light_under` reads), the classic's
@@ -351,13 +351,13 @@ struct FigureRounds {
 // `lamps` the map's lights the world shadows figures from this frame (bsp_draw's frame_lights:
 // those that throw a figure's shadow), for `lamps_hidden`.
 struct LightWay {
-  std::span<const ge::brush::app::CasterBox> figures;
+  std::span<const ge::bsp::app::CasterBox> figures;
   const FigureRounds* rounds = nullptr;  // `figures`' own, or none
   std::span<const ge::water::SurfacePool> pools;
-  std::span<const ge::brush::app::GpuLight> lamps;
+  std::span<const ge::bsp::app::GpuLight> lamps;
   // Every light the map placed (fill lights too): what a model's own shading reads
-  // (client/model_lamps.hpp's lamps_of); empty: the frame's `lamps`.
-  std::span<const ge::brush::app::PointLight> placed;
+  // (client/figures/model_lamps.hpp's lamps_of); empty: the frame's `lamps`.
+  std::span<const ge::bsp::app::PointLight> placed;
 };
 // THE MAP'S LAMPS HIDDEN FROM A FIGURE by the other figures (the modern look): of the light the
 // lamps within reach give `p` (each by its colour's luminance, falling straight to nothing at its
@@ -368,7 +368,7 @@ inline constexpr double kLampShare = 0.85;
 double lamps_hidden(const LightWay& way, const double p[3]);
 // The share of a light of radius `size` (m) at `lamp` that reaches `p` past `figures`, straight
 // or along `bent` (when it crosses a pool's surface).
-double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
+double figures_pass(std::span<const ge::bsp::app::CasterBox> figures, const double lamp[3],
                     const double p[3], const ge::water::Crossing& bent, double size,
                     const FigureRounds* rounds = nullptr);
 void dynamic_light_at(std::span<const Light> lights, const double w[3], double strength,

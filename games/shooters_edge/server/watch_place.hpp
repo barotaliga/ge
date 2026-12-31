@@ -1,8 +1,8 @@
 // A PLAYER'S PLACE IN A WATCHED RECORDING: what each classic game's watcher (its
 // `ServerGame::watch_*` hooks, engine/server/playback.hpp) knows of one player at a frame, in the
 // same words for every game, so code that reads every game's server recordings (training rows,
-// client/ged_rows.hpp) asks each game the same question. Each game's module fills it from its own
-// kept match: QuakeWorld's multiview state, Quake II's player views, Quake III Arena's player
+// client/demos/ged_rows.hpp) asks each game the same question. Each game's module fills it from its
+// own kept match: QuakeWorld's multiview state, Quake II's player views, Quake III Arena's player
 // states.
 //
 //   in         the slot holds a player playing (not empty, not a spectator)

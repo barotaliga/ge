@@ -11,21 +11,21 @@
 // ge:keywords test qc server load_map entity-text spawnflags inhibit skill deathmatch classname
 // ge:keywords spawned_as
 // ge:keywords maxspeed gravity movement visclients hideentity trackent extension-fields
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cmath>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/assembler.hpp"
+#include "quakec/assembler.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

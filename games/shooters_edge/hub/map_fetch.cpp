@@ -10,7 +10,7 @@
 
 #include "shooters_edge/classic/content/map_version_name.hpp"
 #if defined(SE_HUB_Q1)
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
 #endif
 
 namespace shooters_edge::hub {

@@ -1,11 +1,12 @@
 // LAB `se-tv-netgame`: A RECORDING WATCHED BY A SINGLE-PLAYER CLIENT THROUGH THE TV
-// (games/shooters_edge/q1/net/q1_tv_netgame.hpp). `setv`'s netgame face serves a recording on
-// the single-player protocol (version 15); the scripted client of q1/net/q1_netgame_watcher.hpp,
-// written from the transport's facts, connects over the simulated network under each link's
-// conditions, signs on and watches; partway through a multiview recording it presses fire to
-// follow the next player. It answers how long the sign-on and the switch take, how many frames and
-// bytes a second reach the client, how many commands were sent again, and that every message read
-// and the loop brought the client back; the frames received are charted over time, one line a link.
+// (games/shooters_edge/games/q1/net/q1_tv_netgame.hpp). `setv`'s netgame face serves a recording on
+// the single-player protocol (version 15); the scripted client of
+// games/q1/net/q1_netgame_watcher.hpp, written from the transport's facts, connects over the
+// simulated network under each link's conditions, signs on and watches; partway through a multiview
+// recording it presses fire to follow the next player. It answers how long the sign-on and the
+// switch take, how many frames and bytes a second reach the client, how many commands were sent
+// again, and that every message read and the loop brought the client back; the frames received are
+// charted over time, one line a link.
 //
 // ge:summary Lab: a single-player client watching a recording through the TV, per link
 // ge:keywords lab netgame single-player protocol-15 tv sign-on frames-per-second resend loop
@@ -24,9 +25,9 @@
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/q1_netgame_watcher.hpp"
-#include "shooters_edge/q1/net/q1_tv_netgame.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/q1_netgame_watcher.hpp"
+#include "shooters_edge/games/q1/net/q1_tv_netgame.hpp"
 
 namespace {
 
@@ -180,24 +181,24 @@ void run(gl::Lab& lab) {
   if (!all_seated)
     lab.fail("a client did not sign on to the netgame",
              "next: run tests/shooters_edge_q1_tv_netgame_test.cpp; read the signon in "
-             "games/shooters_edge/q1/net/q1_tv_netgame.cpp; skill: net.");
+             "games/shooters_edge/games/q1/net/q1_tv_netgame.cpp; skill: net.");
   if (!all_read)
     lab.fail("a message the face sent did not read with the game's reader",
              "next: read the table's read column; skill: net.");
   if (!switched)
     lab.fail("fire did not take a client to the next player's view",
              "next: run tests/shooters_edge_q1_tv_netgame_test.cpp (picks who it follows); "
-             "read follow in games/shooters_edge/q1/net/q1_tv_netgame.cpp.");
+             "read follow in games/shooters_edge/games/q1/net/q1_tv_netgame.cpp.");
   if (!looped)
     lab.fail("the recording looped and a client was not sent back to its start",
-             "next: read the level change in games/shooters_edge/q1/net/q1_tv_netgame.cpp.");
+             "next: read the level change in games/shooters_edge/games/q1/net/q1_tv_netgame.cpp.");
 }
 
 const gl::LabSpec kSpec{
     "se-tv-netgame",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/q1_tv_netgame: a recording served as a netgame on the "
+    "games/shooters_edge/games/q1/net/q1_tv_netgame: a recording served as a netgame on the "
     "single-player protocol, signed on and watched by a scripted client",
     "net",
     "Watched by a single-player client over each kind of link, how long do the sign-on and a "

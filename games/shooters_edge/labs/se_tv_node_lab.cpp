@@ -1,8 +1,8 @@
-// LAB `se-tv-node`: A MATCH RELAYED BY OUR TV NODE (games/shooters_edge/q1/net/qw_tv.hpp). Two
-// clients play the test mod's arena over the simulated network; our TV node pulls the match from
-// the server's stream port over loopback TCP, holds it for the delay and serves it to viewers who
-// join at the given seconds, each caught up from the match as the node keeps it. It answers each
-// viewer's catch-up, the frames it read, whether its stream plays to the same end as the first
+// LAB `se-tv-node`: A MATCH RELAYED BY OUR TV NODE (games/shooters_edge/games/q1/net/qw_tv.hpp).
+// Two clients play the test mod's arena over the simulated network; our TV node pulls the match
+// from the server's stream port over loopback TCP, holds it for the delay and serves it to viewers
+// who join at the given seconds, each caught up from the match as the node keeps it. It answers
+// each viewer's catch-up, the frames it read, whether its stream plays to the same end as the first
 // viewer's (every player, their frags and name, every entity), and whether a viewer's say reached
 // every viewer and its say_game the players. The bytes each viewer was sent are charted over the
 // match. With `--upstream=<host:port>` the node relays a live server's stream port instead (a
@@ -27,15 +27,15 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_qtv.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_tv.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_qtv.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_tv.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace {
 
@@ -63,7 +63,7 @@ struct Viewer {
 };
 
 struct Match {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -266,7 +266,7 @@ void run_live(gl::Lab& lab, const std::string& upstream) {
     if (!down || !up)
       lab.fail("the chat did not cross the node both ways",
                "next: read viewer_command and the up messages in "
-               "games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
+               "games/shooters_edge/games/q1/net/qw_tv.cpp; skill: net.");
   }
   lab.note("the node: " + std::to_string(node.counts.released) + " records released; " +
            (node.last_error.empty() ? "no error" : "last error: " + node.last_error));
@@ -274,7 +274,7 @@ void run_live(gl::Lab& lab, const std::string& upstream) {
   if (!all)
     lab.fail("a viewer of the live server through our node read no frames or no node name",
              "next: read the node's log above and tv_update in "
-             "games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
+             "games/shooters_edge/games/q1/net/qw_tv.cpp; skill: net.");
 }
 
 void run(gl::Lab& lab) {
@@ -287,7 +287,7 @@ void run(gl::Lab& lab) {
   std::string error;
   if (!sv::build_test_mod(m.progs, error))
     return lab.fail("the test mod did not build: " + error,
-                    "next: run tests/shooters_edge_qw_tv_test.cpp; skill: progs.");
+                    "next: run tests/shooters_edge_qw_tv_test.cpp; skill: quakec.");
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;
   m.qc = sv::make_qc_server(m.progs, so, error);
@@ -296,7 +296,7 @@ void run(gl::Lab& lab) {
   map.models = sv::arena_models();
   map.entities = sv::kArenaEntities;
   if (!m.qc || !sv::load_map(*m.qc, map, error))
-    return lab.fail("the arena did not load: " + error, "next: run the se-mod lab; skill: progs.");
+    return lab.fail("the arena did not load: " + error, "next: run the se-mod lab; skill: quakec.");
   gn::LinkConditions lan;
   gn::conditions_preset("lan", lan);
   m.net = gn::make_sim_network(1, lan);
@@ -449,17 +449,19 @@ void run(gl::Lab& lab) {
   if (!same)
     lab.fail("a late viewer's stream did not play to the first viewer's end",
              "next: run tests/shooters_edge_qw_tv_test.cpp; read mv_catch_up in "
-             "games/shooters_edge/q1/net/qw_mv_state.cpp; skill: net.");
+             "games/shooters_edge/games/q1/net/qw_mv_state.cpp; skill: net.");
   if (!heard)
-    lab.fail("a viewer's say or say_game did not reach every viewer",
-             "next: read viewer_command in games/shooters_edge/q1/net/qw_tv.cpp; skill: net.");
+    lab.fail(
+        "a viewer's say or say_game did not reach every viewer",
+        "next: read viewer_command in games/shooters_edge/games/q1/net/qw_tv.cpp; skill: net.");
 }
 
 const gl::LabSpec kSpec{
     "se-tv-node",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_tv: our TV node pulling a match from a stream port, delaying "
+    "games/shooters_edge/games/q1/net/qw_tv: our TV node pulling a match from a stream port, "
+    "delaying "
     "it and serving it to viewers who join late",
     "net",
     "Relayed by our TV node to viewers who join at different times, what does each late viewer's "

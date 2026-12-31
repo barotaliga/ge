@@ -2,18 +2,18 @@
 //
 // ge:summary Reads a map file into the mod server's MapSpec and answers its vis hook from the map
 // ge:keywords bsp map read_bsp_map use_map_sets pvs phs vis cluster
-// ge:skill shooter progs brush
+// ge:skill shooter quakec bsp
 // ge:test tests/shooters_edge_bsp_map_test.cpp
 #include "shooters_edge/server/bsp_map.hpp"
 
 #include <algorithm>
 #include <cstring>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 
 namespace shooters_edge::server {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {

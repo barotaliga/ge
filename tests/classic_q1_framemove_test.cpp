@@ -1,8 +1,8 @@
 // QUAKE'S OWN ORIGINAL MOVE HELD TO THE RECORDINGS: every scenario of
 // tests/golden/shooter_framemove.txt replayed through the copy of the steps Quake keeps for itself
-// (games/shooters_edge/q1/defs/q1_framemove.hpp), each step within the recordings' tolerance. So a
-// change to the shooter kit's own steps that Quake must not feel leaves this test as it was, and a
-// change to Quake's copy answers here.
+// (games/shooters_edge/games/q1/defs/q1_framemove.hpp), each step within the recordings' tolerance.
+// So a change to the shooter kit's own steps that Quake must not feel leaves this test as it was,
+// and a change to Quake's copy answers here.
 //
 // ge:summary Tests: Quake's own original move against every recorded step, and the seam naming it
 // ge:keywords test q1-framemove q1_frame_steps q1_plays frame-steps recording tolerance own-copy
@@ -14,7 +14,7 @@
 
 #include "check.hpp"
 #include "shooter/frame_recording.hpp"
-#include "shooters_edge/q1/defs/q1_framemove.hpp"
+#include "shooters_edge/games/q1/defs/q1_framemove.hpp"
 
 namespace sh = ge::shooter;
 
@@ -72,5 +72,5 @@ TEST(quakes_own_original_move_keeps_every_recorded_step) {
   CHECK_MSG(failed == 0,
             std::to_string(failed) +
                 " scenarios leave the recordings' tolerance on Quake's own original move: read "
-                "the step each names in games/shooters_edge/q1/defs/q1_framemove.cpp");
+                "the step each names in games/shooters_edge/games/q1/defs/q1_framemove.cpp");
 }

@@ -1,15 +1,15 @@
-// games/shooters_edge/client/figures_living.hpp: a light of the moment handed to the living light
-// falls off as the modern look's does, a light keeps its seat while brighter ones come and go,
-// which maps are lit so, a map's family says how it is lit until the player does, a posed model's
-// box holds every vertex of it, and what is carried far off in one frame (a teleporter) is lit
-// there by the lamps of the new place; and the light at a point, for smoke and marks.
+// games/shooters_edge/client/figures/figures_living.hpp: a light of the moment handed to the living
+// light falls off as the modern look's does, a light keeps its seat while brighter ones come and
+// go, which maps are lit so, a map's family says how it is lit until the player does, a posed
+// model's box holds every vertex of it, and what is carried far off in one frame (a teleporter) is
+// lit there by the lamps of the new place; and the light at a point, for smoke and marks.
 //
 // ge:summary Test: the window's living light: guests of the moment's lights, their seats,
 // ge:summary a pose's box, a teleport
 // ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
 // ge:keywords living_held living_figure teleport living_at smoke-light
 // ge:skill testing shooter
-#include "shooters_edge/client/figures_living.hpp"
+#include "shooters_edge/client/figures/figures_living.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,18 +19,18 @@
 #include <vector>
 
 #include "bake/trace.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/living.hpp"
-#include "brush/map.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/living.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "relight/field.hpp"
 #include "shooters_edge/classic/app/look.hpp"
-#include "shooters_edge/client/world_living.hpp"
+#include "shooters_edge/client/world/world_living.hpp"
 
 namespace {
 
 using namespace shooters_edge::client;
-using ge::brush::app::DynamicLight;
+using ge::bsp::app::DynamicLight;
 
 DynamicLight light_at(double x, double bright, int entity = 0) {
   DynamicLight l;
@@ -142,8 +142,8 @@ TEST(pose_box_holds_the_model) {
 }
 
 // A long floor with four lamps over one end and one over the other.
-ge::brush::app::BspLiving two_ends() {
-  auto light = std::make_shared<ge::brush::LivingLight>();
+ge::bsp::app::BspLiving two_ends() {
+  auto light = std::make_shared<ge::bsp::LivingLight>();
   ge::bake::Scene& scene = light->world.scene;
   scene.positions = {0, 0, 0, 0, 0, 4, 30, 0, 4, 30, 0, 0};
   scene.indices = {0, 1, 2, 0, 2, 3};
@@ -162,7 +162,7 @@ ge::brush::app::BspLiving two_ends() {
   ge::relight::Spec spec;
   spec.spacing = 0.25;
   light->field = ge::relight::build_field(scene, spec);
-  ge::brush::app::BspLiving world;
+  ge::bsp::app::BspLiving world;
   world.light = light;
   world.levels.assign(scene.lights.size(), 1.0f);
   world.share = 0.1f;
@@ -172,7 +172,7 @@ ge::brush::app::BspLiving two_ends() {
 // A held weapon at the first end has every seat for a lamp taken; carried to the other end between
 // two frames it is lit by that end's lamp at once, not by four that fade.
 TEST(held_light_follows_a_teleport) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   FiguresLiving::Kept kept;
   ge::viewmodel::Probe probe;
   std::vector<ge::viewmodel::PointLight> lamps;
@@ -188,7 +188,7 @@ TEST(held_light_follows_a_teleport) {
 // A figure back in sight where it stood still knows its light: at once after a moment away, and
 // looked at again a part a frame after a long time. Carried off, it asks for everything anew.
 TEST(a_figure_back_in_sight_keeps_its_light) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   FiguresLiving f;
   const auto frame = [&](double t, double x, bool shown) {
     begin_living_figures(f, &world, t);
@@ -217,7 +217,7 @@ TEST(a_figure_back_in_sight_keeps_its_light) {
 // so it lights him and throws his shadow in the frame or two it lasts, and gone with it. How far he
 // reaches is the box's corners', or what the caller says.
 TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   const auto still = uint16_t(world.light->world.scene.lights.size());
   FiguresLiving f;
   const float lo[3] = {1.35f, 0, 1.6f}, hi[3] = {2.15f, 1.8f, 2.4f};
@@ -243,7 +243,7 @@ TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
 // dark takes it from the room in its colour, a side turned from the lamps has the game's, and a
 // lamp is raised so far and no further.
 TEST(a_figure_keeps_the_least_light_its_game_gives_it) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   FiguresLiving f;
   const auto lit =
       [&](double x,
@@ -288,7 +288,7 @@ TEST(a_figure_keeps_the_least_light_its_game_gives_it) {
 // What the shots leave takes the light where it is: most under the lamps, some under the one, none
 // far from both, and a face turned from every lamp less than one turned to them.
 TEST(a_point_is_lit_by_the_lamps_it_sees) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   const double four[3] = {1.75, 0, 2}, one[3] = {28, 0, 2}, dark[3] = {15, 0, 2};
   const double up[3] = {0, 1, 0}, down[3] = {0, -1, 0}, air[3] = {1.75, 1, 2};
   float at_four[3], at_one[3], at_dark[3], above[3], below[3], round[3];
@@ -308,7 +308,7 @@ TEST(a_point_is_lit_by_the_lamps_it_sees) {
 // A flash lights the smoke that hangs in its sight, less the farther it is, and not at all past its
 // reach, through a wall, or when it is the smoke's own fire.
 TEST(a_flash_lights_the_smoke_it_sees) {
-  const ge::brush::app::BspLiving world = two_ends();
+  const ge::bsp::app::BspLiving world = two_ends();
   std::vector<ge::bake::Light> guests(1);
   guests[0].pos[0] = 5, guests[0].pos[1] = 1, guests[0].pos[2] = 2;
   guests[0].core = 0.6, guests[0].reach = 8;
@@ -346,7 +346,7 @@ TEST(the_modern_look_is_lit_by_its_lamps) {
 
 // A map with no lamp to be lit by keeps its painted light: the work ends with none, and no error.
 TEST(a_map_without_lamps_keeps_its_painted_light) {
-  const ge::brush::app::Scene scene;
+  const ge::bsp::app::Scene scene;
   Living living;
   start_living(living, scene, {});
   CHECK(living.unlit || living.job.valid());
@@ -369,9 +369,9 @@ TEST(a_fog_keeps_its_maps_hue) {
 }
 
 TEST(a_family_is_lit_as_suits_it) {
-  using ge::brush::Family;
+  using ge::bsp::Family;
   const auto map_of = [](Family family, int32_t version) {
-    ge::brush::Map map;
+    ge::bsp::Map map;
     map.family = family, map.version = version;
     return map;
   };

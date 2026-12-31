@@ -19,7 +19,7 @@
 //
 // ge:summary The aim help on a Quake mod's server: a granted player's traced shot bent
 // ge:keywords aim-help aimhelp traceline hitscan grant teammates shot_help aim_helped
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooters_edge_shot_help_test.cpp
 #pragma once
 

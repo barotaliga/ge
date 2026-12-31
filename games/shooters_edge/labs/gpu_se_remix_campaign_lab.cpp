@@ -28,7 +28,7 @@
 // none (the smoke run) it notes that and passes.
 //
 // A GPU lab by its name only: it draws nothing, but the window's frame it runs steps the
-// effects (client/world_fx.hpp), which are built with the GPU.
+// effects (client/effects/world_fx.hpp), which are built with the GPU.
 //
 // ge:summary Lab: cr_monsters through a campaign's own level change, then the first lift ridden
 // ge:keywords lab se-remix-campaign cr_monsters remix campaign changelevel skill-gate lift
@@ -47,16 +47,16 @@
 #include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
 #include "shooter/trace.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/lent_monsters_sample.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -77,9 +77,9 @@ struct Window {
   cl::SearchPath* own = nullptr;
   std::string monsters;  // what `cr_monsters` says now
   int taken = 0;
-  bool choose = true;                           // the window's choice of campaign program taken
-  const ge::progs::Progs* pack = nullptr;       // the packs' own program
-  const ge::progs::Progs* own_rules = nullptr;  // the engine's own campaign rules
+  bool choose = true;                            // the window's choice of campaign program taken
+  const ge::quakec::Progs* pack = nullptr;       // the packs' own program
+  const ge::quakec::Progs* own_rules = nullptr;  // the engine's own campaign rules
 };
 
 void take_settings(void* ctx) {
@@ -200,17 +200,17 @@ void run(gl::Lab& lab) {
   }
   if (state.other == "rtcw" && sv::lent_monsters("rtcw") == nullptr)
     sv::lend_monsters("rtcw", &shooters_edge::labs::kSampleLentMonsters);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!sv::own_mod("campaign", progs, error)) {
     lab.fail("se-remix-campaign: " + error, "next: run tests/shooters_edge_campaign_rules_test");
     return;
   }
   // The packs' own single-player program, which the window's NEW GAME starts on.
-  ge::progs::Progs pack;
+  ge::quakec::Progs pack;
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
   if (bytes.empty() ||
-      !ge::progs::load_progs(bytes.data(), bytes.size(), pack, error, ge::progs::every_form())) {
+      !ge::quakec::load_progs(bytes.data(), bytes.size(), pack, error, ge::quakec::every_form())) {
     lab.fail("se-remix-campaign: the packs hold no program that loads: " + error,
              "next: pass --game=<folder>/id1 of a full game");
     return;
@@ -258,7 +258,7 @@ void run(gl::Lab& lab) {
       return;
     }
     // The program the next map runs (the window's choice, or the one running).
-    const ge::progs::Progs& running = l.progs != nullptr ? *l.progs : progs;
+    const ge::quakec::Progs& running = l.progs != nullptr ? *l.progs : progs;
     const bool own_rules = &running == &progs;
     t.rows.push_back({"program", own_rules ? "the engine's own campaign rules" : "the packs' own"});
     lab.metric("remix_campaign.own_rules", own_rules ? 1 : 0, "");
@@ -307,12 +307,12 @@ void run(gl::Lab& lab) {
       const auto fire_at = static_cast<float>(lab.arg_num("fire-at"));
       if (fire > 0) {  // the weapon given, loaded
         const int items = mv::field_of(running, "items");
-        auto* it = ge::progs::entity_field(s->q.vm, 1, items);
+        auto* it = ge::quakec::entity_field(s->q.vm, 1, items);
         const float bit = fire == 7 ? 32.0f : fire == 5 ? 8.0f : 4.0f;  // its item: rockets, nails
-        *it = ge::progs::as_word(ge::progs::as_float(*it) + bit);
+        *it = ge::quakec::as_word(ge::quakec::as_float(*it) + bit);
         for (const char* ammo : {"ammo_rockets", "ammo_nails"})
-          *ge::progs::entity_field(s->q.vm, 1, mv::field_of(running, ammo)) =
-              ge::progs::as_word(100.0f);
+          *ge::quakec::entity_field(s->q.vm, 1, mv::field_of(running, ammo)) =
+              ge::quakec::as_word(100.0f);
       }
       std::vector<int> was_ducking, was_running, was_stepping;
       std::vector<int32_t> pain_was;
@@ -373,8 +373,8 @@ void run(gl::Lab& lab) {
           const int hostile = mv::field_of(running, "show_hostile");
           const int time = mv::global_of(running, "time");
           if (hostile >= 0 && time >= 0)
-            *ge::progs::entity_field(s->q.vm, 1, hostile) =
-                ge::progs::as_word(ge::progs::as_float(s->q.vm.globals[size_t(time)]) + 1.0f);
+            *ge::quakec::entity_field(s->q.vm, 1, hostile) =
+                ge::quakec::as_word(ge::quakec::as_float(s->q.vm.globals[size_t(time)]) + 1.0f);
         }
         // Quake II's monsters that lost him, that follow his trail and that go to a noise, this
         // frame (the fields are theirs alone).

@@ -1,7 +1,7 @@
-// What Return to Castle Wolfenstein lends the other classic games (rtcw/server/rtcw_lent.hpp):
-// its row of the module table hands over every name Quake's slots ask for, and each number is the
-// one its own tables and rules hold: the pace, the rounds, the harm, the reach, the blasts, the
-// boxes, the armour and the health.
+// What Return to Castle Wolfenstein lends the other classic games
+// (games/rtcw/server/rtcw_lent.hpp): its row of the module table hands over every name Quake's
+// slots ask for, and each number is the one its own tables and rules hold: the pace, the rounds,
+// the harm, the reach, the blasts, the boxes, the armour and the health.
 //
 // ge:summary Tests the weapons and items this game lends against its own tables (cr_items rtcw)
 // ge:keywords test rtcw rtcw_lent lent-things lends_things cr_items classic-remix lent-arm
@@ -14,15 +14,15 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/lent_things.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_event_sounds.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_charges.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_fire.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_lent.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
-#include "shooters_edge/rtcw/client/rtcw_event_sounds.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_lent.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
 namespace cl = shooters_edge::client;

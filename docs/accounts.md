@@ -130,7 +130,7 @@ guest. The line the server takes, in each game:
   game, and its stock game turns an unknown word into public chat. So the seat enters as a guest
   (a spectator where `sv_login` asks it to log in), the server takes `login ...` before the game
   sees it, and while connecting the player types `cmd login ...`. Its prompt lines are at most 38
-  characters, the width its console shows (`games/shooters_edge/q2/net/q2_login.hpp` cuts each
+  characters, the width its console shows (`games/shooters_edge/games/q2/net/q2_login.hpp` cuts each
   line the login tells at a space); a logged-in seat is shown by its account's name alone, and a
   guest under a registered name plays as `player`.
 
@@ -168,7 +168,7 @@ accounts the logins ask: with `sv_login` on and no `sv_accountmaster`, the serve
 `accounts.log` and `account.key` in its game folder, on `sv_accountport` (27901), its key printed at
 the start; with a master, a socket of its own to ask it on. With `sv_accountkey` unset, the key the
 master answers with first is believed and printed for the owner to set. A server with `sv_login 0`
-and no master keeps no logins. Shooter's Edge wires it in `games/shooters_edge/q1/net/qw_login.hpp`.
+and no master keeps no logins. Shooter's Edge wires it in `games/shooters_edge/games/q1/net/qw_login.hpp`.
 A player under a registered name who has not logged in yet plays under the game's default name and
 is told to log in to use it.
 
@@ -324,9 +324,9 @@ before it checks the signature; it keeps at most 32 reports' pieces at once, eac
 The stats are the same for every classic game (the maintainer, 2026-11-23): one module,
 `games/shooters_edge/server/match_stats.hpp`, holds the columns, the counting rules and the lines
 a player reads, and each game only finds its events. QuakeWorld (and Quake) reads them off the QC
-server every frame (`games/shooters_edge/q1/net/qw_stats.hpp`, changing nothing there) and sends them
+server every frame (`games/shooters_edge/games/q1/net/qw_stats.hpp`, changing nothing there) and sends them
 as the report's columns; Quake II's rules call them as blows land, and its server reports each match the same way
-(`games/shooters_edge/q2/server/q2_stats.hpp`), with its own eleven weapons (bl, sg, ssg, mg, cg, gl,
+(`games/shooters_edge/games/q2/server/q2_stats.hpp`), with its own eleven weapons (bl, sg, ssg, mg, cg, gl,
 rl, hb, rg, bfg, hg), its armours (`ja`, `ca`, `ba`) and power-ups (`quad`, `invuln`, `power`) in
 the same places. They are what a classic match's statistics keep (the facts in
 `porting/shooters-edge/match-stats.md`), plus mid-airs (the maintainer, 2026-11-13). QuakeWorld's

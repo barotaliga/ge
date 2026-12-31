@@ -73,7 +73,7 @@ struct Mover {
 
 struct Trigger {
   uint32_t entity = 0;
-  std::vector<HalfSpace> planes;  // its brushes' planes, `brush` the start of each
+  std::vector<HalfSpace> planes;  // its brushes' planes, `bsp` the start of each
   std::vector<uint32_t> brush;    // into planes: brush k is planes[brush[k]..brush[k+1])
   double wait = 0.2, timer = 0;
   bool once = false, spent = false;

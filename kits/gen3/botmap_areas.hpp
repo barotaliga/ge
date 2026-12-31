@@ -29,7 +29,7 @@
 // ge:summary A bot map's areas built from its space: leaves to areas, floor cuts, joins, stored
 // ge:keywords bot-map aas-build botmap areas gravity-cut area-merge face-merge ground-face
 // ge:keywords gap-face botmap_areas aas_bytes m83c ladder-face ladder-area
-// ge:skill gen3 bots brush
+// ge:skill gen3 bots bsp
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 

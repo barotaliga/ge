@@ -22,8 +22,8 @@
 #include <vector>
 
 #include "assets/sha256.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "core/math.hpp"
@@ -36,33 +36,42 @@
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/classicenhance/pipeline.hpp"
-#include "shooters_edge/classicenhance/texture.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/corners.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/lent_hand.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/map_line.hpp"
-#include "shooters_edge/client/own_held.hpp"
-#include "shooters_edge/client/pickup_watch.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_names.hpp"
-#include "shooters_edge/client/remix_pictures.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/held/lent_hand.hpp"
+#include "shooters_edge/client/held/own_held.hpp"
+#include "shooters_edge/client/held/pickup_watch.hpp"
+#include "shooters_edge/client/hud/corners.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_names.hpp"
+#include "shooters_edge/client/remix/remix_pictures.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/world/map_line.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/enhance/pipeline.hpp"
+#include "shooters_edge/enhance/texture.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_native.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
@@ -73,15 +82,6 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/view/weapons.hpp"
@@ -101,7 +101,7 @@ namespace {
 // `--game=fixture`'s pack: a warm palette, and the halls with a deathmatch spot and two wall
 // torches, one at each end wall, so their light rakes along the walls.
 bool fixture_game(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   f.entities.push_back(
       entity({{"classname", "info_player_deathmatch"}, {"origin", "128 192 40"}, {"angle", "0"}}));
   f.entities.push_back(entity(
@@ -109,7 +109,7 @@ bool fixture_game(std::vector<uint8_t>& out, std::string& error) {
   f.entities.push_back(entity(
       {{"classname", "light_torch_small_walltorch"}, {"origin", "488 264 136"}, {"light", "200"}}));
   std::vector<uint8_t> bsp, palette(768);
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error)) return false;
   for (size_t i = 0; i < 256; ++i) {
     palette[i * 3] = static_cast<uint8_t>(std::min<size_t>(255, i + 30));
     palette[i * 3 + 1] = static_cast<uint8_t>(i * 7 / 8 + 20);
@@ -121,7 +121,7 @@ bool fixture_game(std::vector<uint8_t>& out, std::string& error) {
 // The pack's textures enhanced into `root` as the textures' stage leaves them (the kernel at 4x).
 bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path& root,
                      std::string& error) {
-  namespace ce = ge::classicenhance;
+  namespace ce = ge::enhance;
   ge::classic::Palette palette;
   std::vector<ce::PackTexture> textures;
   if (!ce::pack_textures(pack, &palette, &textures, &error)) return false;
@@ -149,8 +149,8 @@ bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path&
   if (!ge::vfs::read_pak(pack, &pak_dir, &error)) return false;
   for (const ge::vfs::PakEntry& e : pak_dir.entries) {
     if (e.path.rfind("maps/", 0) != 0 || !e.path.ends_with(".bsp")) continue;
-    ge::brush::Map map;
-    if (!ge::brush::read_bsp(ge::vfs::pak_file(pack, e), &map, &error)) return false;
+    ge::bsp::Map map;
+    if (!ge::bsp::read_bsp(ge::vfs::pak_file(pack, e), &map, &error)) return false;
     const std::string stem = e.path.substr(5, e.path.size() - 9);
     ce::LightmapOptions o;
     o.samples = 16;
@@ -233,7 +233,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   const std::string folder = lab.arg("game");
   std::string error;
   cl::SearchPath files;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   cl::Listen l;
   if (folder == "fixture") {
     std::vector<uint8_t> pak;
@@ -242,7 +242,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
     std::filesystem::remove_all(root);
     if (!fixture_game(pak, error) || !enhance_fixture(pak, root, error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "Read the reason above. Skill: classicenhance.");
+      lab.fail(error, "Read the reason above. Skill: enhance.");
       return;
     }
     // The window finds a pack's cache under this root (shooters_edge/classic/enhance/cache.hpp).
@@ -271,14 +271,15 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   if (lab.arg("progs") == "pack") {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-client: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   } else if (const std::string& own = lab.arg("progs"); !own.empty()) {
     if (!shooters_edge::server::own_mod(own, progs, error)) {
-      lab.fail("se-client: " + error, "Pass --progs=campaign or pack. Skill: progs.");
+      lab.fail("se-client: " + error, "Pass --progs=campaign or pack. Skill: quakec.");
       return;
     }
   } else if (!cl::baseline_progs(progs, error)) {
@@ -464,8 +465,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   // `--switch`: the player changes weapons, calmly and firing, the game's own in his hand.
   const bool change = lab.arg("switch") == "1";
   std::vector<ge::viewmodel::HeldModel> weapons;
-  // `--hand`: the weapon in hand in every view, the game's own (client/held.hpp), raised over the
-  // classic status bar as the window raises it.
+  // `--hand`: the weapon in hand in every view, the game's own (client/held/held.hpp), raised over
+  // the classic status bar as the window raises it.
   const bool in_hand = lab.arg("hand") == "1";
   cl::HeldState held;
   cl::OwnHeld own_held;
@@ -523,7 +524,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   free_art.finish();
   se::HudArt classic_art;
   {
-    // Quake's status bar pictures from its packs, through its adapter (q1/hud/q1_hud_art.hpp).
+    // Quake's status bar pictures from its packs, through its adapter
+    // (games/q1/hud/q1_hud_art.hpp).
     const cl::GameAdapter& quake = cl::qw_adapter();
     cl::ClassicPictures pics = quake.pictures(quake, files, false, {});
     if (pics.hud.bar.empty()) lab.note(pics.hud_why);
@@ -585,7 +587,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
   view_settings.classic = ge::classic::look::look_of(looks[1]) == ge::classic::look::Look::classic;
   view_settings.classic_lift = shooters_edge::view::classic_gun_lift(100);
   // `--held`: the held weapon's cvars (r_viewmodel_x 8; r_viewmodel_sway 0), on both sides; the
-  // player's own shots are drawn from the gun they move (client/own_shots.hpp).
+  // player's own shots are drawn from the gun they move (client/held/own_shots.hpp).
   ge::console::Console held_con{false};
   shooters_edge::view::add_view_cvars(held_con.cvars(), view_settings);
   // The games' own motion and the view's lens, not the player's defaults: the pictures are held

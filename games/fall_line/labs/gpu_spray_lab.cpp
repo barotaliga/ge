@@ -1,8 +1,8 @@
-// LAB `spray`: what the skis throw (kits/skier/app/spray.hpp) in Fall Line's frame, flown and
-// drawn by the engine's particles (engine/render/particles.hpp). Each scene is one of the ride
-// scenarios (kits/skier/scenarios.hpp: a hand-built map, a moment, a scripted input) stepped at
-// 120 Hz and drawn at 60 frames a second from its start to its shot, so the spray in the picture
-// is the spray those frames threw and flew:
+// LAB `spray`: what the skis throw (games/fall_line/kits/skier/app/spray.hpp) in Fall Line's frame,
+// flown and drawn by the engine's particles (engine/render/particles.hpp). Each scene is one of the
+// ride scenarios (games/fall_line/kits/skier/scenarios.hpp: a hand-built map, a moment, a scripted
+// input) stepped at 120 Hz and drawn at 60 frames a second from its start to its shot, so the spray
+// in the picture is the spray those frames threw and flew:
 //
 // - CARVE (`carve-hard`): full steer at 20 m/s on a groomer: a thin curl out of the turn off the
 //   outside ski's tail.
@@ -10,7 +10,7 @@
 // - LANDING (`kicker`): a fifth of a second after he lands from the kicker: a burst round the skis.
 // - POWDER (`powder-turns`): linked turns in untouched snow, in a 6 m/s crosswind: fines churned up
 //   behind him and the snow cloud over them, hanging and drifting off on the wind (the map's air,
-//   kits/mountain/air/air.hpp, which the frame hands the particles).
+//   games/fall_line/kits/mountain/air/air.hpp, which the frame hands the particles).
 //
 // Each scene is shot from the chase camera and from the side (--side m to the skier's right,
 // looking across at him). Beside each: the grains the arithmetic threw (deterministic) and the
@@ -124,8 +124,9 @@ void run(ge::lab::Lab& lab) {
   for (const Scene& sc : kScenes) {
     const ge::skier::Scenario* scenario = ge::skier::find_scenario(sc.scenario);
     if (!scenario) {
-      lab.fail(std::string("no ride scenario `") + sc.scenario + "`",
-               "Name one of kits/skier/scenarios.cpp's rows in kScenes. Skill: skier.");
+      lab.fail(
+          std::string("no ride scenario `") + sc.scenario + "`",
+          "Name one of games/fall_line/kits/skier/scenarios.cpp's rows in kScenes. Skill: skier.");
       return;
     }
     levels.push_back(ge::skier::scenario_level(*scenario));
@@ -156,8 +157,9 @@ void run(ge::lab::Lab& lab) {
       if (shot >= 0 && t + dt >= shot) break;
     }
     if (sc.after_landing && landed < 0) {
-      lab.fail(std::string("the `") + sc.scenario + "` scenario never landed",
-               "Check the scenario's row in kits/skier/scenarios.cpp. Skill: skier.");
+      lab.fail(
+          std::string("the `") + sc.scenario + "` scenario never landed",
+          "Check the scenario's row in games/fall_line/kits/skier/scenarios.cpp. Skill: skier.");
       return;
     }
     double total = 0;
@@ -174,7 +176,8 @@ void run(ge::lab::Lab& lab) {
     lab.metric(k + ".grains-frame", frames.back().thrown, "count");
     if (total <= 0) {
       lab.fail(std::string("the ") + sc.id + " threw no spray",
-               "Check its source's rate in kits/skier/app/spray.cpp (spray_grains). Skill: "
+               "Check its source's rate in games/fall_line/kits/skier/app/spray.cpp "
+               "(spray_grains). Skill: "
                "skier.");
     }
     runs.push_back(std::move(frames));
@@ -306,7 +309,8 @@ const ge::lab::LabSpec kSpec{
     "spray",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "kits/skier/app/spray.hpp (what the skis throw) and engine/render/particles.hpp (the "
+    "games/fall_line/kits/skier/app/spray.hpp (what the skis throw) and "
+    "engine/render/particles.hpp (the "
     "particles that fly and draw it) in Fall Line's frame",
     "skier",
     "Does the spray read as snow thrown off a carve, a skid, a landing and powder turns?",

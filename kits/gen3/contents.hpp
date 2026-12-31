@@ -5,18 +5,18 @@
 // solid, the three liquids, fog, the clips for players, monsters and bots, teleporters and jump
 // pads, triggers and the no-drop mark. The bodies' bits (`kContentsBody`, `kContentsCorpse`) are
 // set by the games' rules on their entities, never by a brush. A game names them as its own
-// (Quake III Arena's `kQ3Solid` ... in q3/defs/q3_defs.hpp are these).
+// (Quake III Arena's `kQ3Solid` ... in games/q3/defs/q3_defs.hpp are these).
 //
 // THE SURFACE FLAGS a game's rules read off what a trace hit, the same in every game: no damage
 // from a fall, slippery, sky, climbable, no blast from a missile, no marks, metal or no footsteps.
 // The bits past them are each game's (flesh, dust, its own footsteps). Every word a material
-// script may give a surface, read or not, is in the brush kit's table (brush/material_general.cpp).
+// script may give a surface, read or not, is in the bsp kit's table (bsp/material_general.cpp).
 //
 // ge:summary This generation's brush contents bits and the surface flags its games share
 // ge:keywords contents solid water lava slime fog player-clip bot-clip teleporter jump-pad body
 // ge:keywords corpse trigger no-drop brush-contents
 // ge:keywords surface-flags slick ladder no-damage no-impact no-marks footsteps sky
-// ge:skill gen3 brush
+// ge:skill gen3 bsp
 #pragma once
 
 #include <cstdint>

@@ -1,13 +1,14 @@
-// Tests: teleporters in our campaign rules (games/shooters_edge/q1/server/rules_campaign_bosses.cpp
-// and rules_common_map_movers.cpp), on the campaign host. A named teleporter keeps what waits in
-// it until it is used, then sends even a monster standing still; a monster arrives with the speed
-// it left with. What stands at the exit dies; a monster that comes out on a player bursts itself
-// and the player lives; two monsters sent to one place at once kill each other; the exit holds
-// for 0.2 s. All as observed in Quake (e1m6's flyers, e1m7's pairs).
+// Tests: teleporters in our campaign rules
+// (games/shooters_edge/games/q1/server/rules_campaign_bosses.cpp and rules_common_map_movers.cpp),
+// on the campaign host. A named teleporter keeps what waits in it until it is used, then sends even
+// a monster standing still; a monster arrives with the speed it left with. What stands at the exit
+// dies; a monster that comes out on a player bursts itself and the player lives; two monsters sent
+// to one place at once kill each other; the exit holds for 0.2 s. All as observed in Quake (e1m6's
+// flyers, e1m7's pairs).
 //
 // ge:summary Tests: monsters sent through teleporters in our campaign, and who dies at the exit
 // ge:keywords test campaign teleport telefrag trigger_teleport monster-closet teleport_arrived
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 
 #include "check.hpp"

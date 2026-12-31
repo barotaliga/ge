@@ -1,5 +1,5 @@
-// Quake II's server console lines about the map (games/shooters_edge/q2/server/q2_lines.hpp): the
-// position's form, the faults said at load, the counts after, `sv test` and the connect line.
+// Quake II's server console lines about the map (games/shooters_edge/games/q2/server/q2_lines.hpp):
+// the position's form, the faults said at load, the counts after, `sv test` and the connect line.
 //
 // ge:summary Tests Quake II's server console lines: positions, load faults, counts, sv words
 // ge:keywords q2 console server-console spawn-warnings inhibited teams picktarget position test
@@ -9,16 +9,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_lines.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_lines.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

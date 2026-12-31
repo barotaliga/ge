@@ -1,5 +1,5 @@
-// Our TV for Quake III Arena (q3/net/q3_tv_relay.hpp): a dedicated server's own TV port relayed
-// with a further delay to a client of the game's own protocol, which sees the first player
+// Our TV for Quake III Arena (games/q3/net/q3_tv_relay.hpp): a dedicated server's own TV port
+// relayed with a further delay to a client of the game's own protocol, which sees the first player
 // exactly where the live server had him at that time of the match, that far behind; and a
 // finished recording played round and round to such a client; and our own game window on the
 // node's engine wire, reading the match as one player's eye and changing it.
@@ -13,7 +13,7 @@
 #include <map>
 #include <memory>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/packet.hpp"
@@ -22,18 +22,18 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "server/spectators.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_demo_convert.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_tv_relay.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tv_pages.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_demo_convert.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_tv_relay.hpp"
 #include "temp_dir.hpp"
 #include "tv/net_link.hpp"
 
@@ -43,7 +43,7 @@ namespace {
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 fs::path install(const char* name) {
   const fs::path base = fs::temp_directory_path() / name;
@@ -429,7 +429,7 @@ TEST(a_server_of_the_game_is_watched_as_a_spectator_and_shown_behind_the_delay) 
             std::to_string(with_relay) + " then " + std::to_string(seated()));
 }
 
-// Our own game window on the node's engine wire (q3_tv_wire.hpp, client/tv_live.hpp): the match
+// Our own game window on the node's engine wire (q3_tv_wire.hpp, client/tv/tv_live.hpp): the match
 // read as the first player's eye as the blocks come, held to where the server had him, behind
 // both delays; then `demo_track 1` and the next blocks are the second player's.
 TEST(our_own_window_watches_the_node_on_our_wire_and_changes_the_eye_it_rides) {

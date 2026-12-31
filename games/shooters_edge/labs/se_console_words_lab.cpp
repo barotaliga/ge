@@ -1,6 +1,6 @@
 // LAB `se-console-words`: WHAT A PLAYER READS WHEN THE GAME SAYS NO. The window's own console
 // (the lobby's, the remote console's, the administrator's and the recorder's commands, wired as
-// client/main.cpp wires them) with a player typing the lines a player types: `addbot` in a
+// client/window/main.cpp wires them) with a player typing the lines a player types: `addbot` in a
 // single-player game, `ready` with no lobby, `users`, `rcon` while not connected, `record`, a
 // command misspelt, `toggle` and `exec` without their words. With `--game=<folder>` (a game
 // folder of packs) and `--map=<name>` the packs' own single-player program runs that map, as NEW
@@ -25,18 +25,18 @@
 #include "console/view.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/lobby_console.hpp"
-#include "shooters_edge/client/record_cvars.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/record_cvars.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/listen/lobby_console.hpp"
+#include "shooters_edge/games/q1/net/qw_admin.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
-#include "shooters_edge/q1/net/qw_admin.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 
@@ -77,7 +77,7 @@ void rulesets_shot(gl::Lab& lab, gl::Picture shot);  // `--rulesets=1` (below)
 
 void run(gl::Lab& lab) {
   cl::SearchPath files;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   cl::Listen listen;
   const std::string folder = lab.arg("game");
   if (!folder.empty()) {
@@ -91,9 +91,10 @@ void run(gl::Lab& lab) {
       return;
     }
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-console-words: the pack's progs.dat: " + error,
-               "pass a game folder whose packs hold a progs.dat; skill: progs.");
+               "pass a game folder whose packs hold a progs.dat; skill: quakec.");
       return;
     }
     cl::ListenOptions lo = sn::listen_options();
@@ -106,7 +107,7 @@ void run(gl::Lab& lab) {
     }
   }
 
-  // The window's console, wired as client/main.cpp wires it.
+  // The window's console, wired as client/window/main.cpp wires it.
   con::Console console;
   std::vector<std::string> printed;
   console.set_sink([&printed](std::string_view line) { printed.emplace_back(line); });

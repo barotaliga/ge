@@ -1,7 +1,7 @@
 ---
 title: A camera that rides a limp body must have that body drawn, from its first death frame
 date: 2026-12-16
-scope: games/shooters_edge/client/death_view.cpp, games/shooters_edge/client/fallen_figures.cpp
+scope: games/shooters_edge/client/view/death_view.cpp, games/shooters_edge/client/figures/fallen_figures.cpp
 concepts: [deathcam, v-deathcam, death-camera, ragdoll, own-figure, head, gib, movetype, torn]
 ---
 

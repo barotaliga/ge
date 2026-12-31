@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's loading picture (games/shooters_edge/q3/client/q3_loading.cpp): the
-// level's bare name from what a load names, the picture stretched with its grain laid over twice
-// over and clamped, the grain repeated across and down, the unknown map's picture where the level
-// has none, nothing where neither is there, and the picture put together once a level.
+// Tests: Quake III Arena's loading picture (games/shooters_edge/games/q3/client/q3_loading.cpp):
+// the level's bare name from what a load names, the picture stretched with its grain laid over
+// twice over and clamped, the grain repeated across and down, the unknown map's picture where the
+// level has none, nothing where neither is there, and the picture put together once a level.
 //
 // ge:summary Tests: Quake III Arena's loading picture: the level's picture, its grain, fallbacks
 // ge:keywords test q3 loading levelshot detail-grain unknownmap q3_loading_compose
@@ -11,7 +11,7 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_loading.hpp"
+#include "shooters_edge/games/q3/client/q3_loading.hpp"
 
 namespace {
 

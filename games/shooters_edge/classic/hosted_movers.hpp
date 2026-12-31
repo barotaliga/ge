@@ -23,7 +23,7 @@
 //   passes a use on: Quake II's `trigger_relay`.
 // - **Walls** stand as they were drawn, whatever angle or spawnflags the map gives them, and one
 //   that is walked through (`func_illusionary`) is a `func_wall` whose model stops nothing
-//   (brush/cells.hpp).
+//   (bsp/cells.hpp).
 //
 // Any other pair of games: the text as it is.
 //
@@ -38,16 +38,16 @@
 #include <string>
 #include <string_view>
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 
 namespace ge::classic {
 
 // `text`, the entities of a map of game `from` ("q1", "q2", "q3"), in the words of game `host`.
-// `map` is the same map with its cells made brushes (brush/cells.hpp), whose models' boxes are the
+// `map` is the same map with its cells made brushes (bsp/cells.hpp), whose models' boxes are the
 // brushes' own. False with `error` when the text does not parse.
-bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string_view from,
+bool hosted_movers(std::string_view text, const ge::bsp::Map& map, std::string_view from,
                    std::string_view host, std::string& out, std::string& error);
 
 }  // namespace ge::classic

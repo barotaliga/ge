@@ -1,5 +1,5 @@
-// Return to Castle Wolfenstein's entity space (rtcw/server/rtcw_space.hpp) in a small hall: an
-// entity linked, found by a box and lost once unlinked; a trace stopped by the floor, by a body,
+// Return to Castle Wolfenstein's entity space (games/rtcw/server/rtcw_space.hpp) in a small hall:
+// an entity linked, found by a box and lost once unlinked; a trace stopped by the floor, by a body,
 // and passing the body it starts from; a brush model colliding where it stands; the contents at a
 // point (a box entity reads as a body there); the shot masks of each release.
 //
@@ -12,16 +12,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_space.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_space.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace g3 = ge::gen3;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

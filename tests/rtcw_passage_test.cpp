@@ -1,6 +1,7 @@
-// A Return to Castle Wolfenstein campaign level begun, left and lost (rtcw/server/rtcw_opening.hpp,
-// rtcw_passage.hpp): all must be there before it begins, it saves itself with its start still to
-// run, the player's things go to the level they are for, and a death goes back to the last save.
+// A Return to Castle Wolfenstein campaign level begun, left and lost
+// (games/rtcw/server/rtcw_opening.hpp, rtcw_passage.hpp): all must be there before it begins, it
+// saves itself with its start still to run, the player's things go to the level they are for, and a
+// death goes back to the last save.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's levels begun, left, lost and carried on from
 // ge:keywords rtcw playerstart autosave current changelevel persistent carry fade death freeze test
@@ -13,8 +14,8 @@
 
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
-#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
-#include "shooters_edge/rtcw/server/rtcw_save.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_opening.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_save.hpp"
 
 namespace {
 

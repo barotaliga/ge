@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/toolkit/pmove.hpp"
 #include "shooter/pmove_tool.hpp"
-#include "toolkit/pmove.hpp"
 
 using namespace ge::toolkit;
 

@@ -3,7 +3,7 @@
 Row M147. Reference read: the capture the flag game of Quake II's 3.21 source release
 (GPL-2.0-or-later, read directly for our GPL-2.0-or-later Quake II module), 2026-12-25. No code.
 Only what the folder adds to or changes in the base game is listed: everything else is
-`q2-ledger-game.md`. Ours: `games/shooters_edge/q2/server/q2_ctf*.cpp` (`ctf`, `flags`, `screens`
+`q2-ledger-game.md`. Ours: `games/shooters_edge/games/q2/server/q2_ctf*.cpp` (`ctf`, `flags`, `screens`
 below name the files), `genres/shooter/flag_rules.hpp`, the test `tests/shooters_edge_q2_ctf_test.cpp`.
 
 ## Totals
@@ -39,7 +39,7 @@ Counts: `make ledger` counts this ledger's rows by section and the missing rows 
 | flag.let-go | a carrier who dies, leaves, watches or changes side | the flag falls where he was, a line to all | done | flags `ctf_let_go` |
 | flag.no-drop | `drop` of a flag | refused | done | q2_commands.cpp |
 | flag.waves | the flags | wave in 16 frames at the base and fallen | done | flags `ctf_rows` |
-| flag.borne | the carrier | the flag on his back, its colour's light and trail | done | flags; drawn by client/world_models_place.cpp |
+| flag.borne | the carrier | the flag on his back, its colour's light and trail | done | flags; drawn by client/world/world_models_place.cpp |
 | flag.power-colour | quad and invulnerability | glow in the owner's side's colour | done | flags `ctf_rows` |
 | flag.fragile | hurt while carrying | nothing special in the original | not-taken | nothing to build |
 | flag.lost | a flag that falls out of the world | goes home | done | flags `ctf_frame`: nobody carries it, nothing lies |

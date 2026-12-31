@@ -2,7 +2,7 @@
 //
 // ge:summary Traces a look's letters, reads the cache's pictures and sets the enhancer off
 // ge:keywords hub fine_skin trace_glyph_sheet letters pictures-stage background
-// ge:skill net classicenhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_fine_test.cpp
 #include "shooters_edge/hub/fine.hpp"
 
@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classicenhance/letters.hpp"
+#include "shooters_edge/enhance/letters.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/enhancer.hpp"
 #include "shooters_edge/hub/looks.hpp"
@@ -25,7 +25,7 @@ namespace {
 constexpr int kLettersScale = 4;  // pixels a texel: sharp on a dense display at a heading's size
 
 void trace(ge::hub::CardPicture& sheet) {
-  ge::assets::Image big = ge::classicenhance::trace_glyph_sheet(
+  ge::assets::Image big = ge::enhance::trace_glyph_sheet(
       {sheet.width, sheet.height, std::move(sheet.rgba)}, kLettersScale);
   sheet = {big.width, big.height, std::move(big.rgba)};
 }

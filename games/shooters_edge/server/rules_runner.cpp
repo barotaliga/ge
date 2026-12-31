@@ -1,12 +1,12 @@
 // The rules runner's handle (each program form's table of calls is its own: Quake's QC server's
-// in q1/server/qc_runner.cpp).
+// in games/q1/server/qc_runner.cpp).
 //
 // The C++ mods on top of any runner on the loop's program seam: each map's hosts, laid over the
 // program the runner made the loop with, their log lines and their part of the digest.
 //
 // ge:summary The rules runner's handle, the C++ mods on top, the info pairs
 // ge:keywords rules-runner runner-calls host start_mods log_mods rules_hash info_value
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_rules_runner_test.cpp
 #include <algorithm>
 

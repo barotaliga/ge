@@ -48,14 +48,14 @@ BotEntity* entity_at(BotEntities& w, int32_t n) {
 
 }  // namespace
 
-std::vector<BotModel> bot_models(const ge::brush::Map& map) {
+std::vector<BotModel> bot_models(const ge::bsp::Map& map) {
   std::vector<BotModel> models(map.models.size());
   for (size_t i = 0; i < map.models.size(); ++i) {
-    const ge::brush::Model& m = map.models[i];
+    const ge::bsp::Model& m = map.models[i];
     models[i].mins = {m.mins[0], m.mins[1], m.mins[2]};
     models[i].maxs = {m.maxs[0], m.maxs[1], m.maxs[2]};
   }
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
     const long n = std::strtol(model.c_str() + 1, nullptr, 10);

@@ -1,5 +1,5 @@
 // A LOADED PROGS DRIVES THE LOOP: the adapter between the shooter loop's program seam
-// (genres/shooter/program.hpp) and the QC VM (kits/progs). The loop calls a function number;
+// (genres/shooter/program.hpp) and the QC VM (kits/quakec). The loop calls a function number;
 // the adapter mirrors the loop's entity fields and globals into the VM's memory, runs that QC
 // function, and mirrors them back, so a mod's StartFrame, PlayerPreThink, PlayerPostThink and its
 // entities' think, touch and blocked functions run the match. The server around it (the builtins,
@@ -7,7 +7,7 @@
 // `enter_qc` / `run_qc` / `leave_qc` and keeps the two sides in step around a builtin with
 // `flush_to_world` and `refresh_from_world`.
 //
-// - THE FORM: every offset below is the program's form's (`layout`, progs/layout.hpp), so a
+// - THE FORM: every offset below is the program's form's (`layout`, quakec/layout.hpp), so a
 //   multiplayer program (crc 54730) and a single-player one (5927) run on the same adapter.
 // - HOOKS come from the hook globals the program stored (StartFrame ... SetChangeParms, read once
 //   when the adapter is made) and the optional ones by name (SpectatorConnect,
@@ -38,7 +38,7 @@
 // ge:keywords start_frame player_pre_think player_post_think spawn remove setorigin free-rule
 // ge:keywords qc_program create_qc_program enter_qc run_qc leave_qc flush_to_world
 // ge:keywords refresh_from_world optional-fields extension-fields movement gravity maxspeed
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qc_program_test.cpp
 #pragma once
 
@@ -49,7 +49,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/program.hpp"
 #include "shooter/server.hpp"
 
@@ -75,10 +75,10 @@ constexpr int kQcBuiltins = 1024;  // the builtin table: the extension numbers r
                                    // calls in progress at once (the VM's 32 deep, and more)
 
 struct QcProgram {
-  ge::progs::Vm vm;
+  ge::quakec::Vm vm;
   // The program's form: every engine global and field the adapter and the server's builtins
   // touch is read off it (the multiplayer form for a program that names none).
-  const ge::progs::Layout* layout = &ge::progs::kMultiplayerLayout;
+  const ge::quakec::Layout* layout = &ge::quakec::kMultiplayerLayout;
   sh::Server* sv = nullptr;               // the server of the call running now (null between calls)
   sh::Server* outer[kMaxQcNesting] = {};  // the server each call in progress replaced
   int nesting = 0;
@@ -107,7 +107,7 @@ struct QcProgram {
 // The adapter over a loaded `progs` (which must outlive it) for a pool of `max_edicts`: the VM
 // made, the hooks and optional fields read. False with `error` when the pool is past the VM's
 // entity limit.
-bool create_qc_program(QcProgram& q, const ge::progs::Progs& progs, int max_edicts,
+bool create_qc_program(QcProgram& q, const ge::quakec::Progs& progs, int max_edicts,
                        std::string& error);
 // The seam the server is created with (or assigned to `Server::program`).
 sh::Program qc_program(QcProgram& q);
@@ -133,13 +133,13 @@ int qc_spawn_entity(QcProgram& q);
 void qc_free_entity(QcProgram& q, int e);
 
 // The seam's builtins, for the game's catalogue at the numbers it gives them.
-void qc_spawn(ge::progs::Vm& vm);
-void qc_remove(ge::progs::Vm& vm);
-void qc_setorigin(ge::progs::Vm& vm);
+void qc_spawn(ge::quakec::Vm& vm);
+void qc_remove(ge::quakec::Vm& vm);
+void qc_setorigin(ge::quakec::Vm& vm);
 
 // The adapter a builtin runs under.
-inline QcProgram& qc_of(ge::progs::Vm& vm) { return *static_cast<QcProgram*>(vm.user); }
+inline QcProgram& qc_of(ge::quakec::Vm& vm) { return *static_cast<QcProgram*>(vm.user); }
 // The parameter's entity number, or -1 after faulting the call with "<builtin>: ...".
-int entity_parm(ge::progs::Vm& vm, int i, const char* builtin);
+int entity_parm(ge::quakec::Vm& vm, int i, const char* builtin);
 
 }  // namespace shooters_edge::sim

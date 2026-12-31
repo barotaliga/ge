@@ -8,7 +8,7 @@
 
 #include <utility>
 
-#include "shooters_edge/client/page_settings.hpp"
+#include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 
 namespace shooters_edge::hub {

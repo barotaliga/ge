@@ -1,7 +1,7 @@
 // THE BODY, HELD: the blow and the risk curve against their numbers, the severity score, the
-// frailty draw, mending, and every ride scenario's body (kits/skier/scenarios.cpp) held bit
-// for bit by tests/golden/skier_body.txt, with the crash scenarios held to what they must do:
-// a clean ride hurts nothing, a trunk at speed breaks him, a high drop breaks his legs and back
+// frailty draw, mending, and every ride scenario's body (games/fall_line/kits/skier/scenarios.cpp)
+// held bit for bit by tests/golden/skier_body.txt, with the crash scenarios held to what they must
+// do: a clean ride hurts nothing, a trunk at speed breaks him, a high drop breaks his legs and back
 // (the trunk when it meets the snow), and the head first into the snow hurts the neck.
 //
 // A deliberate change to the body or its catalog moves the golden: rewrite it with
@@ -143,7 +143,7 @@ TEST(every_scenario_hurts_the_same_twice_and_keeps_its_golden) {
               std::string(sc.id) +
                   ": the same scenario hurt twice differs; the body keeps state "
                   "between runs or draws off something but its hash "
-                  "(kits/skier/body.cpp, skill: determinism)");
+                  "(games/fall_line/kits/skier/body.cpp, skill: determinism)");
     got.push_back(row_of(sc, a));
     const size_t i = got.size() - 1;
     if (!write) {

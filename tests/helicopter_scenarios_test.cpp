@@ -1,10 +1,10 @@
-// THE HELICOPTER, HELD: every scenario (kits/helicopter/scenarios.cpp) run twice to the same
-// bits, its trajectory's digest and its key numbers held by tests/golden/helicopter_scenarios.txt,
-// and each scenario that has one right answer held to it: the rotor spooled up on the skids, the
-// lift-off and the torque's turn to the left, the climb at full lever, the bot's hover, cruise,
-// landing and terrain-following, the crash on a dropped lever, a steep face and a crown, the disc
-// over the top, the fuselage hung toward a rider. The rotor's numbers and its wash are held on
-// their own.
+// THE HELICOPTER, HELD: every scenario (games/fall_line/kits/helicopter/scenarios.cpp) run twice to
+// the same bits, its trajectory's digest and its key numbers held by
+// tests/golden/helicopter_scenarios.txt, and each scenario that has one right answer held to it:
+// the rotor spooled up on the skids, the lift-off and the torque's turn to the left, the climb at
+// full lever, the bot's hover, cruise, landing and terrain-following, the crash on a dropped lever,
+// a steep face and a crown, the disc over the top, the fuselage hung toward a rider. The rotor's
+// numbers and its wash are held on their own.
 //
 // A deliberate change to the model moves the golden: rewrite it with
 // `GE_GOLDEN_WRITE=1 build/<preset>/tests/helicopter_scenarios_test`, run the `heli` lab before
@@ -69,7 +69,7 @@ hc::HeliRun fly(const char* id) {
 
 std::string look(const char* id) {
   return std::string("; run `make lab LAB=heli ARGS=--scenario=") + id +
-         "` and read kits/helicopter/heli.cpp (skill: helicopter)";
+         "` and read games/fall_line/kits/helicopter/heli.cpp (skill: helicopter)";
 }
 
 double off_aim(const char* id, const hc::HeliRun& r) {
@@ -111,7 +111,7 @@ TEST(the_rotor_lifts_nearly_twice_its_weight_at_the_hover_and_more_by_the_snow) 
   const double free_air = hc::thrust_most(0, 0, 100, 0);
   CHECK_MSG(free_air > 1.6 * kWeight && free_air < 2.1 * kWeight,
             "the hover's most thrust is " + std::to_string(free_air / kWeight) +
-                " of its weight; read kits/helicopter/heli.cpp's thrust_most");
+                " of its weight; read games/fall_line/kits/helicopter/heli.cpp's thrust_most");
   CHECK(hc::thrust_most(0, 0, 3.15, 0) > free_air * 1.2);
   // Climbing fast and in fast flight the power buys less; a disc meeting 50 m/s along its thrust
   // lifts nothing.
@@ -202,9 +202,9 @@ TEST(the_wash_blows_out_along_the_snow_under_a_low_hover_and_is_gone_high_up) {
   h.grounded = false;
   h.thrust = kWeight;
   const ge::core::Vec3 out = hc::wash_at(level, h, 2012, level.ground_at(2012, 2000) + 0.2, 2000);
-  CHECK_MSG(out.x > 5 && std::fabs(out.z) < 1, "12 m out from a low hover the wash was " +
-                                                   std::to_string(out.x) +
-                                                   " m/s; read kits/helicopter/wash.cpp");
+  CHECK_MSG(out.x > 5 && std::fabs(out.z) < 1,
+            "12 m out from a low hover the wash was " + std::to_string(out.x) +
+                " m/s; read games/fall_line/kits/helicopter/wash.cpp");
   const ge::core::Vec3 down = hc::wash_at(level, h, 2000, h.y + 1, 2001);
   CHECK(down.y < -5);
   h.y += 100;
@@ -221,7 +221,7 @@ TEST(the_bot_flies_the_same_traced_and_says_why_it_slowed_and_settled) {
     CHECK_MSG(traced.digest == hc::run_heli_scenario(sc).digest,
               std::string(sc.id) +
                   " flew otherwise with its decisions recorded; read "
-                  "kits/helicopter/pilot.cpp (skill: bots)");
+                  "games/fall_line/kits/helicopter/pilot.cpp (skill: bots)");
   }
   // The landing: the way slows to stop at the aim, and the height settles onto it.
   ge::ai::Why why;
@@ -233,7 +233,7 @@ TEST(the_bot_flies_the_same_traced_and_says_why_it_slowed_and_settled) {
   }
   CHECK_MSG(stopped && settled,
             "the landing's record never slowed to stop at the aim or settled "
-            "onto it; read kits/helicopter/pilot.cpp (skill: bots)");
+            "onto it; read games/fall_line/kits/helicopter/pilot.cpp (skill: bots)");
 }
 
 TEST(a_wreck_struck_in_the_air_falls_to_the_snow_and_never_jumps) {
@@ -259,8 +259,9 @@ TEST(a_wreck_struck_in_the_air_falls_to_the_snow_and_never_jumps) {
     if (h.crashed != hc::HeliCrash::none && h.grounded && rest < 0) rest = st.t;
     if (h.crashed != hc::HeliCrash::none) CHECK(h.y >= st.ground - 1e-9);
   });
-  CHECK_MSG(worst <= 1, "the airframe jumped " + std::to_string(worst) +
-                            " times what its speed allows in one step; a crash or a strike set "
-                            "its place without its velocity (kits/helicopter/heli.cpp)");
+  CHECK_MSG(worst <= 1,
+            "the airframe jumped " + std::to_string(worst) +
+                " times what its speed allows in one step; a crash or a strike set "
+                "its place without its velocity (games/fall_line/kits/helicopter/heli.cpp)");
   CHECK_MSG(rest > 0, "the wreck never came to rest on the snow");
 }

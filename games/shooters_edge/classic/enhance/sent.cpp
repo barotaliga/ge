@@ -2,7 +2,7 @@
 //
 // ge:summary Writes and reads the packed picture a hub sends, and places it in the page's cache
 // ge:keywords sent-picture packed-picture write_sent read_sent place_sent jpeg zstd fourth-channel
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_sent_test.cpp
 #include "shooters_edge/classic/enhance/sent.hpp"
 

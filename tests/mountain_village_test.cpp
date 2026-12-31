@@ -1,9 +1,9 @@
-// The village's streets (kits/mountain/village): a ski area lays a loop of streets below its
-// hub with a road out off the map's edge; every street keeps off the runs and no street climbs
-// steeper than a street is built; the junctions join what they say they join; the ground under it
-// reads road on a carriageway and street to the back of the sidewalks; the trees felled are the
-// village's; a pad named keeps the streets off it; a map with no ski area has no village; the plan
-// of each reference seed is golden.
+// The village's streets (games/fall_line/kits/mountain/village): a ski area lays a loop of streets
+// below its hub with a road out off the map's edge; every street keeps off the runs and no street
+// climbs steeper than a street is built; the junctions join what they say they join; the ground
+// under it reads road on a carriageway and street to the back of the sidewalks; the trees felled
+// are the village's; a pad named keeps the streets off it; a map with no ski area has no village;
+// the plan of each reference seed is golden.
 //
 // ge:summary Tests: the village's street plan, its ground mask and felled trees, and its golden
 // ge:keywords test village streets loop road-out ground felled pads golden

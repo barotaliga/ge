@@ -16,8 +16,8 @@
 #include "net/address.hpp"
 #include "net/file_server.hpp"
 #include "shooters_edge/classic/content/map_version_name.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "temp_dir.hpp"
 
 namespace {

@@ -27,7 +27,7 @@
 #include <string_view>
 
 #include "hub/skin.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 
 namespace shooters_edge::hub {
 
@@ -124,7 +124,7 @@ bool hub_skin(std::string_view content, std::string_view game, ge::hub::GameSkin
 void fine_pictures(const client::SearchPath& files, std::string_view game,
                    const std::filesystem::path& dir, ge::hub::GameSkin& skin);
 
-// `game`'s scoreboard for `s` (client/hub_board.hpp), with what `hub_skin` read of its packs.
+// `game`'s scoreboard for `s` (client/hud/hub_board.hpp), with what `hub_skin` read of its packs.
 // False before that, or for a game with no board: the hub's plain rows.
 bool hub_board(std::string_view game, const ge::net::Status& s, ge::hub::BoardSheet& out);
 

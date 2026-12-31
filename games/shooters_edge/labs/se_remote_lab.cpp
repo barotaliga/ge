@@ -26,13 +26,13 @@
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 
@@ -46,7 +46,7 @@ using ge::core::num::to_fixed;
 
 // The arena served, the window's client and a scripted player on one simulated LAN.
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -284,7 +284,7 @@ const gl::LabSpec kSpec{
     "se-remote",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_remote: the window joined to a server, drawing the other "
+    "games/shooters_edge/games/q1/net/qw_remote: the window joined to a server, drawing the other "
     "players run ahead and the missiles between frames",
     "net",
     "How smoothly, and how near the server's place, does the window joined to a server draw the "

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 the gameengine2 authors (GPL-2.0-or-later)
 #
 # THE MATERIAL PARITY CHECK (a working-area tool, porting/README.md): a set of shader scripts read
-# by Quake III Arena's own script reader (original.c) and by kits/brush's (`brush material`),
+# by Quake III Arena's own script reader (original.c) and by kits/bsp's (`brush material`),
 # every material printed as text by both and the two texts held to each other; then the same for
 # damaged copies of the scripts, which is where the reader's handling of bad words shows.
 #
@@ -17,7 +17,7 @@
 # (mutate.mjs, by a seeded stream, so a round can be run again). Every set is compared four ways:
 # stages joined or not, adds joined or not.
 #
-# Needs `brush` built (cmake --build build/debug --target brush; PRESET picks another). Prints the
+# Needs `bsp` built (cmake --build build/debug --target brush; PRESET picks another). Prints the
 # counts and exits 1 when any material differs; the differing texts stay in the work folder (WORK,
 # a temporary folder by default). Ours prints more than the original keeps (where a definition
 # stands, why it was refused, the sun's numbers): those are cut before the comparison.

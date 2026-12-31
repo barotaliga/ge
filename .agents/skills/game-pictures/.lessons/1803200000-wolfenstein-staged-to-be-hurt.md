@@ -1,7 +1,7 @@
 ---
 title: A staged player nothing hurts stands on no side, in a warmup, or behind the entry shield
 date: 2026-12-26
-scope: games/shooters_edge/rtcw/labs
+scope: games/shooters_edge/games/rtcw/labs
 concepts: [se-stage, stand, warmup, invulnerable, friendly-fire, v-jolt]
 ---
 

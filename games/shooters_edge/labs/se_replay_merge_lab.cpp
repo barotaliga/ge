@@ -24,15 +24,15 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "replay/export.hpp"
 #include "replay/merge.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace {
 
@@ -108,19 +108,18 @@ void run_trimmed(gl::Lab& lab, std::vector<rp::MergeInput> inputs) {
     lab.fail("se-replay-merge: a quarter of the match (" + std::to_string(quarter) +
                  " ms) was to go from each end of the whole views, and " + std::to_string(least) +
                  " to " + std::to_string(most) + " ms did",
-             "next: read client/demo_trim.cpp, then engine/replay/trim.hpp");
+             "next: read client/demos/demo_trim.cpp, then engine/replay/trim.hpp");
 }
 
 void run(gl::Lab& lab) {
   const double minutes = lab.arg_num("minutes");
   std::string error;
   std::vector<uint8_t> halls;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &halls, &error)) {
-    lab.fail("se-replay-merge: the fixture halls: " + error,
-             "next: run tests/brush_write_test.cpp");
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &halls, &error)) {
+    lab.fail("se-replay-merge: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-replay-merge: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -239,7 +238,7 @@ void run(gl::Lab& lab) {
   else if (high - low > 100)
     lab.fail("se-replay-merge: views of one match were placed " + std::to_string(high - low) +
                  " ms apart",
-             "next: read client/demo_timeline.cpp's events and paths for a client recording");
+             "next: read client/demos/demo_timeline.cpp's events and paths for a client recording");
   else
     run_trimmed(lab, std::move(inputs));
 }

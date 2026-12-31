@@ -8,10 +8,10 @@
 
 namespace shooters_edge {
 
-void leaf_ambience(const ge::brush::Map& map, const float at[3], float volume, float out[4]) {
+void leaf_ambience(const ge::bsp::Map& map, const float at[3], float volume, float out[4]) {
   for (int k = 0; k < 4; k++) out[k] = 0;
   if (map.leaves.empty() || map.nodes.empty()) return;
-  const ge::brush::Leaf& leaf = map.leaves[ge::brush::leaf_at(map, at)];
+  const ge::bsp::Leaf& leaf = map.leaves[ge::bsp::leaf_at(map, at)];
   if (leaf.solid) return;
   for (int k = 0; k < 4; k++) out[k] = static_cast<float>(leaf.ambient[k]) / 255.0f * volume;
 }
@@ -24,7 +24,7 @@ AmbientSettings& ambient_settings() {
 Ambience::Ambience(const ge::audio::Pcm& water, const ge::audio::Pcm& sky, int bus)
     : bed_(kAmbientRate, kAmbientFloor, bus), water_(bed_.add(water)), sky_(bed_.add(sky)) {}
 
-void Ambience::step(ge::audio::Synth& synth, const ge::brush::Map& map, const float at[3], float dt,
+void Ambience::step(ge::audio::Synth& synth, const ge::bsp::Map& map, const float at[3], float dt,
                     float volume) {
   if (volume <= 0) {  // ambient_level 0: silence at once, no fade
     bed_.silence(synth);
@@ -33,8 +33,8 @@ void Ambience::step(ge::audio::Synth& synth, const ge::brush::Map& map, const fl
   bed_.set_rate(ambient_settings().fade / 255.0f);
   float levels[4];
   leaf_ambience(map, at, volume, levels);
-  bed_.target(water_, levels[ge::brush::kAmbientWater]);
-  bed_.target(sky_, levels[ge::brush::kAmbientSky]);
+  bed_.target(water_, levels[ge::bsp::kAmbientWater]);
+  bed_.target(sky_, levels[ge::bsp::kAmbientSky]);
   bed_.step(synth, dt);
 }
 

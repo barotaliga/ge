@@ -1,7 +1,7 @@
 ---
 title: Open a server's accounts in one place, for every kind of host
 date: 2026-11-13
-scope: engine/server/accounts.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/q1/net/qw_coop.cpp
+scope: engine/server/accounts.cpp, games/shooters_edge/client/listen/listen.cpp, games/shooters_edge/games/q1/net/qw_coop.cpp
 concepts: [server-accounts, listen-server-login, coop-login, own-master]
 ---
 

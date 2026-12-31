@@ -1,7 +1,7 @@
-// games/shooters_edge/q2/net/q2_mvd_relay.hpp: Quake II's multiview relay. A recording our server
-// made plays on a channel (`mvdplay`) and a stock client joins the relay: it lands in the Waiting
-// Room, goes on to the only channel and watches the match; its words answer as the relay's do
-// (the list of commands, chat among the channel's viewers and its flood rule, admin, follow, the
+// games/shooters_edge/games/q2/net/q2_mvd_relay.hpp: Quake II's multiview relay. A recording our
+// server made plays on a channel (`mvdplay`) and a stock client joins the relay: it lands in the
+// Waiting Room, goes on to the only channel and watches the match; its words answer as the relay's
+// do (the list of commands, chat among the channel's viewers and its flood rule, admin, follow, the
 // switch rules) and the operator's words list, pause, skip and end it. A relay dials our live
 // server's recorder over TCP (`mvdconnect`), says hello, starts the stream and lists its channel;
 // a wrong password destroys the connection in the server's words. A viewer's new name and leaving
@@ -16,25 +16,25 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_mvd_relay.hpp"
-#include "shooters_edge/q2/net/q2_mvd_server.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_mvd_relay.hpp"
+#include "shooters_edge/games/q2/net/q2_mvd_server.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

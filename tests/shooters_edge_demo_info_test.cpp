@@ -1,5 +1,5 @@
 // The demo watcher's table of every player and the player picked by name
-// (games/shooters_edge/client/demo_info.hpp), and a timedemo's record for timedemo.log
+// (games/shooters_edge/client/demos/demo_info.hpp), and a timedemo's record for timedemo.log
 // (timedemo.hpp's bench_dump_record): the rows in slot order with their codes filled and padded,
 // the header's words, unknown codes dropped, nothing for a one-player demo; names made plain and
 // searched; the record's shape.
@@ -17,10 +17,10 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/demo_info.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/demos/demo_info.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

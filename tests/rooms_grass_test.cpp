@@ -18,8 +18,8 @@
 #include <sstream>
 #include <string>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "grass/cover.hpp"
@@ -32,7 +32,7 @@
 namespace {
 
 namespace rm = ge::rooms;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gr = ge::grass;
 constexpr const char* kGolden = "tests/golden/rooms_grass.txt";
 

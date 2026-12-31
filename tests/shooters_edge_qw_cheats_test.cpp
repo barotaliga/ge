@@ -1,4 +1,4 @@
-// The classic server's cheat check (games/shooters_edge/q1/net/qw_cheats.hpp): a client whose
+// The classic server's cheat check (games/shooters_edge/games/q1/net/qw_cheats.hpp): a client whose
 // commands claim half again the time that passed is cut by the speed check every second and is out
 // within seconds; an honest client, a bot and a client whose packets bunch after a stall are
 // never flagged; a slot taken by a new client starts clean; and an out player's verdict reaches
@@ -14,9 +14,9 @@
 #include "net/report.hpp"
 #include "shooter/client.hpp"
 #include "shooter_loop_bench.hpp"
+#include "shooters_edge/games/q1/net/qw_cheats.hpp"
+#include "shooters_edge/games/q1/net/qw_stats.hpp"
 #include "shooters_edge/net/tally.hpp"
-#include "shooters_edge/q1/net/qw_cheats.hpp"
-#include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace gn = ge::net;

@@ -230,11 +230,11 @@ loud as the pool is near, wide and open there now, a hiss, the skin's ticks, and
 cracked plate and plunge where it happened. `lava_places` gives the pools to `lava_bed_update`.
 
 **In the classic games.** Every lava pool of a map is a body on the lake, those a map raises and
-drains too: each frame `move_liquids` (`kits/brush/app/bsp_liquids`) writes a moving pool's level, box
+drains too: each frame `move_liquids` (`kits/bsp/app/bsp_liquids`) writes a moving pool's level, box
 and floor where its brush model stands, and its lamps and haze go with it. `level_lava_lamps` gives each
 of a pool's lights the level of the lake under it, so the walls flicker with what is seen
 (`BspDraw::lava_levels`, a frame behind). What goes in is what the acid is told
-(`shooters_edge/client/acid_things`): a body, a gib, an item, a shot or a blast breaks the crust as hard
+(`shooters_edge/client/world/acid_things`): a body, a gib, an item, a shot or a blast breaks the crust as hard
 as it hits, what lies in it parts the plates, and a player's leap is a blow by how fast they fell. The
 sound is `client/lava_ear`: a bed for each lake, less behind a wall, gone 32 m off and in a paused game.
 
@@ -306,12 +306,12 @@ toxic slime 1, the sludge 0.6, the gel 0.4, the mucus 0.3, the tar 0.12).
 - **What it sounds like** (`engine/water/acid_sound.hpp`). A bed of four layers off the same list: the
   pool's simmer, the hiss and fizz of what it eats, the boil under a fierce one. A bite as a thing goes
   in, spits and small bubbles over it, a wet burst for each dome. `acid-audition` meters it.
-- **What the classic games tell it** (`games/shooters_edge/client/acid_things.hpp`, one path live, in
+- **What the classic games tell it** (`games/shooters_edge/client/world/acid_things.hpp`, one path live, in
   a recording and on TV; the modern look only). Every figure drawn by a slime within 15 m of the eye
   is measured where it stands (`figure_box.hpp`; a long lying body in runs along its length): walking
   and limp bodies, thrown gibs, items, crates, shots in flight, each by its model's matter. Shots and
   blasts are lines and points against the surface: the shared effects' (`acid_strikes.hpp`), and
-  Quake III's off its own scene (`q3/client/q3_strikes.hpp`). A thing through the surface opens a
+  Quake III's off its own scene (`games/q3/client/q3_strikes.hpp`). A thing through the surface opens a
   crater and throws a crown, once; a shot keeps its key while it is drawn. The drops take the map's
   light where they fly. One bed plays for the whole world off the nearest slime (`acid_ear.hpp`),
   with a burst for each dome. Damage and rules are not touched.
@@ -476,7 +476,7 @@ thins over two, and the char is gone about three seconds after it is out.
   glowing deep orange in the char's cracks while it is hot, and the acid's bleach and pits.
 - **The crust broken** where it fell in (`break_liquid_crust`).
 
-Shooter's Edge keeps one a body by entity (`client/burning.hpp`), under the switches `r_burning`
+Shooter's Edge keeps one a body by entity (`client/effects/burning.hpp`), under the switches `r_burning`
 (the body), `r_heathaze` (the shimmer) and `r_fumes` (the gas, base and stirred). The `se-burn`
 lab shows all of it on the shareware maps' lava and slime with the passes' cost.
 

@@ -1,14 +1,13 @@
 // LAB `se-client`: THE `shooters_edge` WINDOW'S FRAME WITHOUT A WINDOW. The fixture halls
-// (kits/brush) in a pack on the client's search path, the baseline mod as a listen server, the
+// (kits/bsp) in a pack on the client's search path, the baseline mod as a listen server, the
 // player spawned on a rocket launcher; he takes it, steps into the hall, looks straight down,
 // jumps and fires at the floor in the same frame: a ROCKET JUMP. The frame is drawn as the window
-// draws it (client/world_draw.hpp, the first-person eyes of client/present.hpp, the effects of
-// client/world_fx.hpp, the weapon in hand of client/held.hpp, the HUD of hud/layout.hpp) at three
-// moments: standing at the spawn, the
-// blast under him (the rocket's trail, the explosion's sparks and its light on the floor, the hit's
-// red flash), and the top of the jump looking down at the floor he left. The rise, the health it
-// cost and the effects thrown are deterministic metrics; the pictures are measured (each adapter
-// rasterises its own way).
+// draws it (client/world/world_draw.hpp, the first-person eyes of client/view/present.hpp, the
+// effects of client/effects/world_fx.hpp, the weapon in hand of client/held/held.hpp, the HUD of
+// hud/layout.hpp) at three moments: standing at the spawn, the blast under him (the rocket's trail,
+// the explosion's sparks and its light on the floor, the hit's red flash), and the top of the jump
+// looking down at the floor he left. The rise, the health it cost and the effects thrown are
+// deterministic metrics; the pictures are measured (each adapter rasterises its own way).
 //
 // With `--game=<folder>` (a game folder of packs, `--map=<name>` its map) the
 // lab draws that map instead, for PRIVATE pictures only: the player at the map's start looking
@@ -70,8 +69,8 @@
 #include <vector>
 
 #include "assets/sha256.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "core/math.hpp"
@@ -85,25 +84,31 @@
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/png.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/classicenhance/pipeline.hpp"
-#include "shooters_edge/classicenhance/texture.hpp"
-#include "shooters_edge/client/corners.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/map_line.hpp"
-#include "shooters_edge/client/own_maps_job.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/hud/corners.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/map_line.hpp"
+#include "shooters_edge/client/world/own_maps_job.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/enhance/pipeline.hpp"
+#include "shooters_edge/enhance/texture.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_native.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/gpu_se_client.hpp"
@@ -112,12 +117,6 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
@@ -137,12 +136,12 @@ constexpr const char* kShots[] = {"spawn", "blast", "peak"};
 
 // The halls with a deathmatch spot facing east and a rocket launcher under it, in a pack.
 bool halls_pack(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   f.entities.push_back(
       entity({{"classname", "info_player_deathmatch"}, {"origin", "128 192 40"}, {"angle", "0"}}));
   f.entities.push_back(entity({{"classname", "weapon_rocketlauncher"}, {"origin", "128 192 0"}}));
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error)) return false;
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &out, &error);
 }
 
@@ -158,7 +157,7 @@ void run(gl::Lab& lab) {
   std::string error;
   cl::SearchPath files;
   std::vector<uint8_t> pak;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!halls_pack(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error) ||
       !cl::baseline_progs(progs, error)) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
@@ -254,7 +253,7 @@ void run(gl::Lab& lab) {
   play(80, {});  // the spawn, the fall onto the launcher, picked up
   l.impulse = 7;
   play(80, {});
-  births.clear();  // the spawn's ash (client/warps.hpp) settled two seconds ago
+  births.clear();  // the spawn's ash (client/view/warps.hpp) settled two seconds ago
   ground = l.server->sv.edicts[1].origin.z;
   picture("AT THE SPAWN",
           "The fixture hall from the player's eyes at the deathmatch spot, facing east, the "
@@ -300,7 +299,7 @@ void run(gl::Lab& lab) {
   if (peak - ground < 100)
     lab.fail("the rocket jump rose only " + std::to_string(peak - ground) + " units",
              "Read the push and the rocket's blast "
-             "(games/shooters_edge/q1/server/rules_common_combat.cpp). "
+             "(games/shooters_edge/games/q1/server/rules_common_combat.cpp). "
              "Skill: "
              "shooter.");
   // With no adapter the same two metrics are written as zero, so the digest is one on every row.

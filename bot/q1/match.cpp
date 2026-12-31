@@ -35,21 +35,21 @@
 #include "core/math.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/record_cvars.hpp"
+#include "shooters_edge/client/demos/record_cvars.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_pov_record.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_pov_record.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -59,7 +59,7 @@ namespace {
 
 namespace bt = shooters_edge::bots;
 namespace gn = ge::net;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 

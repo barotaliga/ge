@@ -1,5 +1,5 @@
-// Tests: setv --watch (games/shooters_edge/q1/net/qw_watch_tv.hpp) on the simulated network. Our
-// classic server plays a match with a player running round; the node's watcher joins it as a
+// Tests: setv --watch (games/shooters_edge/games/q1/net/qw_watch_tv.hpp) on the simulated network.
+// Our classic server plays a match with a player running round; the node's watcher joins it as a
 // spectator and a game window's end (tv/net_link.hpp's TvClient) joins the node: it is sent the
 // match, which reads as a client recording. The node's record names the server it watches under
 // the game's protocol, so a hub finds it; a watcher the server drops is followed by a new
@@ -17,19 +17,19 @@
 #include <system_error>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/tv_live.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_watch_tv.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/tv/tv_live.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_watch_tv.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "tv/net_link.hpp"
 
 namespace cn = shooters_edge::net;
@@ -44,11 +44,11 @@ const std::string kMap = "maps/arena.bsp";
 
 // A version of the map, as a file.
 std::vector<uint8_t> version(int n) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   f.ambient += n;  // its own light, so its own checksum
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error), error);
   return bsp;
 }
 
@@ -61,7 +61,7 @@ void put(const std::filesystem::path& at, const std::vector<uint8_t>& bytes) {
 
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;

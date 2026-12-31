@@ -20,7 +20,7 @@
 
 #include <string>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 
 namespace shooters_edge::cli {

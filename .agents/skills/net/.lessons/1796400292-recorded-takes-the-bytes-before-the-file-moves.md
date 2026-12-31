@@ -1,7 +1,7 @@
 ---
 title: Work on a finished recording goes to a worker with the file's bytes, since the frame is short and the file may join a series
 date: 2026-12-04
-scope: games/shooters_edge/client/hot_append.cpp, engine/server/main.cpp
+scope: games/shooters_edge/client/demos/hot_append.cpp, engine/server/main.cpp
 concepts: [autorecord, worker-thread, hotspots, frame-time]
 ---
 

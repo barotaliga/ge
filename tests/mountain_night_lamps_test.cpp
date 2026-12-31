@@ -1,6 +1,6 @@
-// kits/mountain/app/night_lamps.hpp: the masts stand every 50 m down the piste off its left
-// edge, tall enough for its width, aimed across it and downhill and tipped down at least 15
-// degrees; the street lamps stand along every street but the car park's aisles, off the
+// games/fall_line/kits/mountain/app/night_lamps.hpp: the masts stand every 50 m down the piste off
+// its left edge, tall enough for its width, aimed across it and downhill and tipped down at least
+// 15 degrees; the street lamps stand along every street but the car park's aisles, off the
 // carriageway, facing it; the lamps come on with the dark and light a recreational night piste
 // to its class; every lit building spills its windows' light before its front; a lamp's shadow
 // key is its base and its index; the posts' meshes stand on their foot with the glass lit in the

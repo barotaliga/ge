@@ -47,8 +47,8 @@ episode hall stands open from the first visit, any episode can be played first, 
 on the HUD are only those taken in this game. The start map's own bars that need `registered`
 are the only gate [read: the engine sets nothing else].
 
-Ours [read]: `q1/server/campaign_episodes.hpp` and `campaign.cpp` (`keep_episodes`,
-`shut_episode_bars`): `sv_episodes_done`, archived by the window (`client/coop_mode.cpp`), is
+Ours [read]: `games/q1/server/campaign_episodes.hpp` and `campaign.cpp` (`keep_episodes`,
+`shut_episode_bars`): `sv_episodes_done`, archived by the window (`client/listen/coop_mode.cpp`), is
 added to the start map's `serverflags` on every start, including a new game, and the start map's
 registered-only triggers in front of episodes not yet open are rewritten into message triggers.
 So a fresh install opens episode 1 only; a done episode's gate shuts its hall; the HUD shows
@@ -66,7 +66,7 @@ this priority: quad pure blue (0, 0, 255) at 30/255; suit pure green at 20/255; 
 (100, 100, 100) at 100/255; pentagram yellow (255, 255, 0) at 30/255. The tint is on while the
 bit is set; no fade (a flicker at the end is the program's doing).
 
-Ours [read]: `client/world_fx.cpp` sets the quad and pentagram layers from the player entity's
+Ours [read]: `client/effects/world_fx.cpp` sets the quad and pentagram layers from the player entity's
 effect bits 64 and 128, and never sets the suit or ring layers (no code writes them). The
 single-player engine of this release defines only effect bits 1, 2, 4 and 8 [read], so its
 program cannot be relying on 64 or 128 [derived]: with the pack's program none of the four
@@ -82,7 +82,7 @@ Original [read]: the console command `bf` sets a gold tint (215, 186, 69) at 50/
 by 100/255 a second (gone in half a second). The program sends `bf` to the player with
 `stuffcmd` on every pickup; the client runs any stuffed text as console input.
 
-Ours [read]: `client/listen.cpp`'s `take_events` keeps only a stuffed `menu_loadgame`; every
+Ours [read]: `client/listen/listen.cpp`'s `take_events` keeps only a stuffed `menu_loadgame`; every
 other stuffed line is dropped, and no `bf` command exists in the window. So no pickup ever
 flashes, and anything else the program stuffs is lost too.
 
@@ -95,12 +95,12 @@ intermission message with no payload, the finale string, the cdtrack message wit
 and at entry the four statistics (total secrets, total monsters, secrets, monsters as 11 to 14)
 with their real values.
 
-Ours [read]: `q1/net/qw_frame.cpp` relays the program's all-clients and one-client byte streams to
+Ours [read]: `games/q1/net/qw_frame.cpp` relays the program's all-clients and one-client byte streams to
 a joiner only when they parse as the QuakeWorld protocol's messages (`well_formed`); a frame
 whose stream does not parse is dropped whole. In that protocol the intermission (30) carries a
-position and angles and the cdtrack (32) one byte (`q1/net/qw_svc.cpp`), so the program's payload-
+position and angles and the cdtrack (32) one byte (`games/q1/net/qw_svc.cpp`), so the program's payload-
 less intermission and two-byte cdtrack fail to parse, and that frame's other messages (a kill,
-a secret) go with them [derived]. `q1/net/qw_signon.cpp` sends statistics 11 to 14 as 0 at every
+a secret) go with them [derived]. `games/q1/net/qw_signon.cpp` sends statistics 11 to 14 as 0 at every
 spawn [read]. A joiner therefore sees no intermission screen or finale text, and his solo panel
 shows zero totals. The window's own player and its companions are local and unaffected.
 
@@ -163,9 +163,9 @@ the server sends them (the program moves the player to its intermission spot), w
 sway forced on at scale 1 (pitch and yaw 0.3°, roll 0.1°, at 1, 2 and 0.5 radians a second), no
 bob, no roll, and the held weapon not drawn. The player's mouse changes nothing on screen.
 
-Ours [read]: `client/present.cpp` builds the intermission view as any other frame from
-`listen.view`, which the mouse keeps turning after the program's setangle (`client/main.cpp`'s
-`turn_view` runs every frame); idle sway is 0. `client/held.cpp`'s `step_held` hides the
+Ours [read]: `client/view/present.cpp` builds the intermission view as any other frame from
+`listen.view`, which the mouse keeps turning after the program's setangle (`client/window/main.cpp`'s
+`turn_view` runs every frame); idle sway is 0. `client/held/held.cpp`'s `step_held` hides the
 weapon only when the player is dead (the demo path hides it at the intermission, the listen
 path does not), so the weapon stays drawn unless the program empties the weapon model [derived:
 what the program does to the weapon model is not settled by the engine source].
@@ -179,10 +179,10 @@ solo panel (as if the scores key were held); the roll is fixed at 80°; the weap
 at once; the eye stands at the program's view offset (the program lowers it on death and raises
 it for a gibbed head).
 
-Ours [read]: `client/scores.cpp`'s `scores_screen` shows the solo panel in a campaign only while
+Ours [read]: `client/hud/scores.cpp`'s `scores_screen` shows the solo panel in a campaign only while
 the scores key is held. The roll is 80° (`kDeadRollDeg`, a match). The weapon sinks out of view
 over time (`view/hand.hpp`). The eye is fixed 16 units under the origin while dead
-(`client/view.cpp`, `kDeadEyeUnits`), whatever the program sets, so a gibbed player's raised eye
+(`client/view/view.cpp`, `kDeadEyeUnits`), whatever the program sets, so a gibbed player's raised eye
 is lost too.
 
 ## 11. The centre print (rank 2)
@@ -204,8 +204,8 @@ config. Separately, a game with one player stops while the menu, console or chat
 game with more than one never stops for them.
 
 Ours [read]: in a campaign the window has no `pause` command (the server's own `pause` exists
-only on the match's command path, `q1/server/commands.cpp`, which the window's console does not
-reach for a campaign), so the key does nothing and there is no picture. `client/main.cpp` stops
+only on the match's command path, `games/q1/server/commands.cpp`, which the window's console does not
+reach for a campaign), so the key does nothing and there is no picture. `client/window/main.cpp` stops
 the campaign whenever the console or menu is open, in coop too, including a networked coop whose
 joiners then freeze with it. Whether our chat line pauses a single-player game (the original's
 does) was not checked.
@@ -234,8 +234,8 @@ Original [read]: at every map start the server sends the world's `sounds` as the
 client plays it, always looping. The program's own cdtrack messages (it sends one at the
 intermission and at episode ends) change the track the same way.
 
-Ours [read]: `client/take_in.cpp`'s `level_music` plays the map's `sounds` track, looped (a
-match). `client/campaign_view.cpp` records the program's cdtrack and nothing plays it, so the
+Ours [read]: `client/content/take_in.cpp`'s `level_music` plays the map's `sounds` track, looped (a
+match). `client/listen/campaign_view.cpp` records the program's cdtrack and nothing plays it, so the
 intermission and finale tracks never start and the level's track runs on.
 
 ## 15. The attract loop (rank 2)
@@ -247,7 +247,7 @@ follows). ESCAPE from the main menu restores the loop and starts the next demo i
 The loop stops for good on `map`, `connect`, `load`, `playdemo` by hand, or an error. `demos`
 returns to the loop, `stopdemo` stops the demo playing.
 
-Ours [read]: `client/main.cpp` with `menu_attract` (`auto`: the profile's list, not the pack's
+Ours [read]: `client/window/main.cpp` with `menu_attract` (`auto`: the profile's list, not the pack's
 config) opens the menu at once over the first recording, and the recordings keep cycling behind
 the menu; ESCAPE closes the menu to watch.
 
@@ -258,7 +258,7 @@ clock as the client last heard it, which starts at 1.0 s on every map and runs t
 before anyone enters; after a load it continues the saved clock. Shown as whole minutes and
 seconds (truncated).
 
-Ours [read]: `client/scores.cpp` subtracts `entered_at`, the server's time when the player
+Ours [read]: `client/hud/scores.cpp` subtracts `entered_at`, the server's time when the player
 entered (1.2 s or later on a fresh map; 1.2 s after loading a classic save), so both read about
 1.2 s less [derived].
 
@@ -271,7 +271,7 @@ s11.sav from the game folder, turns underscores back into spaces, and shows "---
 ---" for a missing one. `save` prints "Saving game to <path>..." and "done."; `load` prints
 "Loading game from <path>...". The menu's SAVE runs `save s<n>`, a classic text file.
 
-Ours [read]: `q1/server/q1_save.cpp`'s comment is the title (or the map's name) then " kills:" with
+Ours [read]: `games/q1/server/q1_save.cpp`'s comment is the title (or the map's name) then " kills:" with
 unpadded numbers, any length; the menu's empty slot reads "- EMPTY -"; `save` prints "saved
 <name>"; the menu's SAVE writes our own save (`saves/s<n>.save`), the classic file only when
 asked for by a name ending in .sav.
@@ -310,7 +310,7 @@ Original [read]: a level change stops all sounds and shows gfx/loading.lmp, the 
 until the client is in; each map start prints a "VERSION 1.09 SERVER (<crc> CRC)" line and a
 rule with the level's title in the console (cleared from the notify lines when loading ends).
 Ours [read]: a spinner over the old world while the new one is made; no such lines. `demos`
-lists the game's recordings (`client/game_adapter.cpp`); `startdemos` and `stopdemo` do not
+lists the game's recordings (`client/module/game_adapter.cpp`); `startdemos` and `stopdemo` do not
 exist.
 
 ## 22. host_framerate (rank 3)
@@ -452,7 +452,7 @@ Original [read]: the host frame is the real time since the last, at most 72 a se
   of water or deeper liquid). Nothing updates the tint while the console is forced full screen,
   because the view is not rendered then.
 - Ours [read]: chosen by the program's `waterlevel` being 3 and its `watertype`
-  (`client/world_fx.cpp`). That differs in noclip, at the intermission, and where the eye and the
+  (`client/effects/world_fx.cpp`). That differs in noclip, at the intermission, and where the eye and the
   body are in different leaves (the surface line).
 
 ### F5. The powerup tint
@@ -495,12 +495,12 @@ Original [read]: the host frame is the real time since the last, at most 72 a se
   - `skill <n>` on the server: sets the setting, which takes effect at the next map start (and at once wherever the program reads the setting).
 - **Ours** [read]:
   - `bf` is dropped (row 3). It is the only stuffed command this program sends [derived from its strings].
-  - `restart` and `skill` reach our server's console through `localcmd` (`q1/server/commands.cpp`), so those match.
+  - `restart` and `skill` reach our server's console through `localcmd` (`games/q1/server/commands.cpp`), so those match.
   - `menu_loadgame` is the re-release's program, not this one.
 
 ## The final boss's death and the game's ending (clean-room answers, 2026-11-26)
 
-Ours follows this since the PR that rebuilt the ending (`games/shooters_edge/q1/server/rules_campaign_bosses.cpp`), keeping our own closing words and falling back to the start when a map has no intermission spot or no teleport ball instead of stopping. Marks as below: [read], [derived], [engine], [open].
+Ours follows this since the PR that rebuilt the ending (`games/shooters_edge/games/q1/server/rules_campaign_bosses.cpp`), keeping our own closing words and falling back to the start when a map has no intermission spot or no teleport ball instead of stopping. Marks as below: [read], [derived], [engine], [open].
 
 Time origin: t = 0 is the server frame in which the telefrag blow lands. A monster's animation
 frame lasts 0.1 s [read].

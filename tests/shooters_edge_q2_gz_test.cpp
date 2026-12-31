@@ -1,5 +1,5 @@
-// Tests: Ground Zero's rules (games/shooters_edge/q2/server/q2_gz.hpp): the chainfist, the ETF
-// rifle, the plasma beam, the disruptor, the prox mine, the tesla and the A-M bomb on a hall,
+// Tests: Ground Zero's rules (games/shooters_edge/games/q2/server/q2_gz.hpp): the chainfist, the
+// ETF rifle, the plasma beam, the disruptor, the prox mine, the tesla and the A-M bomb on a hall,
 // double damage's multiplier, the obituaries' words and the ammo a dry body turns to.
 //
 // ge:summary Tests: Ground Zero's weapons, mines and bomb, double damage, obituaries
@@ -12,23 +12,23 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_fight_kit.hpp"
-#include "shooters_edge/q2/server/q2_gz.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/games/q2/server/q2_gz.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using sv::SqWeapon;

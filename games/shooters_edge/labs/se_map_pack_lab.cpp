@@ -24,21 +24,21 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/map_pack_build.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/lzma.hpp"
 #include "vfs/map_pack.hpp"
@@ -72,9 +72,9 @@ const char* state_name(cc::NeedState s) {
 
 // The fixture halls with entities that name a sound, a model and a sound the game has already.
 bool halls(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture map = ge::brush::sample_fixture();
+  ge::bsp::Fixture map = ge::bsp::sample_fixture();
   const auto entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
-    ge::brush::Entity e;
+    ge::bsp::Entity e;
     for (auto& [k, v] : pairs) e.pairs.emplace_back(std::move(k), std::move(v));
     return e;
   };
@@ -82,7 +82,7 @@ bool halls(std::vector<uint8_t>& out, std::string& error) {
   map.entities.push_back(entity({{"classname", "item_flag"}, {"mdl", "progs/flag.mdl"}}));
   map.entities.push_back(entity({{"classname", "ambient_drip"}, {"noise", "ambience/drip1.wav"}}));
   map.entities.push_back(entity({{"classname", "speaker"}, {"noise", "speech/lost.wav"}}));
-  return ge::brush::write_bsp(map, ge::brush::Family::v29, &out, &error);
+  return ge::bsp::write_bsp(map, ge::bsp::Family::v29, &out, &error);
 }
 
 // What each client of the round trip fetched.
@@ -110,7 +110,7 @@ bool round_trip(const std::string& name, const std::vector<uint8_t>& pack,
     return f != nullptr && vfs::read(in_pack, *f, bytes, nullptr);
   };
   cfg.map_pack = [&](const std::string& asked) { return asked == map_file ? name : std::string(); };
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!sv::build_test_mod(progs, error)) return false;
   sv::QcServerOptions so;
   so.loop.max_edicts = 1024;
@@ -176,7 +176,7 @@ void run(gl::Lab& lab) {
   const fs::path base = root / std::string(q1.base_dir);
   std::vector<uint8_t> map;
   if (!halls(map, error)) {
-    lab.fail("se-map-pack: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    lab.fail("se-map-pack: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
   const std::vector<uint8_t> hum(4000, 3), flag(2500, 4), light(1200, 5), drip(900, 6);

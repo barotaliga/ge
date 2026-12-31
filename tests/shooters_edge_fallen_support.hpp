@@ -1,5 +1,6 @@
-// What the tests of Shooter's Edge's fallen bodies (client/fallen.hpp) share: a made-up man with a
-// rifle (engine/ragdoll/mannequin.hpp) standing in the world, his bones, and floors to fall on.
+// What the tests of Shooter's Edge's fallen bodies (client/figures/fallen.hpp) share: a made-up man
+// with a rifle (engine/ragdoll/mannequin.hpp) standing in the world, his bones, and floors to fall
+// on.
 //
 // ge:summary A made-up man, his bones and the floors he falls on, for the fallen bodies' tests
 // ge:keywords test ragdoll fallen makeup mannequin support floor
@@ -11,7 +12,7 @@
 
 #include "ragdoll/mannequin.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/fallen.hpp"
+#include "shooters_edge/client/figures/fallen.hpp"
 
 namespace ge::test {
 

@@ -4,7 +4,7 @@
 // ge:summary Tests: Return to Castle Wolfenstein's notebook, papers, books and briefing run
 // ge:keywords rtcw menu pages rtcw_pages notebook briefing clipboard showpage test
 // ge:skill ui testing
-#include "shooters_edge/rtcw/menu/rtcw_pages.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_pages.hpp"
 
 #include <algorithm>
 #include <string>
@@ -12,7 +12,7 @@
 
 #include "check.hpp"
 #include "gen3/keys.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_items.hpp"
 
 namespace gn = ge::gen3;
 namespace menu = shooters_edge::menu;

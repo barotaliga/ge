@@ -1,7 +1,7 @@
 // Shooter's Edge's loading screen (games/shooters_edge/menu/loading_page.hpp, shell_plate.hpp and
-// client/loading_screen.hpp): the bar moves with the work and never back, a start's steps and its
-// first map share one bar, the page ends when nothing is coming, the logo and the words fit every
-// screen, and the plate is a picture, the same each time.
+// client/window/loading_screen.hpp): the bar moves with the work and never back, a start's steps
+// and its first map share one bar, the page ends when nothing is coming, the logo and the words fit
+// every screen, and the plate is a picture, the same each time.
 //
 // ge:summary Tests the loading screen: the bar, a start's run of it, the page's fit, the plate
 // ge:keywords test shooters-edge loading-screen progress bar logo plate console-background
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/loading_screen.hpp"
+#include "shooters_edge/client/window/loading_screen.hpp"
 #include "shooters_edge/menu/loading_page.hpp"
 #include "shooters_edge/menu/shell_plate.hpp"
 #include "ui/raster.hpp"

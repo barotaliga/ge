@@ -360,7 +360,7 @@ function selftest() {
     ok = false;
   }
   // A game module's tests take the module's own tier (tests/<module>_*.cpp), a GPL-3.0 module's too.
-  for (const m of ["games/shooters_edge/q3", "games/shooters_edge/rtcw"]) {
+  for (const m of ["games/shooters_edge/games/q3", "games/shooters_edge/games/rtcw"]) {
     if (!existsSync(join(ROOT, m, "LICENSE.md"))) continue;
     const want = licenceOf(join(ROOT, m, "LICENSE.md")).side;
     const got = licenceOf(join(ROOT, "tests", `${m.split("/").pop()}_example_test.cpp`)).side;

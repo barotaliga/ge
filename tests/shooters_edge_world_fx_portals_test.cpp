@@ -1,13 +1,14 @@
-// What a teleporter's water is told (games/shooters_edge/client/world_fx_portals.cpp): who came out
-// of one, and the ways of what flew through it, its last way running on past where it ended.
+// What a teleporter's water is told (games/shooters_edge/client/effects/world_fx_portals.cpp): who
+// came out of one, and the ways of what flew through it, its last way running on past where it
+// ended.
 //
 // ge:summary Tests what stirs a teleporter's water: who came out of one, what flew through it
 // ge:keywords test came_through teleporter portal water world-fx step_fx_portals missile
 // ge:skill shooter testing
 #include "check.hpp"
 #include "core/math.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx_internal.hpp"
 
 namespace cl = shooters_edge::client;
 

@@ -10,7 +10,7 @@
 #include <cstdlib>
 #include <string>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/num.hpp"
 
 namespace ge::classic {
@@ -33,16 +33,16 @@ sh::Vec3f vec_of(const std::string& text) {
 }
 
 // An entity's angles as the game reads them: `angles` whole, else `angle` as the yaw.
-sh::Vec3f angles_of(const ge::brush::Entity& e) {
+sh::Vec3f angles_of(const ge::bsp::Entity& e) {
   if (!e.get("angles").empty()) return vec_of(e.get("angles"));
   if (!e.get("angle").empty()) return {0, std::strtof(e.get("angle").c_str(), nullptr), 0};
   return {};
 }
 
 // The first entity named `name`, in the level's order; nullptr none.
-const ge::brush::Entity* named(const ge::brush::Map& map, const std::string& name) {
+const ge::bsp::Entity* named(const ge::bsp::Map& map, const std::string& name) {
   if (name.empty()) return nullptr;
-  for (const ge::brush::Entity& e : map.entities)
+  for (const ge::bsp::Entity& e : map.entities)
     if (e.get("targetname") == name) return &e;
   return nullptr;
 }
@@ -51,17 +51,17 @@ constexpr sh::Vec3f kGrow{sh::kTeleLinkGrow, sh::kTeleLinkGrow, sh::kTeleLinkGro
 
 }  // namespace
 
-sh::Teleporters q1_teleporters(const ge::brush::Map& map) {
+sh::Teleporters q1_teleporters(const ge::bsp::Map& map) {
   sh::Teleporters out;
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     if (e.get("classname") != "trigger_teleport" || !e.get("targetname").empty()) continue;
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
     const int k = std::atoi(model.c_str() + 1);
     if (k <= 0 || static_cast<size_t>(k) >= map.models.size()) continue;
-    const ge::brush::Entity* d = named(map, e.get("target"));
+    const ge::bsp::Entity* d = named(map, e.get("target"));
     if (d == nullptr || d->get("classname") != "info_teleport_destination") continue;
-    const ge::brush::Model& m = map.models[static_cast<size_t>(k)];
+    const ge::bsp::Model& m = map.models[static_cast<size_t>(k)];
     const sh::Vec3f at = vec_of(e.get("origin"));  // a brush entity's origin, 0 0 0 when none
     sh::Teleporter t;
     t.lo = at + sh::Vec3f{m.mins[0], m.mins[1], m.mins[2]} - kGrow;
@@ -74,11 +74,11 @@ sh::Teleporters q1_teleporters(const ge::brush::Map& map) {
   return out;
 }
 
-sh::Teleporters q2_teleporters(const ge::brush::Map& map) {
+sh::Teleporters q2_teleporters(const ge::bsp::Map& map) {
   sh::Teleporters out;
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     if (e.get("classname") != "misc_teleporter") continue;
-    const ge::brush::Entity* d = named(map, e.get("target"));
+    const ge::bsp::Entity* d = named(map, e.get("target"));
     if (d == nullptr) continue;
     const std::string& kind = d->get("classname");
     if (kind != "misc_teleporter_dest" && kind != "info_notnull") continue;
@@ -99,7 +99,7 @@ namespace {
 
 // A push trigger's way, as both games' rules read it: −1 up, −2 down, else the forward of its
 // angles (`angles`, or `angle` as the yaw); no angle at all: none.
-sh::Vec3f push_way(const ge::brush::Entity& e) {
+sh::Vec3f push_way(const ge::bsp::Entity& e) {
   const std::string& angle = e.get("angle");
   if (!angle.empty()) {
     const float a = std::strtof(angle.c_str(), nullptr);
@@ -112,16 +112,16 @@ sh::Vec3f push_way(const ge::brush::Entity& e) {
 }
 
 // The level's trigger_push entities that stay (spawnflag 1 clear) with a brush model's box.
-sh::Teleporters pushers(const ge::brush::Map& map, bool q2) {
+sh::Teleporters pushers(const ge::bsp::Map& map, bool q2) {
   sh::Teleporters out;
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     if (e.get("classname") != "trigger_push") continue;
     if ((std::atoi(e.get("spawnflags").c_str()) & 1) != 0) continue;  // gone after one touch
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
     const int k = std::atoi(model.c_str() + 1);
     if (k <= 0 || static_cast<size_t>(k) >= map.models.size()) continue;
-    const ge::brush::Model& m = map.models[static_cast<size_t>(k)];
+    const ge::bsp::Model& m = map.models[static_cast<size_t>(k)];
     const sh::Vec3f at = vec_of(e.get("origin"));
     float speed = std::strtof(e.get("speed").c_str(), nullptr);
     if (speed == 0) speed = kPushSpeed;
@@ -140,24 +140,24 @@ sh::Teleporters pushers(const ge::brush::Map& map, bool q2) {
 
 }  // namespace
 
-sh::Teleporters q1_pushers(const ge::brush::Map& map) { return pushers(map, false); }
-sh::Teleporters q2_pushers(const ge::brush::Map& map) { return pushers(map, true); }
-sh::Teleporters level_pushers(const ge::brush::Map& map) {
-  return pushers(map, map.family == ge::brush::Family::v38);
+sh::Teleporters q1_pushers(const ge::bsp::Map& map) { return pushers(map, false); }
+sh::Teleporters q2_pushers(const ge::bsp::Map& map) { return pushers(map, true); }
+sh::Teleporters level_pushers(const ge::bsp::Map& map) {
+  return pushers(map, map.family == ge::bsp::Family::v38);
 }
 
-sh::Teleporters level_teleporters(const ge::brush::Map& map) {
-  return map.family == ge::brush::Family::v38 ? q2_teleporters(map) : q1_teleporters(map);
+sh::Teleporters level_teleporters(const ge::bsp::Map& map) {
+  return map.family == ge::bsp::Family::v38 ? q2_teleporters(map) : q1_teleporters(map);
 }
 
-std::vector<sh::Vec3f> teleport_exits(const ge::brush::Map& map) {
+std::vector<sh::Vec3f> teleport_exits(const ge::bsp::Map& map) {
   std::vector<sh::Vec3f> out;
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     const std::string& is = e.get("classname");
     if (is != "trigger_teleport" && is != "misc_teleporter" && is != "target_teleporter") continue;
     const std::string& target = e.get("target");
     if (target.empty()) continue;
-    for (const ge::brush::Entity& to : map.entities) {
+    for (const ge::bsp::Entity& to : map.entities) {
       if (to.get("targetname") != target) continue;
       const sh::Vec3f at = vec_of(to.get("origin"));
       if (std::ranges::none_of(

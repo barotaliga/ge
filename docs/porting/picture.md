@@ -44,21 +44,21 @@ without it:
 | --- | --- | --- |
 | Engine | `engine/render/` (`frame.hpp`, `lights.hpp`, `shadows.hpp`, `sky.hpp`, `water.hpp`, `liquid.hpp`, `fog.hpp`, `bloom.hpp`, `post.hpp`, `grade.hpp`, `taa.hpp`, `particles.hpp`, `explosion.hpp`, `beam.hpp`, `muzzle.hpp`, `flame.hpp`, `body_burn.hpp`, `mirror.hpp`, `underwater.hpp`, `precip.hpp`) | Every mechanism: the pass table, real-time lights and shadows, the sky and clouds, water and liquids, fog, bloom and the palette grade, particles, blasts, beams, flames (`docs/rendering.md`) |
 | Engine | `engine/detail/decals.hpp`, `hits.hpp`, `surfaces.hpp` | Decals that age (scorch, bullet holes, blood), the marks a fight leaves, a surface's stuff from its texture's name |
-| Brush plugin | `kits/brush/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
-| Brush plugin | `kits/brush/app/bsp_sky.hpp`, `sky_moods.hpp` (a game brings a table of its maps' skies, `ClientModule::sky_rows`: `docs/classic-enhance.md` § The skies), `bsp_glass.hpp` (and of the pictures that are windows, `ClientModule::window_rows`: § The windows there), `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_air.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
+| Brush plugin | `kits/bsp/app/bsp_draw.hpp` and its `Options` | THE WORLD RENDERER for every map family: classic or modern, our sky, our liquids, real-time lights; one `Options` field per enhancement |
+| Brush plugin | `kits/bsp/app/bsp_sky.hpp`, `sky_moods.hpp` (a game brings a table of its maps' skies, `ClientModule::sky_rows`: `docs/classic-enhance.md` § The skies), `bsp_glass.hpp` (and of the pictures that are windows, `ClientModule::window_rows`: § The windows there), `sky_box.hpp`, `bsp_fog.hpp`, `bsp_liquids.hpp`, `bsp_flames.hpp`, `bsp_air.hpp`, `bsp_views.hpp`, `light_grid.hpp`, `casters.hpp`, `bsp_cull.hpp` | A map's sky picked by its texture, its own sky box, its fog areas, its liquids as bodies, its torches as flames, weather, mirrors, the light grid, moving casters, the cull |
 | Classic plugin | `games/shooters_edge/classic/app/look.hpp` | THE TWO LOOKS: `vid_classic`, the picture's `r_` cvars with a game's defaults, the stops (off, low, medium, high) of shadows, water and skies; `world_options` maps the switches to the renderer's `Options` |
 | Classic enhance | `games/shooters_edge/classic/enhance_switches.hpp` | One classic-enhance switch per effect, the catalog `kSwitches` (textures, relief, glow, rebake, shadows, decals, water, lava, slime, teleports, skies, flames, muzzles, explosions, trails, hits, blood, beams, warps, burning, fog, clouds, weather, reflections, bloom, models, smooth, weapons, sounds, acoustics, ...) |
-| Classic enhance | `games/shooters_edge/classicenhance/texture.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures drawn large by the texture grower with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
+| Classic enhance | `games/shooters_edge/enhance/texture.hpp`, `lightmaps.hpp`, `replace.hpp` | Textures drawn large by the texture grower with height, normal, roughness and glow maps; lightmaps rebaked; the pack's effects the engine replaces |
 | Shell | `games/shooters_edge/app/look.hpp`, `effects.hpp`, `muzzle.hpp`, `weapon_fx.hpp`, `monster_fx.hpp`; `menu/quality.hpp` | The game's effects joined to the plugin's look: trails, bursts, dynamic lights, muzzle fire, the weapons' and monsters' modern effects, the picture's quality 0 to 10 (`r_quality`) |
-| Shell | `games/shooters_edge/client/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
+| Shell | `games/shooters_edge/client/world/world_draw.hpp`, `world_extras.hpp`, `world_fx.hpp`, `warps.hpp`, `burning.hpp` | The window's frame: the map, effects, sky, bloom, post; water, lava, flames and weather by switch; arrivals; bodies burning |
 
 ## Each game's
 
 | | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
 | Light | grey lightmaps with styles | coloured lightmaps (texel times luxel over 128), lamps and sky faces emit | lightmaps and a light grid; shaders | sector light levels, no lightmaps: the converted map baked or lit live |
-| The look's input | `client/world_draw.cpp` as both | Quake II's effect and render bits (`games/shooters_edge/q2/defs/q2_look.hpp`) | its material scripts, stage by stage (`kits/brush/material.hpp`); the drawer `client/world_materials.hpp` in both looks | the palette and colour map (`engine/vfs/palette.hpp`) |
-| Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name (`q3/client/q3_world_fx`, `q3_effect_meshes`) | its own sprites' effects |
+| The look's input | `client/world/world_draw.cpp` as both | Quake II's effect and render bits (`games/shooters_edge/games/q2/defs/q2_look.hpp`) | its material scripts, stage by stage (`kits/bsp/material.hpp`); the drawer `client/world/world_materials.hpp` in both looks | the palette and colour map (`engine/vfs/palette.hpp`) |
+| Effects | `app/effects.hpp` (its fog at a warp, its trails) | its own: `q2_teleport_burst` and kin, rail, bolts, lasers | its own, by name (`games/q3/client/q3_world_fx`, `q3_effect_meshes`) | its own sprites' effects |
 | Status | done | done, every switch checked (M18v6e) | done (`docs/goals/M65.md`) | research (`docs/porting-sprite-games.md`) |
 
 ## Adding a game
@@ -87,23 +87,23 @@ without it:
 Above quality 0 a map is lit by what is seen shining in it, not by the light painted on its walls
 (`r_living`; `docs/classic-enhance.md` § The lamps). A new game gives:
 
-1. **What in its maps shines**: its light entities read into `brush::Map`'s lights, and which of its
-   textures or materials are lamps (`kits/brush/light_sources.hpp`: a lamp, the sky, a glowing pool,
+1. **What in its maps shines**: its light entities read into `bsp::Map`'s lights, and which of its
+   textures or materials are lamps (`kits/bsp/light_sources.hpp`: a lamp, the sky, a glowing pool,
    or a fill light that hangs in the air with nothing at it).
 2. **What suits its maps**: its row in `classic/map_look.cpp` (`MapLook`, found by the map's family
    and version). `living` says how much of the painted mood is kept, how bright, how dark and how
    much a fog gives back; the rest of the row says how its sky, its air, its fields, its textures'
    rate and its models' light are drawn. The drawing code asks the row and never the game's name.
-3. **The lamps hung at its fill lights** (`r_lamps`, `client/hung_lamps.hpp`): a set of our own models
+3. **The lamps hung at its fill lights** (`r_lamps`, `client/world/hung_lamps.hpp`): a set of our own models
    in the game's own style, and the textures' words that say whether caged lamps or torches belong in
    a map (the row's `lamps`: `LampRow`, read by `suits_lamps`). A game with a torch model of its own hangs that
    one (`LampModels::torch`).
 4. **Its figures, items and held weapon handed to the frame's figures.** They take the light of the
    same lamps, from the side the lamp stands on, and shade each other. A game whose models are
-   vertex frames gets it from the shared drawer (`client/model_lamps.hpp`). A game whose models are
+   vertex frames gets it from the shared drawer (`client/figures/model_lamps.hpp`). A game whose models are
    drawn through materials gives each thing's place and size (`WorldThings`) and
-   `client/things_living.hpp` does the rest: a material lit by the level's light grid takes the
-   lamps, one that glows or holds its own colour keeps it (`kits/brush/app/material_living.hpp`).
+   `client/figures/things_living.hpp` does the rest: a material lit by the level's light grid takes the
+   lamps, one that glows or holds its own colour keeps it (`kits/bsp/app/material_living.hpp`).
    No side of a thing falls below what the game's own rule gives that side there
    (`least_living_light`): lamp and room are raised alike, and the room gives what a side then still
    lacks, so a player in a dim hall or seen against the lamps is seen as well as at quality 0. The
@@ -121,7 +121,7 @@ Prove it on a dark room, a room with a lamp in view and a yard, each beside qual
 
 `vid_ref soft` (the classic look's default; `games/shooters_edge/classic/app/look.hpp`) draws the world as the
 games' software renderers did, so quality 0 matches their pictures pixel for pixel. Where it lives:
-`kits/brush/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
+`kits/bsp/app/bsp.wgsl` (`soft_texel`, `soft_sky`), `bsp_draw.cpp` (`soft_face_mips`) and
 `draw_data.hpp` (`Scene::palette_indices`, `Scene::colormap`, `set_colormap`); each game's rule is
 data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `colormap`, `light_step`,
 `light_brightest`).
@@ -151,8 +151,8 @@ data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `col
   `8 + 8 sin(2 pi i / 128)` where `i` is the other axis's whole texel plus `20 t`, mod 128, and the
   texel taken mod 64. Every warped face counts from the same origin, so the waves run on across
   the faces' seams.
-- **Models** (`client/world_models.cpp`, `InPlace::soft_light`): one grey light from the floor
-  under the model (Quake II's read down the map's tree from its origin, `ge::brush::light_point`,
+- **Models** (`client/world/world_models.cpp`, `InPlace::soft_light`): one grey light from the floor
+  under the model (Quake II's read down the map's tree from its origin, `ge::bsp::light_point`,
   the luxel's brightest channel), its ambient that level plus any
   dynamic light, held to 128, its shade the same level (Quake II's with the dynamic light too)
   held so the two stay at 192 or under, lit from the map's +x whichever way the eye looks. A level shows a texel at `level / 128` of its painted value, so the shader's line from
@@ -165,7 +165,7 @@ data in its content row (`games/shooters_edge/classic/content/profile.hpp`: `col
 ## The 3D-card look (`vid_ref gl`)
 
 `vid_ref gl` (Quake II's own name for the switch, taken for every game) draws the classic look as the
-games' 3D-card renderers did (`Options::gl_*` in `kits/brush/app/bsp_draw.hpp`, `gl_filtered`
+games' 3D-card renderers did (`Options::gl_*` in `kits/bsp/app/bsp_draw.hpp`, `gl_filtered`
 in `bsp.wgsl`; each game's numbers in its content row: `gl_gamma`, `gl_light_gain`,
 `gl_light_cap`):
 
@@ -210,7 +210,7 @@ colours. The faces are blended a layer at a time, farthest first (`over_layers`:
 layer after the last one that holds a face it overlaps on the screen), each layer's face numbers
 drawn first so its texels step in 16-pixel spans from the face's own row start. A layer costs four
 passes, so a face the map's visibility hides from the eye joins none, and a layer's passes touch only
-the box of pixels its faces cover (`over_boxes`, `kits/brush/app/screen_box.hpp`). A face's picture
+the box of pixels its faces cover (`over_boxes`, `kits/bsp/app/screen_box.hpp`). A face's picture
 slides only when the face's own flag says so (`Surface::flowing`): one texture may flow on one
 face and stand on another.
 
@@ -222,8 +222,8 @@ The exit and each map's score: `docs/goals/M71.md`.
 | --- | --- | --- |
 | Coloured light carried through the modern look | Quake II | `bsp_draw.hpp`; any family with RGB lightmaps |
 | The maps' light as a setting (`intensity`, `r_modulate`) | Quake II | `look.hpp`'s `light_intensity` and kin, both looks; Quake keeps 2, 1 |
-| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `games/shooters_edge/q2/defs/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
-| Signs over players' heads, a mark over a flag's carrier (`r_player_signs`, `r_carrier_mark`) | Quake III Arena, the objective games | `genres/shooter/signs.hpp`, `client/signs.hpp`; off where a game never had them |
+| A power's coloured shell, an item's pulse (`r_powershells`, `r_itempulse`) | Quake II | `games/shooters_edge/games/q2/defs/q2_look.hpp`'s `power_look`; on in Quake II, off in Quake |
+| Signs over players' heads, a mark over a flag's carrier (`r_player_signs`, `r_carrier_mark`) | Quake III Arena, the objective games | `genres/shooter/signs.hpp`, `client/hud/signs.hpp`; off where a game never had them |
 | A map's own fog, sky box and its turn | the later clients of both | `bsp_fog.hpp`, `sky_box.hpp`, `map_fog.hpp` |
 | Real-time lights and shadows, our sky, water, lava, slime, bloom, upscaled textures | ours | classic-enhance switches, every family |
 
@@ -232,7 +232,7 @@ The exit and each map's score: `docs/goals/M71.md`.
 | A fixed 8-bit picture | the modern look; Quake's classic look keeps it by `palette_grade`, chosen, not forced; Quake II's classic look is full colour, as its renderer drew |
 | A tone curve's toe on painted-dark textures | neither look has it (`PostSettings::toe`): it sank the classic games' greys and blues to brown |
 | Liquids as flat warped faces | bodies of our water and liquids (`bsp_liquids.hpp`) |
-| A teleporter's water with no splash, or none at all | hand every shot, missile and warp to `FxFrame::portals` (`client/world_fx_portals.cpp`); its face is told by `portal_face` (`brush/windows.hpp`): a liquid named as a teleporter, or a material's `portal`; an upright round mesh is a column (`column_of`), any other shape keeps the field |
+| A teleporter's water with no splash, or none at all | hand every shot, missile and warp to `FxFrame::portals` (`client/effects/world_fx_portals.cpp`); its face is told by `portal_face` (`bsp/windows.hpp`): a liquid named as a teleporter, or a material's `portal`; an upright round mesh is a column (`column_of`), any other shape keeps the field |
 | A teleport drawn with another game's fog | each game's own arrival effect; `r_warps` adds the dust, and builds up whoever comes out on a dry pad: the teleporters' ends are told by `teleport_exits` (`classic/teleporters.hpp`) |
 
 ## Gaps

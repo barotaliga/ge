@@ -36,7 +36,7 @@
 #include "lab/lab.hpp"
 #include "shooter/aim_help.hpp"
 #include "shooter/aim_path.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace {
 

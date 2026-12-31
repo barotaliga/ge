@@ -1,4 +1,4 @@
-// engine/cli/asset.hpp's pure parts, held by the engine's own checks:
+// engine/cli/ge/asset.hpp's pure parts, held by the engine's own checks:
 //
 //   * THE LINE: a Python with bpy runs the builder as a script; Blender itself runs it in the
 //     background with the system's PYTHONPATH; both pass the output path, and the data when
@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/asset.hpp"
+#include "cli/ge/asset.hpp"
 
 namespace c = ge::cli;
 
@@ -34,17 +34,19 @@ TEST(a_builders_output_says_its_blender_and_where_it_failed) {
   CHECK(c::blender_version("no version here").empty());
   const std::string trace =
       "Traceback (most recent call last):\n"
-      "  File \"/repo/kits/skier/assets/skier/build.py\", line 12, in <module>\n"
+      "  File \"/repo/games/fall_line/kits/skier/assets/skier/build.py\", line 12, in <module>\n"
       "  File \"/usr/lib/python3.13/json/decoder.py\", line 363, in decode\n"
       "json.decoder.JSONDecodeError: Expecting value\n";
-  CHECK(c::python_error_where(trace) == "/repo/kits/skier/assets/skier/build.py:12");
+  CHECK(c::python_error_where(trace) ==
+        "/repo/games/fall_line/kits/skier/assets/skier/build.py:12");
   CHECK(c::python_error_where("all fine").empty());
 }
 
 TEST(the_checks_lines_become_findings) {
   std::vector<std::string> fresh;
   const auto f = c::check_findings(
-      "ok   skier: kits/skier/assets/skier/skier.glb, 102 of 384 KiB, built by Blender 5.2.2\n"
+      "ok   skier: games/fall_line/kits/skier/assets/skier/skier.glb, 102 of 384 KiB, built by "
+      "Blender 5.2.2\n"
       "FAIL sled: sled.glb is older than its builder build.py; run `ge asset build sled`\n"
       "FAIL manifest: x/asset.txt:3: unknown key\n",
       &fresh);

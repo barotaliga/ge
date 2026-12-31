@@ -13,18 +13,18 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "render/view.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
 
 namespace shooters_edge::labs::models_lab {
 
@@ -40,9 +40,9 @@ struct Scene {
   ge::gpu::Target& out;
   look::Picture& look;
   client::Listen& l;
-  ge::brush::Map& world;
+  ge::bsp::Map& world;
   std::vector<client::Placed>& placed;
-  ge::progs::Progs& progs;
+  ge::quakec::Progs& progs;
   client::ViewState& shown;
   client::FxState& fx_state;
   client::FxFrame& fx;

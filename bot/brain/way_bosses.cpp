@@ -18,7 +18,7 @@
 #include "bot/brain/buttons.hpp"
 #include "bot/brain/map_nav_parts.hpp"
 #include "bot/brain/pilot_movers.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/trace.hpp"
 
 namespace ge::shooterbots {
@@ -94,7 +94,7 @@ void way_shot_triggers(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
     sh::Vec3f lo, hi;
     if (spec.brushes) {
       if (m <= 0 || static_cast<size_t>(m) >= spec.brushes->models.size()) continue;
-      const ge::brush::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
+      const ge::bsp::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
       lo = {bm.mins[0], bm.mins[1], bm.mins[2]};
       hi = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
     } else {
@@ -305,7 +305,7 @@ void way_shot_currents(Fighter& f, const MapNav& nav, const ge::shooterbots::Bot
     const int m = std::atoi(model + 1);
     if (spec.brushes) {
       if (m <= 0 || static_cast<size_t>(m) >= spec.brushes->models.size()) return false;
-      const ge::brush::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
+      const ge::bsp::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
       lo = {bm.mins[0], bm.mins[1], bm.mins[2]};
       hi = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
       return true;

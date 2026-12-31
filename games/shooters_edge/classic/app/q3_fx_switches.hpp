@@ -12,14 +12,14 @@
 //   or blood on the walls, no stains under a body's pieces, no blob under a figure.
 // - `cg_shadows`: 1 the blob under a figure (left out where the lights throw his own shadow,
 //   look::figures_cast); 0 none; 2 no blob, but every figure, weapon, item and
-//   piece casts its own shape on the classic picture (brush/app/cast_shadows.hpp), all but what
+//   piece casts its own shape on the classic picture (bsp/app/cast_shadows.hpp), all but what
 //   the eye holds, a shot in flight and what a mover carries; 3 none.
 // - `cg_scorePlums` 0: no score rises over a kill.
 // - `cg_noProjectileTrail` 1: no smoke behind a rocket or a grenade.
 // - `cg_simpleItems` 1: an item lying about (all but a flag) is its icon facing the eye, still.
 // The map picture's switches, every game of its generation's, are its base (Gen3MapSwitches).
 // (`cg_drawGun` and `cg_gunX`, `cg_gunY`, `cg_gunZ` are the game's spellings of the shared
-// `r_viewmodel` and `r_viewmodel_x`, `_y`, `_z`: q3/client/q3_cvars_names.cpp.)
+// `r_viewmodel` and `r_viewmodel_x`, `_y`, `_z`: games/q3/client/q3_cvars_names.cpp.)
 //
 // ge:summary Quake III Arena's effect switches: blood and a burst body's pieces left out
 // ge:keywords q3 com_blood cg_gibs effect-switches q3_fx_switches blood gibs pieces cg_marks

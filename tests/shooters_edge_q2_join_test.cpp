@@ -1,6 +1,6 @@
 // Tests: the window joining a Quake II server of the stock protocol (34) while its own map still
-// loads behind the title (games/shooters_edge/client/load_line.hpp): the console that load holds
-// down lets go once the game is joined, so the joined world is seen; it stays held while the
+// loads behind the title (games/shooters_edge/client/window/load_line.hpp): the console that load
+// holds down lets go once the game is joined, so the joined world is seen; it stays held while the
 // window is on its own, and a game's start keeps the console down. A server's version check is
 // answered with the client's version.
 //
@@ -13,24 +13,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/load_line.hpp"
+#include "shooters_edge/client/window/load_line.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

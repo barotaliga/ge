@@ -34,13 +34,13 @@
 #include "shooters_edge/classic/monster_parts.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
-#include "shooters_edge/q1/defs/q1_monster_might.hpp"
-#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
-#include "shooters_edge/q1/defs/q1_monster_parts.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_might.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_mind.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_parts.hpp"
 #endif
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_monster_might.hpp"
-#include "shooters_edge/q2/defs/q2_monster_parts.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_might.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_parts.hpp"
 #endif
 
 namespace shooters_edge::profiles {

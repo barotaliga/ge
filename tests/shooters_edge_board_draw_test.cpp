@@ -1,16 +1,16 @@
-// games/shooters_edge/client/board_draw.hpp: a game's scoreboard laid out from a server's record
-// and drawn into a box of the menu: inside the box with its shape kept, in the menu's letters, the
-// rows the best first; nothing drawn for an empty server or a game without a board.
+// games/shooters_edge/client/hud/board_draw.hpp: a game's scoreboard laid out from a server's
+// record and drawn into a box of the menu: inside the box with its shape kept, in the menu's
+// letters, the rows the best first; nothing drawn for an empty server or a game without a board.
 //
 // ge:summary Test: a game's scoreboard drawn in the menu from a server's record
 // ge:keywords test scoreboard server-preview draw_board board-pack join-a-game
 // ge:skill ui classic testing
-#include "shooters_edge/client/board_draw.hpp"
+#include "shooters_edge/client/hud/board_draw.hpp"
 
 #include <algorithm>
 
 #include "check.hpp"
-#include "shooters_edge/q1/client/q1_hub_board.hpp"
+#include "shooters_edge/games/q1/client/q1_hub_board.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gn = ge::net;

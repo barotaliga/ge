@@ -1,5 +1,5 @@
-// The host page's dedicated server (games/shooters_edge/client/host_dedicated.hpp): the ask the
-// page's rules make, a missing server program falling back to hosting in the window, a stand-in
+// The host page's dedicated server (games/shooters_edge/client/listen/host_dedicated.hpp): the ask
+// the page's rules make, a missing server program falling back to hosting in the window, a stand-in
 // program started, joined, found again by a second start and stopped, all in a player's words;
 // a taken port passed over, and what the window started stopped when it switches games.
 //
@@ -16,7 +16,7 @@
 #include "net/transport.hpp"
 #include "server/process.hpp"
 #include "server/spawn.hpp"
-#include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "temp_dir.hpp"
 
@@ -293,8 +293,8 @@ TEST(a_taken_port_is_passed_over_for_the_next_free_one) {
 
 #ifndef _WIN32
 // The window's servers take the loaded game's own port, and switching games stops the one the
-// window started (stop_window_servers, as client/main_calls.cpp runs it), so the next game finds
-// its port free: Quake's server on 27500 is gone before Quake III Arena starts on 27960.
+// window started (stop_window_servers, as client/window/main_calls.cpp runs it), so the next game
+// finds its port free: Quake's server on 27500 is gone before Quake III Arena starts on 27960.
 TEST(switching_games_stops_the_server_the_window_started) {
   const fs::path root = fs::temp_directory_path() / "ge_se_host_switch";
   ge::test::clear_dir(root);

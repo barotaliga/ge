@@ -70,8 +70,8 @@ constexpr Choice kRulesets[] = {{"NONE", "default"},
 constexpr Choice kPointers[] = {{"SYSTEM", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 static_assert(std::size(kPointers) == kPointerChoices + 1);
 constexpr Choice kSides[] = {{"LEFT", "left"}, {"RIGHT", "right"}};
-// Whose a part of classic remix is (client/remix.hpp's cr_ settings) is the played game's own, or
-// one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
+// Whose a part of classic remix is (client/remix/remix.hpp's cr_ settings) is the played game's
+// own, or one game's by its id. Whose the monsters are (profiles/remix_monsters.hpp).
 constexpr Choice kRemixMonsters[] = {
     {"OWN", ""}, {"QUAKE", "q1"}, {"QUAKE II", "q2"}, {"WOLFENSTEIN", "rtcw"}};
 // Another game's monsters' health and harm: their own, or those of the ones they replace.

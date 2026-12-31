@@ -63,14 +63,14 @@ struct Game {
   SurfaceClass otherwise;
 };
 
-Game game_of(brush::Family family) {
+Game game_of(bsp::Family family) {
   switch (family) {
-    case brush::Family::v38:
+    case bsp::Family::v38:
       return {kV38, SurfaceClass::metal};
-    case brush::Family::v46:
+    case bsp::Family::v46:
       return {kV46, SurfaceClass::stone};
-    case brush::Family::v29:
-    case brush::Family::bsp2:
+    case bsp::Family::v29:
+    case bsp::Family::bsp2:
       break;
   }
   return {kV29, SurfaceClass::stone};
@@ -78,7 +78,7 @@ Game game_of(brush::Family family) {
 
 }  // namespace
 
-SurfaceClass struck_surface(brush::Family family, std::string_view name) {
+SurfaceClass struck_surface(bsp::Family family, std::string_view name) {
   std::string low(name);
   for (char& ch : low)
     if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
@@ -89,9 +89,9 @@ SurfaceClass struck_surface(brush::Family family, std::string_view name) {
   return plain == SurfaceClass::unknown ? game.otherwise : plain;
 }
 
-SurfaceClass struck_surface(const brush::Map& map, const brush::Texture& texture) {
+SurfaceClass struck_surface(const bsp::Map& map, const bsp::Texture& texture) {
   if (texture.sky) return SurfaceClass::sky;
-  if (texture.liquid != brush::Liquid::none) return SurfaceClass::liquid;
+  if (texture.liquid != bsp::Liquid::none) return SurfaceClass::liquid;
   return struck_surface(map.family, texture.name);
 }
 

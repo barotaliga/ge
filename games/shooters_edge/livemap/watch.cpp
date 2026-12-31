@@ -9,9 +9,9 @@
 #include <chrono>
 #include <utility>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/math.hpp"
-#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 
 namespace shooters_edge::livemap {
 
@@ -99,7 +99,7 @@ bool watch_fly_view(Watch& w, ge::render::FrameView& view, int width, int height
   const Plate& pl = *w.map.plate;
   const ov::Frame& fr = pl.frame;
   // The level's box in engine metres (the plate's x, its y north (+z), its z up (+y)).
-  const double k = ge::brush::kUnitM;
+  const double k = ge::bsp::kUnitM;
   const double lo[3] = {fr.lo[0] * k, fr.lo[2] * k, fr.lo[1] * k};
   const double hi[3] = {fr.hi[0] * k, fr.hi[2] * k, fr.hi[1] * k};
   // Where the whole map draws the level's box on the screen.

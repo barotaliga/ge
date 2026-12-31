@@ -1,8 +1,8 @@
 // LAB `se-deaths`: DO MONSTERS DIE AS QUAKE'S DO? A campaign on the listen server
-// (client/listen.hpp) with a single-player program (our campaign in C++, games/shooters_edge/
-// rules; `--progs=pack` the packs' own progs.dat). For each kind in `--kinds`, on a fresh map,
-// the map's first monster of that kind is found and the player stood `--range` units from it,
-// looking at it, unseen (no-target) and unhurt (god mode), and shoots it twice over:
+// (client/listen/listen.hpp) with a single-player program (our campaign in C++,
+// games/shooters_edge/ rules; `--progs=pack` the packs' own progs.dat). For each kind in `--kinds`,
+// on a fresh map, the map's first monster of that kind is found and the player stood `--range`
+// units from it, looking at it, unseen (no-target) and unhurt (god mode), and shoots it twice over:
 //
 // - DEATH: the monster left on 1 health, one shotgun shot: the body plays its death frames and
 //   lies on the last, bleeding where the pellets struck.
@@ -12,8 +12,8 @@
 //
 // Every server frame for `--seconds` after the shot is read (deterministic: the server's state is
 // exact): the body's frame and model, how many pieces fly and how far, and the specks of blood the
-// window's effects throw that frame (client/world_fx.hpp's births, red ones). A table per kind; a
-// chart of the body's frame and the pieces' height against time.
+// window's effects throw that frame (client/effects/world_fx.hpp's births, red ones). A table per
+// kind; a chart of the body's frame and the pieces' height against time.
 //
 // `--manners=death,rocket,gib` picks them. `--cam=side,up,back` films from a camera of its own that
 // many units from where the body stood (to the player's left, or to his right where that is
@@ -21,7 +21,7 @@
 //
 // With `--game=<base>/<folder>` (a game folder of packs, `--map` one of its maps) it is that map,
 // for PRIVATE pictures only: each shot filmed from the player's eyes at 30 frames a second, a sheet
-// of moments and a GIF. Without `--game` it is the fixture halls (kits/brush) with one soldier
+// of moments and a GIF. Without `--game` it is the fixture halls (kits/bsp) with one soldier
 // of our campaign program standing in them: the numbers alone (no models in the fixture), so the
 // smoke run checks the death and the gibbing everywhere.
 //
@@ -50,8 +50,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -61,21 +61,21 @@
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/explosion_scene.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/labs/fallen_notes.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
 
@@ -83,7 +83,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace es = ge::lab::explosion_scene;
 
@@ -256,7 +256,7 @@ void film_from(const sh::Vec3f& from, const cl::FallenBodies& bodies, ge::core::
 
 struct Setup {
   const cl::SearchPath* files = nullptr;
-  const ge::progs::Progs* progs = nullptr;
+  const ge::quakec::Progs* progs = nullptr;
   std::string map;
   std::string base, game;  // the game folder's two halves
   std::string remix;       // `--remix`: the Quake II install whose monsters stand in the map
@@ -366,9 +366,9 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   if (!shot.gib())
     l.server->sv.edicts[size_t(victim)].health = shot.manner == Manner::rocket ? 90.0f : 1.0f;
   if (s.run == 1)  // one death to draw: no frames of a second
-    if (const ge::progs::Def* d = ge::progs::find_field(*s.progs, "fr_death2"))
+    if (const ge::quakec::Def* d = ge::quakec::find_field(*s.progs, "fr_death2"))
       for (int k = 0; k < 3; k++)
-        *ge::progs::entity_field(*cl::program_vm(l), victim, d->offset + k) = 0;
+        *ge::quakec::entity_field(*cl::program_vm(l), victim, d->offset + k) = 0;
   // Aim: the eye 22 above the feet, at the body's middle.
   const float dz = at.z - (stand.z + 22);
   const float pitch = -static_cast<float>(ge::core::libm::atan2(dz, range) * 180.0 /
@@ -687,7 +687,7 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   if (folder.empty()) {
     if (!fixture_files(files, error)) {
-      lab.fail("se-deaths: the fixture halls: " + error, "Read the reason above. Skill: brush.");
+      lab.fail("se-deaths: the fixture halls: " + error, "Read the reason above. Skill: bsp.");
       return;
     }
   } else {
@@ -701,18 +701,19 @@ void run(gl::Lab& lab) {
       return;
     }
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (lab.arg("progs") == "pack") {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
-    if (!ge::progs::load_progs(bytes.data(), bytes.size(), progs, error, ge::progs::every_form())) {
+    if (!ge::quakec::load_progs(bytes.data(), bytes.size(), progs, error,
+                                ge::quakec::every_form())) {
       lab.fail("se-deaths: the pack's progs.dat: " + error,
-               "Pass a game folder whose packs hold a progs.dat. Skill: progs.");
+               "Pass a game folder whose packs hold a progs.dat. Skill: quakec.");
       return;
     }
   } else {
     if (!shooters_edge::server::campaign_mod(progs, error)) {
-      lab.fail("se-deaths: the campaign: " + error, "Fix the campaign's rules. Skill: progs.");
+      lab.fail("se-deaths: the campaign: " + error, "Fix the campaign's rules. Skill: quakec.");
       return;
     }
   }
@@ -783,10 +784,10 @@ const gl::LabSpec kSpec{
     "se-deaths",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the campaign's monsters' deaths (games/shooters_edge/q1/server/rules_campaign_ai.cpp, "
+    "the campaign's monsters' deaths (games/shooters_edge/games/q1/server/rules_campaign_ai.cpp, "
     "monster_die) "
     "and "
-    "their gibs and blood as the window draws them (client/world_fx.hpp, world_models.hpp)",
+    "their gibs and blood as the window draws them (client/effects/world_fx.hpp, world_models.hpp)",
     "shooter",
     "Do monsters die as Quake's do? Each kind shot dead (its death frames) and gibbed "
     "by the quad and the double shotgun (its pieces, their blood trails, the blood), on a real "

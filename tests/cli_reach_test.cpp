@@ -1,5 +1,5 @@
-// What a change reaches (engine/cli/reach.hpp), on a made-up build: a change in a plugin's source
-// reaches the plugin, the game library that includes its headers and the tests including the
+// What a change reaches (engine/cli/ge/reach.hpp), on a made-up build: a change in a plugin's
+// source reaches the plugin, the game library that includes its headers and the tests including the
 // game's, never a test that only links them; an executable compiling in a library's directory
 // claims no header there; the library targets read off Ninja's target list; and the tests a
 // change picks, with the labs' smoke slices, a changed golden's test and a build file's
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/reach.hpp"
+#include "cli/ge/reach.hpp"
 
 using namespace ge::cli;
 

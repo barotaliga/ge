@@ -22,12 +22,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "ui/draw.hpp"
 #include "ui/raster.hpp"
@@ -35,7 +35,7 @@
 namespace {
 
 namespace gl = ge::lab;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 namespace cl = shooters_edge::client;
 namespace lv = shooters_edge::livemap;
 namespace ui = ge::ui;
@@ -136,12 +136,12 @@ void run(gl::Lab& lab) {
   } else {
     mc::Source src;
     if (!mc::read_plan(kSample, &src, &error)) {
-      lab.fail("se-live-map: the sample plan: " + error, "Fix the lab's sample. Skill: brush.");
+      lab.fail("se-live-map: the sample plan: " + error, "Fix the lab's sample. Skill: bsp.");
       return;
     }
     mc::CompileReport rep;
     if (!mc::compile_map(src, {}, &map_bytes, &rep, &error)) {
-      lab.fail("se-live-map: the sample: " + error, "Fix the lab's sample. Skill: brush.");
+      lab.fail("se-live-map: the sample: " + error, "Fix the lab's sample. Skill: bsp.");
       return;
     }
     palette_store.resize(768);

@@ -1,6 +1,6 @@
 // Where a character's joints are on Return to Castle Wolfenstein's server
-// (rtcw/server/rtcw_body_joints.hpp) and what goes by them: its box, a round in the head, the part
-// struck, what it sees, and how its dead body is pushed (rtcw_game_corpses.hpp).
+// (games/rtcw/server/rtcw_body_joints.hpp) and what goes by them: its box, a round in the head, the
+// part struck, what it sees, and how its dead body is pushed (rtcw_game_corpses.hpp).
 //
 // ge:summary Test: a character's box, head, struck part, eyes and corpse go by its figure's pose
 // ge:keywords test rtcw body-joints headshot box pose corpse slide stairs wall eye
@@ -11,23 +11,23 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "morph/bone_model.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace mo = ge::morph;
 namespace sv = shooters_edge::server;

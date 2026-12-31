@@ -1,7 +1,7 @@
 ---
 title: A learned link coder keeps its models beside each reference, and short datagrams pay for the header
 date: 2026-11-14
-scope: engine/proxy/link_code.cpp
+scope: engine/hops/proxy/link_code.cpp
 concepts: [proxy, link-codec, range-coder, adaptive-models, loss, frame-header]
 ---
 

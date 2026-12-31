@@ -1,7 +1,7 @@
-// A client recording read into the bots' net's training rows (client/demo_rows.hpp): the commands
-// a client recording keeps are exposed frame by frame, a scripted walk gives a sample a command
-// with the hands the script wrote, its rows hold the net's view and picks, the rows file's header
-// and size, and another format is refused.
+// A client recording read into the bots' net's training rows (client/demos/demo_rows.hpp): the
+// commands a client recording keeps are exposed frame by frame, a scripted walk gives a sample a
+// command with the hands the script wrote, its rows hold the net's view and picks, the rows file's
+// header and size, and another format is refused.
 //
 // ge:summary Tests: a client recording's commands, its samples and rows, the rows file, refusal
 // ge:keywords test demo rows training-rows demo_row_tracks rows_of_track gerows commands
@@ -11,15 +11,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_rows.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_rows.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;
@@ -92,11 +92,11 @@ TEST(a_scripted_walk_reads_into_samples_and_rows) {
   CHECK(turning > 400);
 
   std::vector<uint8_t> bytes;
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
-  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error));
+  CHECK(ge::bsp::read_bsp(bytes, &map, &error));
   CHECK(sh::bsp_world(map, &bsp, &error));
   sb::map_world(bsp.models[0], world);
   cl::RowSet set;
@@ -136,12 +136,12 @@ TEST(knocked_rows_answer_with_the_way_back) {
   cl::RowRead r;
   std::string error;
   CHECK_MSG(cl::demo_row_tracks(d, r, error), error.c_str());
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
   std::vector<uint8_t> bytes;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
-  CHECK(ge::brush::read_bsp(bytes, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error));
+  CHECK(ge::bsp::read_bsp(bytes, &map, &error));
   CHECK(sh::bsp_world(map, &bsp, &error));
   sb::map_world(bsp.models[0], world);
   cl::RowSet plain, all, again, other;

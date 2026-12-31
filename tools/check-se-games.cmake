@@ -46,7 +46,7 @@ function(expected_line game_dir picked out)
   spdx_tier("${game_dir}" tier)
   set(detail "")
   foreach(id IN LISTS picked)
-    spdx_tier("${game_dir}/${id}" module_tier)
+    spdx_tier("${game_dir}/games/${id}" module_tier)
     # Ranked here, not by ge_licence_max, so a wrong ranking there shows.
     if(module_tier STREQUAL "GPL-3.0-or-later" OR
        (module_tier STREQUAL "GPL-2.0-or-later" AND tier STREQUAL "MPL-2.0"))
@@ -102,14 +102,14 @@ function(check_game game_dir work)
   endif()
   ge_game_modules("${game_dir}" modules)
   foreach(id IN LISTS modules)
-    spdx_tier("${game_dir}/${id}" spdx)
-    ge_dir_licence("${game_dir}/${id}" read)
+    spdx_tier("${game_dir}/games/${id}" spdx)
+    ge_dir_licence("${game_dir}/games/${id}" read)
     if(spdx STREQUAL "" OR spdx STREQUAL "MPL-2.0")
-      message(SEND_ERROR "se-games-check: ${game_dir}/${id}/LICENSE.md: a game module's "
+      message(SEND_ERROR "se-games-check: ${game_dir}/games/${id}/LICENSE.md: a game module's "
         "SPDX line must name GPL-2.0-or-later or GPL-3.0-or-later; next: add it")
       math(EXPR count "${count} + 1")
     elseif(NOT spdx STREQUAL read)
-      message(SEND_ERROR "se-games-check: ${game_dir}/${id}/LICENSE.md: its SPDX line says "
+      message(SEND_ERROR "se-games-check: ${game_dir}/games/${id}/LICENSE.md: its SPDX line says "
         "${spdx} but cmake/Licence.cmake reads the file as ${read} (the other tier's name is in "
         "its prose); next: word the prose so only its own tier is named")
       math(EXPR count "${count} + 1")
@@ -141,7 +141,7 @@ math(EXPR failures "${failures} + ${game_failures}")
 # A made tree: a GPL-2.0-or-later game with a v2 module and a v3 module, so the rule that a v3
 # module lifts the whole build to v3, and only when picked, is held today.
 set(made "${work}/made/shooters_edge")
-foreach(entry "${made}|GPL-2.0-or-later" "${made}/q2|GPL-2.0-or-later" "${made}/d3|GPL-3.0-or-later")
+foreach(entry "${made}|GPL-2.0-or-later" "${made}/games/q2|GPL-2.0-or-later" "${made}/games/d3|GPL-3.0-or-later")
   string(REPLACE "|" ";" parts "${entry}")
   list(GET parts 0 dir)
   list(GET parts 1 spdx)

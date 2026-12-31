@@ -18,8 +18,8 @@ namespace sh = shooters_edge::hub;
 
 namespace {
 
-ge::brush::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::vector<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   e.pairs = std::move(pairs);
   return e;
 }
@@ -36,7 +36,7 @@ TEST(game_of_reads_the_records_key) {
 }
 
 TEST(still_view_prefers_the_intermission_spot) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   m.entities.push_back(entity({{"classname", "worldspawn"}}));
   m.entities.push_back(
       entity({{"classname", "info_player_deathmatch"}, {"origin", "10 20 30"}, {"angle", "90"}}));
@@ -49,16 +49,16 @@ TEST(still_view_prefers_the_intermission_spot) {
   v = sh::still_view(m);
   CHECK(v.from == "info_intermission" && v.origin[0] == 1 && v.origin[2] == 3);
   CHECK(v.pitch == 15 && v.yaw == 180);
-  ge::brush::Map q2;
+  ge::bsp::Map q2;
   q2.entities.push_back(entity(
       {{"classname", "info_player_intermission"}, {"origin", "5 6 7"}, {"angles", "20 270 0"}}));
   v = sh::still_view(q2);
   CHECK(v.from == "info_player_intermission" && v.pitch == 20 && v.yaw == 270 && v.origin[2] == 7);
-  CHECK(sh::still_view(ge::brush::Map{}).from.empty());
+  CHECK(sh::still_view(ge::bsp::Map{}).from.empty());
 }
 
 TEST(of_a_map_s_spots_for_each_side_s_win_the_plain_one_is_the_still_s) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   const auto spot = [&](const char* origin, const char* flags) {
     m.entities.push_back(entity(
         {{"classname", "info_player_intermission"}, {"origin", origin}, {"spawnflags", flags}}));
@@ -71,7 +71,7 @@ TEST(of_a_map_s_spots_for_each_side_s_win_the_plain_one_is_the_still_s) {
 }
 
 TEST(a_camera_with_a_target_looks_at_it) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   m.entities.push_back(entity({{"classname", "info_player_intermission"},
                                {"origin", "0 0 100"},
                                {"angle", "45"},

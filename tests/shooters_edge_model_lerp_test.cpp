@@ -1,8 +1,8 @@
-// Models drawn between their frames (games/shooters_edge/client/model_lerp.hpp): a frame change
-// blended over the time the frames last, a new model
-// or a first sight never blended, the listen server's places drawn one server frame behind and
-// evenly spaced at a picture rate that is not the server's, a monster's strides drawn over their
-// time, a teleport not dragged across the map, and both switches off drawing each state as held.
+// Models drawn between their frames (games/shooters_edge/client/figures/model_lerp.hpp): a frame
+// change blended over the time the frames last, a new model or a first sight never blended, the
+// listen server's places drawn one server frame behind and evenly spaced at a picture rate that is
+// not the server's, a monster's strides drawn over their time, a teleport not dragged across the
+// map, and both switches off drawing each state as held.
 //
 // ge:summary Tests: models' animation and places drawn between frames, the snap rules
 // ge:keywords test model-lerp lerp_models frame-lerp step-lerp r_lerpmodels r_lerpmove
@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/model_lerp.hpp"
+#include "shooters_edge/client/figures/model_lerp.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

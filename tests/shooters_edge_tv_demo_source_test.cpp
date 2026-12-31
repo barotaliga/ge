@@ -1,4 +1,4 @@
-// Tests: a TV demo source (games/shooters_edge/client/tv_demo_source.hpp). Its addresses read in
+// Tests: a TV demo source (games/shooters_edge/client/tv/tv_demo_source.hpp). Its addresses read in
 // every form and the wrong ones refused; an item's metadata and a repository's tree read into
 // recordings and archives; a crowd of small archives taken whole; and, against a web server on
 // the loopback holding an item of a loose recording, a Dzip and a zip, the whole listing done by
@@ -19,8 +19,8 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
-#include "shooters_edge/client/tv_demo_source.hpp"
-#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/client/tv/tv_demo_source.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 #include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "vfs/zip.hpp"

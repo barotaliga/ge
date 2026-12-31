@@ -1,7 +1,7 @@
 ---
 title: What a game keeps from each recorded match hangs on ServerGame::recorded, and its switch is a game rule the mod must not be handed
 date: 2026-12-04
-scope: engine/server/main.cpp, games/shooters_edge/client/hot_append.hpp
+scope: engine/server/main.cpp, games/shooters_edge/client/demos/hot_append.hpp
 concepts: [autorecord, server-game, game-rule, hotspots]
 ---
 

@@ -4,17 +4,17 @@
 // ge:summary Tests: Return to Castle Wolfenstein's HUD file read and turned into the HUD's list
 // ge:keywords rtcw hud rtcw_hud_file hud-file ownerdraw colour-range side test
 // ge:skill ui testing
-#include "shooters_edge/rtcw/hud/rtcw_hud_file.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud_file.hpp"
 
 #include <cmath>
 #include <string>
 #include <utility>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace gc = ge::classic;
 namespace hud = shooters_edge::hud;

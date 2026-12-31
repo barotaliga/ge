@@ -1,6 +1,6 @@
-// What another game's map does on a match's rules (rtcw/server/rtcw_foreign_parts.hpp): doors and
-// lifts that open to who comes near, teleporters that kill who stands at the far end, trains from
-// corner to corner, and a start for everyone where a map has too few.
+// What another game's map does on a match's rules (games/rtcw/server/rtcw_foreign_parts.hpp): doors
+// and lifts that open to who comes near, teleporters that kill who stands at the far end, trains
+// from corner to corner, and a start for everyone where a map has too few.
 //
 // ge:summary Tests of approach doors, lifts, teleporters, trains and starts on another game's map
 // ge:keywords rtcw foreign-map remix approach lift trigger_teleport telefrag func_train test
@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/server/rtcw_foreign_parts.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_foreign_parts.hpp"
 
 namespace {
 

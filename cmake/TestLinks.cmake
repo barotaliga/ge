@@ -20,6 +20,8 @@ include_guard(GLOBAL)
 
 set(GE_TEST_LINK_ROOTS ${PROJECT_SOURCE_DIR}/engine ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits
     ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR})
+file(GLOB GE_TEST_LINK_GAME_KITS LIST_DIRECTORIES true ${PROJECT_SOURCE_DIR}/games/*/kits)
+list(APPEND GE_TEST_LINK_ROOTS ${GE_TEST_LINK_GAME_KITS})
 
 # The directories (absolute) the `#include "a/b.hpp"` lines of <file> name, and the tests' rigs it
 # includes by bare name.

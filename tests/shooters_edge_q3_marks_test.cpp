@@ -1,7 +1,7 @@
-// games/shooters_edge/q3/client/q3_marks.hpp: a mark's colour through its life, the shadow under
-// a figure by how near the floor is, and on the fixture set a frame's marks as meshes: a burst
-// stamps its mark once on the wall it struck, the mark is kept after the burst is gone, dims in
-// its last second and is let go; a frame held still stamps nothing twice; the oldest pieces make
+// games/shooters_edge/games/q3/client/q3_marks.hpp: a mark's colour through its life, the shadow
+// under a figure by how near the floor is, and on the fixture set a frame's marks as meshes: a
+// burst stamps its mark once on the wall it struck, the mark is kept after the burst is gone, dims
+// in its last second and is let go; a frame held still stamps nothing twice; the oldest pieces make
 // way; a shadow lies under a figure and under nothing that stands too high.
 //
 // ge:summary Tests for Quake III's wall marks and shadows: colour by age, stamps kept, shadows
@@ -14,23 +14,23 @@
 #include <string>
 #include <vector>
 
-#include "brush/app/material_draw.hpp"
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/app/material_draw.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q3/client/q3_marks.hpp"
-#include "shooters_edge/q3/client/q3_model_meshes.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/games/q3/client/q3_marks.hpp"
+#include "shooters_edge/games/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "shooters_edge_q3_stage.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace ca = ge::classic::app;
 namespace sc = shooters_edge::client;
 using ge::shooter::Vec3f;

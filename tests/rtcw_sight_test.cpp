@@ -1,18 +1,18 @@
-// What Return to Castle Wolfenstein's rules see from where (rtcw/server/rtcw_sight.hpp) on a map of
-// three places: two parted by a door, and one the map itself hides from the first. The door's areas
-// join while it is open and part when it shuts, wherever its leaf stands by then; a save's open
-// doors join them again; with no map everything is seen.
+// What Return to Castle Wolfenstein's rules see from where (games/rtcw/server/rtcw_sight.hpp) on a
+// map of three places: two parted by a door, and one the map itself hides from the first. The
+// door's areas join while it is open and part when it shuts, wherever its leaf stands by then; a
+// save's open doors join them again; with no map everything is seen.
 //
 // ge:summary Test: the rules' sight: hidden places, a door's areas joined and parted, a save
 // ge:keywords test rtcw sight visibility area door open shut save
 // ge:skill shooter testing
 #include <cstdint>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_sight.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_sight.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

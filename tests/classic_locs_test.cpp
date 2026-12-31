@@ -6,7 +6,7 @@
 // ge:keywords test map_places place_here marked-area slanted-area place-body
 // ge:keywords test loc locations parse_locs expand_loc_name loc_name_at macro
 // ge:skill classic testing
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/locs.hpp"
 
@@ -153,7 +153,7 @@ TEST(pruning_keeps_only_the_points_a_spot_needs) {
 // A map's entities mark places: a box by its two corners, a brush model's own box, or a point; the
 // smallest box round a player names him, then the nearest point.
 TEST(a_map_marks_its_places_by_its_entities) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   m.models.resize(2);
   m.models[1].mins[0] = 90, m.models[1].maxs[0] = 110;
   m.models[1].mins[1] = -10, m.models[1].maxs[1] = 10;

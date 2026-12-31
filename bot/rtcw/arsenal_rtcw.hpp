@@ -20,7 +20,7 @@
 #include <span>
 
 #include "shooterbots/bot_arsenal.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::bots {
 

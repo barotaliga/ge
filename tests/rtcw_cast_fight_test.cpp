@@ -1,5 +1,5 @@
 // Tests: how a Return to Castle Wolfenstein character fights
-// (games/shooters_edge/rtcw/server/rtcw_cast_fight.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_cast_fight.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's character fight: boldness, aim, hits, trigger
 // ge:keywords rtcw cast fight aggression cover aim can-hit trigger
@@ -7,9 +7,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_fight.hpp"
 
 namespace {
 

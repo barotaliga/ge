@@ -7,7 +7,7 @@
 // ge:test tests/shooters_edge_effects_test.cpp
 #pragma once
 
-#include "brush/srgb.hpp"
+#include "bsp/srgb.hpp"
 #include "shooters_edge/app/effects.hpp"
 
 #include <algorithm>

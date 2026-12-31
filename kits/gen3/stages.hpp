@@ -26,7 +26,7 @@
 #include <span>
 #include <vector>
 
-#include "brush/material.hpp"
+#include "bsp/material.hpp"
 #include "ui/draw.hpp"
 
 namespace ge::gen3 {
@@ -34,24 +34,24 @@ namespace ge::gen3 {
 struct Stage {
   ui::Image image;
   ui::Blend blend = ui::Blend::over;
-  brush::ColourFrom colour = brush::ColourFrom::unset;
-  brush::AlphaFrom alpha = brush::AlphaFrom::identity;
-  brush::Wave colour_wave, alpha_wave;
+  bsp::ColourFrom colour = bsp::ColourFrom::unset;
+  bsp::AlphaFrom alpha = bsp::AlphaFrom::identity;
+  bsp::Wave colour_wave, alpha_wave;
   float constant[4] = {1, 1, 1, 1};
   bool clamp = false;  // its edges held, not repeated
-  std::vector<brush::CoordMove> moves;
+  std::vector<bsp::CoordMove> moves;
 };
 
 // The 2D layer's mode for a stage's blend factors (no blend: laid over); empty for a pair no
 // mode is.
-std::optional<ui::Blend> stage_blend(brush::Factor src, brush::Factor dst);
+std::optional<ui::Blend> stage_blend(bsp::Factor src, bsp::Factor dst);
 
 // Whether `m` needs its stages drawn one by one: more than one, or one that moves, pulses or
 // blends past laying over and adding.
-bool material_layered(const brush::Material& m);
+bool material_layered(const bsp::Material& m);
 
 // A wave's value at `seconds` as the game's tables give it (the noise reads as its base).
-float wave_at(const brush::Wave& w, double seconds);
+float wave_at(const bsp::Wave& w, double seconds);
 
 // `stages` over `rect`, the picture's share `s1,t1`-`s2,t2` (0 to 1), `tint` the caller's
 // colour, at `seconds`; white by the script lit `white_gain` times the screen's white.

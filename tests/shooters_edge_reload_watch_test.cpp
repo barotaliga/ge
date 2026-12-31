@@ -1,10 +1,10 @@
-// client/reload_watch.hpp: which settings a world is read with, and the one reload asked for once
-// they stand still: several typed in a row, one put back, a half-typed line, a world not made.
+// client/world/reload_watch.hpp: which settings a world is read with, and the one reload asked for
+// once they stand still: several typed in a row, one put back, a half-typed line, a world not made.
 //
 // ge:summary Test: the world made again once for the settings it was read with, when they settle
 // ge:keywords test reload-watch world_reads_differ settle one-reload
-// ge:skill render classicenhance testing
-#include "shooters_edge/client/reload_watch.hpp"
+// ge:skill render enhance testing
+#include "shooters_edge/client/world/reload_watch.hpp"
 
 #include "check.hpp"
 

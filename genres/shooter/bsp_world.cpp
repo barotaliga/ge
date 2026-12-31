@@ -2,18 +2,18 @@
 //
 // ge:summary Builds the server's brush models from a read map: the tree as hull 0, the clip nodes
 // ge:keywords bsp_world hull0 point-nodes clipnodes models planes
-// ge:skill shooter brush
+// ge:skill shooter bsp
 // ge:test tests/shooter_bsp_world_test.cpp
 #include "shooter/bsp_world.hpp"
 
 namespace ge::shooter {
 
-bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error) {
+bool bsp_world(const bsp::Map& map, BspWorld* out, std::string* error) {
   BspWorld& w = *out;
   w = BspWorld{};
-  if (map.family != brush::Family::v29 && map.family != brush::Family::bsp2) {
+  if (map.family != bsp::Family::v29 && map.family != bsp::Family::bsp2) {
     if (error) {
-      *error = std::string("bsp_world: a version ") + brush::family_name(map.family) +
+      *error = std::string("bsp_world: a version ") + bsp::family_name(map.family) +
                " map sweeps through brushes, not clip hulls; next: load a version 29 or BSP2 map";
     }
     return false;
@@ -37,7 +37,7 @@ bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error) {
     }
   }
   w.planes.reserve(map.planes.size());
-  for (const brush::Plane& p : map.planes) {
+  for (const bsp::Plane& p : map.planes) {
     Plane q;
     q.normal = {p.n[0], p.n[1], p.n[2]};
     q.dist = p.d;
@@ -48,7 +48,7 @@ bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error) {
     return map.leaves[size_t(-(int64_t(child) + 1))].contents;
   };
   w.point_nodes.reserve(map.nodes.size() + map.models.size());
-  for (const brush::Node& n : map.nodes) {
+  for (const bsp::Node& n : map.nodes) {
     ClipNode c;
     c.plane = int32_t(n.plane);
     for (int k = 0; k < 2; ++k) {
@@ -57,7 +57,7 @@ bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error) {
     w.point_nodes.push_back(c);
   }
   w.clip_nodes.reserve(map.clip_nodes.size());
-  for (const brush::ClipNode& n : map.clip_nodes) {
+  for (const bsp::ClipNode& n : map.clip_nodes) {
     w.clip_nodes.push_back(ClipNode{int32_t(n.plane), {n.child[0], n.child[1]}});
   }
   // Heads that are leaves first, so the arrays stop moving before any view is taken.
@@ -78,7 +78,7 @@ bool bsp_world(const brush::Map& map, BspWorld* out, std::string* error) {
   };
   w.models.reserve(map.models.size());
   for (size_t i = 0; i < map.models.size(); ++i) {
-    const brush::Model& md = map.models[i];
+    const bsp::Model& md = map.models[i];
     BrushModel m;
     m.hulls[0] = view(w.point_nodes, w.planes, heads[i]);
     m.hulls[1] = view(w.clip_nodes, w.planes, md.hulls[0]);

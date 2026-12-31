@@ -1,5 +1,6 @@
-// `ge queue` and `ge pr clash` (engine/cli/queue.hpp), the parts that need no network: merge-tree's
-// conflicted files, a queue branch's pull request, a timeline's queue state and the queue's order.
+// `ge queue` and `ge pr clash` (engine/cli/ge/queue.hpp), the parts that need no network:
+// merge-tree's conflicted files, a queue branch's pull request, a timeline's queue state and the
+// queue's order.
 //
 // ge:summary Test: ge queue's merge-tree conflicts, queue branches, queue state and order
 // ge:keywords test cli queue pr clash merge-tree merge_tree_conflicts queue_pr_of_branch
@@ -8,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/queue.hpp"
+#include "cli/ge/queue.hpp"
 
 using namespace ge::cli;
 

@@ -120,10 +120,10 @@ struct PageTitle {
 };
 
 // A GAME'S MAIN MENU: its pages in order and every page's rows. Each classic game has its own (its
-// adapter hands it out: client/game_adapter.hpp's `menu`), so a game shows its own pages, its own
-// modes (a game with no single-player campaign has no SINGLE PLAYER) and its own words.
-// The shell's classic pages are `classic_menu()`, every game's fallback; Quake's table is them with
-// its quit box and episodes (q1/menu/q1_menu.hpp).
+// adapter hands it out: client/module/game_adapter.hpp's `menu`), so a game shows its own pages,
+// its own modes (a game with no single-player campaign has no SINGLE PLAYER) and its own words. The
+// shell's classic pages are `classic_menu()`, every game's fallback; Quake's table is them with its
+// quit box and episodes (games/q1/menu/q1_menu.hpp).
 struct Host;
 
 // What the quit page asks, where no joke of the game's own stands in its box.
@@ -186,7 +186,8 @@ struct MenuTable {
   // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
   // moves every game shares (`controls()`).
   std::span<const Control> controls = {};
-  // The game's own menu sounds, under its sounds folder; null: the shell's (client/menu_sound.hpp).
+  // The game's own menu sounds, under its sounds folder; null: the shell's
+  // (client/sound/menu_sound.hpp).
   const struct MenuSoundNames* sounds = nullptr;
   // The game's own quit boxes (Quake's jokes), one picked at random each time QUIT opens in the
   // game's own look and kept while it stays open; Y quits, N or ESCAPE goes back, any other letter
@@ -209,8 +210,8 @@ inline std::span<const Control> controls_of(const MenuTable& t) {
   return own.empty() ? controls() : own;
 }
 // The shell's classic pages (an empty slot "--- UNUSED SLOT ---"): every game's fallback, and the
-// pages Quake's table hands out (q1/menu/q1_menu.hpp); Quake II's is its module's
-// (q2/menu/q2_pages.hpp).
+// pages Quake's table hands out (games/q1/menu/q1_menu.hpp); Quake II's is its module's
+// (games/q2/menu/q2_pages.hpp).
 const MenuTable& classic_menu();
 // Every game a part of classic remix may be another's (OWN first): the choices a game's own table
 // gives its SOUNDS row (`cr_sounds`) when its module pairs its sounds with Quake III Arena's too
@@ -245,8 +246,8 @@ struct Host {
   // Nothing is loaded in a game whose menu stays up (GameProfile::menu_stays): ESCAPE on its
   // first page does nothing, so the page never drops to show what is under it for a frame.
   bool stays = false;
-  // `sebot` is installed beside the game (client/bot_children.hpp): without it the rows that ask
-  // for the shared bots (`cl_bots`) are dimmed.
+  // `sebot` is installed beside the game (client/listen/bot_children.hpp): without it the rows that
+  // ask for the shared bots (`cl_bots`) are dimmed.
   bool sebot = true;
   bool game_open = true;  // a classic game's folder is open (false: `needs_game` dims)
   // In a level, a screen of the rules is up (Quake II's help computer, scoreboard or inventory):

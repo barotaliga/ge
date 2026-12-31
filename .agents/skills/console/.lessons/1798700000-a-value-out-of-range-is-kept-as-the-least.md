@@ -1,7 +1,7 @@
 ---
 title: A config's 0 for "off" is kept as the setting's least when its range starts above 0
 date: 2026-12-26
-scope: games/shooters_edge/q1/client/nquake.cpp, games/shooters_edge/client/present.cpp
+scope: games/shooters_edge/games/q1/client/nquake.cpp, games/shooters_edge/client/view/present.cpp
 concepts: [clamp, leftovers, settings-pack, bob-cycle, older-save]
 ---
 

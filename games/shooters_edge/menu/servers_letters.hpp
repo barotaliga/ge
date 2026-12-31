@@ -27,7 +27,7 @@ struct ServersSheet {
   std::function<std::string(const ge::net::ServerInfo&)> mode;
   // Draws a server's map in the box and says so (null or false: there is no picture of it).
   std::function<bool(const ge::net::ServerInfo&, const ge::ui::Rect&)> picture;
-  std::vector<ge::browser::LookButton> more;  // the look's own buttons, drawn already
+  std::vector<ge::serverlist::LookButton> more;  // the look's own buttons, drawn already
 };
 
 // Draws the page over a backdrop the look has drawn.

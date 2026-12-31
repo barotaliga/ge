@@ -5,7 +5,7 @@
 // ge:keywords test rtcw own-things rtcw_own_thing rtcw_own_held rtcw_own_pictured cr_items_look
 // ge:keywords rtcw_reload_share smoke-grenade item-upright
 // ge:skill classic shooter testing
-#include "shooters_edge/rtcw/client/rtcw_own_things.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_things.hpp"
 
 #include <memory>
 #include <set>
@@ -15,14 +15,14 @@
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/rtcw/client/rtcw_own_gun.hpp"
-#include "shooters_edge/rtcw/client/rtcw_own_pictures.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_gun.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_pictures.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace shooters_edge::client {
 extern const ClientModule rtcw_client_module;

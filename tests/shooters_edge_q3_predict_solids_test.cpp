@@ -1,4 +1,4 @@
-// What a Quake III Arena client's own moves collide with (q3/net/q3_predict_solids.hpp), over
+// What a Quake III Arena client's own moves collide with (games/q3/net/q3_predict_solids.hpp), over
 // the recorded matches' hall: another player's packed box and a door leaf stop a trace where
 // the snapshot has them, the player's own entity does not, a leaf slid away is out of the way,
 // a lift on its way carries by as far as its path goes on, and a player walking at another is
@@ -11,12 +11,12 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_entity.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/net/q3_predict_solids.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_entity.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/net/q3_predict_solids.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 
 namespace {
 

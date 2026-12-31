@@ -13,10 +13,10 @@
 
 #include "check.hpp"
 #include "gen3/script_reader.hpp"
-#include "shooters_edge/q3/server/q3_bot_character.hpp"
-#include "shooters_edge/q3/server/q3_bot_chat.hpp"
-#include "shooters_edge/q3/server/q3_bot_weapons.hpp"
-#include "shooters_edge/q3/server/q3_bot_weights.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_character.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_chat.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_weapons.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_weights.hpp"
 
 namespace {
 

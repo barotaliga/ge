@@ -1,7 +1,7 @@
 ---
 title: Receivers point into the mesh they were binned from; keep the mesh beside them
 date: 2026-11-05
-scope: engine/detail/receivers.hpp, games/shooters_edge/client/world_fx.cpp
+scope: engine/detail/receivers.hpp, games/shooters_edge/client/effects/world_fx.cpp
 concepts: [receivers, bin-receivers, dangling, decals, place-decal, lifetime]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A recording plays unseen while its level's world is made, and a first run only takes the packs in
 date: 2026-12-03
-scope: .agents/skills/window-recipes/, games/shooters_edge/client/main.cpp, games/shooters_edge/client/take_in.cpp
+scope: .agents/skills/window-recipes/, games/shooters_edge/client/window/main.cpp, games/shooters_edge/client/content/take_in.cpp
 concepts: [recipe, playdemo, demo-speed, world-load, take-in, sleep, debug-build, quake3]
 ---
 

@@ -1,8 +1,8 @@
-// Tests: Quake II's gibs (games/shooters_edge/q2/server/q2_gibs.hpp) on its runner in a floored
-// hall: a player thrown apart leaves 4 small meats flying up and his head thrown and landing,
-// spinning and coming to rest on the floor, his row his head, every piece gone within 20 s; a
-// tank's metal bounces before it rests; each monster names its set; the pieces' rows carry the gib
-// bit; god mode wears the white shell; a piece listed mid-level leaves the players drawn as
+// Tests: Quake II's gibs (games/shooters_edge/games/q2/server/q2_gibs.hpp) on its runner in a
+// floored hall: a player thrown apart leaves 4 small meats flying up and his head thrown and
+// landing, spinning and coming to rest on the floor, his row his head, every piece gone within 20
+// s; a tank's metal bounces before it rests; each monster names its set; the pieces' rows carry the
+// gib bit; god mode wears the white shell; a piece listed mid-level leaves the players drawn as
 // themselves.
 //
 // ge:summary Tests: Quake II's gibs thrown, spun, landed and gone; god mode's shell
@@ -13,19 +13,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_fight_internal.hpp"
-#include "shooters_edge/q2/server/q2_gibs.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_fight_internal.hpp"
+#include "shooters_edge/games/q2/server/q2_gibs.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

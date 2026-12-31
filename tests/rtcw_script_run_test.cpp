@@ -1,10 +1,10 @@
 // Tests: Return to Castle Wolfenstein's level scripts run
-// (games/shooters_edge/rtcw/server/rtcw_script_run.hpp). Events answer by name, by health crossed,
-// or always; an event that finishes at once hands the earlier run back, one that holds replaces it
-// and counts up the id; a wait finishes only once more than its time has passed; the counters and
-// their abort tests; resetscript holds one frame; backup and restore; the game's own actions go to
-// the host; a held world runs no entity script; a cast's run keeps its pause, the player's loading
-// rule and the first-call flag.
+// (games/shooters_edge/games/rtcw/server/rtcw_script_run.hpp). Events answer by name, by health
+// crossed, or always; an event that finishes at once hands the earlier run back, one that holds
+// replaces it and counts up the id; a wait finishes only once more than its time has passed; the
+// counters and their abort tests; resetscript holds one frame; backup and restore; the game's own
+// actions go to the host; a held world runs no entity script; a cast's run keeps its pause, the
+// player's loading rule and the first-call flag.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's script run: events, waits, counters, backup
 // ge:keywords rtcw script-run accum wait resetscript backupscript restorescript first-call
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_run.hpp"
 
 namespace {
 
