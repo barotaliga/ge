@@ -60,6 +60,15 @@ struct FakeConsole : SettingsConsole {
     lines.push_back("default " + std::string(n));
     client[std::string(n)] = defaults[std::string(n)];
   }
+  std::map<std::string, std::string> held;
+  std::string why_held(std::string_view n) const override {
+    auto it = held.find(std::string(n));
+    return it == held.end() ? std::string() : it->second;
+  }
+  bool changed(std::string_view n) const override {
+    auto now = client.find(std::string(n)), first = defaults.find(std::string(n));
+    return now != client.end() && first != defaults.end() && now->second != first->second;
+  }
   bool restore_default_keys() override {
     if (has_default_keys) lines.push_back("defaultkeys");
     return has_default_keys;
@@ -484,4 +493,39 @@ TEST(a_focus_on_a_dimmed_row_is_cleared) {
   c.client.erase("b");
   s.refresh();
   CHECK(m.page("opts")->focus == -1);
+}
+
+TEST(a_held_row_says_why_and_a_changed_one_is_marked) {
+  FakeConsole c;
+  Menu m;
+  c.client = {{"bloom", "1"}, {"fov", "110"}};
+  c.defaults = {{"bloom", "1"}, {"fov", "90"}};
+  SettingRow fov = setting("video", "fov", ItemKind::slider);
+  fov.slider = {60, 130, 1, ""};
+  fov.advanced = true;
+  fov.words = "view angle";
+  SettingsMenu s(m, c, {setting("video", "bloom", ItemKind::toggle), fov});
+  s.refresh();
+  CHECK(!item(m, "video", "bloom").disabled && !item(m, "video", "bloom").changed);
+  CHECK(item(m, "video", "fov").advanced && item(m, "video", "fov").changed);
+  CHECK(item(m, "video", "fov").words == "view angle fov");
+  c.held["bloom"] = "Classic";
+  s.refresh();
+  CHECK(item(m, "video", "bloom").disabled && item_value(item(m, "video", "bloom")) == "Classic");
+  c.held.clear();
+  s.refresh();
+  CHECK(item(m, "video", "bloom").why.empty() && item_value(item(m, "video", "bloom")) == "ON");
+}
+
+TEST(one_page_is_reset_alone) {
+  FakeConsole c;
+  Menu m;
+  c.client = {{"a", "0"}, {"b", "0"}};
+  c.defaults = {{"a", "1"}, {"b", "1"}};
+  c.has_default_keys = true;
+  SettingsMenu s(m, c,
+                 {setting("one", "a", ItemKind::toggle), setting("two", "b", ItemKind::toggle)});
+  s.reset_page("one");
+  CHECK(c.lines == (std::vector<std::string>{"default a"}));
+  CHECK(item(m, "one", "a").on && !item(m, "two", "b").on);
 }

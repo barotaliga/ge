@@ -60,7 +60,7 @@ void run(ge::lab::Lab& lab) {
     return;
   }
 
-  const MenuStyle st = front_style();
+  MenuStyle st = front_style();
   int problems_total = 0;
   double raster_ms = 0;
   auto shoot = [&](const std::string& id, const std::string& title, const std::string& caption,
@@ -158,6 +158,43 @@ void run(ge::lab::Lab& lab) {
             m, view, image, v.w, v.h, 0);
     }
   }
+
+  // A settings page, simple and with its advanced rows; then a long page at half size, with and
+  // without the room that frees put to use.
+  for (const bool advanced : {false, true}) {
+    Menu m = settings_page();
+    m.show_advanced = advanced;
+    m.input({});
+    MenuView view;
+    view.settle(m, layout_menu(m, main.w, main.h, st));
+    shoot(advanced ? "settings-advanced" : "settings-simple",
+          advanced ? "A SETTINGS PAGE WITH ITS ADVANCED ROWS" : "THE SAME PAGE, SIMPLE",
+          "BLOOM cannot be changed while the look is CLASSIC, and says so in its value's place. " +
+              std::to_string(m.hidden_changed(m.top())) + " changed row(s) hidden.",
+          advanced ? "three more rows; CLASSIC dimmed at BLOOM's right"
+                   : "no DETAIL heading (its rows are both advanced); WINDOW keeps FULLSCREEN",
+          m, view, image, main.w, main.h, 0);
+  }
+  for (const auto& [id, size] : {std::pair{"full", MenuSize{}},
+                                 {"half-fill", MenuSize{.scale = 0.5f, .fill = true}},
+                                 {"half-bare", MenuSize{.scale = 0.5f, .fill = false}}}) {
+    Menu m = long_page();
+    m.input({});
+    st.size = size;
+    MenuView view;
+    const MenuLayout L = layout_menu(m, main.w, main.h, st);
+    view.settle(m, L);
+    const auto seen = std::ranges::count_if(L.items, [](const Rect& r) { return r.h > 0; });
+    shoot(std::string("size-") + id, std::string("MENU SIZE, ") + id,
+          "menu_scale " + std::to_string(size.scale).substr(0, 4) + ", menu_fill " +
+              (size.fill ? "1: " : "0: ") + std::to_string(seen) + " of " +
+              std::to_string(m.top().items.size()) + " rows in sight.",
+          "at half size with the fill every row fits in a column as wide as before; without it the "
+          "same page stands smaller in the middle",
+          m, view, image, main.w, main.h, 0);
+    lab.metric(std::string("size.rows-") + id, static_cast<double>(seen), "count");
+  }
+  st.size = {};
 
   // 3. Driven: the focus moved down twice, the highlight caught 2 and 5 frames into its glide,
   // then OPTIONS opened and caught mid-fade.

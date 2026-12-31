@@ -44,6 +44,9 @@ Each line there cost someone a round.
   `MenuLayout::items`: a view of your own skips it; `more_above`/`more_below` hold the arrows), glides
   the highlight and fades a page in, stepped by the caller's dt so a recorded run draws the same.
   `layout_problems` names what a screenshot would show wrong.
+  A row may be `advanced` and a disabled one may say `why`; a view of your own skips every row
+  `Menu::shown` says no to. `menu_search.hpp` finds rows over all pages, `menu_size.hpp` is
+  `menu_scale` and `menu_fill` (`docs/console.md` § What every menu shares).
 - **The list page** (`list_page.hpp`, `docs/console.md` § The list page): a page of many rows in the
   letters a game lends (`PageLetters`), with columns the player arranges, a panel about the row
   picked and the look at one row over a picture. DEMOS and the server browser are drawn by it;
