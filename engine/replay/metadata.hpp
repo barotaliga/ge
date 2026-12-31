@@ -40,7 +40,7 @@
 
 namespace ge::replay::metadata {
 
-inline constexpr std::string_view kVersion = "1.1";
+inline constexpr std::string_view kVersion = "1.2";
 inline constexpr std::string_view kFormat = "demo-metadata";
 inline constexpr std::string_view kIndexFormat = "demo-metadata-index";
 
@@ -103,6 +103,7 @@ struct Stretch {
   int64_t from_ms = 0, to_ms = 0;
   std::string as = "player";
   Text team;
+  Whole ping_ms;  // the last one the server told for them in it
   Sources sources;
   More more;
 };
