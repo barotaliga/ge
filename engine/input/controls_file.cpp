@@ -374,7 +374,7 @@ std::string ControlsWriter::begin(const ControlsStart& s) {
 }
 
 std::string ControlsWriter::close_run() {
-  const bool open = std::exchange(run_, 0) != 0;
+  const bool open = std::exchange(run_, '\0') != '\0';
   in_run_ = 0;
   return open ? "\n" : "";
 }
