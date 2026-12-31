@@ -50,7 +50,7 @@ struct Desk {
   LibrarySettings settings{.library = &library, .own = {}, .folders = "", .marks = &marks};
   RecordingsPage page;
   RecordingStory story;
-  explicit Desk(const std::string& name, std::map<std::string, RecordingFacts> has)
+  explicit Desk(const std::string& name, const std::map<std::string, RecordingFacts>& has)
       : dir(fs::temp_directory_path() / ("ge_recordings_eyes_" + name)) {
     ge::test::clear_dir(dir);
     fs::create_directories(dir);
@@ -222,9 +222,9 @@ TEST(a_look_lights_the_row_and_gives_the_names_back) {
   const auto answers = [&] {
     // Somewhere on the page is each player's name, and nowhere the watcher's.
     std::vector<int> met;
-    for (float y = 0; y < 720; y += 6) {
+    for (int down = 0; down < 720; down += 6) {
       RecordingsInput in;
-      in.pointer = {d.page.view() == RecordingsView::board ? 640.0f : 1100.0f, y};
+      in.pointer = {d.page.view() == RecordingsView::board ? 640.0f : 1100.0f, float(down)};
       in.pointer_moved = true;
       d.page.draw(out, style);
       d.page.input(in);

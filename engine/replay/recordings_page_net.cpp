@@ -93,7 +93,7 @@ void RecordingsPage::State::take_net() {
 // then.
 bool RecordingsPage::State::wants_file(const RecordingFacts& f, char letter, RecordingStart from) {
   if (!on_the_net(f)) return false;
-  wish = {.path = f.path, .letter = letter, .start = from};
+  wish = {.path = f.path, .letter = letter, .start = std::move(from)};
   setup.net->fetch(f.path);
   return true;
 }
