@@ -302,10 +302,12 @@ struct Parts {
                     {}});
   }
   void useless() {
-    for (const auto& [page, ids] : kUseless)
-      each(ids, ' ', [&](std::string_view id) {
-        without.push_back(words.emplace_back(std::string(page).append("/").append(id)));
+    for (const auto& left : kUseless) {
+      const std::string page = std::string(left.first) + "/";
+      each(left.second, ' ', [&](std::string_view id) {
+        without.push_back(words.emplace_back(page + std::string(id)));
       });
+    }
   }
 
   std::string_view say(std::string_view text) {

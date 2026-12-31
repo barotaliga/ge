@@ -59,7 +59,7 @@ struct Window {
     menu.update({}, false, host, 0.02);
     return *menu.main().page(id);
   }
-  void press(std::string_view row, ui::MenuInput in) {
+  void press(std::string_view row, const ui::MenuInput& in) {
     CHECK_MSG(menu.main().focus(row), std::string(row));
     menu.update(in, false, host, 0.02);
     menu.update({}, false, host, 0.02);
@@ -68,6 +68,7 @@ struct Window {
 
 std::vector<std::string> ids(const ui::Page& page) {
   std::vector<std::string> out;
+  out.reserve(page.items.size());
   for (const ui::Item& it : page.items) out.push_back(it.id);
   return out;
 }
