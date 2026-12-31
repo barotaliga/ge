@@ -27,7 +27,9 @@
 #include "hub/map_backends.hpp"
 #include "hub/map_tiles.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/picture_buttons.hpp"
 #include "hub/settings_page.hpp"
+#include "hub/side_panel.hpp"
 #include "hub/skin.hpp"
 #include "hub/stills.hpp"
 #include "hub/waiting.hpp"
@@ -53,7 +55,7 @@ std::string live_words() {
          ".then(function(t){var d=new DOMParser().parseFromString(t,\"text/html\");"
          "[\"live-match\",\"live-watching\",\"live-score\"].forEach(function(id){"
          "var a=document.getElementById(id),b=d.getElementById(id);"
-         "if(a&&b)a.innerHTML=b.innerHTML;});dispatchEvent(new "
+         "if(a&&b&&!a.dataset.own)a.innerHTML=b.innerHTML;});dispatchEvent(new "
          "Event(\"scores\"));}).catch(function(){});}"
          "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
          std::to_string(kPageRefreshS * 1000) + ");})();</script>";
@@ -68,75 +70,6 @@ std::string follow_script() {
          "function(e){e.classList.toggle(\"on\",who!=\"\"&&e.dataset.p==who);});}"
          "addEventListener(\"following\",function(e){who=e.detail;mark();});"
          "addEventListener(\"scores\",mark);mark();})();</script>";
-}
-
-// The page's <main>, wide from the first paint for a visitor who chose the theatre before.
-std::string watch_main() {
-  return "<main class=\"watch\"><script>try{if(localStorage.getItem(\"theatre\")==\"1\")"
-         "document.currentScript.parentNode.classList.add(\"theatre\");}catch(e){}</script>";
-}
-
-// The Theatre and Fullscreen buttons under the picture, hidden until the script finds a picture to
-// size. The script also names the size the picture should be drawn at, in the canvas's `data-w`
-// and `data-h`: 1280 x 720 on the ordinary page, else the pixels it covers, at least as many as
-// those and at most kMostPixels. The viewer takes it when it can (web/browser.hpp's
-// `canvas_resized`); until then the browser scales what it has. A press hands the keys back to the
-// canvas, so Space does not press the button again.
-std::string size_buttons(const HubSpec& spec) {
-  constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
-  const auto button = [](const char* id, const char* title, const char* path) {
-    return std::string("<button class=\"btn glyph\" type=\"button\" id=\"") + id + "\" title=\"" +
-           title + "\" aria-label=\"" + title +
-           "\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" +
-           path + "\"/></svg></button>";
-  };
-  return "<span class=\"sizes\" id=\"sizes\" hidden>" +
-         (spec.finer_files
-              ? button("finer", "Finer pictures",
-                       "M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2v5M16.5 4.5h5M19 17v4M17 19h4")
-              : std::string()) +
-         button("theatre", "Theatre", "M2 6h20v12H2z") +
-         button("fullscreen", "Fullscreen", "M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5") +
-         "</span><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
-         "var v=document.getElementById(\"viewer\"),m=v.closest(\"main\"),later=0,"
-         "t=document.getElementById(\"theatre\"),f=document.getElementById(\"fullscreen\");"
-         "function full(){return document.fullscreenElement==v;}"
-         "function fit(){var r=v.getBoundingClientRect(),d=window.devicePixelRatio||1,"
-         "w=r.width*d,h=r.height*d,n=w*h;if(!n)return;"
-         "if(!full()&&!m.classList.contains(\"theatre\")){w=1280;h=720;}else{"
-         "var k=Math.sqrt(Math.min(Math.max(n," +
-         std::to_string(kLeastPixels) + ")," + std::to_string(kMostPixels) +
-         ")/n);w*=k;h*=k;}"
-         "c.dataset.w=Math.round(w/2)*2;c.dataset.h=Math.round(h/2)*2;}"
-         "function show(){var on=m.classList.contains(\"theatre\");"
-         "t.setAttribute(\"aria-pressed\",on);t.title=on?\"Leave the theatre\":\"Theatre\";"
-         "t.setAttribute(\"aria-label\",t.title);f.setAttribute(\"aria-pressed\",full());fit();}"
-         "t.onclick=function(){var on=m.classList.toggle(\"theatre\");"
-         "try{localStorage.setItem(\"theatre\",on?\"1\":\"0\");}catch(e){}show();c.focus();};"
-         "f.onclick=function(){if(full())document.exitFullscreen();"
-         "else v.requestFullscreen().catch(function(){});c.focus();};"
-         "document.addEventListener(\"fullscreenchange\",show);"
-         // A window being dragged asks for one new size, once it stands still.
-         "new "
-         "ResizeObserver(function(){clearTimeout(later);later=setTimeout(fit,200);}).observe(v);"
-         "var g=document.getElementById(\"finer\");if(g){function tell(){"
-         "g.setAttribute(\"aria-pressed\",!!Module.geFiner);"
-         "g.title=Module.geFiner?\"Finer pictures: on\":\"Finer pictures: off\";"
-         "g.setAttribute(\"aria-label\",g.title);}g.onclick=function(){"
-         "Module.geFiner=!Module.geFiner;try{localStorage.setItem(\"finer\","
-         "Module.geFiner?\"1\":\"0\");}catch(e){}tell();c.focus();};tell();}"
-         "f.hidden=!document.fullscreenEnabled;document.getElementById(\"sizes\").hidden=false;"
-         "show();})();</script>";
-}
-
-// The viewer told to take the finer files (`--finer`), unless the visitor turned them off with the
-// button above; one who never chose gets them, but not on a connection the browser is to save.
-std::string finer_script(const HubSpec& spec) {
-  if (!spec.finer_files) return "";
-  return "<script>(function(){var on=null;try{on=localStorage.getItem(\"finer\");}catch(e){}"
-         "var n=navigator.connection;if(on===null)on=n&&n.saveData?\"0\":\"1\";"
-         "Module.geFiner=on==\"1\";if(Module.geFiner)Module.arguments.push(\"--finer\");})();"
-         "</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {
@@ -496,10 +429,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
          "button on the picture, pick one and watch it from its start. <a href=\"" +
          watch_path(node, stream) + "#playlists\" target=\"_blank\">Open the playlists</a>.</p>";
   }
-  h += "</section><aside>";
-  if (source) {
-    h += side_scores(spec, source->status, look, skin);
-  }
+  h +=
+      "</section><aside>" +
+      side_panel(source ? side_scores(spec, source->status, look, skin) : side_empty(), look, skin);
   if (!others.empty()) {
     h += "<h3>Also live</h3><ul class=\"also\">";
     for (size_t i = 0; i < others.size() && i < kOtherBroadcasts; i++) {
@@ -583,16 +515,17 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   }
   h += save_glyph("/" + row_path(*r));
   if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
-  h += size_buttons(spec) + "</p></section><aside><h3>Players</h3><ul class=\"also\">";
+  std::string players = "<h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
-    h += "<li>" + letters_html(skin, pl.name);
-    if (!pl.team.empty()) h += " <small>" + html_escape(pl.team) + "</small>";
-    h += "</li>";
+    players += "<li>" + letters_html(skin, pl.name);
+    if (!pl.team.empty()) players += " <small>" + html_escape(pl.team) + "</small>";
+    players += "</li>";
   }
-  h += "</ul></aside>";
+  h += size_buttons(spec) + "</p></section><aside>" +
+       side_panel(side_empty(players + "</ul>"), game, skin) + "</aside>";
   if (const std::string shots = pictures_html(*r); !shots.empty())
     h += "<section class=\"pictures\">" + shots + "</section>";
-  h += "</main>" + foot(true);
+  h += "</main>" + (gate.refresh_s > 0 ? "" : follow_script()) + foot(true);
   return worn(skin, game,
               gate.refresh_s > 0 ? loading_page(spec, title, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), gate.html.empty() ? 3600 : 0));
@@ -750,11 +683,12 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
-  h += "</section><aside><h3>Other maps</h3><ul class=\"also\">";
+  h += "</section><aside>" + side_panel(side_empty(), look, skin) +
+       "<h3>Other maps</h3><ul class=\"also\">";
   for (const std::string& m : maps)
     if (m != map)
       h += "<li><a href=\"" + at + html_escape(m) + "\">" + html_escape(m) + "</a></li>";
-  h += "</ul></aside></main>" + foot();
+  h += "</ul></aside></main>" + follow_script() + foot();
   return worn(skin, look, html(200, std::move(h), 3600));
 }
 
@@ -838,8 +772,8 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
        "looks, and the round buttons at the right fire, jump and change weapon.</p>";
-  h += "</section><aside>" + side_scores(spec, s, look, skin) + "</aside></main>" +
-       follow_script() + foot(true);
+  h += "</section><aside>" + side_panel(side_scores(spec, s, look, skin), look, skin) +
+       "</aside></main>" + follow_script() + foot(true);
   return worn(skin, look,
               gate.refresh_s > 0 ? loading_page(spec, s.name, top, std::move(h), gate.refresh_s)
                                  : html(200, std::move(h), kPageRefreshS));
@@ -943,6 +877,7 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
                   const Site& site, Answer& out) {
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
+  if (side_answer(spec, site.stills, target, out)) return true;
   if (finer_answer(path, site, out) || content_answer(path, site, out, &spec)) return true;
   if (plays_maps(spec) && path == "/play") {
     if (const std::string map = query_param(target, "map"); site.free() && !map.empty()) {
