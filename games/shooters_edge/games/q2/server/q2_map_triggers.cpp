@@ -28,6 +28,20 @@ void trigger_fire(Q2Server& s, Q2Entity& e, int activator) {
   e.touched_at = s.level_time + e.wait;
 }
 
+namespace {
+
+// The player's view turned to `angles`, whatever his own hand holds.
+void face(Q2Player& p, sh::Vec3f angles) {
+  const int16_t want[3] = {
+      static_cast<int16_t>(num::to_int32(double(angles.x) * (65536.0 / 360.0))),
+      static_cast<int16_t>(num::to_int32(double(angles.y) * (65536.0 / 360.0))), 0};
+  turn_player(p, want);
+  p.changed = true;
+  p.view_angles = {angles.x, angles.y, 0};
+}
+
+}  // namespace
+
 void place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles) {
   Q2Player& p = s.players[slot];
   grapple_let_go(s, slot);
@@ -35,14 +49,30 @@ void place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles) {
   for (int32_t& v : p.move.velocity) v = 0;
   p.move.flags |= ge::classic::kSqTimeTeleport;
   p.move.time = 20;  // 160 ms
-  const int16_t want[3] = {
-      static_cast<int16_t>(num::to_int32(double(angles.x) * (65536.0 / 360.0))),
-      static_cast<int16_t>(num::to_int32(double(angles.y) * (65536.0 / 360.0))), 0};
-  turn_player(p, want);
-  p.changed = true;
-  p.view_angles = {angles.x, angles.y, 0};
+  face(p, angles);
   p.ground = -1;
   targets_telefrag(s, slot);  // whoever stands there dies, monsters too
+}
+
+bool stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles, sh::Vec3f velocity) {
+  if (slot < 0 || static_cast<size_t>(slot) >= std::size(s.players)) return false;
+  Q2Player& p = s.players[slot];
+  if (!p.alive) return false;
+  grapple_let_go(s, slot);
+  pack(p.move.origin, origin);
+  pack(p.move.velocity, velocity);
+  p.move.flags &= static_cast<uint16_t>(~ge::classic::kSqTimeTeleport);
+  p.move.time = 0;
+  // The client names this very view from here on: the offset stays the one he has been told, and no
+  // turn is told (one told a step later would turn what he has done meanwhile).
+  face(p, angles);
+  for (int k = 0; k < 3; k++) {
+    p.move.delta_angles[k] = p.told_delta[k];
+    p.cmd_angles[k] = static_cast<int16_t>(p.forced_angles[k] - p.told_delta[k]);
+  }
+  p.forced = p.turned = false;
+  p.ground = -1;  // the move finds the floor
+  return true;
 }
 
 void teleport(Q2Server& s, Q2Entity& pad, int slot) {

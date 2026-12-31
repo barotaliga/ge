@@ -40,25 +40,45 @@ const Page* Menu::page(std::string_view id) const { return const_cast<Menu*>(thi
 Page& Menu::top() { return *page(stack_.back()); }
 const Page& Menu::top() const { return *page(stack_.back()); }
 
-namespace {
+bool Menu::shown(const Page& p, size_t index) const {
+  const auto hidden = [&](const Item& it) {
+    return it.advanced && !show_advanced && it.id != p.revealed;
+  };
+  if (index >= p.items.size() || hidden(p.items[index])) return false;
+  if (show_advanced || p.items[index].kind != ItemKind::label) return true;
+  // A heading goes with its rows: the ones under it, up to the next heading.
+  size_t i = index + 1;
+  while (i < p.items.size() && p.items[i].kind == ItemKind::label) i++;
+  if (i == p.items.size()) return true;
+  for (; i < p.items.size() && p.items[i].kind != ItemKind::label; i++)
+    if (!hidden(p.items[i])) return true;
+  return false;
+}
+
+int Menu::hidden_changed(const Page& p) const {
+  int n = 0;
+  for (size_t i = 0; i < p.items.size(); i++) n += p.items[i].changed && !shown(p, i) ? 1 : 0;
+  return n;
+}
+
+bool Menu::stops(const Page& p, int index) const {
+  const auto i = static_cast<size_t>(index);
+  return index >= 0 && i < p.items.size() && p.items[i].stop() && shown(p, i);
+}
 
 // The first stop at or after `from` going `dir`, wrapping; -1 when the page has none.
-int next_stop(const Page& p, int from, int dir) {
+int Menu::next_stop(const Page& p, int from, int dir) const {
   const int n = static_cast<int>(p.items.size());
   for (int k = 0; k < n; k++) {
     const int i = ((from + dir * k) % n + n) % n;
-    if (p.items[static_cast<size_t>(i)].stop()) return i;
+    if (stops(p, i)) return i;
   }
   return -1;
 }
 
-void settle_focus(Page& p) {
-  if (p.focus < 0 || p.focus >= static_cast<int>(p.items.size()) ||
-      !p.items[static_cast<size_t>(p.focus)].stop())
-    p.focus = next_stop(p, std::max(p.focus, 0), 1);
+void Menu::settle_focus(Page& p) const {
+  if (!stops(p, p.focus)) p.focus = next_stop(p, std::max(p.focus, 0), 1);
 }
-
-}  // namespace
 
 bool Menu::open(std::string_view id, std::vector<MenuEvent>* events) {
   Page* p = page(id);
@@ -72,12 +92,30 @@ bool Menu::open(std::string_view id, std::vector<MenuEvent>* events) {
 bool Menu::close(std::vector<MenuEvent>* events) {
   if (at_root()) return false;
   if (events) events->push_back({EventKind::closed, stack_.back(), {}});
+  top().revealed.clear();
   stack_.pop_back();
   return true;
 }
 
 void Menu::reset() {
-  if (!stack_.empty()) stack_.resize(1);
+  while (close()) {
+  }
+}
+
+bool Menu::show_row(std::string_view id, std::string_view item_id, std::vector<MenuEvent>* events) {
+  Page* p = page(id);
+  if (p == nullptr || p->find(item_id) == nullptr) return false;
+  // `item_id` may be the words of a results page this closes or a game refills.
+  const std::string wanted(item_id);
+  if (std::find(stack_.begin(), stack_.end(), id) == stack_.end()) {
+    open(id, events);
+  } else {
+    while (top().id != p->id) close(events);
+  }
+  p->revealed = wanted;
+  p->focus = static_cast<int>(p->find(wanted) - p->items.data());
+  settle_focus(*p);
+  return true;
 }
 
 void Menu::move_focus(int step) {
@@ -91,7 +129,7 @@ void Menu::move_focus(int step) {
 bool Menu::focus(std::string_view item_id) {
   Page& p = top();
   for (size_t i = 0; i < p.items.size(); i++) {
-    if (p.items[i].id == item_id && p.items[i].stop()) {
+    if (p.items[i].id == item_id && stops(p, static_cast<int>(i))) {
       p.focus = static_cast<int>(i);
       return true;
     }
@@ -172,13 +210,18 @@ void Menu::scroll(Page& p, const MenuInput& in, const std::vector<Rect>& hit) {
   if (!in.click) return;
   const Rect top = hit[static_cast<size_t>(first)], low = hit[static_cast<size_t>(last)];
   const Rect before{top.x, top.y - top.h, top.w, top.h}, past{low.x, low.bottom(), low.w, low.h};
-  const bool on = last < n - 1 && past.contains(in.pointer_x, in.pointer_y);
-  const bool back = first > 0 && before.contains(in.pointer_x, in.pointer_y);
+  const auto more = [&](int from, int dir) {  // a row shown but out of sight that way
+    for (int i = from + dir; i >= 0 && i < n; i += dir)
+      if (shown(p, static_cast<size_t>(i))) return true;
+    return false;
+  };
+  const bool on = more(last, 1) && past.contains(in.pointer_x, in.pointer_y);
+  const bool back = more(first, -1) && before.contains(in.pointer_x, in.pointer_y);
   if (!on && !back) return;
   const int dir = on ? 1 : -1, from = on ? last : first, rows = last - first + 1;
   int to = -1;
   for (int i = from + dir; i >= 0 && i < n && (to < 0 || (i - from) * dir <= rows); i += dir)
-    if (p.items[static_cast<size_t>(i)].stop()) to = i;
+    if (stops(p, i)) to = i;
   if (to >= 0) p.focus = to;
 }
 
@@ -192,7 +235,7 @@ std::vector<MenuEvent> Menu::input(const MenuInput& in, const std::vector<Rect>&
   int under = -1;
   if (!hit.empty() && (in.pointer_moved || in.click)) {
     for (size_t i = 0; i < hit.size() && i < p.items.size(); i++) {
-      if (hit[i].contains(in.pointer_x, in.pointer_y) && p.items[i].stop()) {
+      if (hit[i].contains(in.pointer_x, in.pointer_y) && stops(p, static_cast<int>(i))) {
         under = static_cast<int>(i);
         p.focus = under;
       }
@@ -254,6 +297,7 @@ MenuCue menu_cue(const std::vector<MenuEvent>& events, bool moved) {
 }
 
 std::string item_value(const Item& item, std::string_view on, std::string_view off) {
+  if (item.disabled && !item.why.empty()) return item.why;
   switch (item.kind) {
     case ItemKind::toggle:
       return std::string(item.on ? on : off);
@@ -306,6 +350,7 @@ std::string describe_page(const Menu& menu) {
   const Page& p = menu.top();
   std::string out = "page " + p.id + (p.title.empty() ? std::string() : " \"" + p.title + "\"");
   for (size_t i = 0; i < p.items.size(); i++) {
+    if (!menu.shown(p, i)) continue;
     const Item& it = p.items[i];
     out += "\n";
     out += static_cast<int>(i) == p.focus ? '>' : it.disabled ? '-' : ' ';
@@ -313,6 +358,8 @@ std::string describe_page(const Menu& menu) {
     if (const std::string v = item_value(it); !v.empty()) out += " = " + v;
     if (!it.opens.empty()) out += " -> " + it.opens;
   }
+  if (const int n = menu.hidden_changed(p); n > 0)
+    out += "\n(" + std::to_string(n) + " changed and hidden: advanced)";
   return out;
 }
 
