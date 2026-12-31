@@ -245,6 +245,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const bool paced = bench.paced || drawn_remote;  // every frame shown, nothing timed
   // r_lerpmove in every mode: a demo's frames and a monster's strides, a server's movers, TV.
   playback.lerp = picture.lerp_move;
+  playback.lerp_even = !picture.classic;  // as first made: each move at the recording's own pace
   bench.smooth = remote.lerp = bench.lerp.strides = picture.lerp_move != 0;
   const bool keys_free = !con_view.open() && !game_menu.open();  // else the bar's left alone
   const int zoom = keys_free ? cl::zoom_of(cl::button_moves(controls)) : 0;  // cam_zoomspeed

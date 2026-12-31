@@ -166,7 +166,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
        .max = 2,
        .values = "0: where each frame puts them; 1: straight between frames, a monster's strides "
                  "over their time; 2: between frames with each move's speed carried on across "
-                 "them (the default)",
+                 "them, a demo's uneven players and rockets evened out too (the default)",
        .related = "r_lerpmodels demo_speed"},
       &picture.lerp_move);
   // One setting in every mode: a joined server's spelling and a demo's are this one.
