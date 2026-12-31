@@ -79,15 +79,14 @@ TEST(a_part_at_half_the_size_is_drawn_out_to_the_whole) {
   p.colour_bytes = ge::capture::encode_jpeg(16, 16, small, 95, false);
   p.fourth = gc::SentPart::zstd;
   p.fourth_bytes = ge::vfs::zstd_pack(one);
-  const auto whole = gc::read_sent(gc::write_sent(p));
-  CHECK(whole.has_value());
-  if (!whole) return;
-  CHECK(whole->width == 32 && whole->rgba.size() == size_t{32} * 32 * 4);
+  const auto whole = gc::read_sent(gc::write_sent(p)).value_or(ge::assets::Image{});
+  CHECK(whole.width == 32 && whole.rgba.size() == size_t{32} * 32 * 4);
+  if (whole.rgba.empty()) return;
   for (int x = 1; x < 31; ++x) {
-    const int want = x * 8 - 4, got = whole->rgba[(size_t{16} * 32 + size_t(x)) * 4];
+    const int want = x * 8 - 4, got = whole.rgba[(size_t{16} * 32 + size_t(x)) * 4];
     CHECK_MSG(got - want < 6 && want - got < 6, std::to_string(x) + ": " + std::to_string(got));
   }
-  CHECK(whole->rgba[3] == 255 && whole->rgba[7] == 0);
+  CHECK(whole.rgba[3] == 255 && whole.rgba[7] == 0);
   p.width = 64;  // neither the size nor half of it
   CHECK(!gc::read_sent(gc::write_sent(p)).has_value());
 }
