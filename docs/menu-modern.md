@@ -488,17 +488,17 @@ They leave the modern menu. Those marked * keep working in the console.
 
 ## 8. What Counter-Strike 2 has and we lack (part e, built after the tree)
 
-| Feature | Home | First? |
+| Feature | Home | Row |
 |---|---|---|
-| Search in settings | engine menu | yes |
-| Pick a resolution, refresh rate and aspect ratio from lists | engine window | yes |
-| Hold or toggle for crouch, walk and zoom | shooter module | yes |
-| Crosshair gap, thickness, outline, and a code to share it | engine HUD | yes |
-| Microphone choice and a test of your own voice | engine sound and voice | yes |
-| Mute everyone, the enemy team, or all but friends | shooter module | yes |
-| Brightness page with a test picture | engine menu | yes |
-| Connection warning only when it is poor | engine HUD | yes |
-| Hit marker in every game | shooter module | yes, off under rulesets that forbid it |
+| Search in settings | engine menu | M187 |
+| Pick a resolution, refresh rate and aspect ratio from lists | engine window | M188 |
+| Hold or toggle for crouch, walk and zoom | shooter module | M189 |
+| Crosshair gap, thickness, outline, and a code to share it | engine HUD | M190 |
+| Microphone choice and a test of your own voice | engine sound and voice | M191 |
+| Mute everyone, the enemy team, or all but friends | shooter module | M192 |
+| Brightness page with a test picture | engine menu | M193 |
+| Connection warning only when it is poor | engine HUD | M194 |
+| Hit marker in every game | shooter module | M195, off under rulesets that forbid it |
 | Sound profile (Natural, Crisp, Smooth) | engine sound | later |
 | Music volume by moment (menu, match, last minute) | classic layer | later |
 | Extra buffering for bad connections | engine network | later |
