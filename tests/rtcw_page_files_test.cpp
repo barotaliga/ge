@@ -61,3 +61,12 @@ TEST(the_campaign_names_its_own_bar_and_no_match_gear) {
   CHECK(holds(names, "models/players/infantryss/") && holds(names, "sound/player/infantryss/"));
   CHECK(holds(names, "models/players/bj2/"));
 }
+
+// Nobody knows who will join a match being played: both sides' men and the match's gear go along.
+TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
+  const auto live = cl::kRtcwPageFiles.figures;
+  for (const char* n : {"models/players/multi/", "models/players/multi_axis/",
+                        "models/multiplayer/", "sound/multiplayer/", "ui_mp/hud.menu"})
+    CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
+  CHECK(std::ranges::find(live, "ui/hud.menu") == live.end());
+}
