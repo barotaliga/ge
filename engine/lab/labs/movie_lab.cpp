@@ -172,7 +172,7 @@ void save(gl::Lab& lab, const mv::Plan& plan, const std::string& file) {
   o.kind = file.ends_with(".mov") ? mv::FilmKind::editor : mv::FilmKind::upload;
   o.file = file;
   if (!mv::read_film_size(lab.arg("size"), o))
-    return lab.fail("no such size: " + lab.arg("size"), "Say it as 720p30 or 1280x720@30.");
+    return lab.fail("no such size: " + lab.arg("size"), "next: say it as 720p30 or 1280x720@30");
   mv::FilmHooks hooks;
   hooks.draw = [&](const mv::Moment& m, gl::Picture& p, std::string&) {
     mv::Moment bare = m;  // the bars and the words are the film's own to draw
@@ -195,7 +195,7 @@ void save(gl::Lab& lab, const mv::Plan& plan, const std::string& file) {
   bool ok = film.open(plan, o, std::move(hooks), error);
   while (ok && !film.finished()) ok = film.next(error);
   if (!(ok && film.close(error)))
-    lab.fail("the film was not saved: " + error, "Read --save's help.");
+    lab.fail("the film was not saved: " + error, "next: read --save's help");
   lab.note("saved " + file);
 }
 
@@ -282,7 +282,7 @@ void run(gl::Lab& lab) {
   lab.metric("camera.jolt", eye_jolt, "units");
   if (differ > 0)
     lab.fail(std::to_string(differ) + " moments differ by the way they were come to",
-             "Something in engine/movie/moment.cpp keeps state (tests/movie_moment_test.cpp).");
+             "next: find what keeps state in engine/movie/moment.cpp; skill: movie");
   if (slide > 1)
     lab.fail("feet slide by " + sk::num(slide) + " units in a picture",
              "Read Figured::gait in engine/movie/moment.cpp (skill: movie).");
