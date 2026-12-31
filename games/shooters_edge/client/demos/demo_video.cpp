@@ -94,32 +94,6 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes, std:
   return true;
 }
 
-// The words' type: classic-enhance's copy of the packs' glyph sheet in the packs' cache, else
-// the packs' own as `game`'s client row reads it; `from` says which ("charset" with neither:
-// `glyphs` left empty).
-void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
-                  std::string& from) {
-  if (!content_packs(files).empty()) {
-    const std::filesystem::path cache = content_cache(files);
-    // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
-    if (!cache.empty() &&
-        (caption_glyphs_from_png(cache / ge::classic::picture_file("conchars"), &glyphs) ||
-         caption_glyphs_from_png(cache / "pictures" / "conchars.png", &glyphs))) {
-      from = "cache";
-      return;
-    }
-  }
-  const CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
-    return find_file(files, p, store);
-  };
-  // The game's own sheet off its packs, where its client row reads one (caption_glyphs.hpp).
-  const ClientModule* m = game.game != nullptr ? client_module(game.game->id) : nullptr;
-  std::string why;
-  from = m != nullptr && m->caption_glyphs != nullptr && m->caption_glyphs(find, &glyphs, &why)
-             ? "packs"
-             : "charset";
-}
-
 // A Quake II entity's look bits (q2_look.hpp) onto its placing; its effect bits are the
 // Quake II's own, so none of them reaches the effects that read Quake's.
 void q2_placed(const DemoEntity& e, Placed& p) {
@@ -188,6 +162,29 @@ bool in_the_match(const DemoState& s, size_t slot) {
 }
 
 }  // namespace
+
+void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
+                  std::string& from) {
+  if (!content_packs(files).empty()) {
+    const std::filesystem::path cache = content_cache(files);
+    // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
+    if (!cache.empty() &&
+        (caption_glyphs_from_png(cache / ge::classic::picture_file("conchars"), &glyphs) ||
+         caption_glyphs_from_png(cache / "pictures" / "conchars.png", &glyphs))) {
+      from = "cache";
+      return;
+    }
+  }
+  const CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
+    return find_file(files, p, store);
+  };
+  // The game's own sheet off its packs, where its client row reads one (caption_glyphs.hpp).
+  const ClientModule* m = game.game != nullptr ? client_module(game.game->id) : nullptr;
+  std::string why;
+  from = m != nullptr && m->caption_glyphs != nullptr && m->caption_glyphs(find, &glyphs, &why)
+             ? "packs"
+             : "charset";
+}
 
 void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, float own_alpha) {
   out.clear();

@@ -66,3 +66,11 @@ TEST(the_floor_shows_under_thin_beams_and_their_crossing_when_asked) {
   CHECK(top_at(under, fr, 448, 256) == 128.0f);  // the walkway is a floor of its own
   CHECK(top_at(under, fr, 100, 100) == 0.0f);
 }
+
+TEST(a_roof_over_the_ceiling_asked_for_is_left_out) {
+  const ba::Scene s = room();
+  const double lo[3] = {0, 0, 0}, hi[3] = {512, 512, 128};
+  const ov::Frame fr = ov::frame_for(lo, hi, 256);
+  CHECK(top_at(ba::overview_floors(s, fr, 2, false, 100), fr, 448, 256) == 0.0f);
+  CHECK(top_at(ba::overview_floors(s, fr, 2, false, 130), fr, 448, 256) == 128.0f);
+}

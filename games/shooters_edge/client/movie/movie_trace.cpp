@@ -108,7 +108,8 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
       d.pos = {p.origin.x, p.origin.z, p.origin.y};
       d.yaw = engine_heading(p.angles.y), d.pitch = engine_pitch(p.angles.x);
       d.roll = static_cast<double>(p.angles.z) / kDegrees;
-      d.frame = p.frame, d.last_frame = p.last_frame, d.mix = p.mix, d.moved = p.moved;
+      d.frame = p.frame, d.last_frame = p.last_frame, d.mix = p.mix, d.moved = p.moved,
+      d.carried = p.carried;
       out.push_back(std::move(d));
     }
   }
@@ -120,8 +121,10 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
         drawn.format != DemoFormat::single && static_cast<size_t>(eyes) < drawn.players.size()
             ? drawn.players[static_cast<size_t>(eyes)].weapon_frame
             : drawn.weapon_frame;
-    if (hand.model > 0)
+    if (hand.model > 0) {
       thing("held weapon", model_of(hand.model), hand, read.eye, kPlayerSnapUnits);
+      out.back().carried = true;
+    }
   }
   last_ = t;
 }

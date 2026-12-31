@@ -8,8 +8,10 @@
 #include "shooters_edge/client/movie/movie_hand.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <future>
 #include <system_error>
 #include <utility>
 
@@ -24,6 +26,8 @@
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/view/view.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/livemap/level_above.hpp"
+#include "shooters_edge/livemap/live_map.hpp"
 
 namespace shooters_edge::client {
 
@@ -38,6 +42,8 @@ constexpr double kSetAtS = 1.2;          // the moment of a set's recording that
 constexpr double kWarmStepS = 1.0 / 30;  // a cut's effects are run up to it in such steps
 constexpr float kFeet = 24;              // a body's place over its feet, units
 constexpr float kDrop = 512;             // it is let down no further than this
+
+const std::string kPages = "pages";  // the open recording the film's pages are drawn from
 
 std::string set_name(const std::string& map) { return "set:" + map; }
 
@@ -99,6 +105,12 @@ struct MovieReel::Open {
   double shown_s = -1;  // the recording's time drawn last (-1: none)
   uint64_t frame = 0;
   bool ended = false;
+  bool ahead = false;         // it is being loaded for a scene to come
+  bool ahead_failed = false;  // the scene itself says why
+  int warmed = 0;             // the pictures drawn unseen of its world
+  // A staged scene's: the game's, its dead left as the film has them (no ragdoll takes them over);
+  // a page's with nothing of the map drawn.
+  ge::classic::look::Picture staged_look;
   std::unique_ptr<MovieSet> set;  // a level the film puts its own figures on
   MovieHand hand;                 // the weapon of whoever's eyes the camera is
   view::ViewSettings hand_look;
@@ -112,6 +124,8 @@ struct MovieReel::Open {
   int heard_level = -1;
   size_t heard_statics = 0;
   double heard_s = -1;
+  // Read on a thread for a scene to come; last, so it is waited for before the rest goes.
+  std::future<bool> job;
 
   const DemoState& read() const { return t.demo.state; }
 };
@@ -129,20 +143,68 @@ const ReadCast& MovieReel::cast() {
   return cast_;
 }
 
+// `map` recorded with nobody in it, known as `name`.
+bool MovieReel::record(const std::string& name, const std::string& map, std::string& error) {
+  if (known(name) != nullptr) return true;
+  std::error_code ec;
+  const std::string file = (std::filesystem::temp_directory_path(ec) /
+                            ("se-set-" + std::to_string(reinterpret_cast<uintptr_t>(this)) + "-" +
+                             std::to_string(made_.size()) + ".ged"))
+                               .string();
+  if (!record_set(game_.id, game_.basedir, game_.folder, map, file, error)) return false;
+  made_.push_back(file);
+  auto k = std::make_unique<Known>();
+  k->name = name, k->path = file;
+  k->footage.map = map;
+  known_.push_back(std::move(k));
+  return true;
+}
+
+// The studio, opened: the game as it is on a map of its own (the film's, a recording's, any), and
+// none of that map.
+bool MovieReel::page(const gm::Plan& plan, std::string& error) {
+  std::string map = plan.script.map;
+  if (map.empty() && !plan.footage.empty()) map = plan.footage.front().map;
+  if (map.empty())
+    if (const std::vector<std::string> all = game_.adapter->list_maps(*game_.adapter, *game_.files);
+        !all.empty())
+      map = all.front();
+  if (known(kPages) == nullptr) {
+    const Known* const same = known(set_name(map));
+    if (same != nullptr) {
+      auto k = std::make_unique<Known>();
+      k->name = kPages, k->path = same->path, k->footage.map = map;
+      known_.push_back(std::move(k));
+    } else if (!record(kPages, map, error)) {
+      return false;
+    }
+  }
+  Open* const o = open(kPages, error);
+  if (o == nullptr) return false;
+  if (o->set != nullptr) return true;
+  bool jumped = false;
+  if (!read_to(*o, kSetAtS, -1, jumped, error)) return false;
+  o->map = page_map(o->map->bsp.map.family, o->map_name, error);
+  if (o->map == nullptr) return false;
+  o->demo_fx = {};
+  o->shown_s = -1;
+  o->fx_state.on.ragdolls = false;
+  o->set = std::make_unique<MovieSet>(cast(), o->read(), game_.adapter->pitch_down);
+  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(*game_.files, *game_.adapter);
+  o->set->bare([this](const gm::ActorLine& who) {
+    return -spans_->of(cast_, who.figure, who.model).low * static_cast<float>(who.scale);
+  });
+  return true;
+}
+
+double MovieReel::tall(std::string_view figure, std::string_view model) {
+  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(*game_.files, *game_.adapter);
+  return static_cast<double>(spans_->of(cast(), std::string(figure), std::string(model)).tall());
+}
+
 bool MovieReel::set(const std::string& map, std::string& error) {
   const std::string name = own_ = set_name(map);
-  if (known(name) == nullptr) {
-    std::error_code ec;
-    const std::string file = (std::filesystem::temp_directory_path(ec) /
-                              ("se-set-" + std::to_string(reinterpret_cast<uintptr_t>(this)) + "-" +
-                               std::to_string(made_.size()) + ".ged"))
-                                 .string();
-    if (!record_set(game_.id, game_.basedir, game_.folder, map, file, error)) return false;
-    made_.push_back(file);
-    auto k = std::make_unique<Known>();
-    k->name = name, k->path = file;
-    known_.push_back(std::move(k));
-  }
+  if (!record(name, map, error)) return false;
   Open* const o = open(name, error);
   if (o == nullptr) return false;
   if (o->set != nullptr) return true;
@@ -150,6 +212,7 @@ bool MovieReel::set(const std::string& map, std::string& error) {
   if (!read_to(*o, kSetAtS, -1, jumped, error)) return false;
   o->demo_fx = {};
   o->shown_s = -1;
+  o->fx_state.on.ragdolls = false;
   o->set = std::make_unique<MovieSet>(cast(), o->read(), game_.adapter->pitch_down);
   return true;
 }
@@ -179,34 +242,46 @@ bool MovieReel::footage(const std::string& name, const std::string& path, gm::Fo
   return true;
 }
 
+// The recording at `path` opened into `o`. Nothing of the reel's own is touched: it runs on a
+// thread for one to come.
+bool MovieReel::start(Open& o, const std::string& path, std::string& error) const {
+  if (!timedemo_start(*game_.files, path, o.t, error, *game_.adapter)) return false;
+  std::vector<std::string> said;
+  o.from = &demo_program(o.program, game_.basedir, game_.folder, o.t.demo, *game_.files, said);
+  o.t.demo.named_effects = o.t.start.named_effects = true;
+  o.t.smooth = o.t.lerp.curve = true;
+  o.t.hear = true;
+  o.t.snap_every_s = kReelSnapS;
+  o.fx_state.on = fx_switches(*game_.picture);
+  read_fx_palette(*o.from, o.fx_state.palette);
+  std::vector<std::string> faults;
+  load_effects(*o.from, o.book, faults);
+  o.fx_state.book = &o.book;
+  return true;
+}
+
 MovieReel::Open* MovieReel::open(const std::string& name, std::string& error) {
   const auto it = std::find_if(open_.begin(), open_.end(),
                                [&](const std::unique_ptr<Open>& o) { return o->file == name; });
   if (it != open_.end()) {
     std::rotate(it, it + 1, open_.end());  // the one drawn last at the end
+    Open& o = *open_.back();
+    if (o.job.valid()) o.job.wait();
+    if (const Known* k = known(name);
+        o.from == nullptr && !start(o, k != nullptr ? k->path : name, error))
+      return nullptr;
   } else {
     auto o = std::make_unique<Open>();
     o->file = name;
     const Known* k = known(name);
-    if (!timedemo_start(*game_.files, k != nullptr ? k->path : name, o->t, error, *game_.adapter))
-      return nullptr;
-    std::vector<std::string> said;
-    o->from = &demo_program(o->program, game_.basedir, game_.folder, o->t.demo, *game_.files, said);
-    o->t.demo.named_effects = o->t.start.named_effects = true;
-    o->t.smooth = o->t.lerp.curve = true;
-    o->t.hear = true;
-    o->t.snap_every_s = kReelSnapS;
-    o->fx_state.on = fx_switches(*game_.picture);
-    read_fx_palette(*o->from, o->fx_state.palette);
-    std::vector<std::string> faults;
-    load_effects(*o->from, o->book, faults);
-    o->fx_state.book = &o->book;
+    if (!start(*o, k != nullptr ? k->path : name, error)) return nullptr;
     open_.push_back(std::move(o));
   }
   // The worlds of those drawn longest ago let go: each holds a map's textures.
   size_t kept = 0;
   for (size_t i = open_.size(); i-- > 0;)
-    if (open_[i]->world != nullptr && i + 1 < open_.size() && ++kept >= kReelWorlds)
+    if (open_[i]->world != nullptr && i + 1 < open_.size() && !open_[i]->ahead &&
+        open_[i]->file != kPages && ++kept >= kReelWorlds)
       open_[i]->world.reset();
   return open_.back().get();
 }
@@ -248,13 +323,18 @@ bool MovieReel::read_to(Open& o, double at_s, int track, bool& jumped, std::stri
 bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eyes, Stood& at,
                          std::string& error) {
   const gm::Source& source = moment.source;
-  if (source.footage == nullptr && !set(plan.script.map, error)) return false;
-  Open* const o =
-      open(source.footage != nullptr ? source.footage->file : set_name(plan.script.map), error);
+  if (moment.page != nullptr ? !page(plan, error)
+                             : source.footage == nullptr && !set(plan.script.map, error))
+    return false;
+  Open* const o = open(moment.page != nullptr      ? kPages
+                       : source.footage != nullptr ? source.footage->file
+                                                   : set_name(plan.script.map),
+                       error);
   if (o == nullptr) return false;
+  settle(*o);
   at.o = o;
   MovieSet* const own = o->set.get();
-  at.at_s = own != nullptr ? moment.t : source.at_s;
+  at.at_s = own != nullptr ? moment.world_s : source.at_s;
   if (const Known* k = known(o->file);
       k != nullptr && eyes >= 0 && static_cast<size_t>(eyes) < k->slots.size())
     at.slot = k->slots[static_cast<size_t>(eyes)];
@@ -281,6 +361,113 @@ bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eye
   return true;
 }
 
+// The recording or set `name` made ready to be drawn from `at_s` on, a step of it; the one drawn
+// last stays last. True once it is, or when it cannot be: the scene itself says why.
+bool MovieReel::load_ahead(ge::gpu::Device& device, const gm::Plan& plan, const std::string& name,
+                           double at_s, const ReelTarget& to) {
+  const Known* const k = known(name);
+  if (k == nullptr) return true;
+  auto it = std::find_if(open_.begin(), open_.end(),
+                         [&](const std::unique_ptr<Open>& o) { return o->file == name; });
+  if (it == open_.end()) {
+    it = open_.insert(open_.begin(), std::make_unique<Open>());
+    (*it)->file = name;
+  }
+  Open& o = **it;
+  if (o.ahead_failed || (o.world != nullptr && !o.ahead)) return true;
+  const auto over = [&](bool failed) {
+    o.ahead = false, o.ahead_failed = failed;
+    return true;
+  };
+  constexpr auto kNow = std::chrono::seconds(0);
+  if (!std::exchange(o.ahead, true)) {
+    // Read as far as the scene on a thread: a match may be minutes in.
+    if (o.set == nullptr)
+      o.job = std::async(std::launch::async, [this, &o, path = k->path, at_s] {
+        std::string error;
+        bool jumped = false;
+        if ((o.from == nullptr && !start(o, path, error)) || !read_to(o, at_s, -1, jumped, error))
+          return false;
+        o.shown_s = -1;
+        if (!std::exchange(o.hand_read, true)) o.hand.open(*game_.adapter, *o.from);
+        return true;
+      });
+    return false;
+  }
+  if (o.job.valid()) {
+    if (o.job.wait_for(kNow) != std::future_status::ready) return false;
+    if (!o.job.get()) return over(true);
+  }
+  if (o.world != nullptr) {
+    if (!world_settled(*o.world)) return false;
+    settle_world(*o.world);
+    if (!warm_world(device, *o.world, first_view(o), kWarmCubes, ++o.warmed >= kMostWarmFrames))
+      return false;
+    return over(false);
+  }
+  if (!busy(o.made)) {
+    if (o.set != nullptr) {
+      o.set->prepare(plan);
+      if (!std::exchange(o.hand_read, true)) o.hand.open(*game_.adapter, *o.from);
+    }
+    const DemoState& s = o.set != nullptr ? o.set->level() : o.read();
+    const ModelLoad models = demo_models(s, o.made);
+    const std::vector<std::string> figures = o.made.figures;
+    load_world(o.made, *o.from, *o.map, *game_.picture, models.names, *game_.adapter, 0,
+               models.vweps, figures);
+    o.models = s.models.size();
+    return false;
+  }
+  LoadStep now = step_load(o.made, device, to.width, to.height, to.format, *game_.picture,
+                           o.hand.models(), false);
+  if (now.failed != LoadFailed::none) return over(true);
+  if (now.world != nullptr) {
+    o.world = std::move(now.world);
+    o.width = to.width, o.height = to.height, o.format = to.format;
+    o.warmed = 0;
+  }
+  return false;
+}
+
+// Where a world to come is drawn from unseen: somebody in the match, for the lights about them.
+ge::render::FrameView MovieReel::first_view(const Open& o) {
+  ge::render::FrameView view;
+  view.fov_y = 1;
+  const DemoState& s = o.read();
+  const auto who = std::find_if(s.players.begin(), s.players.end(),
+                                [](const DemoEntity& e) { return e.present; });
+  if (who == s.players.end()) return view;
+  view.eye[0] = static_cast<double>(who->origin.x * ge::bsp::kUnitM);
+  view.eye[1] = static_cast<double>((who->origin.z + 22) * ge::bsp::kUnitM);
+  view.eye[2] = static_cast<double>(who->origin.y * ge::bsp::kUnitM);
+  return view;
+}
+
+// One wanted now that is still being loaded: its thread let finish, and its world read again.
+void MovieReel::settle(Open& o) {
+  if (o.job.valid()) o.job.get();  // a recording it could not read says so when it is read
+  if (!std::exchange(o.ahead, false)) return;
+  if (o.world != nullptr) return settle_world(*o.world);
+  if (o.made.world.valid()) o.made.world.wait();
+  o.made = {};
+}
+
+bool MovieReel::ready(ge::gpu::Device& device, const gm::Plan& plan, const gm::Moment& moment,
+                      const ReelTarget& to) {
+  bool there = true;
+  if (moment.page == nullptr)
+    there = moment.source.footage != nullptr
+                ? load_ahead(device, plan, moment.source.footage->file, moment.source.at_s, to)
+                : load_ahead(device, plan, own_, 0, to);
+  // One thing at a time: what is wanted now first.
+  if (!there) return false;
+  if (moment.page != nullptr && !own_.empty() && moment.next.footage == nullptr)
+    load_ahead(device, plan, own_, 0, to);
+  if (moment.next.footage != nullptr)
+    load_ahead(device, plan, moment.next.footage->file, moment.next.at_s, to);
+  return true;
+}
+
 bool MovieReel::things(const gm::Plan& plan, const gm::Moment& moment, int eyes,
                        std::vector<gm::Drawn>& out, std::string& error) {
   out.clear();
@@ -301,7 +488,7 @@ bool MovieReel::things(const gm::Plan& plan, const gm::Moment& moment, int eyes,
 }
 
 bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Moment& moment,
-                     int eyes, const ge::ui::DrawList& overlay, const ReelTarget& to,
+                     int eyes, const ge::ui::DrawList& overlay, const ReelTarget& target,
                      std::string& error) {
   Stood at;
   if (!bring_to(plan, moment, eyes, at, error)) return false;
@@ -318,12 +505,25 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   const DemoState& read = *at.read;
   const DemoState& s = *at.seen;
 
+  // A page: drawn larger with no map, then laid over its colour or picture.
+  const bool paged = moment.page != nullptr;
+  if (o->set != nullptr) {
+    o->staged_look = *game_.picture;
+    o->staged_look.ce.ragdolls = false;
+    if (paged) o->staged_look.q3fx.draw_world = false;
+  }
+  const ge::classic::look::Picture& look = o->set != nullptr ? o->staged_look : *game_.picture;
+  const ge::gpu::Target* const drawn =
+      paged ? &sheet_.drawn(device, target.width, target.height, target.format) : nullptr;
+  ReelTarget to = target;
+  if (drawn != nullptr) to.view = drawn->view, to.width = drawn->width, to.height = drawn->height;
+
   if (o->world == nullptr || s.models.size() != o->models || o->format != to.format ||
       figures_due(o->world.get(), o->made, read, true)) {
     o->world.reset();
     if (!std::exchange(o->hand_read, true)) o->hand.open(*game_.adapter, *o->from);
     o->world =
-        create_world_draw(device, *o->from, *o->map, to.width, to.height, to.format, *game_.picture,
+        create_world_draw(device, *o->from, *o->map, to.width, to.height, to.format, look,
                           o->hand.models(), error, demo_models(read, o->made), *game_.adapter);
     if (o->world == nullptr) return false;
     o->models = s.models.size();
@@ -396,16 +596,33 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   o->shown_s = at_s;
   // The lens: what stands before and behind its focus blurred (0: everything sharp).
   o->fx.lens = {.strength = moment.blur, .focus_m = moment.lens.focus * unit};
-  draw_world(device, *o->world, view, o->fx, hand, dt, overlay, to.view);
-  return true;
+  if (!paged) {
+    draw_world(device, *o->world, view, o->fx, hand, dt, overlay, to.view);
+    return true;
+  }
+  WindowFrameGen* const between = world_frame_gen();  // no pictures are made between a page's
+  set_world_frame_gen(nullptr);
+  ge::ui::DrawList under, none;
+  under.begin(static_cast<int>(target.width), static_cast<int>(target.height));
+  none.begin(static_cast<int>(to.width), static_cast<int>(to.height));
+  draw_page(*moment.page, target.page, moment.picture, under);
+  draw_world(device, *o->world, view, o->fx, hand, dt, none, to.view);
+  set_world_frame_gen(between);
+  return sheet_.lay(device, world_depth(*o->world), under, overlay, target.view, error);
 }
 
 void MovieReel::sound(const gm::Moment& moment, ge::audio::Synth& synth, bool live) {
   retired_.prune();
   if (open_.empty()) return;
+  if (moment.page != nullptr && moment.actors.empty()) {  // nothing of the game is there
+    for (const std::unique_ptr<Open>& o : open_) let_go(*o);
+    return;
+  }
   Open& o = *open_.back();
   const gm::Footage* const footage = moment.source.footage;
-  if (o.map == nullptr || (footage != nullptr ? o.file != footage->file : o.set == nullptr)) return;
+  if (o.map == nullptr || (footage != nullptr ? o.file != footage->file : o.set == nullptr) ||
+      (moment.page != nullptr) != (o.file == kPages))
+    return;
   const double at = footage != nullptr ? moment.source.at_s : moment.t;
   // A saved film's synth goes with its save: those of the save before are let go without a word.
   if (!live && saving_ != &synth) {
@@ -468,7 +685,10 @@ MovieReel::Open* MovieReel::walls(const gm::Footage* footage) {
   const std::string& name = footage != nullptr ? footage->file : own_;
   if (name.empty()) return nullptr;
   for (const std::unique_ptr<Open>& o : open_)
-    if (o->file == name && o->map != nullptr) return o.get();
+    if (o->file == name) {
+      if (o->job.valid()) o->job.wait();
+      if (o->map != nullptr) return o.get();
+    }
   const bool alone = open_.empty();
   std::string error;
   Open* const o = open(name, error);
@@ -481,15 +701,8 @@ MovieReel::Open* MovieReel::walls(const gm::Footage* footage) {
 
 double MovieReel::clear(const ge::core::Vec3& from, const ge::core::Vec3& to,
                         const gm::Footage* footage) {
-  return clear_in(walls(footage), from, to);
-}
-
-double MovieReel::clear(const ge::core::Vec3& from, const ge::core::Vec3& to) {
-  return clear_in(open_.empty() ? nullptr : open_.back().get(), from, to);
-}
-
-double MovieReel::clear_in(Open* in, const ge::core::Vec3& from, const ge::core::Vec3& to) {
-  if (in == nullptr || in->map == nullptr) return 1;
+  Open* const in = walls(footage);
+  if (in == nullptr) return 1;
   Open& o = *in;
   const sh::Vec3f a = map_place(from), b = map_place(to);
   const Reach tr = reach(*o.map, o.brushes, a, b);
@@ -497,6 +710,19 @@ double MovieReel::clear_in(Open* in, const ge::core::Vec3& from, const ge::core:
   const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
   const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
   return std::max(0.0, static_cast<double>(tr.share - kWallGap / std::max(length, kWallGap)));
+}
+
+bool MovieReel::above(const gm::MapAsk& ask, ge::overview::Picture& out) {
+  Open* const in = walls(ask.footage);
+  if (in == nullptr || in->map->file.empty()) return false;
+  const DemoState& s = in->read();
+  const SearchPath& files = in->from != nullptr ? *in->from : *game_.files;
+  std::vector<uint8_t> store;
+  std::string error;
+  return livemap::level_above(
+      in->map->file, in->map->name, livemap::recording_palette(files, s, store), ask.lo, ask.hi,
+      ask.px, out, &error, &files,
+      s.module != nullptr ? ge::classic::content::find_profile(s.module->id) : nullptr);
 }
 
 ge::core::Vec3 MovieReel::stand(const ge::core::Vec3& at) {
