@@ -50,5 +50,10 @@ as `movie_save` would; `ffprobe` and `ffmpeg -v warning -i x.mov -f null -` read
 on a film before showing it, and after every change to moment.cpp. Its rows come from `moment_at` and
 the game's `MovieHost::drawn`; a fault it cannot see yet is a new kind there, with a test that has it.
 
+`movie_map <film>` (`FilmMap`, film_map.hpp; drawn by film_map_draw.cpp) is the same from above and from the
+side: everyone's way, the camera's with its wedge, the times. Look at it before saving a film. The lab
+draws it of its own film (`from-above`). The game lends its overview through `MovieHost::above`; the
+lines come from `moment_at`, the recording's players and `drawn` (what goes off on its own: a rocket).
+
 `movie_save` on Linux makes AV1 with Opus, which many phones do not open: before sending such a film to
 a person, turn it into H.264 with AAC by the `ffmpeg` line in docs/movies.md § Saving it.

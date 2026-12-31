@@ -330,6 +330,20 @@ void run(gl::Lab& lab) {
       "Rook walks through the door, not the wall; the two look at each other as they speak; in the "
       "dolly zoom knox stays as large while the room opens behind.";
   lab.shot(shot, sk::sheet(cells, 3, w, h));
+
+  mv::FilmMap map(plan, mv::span_of(plan, -1), "The whole film", {}, mv::practice_above);
+  while (!map.finished()) map.next();
+  for (size_t i = 0; i < map.pictures(); i++) {
+    shot.id = "from-above" + (i == 0 ? "" : "-" + std::to_string(i + 1));
+    shot.title = "THE FILM FROM ABOVE AND FROM THE SIDE";
+    shot.caption =
+        "Everyone's way, the camera's in gold with what it sees, and the time along each. The "
+        "numbers along the edges are the map's own.";
+    shot.look_for =
+        "The ways go through the door; every shot's number stands where its camera begins; no "
+        "label hides another.";
+    lab.shot(shot, map.picture(i));
+  }
 }
 
 const gl::LabSpec kSpec = {

@@ -216,6 +216,7 @@ among the game's own.
 | `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
 | `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
 | `movie_trace` | § What looks wrong |
+| `movie_map` | § From above |
 | `movie_save <file> [upload, editor or prores] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
@@ -238,6 +239,24 @@ Pictures go in `movies/stills`, none over another.
 - `movie_save night rough scene 2` is a small quick video of one scene.
 
 Each takes a film by name too, plays none of it and ends: `movie_sheet night cuts`.
+
+## From above
+
+`movie_map night` draws the film on its map, one picture a scene and one of the whole film, in
+`movies/maps`; `scene 2` takes one. Nothing is played or saved for it. On each:
+
+- everyone's way in a colour of their own, a ring where they begin, an arrow where they end up; the
+  recording's players the film doesn't name are thinner; shots and what else moves on its own, thin
+  and orange;
+- the camera's way in gold, numbered by the shot, with a wedge for where it looks and how much it
+  sees, which stops at a wall;
+- the film's time along every line, the same round times on all of them, so one sees who is where when;
+- effects and shots fired as stars, a recording's events in the list beside the map;
+- **from the side** under it when the camera or anyone goes more than 40 units up or down: the same
+  lines over the floors, for a jump, a lift or someone met in the air.
+
+The numbers along the edges are the map's own, as `at` has them in the film's file. A line breaks at
+a cut in the recording, a teleporter or a new life.
 
 ## What looks wrong
 
@@ -358,3 +377,6 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 8. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
    animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing; what another
    thing carries (a torso, a weapon) says so. Asked in rising time, 60 a second.
+9. **`above`** for `movie_map`: the map from above as `overview::Picture` (engine/overview), for the
+   part `MapAsk` names or more; floors over its `hi[2]` left out, or a roof hides the scene; `roof` filled, for
+   the side view. Asked once `ready` said yes to a moment on that map. Without it: a grid.

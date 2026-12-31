@@ -17,6 +17,7 @@
 //   movie_trace [film] [scene <scene>] [from] [to]
 //                               the camera and the models in numbers, and what looks wrong in them
 //                               (trace.hpp), in movies/traces
+//   movie_map [file] [scene <s>] everyone's way and the camera's on the map from above
 //   movie_has <file> [word]     what the game has for it: figures, animations, effects, recordings
 //   movie_then <command>        once what was asked is done (a script: movie_then quit)
 //
@@ -26,7 +27,7 @@
 // ge:summary Console commands that play, seek, save and pack a .ges film, with the game's hooks
 // ge:keywords movie_play movie_seek movie_pause movie_save movie_pack movie_speed movie_where
 // ge:keywords movie_scene movie_still movie_sheet movie_has movie_then contact-sheet
-// ge:keywords movie_trace movie deck console host live-reload machinima preview
+// ge:keywords movie_trace movie_map movie deck console host live-reload machinima preview
 // ge:skill movie console
 // ge:test tests/movie_deck_test.cpp
 #pragma once
@@ -41,6 +42,7 @@
 
 #include "console/console.hpp"
 #include "movie/film.hpp"
+#include "movie/film_map.hpp"
 #include "movie/look.hpp"
 #include "movie/pack.hpp"
 #include "movie/shots.hpp"
@@ -71,6 +73,9 @@ struct MovieHost {
   // Everything the game would draw in this moment, nothing drawn (trace.hpp). Null: the film's own
   // actors are all that is known.
   DrawnAt drawn;
+  // The map from above for `movie_map`, asked once `ready` said yes to a moment on it. Null: a
+  // grid.
+  MapFrom above;
   // Drawing and the game's own sounds for a film being saved, and a file of the game's (a sound).
   FilmHooks hooks;
 };
@@ -114,6 +119,8 @@ class MovieDeck {
   void take_sheet();
   void trace(const console::Args& a);
   void take_trace();
+  void map(const console::Args& a);
+  void take_map();
   void done();
   FilmHooks hooks() const;
   std::filesystem::path free_name(const std::string& folder, const std::string& name,
@@ -143,6 +150,9 @@ class MovieDeck {
   std::string trace_scene_;
   std::vector<double> trace_times_;
   std::unique_ptr<Trace> trace_;
+  std::string map_scene_;
+  std::unique_ptr<FilmMap> map_;
+  std::vector<int> map_left_;  // the scenes still to be drawn, -1 the whole film
   std::string then_, has_about_;
   Moment now_;
   Art art_;
@@ -151,8 +161,8 @@ class MovieDeck {
   double at_ = 0, speed_ = 1, since_look_ = 0;
   Look sheet_look_;
   Phase phase_ = Phase::off;
-  bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, has_asked_ = false,
-       once_ = false;
+  bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, map_asked_ = false,
+       has_asked_ = false, once_ = false;
   bool starting_ = false, close_after_ = false, paused_ = false;
 };
 

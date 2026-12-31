@@ -246,3 +246,24 @@ TEST(a_film_in_numbers) {
   while (std::getline(in, line)) rows += !line.starts_with('#');
   CHECK(rows == 1 + 61 * 2);
 }
+
+TEST(a_film_from_above) {
+  Game g;
+  mv::MovieHost h = g.host();
+  int asked = 0;
+  h.above = [&](const mv::MapAsk& ask, ge::overview::Picture& out) {
+    asked++;
+    return mv::practice_above(ask, out);
+  };
+  g.remake(h);
+  g.film(std::string(mv::practice_pages()));
+  g.type("movie_map night");
+  g.type("movie_then echo after");
+  for (int i = 0; i < 2000 && g.said.find("after") == std::string::npos; i++)
+    g.deck->frame(1.0 / 60);
+  // The two scenes and the whole film; a page has no map.
+  CHECK(asked == 3 && !g.deck->playing());
+  for (const char* name : {"night-scene-3.png", "night-scene-5.png", "night.png"})
+    CHECK_MSG(fs::exists(g.at / "movies/maps" / name), name);
+  CHECK(!fs::exists(g.at / "movies/maps/night-scene-1.png"));
+}

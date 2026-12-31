@@ -12,6 +12,7 @@
 
 #include <string_view>
 
+#include "movie/film_map.hpp"
 #include "movie/stage.hpp"
 
 namespace ge::movie {
@@ -23,5 +24,7 @@ std::string_view practice_cuts();
 std::string_view practice_pages();  // title pages, transitions and credits
 // The floor's height at a place of the engine's (x, height, z).
 double practice_floor(double x, double z);
+// The hall from above, for `movie_map`.
+bool practice_above(const MapAsk& ask, overview::Picture& out);
 
 }  // namespace ge::movie

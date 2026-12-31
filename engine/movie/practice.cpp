@@ -168,6 +168,23 @@ double practice_floor(double x, double z) {
   return std::min(24.0, 8.0 * (1 + std::floor((x - 540) / 16)));
 }
 
+bool practice_above(const MapAsk& ask, overview::Picture& out) {
+  const overview::Frame fr = overview::frame_for(ask.lo, ask.hi, ask.px);
+  overview::Floors floors = overview::empty_floors(fr, 2);
+  for (int j = 0; j < floors.h; j++)
+    for (int i = 0; i < floors.w; i++) {
+      const double x = fr.lo[0] + ((i + 0.5) / floors.ss - fr.pad) / fr.scale;
+      const double y = fr.hi[1] - ((j + 0.5) / floors.ss - fr.pad) / fr.scale;
+      const bool wall = std::fabs(x - kWall) < 6 && (y < kDoor0 || y > kDoor1);
+      if (x < 0 || x > 640 || y < 0 || y > 400 || wall) continue;
+      const size_t at = size_t(j) * size_t(floors.w) + size_t(i);
+      floors.top[at] = static_cast<float>(practice_floor(x, y));
+      floors.rgb[at * 3] = 0.52f, floors.rgb[at * 3 + 1] = 0.5f, floors.rgb[at * 3 + 2] = 0.46f;
+    }
+  overview::picture_from_floors(floors, fr, &out);
+  return true;
+}
+
 Stage practice_stage() {
   Stage s;
   s.axes = Axes::z_up;

@@ -23,6 +23,11 @@ pictures, change it, and save it as a video. The game does the acting and the fi
 5. **Look with your own eyes.** Read the sheet as a picture: is the one who matters in the picture, large
    enough, not cut off, not behind a wall? Does each cut show something new? Never tell the player a scene is
    good unseen.
+   **Then look at it from above**: `movie_map night scene 2` draws the map with everyone's way, the camera's
+   with what it sees, and the times along them, from the side too when someone leaves the ground. Do
+   it before any drawing of pictures when you stage actors: it shows at once that two meet at the
+   same time and place, that a camera looks past the one it is for, or that a way goes through a wall.
+   Never save a film whose map you have not looked at.
    A sheet does not move, so also run `movie_trace` on every scene: it finds what shakes, jerks, slides or
    stands in a wall. Never show the player a film before it says that nothing looks wrong, or before
    you have looked at each line it gives.
@@ -51,6 +56,7 @@ The game's own program runs the console's commands and quits:
 | `movie_sheet night scene 2 [12]` | that many pictures of a scene on one, evenly spread |
 | `movie_sheet night cuts` | one as each shot begins and as each camera move is done |
 | `movie_still 0:12.4 4k` | one picture, large, of the film that is playing |
+| `movie_map night [scene 2]` | the map from above and from the side: who is where when, the camera's way and view; a picture a scene and one of the whole film, in `movies/maps` |
 | `movie_trace night [scene 2]` | what looks wrong as it moves, each with its time and who; and a file of the camera and every model, 60 rows a second |
 | `movie_save night rough scene 2` | a small quick video of one scene |
 | `movie_play night`, `movie_seek 1:05`, `movie_pause`, `movie_scene 2`, `movie_where` | in a window: played, one scene over and over as the file is saved again; where the camera is, as a film writes it |
