@@ -20,6 +20,7 @@
 #include "replay/metadata.hpp"
 #include "replay/metadata_index.hpp"
 #include "shooters_edge/client/demo_facts.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 
 namespace shooters_edge::client {
 
@@ -150,6 +151,30 @@ std::optional<gr::RecordingFacts> facts_beside(const fs::path& demo,
                         !own.demos.empty() && same(own.demos.front().sha256.value_or("")))
     if (std::optional<gr::RecordingFacts> f = whole_facts(own.demos.front())) return f;
   return indexed(demo, [&](const Entry& e) { return e.size == bytes.size() && same(e.sha256); });
+}
+
+uint64_t beside_number(const std::string& demo) {
+  static constexpr std::string_view kOwn[] = {".ged", ".geds"};
+  if (demo_ending(demo, kOwn)) return 0;
+  uint64_t n = 0;
+  const auto add = [&n](const fs::path& file) {
+    std::error_code ec;
+    const uintmax_t size = fs::file_size(file, ec);
+    if (ec) return;
+    const fs::file_time_type written = fs::last_write_time(file, ec);
+    if (ec) return;
+    for (const uint64_t v : {uint64_t{file.native().size()}, static_cast<uint64_t>(size),
+                             static_cast<uint64_t>(written.time_since_epoch().count())})
+      n = (n ^ v) * 1099511628211u + 1;
+  };
+  add(demo + ".json");
+  fs::path folder = fs::path(demo).parent_path();
+  for (int up = 0; up <= kFoldersUp; up++) {
+    add(folder / md::kIndexName);
+    if (!folder.has_filename() || folder == folder.parent_path()) break;
+    folder = folder.parent_path();
+  }
+  return n;
 }
 
 }  // namespace shooters_edge::client

@@ -228,6 +228,6 @@ std::unique_ptr<DemoWords> q3_metadata_words(const Demo&, std::string_view name)
 }
 
 const md::DemoReader kQ3MetadataReader{
-    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata};
+    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata, .embed = &q3_metadata_embed};
 
 }  // namespace shooters_edge::client

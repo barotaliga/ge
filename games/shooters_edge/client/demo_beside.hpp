@@ -11,7 +11,7 @@
 //
 // ge:summary The metadata file beside a demo, or its folder's index, read for the DEMOS list
 // ge:keywords demo-beside facts_beside sidecar folder-index metadata-beside
-// ge:keywords folder-index demo-metadata
+// ge:keywords beside_number demo-metadata
 // ge:skill replay classic
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once
@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <optional>
 #include <span>
+#include <string>
 
 #include "replay/library_rows.hpp"
 
@@ -30,5 +31,8 @@ std::optional<ge::replay::RecordingFacts> facts_beside(const std::filesystem::pa
 // By the file's own `bytes`: the file beside it, else an index's entry.
 std::optional<ge::replay::RecordingFacts> facts_beside(const std::filesystem::path& demo,
                                                        std::span<const uint8_t> bytes);
+// A number for what could be read there now (`RecordingLibrary::set_beside`): the same until one of
+// the files comes, goes or is written. 0: nothing, or a replay file, which tells its own.
+uint64_t beside_number(const std::string& demo);
 
 }  // namespace shooters_edge::client

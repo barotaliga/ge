@@ -21,6 +21,7 @@
 #include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_beside.hpp"
 #include "shooters_edge/client/demo_facts.hpp"
 #include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -267,5 +268,27 @@ TEST(demo_library_lists_a_demo_by_the_metadata_beside_it) {
     put_text(md::metadata_beside(file), "{ not json");
     CHECK_MSG(listed() == "indexed", id + " " + listed());
   }
+  fs::remove_all(root, ec);
+}
+
+TEST(demo_library_notices_what_is_put_beside_a_demo) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_demo_beside_number";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  const fs::path file = root / "old" / "duel.mvd";
+  put(file, {1, 2, 3});
+  const uint64_t alone = cl::beside_number(file.string());
+  put(file.string() + ".json", {'{', '}'});
+  const uint64_t beside = cl::beside_number(file.string());
+  put(root / md::kIndexName, {'{', '}'});
+  const uint64_t both = cl::beside_number(file.string());
+  CHECK(beside != alone && both != beside && both != alone);
+  CHECK(cl::beside_number(file.string()) == both);
+  put(root / md::kIndexName, {'{', ' ', '}'});
+  CHECK(cl::beside_number(file.string()) != both);
+  fs::remove(file.string() + ".json", ec);
+  fs::remove(root / md::kIndexName, ec);
+  CHECK(cl::beside_number(file.string()) == alone);
+  CHECK(cl::beside_number((root / "old" / "duel.ged").string()) == 0);
   fs::remove_all(root, ec);
 }

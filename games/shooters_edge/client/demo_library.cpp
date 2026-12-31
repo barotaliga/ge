@@ -17,6 +17,7 @@
 
 #include "shooter/match_timeline.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
+#include "shooters_edge/client/demo_beside.hpp"
 #include "shooters_edge/client/demo_facts.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_sites.hpp"
@@ -215,6 +216,7 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
                                        game.game->demo_extensions.end());
   settings_.own = {own};
   library_.set_extensions(kinds);
+  library_.set_beside(&beside_number);
   library_.set_reader(recording_reader(game), std::string(kReader) + " " + id);
   library_.set_index(index_, id);
   gr::apply_folders(settings_);

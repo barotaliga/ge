@@ -321,6 +321,7 @@ std::unique_ptr<DemoWords> qw_metadata_words(std::string_view name) {
   return std::make_unique<QwWords>(name);
 }
 
-const md::DemoReader kQwMetadataReader{.endings = kEndings, .mine = &mine, .read = &read};
+const md::DemoReader kQwMetadataReader{
+    .endings = kEndings, .mine = &mine, .read = &read, .embed = &qw_metadata_embed};
 
 }  // namespace shooters_edge::client
