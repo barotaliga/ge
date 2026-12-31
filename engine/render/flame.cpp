@@ -272,6 +272,23 @@ void prepare_flames(gpu::Device& device, Flames& fl, std::span<const Flame> list
   }
 }
 
+void bend_flame(Flame& flame, FlameBend& bend, const double air[3], double dt_s) {
+  // A spring at the pace of the gas: half the time it takes from the fuel to the tip, half damped.
+  const double pace = 2 * double{flame_puff_rate(flame)} / double{kFlameTransit};
+  const int steps = std::clamp(static_cast<int>(std::ceil(dt_s * 120)), 1, 60);
+  const double h = std::clamp(dt_s, 0.0, 0.5) / steps;
+  for (size_t k = 0; k < 2; ++k) {
+    double x = bend.wind[k], v = bend.rate[k];
+    for (int i = 0; i < steps; ++i) {
+      v += h * (pace * pace * (air[2 * k] - x) - 1.1 * pace * v);
+      x += h * v;
+    }
+    bend.wind[k] = static_cast<float>(x);
+    bend.rate[k] = static_cast<float>(v);
+    flame.wind[2 * k] = bend.wind[k];
+  }
+}
+
 void encode_flames(const Flames& fl, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
