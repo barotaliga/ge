@@ -421,6 +421,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       own.open(files, game);
     }
     if (!world || s.models.size() != world_models) {
+      // Before the next is made: a page has no room for two.
+      fx_state.models = nullptr;
+      world.reset();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
                                     own.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)

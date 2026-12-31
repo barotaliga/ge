@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "shooters_edge/classic/enhance/room.hpp"
 #include "shooters_edge/classic/enhance/sent.hpp"
 #include "vfs/pak.hpp"
 #include "web/browser.hpp"
@@ -32,6 +33,7 @@ FinerLook::FinerLook(const ge::web::ViewerArgs& args, ge::web::FileStore& kept)
     : kept_(kept), fetch_(ge::web::page_finer_io()), pack_(kept.pack) {
   if (pack_.empty() && !args.packs.empty()) pack_ = ge::web::pack_sha_of(args.packs.front());
   point(args.finer);
+  ge::classic::set_picture_room({kPageWorldBytes, kPageFlatBytes, kPagePictureSide});
 }
 
 void FinerLook::point(bool on) {
@@ -46,17 +48,10 @@ bool FinerLook::lay_out(const std::vector<uint8_t>& bytes) {
     std::fprintf(stderr, "shooters_edge_viewer: the finer files: %s\n", why.c_str());
     return false;
   }
-  size_t n = 0, left = 0;
-  for (const ge::vfs::PakEntry& e : pak.entries) {
-    const std::span<const uint8_t> file = ge::vfs::pak_file(bytes, e);
-    if (room_.takes(e.path, file))
-      n += ge::classic::place_sent(kFine, file) ? 1 : 0;
-    else
-      ++left;
-  }
+  size_t n = 0;
+  for (const ge::vfs::PakEntry& e : pak.entries)
+    n += ge::classic::place_sent(kFine, ge::vfs::pak_file(bytes, e)) ? 1 : 0;
   std::printf("shooters_edge_viewer: %zu upscaled pictures, %zu bytes\n", n, bytes.size());
-  if (left > 0)
-    std::printf("shooters_edge_viewer: %zu more left as they were: the page has no room\n", left);
   have_ = have_ || n > 0;
   return n > 0;
 }
@@ -71,12 +66,23 @@ void FinerLook::first() {
 void FinerLook::map(std::string_view pack_sha) {
   if (pack_sha.empty() || pack_sha == pack_) return;
   pack_ = pack_sha;
-  room_ = {kPagePictureBytes, kPagePictureSide};
   if (on_) fetch_.start(pack_);
+}
+
+void FinerLook::say_left() {
+  const ge::classic::RoomUse use = ge::classic::picture_room_use();
+  if (use.left == left_) return;
+  left_ = use.left;
+  const auto mb = [](uint64_t bytes) { return static_cast<unsigned long long>(bytes >> 20); };
+  std::printf(
+      "shooters_edge_viewer: walls %llu MB, figures and things %llu MB, flat pictures %llu MB; "
+      "%llu stay as they were, for want of room\n",
+      mb(use.walls), mb(use.things), mb(use.flat), static_cast<unsigned long long>(use.left));
 }
 
 bool FinerLook::step(double now_s) {
   bool again = false;
+  say_left();
   if (const bool wanted = ge::web::page_finer(); wanted != on_) {
     point(wanted);
     again = have_;

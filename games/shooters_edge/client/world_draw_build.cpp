@@ -57,6 +57,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/room.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -504,6 +505,7 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
                                std::string& error, const ModelLoad& models,
                                const GameAdapter& game) {
   WorldReadPtr read;
+  ge::classic::fresh_world_room();
   {
     GE_ZONE("load.read");  // the map's scene, pictures and models read on the CPU
     read = read_world(files, map, picture, models, error, game);

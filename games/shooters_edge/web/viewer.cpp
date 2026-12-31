@@ -414,6 +414,9 @@ int main(int argc, char** argv) {
                                         ? s.module->adapter()
                                         : cl::adapter_of(args.game);
       watched.open(files, game);
+      // Before the next is made: a page has no room for two.
+      fx_state.models = nullptr;
+      world.reset();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
                                     watched.weapons(), error, cl::demo_models(read, made), game);
       if (!world)

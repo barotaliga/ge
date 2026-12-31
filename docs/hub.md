@@ -676,8 +676,11 @@ game finds.
 **A page's memory** ends at 2 GB, and a page that asks for more stops. So its look (`page_look`,
 `web/finer_look.hpp`) has a budget: a map's walls take at most 32 million texels, past which all of
 the largest are halved (`TextureSource::most_texels`); a picture of a full-colour game is at most
-512 wide; and all of a map's pictures together take at most 384 MB unpacked, the rest staying the
-packs' own (`SentRoom`). A level holds its colours once while it loads, reads each relief as it is
+512 wide; and what is drawn at once takes at most 288 MB unpacked, the map's walls first, then the
+figures and things in the match, with 96 MB more for the status bar, the menus and the letters
+(`classic/enhance/room.hpp`). What finds no room stays the pack's own, and the page's log says how
+many. Room is asked as a picture is read, so what lies in the cache and is not drawn costs none:
+q3dm6 with 521 pictures kept takes 169 MB, and none is left out. A level holds its colours once while it loads, reads each relief as it is
 laid, and gives the finest pictures back once the GPU has them (`free_finer_textures`,
 `free_uploaded`). The page's memory at its largest, in headless Chromium with everything upscaled:
 
@@ -686,7 +689,12 @@ laid, and gives the finest pictures back once the GPU has them (`free_finer_text
 | q3dm6, 521 pictures kept from an earlier visit | 1199 MB | 568 MB |
 | q3dm6, 249 to 357 pictures taken over in the match | 1231 MB | 663 MB |
 | q2dm1, 215 pictures (now: kept from an earlier visit) | 726 MB | 662 MB |
-| dm2, 378 pictures taken over in the match | 775 MB | 778 MB |
+| dm2, 378 pictures taken over in the match | 775 MB | 766 MB |
+
+A world is let go before the next is made (a new round, a late figure, a take-over), so a page never
+holds two. The memory in use is level over reloads. What the page holds grows once or twice, as the
+free part is split up, then stays: q3dm6 made again 17 times went from 665 to 774 MB at the second
+and no further; dm2 made again 10 times stayed at 766 MB.
 
 A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
 

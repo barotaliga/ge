@@ -293,14 +293,17 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     }
 
     if (finer.step(now_ms / 1000.0)) {
+      pictures = {};  // before the next are read
       pictures = cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
       pictures.hud.finish();
       drawn = nullptr;
       fx_state.models = nullptr;
-      world.reset();  // before the next is made: a page has no room for two
     }
     if (l.map.get() != drawn || l.server->models.size() != world_models) {
       ge::web::say("Loading " + l.map->name + "...");
+      // Before the next is made: a page has no room for two.
+      fx_state.models = nullptr;
+      world.reset();
       world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look, weapons,
                                     error, {l.server->models, {}, {}}, game);
       if (!world)
