@@ -4,7 +4,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's player bodies placed: spots read and picked, shown
 // ge:keywords rtcw spawn-spot spawn-point spot-taken appear player-entity rtcw_appear
-// ge:keywords rtcw_pick_spot rtcw_show_player
+// ge:keywords rtcw_pick_spot rtcw_show_player rtcw_stand_player recorded-controls
 // ge:skill shooter
 // ge:test tests/rtcw_serve_test.cpp
 #pragma once
@@ -15,6 +15,8 @@
 #include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
+
+struct PlayerPlace;  // server/game_module.hpp
 
 // A map key's three numbers; and a block's facing, its three angles or else its yaw alone.
 sh::Vec3f rtcw_spawn_vector(std::string_view text);
@@ -34,5 +36,10 @@ void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch);
 void rtcw_turn_view(RtcwGameRules& r, int slot, const float (&angles)[3]);
 // The player's entity written from its state and linked where it stands.
 void rtcw_show_player(RtcwGameRules& r, int slot, bool snap);
+// Whether the player in `slot` is in the level, alive and free to move: not one who watches, waits
+// to come back or is held still by a scene.
+bool rtcw_stands(const RtcwGameRules& r, int slot);
+// Him stood at `at` as he stood there: no flash, and nobody hurt. False when he does not stand.
+bool rtcw_stand_player(RtcwGameRules& r, int slot, const PlayerPlace& at);
 
 }  // namespace shooters_edge::server

@@ -30,6 +30,7 @@
 #include "bsp/app/bsp_sky.hpp"
 #include "bsp/app/bsp_views.hpp"
 #include "bsp/app/draw_data.hpp"
+#include "bsp/app/fire_holders.hpp"
 #include "bsp/app/ground_shades.hpp"
 #include "bsp/app/living_shades.hpp"
 #include "bsp/app/sky_box.hpp"
@@ -317,6 +318,8 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   // this frame's, their triangles in `casters`.
   ba::LivingShades living_shades;
   std::vector<ba::ShadeBody> shade_bodies;
+  ba::FireHolders fire_holders;         // what the map's fires burn on, casting before its flame
+  size_t holders_from = 0;              // the first of them among the light's figures
   std::vector<int> caster_keys;         // each box's number among the light's figures
   std::vector<LitThing> things_lit;     // the game's things it lights (things_living.hpp)
   std::vector<int32_t> things_figures;  // and the figure each is
@@ -669,7 +672,7 @@ bool living_shades_due(const WorldDraw& f);
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f);
 void read_things_living(WorldDraw& f, const double eye[3]);
 void stand_held_living(WorldDraw& f);
-void stand_things_living(WorldDraw& f);
+void stand_things_living(WorldDraw& f, std::span<const Placed> placed, const double eye[3]);
 void prepare_ground_living(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o);
 void prepare_things_living(ge::gpu::Device& d, WorldDraw& f);
 void encode_things_living(WorldDraw& f, wgpu::CommandEncoder& encoder);

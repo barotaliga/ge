@@ -240,6 +240,12 @@
       "name": "Q3Fallen::begin",
       "level": "fail",
       "why": "translation: both feed the shared fallen bodies (client/fallen) from their own game's scene each frame; ours is the older side: the Quake III Arena module's was in the tree before RtCW's (M77gu, 2026-12-24), which took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/games/q2/menu/q2_modern.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: each game's own rows of the modern menu (M169), one line a row in the shared menu's spelling (menu/modern/modern_rows.hpp: pick, toggle, advanced), which is the only way to hand rows in; the rows, settings and words are each game's own; ours is the older side: Quake II's rows came first (PR 3918), and GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
     }
   ]
 }

@@ -119,9 +119,12 @@ struct Tile {
   float albedo[3];         // what its faces give back: their mean paint times Spec::fill
   float gain[4];           // at its corners
   uint32_t sheet = 0;
-  int32_t x = 0, y = 0;          // its place on the sheet, tiles from the origin
-  float centre[3], radius = 0;   // the round it fills, m
-  uint32_t used[3] = {0, 0, 0};  // a bit a view point: whether a face reads it
+  int32_t x = 0, y = 0;         // its place on the sheet, tiles from the origin
+  float centre[3], radius = 0;  // the round it fills, m
+  // A bit a view point: whether a moving lamp is looked for from it. It is a place on a face, where
+  // it stands: one just past a face's rim lies in the wall there, and sees what the wall's other
+  // side does. All a face reads, where none is on one.
+  uint32_t used[3] = {0, 0, 0};
 };
 
 struct Node {

@@ -9,8 +9,10 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <vector>
 
+#include "capture/jpeg.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
@@ -61,6 +63,32 @@ TEST(a_packed_picture_reads_back) {
   CHECK(glow && glow->rgba[0] == 200 && glow->rgba[20] == 0);
   const auto plain = gc::read_sent(gc::write_sent(packed("q1/a.png", true, false)));
   CHECK(plain && plain->rgba[3] == 255);
+}
+
+TEST(a_part_at_half_the_size_is_drawn_out_to_the_whole) {
+  // 16 x 16 of a ramp, sent as 32 x 32 with an outline at the whole size.
+  std::vector<uint8_t> small(size_t{16} * 16 * 4, 255);
+  for (size_t i = 0; i < small.size(); i += 4)
+    small[i] = small[i + 1] = small[i + 2] = uint8_t(i / 4 % 16 * 16);
+  std::vector<uint8_t> one(size_t{32} * 32);
+  for (size_t i = 0; i < one.size(); ++i) one[i] = i % 2 == 0 ? 255 : 0;
+  gc::SentPicture p;
+  p.path = "q3/pictures/enhanced/icon.png";
+  p.width = p.height = 32;
+  p.colour = gc::SentPart::jpeg;
+  p.colour_bytes = ge::capture::encode_jpeg(16, 16, small, 95, false);
+  p.fourth = gc::SentPart::zstd;
+  p.fourth_bytes = ge::vfs::zstd_pack(one);
+  const auto whole = gc::read_sent(gc::write_sent(p)).value_or(ge::assets::Image{});
+  CHECK(whole.width == 32 && whole.rgba.size() == size_t{32} * 32 * 4);
+  if (whole.rgba.empty()) return;
+  for (int x = 1; x < 31; ++x) {
+    const int want = x * 8 - 4, got = whole.rgba[(size_t{16} * 32 + size_t(x)) * 4];
+    CHECK_MSG(got - want < 6 && want - got < 6, std::to_string(x) + ": " + std::to_string(got));
+  }
+  CHECK(whole.rgba[3] == 255 && whole.rgba[7] == 0);
+  p.width = 64;  // neither the size nor half of it
+  CHECK(!gc::read_sent(gc::write_sent(p)).has_value());
 }
 
 TEST(a_cut_one_is_refused_at_every_length) {

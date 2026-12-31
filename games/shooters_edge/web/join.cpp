@@ -284,7 +284,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   const cl::GameAdapter& game = cl::home_adapter();
   FinerLook finer(args, kept);  // what the hub upscaled of these packs
   finer.first();
-  const look::Picture look;
+  const look::Picture look = page_look();
   cl::FxState fx_state;
   fx_state.on = cl::fx_switches(look);
   {
@@ -421,6 +421,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       own.open(files, game);
     }
     if (!world || s.models.size() != world_models) {
+      // Before the next is made: a page has no room for two.
+      fx_state.models = nullptr;
+      world.reset();
       world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
                                     own.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)

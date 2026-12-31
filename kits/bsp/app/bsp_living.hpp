@@ -73,7 +73,8 @@ struct BspLiving {
   float rooms_sky = -1;                      // its light when `rooms` were last begun afresh
   std::vector<float> levels;                 // the lamps', this frame
   std::vector<int32_t> fires;                // the scene's light each lamp burns in (lamp_fires)
-  std::vector<std::array<float, 3>> sway;    // how far each lamp's flame stands off, this frame
+  std::vector<std::array<float, 3>> stand;   // from each lamp to the middle of its gas (fire_stand)
+  std::vector<std::array<float, 3>> sway;    // and to where its flame stands, this frame
   std::vector<float> glows;                  // and the glowing pieces' (level_lava_glows); empty: 1
   std::vector<int32_t> glow_bodies;          // the liquid slot each piece is of (-1: none)
   std::vector<relight::BodyLight> movers;    // the seated brush models' lights of the moment

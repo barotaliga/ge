@@ -15,6 +15,7 @@
 //   game server: datagrams to an endpoint, engine/webtransport, which the forwarder sends on as
 //   UDP), its certificate trusted by its hash; `wt_pipe` makes it a net transport's pipe, so a
 //   game's client plays over it as it would over a socket.
+// - `show_pointer`: hides the mouse's pointer over the picture while nothing needs it.
 // - `take_input`: the canvas's keys pressed since the last call (by scancode, the USB HID usage
 //   the platform layer uses) and its pointer in canvas pixels; a click focuses the canvas.
 // - `take_play_input`: a game played on the page: keys held and let go, the mouse's buttons,
@@ -31,6 +32,7 @@
 // ge:keywords web browser emscripten jspi fetch_bytes next_frame request-animation-frame canvas
 // ge:keywords page_config page_commands show_ready visitor-settings page_following
 // ge:keywords canvas_size canvas_resized fullscreen theatre say viewer-status
+// ge:keywords show_pointer hide-cursor mouse-pointer
 // ge:keywords websocket ws_open ws_take ws_send
 // ge:keywords take_play_input pointer-lock play-in-browser webtransport wt_open wt_pipe datagram
 // ge:keywords ws_pipe ws_why websocket-fallback touch touchstart fingers
@@ -65,6 +67,11 @@ void canvas_size(const char* selector, uint32_t& width, uint32_t& height);
 // targets again, before it takes the frame's picture. Else false, both left alone. A viewer that
 // never asks keeps its first size and the browser scales it.
 bool canvas_resized(const char* selector, uint32_t& width, uint32_t& height);
+// Whether the mouse's pointer shows over the canvas `selector` names, and, while an element that
+// holds the canvas fills the screen, over the whole of it (the black borders too). True gives the
+// page's own pointer back; until the first false it is the page's. What has a pointer of its own (a
+// button, a link) keeps it. Cheap to call every frame: the page hears only of a change.
+void show_pointer(const char* selector, bool shown);
 struct PageInput {
   std::vector<int> pressed;  // scancodes that went down since the last call, in order
   float x = -1, y = -1;      // the pointer over the canvas, px (-1: not over it)

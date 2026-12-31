@@ -1624,7 +1624,11 @@ out at the pixel, every frame, from the lamps as they are now.
   guest has gone a fiftieth of its distance (`render/relight_guests.hpp`, `RelightSettings::stale`):
   a blast that stands still is traced once however it flares and fades, a rocket by the tiles near
   it every frame and by those far off every few. 26 rays round the tile's rim and through its middle
-  come first, and only a tile they disagree about sends the rest. A tile the frame
+  come first, and only a tile they disagree about sends the rest, up to eight a point. Where the soft
+  edge is wide (half the points around are partly lit) the shares are evened out with their
+  neighbours', or the rays' steps show as blotches (`evened`). Only points that lie on a face send
+  rays: one past a face's rim stands inside the wall there and sees the wall's far side, which lit
+  a pillar's foot from behind (`TilePoints::moved`). A tile the frame
   cannot see (`prepare_relight`'s `seen`) is there for the bounce alone and asks with a fifth of the
   rays, after the ones in sight. A spot (a flashlight) is a guest like any other: only the tiles in
   its beam, and 0.1 rad past it so they are ready when it turns, hold it. The shares they keep are
@@ -1654,6 +1658,17 @@ out at the pixel, every frame, from the lamps as they are now.
   pace (`fire_sway`, `kits/bsp/app/bsp_flames.hpp`): only the eye the figures' shadows are drawn
   from moves, so no wall is asked again. It goes by the frame's own clock, the same in a demo
   watched twice, and stands still with `r_flicker 0`. Glass and panels never stir.
+- **What a fire burns on throws its shadow** (`kits/bsp/app/fire_holders.hpp`): the torch's stick, the
+  bracket, the brazier's bowl, each a figure that names its own flame's lamp alone, so its shadow stirs
+  with that flame on the wall and floor under it. A holder is the map's own small faces round the
+  flame (a strip of the wall or floor is told by the larger face that goes on in its plane), found once
+  a map, and the model the game stands there (`hold_fire`). A stick takes one cone; a bowl, wider than a
+  cone may be, up to seven side by side. The nearest twenty cones within 30 m are drawn a frame, after
+  the figures; farther off the still shadow of the map's light is left. The shadow comes from the
+  middle of the gas (`fire_stand`), not from the map's light entity at the torch's head, and a flame is
+  7 cm wide to it (`kFireWide`), or a stick's shadow has no edge. A flame painted on a face (family 46)
+  is a lamp that shines all round, unlike a panel, so what is under it is lit and casts. It is the level's: it falls with
+  `r_shadows_live 0` too, and on no figure.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
   to that lamp by them, a little softly at the edge. A lamp near no door asks nothing; one with doors
@@ -1741,8 +1756,8 @@ as the shader does, for the tests. A world's shader takes group 3 (`kRelightGrou
 **In the classic games** (`r_living`, the modern look; `r_quality 0` never draws it). It is on in
 Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein while `r_living` is
 -1, as every level of `r_quality` over 0 sets it; what the player sets after wins (`living_wanted`). The quality levels climb under it by the lamps that
-shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): none under 4
-(`r_shadows_live` 0), then one, two from 6, three from 8, four at 10.
+shade a figure (`Options::living_shades`, a quarter of `r_shadows_lights`): no figure casts under 4
+(`r_shadows_live` 0, where only what a fire burns on does), then one, two from 6, three from 8, four at 10.
 
 | Part | Where |
 | --- | --- |

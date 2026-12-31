@@ -77,6 +77,15 @@ double fire_flicker(const PointLight& l, double t_s, const FireLook& look);
 // light at the same time always stands in the same place.
 inline constexpr double kFireSway = 0.1;
 void fire_sway(const PointLight& l, double t_s, const FireLook& look, float out[3]);
+// From the lamp of `l`'s fire at `lamp` (engine metres) to the middle of its gas, which is where
+// its shadows are thrown from: the map's light entity lies at the torch's head, or a step out from
+// it. 0 for a light that is no fire, and for a lamp over kFireStandM from its flame, whose pool on
+// the wall lies elsewhere.
+inline constexpr double kFireStandM = 1.0;
+void fire_stand(const PointLight& l, const double lamp[3], bool bonfires, float out[3]);
+// How wide a fire's gas is as what it shines on sees it, m: half of it, so the shadow of a torch's
+// stick has an edge. (A lamp of the map's is softer: it may be a panel.)
+inline constexpr double kFireWide = 0.07;
 // The fire each of `lamps` burns in, an index of `lights` (-1: none, a lamp of glass or a panel):
 // the nearest within kFireLampM of the lamp, from the light's own place or from its gas.
 inline constexpr double kFireLampM = 1.0;
