@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <vector>
 
 #include "bsp/app/living_shades.hpp"
 #include "gpu/device.hpp"
@@ -50,17 +51,15 @@ float round_of(const ba::CasterBox& b, std::span<const float> corners) {
 
 bool living_shades_due(const WorldDraw& f) {
   return f.bsp.living && f.bsp.living->made &&
-         (!f.ground_shades.made ||
-          (f.materials &&
-           (!f.living_shades.made || materials_living_due(*f.materials, f.bsp.living->relight))));
+         (!f.ground_shades.made || !f.living_shades.made ||
+          (f.materials && materials_living_due(*f.materials, f.bsp.living->relight)));
 }
 
 void add_living_shades(ge::gpu::Device& d, WorldDraw& f) {
   if (!living_shades_due(f)) return;
   ba::create_ground_shades(d, f.pipelines, f.bsp.living->relight, f.ground_shades);
-  if (!f.materials) return;
   ba::create_living_shades(d, f.pipelines, f.living_shades);
-  add_materials_living(d, f.pipelines, *f.materials, f.bsp.living->relight);
+  if (f.materials) add_materials_living(d, f.pipelines, *f.materials, f.bsp.living->relight);
 }
 
 void read_things_living(WorldDraw& f, const double eye[3]) {
@@ -86,8 +85,34 @@ void stand_held_living(WorldDraw& f) {
   }
 }
 
-void stand_things_living(WorldDraw& f) {
+// What the map's fires burn on (bsp/app/fire_holders.hpp), after every figure. A part of the level,
+// so not living_figure's: it casts where the figures may not (r_shadows_live 0).
+static void stand_holders_living(WorldDraw& f, std::span<const Placed> placed,
+                                 const double eye[3]) {
+  FiguresLiving& in = f.models.in_living;
+  f.holders_from = in.figures.size();
+  if (in.world == nullptr || !f.living_shades.made) return;
+  const ba::BspLiving& l = *in.world;
+  ba::find_fire_holders(f.fire_holders, l, f.scene);
+  std::vector<float> body, stood;
+  for (const Placed& p : placed) {
+    if (!holds_flame(f.models, p)) continue;
+    double at[3];
+    ge::bsp::to_engine(&p.origin.x, at);
+    const int32_t lamp = ba::fire_without_model(f.fire_holders, l, at);
+    if (lamp < 0) continue;
+    holder_triangles(f.models, p, body);
+    stood.clear();
+    placed_in_world(f.models, p, true, body, stood);
+    ba::hold_fire(f.fire_holders, l, f.scene, static_cast<uint32_t>(lamp), stood);
+  }
+  ba::stand_fire_holders(f.fire_holders, l, eye, static_cast<uint32_t>(l.figures.size()),
+                         in.figures, f.shade_bodies, f.casters);
+}
+
+void stand_things_living(WorldDraw& f, std::span<const Placed> placed, const double eye[3]) {
   f.shade_bodies.clear();
+  f.holders_from = f.models.in_living.figures.size();
   if (!f.living_shades.made) return;
   for (size_t c = 0; c < f.caster_boxes.size() && c < f.caster_keys.size(); ++c) {
     const ba::CasterBox& b = f.caster_boxes[c];
@@ -104,19 +129,26 @@ void stand_things_living(WorldDraw& f) {
     least_living_light(f.models.in_living, it.key, it.own);
   }
   if (f.materials) materials_lit_by(*f.materials, f.things_lit, f.things_figures);
+  // r_shadows_live 0: no figure throws a shadow or stands in one; what the fires burn on does.
+  if (f.stops.shadows == look::Stop::off)
+    for (gr::RelightFigure& it : f.models.in_living.figures) it.radius = 0, it.shaded = false;
+  stand_holders_living(f, placed, eye);
 }
 
 void prepare_ground_living(ge::gpu::Device& d, WorldDraw& f, const ba::Options& o) {
   if (!f.bsp.living) return;
   ba::BspLiving& l = *f.bsp.living;
   const std::vector<gr::RelightFigure>& mine = f.models.in_living.figures;
+  // The fires' holders after them hang where the map's own light knows them.
+  const std::span<const gr::RelightFigure> stand =
+      std::span(mine).first(std::min(f.holders_from, mine.size()));
   // The map's own doors and lifts, numbered before the figures, keep no light off a floor that
   // the map's light does not know of.
   const auto first = static_cast<uint32_t>(l.figures.size() - mine.size());
   // It is a figure's shadow as the lamps' are: none with r_shadows_live 0, where a game's own round
   // one is back and a ruleset wants nothing to come round a corner before the player who throws it.
   const bool cast = f.stops.shadows != look::Stop::off;
-  ba::prepare_ground_shades(d, f.ground_shades, l.relight, mine, f.models.in_living.feet, first,
+  ba::prepare_ground_shades(d, f.ground_shades, l.relight, stand, f.models.in_living.feet, first,
                             f.staged, f.targets.depth_view,
                             {.strength = cast ? static_cast<float>(o.ground_shade) : 0.0f,
                              .reach_m = static_cast<float>(o.ao_radius_m * kGroundReach)});

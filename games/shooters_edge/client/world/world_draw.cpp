@@ -1019,7 +1019,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, modern && !o.living ? &way : nullptr);
     if (o.living) {
-      stand_things_living(f);
+      stand_things_living(f, stood, view.eye);
       light_models_living(d, f.models, f.bsp,
                           f.tele.panel < 0 && !mirrored && !in_water ? &f.staged : nullptr);
       prepare_ground_living(d, f, o);

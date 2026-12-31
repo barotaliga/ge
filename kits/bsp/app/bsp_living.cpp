@@ -533,6 +533,9 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   l.light = std::move(light);
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   l.fires = lamp_fires(l.light->world.scene.lights, d.scene->lights);
+  for (size_t i = 0; i < std::min(l.fires.size(), l.relight.still.size()); ++i)
+    if (l.fires[i] >= 0)
+      l.relight.still[i].radius = std::min(l.relight.still[i].radius, kFireWide);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   mark_lamp_models(*d.scene, places);
@@ -599,19 +602,23 @@ void living_options(Options& o) {
   o.ao = 0;
 }
 
-// The shadows a fire throws stir with its flame; r_flicker off, it stands still as its light does.
+// The shadows a fire throws come from its gas and stir with it; r_flicker off, it stands still as
+// its light does.
 static void sway_fires(BspDraw& d, const Options& o, double t_s) {
   BspLiving& l = *d.living;
+  l.stand.clear();
   l.sway.clear();
-  if (o.flicker) {
-    FireLook look;
-    look.bonfires = o.bonfires;
-    look.pace = o.fire_pace;
-    for (size_t i = 0; i < l.fires.size(); ++i) {
-      if (l.fires[i] < 0) continue;
-      l.sway.resize(l.fires.size());
-      fire_sway(d.scene->lights[size_t(l.fires[i])], t_s, look, l.sway[i].data());
-    }
+  FireLook look;
+  look.bonfires = o.bonfires;
+  look.pace = o.fire_pace;
+  for (size_t i = 0; i < l.fires.size(); ++i) {
+    if (l.fires[i] < 0) continue;
+    l.stand.resize(l.fires.size());
+    l.sway.resize(l.fires.size());
+    const PointLight& fire = d.scene->lights[size_t(l.fires[i])];
+    fire_stand(fire, l.light->world.scene.lights[i].pos, o.bonfires, l.stand[i].data());
+    if (o.flicker) fire_sway(fire, t_s, look, l.sway[i].data());
+    for (size_t k = 0; k < 3; ++k) l.sway[i][k] += l.stand[i][k];
   }
   r::set_relight_sway(l.relight, l.sway);
 }
