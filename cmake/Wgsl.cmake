@@ -2,8 +2,8 @@
 #
 #   ge_embed_wgsl(<target> <file.wgsl>...)
 #
-# turns each `<dir>/<name>.wgsl` (a path under engine/, genres/, kits/ or games/) into a generated header
-# `<dir>/<name>.wgsl.hpp` on <target>'s include path, holding
+# turns each `<dir>/<name>.wgsl` (a path under engine/, genres/, kits/, games/<game>/kits/ or
+# games/) into a generated header `<dir>/<name>.wgsl.hpp` on <target>'s include path, holding
 #
 #   namespace ge::wgsl { inline constexpr std::string_view <name> = R"..."; } (past 60 000 bytes,
 #   literals joined into a std::string the string_view looks at: cmake/WgslEmbed.cmake)
@@ -30,7 +30,7 @@ function(ge_embed_wgsl target)
   foreach(src IN LISTS ARGN)
     get_filename_component(abs "${src}" ABSOLUTE)
     file(RELATIVE_PATH rel "${PROJECT_SOURCE_DIR}" "${abs}")
-    string(REGEX REPLACE "^(engine|genres|kits|games)/" "" rel "${rel}")
+    string(REGEX REPLACE "^(engine|genres|kits|games/[^/]+/kits|games)/" "" rel "${rel}")
     get_filename_component(name "${abs}" NAME_WE)
     set(header "${gen_root}/${rel}.hpp")
     get_filename_component(dir "${gen_root}/${rel}" DIRECTORY)
@@ -79,7 +79,7 @@ function(ge_wgsl_spirv target src entry)
   set(gen_root "${PROJECT_BINARY_DIR}/gen")
   get_filename_component(abs "${src}" ABSOLUTE)
   file(RELATIVE_PATH rel "${PROJECT_SOURCE_DIR}" "${abs}")
-  string(REGEX REPLACE "^(engine|genres|kits|games)/" "" rel "${rel}")
+  string(REGEX REPLACE "^(engine|genres|kits|games/[^/]+/kits|games)/" "" rel "${rel}")
   get_filename_component(name "${abs}" NAME_WE)
   get_filename_component(dir "${gen_root}/${rel}" DIRECTORY)
   set(resolved "${dir}/${name}.wgsl")
