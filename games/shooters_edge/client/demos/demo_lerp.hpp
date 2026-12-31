@@ -27,16 +27,18 @@
 // a second. So a move runs on a cubic through the two frames' places whose pace at each is the
 // mean of the spans either side of it (`lerp_knot`, `lerp_curve`): the speed runs on across the
 // frames. That takes the frame before `from` (`before`) and the frame after `to` (`next`, which
-// the playback reads ahead from a copy of the reader, timedemo.hpp's `demo_peek`; where there is
+// the playback reads ahead with a second reader, timedemo.hpp's `demo_peek`; where there is
 // none, a live broadcast's newest frame, the move arrives at its own pace). It never passes a
 // frame's place nor runs back: a move that stops or turns round is as sharp as it was played.
 // Two frames less than `kLeastCurveSpan` apart are drawn straight. `demo_lerp 1` keeps the
 // straight line throughout, as the classic clients draw a demo.
 //
-// A STEADY CLOCK, A PLAYER'S OWN CLOCK (under the curve; `SteadyClock`, `DemoPose::own`): a
-// client's recording stamps its frames on a coarse clock, which the playback follows slowly, and
-// its players move on their own commands: each one's place has its own time, read from his
-// velocity, and he is drawn between the frames whose own times the picture lies between.
+// A STEADY CLOCK (under the curve; `SteadyClock`): a client's recording stamps its frames on a
+// coarse clock, which the playback follows slowly.
+//
+// AN EVEN PACE (under the curve; demo_pace.hpp): where the frames bring what moves unevenly (the
+// players of a client's recording, whose own commands move them, and its rockets), how far along
+// its way each one stands is evened out over the frames round the picture.
 //
 // A STRIDE: a thing that is not a player and stood still through the frame before (a walking
 // monster, which the program moves a stride at a time, ten a second, while a recording holds 72
@@ -56,16 +58,17 @@
 // ge:summary A demo drawn between its last two frames: players, entities and the view interpolated
 // ge:keywords demo interpolation lerp smooth smoothing jerky stutter multiview mvd playdemo
 // ge:keywords demovideo between-frames one-frame-behind teleport snap respawn gib setangle
-// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity steady-clock own-clock
+// ge:keywords lerp_frame lerp_at lerp_angle lerp_player lerp_entity steady-clock even-pace
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_lerp_test.cpp
 #pragma once
 
-#include <array>
+#include <deque>
 #include <memory>
 #include <vector>
 
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_pace.hpp"
 #include "shooters_edge/client/figures/model_lerp.hpp"
 
 namespace shooters_edge::client {
@@ -79,9 +82,8 @@ inline constexpr double kLeastCurveSpan = 0.02;
 inline constexpr double kSteadyMost = 0.05;  // a stamp further off the steady clock resets it, s
 inline constexpr double kSteadyPull = 0.1;   // how much of a stamp's error the clock takes up
 inline constexpr double kSteadyPace = 0.02;  // and how much of it the pace does
-inline constexpr float kOwnMost = 0.016f;    // a player's own clock stays this near the frames', s
-inline constexpr float kOwnEase = 0.85f;     // what a frame keeps of the own clock's lead
-inline constexpr float kOwnLeastSpeed = 50;  // slower players are on the frames' clock, units/s
+// Under the curve, a thing still for less than this makes no stride: its frame came early, s
+inline constexpr double kLeastStride = 0.05;
 
 // The clock a client's recording is played on (A STEADY CLOCK).
 struct SteadyClock {
@@ -106,11 +108,6 @@ struct DemoPose {
   float fov = 0;              // Quake II's field of view sent (drawn between, as a zoom eases in)
   bool teleport_bit = false;  // Quake II's view toggle (DemoState::teleport_bit)
   std::vector<DemoEntity> entities, players;
-  // The players' velocities read (DemoState's), and each one's own clock at this frame: what his
-  // place's time is ahead of `time`, s (A PLAYER'S OWN CLOCK; 0 without).
-  std::array<sh::Vec3f, 32> player_velocity{};
-  uint32_t player_velocity_read = 0;
-  std::array<float, 32> own{};
   std::shared_ptr<const DemoModuleView> view;  // the format's module's own of the frame
 };
 
@@ -125,12 +122,15 @@ struct DemoStride {
 struct DemoLerp {
   bool strides = true;  // draw a still thing's moves over their time (r_lerpmove)
   bool curve = true;    // the curve through the frames either side (`demo_lerp 2`; false: straight)
+  bool even = true;     // and the pace evened out (classic mode: never, the recording's own)
   std::vector<DemoStride> stride;
-  DemoPose before;       // the frame before `from`
-  DemoPose next;         // the frame after `to`, read ahead (`lerp_ahead`)
-  bool ahead = false;    // `next` may be drawn towards (false: none read, another level, a gap)
-  DemoPose from, to;     // the frame before the last read, and the last
-  bool between = false;  // `from` may be drawn from (false: a level's first frame, a seek)
+  DemoPose before;  // the frame before `from`
+  // The frames after `to`, read ahead (`lerp_ahead`), and their poses let go, used again.
+  std::deque<DemoPose> coming;
+  std::vector<DemoPose> spare;
+  DemoPace pace;                // what moved in the frames round the picture (AN EVEN PACE)
+  DemoPose from, to;            // the frame before the last read, and the last
+  bool between = false;         // `from` may be drawn from (false: a level's first frame, a seek)
   bool before_between = false;  // `before` may be drawn from: `between` as the last frame had it
   DemoState drawn;              // the last `lerp_at`'s
   double f = 1;                 // the last `lerp_at`'s fraction (1: `to` as read)
@@ -152,9 +152,15 @@ const DemoState& lerp_at(DemoLerp& l, const DemoState& s, double time);
 double lerp_fraction(const DemoLerp& l, double time);
 // `a` to `b` by `f`, degrees, the shortest way round (180 apart: the other way round from `a`).
 float lerp_angle(float a, float b, float f);
-// The frame after the last one kept, read ahead into `s` (a copy of the reader's state): `next`.
-// The next `lerp_frame` forgets it. `time` as `lerp_frame`'s.
-void lerp_ahead(DemoLerp& l, const DemoState& s, double time = -1);
+// The next frame after the last one kept, read ahead into `s` (another reader's state): `coming`'s
+// newest. `lerp_frame` takes the oldest off as it is reached, and forgets them all when another
+// frame came. False when it is not kept: another level's, or its time runs back. `time` as
+// `lerp_frame`'s.
+bool lerp_ahead(DemoLerp& l, const DemoState& s, double time = -1);
+// The time of the newest frame held, s: the last read ahead's, else `to`'s.
+double lerp_reach(const DemoLerp& l);
+// The frames read ahead let go (their reader starts again).
+void lerp_forget_ahead(DemoLerp& l);
 // The pace at a frame, as a move over the span after it: `came` is the move over the span before,
 // `goes` the move over the span after, `k` the after span's length over the before's. The spans'
 // mean, held under three times the smaller so the curve never runs back; 0 when the two disagree

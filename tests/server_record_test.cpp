@@ -520,8 +520,11 @@ TEST(a_recording_plays_back_as_every_player_saw_the_match) {
   c.offline = true;
   sv::Server s;
   std::string error;
-  CHECK_MSG(sv::server_open(s, sv::sample_game(), c, nullptr, nullptr, error), error);
-  const sv::ServerGame& g = sv::sample_game();
+  // A program of several games: the header names the one played, not the program.
+  sv::ServerGame g = sv::sample_game();
+  g.recorded_game = [](const void*) { return std::string("ring-game"); };
+  g.plays_recording_of = [](std::string_view game) { return game == "ring-game"; };
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
   sv::Recording rec;
   rec.keyframe_seconds = 2;
   CHECK_MSG(sv::record_begin(rec, s, error), error);
@@ -542,6 +545,9 @@ TEST(a_recording_plays_back_as_every_player_saw_the_match) {
   sv::server_close(s);
 
   sv::Playback pb;
+  CHECK(!sv::playback_open(pb, sv::sample_game(), rec.bytes, error));
+  CHECK_MSG(error.starts_with("the recording is ring-game's"), error);
+  error.clear();
   CHECK_MSG(sv::playback_open(pb, g, rec.bytes, error), error);
   CHECK_MSG(pb.frames.size() == 420, std::to_string(pb.frames.size()) + " frames, not 420");
   CHECK_MSG(pb.keys.size() >= 3, std::to_string(pb.keys.size()) + " keyframes");

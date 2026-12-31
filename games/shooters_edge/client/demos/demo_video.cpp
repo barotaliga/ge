@@ -546,6 +546,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   t.demo.named_effects = t.start.named_effects = o.named_effects;
   t.smooth = o.lerp;
   t.lerp.curve = o.curve;
+  t.lerp.even = o.even;
   report.found = t.found;
   report.format =
       std::string(format_name(t.demo.state.format)) + (t.demo.state.voice_format ? " + voice" : "");

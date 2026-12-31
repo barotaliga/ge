@@ -6,6 +6,7 @@
 //
 // Then the page a player sees them on (engine/replay/recordings_page.hpp) in pictures: the list,
 // a search, a match's scores and the folders, on a desktop, and the list on a phone held upright;
+// and a match whose file carries small pictures (engine/replay/pictures.hpp);
 // and the same with two sites on the net, one of them a file server the lab runs on this machine.
 //
 // ge:summary Lab: ten thousand recordings indexed, read back and searched, each step timed
@@ -16,6 +17,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <utility>
@@ -27,6 +29,7 @@
 #include "net/file_server.hpp"
 #include "replay/library_index.hpp"
 #include "replay/library_search.hpp"
+#include "replay/pictures.hpp"
 #include "replay/recordings_page.hpp"
 #include "ui/raster.hpp"
 
@@ -242,6 +245,96 @@ void joined_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
           "the player under the pointer lit, and what a click does in the foot");
 }
 
+// A frame somebody might have filmed: a floor, a wall, a light, and something coming through it.
+ge::lab::Picture filmed(int which) {
+  ge::lab::Picture p;
+  p.width = 1280, p.height = 720;
+  p.rgba.reserve(size_t{1280} * 720 * 4);
+  for (int y = 0; y < p.height; y++)
+    for (int x = 0; x < p.width; x++) {
+      const int dx = x - 300 - which * 170, dy = y - 330;
+      const int light = std::max(0, 220 - (dx * dx + dy * dy) / 260);
+      const int brick = (y / 40 + (x + (y / 40 % 2) * 40) / 80) % 3 * 14 + (y > 480 ? 24 : 60);
+      const bool body = std::abs(dx) < 46 && dy > -40 && dy < 230;
+      const int r = body ? 40 : brick + light, g = body ? 36 : brick * 4 / 5 + light * 3 / 5;
+      for (const int v : {r, g, body ? 52 : brick * 3 / 5 + light * which / 6, 255})
+        p.rgba.push_back(static_cast<uint8_t>(std::clamp(v, 0, 255)));
+    }
+  return p;
+}
+
+// Recordings that carry pictures, on the disk: read as the page reads them, and one pointed at.
+void embedded_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
+  namespace fs = std::filesystem;
+  const fs::path folder = fs::temp_directory_path() / "ge_recordings_lab_pictures";
+  fs::remove_all(folder);
+  fs::create_directories(folder);
+  matches.resize(std::min<size_t>(matches.size(), 3));
+  matches[0].start_s = 2'000'000'000;  // the newest
+  std::vector<uint8_t> file;
+  ge::replay::StreamWriter w;
+  ge::replay::StreamHeader head;
+  head.game = "sample";
+  ge::replay::stream_begin(w, head, file);
+  ge::replay::stream_finish(w, {});
+  std::vector<ge::replay::Picture> all{
+      ge::replay::make_picture(filmed(0), 600'000, 0, ge::replay::kPictureResult, "")};
+  const char* const what[] = {"three in a row", "the last flag", "five in ten seconds"};
+  for (int i = 1; i < 4; i++)
+    all.push_back(ge::replay::make_picture(filmed(i), int64_t{143'000} * i, 0,
+                                           ge::replay::kPictureMoment, what[i - 1]));
+  std::string error;
+  if (!ge::replay::put_pictures(file, all, error)) {
+    lab.fail("the pictures do not go in: " + error, "see engine/replay/pictures.cpp");
+    return;
+  }
+  lab.metric("pictures.bytes", static_cast<double>(file.size()), "B");
+  std::ofstream(folder / "final.ged", std::ios::binary)
+      .write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+  ge::console::Console con;
+  RecordingLibrary library;
+  LibrarySettings settings{.library = &library, .own = {folder.string()}, .folders = ""};
+  add_library_settings(con, settings);
+  library.set_extensions({".ged"});
+  library.set_reader(
+      [&](const std::string& path, RecordingFacts& out, std::string&) {
+        out = matches[0];
+        out.path = path;
+        out.name = "final.ged";
+        return true;
+      },
+      "1");
+  library.set_settling(0);
+  library.set_folders({folder.string()});
+  library.run_now();
+  matches.erase(matches.begin());
+  RecordingsPage page;
+  page.add_settings(con.cvars());
+  RecordingsSetup setup{.library = &library, .settings = &settings, .cvars = &con.cvars()};
+  setup.packed = std::move(matches);
+  page.open(std::move(setup));
+  const auto until = Clock::now() + std::chrono::seconds(30);
+  while (page.pictures() == nullptr && Clock::now() < until)
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  picture(lab, page, kPhone, "demos-pictures-phone", "A DEMO WITH PICTURES IN IT, ON A PHONE",
+          "the scores first; the pictures where there is room for them");
+  ge::ui::DrawList out;
+  out.begin(kDesk.w, kDesk.h);
+  page.draw(out, ge::ui::MenuStyle{});
+  RecordingsInput in;
+  in.pointer_moved = true;
+  for (in.pointer = {kDesk.w * 0.8f, static_cast<float>(kDesk.h)};
+       in.pointer.y > 0 && page.lit_moment() < 0; in.pointer.y -= 4)
+    page.input(in);
+  if (page.lit_moment() < 0)
+    lab.fail("no moment's picture is lit under the pointer", "see recordings_page_panel.cpp");
+  picture(
+      lab, page, kDesk, "demos-pictures", "A DEMO WITH PICTURES IN IT",
+      "its closing scores and three moments under the scores; the one under the pointer framed, "
+      "and what a click does in the foot");
+  fs::remove_all(folder);
+}
+
 // The page with sites on the net. The one that answers is a relay's two paths on this machine; the
 // other is a port nobody listens on. Nothing outside this machine is asked.
 void net_pictures(ge::lab::Lab& lab, std::vector<RecordingFacts> matches) {
@@ -401,6 +494,7 @@ void run(ge::lab::Lab& lab) {
   lab.metric("search.worst", worst, "ms", Det::measured);
   if (shown.size() > 1) {
     joined_pictures(lab, shown);
+    embedded_pictures(lab, shown);
     net_pictures(lab, shown);
     pictures(lab, std::move(shown));
   }

@@ -28,6 +28,10 @@
 // opens does the same without a pointer. `chosen_copies()` are the match's other files, for a game
 // that lets the viewer change eyes among them.
 //
+// PICTURES INSIDE A RECORDING (pictures.hpp) stand under the scores in the panel: its closing
+// scores, then its moments with their times. A click on a moment's plays from a few seconds before
+// it. A recording without any looks as it always did.
+//
 // ON THE NET. With `net` handed in, the player's sites (net_recordings.hpp) are asked when the page
 // opens, and what they list stands in the list beside his own files. ENTER fetches one and plays it
 // if it is still the one picked when it is here; H, P, V and X fetch first too. The folders' list
@@ -46,6 +50,7 @@
 // ge:keywords demos-page recordings-page watch-a-demo demo-browser search scoreboard folders
 // ge:keywords menu_demo_sort menu_demo_columns add-folder change-folder space-opens-scores
 // ge:keywords add-from-the-net demos-from-the-net
+// ge:keywords result-picture moment-pictures embedded-pictures lit_moment
 // ge:keywords view-players-perspective click-a-name joined-demos chosen_copies lit-player
 // ge:keywords recordings_page moments my-matches favourite tags share-a-demo
 // ge:skill ui replay
@@ -65,6 +70,7 @@
 #include "replay/library_search.hpp"
 #include "replay/library_settings.hpp"
 #include "replay/net_recordings.hpp"
+#include "replay/picture_shelf.hpp"
 #include "ui/draw.hpp"
 #include "ui/list_page.hpp"
 
@@ -271,6 +277,11 @@ class RecordingsPage {
   // of the row picked. -1: nobody.
   int lit_player() const;
 
+  // The pictures inside the recording picked (pictures.hpp); null while they are read, or when it
+  // is no file here. And the moment's under the pointer: its place among them, -1 none.
+  const ShownPictures* pictures() const;
+  int lit_moment() const;
+
   // The panel.
   RecordingsSide side() const;
   std::string side_title() const;
@@ -305,6 +316,7 @@ class RecordingsPage {
     ui::Rect search, folders, place, graph;
     ui::Rect scores;                   // the panel while it shows them
     std::vector<RecordingName> names;  // in it, or on the board
+    std::vector<ui::Rect> moments;     // the moments' pictures in it, from the first on
     std::vector<std::pair<RecordingColumn, ui::Rect>> heads;
     std::vector<RecordingColumn> no_room;  // columns that did not fit
   };

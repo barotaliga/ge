@@ -16,6 +16,8 @@
 
 #include "account/store.hpp"
 #include "core/json_write.hpp"
+#include "hub/archive.hpp"
+#include "hub/demo_pictures.hpp"
 #include "hub/ladder_page.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
@@ -229,7 +231,7 @@ std::string player_json(const PlayerView& v) {
 // ---- the Match page ----
 
 std::string match_html(const HubSpec& spec, const ga::Service& svc, const gn::MatchReport& r,
-                       bool counted) {
+                       bool counted, const Archive* archive) {
   std::string m = "<h2>" + html_escape(r.mode) + " on " + html_escape(r.map) + "</h2>";
   m += "<p class=\"sum\">" + html_escape(r.server) + " · " + utc_text(r.start_s) + " UTC · " +
        clock_text(r.duration_ms / 1000) + " · " +
@@ -242,6 +244,9 @@ std::string match_html(const HubSpec& spec, const ga::Service& svc, const gn::Ma
          "no player's stats.</p>";
   if (!r.demo_sha256.empty())
     m += "<p><a class=\"btn\" href=\"/demo/" + html_escape(r.demo_sha256) + "\">The demo</a></p>";
+  if (const DemoRow* demo =
+          archive && !r.demo_sha256.empty() ? archive_find(*archive, r.demo_sha256) : nullptr)
+    m += pictures_html(*demo);
   if (!r.teams.empty()) {
     m += "<div class=\"tiles\">";
     for (const gn::ReportTeam& t : r.teams)
@@ -624,7 +629,7 @@ bool stats_path(std::string_view path) {
 }
 
 bool stats_answer(const HubSpec& spec, const account::Service* svc, std::string_view target,
-                  int64_t unix_s, Answer& out) {
+                  int64_t unix_s, Answer& out, const Archive* archive) {
   const std::string path = target_path(target);
   if (!stats_path(path)) return false;
   const bool api = path.rfind("/v1/", 0) == 0;
@@ -663,7 +668,7 @@ bool stats_answer(const HubSpec& spec, const account::Service* svc, std::string_
       return true;
     }
     out = api ? json_answer(200, match_json(*r, counted))
-              : html(200, match_html(spec, *svc, *r, counted), 60);
+              : html(200, match_html(spec, *svc, *r, counted, archive), 60);
     return true;
   }
   if (path == "/ladder" || path == "/v1/ladder") {

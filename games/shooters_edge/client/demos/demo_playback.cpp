@@ -504,6 +504,7 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
                            std::string& error) {
   t.smooth = p.lerp != 0;
   t.lerp.curve = p.lerp >= 2;
+  t.lerp.even = p.lerp_even;
   t.snap_every_s = p.snap_every_s;
   zoom_third_person(p, in.zoom, wall_dt_s);
   playback_controls(p, in, w, h, playback_length(p, t), now_s, false);

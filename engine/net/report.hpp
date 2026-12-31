@@ -5,7 +5,7 @@
 //
 // The bytes (little endian; a string is a length u8 and its bytes, cut at kReportName; a number is
 // a varint, signed ones zigzagged):
-//   "geMR" version u8 (1), id u64, game, version, server, address, mode, map, demo_sha256,
+//   "MTCH" version u8 (1), id u64, game, version, server, address, mode, map, demo_sha256,
 //   start_s, duration_ms, ended u8, columns (count u8, each a name), teams (count u8, each name,
 //   score, colour u32), players (count u8, each name, team, account u64, bot u8, score, frags,
 //   deaths, suicides, team_kills, seconds, ping_min, ping_avg, ping_max, then one number per
