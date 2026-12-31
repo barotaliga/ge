@@ -131,7 +131,9 @@ fn fs_below(in: VertexOut) -> BelowOut {
   }
   let cos_i = clamp(dot(d, n), 0.0, 1.0);
   // Half the slope variance lost to the footprint tilts the normal in the plane of incidence.
-  let refl3 = fresnel_exit_rough(cos_i, sqrt(0.5 * sl.z));
+  // With no window (WaterQuality::window off) the sheet mirrors the water below at every angle.
+  let shut = body.c.w > 0.5;
+  let refl3 = select(fresnel_exit_rough(cos_i, sqrt(0.5 * sl.z)), vec3f(1.0), shut);
   let refl = refl3.g;
   let room = white_luminance() * room_at(in.xz, body.emission.w);
   let open = body.rough.w;
@@ -202,6 +204,9 @@ fn fs_below(in: VertexOut) -> BelowOut {
     let through = exp(-body.c.rgb * leg);
     below = mix(below, m.rgb * found * through, mirror);
     veil = mix(veil, refl * (1.0 - found * dot(through, vec3f(0.2126, 0.7152, 0.0722))), mirror);
+  }
+  if (shut) {
+    below += shut_light(in.xz, d, n, max(length(px), length(py)), room);
   }
   var out: BelowOut;
   out.colour = vec4f(above * (1.0 - refl3) * (kWaterEta.g * kWaterEta.g) + below * refl3, dist);

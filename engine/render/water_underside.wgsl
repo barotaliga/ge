@@ -150,7 +150,10 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   let top = normalize(vec3f(-top_sl.x, 1.0, -top_sl.y));
   // OUT THROUGH THE TOP: Snell's window, total internal reflection past it, the rim softened by
   // the slopes the pixel cannot resolve.
-  let refl_top = fresnel_exit_rough(clamp(dot(tin, top), 0.0, 1.0), sqrt(0.5 * top_sl.z));
+  // With no window (WaterQuality::window off) the top mirrors the inside at every angle.
+  let shut = body.c.w > 0.5;
+  let refl_top = select(fresnel_exit_rough(clamp(dot(tin, top), 0.0, 1.0), sqrt(0.5 * top_sl.z)),
+                        vec3f(1.0), shut);
   // The water's own light: its deep colour under the room's light.
   let own = room * body.deep.rgb + body.emission.rgb;
   var above = vec3f(0.0);
@@ -208,6 +211,9 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     let m = march_scene(exit_rel, normalize(vec3f(rt.x, min(rt.y, -0.05), rt.z)), 0.25, &hit);
     let fog = exp(-body.c.rgb * hit);
     back = mix(own, m.rgb * fog + own * (1.0 - fog), m.a);
+  }
+  if (shut) {
+    back += shut_light(exit_xz, tin, top, max(length(px), length(py)), room);
   }
   let window = above * (1.0 - refl_top) * (kWaterEta.g * kWaterEta.g) + back * refl_top;
   let inside = window * through + own * (1.0 - through);

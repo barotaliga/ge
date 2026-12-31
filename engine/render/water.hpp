@@ -253,6 +253,12 @@ struct WaterQuality {
   // sky; from under the water, where the cube is not bound, the water's own light. What is seen
   // THROUGH the water stays. A slime's own switch is `Liquids::reflections`.
   bool screen = true;
+  // SNELL'S WINDOW seen from under the surface. Off (a competition's rules): nothing over the water
+  // is read, no view up, march or sky, so nobody there shows, not as a shade either; the surface is
+  // one unbroken sheet of waves that mirrors the water below at every angle, with the average light
+  // over it coming through (water_surface.wgsl's `shut_light`). The top seen through a pool's floor
+  // closes too. The game's view up is not wanted (`wants_view_up`).
+  bool window = true;
 };
 
 struct Water {

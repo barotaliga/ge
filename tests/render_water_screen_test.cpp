@@ -4,6 +4,7 @@
 // the water, under a roof, at the quality with no fine march, on a river, from under the
 // surface and from the air under a pool with no floor; and the room's cube is what the water
 // mirrors in its place.
+// With Snell's window shut (WaterQuality::window) nothing over the water shows from under it.
 //
 // ge:summary Tests that with the switch off the water mirrors nothing off the finished screen
 // ge:keywords test render water reflection screen water-quality fair competition room-probe river
@@ -219,6 +220,35 @@ TEST(a_box_on_the_screen_is_in_no_river_with_the_switch_off) {
   const int off = s.moved(2, 0, kFoot, kH);
   CHECK_MSG(on > 50, std::to_string(on) + " pixels of the river mirror the box");
   CHECK_MSG(off == 0, std::to_string(off) + " pixels of the river still mirror the box");
+  CHECK(device->errors.load() == 0);
+}
+
+// Looking up from under the water with its window shut (WaterQuality::window off): nothing that
+// stands over the water changes a pixel of the surface, and no ring is drawn where the window was.
+TEST(nothing_over_the_water_shows_from_under_it_with_the_window_shut) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  Scene s(*device, pool());
+  r::add_water_body(s.d, s.water, s.world.bodies[0]);
+  s.water.quality.screen = false;
+  const int on = s.moved(-2, 1.2, 0, kH, true);
+  s.water.quality.window = false;
+  const int off = s.moved(-2, 1.2, 0, kH, true);
+  CHECK_MSG(on > 50, std::to_string(on) + " pixels of the window show the box");
+  CHECK_MSG(off == 0, std::to_string(off) + " pixels of the shut surface still know of the box");
+  // The steepest step from a pixel to the one under it, the window's rim across the view.
+  const auto step = [&] {
+    const std::vector<uint8_t> seen = s.shot(-2, 0.72, false, true);
+    int most = 0;
+    for (size_t k = size_t{kW} * 4; k < seen.size(); k += 4)
+      most = std::max(most, std::abs(int{seen[k + 1]} - int{seen[k + 1 - size_t{kW} * 4]}));
+    return most;
+  };
+  const int shut = step();
+  s.water.quality.window = true;
+  const int open = step();
+  CHECK_MSG(shut * 3 < open, "a step of " + std::to_string(shut) + " shut, " +
+                                 std::to_string(open) + " at the window's rim");
   CHECK(device->errors.load() == 0);
 }
 

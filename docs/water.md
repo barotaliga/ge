@@ -731,6 +731,13 @@ with its veil looking down. `water.under` lays the underside in where the eye's 
 the scene, fogged over the way there; the eye's own three fixed ripples and its flat-window test
 are gone. A look with `window` 0 (the classic tint) sees through the surface as through air.
 
+**The window shut** (`WaterQuality::window` off, a competition's rules): nothing over the water is
+read from under it, no view up, march or sky, so nobody there shows, not as a shade either. The sheet
+mirrors the water below at every angle, unbroken, and the average light over it comes through as a
+soft glow on the waves with no rim (`water_surface.wgsl`'s `shut_light`), so a deep pool's top is lit
+water and not black. A floorless pool's top seen through its underside closes the same way. A game
+draws no view up then (`wants_view_up`).
+
 **Built (the rim, and flooded passages).** The Fresnel terms are taken per colour (n = 1.331,
 1.334 and 1.339 for red, green and blue: blue's window is the narrowest, so the rim is fringed) and
 averaged over the normals the pixel cannot resolve (half the slope variance its waves lose to the

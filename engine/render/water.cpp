@@ -723,7 +723,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
         slot.mirror_set >= 0 && water.views[static_cast<size_t>(slot.mirror_set)].below;
     b.sun[3] = share_of(water, slot.mirror_set);
     b.view[0] = b.sun[3] <= 0 ? 0.0f : below ? 2.0f : 1.0f;
-    b.view[1] = share_of(water, slot.up_set);
+    b.view[1] = water.quality.window ? share_of(water, slot.up_set) : 0.0f;
     if (slot.up_set >= 0)
       std::memcpy(b.up_view_proj, water.views[static_cast<size_t>(slot.up_set)].up_view_proj,
                   sizeof b.up_view_proj);
@@ -735,6 +735,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     if (!water.quality.sunlight) b.sun[0] = 0;
     if (!water.quality.reflect) b.view[0] = -1;
     b.deep[3] = water.quality.screen ? 0.0f : 1.0f;
+    b.c[3] = water.quality.window ? 0.0f : 1.0f;
     const int levels = static_cast<int>(b.grid[0]);
     const double half = kWaterGrid / 2.0;
     for (int i = 0; i < levels; ++i) {
