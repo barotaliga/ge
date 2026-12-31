@@ -1,6 +1,6 @@
 ---
 name: input
-description: "Use for engine/input in gameengine2 and anything a player's hands touch: keyboards, raw mice, gamepads (rumble, trigger rumble, light, gyro, touchpad), joysticks and HOTAS, steering wheels with pedals and shifters and force feedback, touch screens; the device model and events, the input state, dead zones and curves, actions, contexts and the bindings file, rebinding by pressing, the device database (roles, learning a wheel), touch controls, players and hot-plug, feedback effects, the event log, the simulated backend, engine/play/devices (a person driving the play axes), and the input-shape, input-session and input-ffb labs; the M19 rows."
+description: "Use for engine/input in gameengine2 and anything a player's hands touch: keyboards, raw mice, gamepads (rumble, trigger rumble, light, gyro, touchpad), joysticks and HOTAS, steering wheels with pedals and shifters and force feedback, touch screens; the device model and events, the input state, dead zones and curves, actions, contexts and the bindings file, rebinding by pressing, the device database (roles, learning a wheel), touch controls, players and hot-plug, feedback effects, the event log, a player's controls recorded and played back (controls_record, controls_play, .controls files), the simulated backend, engine/play/devices (a person driving the play axes), and the input-shape, input-session, input-controls and input-ffb labs; the M19 rows."
 ---
 
 # Input devices
@@ -74,6 +74,8 @@ never a skier or a gun. A game's actions and its default bindings file live in t
   table, and a gap above the 16-bit step (3e-5) is a translation bug. A script value landing on
   an axis-as-button's threshold exactly puts the two backends either side of it: move the
   script, not the threshold.
+- **`input-controls`** (scenario): recorded controls played back at each pace, and how far each
+  strays; a player's bug is reproduced this way (`docs/input.md` § Your controls recorded).
 - **`input-session`** (scenario): keys, a mouse, a pad, a wheel with pedals and a touch screen
   through a skier's, a shooter's and a racer's maps; the event log replayed to the bit; players;
   rebinding. The moments table is the quickest read of what a change did to the actions.
