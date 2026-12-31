@@ -70,6 +70,10 @@ struct RtcwLookPage {
 RtcwLookPage rtcw_look_page(const ge::ui::Menu& menu, const ge::gen3::MenuFonts& fonts,
                             const OwnLookFrame& frame);
 
+// Where a box on the window of rows stands at the player's menu size: with `menu_fill` the window
+// keeps its ground, else it shrinks to its middle.
+ge::ui::Rect rtcw_window_box(const ge::ui::Rect& box, const ge::ui::MenuSize& size);
+
 // The server list over the whole window: its boxes go to `page`, its rows' lights and the panel's
 // back to `list`, and the letters and pictures of the packs to `put` (rtcw_sheet.hpp). `picture`
 // draws a map's and says so.
@@ -82,9 +86,6 @@ void rtcw_look_servers(ge::ui::DrawList& list, ServersPage& page, const ge::gen3
 // the sheet's letters; the board on it is the game's own (hub/rtcw_hub_board.cpp).
 void rtcw_look_server(ge::ui::DrawList& list, ServersPage& page, const ge::gen3::MenuFonts& fonts,
                       const OwnLookFrame& frame, const RtcwPut& put);
-
-// The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
-std::span<const PointerRow> rtcw_pointers();
 
 // The pictures a player may have for the pointer the menus draw (rtcw_pointers.cpp).
 std::span<const PointerRow> rtcw_pointers();

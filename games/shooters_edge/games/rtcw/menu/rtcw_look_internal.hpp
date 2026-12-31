@@ -54,7 +54,19 @@ class Page {
  public:
   Page(const MenuFonts& fonts, std::vector<MenuPiece>& out) : fonts_(fonts), out_(out) {}
 
-  void picture(std::string_view name, const ui::Rect& r, const MenuColour& c = kPlain) {
+  // What follows is drawn at `by` of its size, moved towards the point (`x`, `y`): 1, as laid out.
+  void shrink(float by, float x = 0, float y = 0) {
+    by_ = by;
+    x_ = x * (1 - by), y_ = y * (1 - by);
+  }
+  float shrunk() const { return by_; }
+  // Where a box laid out now stands on the field.
+  ui::Rect at(const ui::Rect& r) const {
+    return {r.x * by_ + x_, r.y * by_ + y_, r.w * by_, r.h * by_};
+  }
+
+  void picture(std::string_view name, const ui::Rect& box, const MenuColour& c = kPlain) {
+    const ui::Rect r = at(box);
     MenuPiece p;
     p.kind = MenuPieceKind::picture;
     p.rect = {r.x, r.y, r.w, r.h};
@@ -63,7 +75,8 @@ class Page {
     out_.push_back(std::move(p));
   }
 
-  void fill(const ui::Rect& r, const MenuColour& c) {
+  void fill(const ui::Rect& box, const MenuColour& c) {
+    const ui::Rect r = at(box);
     MenuPiece p;
     p.rect = {r.x, r.y, r.w, r.h};
     p.colour = c;
@@ -78,7 +91,7 @@ class Page {
   }
 
   float width(std::string_view words, float scale, int32_t style = 0) const {
-    return static_cast<float>(fonts_.width(words, scale, font_of(style)));
+    return static_cast<float>(fonts_.width(words, scale * by_, font_of(style))) / by_;
   }
 
   void words(std::string text, float x, float foot, float scale, const MenuColour& c,
@@ -86,9 +99,9 @@ class Page {
     MenuPiece p;
     p.kind = MenuPieceKind::text;
     p.text.text = std::move(text);
-    p.text.x = x;
-    p.text.y = foot;
-    p.text.scale = scale;
+    p.text.x = x * by_ + x_;
+    p.text.y = foot * by_ + y_;
+    p.text.scale = scale * by_;
     p.text.style = style;
     p.text.font = font_of(style);
     p.text.colour = c;
@@ -113,6 +126,7 @@ class Page {
 
   const MenuFonts& fonts_;
   std::vector<MenuPiece>& out_;
+  float by_ = 1, x_ = 0, y_ = 0;
 };
 
 // The dark top with the flaming name between its two gold lines.
