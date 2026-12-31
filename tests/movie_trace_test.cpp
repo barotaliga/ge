@@ -1,0 +1,98 @@
+// A film in numbers (engine/movie/trace.hpp): what looks wrong is named, what is asked for is not.
+//
+// ge:summary Tests: movie_trace finds slides, leaps, flickers and skips, and lets the film's own be
+// ge:keywords test movie trace fault slide leap flicker skip shake wall
+// ge:skill movie debug testing
+// ge:test tests/movie_trace_test.cpp
+#include <functional>
+#include <string>
+
+#include "check.hpp"
+#include "movie/practice.hpp"
+#include "movie/trace.hpp"
+
+namespace mv = ge::movie;
+
+namespace {
+
+constexpr const char* kFilm =
+    "map hall\nactor r figure guard at 100 200 0\ncamera c at 100 100 50 looks at r lens 35\n"
+    "scene \"s\"\n  cut to c\n  wait 3\n";
+
+std::string traced(std::string_view film, const mv::DrawnAt& drawn = {},
+                   const std::function<void(mv::Plan&)>& change = {}) {
+  mv::Script script;
+  std::vector<mv::Problem> problems;
+  mv::Plan plan;
+  if (!mv::read_script(film, script, problems) ||
+      !mv::make_plan(script, mv::practice_stage(), plan, problems))
+    return mv::problem_text(problems);
+  if (change) change(plan);
+  mv::Trace t(plan, 0, plan.seconds, drawn);
+  while (!t.finished()) t.next();
+  return t.summary();
+}
+bool has(const std::string& text, const char* part) {
+  if (text.find(part) != std::string::npos) return true;
+  printf("%s\n", text.c_str());
+  return false;
+}
+
+// A runner of the game's at 200 units a second, and what goes wrong with it.
+std::string runner(const std::function<bool(int i, mv::Drawn& d)>& wrong) {
+  int i = -1;
+  return traced(kFilm, [&, wrong](const mv::Moment& m, std::vector<mv::Drawn>& out) {
+    i++;
+    mv::Drawn d{"Ada", "guard.mdl", "run", {200 * m.t, 0, 0}, 1.5, 0, 0, i / 6 % 6, 0, 0, false};
+    if (wrong(i, d)) out.push_back(d);
+  });
+}
+
+}  // namespace
+
+TEST(the_practice_films_look_right) {
+  CHECK(has(traced(mv::practice_film()), "nothing looks wrong"));
+  // Its chase begins with its back to a wall, and nothing else is amiss.
+  const std::string cuts = traced(mv::practice_cuts());
+  CHECK(has(cuts, ": 1 things") && has(cuts, "chase is pressed by a wall to 10%"));
+}
+
+TEST(shakes_and_sudden_moves_that_are_asked_for) {
+  const std::string film =
+      std::string(kFilm) + "  c shakes 0.8 for 0.7\n  c pushes in 40 over 0.3 suddenly\n  wait 1\n";
+  CHECK(has(traced(film), "nothing looks wrong"));
+}
+
+TEST(a_runner_who_is_right_and_ones_who_are_not) {
+  CHECK(has(runner([](int, mv::Drawn&) { return true; }), "nothing looks wrong"));
+  CHECK(has(runner([](int, mv::Drawn& d) { return d.frame = 2, true; }),
+            "Ada slides at 200 units a second on one frame in run"));
+  CHECK(has(runner([](int i, mv::Drawn&) { return i < 60 || i > 62; }),
+            "0:01.05  Ada is gone for 3 pictures"));
+  CHECK(has(runner([](int i, mv::Drawn& d) { return d.pos.x += i < 90 ? 0 : 500, true; }),
+            "0:01.50  Ada leaps 503 units in one picture"));
+  CHECK(has(runner([](int i, mv::Drawn& d) {
+              return d.pos.x += i < 90 ? 0 : 500, d.moved = i == 90, true;
+            }),
+            "nothing looks wrong"));
+  CHECK(has(runner([](int i, mv::Drawn& d) { return d.frame = i / 6 % 2 * 9, true; }),
+            "Ada skips 9 frames in run"));
+}
+
+TEST(a_camera_that_shakes_or_stands_in_a_wall) {
+  // An actor who trembles takes a camera at its side along; walls are everywhere.
+  const std::string shaken = traced(kFilm, {}, [](mv::Plan& p) {
+    mv::CameraTrack& c = p.cameras[0];
+    for (int i = 0; i < 40; i++) {
+      mv::LensMove m;
+      m.verb = mv::Verb::rise;
+      m.from_s = 1 + i / 40.0, m.to_s = m.from_s + 0.01;
+      m.amount = i % 2 ? 20 : -20;
+      c.moves.push_back(m);
+    }
+  });
+  CHECK(has(shaken, "0:01.00 to 0:02.0") && has(shaken, "  c shakes: "));
+  const std::string walled =
+      traced(kFilm, {}, [](mv::Plan& p) { p.stage.clear = [](auto&, auto&) { return 0.0; }; });
+  CHECK(has(walled, "c stands in a wall"));
+}

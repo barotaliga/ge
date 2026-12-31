@@ -87,10 +87,11 @@ TEST(the_campaign_is_listed_as_one_players) {
 
 TEST(a_whole_recording_is_read_to_its_board) {
   cl::Demo d;
-  cl::DemoBoard b;
   std::string error;
   CHECK_MSG(cl::open_demo(cl::rtcw_sample_match(), d, error), error);
-  CHECK(cl::read_demo_board(d, b));
-  CHECK(b.game == "rtcw" && b.map == "sample" && b.mode == "objective");
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
+  }
+  const cl::DemoBoard b = cl::board_now(d.state);
+  CHECK(b.map == "sample" && b.mode == "objective");
   CHECK(b.board.rows.size() == 2 && b.teams.size() == 2);
 }

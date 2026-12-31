@@ -43,5 +43,7 @@ bool plays_recordings_of(std::string_view game);
 // The facts of a demo described: a clock without a zone is this machine's, so a day reads back as
 // it was written.
 ge::replay::RecordingFacts listed_facts(const ge::replay::metadata::Demo& demo);
+// The same of each of its matches by itself, with the match's own length.
+std::vector<ge::replay::RecordingFacts> match_facts(const ge::replay::metadata::Demo& demo);
 
 }  // namespace shooters_edge::client

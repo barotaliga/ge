@@ -13,8 +13,11 @@
 
 #include "gen3/body_move.hpp"
 #include "gen3/oob.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_masters.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_match_pages.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_list.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
@@ -23,6 +26,7 @@
 #include "shooters_edge/games/rtcw/net/rtcw_tv_eye.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv_node.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -87,19 +91,47 @@ int own_slot(const Remote& r) {
   });
 }
 
+// A level that waits behind its briefing or shows a scene has him in it, but nothing he does moves
+// him yet.
 bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
   const server::RtcwGameRules& rules = rtcw_server_rules(served);
-  const int slot = own_slot(r);
-  if (!server::rtcw_stands(rules, slot)) return false;
-  const auto& ps = rules.game.clients[size_t(slot)];
-  out.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
-  out.view = {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
-  out.velocity = {ps.velocity[0], ps.velocity[1], ps.velocity[2]};
-  return true;
+  const client::RtcwDemoView* const seen = client::rtcw_demo_view(r.demo.state);
+  if ((seen != nullptr && seen->waits) || server::rtcw_watches(rules)) return false;
+  return server::rtcw_place_of(rules, own_slot(r), out);
 }
 
 bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
   return server::rtcw_stand_player(rtcw_server_rules(served), own_slot(r), at);
+}
+
+// The briefing left, then the scene the level opens with cut short; in a match, the side, class and
+// weapon the recording was made with taken. Asked for again each second: a level's script gets that
+// long to set it up and may let a scene's start be seen first, a match may have no room yet.
+void serve_past_opening(const Remote& r, void* served) {
+  constexpr int32_t kAskMs = 1000;
+  server::RtcwGameRules& rules = rtcw_server_rules(served);
+  if (const client::RtcwDemoView* const seen = client::rtcw_demo_view(r.demo.state);
+      seen != nullptr && seen->waits)
+    client::rtcw_play_starts();
+  const int slot = own_slot(r);
+  if (slot < 0 || size_t(slot) >= rules.seats.size()) return;
+  const int32_t side = rules.seats[size_t(slot)].team;
+  const bool sideless =
+      !rules.game.single() && side != server::kRtcwTeamAxis && side != server::kRtcwTeamAllies;
+  const int32_t now = rules.game.level_time;
+  int32_t& next = rtcw_remote(r).past_opening_at;
+  if (!sideless && !server::rtcw_watches(rules)) {
+    next = 0;
+    return;
+  }
+  if (next == 0 || next > now + kAskMs) next = now + kAskMs;
+  if (now < next) return;
+  next = now + kAskMs;
+  if (!sideless) return server::rtcw_rules_typed(rules, slot, {"cameraInterrupt"});
+  const auto kept = [&r](const char* name) { return gen3_remote_detail::setting_text(r, name); };
+  const std::string asks =
+      menu::RtcwMatchPick::kept(kept("mp_team"), kept("mp_playerType"), kept("mp_weapon")).asks();
+  server::rtcw_rules_typed(rules, slot, ge::gen3::split_words(asks));
 }
 
 // The player beside the server: how his end is made, stepped, drawn from and let go.
@@ -140,6 +172,7 @@ constexpr NetModule campaign_row() {
   m.server_manual = &rtcw_match_manual;
   m.served_player = &served_player;
   m.serve_player_at = &serve_player_at;
+  m.serve_past_opening = &serve_past_opening;
   m.asks.query = &rtcw_query;
   m.asks.filters = &rtcw_list_filters;
   m.asks.lan_first = kRtcwPorts[0];

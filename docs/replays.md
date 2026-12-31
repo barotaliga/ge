@@ -589,6 +589,22 @@ facts. `hit_entry` and `hit_reveal` answer the pointer from the last frame; `pro
 question too wide for its box. Each grid place and the large picture keep one image at a fixed
 address, recopied only when the gallery's stamp moves.
 
+## Pictures of a recording's matches (M167)
+
+`secli demos pictures <name>|<folder>` (the window's program does the work: `se -demopictures`)
+makes a picture of every match in a recording: the map's intermission view with the final scores on
+the game's own board, as DEMOS shows it behind SPACE. A folder is done with its sub-folders.
+
+- **The files.** `duel.mvd` gives `duel.mvd.jpg` beside it, a recording of several matches
+  `night.geds-1.jpg`, `night.geds-2.jpg`. `--out=<dir>` puts them in another folder, the sub-folders
+  kept. `--format=jpeg|png`, `--size=<w>x<h>` (1280x1024 unless given). A picture that is there is
+  left alone, so a run over a growing folder makes only the new ones; `--again` makes them all.
+- **Whose scores.** The recording's metadata tells the matches (§ What a recording says about
+  itself), so one that stops before the end has the scores as they stood then, and one with no match
+  in it is named and passed over.
+- **Several games in one folder** each need their install (`fs_basedir_q2=<dir>`, or as set in the
+  game). A map the game's files lack leaves the scores on black, and a line says so.
+
 ## Broadcasting to a video service (M23e)
 
 A player's match goes out live as they play it: the live capture's encoded packets (§ The live

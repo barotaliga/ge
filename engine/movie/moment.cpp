@@ -7,6 +7,7 @@
 #include "movie/moment.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <functional>
 
@@ -25,8 +26,10 @@ constexpr double kTurnRate = 6.5;          // a body's turn, rad a second at its
 constexpr double kHeadRate = 9;            // a head's
 constexpr double kNeck = 1.2, kNod = 0.7;  // as far as a head turns and nods, rad
 constexpr double kChange = 0.15;           // one animation into the next, s
-constexpr double kSteady = 0.25;           // a lens' aim is steadied over this either way, s
+constexpr double kTick = 1.0 / 40;         // what steadies a camera is asked for at these times, s
+constexpr double kSteady = 0.3;            // a lens' aim is steadied over this either way, s
 constexpr double kFollowSteady = 0.5;      // a following camera's place, s
+constexpr double kTurnSteady = 0.9;        // and the way it looks from, s
 constexpr double kGive = 0.4;              // a wall is seen coming this early, s
 constexpr double kGate = 0.015 * 24;       // render/dof.hpp's kDofWidest of the picture, mm
 
@@ -69,12 +72,6 @@ const FootagePlayer* recorded(const Plan& plan, const ActorTrack& a, double t, T
   taken = taken_at(p, s->at(t));
   return &p;
 }
-// `s` seconds, but in the same scene's recording as `t`: a mean never reaches over its ends.
-double near(const Plan& plan, const ActorTrack& a, double t, double s) {
-  if (!a.player) return s;
-  const Stretch* st = plan.stretch(t);
-  return st ? core::clamp(s, st->from_s, st->to_s - 1e-6) : s;
-}
 Vec3 place(const Plan& plan, const ActorTrack& a, double t) {
   if (a.player) {
     Taken k;
@@ -93,23 +90,80 @@ double eyes(const Plan& plan, const ActorTrack& a, double t) {
   return a.figure ? a.figure->eyes : 0;
 }
 
-// What an aim is on, one of its things; steadied over `window` when that moves.
-Vec3 thing(const Plan& plan, const Aim::At& at, double t, double window) {
-  if (at.camera >= 0) return camera_pose(plan, at.camera, t).eye;
-  if (at.actor < 0) return at.pos;
-  const ActorTrack& a = plan.actors[size_t(at.actor)];
-  Vec3 sum{0, eyes(plan, a, t), 0};
-  if (window <= 0) return add(sum, place(plan, a, t));
-  constexpr int kSamples = 9;
-  for (int i = 0; i < kSamples; i++)
-    sum = add(sum, place(plan, a, near(plan, a, t, t + window * (2.0 * i / (kSamples - 1) - 1))),
-              1.0 / kSamples);
+// STEADY. A camera must never shake, so what steadies it is asked for at fixed times, whole ticks
+// of the film's clock, each weighed by how far it is from now: the weights are what changes from
+// picture to picture, and they change smoothly whatever one tick finds. Asked for at times that
+// slide along with the picture, one post in the way for a moment is found now and missed in the
+// next. The weights sum to 1 for a `half` of whole ticks.
+template <class F>
+void ticks(double t, double half, F&& each) {
+  const int first = static_cast<int>(std::ceil((t - half) / kTick)),
+            last = static_cast<int>(std::floor((t + half) / kTick));
+  for (int k = first; k <= last; k++) {
+    const double off = (k * kTick - t) / half;
+    if (std::fabs(off) < 1) each(k, (1 + libm::cos(core::kPi * off)) / 2 * kTick / half);
+  }
+}
+
+// The shot a camera is asked about: it stays with one life of whoever it films.
+struct Take {
+  double from_s = 0, to_s = 1e9;
+};
+
+// How long somebody's way holds together around `t`: the scene's recording, and no leap in it. A
+// leap near the end of a shot is not followed, the shot stays where it began; one soon after its
+// beginning is waited for at the other end; a leap in the middle is a cut.
+struct Life {
+  double from_s = 0, to_s = 1e9;
+  double held(double t) const { return core::clamp(t, from_s, to_s); }
+};
+Life life_of(const Plan& plan, const ActorTrack& a, const Take& take, double t) {
+  constexpr double kJustBefore = 1e-6, kStays = 2.5, kStaysAtGate = 0.6;
+  Life l;
+  const Stretch* st = a.player ? plan.stretch(t) : nullptr;
+  if (st) l = {st->from_s, st->to_s - kJustBefore};
+  // How long the shot goes on, or has, by the recording's clock: slowed down, it stays longer.
+  const auto lasts = [&](double from, double to) {
+    return st ? st->at(std::min(to, st->to_s)) - st->at(std::max(from, st->from_s)) : to - from;
+  };
+  for (const Leap& leap : a.leaps) {
+    bool over = leap.at_s <= t;
+    if (leap.at_s > take.from_s && leap.at_s < take.to_s) {
+      const double before = lasts(take.from_s, leap.at_s), after = lasts(leap.at_s, take.to_s);
+      const double stays = leap.reborn ? kStays : kStaysAtGate;
+      if (after <= before && after <= stays)
+        over = false;
+      else if (before <= stays)
+        over = true;
+    }
+    if (over)
+      l.from_s = std::max(l.from_s, leap.at_s);
+    else
+      l.to_s = std::min(l.to_s, leap.at_s - kJustBefore);
+  }
+  return l;
+}
+
+Vec3 steady_place(const Plan& plan, const ActorTrack& a, const Take& take, double t, double half) {
+  const Life life = life_of(plan, a, take, t);
+  Vec3 sum{0, 0, 0};
+  ticks(t, half, [&](int k, double w) { sum = add(sum, place(plan, a, life.held(k * kTick)), w); });
   return sum;
 }
-Vec3 middle(const Plan& plan, const Aim& aim, double t, double window) {
+
+// What an aim is on, for a body or a head: as it is now.
+Vec3 middle(const Plan& plan, const Aim& aim, double t) {
   Vec3 sum{0, 0, 0};
-  for (const Aim::At& at : aim.at)
-    sum = add(sum, thing(plan, at, t, window), 1.0 / double(aim.at.size()));
+  for (const Aim::At& at : aim.at) {
+    Vec3 one = at.pos;
+    if (at.camera >= 0)
+      one = camera_pose(plan, at.camera, t).eye;
+    else if (at.actor >= 0) {
+      const ActorTrack& a = plan.actors[size_t(at.actor)];
+      one = add(place(plan, a, t), {0, eyes(plan, a, t), 0});
+    }
+    sum = add(sum, one, 1.0 / double(aim.at.size()));
+  }
   return sum;
 }
 
@@ -144,8 +198,7 @@ struct Figured {
   const ActorTrack& a;
 
   double toward(const Aim& aim, double t, double* pitch = nullptr) const {
-    const Vec3 to = middle(plan, aim, t, 0),
-               from = add(place(plan, a, t), {0, eyes(plan, a, t), 0});
+    const Vec3 to = middle(plan, aim, t), from = add(place(plan, a, t), {0, eyes(plan, a, t), 0});
     const double dx = to.x - from.x, dz = to.z - from.z, flat = core::hypot(dx, dz);
     if (pitch) *pitch = libm::atan2(to.y - from.y, flat);
     return flat > 1e-6 ? libm::atan2(dx, dz) : 0;
@@ -272,94 +325,145 @@ struct Figured {
 
 // ---- the camera -------------------------------------------------------------------------------
 
-// The eye's place beside an actor it follows, steadied, with nothing said yet of walls; `head` is
-// what it must see.
-Vec3 beside_open(const Plan& plan, int actor, double behind, double up, double side, double t,
-                 Vec3& head) {
-  const ActorTrack& a = plan.actors[size_t(actor)];
-  const Figured f{plan, a};
-  Vec3 at{0, 0, 0};
-  double sx = 0, sz = 0;
-  constexpr int kSamples = 11;
-  for (int i = 0; i < kSamples; i++) {
-    const double s =
-        near(plan, a, t, std::max(0.0, t + kFollowSteady * (2.0 * i / (kSamples - 1) - 1)));
-    at = add(at, place(plan, a, s), 1.0 / kSamples);
-    const double yaw = f.body(s);
-    sx += libm::sin(yaw), sz += libm::cos(yaw);
+// Somebody a camera follows, tick by tick around now: where they are and the way they face, that
+// unwound, so half a turn in a flick is a turn and never the other way round.
+class Trail {
+ public:
+  Trail(const Plan& plan, int actor, const Take& take, double t) : actor_(actor) {
+    const ActorTrack& a = plan.actors[size_t(actor)];
+    const Figured f{plan, a};
+    const Life life = life_of(plan, a, take, t);
+    first_ = static_cast<int>(std::floor((t - kReach) / kTick));
+    for (int i = 0; i < kAll; i++) {
+      const double s = life.held((first_ + i) * kTick), yaw = f.body(s);
+      pos_[size_t(i)] = place(plan, a, s);
+      yaw_[size_t(i)] = i ? yaw_[size_t(i - 1)] + core::angle_diff(yaw_[size_t(i - 1)], yaw) : yaw;
+    }
+    eyes_ = eyes(plan, a, life.held(t));
   }
-  const double yaw = libm::atan2(sx, sz);
-  const Vec3 ahead = look_forward(yaw, 0), right{ahead.z, 0, -ahead.x};
-  head = add(at, {0, eyes(plan, a, t), 0});
-  Vec3 eye = add(add(head, ahead, -behind), right, side);
-  eye.y += up;
-  return eye;
-}
+  int actor() const { return actor_; }
+  Vec3 head(double t) const {
+    Vec3 at{0, eyes_, 0};
+    ticks(t, kFollowSteady, [&](int k, double w) { at = add(at, pos_[size_t(k - first_)], w); });
+    return at;
+  }
+  Vec3 beside(double t, double behind, double up, double side) const {
+    double yaw = 0;
+    ticks(t, kTurnSteady, [&](int k, double w) { yaw += yaw_[size_t(k - first_)] * w; });
+    const Vec3 ahead = look_forward(yaw, 0), right{ahead.z, 0, -ahead.x};
+    Vec3 eye = add(add(head(t), ahead, -behind), right, side);
+    eye.y += up;
+    return eye;
+  }
 
-// The same, this side of a wall. How far it may be is asked for a while before and after: the
-// nearest of each stretch, and the mean of those, so it is drawn in before the wall comes and let
-// out slowly, and is never past what is open now.
-Vec3 beside(const Plan& plan, int actor, double behind, double up, double side, double t) {
-  Vec3 head;
-  const Vec3 eye = beside_open(plan, actor, behind, up, side, t, head);
-  if (!plan.stage.clear) return eye;
-  constexpr int kHalf = 6, kAll = kHalf * 4 + 1;  // kGive seconds each side is kHalf of them
-  const ActorTrack& a = plan.actors[size_t(actor)];
-  double open[kAll];
-  for (int i = 0; i < kAll; i++) {
-    const double s = near(plan, a, t, std::max(0.0, t + kGive * (i - 2 * kHalf) / kHalf));
-    Vec3 h;
-    const Vec3 e = beside_open(plan, actor, behind, up, side, s, h);
-    const double o = plan.stage.clear(h, e);
-    open[i] = o < 1 ? std::max(0.1, o * 0.92) : 1;
-  }
-  double sum = 0;
-  for (int i = kHalf; i <= kAll - 1 - kHalf; i++)
-    sum += *std::min_element(open + i - kHalf, open + i + kHalf + 1);
-  return lerp3(head, eye, sum / (2 * kHalf + 1));
-}
+ private:
+  static constexpr double kReach = kGive * 2 + kTurnSteady + kTick;
+  static constexpr int kAll = static_cast<int>(kReach * 2 / kTick) + 3;
+  int actor_, first_ = 0;
+  std::array<Vec3, kAll> pos_;
+  std::array<double, kAll> yaw_{};
+  double eyes_ = 0;
+};
 
 struct Filming {
   const Plan& plan;
   const CameraTrack& c;
   double t;
+  Take take;
+  std::vector<Trail> trails;  // of those it follows, sooner or later
 
-  double done(const LensMove& m) const { return share(m.from_s, m.to_s, t, m.ease); }
-
-  // What it is aimed at now; false when at nothing. A change of aim is a turn, worked out in
-  // `aimed`; for the way in and out the newest aim that is half reached is the one.
-  bool subject(Vec3& at) const {
-    const Aim* aim = &c.aim;
+  Filming(const Plan& p, const CameraTrack& camera, double at, const Take& shot)
+      : plan(p), c(camera), t(at), take(shot) {
+    if (c.follows >= 0) trails.emplace_back(p, c.follows, shot, at);
     for (const LensMove& m : c.moves)
-      if (m.verb == Verb::aim && t >= m.from_s && done(m) >= 0.5) aim = &m.aim;
-    if (!aim->any()) return false;
-    at = middle(plan, *aim, t, kSteady);
-    return true;
+      if (m.verb == Verb::follow && !trail(m.aim.at[0].actor))
+        trails.emplace_back(p, m.aim.at[0].actor, shot, at);
+  }
+  const Trail* trail(int actor) const {
+    for (const Trail& k : trails)
+      if (k.actor() == actor) return &k;
+    return nullptr;
   }
 
-  // The eye, and what the dolly zooms leave of the lens' tangent.
-  Vec3 eye(double& tan_half) const {
-    Vec3 e = c.follows >= 0 ? beside(plan, c.follows, c.line->behind, c.line->up, c.line->side, t)
-                            : c.eye;
+  // What an aim is on, steadied. Whoever the camera follows is steadied as its own place is: close
+  // to them, the two would else pass each other.
+  Vec3 on(const Aim& aim, double at_s) const {
+    Vec3 sum{0, 0, 0};
+    for (const Aim::At& at : aim.at) {
+      Vec3 one = at.pos;
+      if (at.camera >= 0)
+        one = camera_pose(plan, at.camera, at_s).eye;
+      else if (const Trail* k = trail(at.actor))
+        one = k->head(at_s);
+      else if (at.actor >= 0) {
+        const ActorTrack& a = plan.actors[size_t(at.actor)];
+        const double seen = life_of(plan, a, take, at_s).held(at_s);
+        one = add(steady_place(plan, a, take, at_s, kSteady), {0, eyes(plan, a, seen), 0});
+      }
+      sum = add(sum, one, 1.0 / double(aim.at.size()));
+    }
+    return sum;
+  }
+
+  double done(const LensMove& m) const { return done(m, t); }
+  static double done(const LensMove& m, double at) { return share(m.from_s, m.to_s, at, m.ease); }
+
+  // What it is aimed at now; false when at nothing. A change of aim is a turn, worked out in
+  // `aimed`; for the way in and out it is somewhere between the two, never one and then the other.
+  bool subject(Vec3& at) const { return subject(at, t); }
+  bool subject(Vec3& at, double when) const {
+    bool any = c.aim.any();
+    if (any) at = on(c.aim, when);
+    for (const LensMove& m : c.moves) {
+      if (when < m.from_s) break;
+      if (m.verb != Verb::aim || !m.aim.any()) continue;
+      const Vec3 to = on(m.aim, when);
+      at = any ? lerp3(at, to, done(m, when)) : to;
+      any = true;
+    }
+    return any;
+  }
+
+  // The eye with nothing said yet of walls, and what the dolly zooms leave of the lens' tangent.
+  // `head` is what it must see, as far as it is `bound` to it: 1 following, 0 on its own.
+  struct Open {
+    Vec3 eye, head{0, 0, 0};
+    double bound = 0, tan_half = 0.5;
+  };
+  Open open(double when) const {
+    Open o;
+    o.eye = c.eye;
+    if (c.follows >= 0) {
+      const Trail& k = *trail(c.follows);
+      o = {k.beside(when, c.line->behind, c.line->up, c.line->side), k.head(when), 1};
+    }
+    Vec3& e = o.eye;
+    double& tan_half = o.tan_half;
     tan_half = c.tan_half;
     for (const LensMove& m : c.moves) {
-      if (t < m.from_s) break;
-      const double w = done(m);
+      if (when < m.from_s) break;
+      const double w = done(m, when);
       Vec3 at;
       switch (m.verb) {
         case Verb::go:
-          e = along(m.way, m.at, m.at.back() * w);
+          // From where it is, were that not quite where the way begins.
+          e = add(along(m.way, m.at, m.at.back() * w), add(e, m.way[0], -1), 1 - w);
+          o.bound *= 1 - w;
           break;
-        case Verb::follow:
-          e = lerp3(e, beside(plan, m.aim.at[0].actor, m.behind, m.up, m.side, t), w);
+        case Verb::follow: {
+          const Trail& k = *trail(m.aim.at[0].actor);
+          e = lerp3(e, k.beside(when, m.behind, m.up, m.side), w);
+          o.head = o.bound > 0 ? lerp3(o.head, k.head(when), w) : k.head(when);
+          o.bound = core::lerp(o.bound, 1, w);
           break;
+        }
         case Verb::rise:
           e.y += m.amount * w;
           break;
         case Verb::push:
         case Verb::slide: {
           Vec3 ahead = look_forward(c.yaw, c.line->tilt * core::kPi / 180);
-          if (subject(at)) {
+          if (subject(at, when)) {
             const Vec3 d = add(at, e, -1);
             if (const double n = size(d); n > 1e-6) ahead = {d.x / n, d.y / n, d.z / n};
           }
@@ -372,8 +476,8 @@ struct Filming {
         }
         case Verb::orbit: {
           if (m.aim.any())
-            at = middle(plan, m.aim, t, kSteady);
-          else if (!subject(at))
+            at = on(m.aim, when);
+          else if (!subject(at, when))
             break;
           const double s = libm::sin(m.amount * w), k = libm::cos(m.amount * w);
           const double x = e.x - at.x, z = e.z - at.z;
@@ -383,7 +487,7 @@ struct Filming {
         }
         case Verb::dolly_zoom: {
           if (!m.aim.any()) break;
-          at = middle(plan, m.aim, t, kSteady);
+          at = on(m.aim, when);
           const double near = core::lerp(1, m.amount, w);
           e = lerp3(at, e, near);
           tan_half /= near;  // as much wider as it is nearer: the subject keeps its size
@@ -397,14 +501,42 @@ struct Filming {
           break;
       }
     }
-    return e;
+    return o;
+  }
+
+  // The same, this side of a wall. How far it may be is asked for at every tick around: the
+  // nearest of each stretch of them, and those weighed, so it is drawn in before the wall comes and
+  // let out slowly, and is never past what is open now.
+  Vec3 eye(double& tan_half, double* open_share = nullptr) const {
+    const Open now = open(t);
+    tan_half = now.tan_half;
+    if (open_share) *open_share = 1;
+    if (!plan.stage.clear || trails.empty()) return now.eye;
+    constexpr int kHalf = static_cast<int>(kGive / (kTick * 0.999)), kAll = kHalf * 4 + 3;
+    const int first = static_cast<int>(std::floor(t / kTick)) - kHalf * 2;
+    const Stretch* st = plan.stretch(t);  // never into the next scene: it may be another map
+    std::array<double, kAll> clear;
+    for (int i = 0; i < kAll; i++) {
+      const double when = std::max(0.0, (first + i) * kTick);
+      const Open o = open(st ? core::clamp(when, st->from_s, st->to_s - 1e-6) : when);
+      const double c1 = o.bound > 0 ? plan.stage.clear(o.head, o.eye) : 1;
+      clear[size_t(i)] = c1 < 1 ? core::lerp(1, std::max(0.1, c1 * 0.92), o.bound) : 1;
+    }
+    double sum = 0;
+    ticks(t, kGive, [&](int k, double w) {
+      const auto mid = clear.begin() + (k - first);
+      sum += w * *std::min_element(mid - std::min(kHalf, k - first),
+                                   mid + std::min(kHalf + 1, kAll - (k - first)));
+    });
+    if (open_share) *open_share = sum;
+    return sum < 1 ? lerp3(now.head, now.eye, sum) : now.eye;
   }
 
   // `moves` of its moves counted: a turn to someone new goes the way round that was shorter as it
   // began, however the two have moved since, so it asks what it was aimed at then.
   void aimed(const Vec3& e, size_t moves, double& yaw, double& pitch, double& roll) const {
     const auto look = [&](const Aim& aim, double& y, double& p) {
-      const Vec3 at = middle(plan, aim, t, kSteady);
+      const Vec3 at = on(aim, t);
       const double dx = at.x - e.x, dz = at.z - e.z;
       y = libm::atan2(dx, dz);
       p = libm::atan2(at.y - e.y, core::hypot(dx, dz));
@@ -421,11 +553,11 @@ struct Filming {
         look(m.aim, y, p);
         double turn = core::angle_diff(yaw, y);
         if (w > 0 && w < 1) {
-          const Filming then{plan, c, m.from_s};
+          const Filming then(plan, c, m.from_s, take);
           double y0, p0, r0, y1, unused;
           const Vec3 e0 = then.eye(unused);
           then.aimed(e0, i, y0, p0, r0);
-          const Vec3 at = middle(plan, m.aim, m.from_s, kSteady);
+          const Vec3 at = then.on(m.aim, m.from_s);
           y1 = libm::atan2(at.x - e0.x, at.z - e0.z);
           const double first = core::angle_diff(y0, y1);
           turn = first + core::angle_diff(first, turn);
@@ -468,7 +600,7 @@ struct Filming {
 
   void glass(const camera::Pose& pose, Lens& lens) const {
     const auto distance = [&](const Aim& aim) {
-      const Vec3 d = add(middle(plan, aim, t, kSteady), pose.eye, -1);
+      const Vec3 d = add(on(aim, t), pose.eye, -1);
       const Vec3 f = look_forward(pose.yaw, pose.pitch);
       return std::max(1.0, d.x * f.x + d.y * f.y + d.z * f.z);
     };
@@ -509,14 +641,31 @@ Vec3 actor_place(const Plan& plan, int actor, double t) {
   return place(plan, plan.actors[size_t(actor)], t);
 }
 
-camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens) {
-  const Filming f{plan, plan.cameras[size_t(camera)], t};
+namespace {
+
+// The shot this camera is in at `t`, or was last; the way in to the next one is its own still.
+Take take_of(const Plan& plan, int camera, double t) {
+  Take take;
+  for (size_t i = 0; i < plan.shots.size() && plan.shots[i].from_s <= t; i++) {
+    if (plan.shots[i].camera != camera) continue;
+    const bool last = i + 1 == plan.shots.size();
+    take = {plan.shots[i].from_s,
+            last ? plan.seconds : plan.shots[i + 1].from_s + plan.shots[i + 1].blend_s};
+  }
+  return take;
+}
+
+}  // namespace
+
+camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens, camera::Pose* steady) {
+  const Filming f(plan, plan.cameras[size_t(camera)], t, take_of(plan, camera, t));
   camera::Pose p;
   double tan_half = 0.5;
-  p.eye = f.eye(tan_half);
+  p.eye = f.eye(tan_half, lens ? &lens->open : nullptr);
   p.fov_y = 2 * libm::atan(core::clamp(tan_half, 0.005, 6));
   f.aimed(p.eye, f.c.moves.size(), p.yaw, p.pitch, p.roll);
   if (lens) f.glass(p, *lens);
+  if (steady) *steady = p;
   f.unsteady(p);
   return p;
 }
@@ -530,8 +679,9 @@ double lens_blur(const Lens& lens, double unit_m, double sensor_mm) {
 
 namespace {
 
-camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens) {
-  if (shot.eyes < 0) return camera_pose(plan, shot.camera, t, &lens);
+camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens,
+                       camera::Pose& steady) {
+  if (shot.eyes < 0) return camera_pose(plan, shot.camera, t, &lens, &steady);
   const ActorTrack& a = plan.actors[size_t(shot.eyes)];
   const Figured f{plan, a};
   camera::Pose p;
@@ -544,6 +694,7 @@ camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens)
   }
   p.fov_y = camera::fov_y_of(std::min(plan.script.fov, 170.0) * core::kPi / 180);
   lens.mm = plan.script.sensor / 2 / libm::tan(p.fov_y / 2);
+  steady = p;
   return p;
 }
 
@@ -586,12 +737,14 @@ Moment moment_at(const Plan& plan, double t) {
   const Shot& shot = plan.shots[size_t(m.shot)];
   m.camera = shot.camera;
   m.eyes = shot.eyes;
-  m.pose = shot_pose(plan, shot, t, m.lens);
+  m.pose = shot_pose(plan, shot, t, m.lens, m.steady);
   m.blur = lens_blur(m.lens, plan.stage.unit_m, plan.script.sensor);
   if (m.shot > 0 && t < shot.from_s + shot.blend_s) {
     const double w = share(shot.from_s, shot.from_s + shot.blend_s, t);
     Lens before;
-    const camera::Pose p = shot_pose(plan, plan.shots[size_t(m.shot - 1)], t, before);
+    camera::Pose steady;
+    const camera::Pose p = shot_pose(plan, plan.shots[size_t(m.shot - 1)], t, before, steady);
+    m.steady = camera::blend_pose(steady, m.steady, w);
     m.pose = camera::blend_pose(p, m.pose, w);
     m.blur = core::lerp(lens_blur(before, plan.stage.unit_m, plan.script.sensor), m.blur, w);
     m.lens.focus = core::lerp(before.focus, m.lens.focus, w);

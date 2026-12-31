@@ -153,8 +153,26 @@ int8_t RtcwMatchPick::setup() const {
   return int8_t(uint8_t(gun | int32_t(play_as) << kClassAt | team << kSideAt | 1 << kSideAt));
 }
 
+RtcwMatchPick RtcwMatchPick::kept(const std::string& team, const std::string& type,
+                                  const std::string& weapon) {
+  RtcwMatchPick p;
+  p.side = side_of(gn::read_int(team) + hud::kRtcwAxis).side;
+  p.play_as = class_of(RtcwPlayAs(std::clamp(gn::read_int(type), 0, 3))).play_as;
+  p.gun = gn::read_int(weapon);
+  if (std::ranges::find(kGuns, p.gun, &Gun::number) == std::end(kGuns)) p.gun = 0;
+  return p;
+}
+
+std::string RtcwMatchPick::asks() const {
+  std::string ask = "team ";
+  ask.append(side_of(side).word).append(" ").append(std::to_string(int32_t(play_as)));
+  ask.append(" ").append(std::to_string(gun));
+  return ask.append(" 0 0 1");  // the pistol and the item are the class's
+}
+
 RtcwMatchPages::RtcwMatchPages(RtcwMatchPagesHost host)
     : film_(std::move(host.film)),
+      picked_(std::move(host.picked)),
       set_out_(std::move(host.menus.set)),
       command_(host.menus.command),
       setting_out_(std::move(host.frame.setting)),
@@ -372,12 +390,8 @@ void RtcwMatchPages::word_done(Args& /*args*/) {
     told.append(side.name).append("\" \"").append(play_as.word).append("\" \"");
     command_(told.append(gun_of(pick).name).append("\""));
   }
-  if (command_ && pick.side != side_now_) {
-    std::string ask = "cmd team ";
-    ask.append(side.word).append(" ").append(std::to_string(int32_t(play_as.play_as)));
-    ask.append(" ").append(std::to_string(pick.gun));
-    command_(ask.append(" 0 0 1"));  // the pistol and the item are the class's
-  }
+  if (command_ && pick.side != side_now_) command_("cmd " + pick.asks());
+  if (picked_) picked_();
   close();
 }
 

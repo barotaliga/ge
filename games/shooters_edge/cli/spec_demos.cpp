@@ -5,7 +5,7 @@
 // ge:summary merge
 // ge:keywords secli demos demos-play demos-pack demos-unpack ged replay-v2 demos-split demos-merge
 // ge:keywords demos-show scoreboard geds demo-series demos-timeline demos-convert demos-export
-// ge:keywords map-pack
+// ge:keywords map-pack demos-pictures
 // ge:skill shooter agent-interface
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
@@ -57,6 +57,7 @@
 #include "shooters_edge/client/demos/demo_timeline.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/window/controls.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
 #include "shooters_edge/client/window/settings.hpp"
@@ -132,6 +133,58 @@ fs::path find_demo_file(const gc::Ctx& ctx, const std::string& word) {
     if (f.stem() == word || f.filename() == word) return f;
   std::error_code ec;
   return fs::is_regular_file(word, ec) ? fs::path(word) : fs::path();
+}
+
+// The pictures are drawn by the window's own program, which answers with a line a picture.
+int cmd_demos_pictures(gc::Ctx& ctx) {
+  if (ctx.words.size() != 1)
+    return gc::refuse(ctx, 2, "demos pictures takes one recording, or a folder of them",
+                      "secli demos pictures ~/demos --out=~/pictures");
+  if (!gc::need_places(ctx)) return 1;
+  std::error_code ec;
+  fs::path from = cl::expand_home(ctx.words[0]);
+  if (!fs::is_directory(from, ec)) from = find_demo_file(ctx, from.string());
+  if (from.empty())
+    return gc::refuse(ctx, 1, "no recording or folder is called '" + ctx.words[0] + "'",
+                      "secli demos");
+  std::vector<std::string> argv = {ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se")};
+  for (std::string& word : game_words(ctx)) argv.push_back(std::move(word));
+  for (const auto& [name, dir] : ctx.flags)  // a folder may hold the demos of several games
+    if (name.starts_with("fs_basedir_")) argv.insert(argv.end(), {"+set", name, dir});
+  argv.insert(argv.end(), {"-demopictures", fs::absolute(from, ec).string(),
+                           "--format=" + ctx.flag("format", "jpeg")});
+  if (ctx.has("out"))
+    argv.push_back("--out=" + fs::absolute(cl::expand_home(ctx.flag("out")), ec).string());
+  if (ctx.has("size")) argv.push_back("--size=" + ctx.flag("size"));
+  if (ctx.has("again")) argv.emplace_back("-again");
+  if (!fs::exists(argv[0]))
+    return gc::refuse(ctx, 1, argv[0] + " is not there",
+                      "build it, or pass --bin=<the folder holding se>");
+  const std::string log = (fs::path(ctx.places.logs) / "demo-pictures.log").string();
+  fs::create_directories(ctx.places.logs, ec);
+  fs::remove(log, ec);
+  int code = 0;
+  std::string error;
+  if (!ge::server::run_wait(argv, log, code, error))
+    return gc::refuse(ctx, 1, error, "read " + log);
+  std::vector<std::string> made, notes;
+  std::string text;
+  constexpr std::string_view kSays = "demopictures: ", kMade = "made ";
+  std::ifstream in(log);
+  for (std::string line; std::getline(in, line);) {
+    const size_t at = line.find(kSays);
+    if (at == std::string::npos) continue;
+    line.erase(0, at + kSays.size());
+    text += line + "\n";
+    if (line.starts_with(kMade))
+      made.push_back(json_str(line.substr(kMade.size())));
+    else
+      notes.push_back(json_str(line));
+  }
+  if (code != 0)
+    return gc::refuse(ctx, 1, text.empty() ? "no picture was made" : text, "read " + log);
+  return gc::answer(ctx, json_obj({{"pictures", json_arr(made)}, {"notes", json_arr(notes)}}), text,
+                    "", "--again makes the ones already there anew");
 }
 
 bool read_bytes(const fs::path& f, std::vector<uint8_t>& out) {

@@ -11,9 +11,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "console/console.hpp"
 #include "gen3/keys.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_match_window.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace {
 
@@ -145,6 +148,35 @@ TEST(the_game_is_seen_in_the_pages_own_place_while_it_is_up) {
   CHECK(window.view_box(1280, 720).x == 175);
   window.close();
   CHECK(window.view_box(1280, 960).w == 0);
+}
+
+// The side, class and weapon he plays are three settings: a recording of his controls joins with
+// them.
+TEST(what_he_plays_is_kept_in_settings_and_the_page_opens_on_it) {
+  gn::PictureBook art;
+  ge::console::Console console;
+  shooters_edge::client::RtcwOwnView own;
+  shooters_edge::client::add_rtcw_view_cvars(console.cvars(), own);
+  const auto kept = [&](const char* name) { return console.cvars().find(name)->value; };
+  console.execute("mp_team 1; mp_playerType 3; mp_weapon 5");
+  shooters_edge::client::RtcwDemoView view;
+  {
+    shooters_edge::client::RtcwMatchWindow window(art, &console);
+    window.read(page_file);
+    view.player.persistant[3] = hud::kRtcwWatchers;
+    window.follow(view, 0);
+    CHECK(window.pages.pick.play_as == menu::RtcwPlayAs::lieutenant);
+    CHECK(window.pages.pick.gun == 5);
+    CHECK(kept("mp_team") == "1");  // watching keeps the side he last fought on
+    // He is put on the other side as a medic without the page: a typed word.
+    window.pages.close();
+    view.player.persistant[3] = hud::kRtcwAxis;
+    view.player.stats[ge::classic::kRtcwStatPlayerClass] = 1;
+    window.follow(view, 0);
+    CHECK(kept("mp_team") == "0" && kept("mp_playerType") == "1" && kept("mp_weapon") == "0");
+  }
+  CHECK(menu::RtcwMatchPick::kept("1", "0", "8").asks() == "team blue 0 8 0 0 1");
+  CHECK(menu::RtcwMatchPick::kept("", "9", "7").asks() == "team red 3 0 0 0 1");
 }
 
 TEST(one_who_joined_to_watch_is_not_asked_for_a_side_until_he_has_played) {

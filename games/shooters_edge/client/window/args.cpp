@@ -64,7 +64,7 @@ bool flag_like(std::string_view w) {
 
 bool played_live(const Args& a) {
   return a.timedemo.empty() && a.playdemo.empty() && a.demovideo.empty() && a.mapstill.empty() &&
-         a.manual.empty() && a.frames == 0 && !a.hidden;
+         a.demopictures.empty() && a.manual.empty() && a.frames == 0 && !a.hidden;
 }
 
 bool known_flag(std::string_view word) {
@@ -125,7 +125,7 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
   // Switches.
   for (const auto& [word, field] :
        {std::pair{"hidden", &Args::hidden}, std::pair{"recipes", &Args::recipes},
-        std::pair{"autotrack", &Args::autotrack}})
+        std::pair{"autotrack", &Args::autotrack}, std::pair{"again", &Args::again}})
     if (!has_value && name == word) {
       a.*field = true;
       return Took::flag;
@@ -134,7 +134,8 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
   for (const auto& [word, field] :
        {std::pair{"commands", &Args::commands}, std::pair{"progs", &Args::progs},
         std::pair{"models", &Args::models}, std::pair{"timedemo", &Args::timedemo},
-        std::pair{"playdemo", &Args::playdemo}, std::pair{"manual", &Args::manual}})
+        std::pair{"playdemo", &Args::playdemo}, std::pair{"manual", &Args::manual},
+        std::pair{"demopictures", &Args::demopictures}})
     if (!has_value && name == word && i + 1 < argc) {
       a.*field = expand_home(argv[++i]);
       return Took::flag;
@@ -180,6 +181,10 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
   } else if (name == "highlight" || name == "gif-width") {
     (name == "highlight" ? a.highlight : a.gif_width) =
         static_cast<int>(std::strtol(value.c_str(), nullptr, 10));
+  } else if (name == "out") {
+    a.out = expand_home(value);
+  } else if (name == "format") {
+    a.format = value;
   } else if (name == "codec") {
     a.codec = value;
     a.codec_given = true;

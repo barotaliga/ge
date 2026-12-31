@@ -24,6 +24,10 @@ using ge::hub::BoardItem;
 
 namespace {
 
+// What a caret and a digit in a tinted sheet's text paint the letters after them.
+constexpr uint32_t kMarked[8] = {0x000000, 0xff0000, 0x00ff00, 0xffff00,
+                                 0x0000ff, 0x00ffff, 0xff00ff, 0xffffff};
+
 bool read_image(const SearchPath& files, const std::string& name, const HubBoardArt& art,
                 ui::Image& out) {
   if (name.ends_with(".lmp")) {
@@ -120,15 +124,20 @@ bool draw_board(ui::DrawList& list, const BoardPack& pack, const ge::net::Status
     const float ch = static_cast<float>(letters.height) / 16;
     const float drop = i.h / 8;
     float x = i.x;
-    for (const char c : i.text) {
+    ui::Color ink = i.coloured ? colour(i.rgb) : ui::hex(0xffffff);
+    for (size_t at = 0; at < i.text.size(); at++) {
+      const char c = i.text[at];
+      if (i.coloured && c == '^' && at + 1 < i.text.size() && i.text[at + 1] != '^') {
+        ink = ui::hex(kMarked[static_cast<uint8_t>(i.text[++at]) & 7]);
+        continue;
+      }
       const auto code = static_cast<uint8_t>(static_cast<uint8_t>(c) | (i.alt ? 0x80 : 0));
       if ((code & 0x7f) != ' ' && code != 0) {
         const ui::Rect uv{static_cast<float>(code & 15) * cw, static_cast<float>(code >> 4) * ch,
                           cw, ch};
         if (i.shadow)
           draw(&letters, uv, {x + drop, i.y + drop, i.w, i.h}, ui::hex(0x000000), i.alpha);
-        draw(&letters, uv, {x, i.y, i.w, i.h}, i.coloured ? colour(i.rgb) : ui::hex(0xffffff),
-             i.alpha);
+        draw(&letters, uv, {x, i.y, i.w, i.h}, ink, i.alpha);
       }
       x += i.w;
     }

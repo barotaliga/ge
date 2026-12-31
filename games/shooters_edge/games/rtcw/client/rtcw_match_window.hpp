@@ -27,6 +27,7 @@
 #include "gen3/films.hpp"
 #include "gen3/picture_book.hpp"
 #include "shooters_edge/client/module/game_screen.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/games/rtcw/menu/rtcw_match_pages.hpp"
 
 namespace shooters_edge::client {
@@ -63,6 +64,9 @@ class RtcwMatchWindow {
   menu::RtcwMatchPagesHost host();
   void add_words();
   void open_sides();
+  void keep(const char* name, int32_t number);
+  void keep_pick();
+  void took_side(const ge::classic::RtcwPlayerState& me);
   void cover(ge::ui::DrawList& dl, std::span<const ge::gen3::MenuPiece> pieces, int width,
              int height);
 
@@ -72,6 +76,7 @@ class RtcwMatchWindow {
   int32_t language_ = 0;  // the pages were read in
   ge::gen3::Films films_;
   int32_t side_ = 0;  // as last followed; 0 while another is watched
+  int32_t took_ = 0;  // the side and class he last stood in, as one number
   int32_t now_ms_ = 0;
   bool readable_ = false;                 // the packs lay out the page of the sides
   bool joined_ = false, called_ = false;  // called: one of the reasons to be up holds

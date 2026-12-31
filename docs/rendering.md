@@ -3929,23 +3929,36 @@ where smoke shows (two toward the light, one toward the core while it burns; non
 adapter at 640 x 360 (`gpu-explosion`, the pass's own timestamps), a frame of the yard costs about
 42 ms; one blast 10 m ahead (3% of the screen) costs the pass about 1 ms, 32 at once 1.2 ms (most of
 them small and far), and one filling the whole screen 1.9 ms, since dense smoke ends the march early
-(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). The even
-fade's quarter more steps while it burns: 1.05 to 1.19 ms near by and 1.89 to 2.09 filling the
-screen, of 30 ms at 320 x 180. A real
+(about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
-**The coarse march.** Smoke has nothing as fine as a pixel to show, so from a render 640 px wide up
-(`ExplosionSettings::coarse_from`) the march runs one ray through the centre of each 2 x 2 block,
-from 2400 px a 3 x 3 and from 3600 px a 4 x 4: a bigger screen costs the march about what a small
-one does. Each ray stops at its block's nearest surface, and that depth is written beside the fire
-(pass `explosions`: the light and its alpha, the stop). The pass `explosions.up` then lays it over
-the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each
-pixel blends the four texels round it, weighted by distance and by how close each block's stop is to
-its own surface's depth, so a wall in front of a fireball keeps a crisp edge (the same weighting as
-the AO's, `sky_seen`). At 960 x 540 a fresh fireball comes within 44 dB of the pixel-by-pixel march
-and smoke within 57 dB; two dozen blasts over each other cost the software adapter a third to a
-quarter. Taking fewer steps through thin or full gas instead was tried and dropped: it blotched the
-smoke and gained nothing, since neighbouring rays run in step anyway.
+**The march and its laying over.** Smoke has nothing as fine as a pixel to show, so from a render
+640 px wide up (`ExplosionSettings::coarse_from`) the march runs one ray through the centre of each
+2 x 2 block, from 2400 px a 3 x 3 and from 3600 px a 4 x 4 (under 640 px one a pixel): a bigger screen
+costs the march about what a small one does. Each ray stops at its block's nearest surface, and that
+depth is written beside the fire (pass `explosions`: the light and its alpha, the stop). The pass
+`explosions.up` then lays it over the picture inside the staged balls' rectangles (scissors; those
+that overlap grown into one). Taking fewer steps through thin or full gas instead was tried and
+dropped: it blotched the smoke and gained nothing, since neighbouring rays run in step anyway.
+
+**No dots in the fire.** Ten steps through a ball show as slices, so each ray starts at a depth of its
+own (interleaved gradient noise). That alone trades the slices for a fine lattice of dots, and the
+TAA cannot average it away: the fire marks itself reactive so that it does not smear, which throws
+the history out. So `explosions.up` averages it within the frame: a pixel is the mean of the rays in
+a box three wide round it, the tile over which that noise is spread evenly. Rays on another surface
+count for nothing, so a wall in front of a fireball keeps a crisp edge. A block is held to where the
+pixel's own surface would be under it (a flat surface's depth is linear on the screen), so a floor at
+a slant is one surface and its rows are averaged too. Where the box has one surface behind it, nearly
+everywhere, it is four filtered reads of the fire and four gathers of the stops. Keeping some history
+instead (the reactive share capped) left the lattice faint and drew bright rims where the fire had
+been. The mean also made the burning ball's extra quarter of steps needless. Held by
+`tests/render_explosion_test.cpp`: one frame beside the mean of eight.
+
+What that costs the software adapter, in processor time a frame over the same frame with no blast
+(`gpu-explosion`'s `cpu.filling`, the range of the runs, an eye inside the ball): at 960 x 540 61 to
+98 ms before and 69 to 72 after; at 1920 x 1080, where the frame itself takes about 400 ms, 315 to
+319 before and 276 to 370 after. The passes' own timestamps read too low there (the adapter finishes
+a pass's pixels inside the next one), so compare `cpu.*`.
 
 **One pass for everything see-through.** Beams, particles, explosions, flames and lightning all draw
 over the same picture and motion targets with the depth read only, and a pass costs its loads, its

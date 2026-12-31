@@ -15,7 +15,6 @@
 #include "replay/metadata_facts.hpp"
 #include "replay/metadata_own.hpp"
 #include "shooters_edge/client/demos/demo_beside.hpp"
-#include "shooters_edge/client/demos/demo_board.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
@@ -71,43 +70,6 @@ ListedDemo list_beside(gr::RecordingFacts told, const GameAdapter* game, gr::Rec
   return ListedDemo::read;
 }
 
-// A game that has no words of its own yet: the board its recording ends with.
-bool facts_of_board(const Demo& d, const DemoSelf& self, std::string_view name,
-                    gr::RecordingFacts& out) {
-  DemoBoard b;
-  if (!read_demo_board(d, b)) return false;
-  out.format = out.game = b.game;
-  out.map = std::move(b.map);
-  out.map_title = std::move(b.title);
-  out.mode = std::move(b.mode);
-  out.server = std::move(b.server);
-  out.recorder = std::move(b.recorder);
-  out.start_s = b.start_s;
-  out.duration_ms = static_cast<int64_t>(b.length_s * 1000);
-  out.teamplay = b.board.teamplay && !b.teams.empty();
-  for (size_t i = 0; i < b.board.rows.size(); i++) {
-    menu::ScoreRow& r = b.board.rows[i];
-    const menu::RowColours c = b.board.colour(i);
-    gr::RecordedPlayer& p = out.players.emplace_back();
-    p.name = std::move(r.name);
-    p.team = std::move(r.team);
-    p.score = r.score;
-    p.ping = r.ping_ms;
-    p.minutes = r.minutes;
-    p.spectator = r.spectator;
-    p.top = static_cast<uint8_t>(c.top);
-    p.bottom = static_cast<uint8_t>(c.bottom);
-  }
-  for (DemoTeamScore& t : b.teams) out.teams.push_back({std::move(t.name), t.score});
-  if (self.says) {
-    const gr::RecordingFacts told = md::facts_of(self.told);
-    if (told.start_s != 0) out.start_s = told.start_s;
-    if (!told.server.empty()) out.server = told.server;
-  }
-  if (out.start_s == 0) out.start_s = demo_day_name(name).value_or(0);
-  return true;
-}
-
 ListedDemo list_bytes(std::vector<uint8_t> bytes, DemoSelf self, std::string_view name,
                       const GameAdapter* game, gr::RecordingFacts& out, std::string& why) {
   gr::RecordingFacts told;
@@ -129,8 +91,6 @@ ListedDemo list_bytes(std::vector<uint8_t> bytes, DemoSelf self, std::string_vie
     std::string broke;  // what was read before it stands
     read_opened_metadata(d, *words, std::move(self), demo, broke);
     told = listed_facts(demo);
-  } else if (!facts_of_board(d, self, name, told)) {
-    told.map.clear();
   }
   if (told.map.empty()) {
     why = "The recording names no level, so there is nothing to show.";
@@ -165,6 +125,20 @@ gr::RecordingFacts listed_facts(const md::Demo& demo) {
   if (m != nullptr)
     for (gr::RecordedTeam& t : f.teams) raw(m->teams, t.name);
   return f;
+}
+
+std::vector<gr::RecordingFacts> match_facts(const md::Demo& demo) {
+  std::vector<gr::RecordingFacts> out;
+  md::Demo one = demo;
+  for (const md::Match& m : md::known(demo.matches)) {
+    one.matches = std::vector<md::Match>{m};
+    gr::RecordingFacts& f = out.emplace_back(listed_facts(one));
+    if (m.duration_ms)
+      f.duration_ms = *m.duration_ms;
+    else if (m.start_ms && m.end_ms)
+      f.duration_ms = *m.end_ms - *m.start_ms;
+  }
+  return out;
 }
 
 ListedDemo list_demo_file(const std::string& path, const GameAdapter* game, gr::RecordingFacts& out,

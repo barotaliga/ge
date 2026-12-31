@@ -26,11 +26,11 @@
 // ge:skill render labs
 // ge:test tests/render_explosion_test.cpp
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <utility>
 #include <vector>
@@ -588,7 +588,21 @@ void run(gl::Lab& lab) {
   }
 
   // THE COST: the explosions pass's GPU time (its timestamps) with none, one, 32 and one
-  // filling the screen (the eye inside it), each the median of seven.
+  // filling the screen (the eye inside it), each the median of seven. A software adapter books a
+  // pass's late pixels on whatever follows it, so `cpu.*` is what a whole frame takes of the
+  // processor (every thread's time, which other programs do not stretch) over the same frame with
+  // no blast in it: its real price there, and nothing to read on a real GPU.
+  auto cpu_ms = [&](const gr::FrameView& v, const std::vector<gr::Blast>& bl) {
+    std::vector<double> t;
+    t.reserve(15);
+    for (int k = 0; k < 15; ++k) {
+      const std::clock_t t0 = std::clock();
+      draw(*device, s, v, bl, 0);
+      t.push_back(1e3 * static_cast<double>(std::clock() - t0) / CLOCKS_PER_SEC);
+    }
+    std::sort(t.begin(), t.end());
+    return t[7];
+  };
   auto median_ms = [&](const gr::FrameView& v, const std::vector<gr::Blast>& bl) {
     std::vector<double> t;
     t.reserve(7);
@@ -620,6 +634,15 @@ void run(gl::Lab& lab) {
   lab.metric("pass.filling", inside, "ms", Det::measured);
   lab.metric("pass.filling-empty", in_base, "ms", Det::measured);
   lab.metric("drawn.32", drawn32, "count", Det::measured);
+  {
+    s.flash = false;  // its light on the ground is another pass's
+    const double far_bare = cpu_ms(far_eye, {}), in_bare = cpu_ms(in_eye, {});
+    lab.metric("cpu.none", far_bare, "ms", Det::measured);
+    lab.metric("cpu.one", cpu_ms(far_eye, {centre}) - far_bare, "ms", Det::measured);
+    lab.metric("cpu.32", cpu_ms(far_eye, many) - far_bare, "ms", Det::measured);
+    lab.metric("cpu.filling", cpu_ms(in_eye, {centre}) - in_bare, "ms", Det::measured);
+    s.flash = true;
+  }
   {
     // The march's own pixels: its flash on the ground left out (it lights pixels it costs nothing).
     s.flash = false;

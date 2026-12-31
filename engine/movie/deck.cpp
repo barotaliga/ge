@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <utility>
 
 #include "core/math.hpp"
@@ -88,6 +89,10 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       "[film] [scene <scene>] [cuts|<n>]: many small pictures on one, each with its "
       "scene, time and camera. cuts: one at every cut and camera move.",
       [this](const Args& a) { sheet(a); });
+  add("movie_trace",
+      "[film] [scene <scene>] [from] [to]: where the camera and every model are, picture by "
+      "picture, in a file, and what looks wrong: shakes, jerks, walls, sliding feet.",
+      [this](const Args& a) { trace(a); });
   add("movie_has",
       "<file>: what the game has for the film: figures and their animations, effects, "
       "things to hold, and who is in its recordings.",
@@ -150,7 +155,7 @@ void MovieDeck::play(const console::Args& a) {
   file_ = f;
   script_ = std::move(script);
   scene_.clear(), save_scene_.clear();
-  sheet_asked_ = has_asked_ = close_after_ = save_asked_ = once_ = false;
+  sheet_asked_ = has_asked_ = close_after_ = save_asked_ = trace_asked_ = once_ = false;
   at_ = std::max(0.0, word(a, 2).empty() ? 0.0 : read_time(word(a, 2)));
   speed_ = 1;
   paused_ = false;
@@ -384,6 +389,56 @@ void MovieDeck::take_sheet() {
   sheet_.reset();
 }
 
+void MovieDeck::trace(const console::Args& a) {
+  if (save_ || sheet_ || trace_) return console_.print("The film is busy.");
+  std::string film, of;
+  std::vector<double> times;
+  for (size_t i = 1; i < a.words.size(); i++) {
+    const std::string& w = a.words[i];
+    if (w == "scene" && i + 1 < a.words.size())
+      of = a.words[++i];
+    else if (const double t = read_time(w); t >= 0)
+      times.push_back(t);
+    else if (i == 1)
+      film = w;
+    else
+      return console_.print("Not a time or a scene: " + w + ".");
+  }
+  if (!film.empty()) {
+    begin(a, film);
+    if (phase_ != Phase::loading) return;
+    close_after_ = true;
+  } else if (phase_ != Phase::playing) {
+    return console_.print("Say which film.");
+  }
+  trace_scene_ = of;
+  trace_times_ = std::move(times);
+  trace_asked_ = true;
+}
+
+// Several pictures of it a frame: nothing is drawn for them.
+void MovieDeck::take_trace() {
+  if (trace_asked_) {
+    trace_asked_ = false;
+    const int n = trace_scene_.empty() ? -1 : scene_named(*plan_, trace_scene_);
+    if (n < 0 && !trace_scene_.empty())
+      return console_.print("No scene called " + trace_scene_ + ".");
+    Span span = span_of(*plan_, n);
+    if (!trace_times_.empty()) span.from_s = trace_times_[0];
+    if (trace_times_.size() > 1) span.to_s = trace_times_[1];
+    trace_ = std::make_unique<Trace>(*plan_, span.from_s, span.to_s, host_.drawn);
+  }
+  for (int i = 0; i < 8 && !trace_->finished(); i++) trace_->next();
+  if (!trace_->finished()) return;
+  const std::string out = words_of(free_name("movies/traces", files_.name(), ".tsv"));
+  const std::string text = trace_->text();
+  if (std::ofstream(path_of(out), std::ios::binary) << text)
+    console_.print(trace_->summary() + "\nPicture by picture: " + out);
+  else
+    console_.print(trace_->summary() + "\nThe file cannot be written: " + out);
+  trace_.reset();
+}
+
 void MovieDeck::has() const {
   const Stage& s = plan_->stage;
   const auto line = [&](const std::string& head, const auto& all, auto name) {
@@ -420,6 +475,7 @@ void MovieDeck::done() {
 
 void MovieDeck::let_go() {
   sheet_.reset();
+  trace_.reset();
   if (track_) {
     track_->silence(stems());
     kept_.push_back({std::move(plan_), std::move(track_)});
@@ -438,7 +494,7 @@ void MovieDeck::end(const std::string& why) {
                      save_as_.file);
     save_.reset();
   }
-  save_asked_ = sheet_asked_ = has_asked_ = false;
+  save_asked_ = sheet_asked_ = has_asked_ = trace_asked_ = false;
   phase_ = Phase::off;
   let_go();
   look_.take_off();
@@ -542,6 +598,14 @@ const Moment* MovieDeck::frame(double dt) {
   if (sheet_asked_ || sheet_) {
     if (track_) track_->silence(stems());
     take_sheet();
+  }
+  if (trace_asked_ || trace_) {
+    if (track_) track_->silence(stems());
+    take_trace();
+  }
+  if (trace_) {
+    now_ = moment_at(*plan_, trace_->time());
+    return &now_;
   }
   if (close_after_ && !sheet_) {
     end("");
