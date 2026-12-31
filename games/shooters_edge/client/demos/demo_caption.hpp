@@ -70,10 +70,11 @@ struct Notice {
 };
 
 // Prints joined into lines: the game prints a line in pieces ("You got the ", "Nailgun", "\n"),
-// so a line is shown once its `\n` comes, at the level of its first piece.
+// so a line is shown once its `\n` comes, at the level of its first piece (and `quiet` as it is).
 struct PrintJoin {
   std::string pending;
   int level = 0;
+  bool quiet = false;
   // The whole lines `p` finishes (each with nothing to read left out); the rest kept.
   std::vector<DemoPrint> feed(const DemoPrint& p);
 };

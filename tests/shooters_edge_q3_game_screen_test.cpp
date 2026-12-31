@@ -26,6 +26,7 @@
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
+#include "shooters_edge/client/hud/hud_overlays.hpp"
 #include "shooters_edge/client/hud/screen_2d.hpp"
 #include "shooters_edge/client/listen/listen_record.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -37,6 +38,7 @@
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "shooters_edge/games/q3/defs/q3_view.hpp"
 #include "shooters_edge/games/q3/net/q3_remote.hpp"
+#include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -104,6 +106,35 @@ TEST(a_frame_of_its_own_is_laid_out_and_another_formats_is_left_alone) {
   client::DemoState bare = frame(5000);
   bare.module_view.reset();
   CHECK(!screen->draw_recorded(dl, bare, nullptr, 0, 0, 640, 480, ""));
+}
+
+TEST(following_and_watching_are_told_in_its_own_words_and_the_shared_lines_stay_empty) {
+  const auto screen = client::make_q3_screen({});
+  ui::DrawList dl;
+  dl.begin(640, 480);
+  hud::Hud words = hud::make_hud();
+  const auto drawn = [&](const client::DemoState& ds) {
+    words.watching = "watching anna, 3 frags", words.teamscores = "red 1  blue -1";
+    CHECK(screen->draw_recorded(dl, ds, nullptr, 0, 0, 640, 480, ""));
+    client::own_screen_says(words, screen.get());
+    return !words.watching.empty() && !words.teamscores.empty();
+  };
+  CHECK(drawn(frame(5000)));  // a player's own recording: his screen names nobody
+  const auto with = [](auto set) {
+    client::DemoState ds = frame(5000);
+    auto view = std::make_shared<client::Q3DemoView>(*client::q3_demo_view(ds));
+    set(*view);
+    ds.module_view = std::move(view);
+    return ds;
+  };
+  CHECK(!drawn(with([](client::Q3DemoView& v) { v.player.move_flags |= cl::kQ3MfFollow; })));
+  CHECK(words.watching.empty() && words.teamscores.empty());
+  CHECK(!drawn(with(
+      [](client::Q3DemoView& v) { v.player.persistant[cl::kQ3PersTeam] = cl::kQ3TeamSpectator; })));
+  CHECK(words.watching.empty() && words.teamscores.empty());
+  words.watching = "watching anna, 3 frags";
+  client::own_screen_says(words, nullptr);  // no screen of a game's own drew: the line stays
+  CHECK(!words.watching.empty());
 }
 
 TEST(the_2d_switch_hides_all_of_it_or_the_bar_alone) {

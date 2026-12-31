@@ -185,6 +185,7 @@ and light for every game; the row says what this game's events mean to it.
 | Members | What for |
 | --- | --- |
 | `draw_recorded`, `draw_listen`, `view_size`, `chat_font`, `chat_scale` | Its HUD in a recording or on a server, and in a match hosted here |
+| `says_watched` | True when the HUD just drawn tells whose eyes these are itself: the shared "watching anna, 3 frags" and team score lines stay empty |
 | `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_items`) |
 | `draw_loading`, `draw_joining` | Its loading and connecting screens |
 | `layout_up`, `page`, `page_input`, `draw_page`, `view_box`, `help_key`, `scores_key` | Its pages over the game, its scoreboard |

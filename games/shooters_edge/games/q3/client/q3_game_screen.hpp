@@ -64,6 +64,8 @@ class Q3GameScreen final : public GameScreen {
   bool draw_recorded(ge::ui::DrawList& dl, const DemoState& ds, const ge::hud::NetHistory* lag,
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
+  // "following" and the name, or SPECTATOR, and the scores at the right.
+  bool says_watched() const override { return says_watched_; }
   const WornOver* worn_over() const override { return over_up_ ? &over_ : nullptr; }
   // The HUD over another game's rules wearing Quake III Arena's things (q3_worn_bar.hpp).
   bool draw_listen(ge::ui::DrawList& dl, const server::RulesRunner* rules, const SearchPath& files,
@@ -137,6 +139,7 @@ class Q3GameScreen final : public GameScreen {
   Q3OverMemory over_kept_;
   WornOver over_;
   bool over_up_ = false;
+  bool says_watched_ = false;
   hud::HudArt over_art_;
   // Over another game's rules: the pictures from the remix's files, and the played game's keys.
   bool draw_worn(ge::ui::DrawList& dl, const RemixFiles& remix, const SearchPath& files,
