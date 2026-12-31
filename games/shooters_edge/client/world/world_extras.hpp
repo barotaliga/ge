@@ -111,6 +111,9 @@ void prepare_extras(ge::gpu::Device& device, WorldExtras& x, ge::bsp::app::BspDr
 void wait_extras_living(WorldExtras& x);
 // The room's cube (render/room_probe.hpp) the water falls back to off its mirror; nullptr none.
 void set_extras_probe(ge::gpu::Device& device, WorldExtras& x, const wgpu::TextureView* cube);
+// After prepare_extras: whether the water needs that cube at `t_s`: some is in view from over it,
+// or was a moment ago, and it may mirror nothing off the screen (r_mirrors 2).
+bool extras_want_room(WorldExtras& x, double t_s);
 // Before prepare_extras: the players wading in lava or slime this frame (`models`' players and
 // `self`, the local player, when not null) stamped onto the surface they stand in (r_wade,
 // render/liquid_wade.hpp), at the frame's time `t_s`, with the players a game draws itself

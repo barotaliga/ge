@@ -78,6 +78,7 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     x.under.look.fog *= kUnderClear;
     x.motes = x.under.look.motes;
     x.warp = x.under.look.warp;
+    x.waterline = x.under.look.waterline;
   } else if (part == 1) {
     gr::create_liquid(d, pipelines, x.liquids, frame);
     // A player dropped in the slime sees a few metres round them, not the two centimetres a toxic
@@ -265,7 +266,8 @@ void draw_water_views(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& v
       // its top.
       level = below && eye_in == -1 ? s.floor : top;
     }
-    ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top, x.mirrors == 2);
+    ba::prepare_bsp_views(d, x.views[k], uniforms, body, level, below, box, top, x.mirrors == 2,
+                          gr::wants_view_up(x.water, picks[k]));
     const gr::WaterViews now = ba::water_views(x.views[k]);
     gr::WaterViews& was = x.handed[k];
     if (now.body != was.body || now.below != was.below || now.has_up != was.has_up ||
@@ -318,15 +320,15 @@ size_t water_of(const WorldExtras& x, int slot) {
 
 // A solid water holds back all light within a hair of its surface, so it shows its own colour and
 // what it mirrors, and nothing under it. Its own colour is what so much of it would show over a
-// dark bed: a depth without end would leave the scattered blue alone, with nothing to grey it. The
-// water the eye is in (`eye_in`, a slot; below 0 none) keeps its own: a swimmer sees through it.
-void make_solid(WorldExtras& x, int eye_in) {
+// dark bed: a depth without end would leave the scattered blue alone, with nothing to grey it. To
+// a swimmer (`swims`) each keeps its own: the water round the eye is mixed of all those it is in.
+void make_solid(WorldExtras& x, bool swims) {
   constexpr float kHoldsBack = 2000;  // a metre's share: nothing past 2 mm
   constexpr double kShownM = 1.5;
   size_t slot = 0;
   for (size_t i = 0; i < x.world.kinds.size() && slot < x.water.bodies.size(); ++i) {
     if (x.world.kinds[i] != ba::kWater) continue;
-    const bool solid = is_solid(x, i) && static_cast<int>(slot) != eye_in;
+    const bool solid = !swims && is_solid(x, i);
     float* const deep = x.water.bodies[slot].staged.deep;
     float* const c = x.water.bodies[slot++].staged.c;
     const ge::water::Rgb& own = x.world.world.bodies[i].optics.c;
@@ -380,7 +382,9 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
                          x.mirrors == 2 ? std::span<const ge::bake::Light>() : guests);
   // The eye in the water when the map's leaf there is water: at any depth, in any passage.
   const int eye_in = ba::eye_water_body(x.scene->map, x.world, view.eye);
-  make_solid(x, eye_in);
+  make_solid(x, eye_in != -1);
+  // In water with no surface over the eye (a flooded tunnel) there is no telling whose it is.
+  const bool closed = eye_in >= 0 ? is_solid(x, water_of(x, eye_in)) : eye_in != -1 && x.clear != 1;
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};
   ba::light_pools_by_sun(x.water, x.scene->map, x.world, sun);
@@ -392,7 +396,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
                      .reflect = stop >= Stop::medium,
                      .shore = stop >= Stop::medium,
                      .screen = x.mirrors != 2,
-                     .window = x.window && !(eye_in >= 0 && is_solid(x, water_of(x, eye_in)))};
+                     .window = x.window && !closed};
   const bool planar = v2 && on.water && stop == Stop::high;
   draw_water_views(d, x, view, uniforms, eye_in, planar);
   // A slot whose first ring is done is handed its rings again without it.
@@ -413,6 +417,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   // read as bubbles).
   x.under.look.motes = x.motes * options.water_specks;
   x.under.look.warp = options.water_warp ? x.warp : 0;  // r_waterwarp
+  // No picture half in the water and half in the air where nothing may be seen through the surface.
+  x.under.look.waterline = x.window && x.clear == 1 ? x.waterline : 0;
   gr::prepare_underwater(d, x.under, x.water, view, x.height);
   x.liquids.shimmer = on.heathaze;
   x.liquids.fumes = on.fumes;
@@ -778,6 +784,17 @@ size_t extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out)
   if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return thick;
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
   return thick;
+}
+
+bool extras_want_room(WorldExtras& x, double t_s) {
+  constexpr double kKeptS = 1;  // a glance away does not draw the whole cube again
+  if (x.water.quality.screen) return false;
+  if (x.water.eye_under < 0 && std::ranges::any_of(x.water.bodies, [](const gr::Water::Slot& s) {
+        return s.shown && s.seen;
+      }))
+    x.room_until = t_s + kKeptS;
+  // A clock gone back (another map, a demo sought) lets it go.
+  return t_s <= x.room_until && x.room_until - t_s <= kKeptS;
 }
 
 void set_extras_probe(ge::gpu::Device& d, WorldExtras& x, const wgpu::TextureView* cube) {

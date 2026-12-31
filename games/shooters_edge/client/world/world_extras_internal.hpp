@@ -40,10 +40,11 @@ struct WorldExtras {
   const ge::classic::Switches* on = nullptr;
   const ge::bsp::app::AirCvars* air = nullptr;
   const shooters_edge::look::Stops* stops = nullptr;
-  bool flames_drawn = true;  // r_drawflame
-  int mirrors = 1;           // r_mirrors: 2 the level alone
-  int clear = 1;             // r_water_clear: 0 no water seen through, 2 those a map paints so
-  bool window = true;        // r_water_under: the room over the water seen from under it
+  bool flames_drawn = true;    // r_drawflame
+  int mirrors = 1;             // r_mirrors: 2 the level alone
+  int clear = 1;               // r_water_clear: 0 no water seen through, 2 those a map paints so
+  bool window = true;          // r_water_under: the room over the water seen from under it
+  double room_until = -1e300;  // extras_want_room: the cube kept until then (s)
   ge::bsp::app::LiquidRows rows;
   double water_lit = 1;  // the game's (GameProfile::water_lit)
   ge::bsp::app::LiquidWorld world;
@@ -54,6 +55,7 @@ struct WorldExtras {
   ge::render::Underwater under;  // the view from under the water's level
   double motes = 0;              // the pool look's own specks, before r_water_specks
   double warp = 0;               // the pool look's own wobble, before r_waterwarp
+  double waterline = 0;          // its lens plate at the surface (m)
   // The map drawn again for the water, a set for each level of it with pictures of its own
   // (render/water_views.hpp): its mirror, the view up; and what the water was last handed of them.
   std::array<ge::bsp::app::BspViews, ge::render::kWaterViewSets> views;

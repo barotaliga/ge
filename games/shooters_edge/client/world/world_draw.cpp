@@ -775,11 +775,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   }
   {
     // The room round the eye (r_reflections_probe, under r_reflections and the modern look): its
-    // six faces drawn this frame before the map, and every reader bound to it, or to none.
+    // six faces drawn this frame before the map, and every reader bound to it, or to none. Drawn
+    // too where water in view may mirror the level alone: only the water reads it then.
     const bool probe = f.has_map && o.mode == ba::Mode::v2 && o.reflections > 0 &&
                        f.picture != nullptr && f.picture->reflect_probe > 0.5;
-    ba::prepare_bsp_probe(d, f.room, f.staged, probe, o.mirror_level);
-    const wgpu::TextureView* cube = ba::probe_cube(f.room);
+    const bool lent =
+        f.has_map && o.mode == ba::Mode::v2 && f.extras && extras_want_room(*f.extras, view.time_s);
+    ba::prepare_bsp_probe(d, f.room, f.staged, probe || lent, o.mirror_level);
+    const wgpu::TextureView* room = ba::probe_cube(f.room);
+    const wgpu::TextureView* cube = probe ? room : nullptr;
     if (f.has_map) ba::set_bsp_probe(d, f.bsp, cube);
     gr::set_beam_probe(d, f.beams, cube);
     if (f.has_held && f.held_room != (cube != nullptr)) {
@@ -790,7 +794,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::set_morph_probe(d, f.models.morph, cube);
       f.models.room_in_morph = cube != nullptr;
     }
-    if (f.extras) set_extras_probe(d, *f.extras, cube);
+    if (f.extras) set_extras_probe(d, *f.extras, room);
   }
   {
     GE_ZONE("world.effects");
