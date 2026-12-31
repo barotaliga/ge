@@ -5,7 +5,9 @@
 // ge:skill replay
 // ge:test tests/replay_metadata_index_test.cpp
 #include "replay/metadata_index.hpp"
+#include "replay/metadata_block.hpp"
 #include "replay/metadata_own.hpp"
+#include "replay/series.hpp"
 #include "replay/stream.hpp"
 
 #include <algorithm>
@@ -43,6 +45,16 @@ bool file_bytes(const fs::path& path, std::vector<uint8_t>& out) {
   return static_cast<bool>(in);
 }
 
+bool ends_in_block(const fs::path& path) {
+  std::ifstream in(path, std::ios::binary | std::ios::ate);
+  const int64_t size = in ? static_cast<int64_t>(in.tellg()) : 0;
+  const int64_t look = std::min(size, kBlockEnd);
+  std::vector<uint8_t> end(static_cast<size_t>(look));
+  in.seekg(size - look);
+  in.read(reinterpret_cast<char*>(end.data()), static_cast<std::streamsize>(look));
+  return in && find_block(end, size);
+}
+
 std::string_view last_part(std::string_view path) {
   const size_t slash = path.rfind('/');
   return slash == path.npos ? path : path.substr(slash + 1);
@@ -55,7 +67,9 @@ void problem(Demo& d, std::string line) {
 
 bool describes_itself(std::span<const uint8_t> file) {
   Demo d;
-  const std::optional<Trailer> end = is_stream(file) ? read_trailer(file) : std::nullopt;
+  std::string why;
+  if (!is_stream(file)) return take_block(file, d, why);
+  const std::optional<Trailer> end = read_trailer(file);
   return end && take_own(end->meta, d);
 }
 
@@ -171,6 +185,7 @@ struct Indexer {
     const std::string sha = assets::sha256_hex(bytes);
     // A recording that describes itself is believed over a file beside it.
     if (!describes_itself(bytes) && beside(f, sha)) return;
+    if (is_series(bytes)) return series(f, bytes, sha);
     if (may_hold_several(f.name) && several(f, bytes, sha)) return;
     Demo d;
     const Told how = read_demo(std::move(bytes), last_part(f.name), ask.readers, d);
@@ -199,23 +214,55 @@ struct Indexer {
       const std::string name = f.name + "!/" + inner;
       if (!filename_ok(name)) continue;
       std::vector<uint8_t> file;
-      Demo d;
       if (!vfs::zip_unpack(bytes, *e, &file, &error)) {
+        Demo d;
         problem(d, "its packing is damaged: " + error);
-      } else {
-        const std::string content = assets::sha256_hex(file);
-        if (read_demo(std::move(file), last_part(inner), ask.readers, d) == Told::unknown) {
-          const std::lock_guard lock(m);
-          tally->passed_over++;
-          continue;
-        }
-        d.content_sha256 = content;
+        d.filename = name;
+        about(d, f, sha);
+        add(std::move(d), &IndexTally::read);
+        continue;
       }
-      d.filename = name;
-      about(d, f, sha);
-      add(std::move(d), &IndexTally::read);
+      inside(f, name, std::move(file), sha, {});
     }
     return true;
+  }
+
+  // One demo of several in the file `f`, whose hash is `sha`; `wrong`: a problem to tell with it.
+  void inside(const File& f, const std::string& name, std::vector<uint8_t> file,
+              const std::string& sha, const std::string& wrong) {
+    Demo d;
+    const std::string content = assets::sha256_hex(file);
+    if (read_demo(std::move(file), last_part(name), ask.readers, d) == Told::unknown) {
+      const std::lock_guard lock(m);
+      tally->passed_over++;
+      return;
+    }
+    d.content_sha256 = content;
+    if (!wrong.empty()) problem(d, wrong);
+    d.filename = name;
+    about(d, f, sha);
+    add(std::move(d), &IndexTally::read);
+  }
+
+  // A demo series: an entry each, also when it holds but one.
+  void series(const File& f, std::span<const uint8_t> bytes, const std::string& sha) {
+    SeriesView v;
+    std::string error;
+    if (!read_series(bytes, v, error)) v.cut = error;
+    for (size_t i = 0; i < v.entries.size(); i++) {
+      const SeriesEntry& e = v.entries[i];
+      std::string name = f.name + "!/" + e.name + ".ged";
+      std::replace(name.begin(), name.end(), '\\', '/');
+      if (!filename_ok(name)) name = f.name + "!/" + std::to_string(i + 1) + ".ged";
+      inside(f, name, {e.bytes.begin(), e.bytes.end()}, sha,
+             i + 1 == v.entries.size() ? v.cut : std::string());
+    }
+    if (!v.entries.empty()) return;
+    Demo d;
+    d.filename = f.name;
+    problem(d, v.cut.empty() ? "it holds no demo" : v.cut);
+    about(d, f, sha);
+    add(std::move(d), &IndexTally::read);
   }
 };
 
@@ -237,6 +284,24 @@ Told read_demo(std::vector<uint8_t> bytes, std::string_view name,
     problem(out, "its packing is damaged: " + error);
     return own(name) ? Told::problem : Told::unknown;
   }
+  // What the demo says of itself in a metadata block is believed, whatever its format is; and the
+  // game's own reader is given the demo alone, without the block.
+  std::string wrong;
+  if (Demo told; !is_stream(plain.bytes)) {
+    if (take_block(plain.bytes, told, wrong)) {
+      told.filename = std::move(out.filename);
+      told.size = out.size;
+      told.generator.reset();  // who wrote it into the file is not who reads it now
+      told.generated.reset();
+      out = std::move(told);
+      if (!plain.layers.empty()) out.content_sha256 = assets::sha256_hex(plain.bytes);
+      complete(out);
+      return Told::read;
+    }
+  }
+  const std::string content =
+      plain.layers.empty() ? std::string() : assets::sha256_hex(plain.bytes);
+  plain.bytes.resize(without_block(plain.bytes).size());
   // The name that tells the format: the one inside the packing, or this one without `.gz`.
   std::string inner(plain.name.empty() ? name : last_part(plain.name));
   if (plain.name.empty())
@@ -253,7 +318,8 @@ Told read_demo(std::vector<uint8_t> bytes, std::string_view name,
     } catch (const std::exception& e) {
       error = e.what();
     }
-    if (!plain.layers.empty()) out.content_sha256 = assets::sha256_hex(plain.bytes);
+    if (!content.empty()) out.content_sha256 = content;
+    if (!wrong.empty()) problem(out, wrong);
     if (plain.truncated) problem(out, "its packing ends too early");
     if (!good) problem(out, error.empty() ? "it could not be read to its end" : error);
     complete(out);
@@ -279,6 +345,7 @@ bool index_folder(const IndexAsk& ask, const Metadata* before, Metadata& out, In
     for (const std::string_view e : r.endings) work.endings.emplace_back(e);
   std::vector<std::string> walked = work.endings;
   walked.emplace_back(".zip");
+  if (std::find(walked.begin(), walked.end(), ".ged") != walked.end()) walked.emplace_back(".geds");
 
   std::error_code ec;
   fs::recursive_directory_iterator it(ask.folder, fs::directory_options::skip_permission_denied,
@@ -295,7 +362,9 @@ bool index_folder(const IndexAsk& ask, const Metadata* before, Metadata& out, In
       if (it->is_directory(bad)) it.disable_recursion_pending();
       continue;
     }
-    if (!vfs::named_as(name, walked) || !it->is_regular_file(bad)) continue;
+    if (!it->is_regular_file(bad)) continue;
+    // A demo of a format no reader here knows is still one when it says so itself.
+    if (!vfs::named_as(name, walked) && !ends_in_block(it->path())) continue;
     File f;
     f.path = it->path();
     f.name = utf8(it->path().lexically_relative(ask.folder).generic_u8string());

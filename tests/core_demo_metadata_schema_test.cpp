@@ -2,6 +2,8 @@
 // text shows, is as the schema says and uses no member the schema lacks; what the text forbids, the
 // schema refuses; and what a schema cannot check holds in the examples too.
 //
+// It is a standard for any program and any game, so nothing in it names this repository's own.
+//
 // ge:summary Test: the demo metadata standard's examples and text against its JSON Schema
 // ge:keywords test demo metadata standard json schema examples index filename date
 // ge:skill replay testing
@@ -134,6 +136,20 @@ TEST(every_example_is_as_the_schema_says) {
 TEST(the_text_shows_what_the_schema_takes) {
   hold(shown(), "README.md");
   hold_together(shown(), "README.md");
+}
+
+TEST(it_is_nobodys_own) {
+  for (const auto& f :
+       fs::recursive_directory_iterator(ge::test::root_path("docs/demo-metadata"))) {
+    if (!f.is_regular_file()) continue;
+    std::string text = text_of(f.path());
+    for (char& c : text)
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    for (const char* ours : {".ged", "\"ged\"", "`ged`", "engine", "shooter", "barotaliga", "_cli"})
+      if (text.find(ours) != std::string::npos)
+        ge::test::fail(f.path().filename().string().c_str(), 0,
+                       std::string("the standard names something of ours: ") + ours);
+  }
 }
 
 TEST(a_file_name_leads_nowhere_else) {

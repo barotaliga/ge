@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,10 @@ namespace ge::replay::metadata {
 // The final meta's word whose value is the recording's own description.
 inline constexpr std::string_view kMetadataWord = "metadata";
 
+// The description as a file holds it (the standard's JSON, packed), and back. False: `why`.
+std::vector<uint8_t> pack_own(const Demo& demo);
+bool unpack_own(std::span<const uint8_t> packed, Demo& out, std::string& why);
+
 // The description put into a final meta, in place of one that is there.
 void put_own(Meta& final_meta, const Demo& demo);
 // The description in a final meta; false when there is none that can be read.
@@ -39,7 +44,8 @@ bool take_own(const Meta& final_meta, Demo& out);
 // `why`: what is wrong with the one there; empty when there is none.
 bool take_own(const Meta& final_meta, Demo& out, std::string& why);
 
-// The description of the file at `path`, off its end alone. False: it is no `.ged`, or has none.
+// The description of the file at `path`, off its end alone: a `.ged`'s, or the
+// metadata block (metadata_block.hpp) of a demo of any other format. False: it has none.
 // `filename`, `size` and `modified` are the file's.
 bool own_of_file(const std::filesystem::path& path, Demo& out);
 

@@ -472,7 +472,7 @@ const Player* Demo::player(int64_t id) const {
   return nullptr;
 }
 
-bool read_metadata(std::string_view text, Metadata& out, std::string& error) {
+bool read_metadata(std::string_view text, Metadata& out, std::string& error, bool inside) {
   out = {};
   error.clear();
   JsonNode doc;
@@ -501,6 +501,11 @@ bool read_metadata(std::string_view text, Metadata& out, std::string& error) {
   out.version = version->text;
   doc.erase("format");
   doc.erase("version");
+  if (inside && !doc.find("filename")) {
+    JsonNode none;
+    none.kind = Kind::string;
+    doc.members.push_back({"filename", std::move(none)});
+  }
   std::string at;
   Reader r{doc, at, error, {}};
   if (!out.index) return r.get(doc, out.demos.emplace_back());
@@ -532,6 +537,7 @@ JsonNode headed(std::string_view format) {
 std::string write_metadata(const Demo& demo) {
   JsonNode doc = headed(kFormat);
   JsonNode body = Writer::node(demo);
+  if (demo.filename.empty()) body.erase("filename");  // a demo's own does not name its file
   for (core::JsonMember& m : body.members) doc.members.push_back(std::move(m));
   return core::dump_json(doc) + "\n";
 }
