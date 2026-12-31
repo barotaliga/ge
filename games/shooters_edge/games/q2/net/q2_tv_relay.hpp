@@ -29,16 +29,17 @@
 #include "shooters_edge/games/q2/net/q2_tv_face.hpp"
 #include "shooters_edge/net/tv_delay.hpp"
 #include "shooters_edge/net/tv_pages.hpp"
+#include "shooters_edge/net/tv_seat.hpp"
 #include "tv/node.hpp"
 
 namespace shooters_edge::net {
 
 struct Q2TvRelayConfig {
-  Q2TvConfig face;                // the viewers' side: the name, the password, the limits
-  std::string watcher = "tv";     // the watcher's name on the server
-  std::string server_password;    // the server's, when it asks one
-  double delay_s = kTvDelayS;     // the match held back this long
-  double whole_every = 2;         // s between whole frames asked of the server
+  Q2TvConfig face;                        // the viewers' side: the name, the password, the limits
+  std::string watcher{kTvSeatNameShort};  // the watcher's name on the server
+  std::string server_password;            // the server's, when it asks one
+  double delay_s = kTvDelayS;             // the match held back this long
+  double whole_every = 2;                 // s between whole frames asked of the server
   uint16_t first_qport = 0x7000;  // the first dial's qport, one more each (start_qport's when live)
 };
 
