@@ -48,9 +48,17 @@ struct Scoreboard {
   }
   RowColours colour(size_t row) const { return row < colours.size() ? colours[row] : RowColours{}; }
 };
+// Where a board drew a player's name: his place in `Scoreboard::rows`.
+struct BoardName {
+  size_t row = 0;
+  ge::ui::Rect at;
+};
 // What the board keeps between frames: the large game, once on, stays on.
 struct BoardView {
   bool large = false;
+  // For a pointer (DEMOS' board): the row lit under it (-1 none), and the names this frame drew.
+  int lit = -1;
+  std::vector<BoardName>* names = nullptr;
 };
 // The rows in the board's order (the engine's `order_rows`): frags, the most first, a tie in slot
 // order; spectators last.

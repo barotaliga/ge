@@ -271,6 +271,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     if (std::string demo = game_menu.take_demo(); !demo.empty()) {  // DEMOS: checked, played
       bench_ask = std::move(demo);
       r.early.demo_start = game_menu.take_demo_start();
+      r.early.with_ask = cl::files_to_join(game_menu.take_demo_copies());
       play_ask = true;
     }
     if (was_open && !game_menu.open()) {

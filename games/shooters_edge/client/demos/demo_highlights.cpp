@@ -12,20 +12,22 @@ namespace shooters_edge::client {
 
 namespace gr = ge::replay;
 
+std::string shown_name(std::string_view name) {
+  std::string out;
+  for (size_t i = 0; i < name.size(); ++i) {
+    if (name[i] == '^' && i + 1 < name.size()) {  // a colour mark (two carets: one shown)
+      if (name[++i] == '^') out += '^';
+      continue;
+    }
+    const char a = static_cast<char>(static_cast<unsigned char>(name[i]) & 0x7f);  // coloured half
+    if (a >= 32 && a < 127) out += a;
+  }
+  return out;
+}
+
 std::string player_name(const std::array<std::string, 32>& names, int slot) {
   std::string out;
-  if (slot >= 0 && slot < 32) {
-    const std::string& name = names[static_cast<size_t>(slot)];
-    for (size_t i = 0; i < name.size(); ++i) {
-      if (name[i] == '^' && i + 1 < name.size()) {  // a colour mark (two carets: one shown)
-        if (name[++i] == '^') out += '^';
-        continue;
-      }
-      const char a =
-          static_cast<char>(static_cast<unsigned char>(name[i]) & 0x7f);  // the coloured half
-      if (a >= 32 && a < 127) out += a;
-    }
-  }
+  if (slot >= 0 && slot < 32) out = shown_name(names[static_cast<size_t>(slot)]);
   return out.empty() ? "player " + std::to_string(slot) : out;
 }
 

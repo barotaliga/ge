@@ -441,11 +441,12 @@ void GameMenu::show_demos() {
   // Back from a demo it started, the page stands as it was.
   if (std::exchange(demos_stand_, false)) return;
   ge::replay::RecordingsSetup with = demos_with_ ? demos_with_() : ge::replay::RecordingsSetup{};
-  if (!with.board)
-    with.board = [this](ui::DrawList& list, const ui::Rect& box,
-                        const ge::replay::RecordingFacts& f) {
+  if (!with.named_board)
+    with.named_board = [this](ui::DrawList& list, const ui::Rect& box,
+                              const ge::replay::RecordingFacts& f, int lit,
+                              std::vector<ge::replay::RecordingName>& names) {
       const ClassicArt* art = list_art();
-      return art != nullptr && draw_recorded_board(list, box, *art, f);
+      return art != nullptr && draw_recorded_board(list, box, *art, f, lit, names);
     };
   demos_.open(std::move(with));
 }
@@ -500,6 +501,7 @@ void GameMenu::update_demos(const ui::MenuInput& in, Host& host) {
   if (did == RecordingsResult::play) {
     demo_ask_ = demos_.chosen().path;
     demo_start_ = demos_.start();
+    demo_copies_ = demos_.chosen_copies();
     demos_stand_ = true;
     hide();
   }
