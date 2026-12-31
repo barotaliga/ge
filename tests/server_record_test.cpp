@@ -350,6 +350,7 @@ TEST(a_recording_tells_who_was_there_when_and_who_won) {
     b.name = "^b";
     b.flags = frame < 100 ? ge::net::kPlayerSpectator : 0;
     if (frame >= 100) b.team = "blue";
+    b.ping_ms = frame < 50 ? 90 : 44;
     tv.name = "far";
     tv.flags = ge::net::kPlayerViewer | ge::net::kPlayerSpectator;
     st.players = {a, tv};
@@ -396,6 +397,7 @@ TEST(a_recording_tells_who_was_there_when_and_who_won) {
   CHECK(there[0].from_ms == 0 && there[0].to_ms == d.duration_ms && there[0].as == "player");
   CHECK(there[0].team == "red");
   CHECK(b[0].from_ms == 0 && b[0].as == "spectator" && !b[0].team);
+  CHECK(b[0].ping_ms == 44 && !there[0].ping_ms);  // the last one told
   CHECK(b[1].from_ms == b[0].to_ms && b[1].as == "player" && b[1].team == "blue");
   // Looked for four times a second.
   const auto near = [&s](int64_t ms, int at) {

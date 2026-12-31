@@ -99,18 +99,18 @@ bool duel_map(std::vector<uint8_t>& out, std::string& error) {
   return ge::bsp::write_bsp(f, ge::bsp::Family::v29, &out, &error);
 }
 
-// A page as digested: the wasm's size the page counts its bar against is the web build's (or the
-// stand-in's), so it is written as 0, and the digest is the same with or without the build.
+// A page as digested. Two numbers in it are the web build's (or the stand-in's): the wasm's size
+// the page counts its bar against, and the `?v=` behind each of the viewer's files. Both are
+// written as 0, so the digest is the same with or without the build.
 std::vector<uint8_t> digested_page(const std::string& body) {
   std::string out = body;
-  const std::string key = "total=";
-  size_t at = out.find(key);
-  if (at != std::string::npos) {
-    at += key.size();
-    size_t end = at;
-    while (end < out.size() && out[end] >= '0' && out[end] <= '9') ++end;
-    out.replace(at, end - at, "0");
-  }
+  for (const std::string& key : std::vector<std::string>{"total=", ".js?v=", ".wasm?v="})
+    for (size_t at = out.find(key); at != std::string::npos; at = out.find(key, at)) {
+      at += key.size();
+      size_t end = at;
+      while (end < out.size() && out[end] >= '0' && out[end] <= '9') ++end;
+      if (end > at) out.replace(at, end - at, "0");
+    }
   return {out.begin(), out.end()};
 }
 

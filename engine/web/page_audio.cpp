@@ -21,13 +21,24 @@ EM_JS(int, ge_web_audio_open, (int rate), {
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return 0;
-    const ctx = new C({sampleRate : rate});
-    Module.geAudio = {ctx : ctx, next : 0, rate : rate};
+    // The one the page made at a press that came before the game was ready (hub/picture_buttons).
+    const early = Module.geContext;
+    const ctx = early && early.sampleRate == rate ? early : new C({sampleRate : rate});
+    const gain = ctx.createGain();
+    gain.gain.value = Module.geVolume == null ? 1 : Module.geVolume;
+    gain.connect(ctx.destination);
+    Module.geAudio = {ctx : ctx, gain : gain, next : 0, rate : rate};
+    const tell = function() { dispatchEvent(new Event("gamesound")); };
+    ctx.addEventListener("statechange", tell);
+    tell();
     const wake = function() {
       if (ctx.state != "running") ctx.resume();
     };
-    document.addEventListener("pointerdown", wake, true);
-    document.addEventListener("keydown", wake, true);
+    // A finger counts when it is lifted, a mouse or a key when it goes down.
+    const presses = [ "pointerdown", "pointerup", "touchend", "click", "keydown" ];
+    for (const p of presses) document.addEventListener(p, wake, true);
+    // An iPhone's silent switch does not mute what is played, only what rings.
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
     return 1;
   } catch (e) {
     return 0;
@@ -56,7 +67,7 @@ EM_JS(void, ge_web_audio_push, (const float* data, int frames), {
   }
   const src = a.ctx.createBufferSource();
   src.buffer = buf;
-  src.connect(a.ctx.destination);
+  src.connect(a.gain);
   const t = Math.max(a.next, a.ctx.currentTime + 0.02);
   src.start(t);
   a.next = t + frames / a.rate;

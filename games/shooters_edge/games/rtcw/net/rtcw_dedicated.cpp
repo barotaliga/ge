@@ -22,6 +22,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_serve_level.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_save.hpp"
 #include "shooters_edge/net/gen3_file_words.hpp"
@@ -85,6 +86,7 @@ struct Game {
   gs::ServerConfig told;
   RtcwServeConfig config;
   RtcwSpServe serve;
+  RtcwSpServeTv tv;
   std::unique_ptr<RtcwServeLevel> level;
   std::string first_map, first_save;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
@@ -381,6 +383,27 @@ std::string rule_now(const void* game, const char* name) {
                                                  : std::string();
 }
 
+// The level for those who watch it. The core hands a game it only reads; what was told last is
+// ours to keep.
+Game& watched(const void* game) { return of(const_cast<void*>(game)); }
+
+void add_tv(gs::ServerGame& s) {
+  rtcw_tv_watch_hooks(s);
+  s.tv_frame = [](const void* game, std::vector<uint8_t>& out) {
+    g3::serve_tv_frame(watched(game).tv, watched(game).serve, out);
+  };
+  s.tv_keyframe = [](const void* game, std::vector<uint8_t>& out) {
+    g3::serve_tv_keyframe(watched(game).tv, watched(game).serve, out);
+  };
+  s.player_view = [](const void* game, int player, std::vector<uint8_t>& out) {
+    g3::serve_player_view<RtcwSpEndGame>(of(game).serve, player, out);
+  };
+  s.tv_commands = [](const void* game, std::vector<ge::replay::PlayerCommand>& out) {
+    const auto& ran = of(game).serve.commands;
+    out.insert(out.end(), ran.begin(), ran.end());
+  };
+}
+
 gs::ServerGame made() {
   gs::ServerGame s;
   s.binary = "sesv";
@@ -416,6 +439,7 @@ gs::ServerGame made() {
   s.variant = [](const void*) { return std::string("rtcw"); };
   s.serve = serve;
   s.net_frame = net_frame;
+  add_tv(s);
   return s;
 }
 
