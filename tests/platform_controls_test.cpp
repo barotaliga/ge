@@ -4,6 +4,7 @@
 // ge:summary Tests: the controls deck records, plays, restores the settings, and refuses a server
 // ge:keywords test controls_record controls_play controls_play_here controls_stop controls-deck
 // ge:skill input platform testing
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -23,6 +24,7 @@ struct Game {
   ge::console::Console con;
   std::string map = "dm3", refuses, config;
   double x = 0, sensitivity = 3;
+  std::vector<gi::Watched> watched;
   int loads = 0, loading = 0, puts = 0;
   bool quit = false;
   uint64_t now = gp::now_ns(), clock = 0;
@@ -69,6 +71,8 @@ struct Game {
       now_he.health = 100;
       return now_he;
     };
+    h.watched = [this] { return watched; };
+    h.hands = [] { return gi::WatchHands{.settings = {}, .degrees_a_count = {0.1, 0.1}}; };
     h.folder = [this] { return dir; };
     h.terminal = [] { return false; };
     return h;
@@ -236,4 +240,68 @@ TEST(a_movement_script_is_played_with_its_log_and_its_report) {
   CHECK(!g.deck.playing());
   g.frame();
   CHECK(g.quit);
+}
+
+TEST(a_held_key_records_until_it_is_let_go) {
+  Game g(folder());
+  g.con.execute("bind w +forward; bind f5 +controls_record; bind f6 \"+controls_record hop\"");
+  const auto hold = [&](const char* key) {
+    g.con.key(key, true);
+    g.con.execute("");
+    g.frame();
+    CHECK(g.deck.recording());
+    for (int i = 0; i < 4; i++) g.key(kW, i % 2 == 0);
+    g.con.key(key, false);
+    g.con.execute("");
+    g.frame();
+    CHECK(!g.deck.recording());
+  };
+  hold("f5");
+  hold("f6");
+  hold("f6");
+  // Down and up before a picture came: nothing.
+  g.con.key("f5", true);
+  g.con.key("f5", false);
+  g.con.execute("");
+  g.frame();
+  CHECK(!g.deck.recording());
+  std::vector<std::string> names;
+  for (const auto& e : std::filesystem::directory_iterator(g.dir / "controls"))
+    names.push_back(e.path().filename().string());
+  std::ranges::sort(names);
+  CHECK(names.size() == 3 && names[0].starts_with("dm3-"));
+  CHECK(names[1] == "hop-2.controls" && names[2] == "hop.controls");
+}
+
+TEST(the_player_watched_in_a_demo_is_recorded_and_played) {
+  Game g(folder());
+  gi::Watched w;
+  w.player = 2;
+  w.name = "Fifi";
+  w.place.at[0] = 300;
+  g.watched = {w};
+  g.con.execute("controls_record fifi");
+  g.frame();
+  CHECK(!g.deck.recording());  // no commands in it, and this game has no movement to try
+  w.has_commands = true;
+  g.watched = {w};
+  g.con.execute("controls_record fifi");
+  g.frame();
+  CHECK(g.deck.recording());
+  for (int i = 0; i < 40; i++) {
+    w.t += 0.01;
+    w.place.at[0] += 1;
+    w.commands = {{.seconds = 0.01, .forward = 1, .also = {}}};
+    g.watched = {w};
+    g.key(kW, i % 2 == 0);  // the watcher's own hands are no part of it
+  }
+  w.player = 5;
+  g.watched = {w};
+  g.frame();
+  CHECK(!g.deck.recording());
+  g.watched.clear();
+  g.con.execute("controls_play fifi fast");
+  g.frame();
+  g.play_out();
+  CHECK_MSG(std::abs(g.x - 340) < 0.5, std::to_string(g.x));
 }

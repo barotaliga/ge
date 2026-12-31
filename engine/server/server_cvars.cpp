@@ -251,7 +251,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   const std::string demo_inputs = std::to_string(c.demo_inputs);
   bind("sv_demo_inputs", demo_inputs, cn::kServer,
        "Whether the server's recordings and its TV broadcast keep what every player pressed: the "
-       "buttons held, the view's angles and the moves, command by command.",
+       "buttons held, the view's angles and the moves, command by command. A spectator whose game "
+       "asks gets those of the player they watch.",
        CvarKind::integer, 0, 1,
        "0: none, a recording holds where players were and no more; 1: every player's input (the "
        "default), read by a keys overlay, a referee and anyone who studies how a player moves",
