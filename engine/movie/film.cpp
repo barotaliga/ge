@@ -36,6 +36,16 @@ bool take_number(std::string_view& s, double& out) {
 
 }  // namespace
 
+bool read_film_kind(std::string_view word, FilmOptions& o) {
+  o.prores.reset();
+  if (word == "prores" || word == "prores422hq") o.prores = capture::ProRes::k422Hq;
+  if (word == "prores422") o.prores = capture::ProRes::k422;
+  if (word == "prores4444") o.prores = capture::ProRes::k4444;
+  const bool editor = o.prores || word == "editor" || word == "lossless";
+  if (editor || word == "upload") o.kind = editor ? FilmKind::editor : FilmKind::upload;
+  return editor || word == "upload";
+}
+
 bool read_film_size(std::string_view word, FilmOptions& o) {
   if (word == "rough") word = "640x360@30";  // to see how it goes
   double a = 0, b = 0, fps = 0;
@@ -70,7 +80,14 @@ bool read_film_size(std::string_view word, FilmOptions& o) {
 }
 
 capture::EditorMovOptions SaveFilm::editor_options() const {
-  return {opt_.width, opt_.height, opt_.fps, audio::kRate, {"Voices", "Effects", "Music"}};
+  capture::EditorMovOptions o;
+  o.width = opt_.width;
+  o.height = opt_.height;
+  o.fps = opt_.fps;
+  o.rate = audio::kRate;
+  o.stems = {"Voices", "Effects", "Music"};
+  o.prores = opt_.prores;
+  return o;
 }
 
 int64_t SaveFilm::expected_bytes() const {

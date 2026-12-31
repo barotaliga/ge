@@ -164,7 +164,7 @@ among the game's own.
 | `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
 | `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
 | `movie_trace` | § What looks wrong |
-| `movie_save <file> [upload or editor] [size] [from] [to] [scene <scene>]` | § Saving it |
+| `movie_save <file> [upload, editor or prores] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
 | `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
@@ -238,6 +238,20 @@ It is large, at most:
 | --- | --- | --- |
 | 1920 x 1080 | 11 GB a minute | 22 GB a minute |
 | 3840 x 2160 | 45 GB a minute | 90 GB a minute |
+
+**`prores`**, on a Mac: the same `.mov` with Apple ProRes 422 HQ pictures, made by the system's own
+encoder: about a seventh of the size, and nothing the eye finds missing. `prores422` is a third smaller
+again, `prores4444` keeps the colours as sharp as the light. About:
+
+| | 1080p30 | 1080p60 | 4K60 |
+| --- | --- | --- | --- |
+| `prores422` | 1.1 GB a minute | 2.2 | 8.8 |
+| `prores` (422 HQ) | 1.7 | 3.3 | 13 |
+| `prores4444` | 2.5 | 5 | 20 |
+
+ProRes encoders are Apple's to license (its public description, SMPTE RDD 36, speaks of encoder
+licensees), so the engine has none of its own: on Windows and Linux the command says so and offers the
+lossless film, which the same editors read.
 
 The save is refused at once when the disk has no room for it.
 
