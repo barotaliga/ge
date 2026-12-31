@@ -41,7 +41,9 @@ struct WorldEntity {
   Vec3f view_angles;     // a player's view, degrees
   int flags = 0;         // the loop's flags (on the ground, in water, ...)
   int waterlevel = 0;    // 0 dry .. 3 under
-  int modelindex = 0;    // the model list's index; 0 none
+  int watertype =
+      0;  // what in (hull.hpp's contents numbers), read only while `waterlevel` is over 0
+  int modelindex = 0;  // the model list's index; 0 none
   int frame = 0, skin = 0, colormap = 0, effects = 0;
   // It turns about its yaw on the viewer's own clock, 100° a second (an item lying about), its own
   // angles set aside: what a runner whose `effects` are its own game's bits says to every reader.

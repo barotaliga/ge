@@ -194,6 +194,13 @@ void add_control_cvars(console::Console& con, Controls& c);
 double yaw_per_count(const Controls& c);
 // The same up and down (`m_pitch`).
 double pitch_per_count(const Controls& c);
+// The degrees a count turns the view to the right and down with everything in force (the lens,
+// m_invert), as `turn_view` turns it with no m_accel; 0 on an axis the mouse moves him by instead
+// (+strafe, `lookstrafe`, `freelook` off).
+struct MouseDegrees {
+  double right = 0, down = 0;
+};
+MouseDegrees mouse_degrees(const Controls& c);
 
 // The moves the buttons hold; the impulse waiting is taken. Letting +mlook go with `lookspring`
 // on and `freelook` off levels the pitch (`center`), as `centerview` does. With `held_parts`, each

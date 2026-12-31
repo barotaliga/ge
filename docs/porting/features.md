@@ -9,6 +9,9 @@ left out breaks no test: the player only finds a game with less in it than the o
 **How to go down it.** Read it on the first day beside [`hooks.md`](hooks.md) and copy both into the
 ledger: many rows are decided by the first map, figure or recording read ([README](README.md)
 § From the first day). Go down it again before the port is called done.
+`node tools/port-features.mjs --game=<id>` lists the row members named here that the game's module
+never fills, and `make agents-check` holds this page to the finished rows (M146 on), so one missing
+here fails.
 
 **How to read a row.**
 - *A game connects it by*: `Row::member` is a member of a row in [`hooks.md`](hooks.md), left null by
@@ -142,6 +145,7 @@ and another did not is on in its own game and off in the others
 | A demo as a video, captions | `engine/capture/`, `client/demos/demo_video.hpp`, `demo_caption.hpp` | its recording | lab `se-demo-video` | a command |
 | The demo benchmark | `client/demos/timedemo.hpp` | its recording | lab `se-timedemo` | a command |
 | What a recording says about itself, in the file or beside it (M164, M165, M166, M184) | `engine/replay/metadata.hpp`, `client/demos/demo_metadata.hpp`, `demo_facts.hpp`, `demo_beside.hpp`, `demo_embed.hpp` | `ClientModule::metadata_readers`, `ClientModule::metadata_games`, `ClientModule::metadata_words`; its server's statistics by `ServerGame::demo_match`; its own format carrying it by an `<id>_metadata_embed` ([demos](demos.md) § Adding a game) | `replay metadata <demo>`, `replay index <folder>`; `shooters_edge_demo_metadata_test`, `shooters_edge_demo_embed_test` | on |
+| A game's own packing of a recording (M23o) | `client/demos/demo_archive.hpp`, `demo_pack.hpp` (`unwrap_recording`) | `ClientModule::packing`, when its recordings come in one ([demos](demos.md) § A game's own packing); else nothing. Now: QuakeWorld's `.mvdz` | `secli demos convert final.mvd final.mvdz`; `shooters_edge_q1_mvdz_test` | on where there is one |
 | Recordings merged and trimmed (`replay merge --trim`, M161) | `client/demos/demo_trim.hpp` | `ClientModule::demo_trim` | lab `se-replay-merge`; `shooters_edge_demo_trim_test` | a command |
 | A picture of every match in a demo or a folder of them: the map's intermission view with the final scores over it (`-demopictures`, `secli demos pictures`, M167) | `client/demos/demo_pictures.hpp`, `client/content/map_still.hpp`, `menu/recorded_board.hpp`, `client/hud/board_draw.hpp` | nothing beyond what DEMOS asks: its metadata's words, a scoreboard (`ClassicBoard`, or `GameAdapter::hub_board`). Tried in Quake, QuakeWorld, Quake II and Quake III Arena; Return to Castle Wolfenstein untried | `secli demos pictures <folder> --out=<dir>`; `shooters_edge_demo_pictures_test` | when run |
 | Several players' demos of one match watched as one: jump to the next player (`playdemo <demo> <demo> ...`, `demo_view`, M168) | `client/demos/demo_together.hpp`, `client/demos/together_play.hpp`, `client/demos/demo_timeline.hpp` | nothing beyond its demo reader: whose eyes, the names, the map, and the server's time a frame or the lines and frags every player saw. Tried in Quake, QuakeWorld, Quake II and Quake III Arena; Return to Castle Wolfenstein untried | lab `se-replay-merge`; `shooters_edge_demo_together_test` | when named, or a merged `.geds` |

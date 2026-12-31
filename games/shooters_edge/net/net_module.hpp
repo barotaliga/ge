@@ -233,11 +233,16 @@ struct NetModule {
   ModuleListen listen{};
   // THE WINDOW'S OWN PLAYER ON THE WINDOW'S OWN SERVER (client/listen/host_local.hpp), for a game
   // whose matches are its server's: `served` is that server's game (`server_game`'s `create`), `r`
-  // the window's join to it. `served_player` reads where he stands as the server has him, and
-  // `serve_player_at` stands him somewhere (GameModule::place_player's rule); false when he is not
-  // alive in it. Null: the window's own rules hold its player.
+  // the window's join to it. `served_player` reads how he stands as the server has him (false
+  // when he does not play in it; dead, he does), and `serve_player_at` stands him somewhere
+  // (GameModule::place_player's rule; false when he is not alive). Null: the window's own rules
+  // hold its player.
   bool (*served_player)(const Remote& r, void* served, server::PlayerPlace& out) = nullptr;
   bool (*serve_player_at)(const Remote& r, void* served, const server::PlayerPlace& at) = nullptr;
+  // The level's own opening passed (a briefing left, a scripted scene skipped), so that a recording
+  // made after it begins as soon as he stands. Called each frame from when a recording's map is in
+  // until he plays in it, never while one is made or played. Null: its levels begin at once.
+  void (*serve_past_opening)(const Remote& r, void* served) = nullptr;
   // Its face on the forward (net/module_forward.hpp).
   ModuleForward forward{};
 

@@ -438,7 +438,7 @@ Two questions, one setting each:
 | Quake, QuakeWorld | yes, in whole pixels | yes | the letters are pixel art; other steps blur them |
 | Quake II | yes, in whole pixels | yes | its own `ui_scale` (1 to 10: that many pixels to one of the game's) wins while it is set |
 | Quake III | yes | yes, on every page of rows | the main menu, the player's page, the tiers and hosting are pictures laid out for one size |
-| Wolfenstein | yes | yes, on every page of rows | its backdrop and flaming name keep the whole screen; the words shrink on it |
+| Wolfenstein | yes | yes, on every page of rows | its backdrop and flaming name keep the whole screen; under the name the title, the window and the foot are one block, which grows taller for more rows, never wider. The main menu's words stay on their line at the foot |
 | Shooter's Edge look | yes | yes | |
 
 ### Where it lives

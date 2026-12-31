@@ -2,14 +2,14 @@
 // adapter. A stone hall at night lit only by fire: four wall torches on iron brackets, a brazier,
 // three candles on a table; seen with the flames' lights off and on; a torch close up over half a
 // second; the four kinds (a candle, a torch, a brazier, a camp fire) side by side; a torch in
-// still air, a breeze and a draught; and the blackbody's colours the gas is painted with. It
-// holds a flame behind a wall to adding nothing (the march stops at the depth), a flame's light
-// to lighting the hall and the gas to burning warm and bright, and fails on a GPU error or a
-// pipeline made after load.
+// still air, a breeze and a draught, and as a runner and a rocket go by it; and the blackbody's
+// colours the gas is painted with. It holds a flame behind a wall to adding nothing (the march
+// stops at the depth), a flame's light to lighting the hall and the gas to burning warm and bright,
+// and fails on a GPU error or a pipeline made after load.
 //
 // ge:summary Lab: flames drawn as gas and their light: a torch-lit hall, kinds, wind, blackbody
 // ge:keywords lab gpu flames fire torch candle brazier campfire blackbody flicker wind hall
-// ge:keywords flame-light filmstrip occlusion
+// ge:keywords flame-light filmstrip occlusion passing-body wake bend_flame
 // ge:skill render labs
 // ge:test tests/render_flame_test.cpp
 #include <algorithm>
@@ -28,6 +28,7 @@
 #include "render/flame.hpp"
 #include "render/lights.hpp"
 #include "render/surface.hpp"
+#include "wind/passing.hpp"
 
 namespace {
 
@@ -145,6 +146,20 @@ gr::Flame post_torch(double wind) {
   gr::Flame f = gr::torch_flame(base, 99);
   f.wind[0] = static_cast<float>(wind);
   return f;
+}
+
+// The middle `across` columns of a picture.
+gl::Picture middle(const gl::Picture& p, int across) {
+  gl::Picture out = gl::create_picture(across, p.height, {0, 0, 0});
+  const int skip = (p.width - across) / 2;
+  for (int y = 0; y < p.height; ++y) {
+    for (int x = 0; x < across; ++x) {
+      const size_t from = (static_cast<size_t>(y) * p.width + x + skip) * 4;
+      const size_t to = (static_cast<size_t>(y) * across + x) * 4;
+      for (size_t q = 0; q < 4; ++q) out.rgba[to + q] = p.rgba[from + q];
+    }
+  }
+  return out;
 }
 
 std::vector<gr::LocalLight> lights_of(const std::vector<gr::Flame>& flames) {
@@ -307,6 +322,79 @@ void lit_wall(gl::Lab& lab, ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h
            sheet, Det::measured);
 }
 
+// The torch on its post as something goes by along +x, `off` m in front of the flame.
+struct Passer {
+  const char* name;
+  ge::wind::Body body;
+  double speed, off, below;  // m/s; m; m its middle is under the fuel
+};
+constexpr Passer kPassers[] = {{"runner", ge::wind::kRunner, 8, 0.7, 0.4},
+                               {"runner-far", ge::wind::kRunner, 8, 2, 0.4},
+                               {"walker", ge::wind::kRunner, 2, 0.7, 0.4},
+                               {"rocket", ge::wind::ball_body(0.07), 20, 0.2, -0.2},
+                               {"rocket-far", ge::wind::ball_body(0.07), 20, 0.7, -0.2},
+                               {"grenade", ge::wind::ball_body(0.07), 12, 0.2, -0.2}};
+
+// The flame `after` s once it has gone by; `most` the farthest it has leaned, m/s of air.
+gr::Flame passed_torch(const Passer& p, double after, double* most = nullptr) {
+  gr::Flame f = post_torch(0);
+  ge::wind::PassingAir air;
+  gr::FlameBend bend;
+  constexpr double kFrame = 1.0 / 60;
+  const int last = static_cast<int>(std::lround(after / kFrame));
+  for (int i = -60; i <= last; ++i) {
+    const double at_t = 10 + i * kFrame;
+    const double way = p.speed * i * kFrame;
+    const double body_at[3] = {f.base[0] + way, f.base[1] - p.below, f.base[2] - p.off};
+    const double v[3] = {p.speed, 0, 0};
+    if (way < 10) ge::wind::pass_body(air, 1, p.body, body_at, v, at_t);
+    ge::wind::settle(air, at_t);
+    const ge::wind::Air a =
+        ge::wind::passing_at(air, f.base[0], f.base[1] + 0.5 * f.height_m, f.base[2], at_t);
+    const double moves[3] = {a.x, a.y, a.z};
+    gr::bend_flame(f, bend, moves, kFrame);
+    if (most) *most = std::max(*most, ge::core::hypot(double{f.wind[0]}, double{f.wind[2]}));
+  }
+  return f;
+}
+
+void passing(gl::Lab& lab, ge::gpu::Device& d, Scene& s, double t, uint32_t w, uint32_t h) {
+  for (const Passer& p : kPassers) {
+    double most = 0;
+    const gr::Flame f = passed_torch(p, 4.5, &most);
+    lab.metric(std::string("passing.") + p.name, most, "m/s");
+    if (ge::core::hypot(double{f.wind[0]}, double{f.wind[2]}) > 0.02)
+      lab.fail(std::string("the flame still leans 4.5 s after the ") + p.name,
+               "a wake is over in wind::kPassingLife: see bend_flame. Skill: render.");
+  }
+  constexpr double kAfter[6] = {-0.5, 0.05, 0.25, 0.5, 1, 3};
+  const int cell = static_cast<int>(w) / 4;
+  gl::Picture sheet = gl::create_picture(cell * 6, static_cast<int>(h) / 2 * 2, {0, 0, 0});
+  for (int row = 0; row < 2; ++row) {
+    for (int k = 0; k < 6; ++k) {
+      const std::vector<gr::Flame> one = {passed_torch(kPassers[row == 0 ? 0 : 3], kAfter[k])};
+      const std::vector<gr::LocalLight> its = lights_of(one);
+      const double mid[3] = {kPost[0], kPost[1] + 2.6, kPost[2]};
+      const double eye_at[3] = {mid[0], mid[1] + 0.1, mid[2] - 0.95};
+      gr::FrameView c = look(eye_at, mid, t + kAfter[k]);
+      const double ground[3] = {kPost[0], 0.1, kPost[2] - 0.6};
+      c.lamp_lux = std::max(gr::lamp_lux_at(its, ground, t), 0.5);
+      paste(sheet, middle(half(draw(d, s, c, its, one)), cell), k * cell,
+            row * static_cast<int>(h) / 2);
+    }
+  }
+  lab.shot(
+      {"passing",
+       "A RUNNER AND A ROCKET GO BY A TORCH",
+       "Above, a runner at 8 m/s 0.7 m in front of the torch; below, a rocket at 20 m/s 0.2 m in "
+       "front of it, both left to right (wind/passing.hpp, bend_flame): half a second before, "
+       "then 0.05, 0.25, 0.5, 1 and 3 s after.",
+       "upright first and last; the runner first pushes it back the way he came from, then his "
+       "wake draws it after him; the rocket's narrow wake only bends it after",
+       {{"width", lab.arg("width")}}},
+      sheet, Det::measured);
+}
+
 void run(gl::Lab& lab) {
   const auto w = static_cast<uint32_t>(lab.arg_num("width"));
   const uint32_t h = w * 9 / 16;
@@ -321,7 +409,7 @@ void run(gl::Lab& lab) {
   lab.metric("campfire.candela", gr::flame_light(gr::campfire_flame(origin, 1)).candela, "cd");
 
   const std::vector<std::string> ids = {"hall-dark", "hall-lit", "torch-close", "lit-wall",
-                                        "kinds",     "wind",     "camp"};
+                                        "kinds",     "wind",     "passing",     "camp"};
   auto device = ge::gpu::create_device({.label = "gpu-flames", .validation = 1});
   if (!device) {
     if (gpu_required()) {
@@ -502,17 +590,7 @@ void run(gl::Lab& lab) {
       const double ground[3] = {kPost[0], 0.1, kPost[2] - 0.6};
       c.lamp_lux = std::max(gr::lamp_lux_at(its, ground, t), 0.5);
       const gl::Picture p = draw(d, s, c, its, one);
-      // The middle third of each view, side by side.
-      gl::Picture third =
-          gl::create_picture(static_cast<int>(w) / 3, static_cast<int>(h), {0, 0, 0});
-      for (int y = 0; y < third.height; ++y) {
-        for (int x = 0; x < third.width; ++x) {
-          const size_t from = (static_cast<size_t>(y) * p.width + x + third.width) * 4;
-          const size_t to = (static_cast<size_t>(y) * third.width + x) * 4;
-          for (size_t q = 0; q < 4; ++q) third.rgba[to + q] = p.rgba[from + q];
-        }
-      }
-      paste(sheet, third, k * third.width, 0);
+      paste(sheet, middle(p, static_cast<int>(w) / 3), k * static_cast<int>(w) / 3, 0);
     }
     lab.shot({"wind", "A TORCH IN STILL AIR, A BREEZE AND A DRAUGHT",
               "The torch on its post with the air moving left to right at 0, 1 and 3 m/s "
@@ -523,6 +601,7 @@ void run(gl::Lab& lab) {
               inputs},
              sheet, Det::measured);
   }
+  passing(lab, d, s, t, w, h);
   // A camp fire from two metres over a second, and what the closest looks cost.
   {
     const double mid[3] = {kCamp[0], kCamp[1] + 0.5, kCamp[2]};
