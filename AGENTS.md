@@ -38,6 +38,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/rendering.md`](docs/rendering.md) | The GPU backend (Dawn), the frame's pass table, every rendering technique and why, budgets, lab hooks, and what was considered and not taken |
 | [`docs/perf.md`](docs/perf.md) | The performance ledger: every speed-up, before and after, and how it was measured |
 | [`docs/hud.md`](docs/hud.md) | The HUD as data: elements and channels, the layout as `hud_` cvars the game sets and the player tunes, skins, the instruments, the minimap, the edit mode (M10d–M10h) |
+| [`docs/menu-modern.md`](docs/menu-modern.md) | The one modern menu of every classic game (`menu_modern`, M169): the tree page by page, names, values, simple and advanced, how it goes with `cr_menu`, what left the menus |
 | [`docs/input.md`](docs/input.md) | Input devices: the layers, the model, actions and bindings, raw mouse, wheels and force feedback, gamepads, touch, players, recording, the labs and the decisions |
 | [`docs/camera.md`](docs/camera.md) | The camera: the pose, the followers, the subject, the rigs (first person, boom, mounted, orbit, planted, free), the modifiers, the world's queries, the transitions, the stack, the cvars, the labs and the research |
 | [`docs/movement.md`](docs/movement.md) | Character movement for the first-person games (`kits/move`, GPL): the knobs and presets, the step's model (friction, the acceleration rule and strafe jumping, jumps, steps, slopes, crouch, slide), the world's trace, cvars, what a camera reads, water, the labs |
