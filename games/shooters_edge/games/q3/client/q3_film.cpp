@@ -122,7 +122,8 @@ Q3SceneFigure figure(const FilmBody& b, bool own, int32_t now) {
   } else if (torso < gc::kQ3TorsoGesture ||
              (torso >= gc::kQ3LegsWalkCrouched && torso <= gc::kQ3LegsTurn)) {
     // The legs' own clip, so the body does nothing of its own: it holds its weapon, or fires it.
-    if (torso >= gc::kQ3LegsWalkCrouched && !b.moving) legs = torso;
+    // One the film carries (a jump, a lift) walks no way of its own, so it takes the clip too.
+    if (torso >= gc::kQ3LegsWalkCrouched && (!b.moving || legs == gc::kQ3LegsIdle)) legs = torso;
     constexpr double kAttackS = 0.4;
     const bool fires = b.fired_s >= 0 && b.fired_s < kAttackS;
     torso = fires ? (fist ? gc::kQ3TorsoAttack2 : gc::kQ3TorsoAttack)
