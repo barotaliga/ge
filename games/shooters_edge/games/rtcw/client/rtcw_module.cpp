@@ -26,6 +26,7 @@ namespace shooters_edge::client {
 void rtcw_demo_board(const DemoState& s, DemoBoard& b);  // rtcw_demo_board.cpp
 bool rtcw_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
                std::vector<uint8_t>& out, std::string& error);  // rtcw_trim.cpp
+constexpr std::string_view kMetadataGames[] = {"rtcw"};
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kRtcwMetadataReader};
 
 extern const ClientModule rtcw_client_module;
@@ -35,6 +36,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .demo_next = &rtcw_play_next,
                                       .demo_board = &rtcw_demo_board,
                                       .metadata_readers = kMetadata,
+                                      .metadata_games = kMetadataGames,
                                       .metadata_words = &rtcw_metadata_words,
                                       .demo_trim = &rtcw_trim,
                                       .sample_recording = &rtcw_sample_match,

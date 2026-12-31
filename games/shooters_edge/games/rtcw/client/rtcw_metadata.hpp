@@ -13,16 +13,18 @@
 // - THE WINNER is the side the server names: with an objective done the scores say nothing of it.
 // - A STOPWATCH's two rounds are two matches, each with its number.
 //
-// A CAMPAIGN'S LEVEL is a match of one player with its skill, its secrets and how it ended.
+// A CAMPAIGN'S LEVEL is a match of one player with its skill, its secrets, treasure and objectives,
+// and how it ended.
 //
-// WHAT THE STANDARD HAS NO MEMBER FOR is written under names of our own: `x_ge_round`,
-// `x_ge_objectives` (each with who held it at the end), a player's `x_ge_class`, a level's
-// `x_ge_objectives_done`, `x_ge_objectives_total`, `x_ge_treasure` and `x_ge_treasure_total`. The
-// other side's classes are not told to a player, so they are left out.
+// - THE OBJECTIVES are the map's, each with who holds it. Whose task one is follows from who held
+// it
+//   when the round began (net/rtcw_match_words.hpp), so of a round whose beginning is not in the
+//   recording only their names are told.
+// - THE CLASSES of the other side are not told to a player, so they are left out.
 //
 // ge:summary Return to Castle Wolfenstein's recordings read into demo metadata
 // ge:keywords rtcw demo-metadata dm_49 dm_60 obituary-event scores warmup stopwatch round class
-// ge:keywords objectives winner axis allies campaign level secrets treasure x_ge_class
+// ge:keywords objectives winner axis allies campaign level secrets treasure
 // ge:skill shooter replay
 // ge:test tests/rtcw_metadata_test.cpp
 #pragma once

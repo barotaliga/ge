@@ -1,7 +1,7 @@
 // A finished round told (rtcw_match_report.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's finished round as a match report and as demo metadata
-// ge:keywords rtcw match-report demo_match kills by_cause winner objectives class left
+// ge:keywords rtcw match-report demo_match kills by_cause winner objectives left
 // ge:skill net shooter
 // ge:test tests/rtcw_match_dedicated_test.cpp
 #include "shooters_edge/games/rtcw/net/rtcw_match_report.hpp"
@@ -25,7 +25,7 @@ namespace sv = shooters_edge::server;
 namespace md = ge::replay::metadata;
 namespace g3 = ge::gen3;
 
-constexpr size_t kTextMatch = 15, kTextObjectives = 18, kTextHeldBy = 24;
+constexpr size_t kTextMatch = 15, kTextObjectives = 18;
 constexpr int32_t kMostObjectives = 6, kMostPing = 999;
 
 // Neither colours nor signs no other program shows.
@@ -72,17 +72,23 @@ std::vector<sv::RtcwMatchGone> told_of(const RtcwMpServe& serve, size_t& left_fr
   return all;
 }
 
-RtcwHeldObjectives objectives_of(const sv::RtcwGameRules& r) {
-  RtcwHeldObjectives out;
+// `began_ms`: when the round began in the recording.
+std::vector<md::Objective> objectives_of(const sv::RtcwGameRules& r, int64_t began_ms) {
+  std::vector<md::Objective> out;
+  const int32_t defender = rtcw_task_defender(r.set.game_type, sv::rtcw_match_defender(r));
   const int32_t all =
       std::clamp(g3::packet_number(g3::packet_info_value(r.texts[kTextMatch], "numobjectives")), 0,
                  kMostObjectives);
   for (size_t n = 0; n < size_t(all); ++n) {
-    std::string name =
-        plain(g3::packet_info_value(r.texts[kTextObjectives + n], "short_axis_desc"));
-    const std::string held = g3::packet_info_value(r.texts[kTextHeldBy + n], "status");
-    if (!name.empty())
-      out.emplace_back(std::move(name), held.empty() ? -1 : g3::packet_number(held));
+    const std::string& text = r.texts[kTextObjectives + n];
+    const sv::RtcwHeld& held = r.match.held[n];
+    RtcwTask task{.brief = {plain(g3::packet_info_value(text, "short_axis_desc")),
+                            plain(g3::packet_info_value(text, "short_allied_desc"))},
+                  .began = held.began.value_or(-1),
+                  .holder = held.now};
+    if (held.since_ms) task.changed_ms = began_ms + (*held.since_ms - r.game.start_time);
+    if (md::Objective told = rtcw_objective_told(task, defender); !told.name.empty())
+      out.push_back(std::move(told));
   }
   return out;
 }
@@ -120,20 +126,26 @@ bool rtcw_match_report(RtcwMpServe& serve, std::string_view map, ge::net::MatchR
   return true;
 }
 
+void rtcw_game_told(std::string_view mod, md::Demo& demo) {
+  demo.game = "rtcw";
+  if (!mod.empty() && mod != "main") demo.mod.emplace().id = std::string(mod);
+}
+
 void rtcw_match_told(const RtcwMpServe& serve, std::string_view mod, md::Demo& demo,
                      md::Match& match) {
   const sv::RtcwGameRules& r = serve.rules;
-  demo.game = "rtcw";
-  if (!mod.empty() && mod != "main") demo.mod.emplace().id = std::string(mod);
+  rtcw_game_told(mod, demo);
   match.mode_name = std::string(rtcw_mode_words(r.set.game_type).name);
   if (r.match.round.limit_minutes > 0)
     match.limits.emplace().time_ms = std::llround(r.match.round.limit_minutes * 60000);
   const int32_t won = sv::rtcw_match_winner(r);
   if (won == 0 || won == 1) match.winner.emplace().team = std::string(kRtcwSideWords[size_t(won)]);
   if (r.set.game_type == ge::classic::kRtcwGameStopwatch)
-    rtcw_set_more(match.more, kRtcwMoreRound, ge::core::JsonNode::of_number(r.match.round.number));
-  if (const RtcwHeldObjectives all = objectives_of(r); !all.empty())
-    rtcw_set_more(match.more, kRtcwMoreObjectives, rtcw_objectives_told(all));
+    match.round = rtcw_round_told(r.match.round.number, r.match.round.limit_minutes);
+  // The clock stopped where the match's end is.
+  const int64_t began_ms = match.end_ms.value_or(round_ms(r)) - round_ms(r);
+  if (std::vector<md::Objective> all = objectives_of(r, began_ms); !all.empty())
+    match.objectives = std::move(all);
   if (!match.players) return;
   size_t left_from = 0;
   const std::vector<sv::RtcwMatchGone> everyone = told_of(serve, left_from);
@@ -142,8 +154,7 @@ void rtcw_match_told(const RtcwMpServe& serve, std::string_view mod, md::Demo& d
     md::MatchPlayer& to = (*match.players)[n];
     if (n >= left_from) to.left = true;
     if (p.play_as >= 0 && size_t(p.play_as) < kRtcwClassWords.size())
-      rtcw_set_more(to.more, kRtcwMoreClass,
-                    ge::core::JsonNode::of_string(std::string(kRtcwClassWords[size_t(p.play_as)])));
+      to.role = std::string(kRtcwClassWords[size_t(p.play_as)]);
     md::Stats& did = to.stats ? *to.stats : to.stats.emplace();
     did.kills = p.tally.kills;
     did.world_deaths = p.tally.mishaps;
