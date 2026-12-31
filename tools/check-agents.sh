@@ -14,6 +14,8 @@
 #   - every plugin keeps the plugin contract (tools/check-plugins.mjs);
 #   - every roadmap row's file has its header, and no table lists the rows (tools/check-goals.mjs,
 #     which writes docs/roadmap.md);
+#   - the porting checklist names every finished row, and only members and tests that exist
+#     (tools/port-features.mjs);
 #   - every lab's LabSpec reads off its source, and no table lists the labs (tools/check-labs.mjs,
 #     which writes docs/lab-list.md).
 #
@@ -78,6 +80,7 @@ done < <(git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' '*.h'
 node tools/agents-index.mjs --check || fail=1
 node tools/check-plugins.mjs || fail=1
 node tools/check-goals.mjs || fail=1
+node tools/port-features.mjs || fail=1
 node tools/check-labs.mjs || fail=1
 node tools/skill-lessons.mjs --check || fail=1
 node tools/clean-room.mjs selftest >/dev/null || fail=1
