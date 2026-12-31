@@ -95,8 +95,8 @@ bool take_own(const vfs::SearchPath& own, const OwnWalk& walk, const FileList& l
   };
   for (const std::string& n : list.need) {
     if (vfs::find(own, n) == nullptr) {
-      error = "This hub sends only free content, and the map " + std::string(map_name(n)) +
-              " is not free. Choose your own copy of the game on the Your files page, then load "
+      error = "This hub does not send the map " + std::string(map_name(n)) +
+              ". Choose your own copy of the game on the Your files page, then load "
               "this page again.";
       return false;
     }

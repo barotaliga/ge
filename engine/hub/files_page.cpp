@@ -88,11 +88,11 @@ bool files_answer(const HubSpec& spec, const Site& site, std::string_view target
   if (path != "/files" || !draws_files(spec)) return false;
   std::string h = head(spec, "Your files", false, 0) + nav(spec, "Your files") +
                   "<main class=\"acct prefs\"><h2>Your files</h2><p>";
-  h += site.free()
-           ? "This hub sends only free content. For the rest, choose the folder of your own "
-             "copy of the game, and the pages here draw from it."
-           : "Have the game yourself? Choose its folder, and the pages here use your files "
-             "and download less.";
+  h += site.free() ? "This hub does not send all of a game's files. For the rest, choose the "
+                     "folder of your own "
+                     "copy of the game, and the pages here draw from it."
+                   : "Have the game yourself? Choose its folder, and the pages here use your files "
+                     "and download less.";
   h += "</p><p>Your files are copied into this browser and never sent to the hub, even if the "
        "browser calls it an upload when it asks you.</p>";
   if (site.games != nullptr && !site.games->list().empty()) {
@@ -109,7 +109,8 @@ bool files_answer(const HubSpec& spec, const Site& site, std::string_view target
 
 std::string free_note(const Site& site) {
   if (!site.free()) return "";
-  return "<p class=\"small\">This hub sends only free content. The rest comes from your own "
+  return "<p class=\"small\">This hub does not send all of the game's files. The rest comes from "
+         "your own "
          "copy of the game, chosen under <a href=\"/files\">Your files</a>.</p>";
 }
 

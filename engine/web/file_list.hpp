@@ -15,9 +15,10 @@
 // A pack's finer files (hub/finer.hpp) are listed the same way at `/content/<pack sha>.finer`, with
 // no pack line, and a line `more` while the hub is still making some.
 //
-// A hub that sends only free content (hub_send free) says so with a line `free`, and names what it
-// has not got, to be taken from the visitor's own copy (web/own_files.hpp): `own <name>` a file the
-// match can do without, `need <name>` one it cannot (its map).
+// A hub that sends no game files, or only free ones (hub_download 0 and 2), says so with a line
+// `free`, and names what it has not got, to be taken from the visitor's own copy
+// (web/own_files.hpp): `own <name>` a file the match can do without, `need <name>` one it cannot
+// (its map).
 //
 // A map the hub does not hold yet and is fetching itself (hub/map_backends.hpp) is answered 202
 // with a wait in the list's place: `ge-wait 1`, then `<bytes come> <bytes in all, 0 unknown>

@@ -184,8 +184,9 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
     } else if (key == "--lock") {
       ok = value == "0" || value == "1";
       out.lock = value == "1" ? 1 : 0;
-    } else if (key == "--send") {
-      out.send = value;
+    } else if (key == "--download") {
+      ok = value == "0" || value == "1" || value == "2";
+      if (ok) out.download = value[0] - '0';
     } else if (key == "--free") {
       out.free = value;
     } else if (key == "--cfg") {
@@ -350,8 +351,9 @@ std::string hub_help(const HubSpec& spec) {
          "the hub lacks is fetched from them into the viewer's folder (needs --viewer)\n"
          "  --lock=<0|1>              send the game's files locked, the keys only to this hub's "
          "own pages (default 1; it slows copying, it cannot stop it)\n"
-         "  --send=<all|free>         what is sent of a game: everything here (default), or only "
-         "what lies in --free, the rest from each visitor's own copy of the game\n"
+         "  --download=<0|1|2>        what is sent of a game: 0 nothing, 1 everything here "
+         "(default), "
+         "2 only what lies in --free; the rest from each visitor's own copy of the game\n"
          "  --free=<dir>              the folder of free content, laid out as --content\n"
          "  --cfg=<file>              the settings file read first (default hub.cfg in the "
          "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
@@ -426,7 +428,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   }
   if (relay_demos_on && o.archive.empty()) o.archive = "hub-archive";
   Lock lock;
-  if (!hub_send_ready(o, error) || (o.lock != 0 && !lock.open(o.archive, error))) {
+  if (!hub_download_ready(o, error) || (o.lock != 0 && !lock.open(o.archive, error))) {
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
     return 1;
   }
@@ -645,11 +647,11 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   // THE SEVERAL GAMES' OWN FILES (games.hpp), opened on a thread of their own: --content is handed
   // on as it is, a folder or a word the game knows.
   Games several;
-  const bool free = o.send == "free";
+  const bool free = o.download != 1;
   several.start(spec, games, o.content, free ? "" : o.viewer, true, free);
   if (free) http.free_dir = o.free;
   if (o.lock != 0) http.lock = &lock;
-  if (const std::string line = hub_send_warning(o); !line.empty())
+  if (const std::string line = hub_download_warning(o); !line.empty())
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
   if (!several.list().empty()) http.games = &several;
   // THE PACKS' FINER FILES (finer.hpp), kept with the packs: after `several`, whose files the game

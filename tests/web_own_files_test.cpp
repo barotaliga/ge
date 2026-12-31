@@ -52,6 +52,7 @@ ListedFile listed(const std::string& name, const std::string& text) {
 
 std::string names_of(const std::vector<NamedFile>& files) {
   std::vector<std::string> n;
+  n.reserve(files.size());
   for (const auto& [name, b] : files) n.push_back(name);
   std::sort(n.begin(), n.end());
   std::string out;

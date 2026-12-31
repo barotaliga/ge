@@ -92,7 +92,8 @@ struct HubOptions {
   // WHAT IS SENT (docs/hub.md § The lock, § Only free content): the game's files locked (lock.hpp),
   // and `all` the hub has or only what lies in the folder `free`.
   int lock = 1;
-  std::string send = "all", free;
+  int download = 1;  // 0 no game files, 1 all, 2 only what lies in `free`
+  std::string free;
   std::string cfg;  // the hub.cfg read ("" none was)
   bool help = false;
   // `--cfg-trace[=<setting>]`: say what was read and which place set what, and stop.

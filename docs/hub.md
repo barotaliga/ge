@@ -427,7 +427,7 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | When it stops | The page counts the download, then shows the viewer's own step (`#viewer-status`: the files, the map, the picture). A viewer that ends by itself (an abort, an error nobody caught) would leave its last step standing as if still at it, so the page takes those (`Module.onAbort`, `error`, `unhandledrejection`) and says that the game stopped, at which step and what it said last |
 | One thread | A hub page is one thread: the browser gives shared memory only to an isolated page, and Emscripten's C library then refuses every `std::thread` and `std::async`, which ends the program. A web viewer therefore brings its own `pthread_create` (`engine/web/inline_threads.cpp`): the work runs at once on the page's thread, whole, and is over when the call returns, so a fork and join, or a bake handed out beside the frames, gives the same bits later. A worker that waits to be woken cannot work there; its wait stops the viewer with those words |
 | A secure page | A browser gives WebGPU only to a SECURE page: https, or `localhost` on the hub's own machine. Plain http on any other host, `0.0.0.0` with it, has no WebGPU, so the page checks `isSecureContext` and `navigator.gpu` before it fetches the viewer and says which page to open instead. A hub bound to every address prints `http://localhost:<port>/`, and a request whose Host is `0.0.0.0` (or `[::]`) is redirected there (307, `local_host` in `engine/hub/http.hpp`). A hub read across a network needs the operator's https proxy (§ Hosting it) for its pictures |
-| Content rights | A hub serves only content its operator may share. One that may share only the free content says so with `hub_send free` (§ Only free content), and its visitors bring the rest |
+| Content rights | A hub serves only content its operator may share. One that may share none of it, or only the free content, says so with `hub_download 0` or `2` (§ Only free content), and its visitors bring the rest |
 
 ANOTHER RELAY'S BROADCAST (M102, `engine/hub/relays.hpp`). A server the hub reads by the game's
 own status query (`--browse-master`) may name relays that carry its match on the game's own stream
@@ -712,7 +712,8 @@ A build without classic enhance (`SE_MODULES`) upscales nothing and hands over w
 What the hub sends of a game is locked: each file sealed (XChaCha20-Poly1305) under a key of its own,
 which only the hub's pages are given and which they hold in memory. It makes the files awkward to
 save and useless when passed on. **It is no protection against somebody who means to have them:**
-the page must hold the key to draw, so a visitor who reads the page's memory has both. A hub that
+the page must hold the key to draw, so a visitor who reads the page's memory has both, and a
+program that asks for the keys as the page does gets them too. A hub that
 may not share a file must not send it (§ Only free content).
 
 | Piece | What it does |
@@ -737,8 +738,8 @@ The game names the folders of its install that hold them (`HubGame::own_folders`
 
 ## Only free content
 
-`hub_send free` with `hub_free <folder>` (laid out as `hub_content`) makes a hub send nothing of a game
-but what lies in that folder. The pages' pictures and letters come from it too, no maps are fetched
+`hub_download` says what a hub sends of a game: `0` nothing, `1` everything it has (the default), `2`
+only what lies in `hub_free <folder>` (laid out as `hub_content`). The pages' pictures and letters come from it too, no maps are fetched
 and nothing is upscaled for sending. What a match needs and the folder lacks is named in the file
 list (`own`, or `need` for the map), and the page takes it from the visitor's own copy, whose files
 also go over the free ones; a visitor without the map is told to choose their folder. The game may

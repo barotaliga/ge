@@ -30,7 +30,7 @@
 
 namespace ge::hub {
 
-inline constexpr int64_t kVisitS = 15 * 60;
+inline constexpr int64_t kVisitS = int64_t{15} * 60;
 inline constexpr size_t kMostVisits = 4096;
 
 // What a request to `/unlock/` says beside its path.

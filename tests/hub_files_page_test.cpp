@@ -1,10 +1,10 @@
-// engine/hub/files_page.hpp and hub_send free: the Your files page has a row a game with the
+// engine/hub/files_page.hpp and hub_download: the Your files page has a row a game with the
 // folders it keeps its packs in; a hub that sends only free content makes its packs of the free
 // folder, names what it lacks for the page to take from the visitor's own copy, serves nothing it
 // made or holds otherwise, and takes any map's name as one of the visitor's.
 //
 // ge:summary Test: the Your files page, and a hub that sends only free content
-// ge:keywords test hub files-page free-content hub_send own-files lock config
+// ge:keywords test hub files-page free-content hub_download own-files lock config
 // ge:skill net testing
 #include "hub/files_page.hpp"
 
@@ -143,18 +143,16 @@ TEST(a_visitor_plays_a_map_of_their_own) {
   CHECK(watch_answer(p, spec(), "/play/none", 0, f.site, a) && a.code == 404);
 }
 
-TEST(hub_send_is_checked_and_acted_on) {
+TEST(hub_download_is_checked_and_acted_on) {
   Fixture f;
   HubOptions o;
   std::string error;
   o.viewer = "v";
-  CHECK(hub_send_ready(o, error) && has(hub_send_warning(o), "hub_send free"));
+  CHECK(hub_download_ready(o, error) && has(hub_download_warning(o), "hub_download 0"));
   o.ip = "127.0.0.1";
-  CHECK(hub_send_warning(o).empty());
-  o.send = "some";
-  CHECK(!hub_send_ready(o, error) && has(error, "all or free"));
-  o.send = "free";
-  CHECK(!hub_send_ready(o, error) && has(error, "hub_free names no folder"));
+  CHECK(hub_download_warning(o).empty());
+  o.download = 2;
+  CHECK(!hub_download_ready(o, error) && has(error, "hub_free names no folder"));
   o.free = f.site.free_dir;
   o.content = "/games";
   o.archive = f.archive.dir;
@@ -162,6 +160,19 @@ TEST(hub_send_is_checked_and_acted_on) {
   f.list("open");
   const fs::path index = fs::path(content_dir(f.site)) / "content" / "map-open.txt";
   CHECK(fs::exists(index));
-  CHECK(hub_send_ready(o, error) && o.content == o.free && o.map_backends[""].empty());
+  CHECK(hub_download_ready(o, error) && o.content == o.free && o.map_backends[""].empty());
   CHECK(!fs::exists(index));
+  // A folder with a name the game reads as a word of its own is handed on in full.
+  const fs::path was = fs::current_path();
+  fs::create_directories(f.dir / "local");
+  fs::current_path(f.dir);
+  o.free = "local";
+  CHECK(hub_download_ready(o, error) && fs::path(o.content).is_absolute() && o.content == o.free);
+  fs::current_path(was);
+  // 0: out of an empty folder, whatever hub_free says.
+  o.download = 0;
+  CHECK(hub_download_ready(o, error) && fs::is_empty(o.content) && o.content == o.free);
+  CHECK(hub_download_warning(o).empty());
+  std::ofstream(fs::path(o.content) / "pak0.pak") << "x";
+  CHECK(!hub_download_ready(o, error) && has(error, "not an empty folder"));
 }

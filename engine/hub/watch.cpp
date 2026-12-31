@@ -857,7 +857,8 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
         ".wasm, .data, .json, .pak or .pk3");
   }
   if (is_pack(name) && site.free()) {
-    return refuse("this hub sends only free content; the page takes the rest from your own copy");
+    return refuse(
+        "this hub does not send all of a game's files; the page takes the rest from your own copy");
   }
   if (site.viewer_dir.empty()) {
     return refuse("this hub serves no viewer: start it with --viewer=<dir>, the build's " +

@@ -32,17 +32,17 @@
 // game (games.hpp), a map's index named by both (`content/map-<game>-<map>.txt`), since two games
 // may have maps of one name.
 //
-// ONLY FREE CONTENT (`Site::free_dir`, hub_send free): the packs are made out of the free folder,
-// and a name it lacks goes into the file list (`own`, or `need` for the map) for the page to take
-// from the visitor's own copy (web/own_files.hpp). A map it lacks is then a pack too, of what it
-// lacks.
+// ONLY FREE CONTENT (`Site::free_dir`, hub_download 0 and 2): the packs are made out of the free
+// folder, and a name it lacks goes into the file list (`own`, or `need` for the map) for the page
+// to take from the visitor's own copy (web/own_files.hpp). A map it lacks is then a pack too, of
+// what it lacks.
 //
 // ge:summary A demo's content pack: only the files it needs out of the hub's packs, zstd, by hash
 // ge:keywords hub content pack demo files minimal download zstd pak viewer cache content-address
 // ge:keywords demo_content content_answer demo_files file_needs_in map_content map_files
 // ge:keywords viewer_maps
 // ge:keywords play-page map-pack content-file file-list by-hash content_list_path
-// ge:keywords viewer_folders_hold_map fetched-map content_dir free-content hub_send
+// ge:keywords viewer_folders_hold_map fetched-map content_dir free-content hub_download
 // ge:skill net
 // ge:test tests/hub_content_test.cpp
 #pragma once
