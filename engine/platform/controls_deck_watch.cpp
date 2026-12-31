@@ -43,6 +43,7 @@ void ControlsDeck::begin_watch(const input::Watched& first) {
 }
 
 void ControlsDeck::watch_frame() {
+  if (!watch_) return;
   const auto seen = host_.watched();
   std::string why = seen.empty() ? "You no longer watch anyone." : "";
   for (const input::Watched& w : seen)
@@ -51,7 +52,9 @@ void ControlsDeck::watch_frame() {
 }
 
 void ControlsDeck::end_watch(const std::string& why) {
-  input::ControlsWatch w = *std::exchange(watch_, std::nullopt);
+  if (!watch_) return;
+  input::ControlsWatch w = std::move(*watch_);
+  watch_.reset();
   if (!why.empty()) console_.print(why);
   if (w.seconds() <= 0) {
     console_.print("Nothing was recorded: no time passed.");

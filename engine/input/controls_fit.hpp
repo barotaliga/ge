@@ -27,7 +27,7 @@
 
 namespace ge::input {
 
-// The keys of a step: each of the two ways -1, 0 or 1. `held` are the buttons (`WatchButton`).
+// The keys of a step: each of the two ways -1, 0 or 1. `held` are the buttons (`kWatchJump`...).
 struct FitKeys {
   int8_t forward = 0, side = 0;
   uint32_t held = 0;

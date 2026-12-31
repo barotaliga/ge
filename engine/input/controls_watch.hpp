@@ -36,22 +36,16 @@
 
 namespace ge::input {
 
-enum WatchButton : uint32_t {
-  kWatchJump = 1,
-  kWatchAttack = 2,
-  kWatchCrouch = 4,
-  kWatchWalk = 8,
-  kWatchUse = 16,
-  kWatchUp = 32,  // swimming and flying
-  kWatchDown = 64,
-};
+// The buttons held, a bit each; up and down are for swimming and flying.
+constexpr uint32_t kWatchJump = 1, kWatchAttack = 2, kWatchCrouch = 4, kWatchWalk = 8,
+                   kWatchUse = 16, kWatchUp = 32, kWatchDown = 64;
 
 // One command of the player's as the demo holds it: what he asked for in `seconds` of time.
 struct WatchedCommand {
   double seconds = 0;
   double pitch = 0, yaw = 0;     // degrees, where he looked in it
   double forward = 0, side = 0;  // the part of the full speed: -1 to 1, right positive
-  uint32_t held = 0;             // `WatchButton`
+  uint32_t held = 0;             // `kWatchJump`...
   std::string also;              // a console command he gave with it ("impulse 7"), or empty
 };
 

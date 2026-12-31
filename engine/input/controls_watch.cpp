@@ -83,10 +83,10 @@ struct Hands {
   static void put(ControlsFrame& f, std::string_view name, bool down, uint64_t age) {
     const uint64_t t = f.t_ns - std::min(age, f.t_ns);
     if (name.starts_with("mouse_")) {
-      const auto b = mouse_button_from_name(name.substr(6));
-      f.q.push(button_event(t, kMouse, EventType::mouse_button, static_cast<uint16_t>(*b), down));
-    } else {
-      f.q.push(key_event(t, kKeyboard, *key_from_name(name), down));
+      if (const auto b = mouse_button_from_name(name.substr(6)))
+        f.q.push(button_event(t, kMouse, EventType::mouse_button, static_cast<uint16_t>(*b), down));
+    } else if (const auto k = key_from_name(name)) {
+      f.q.push(key_event(t, kKeyboard, *k, down));
     }
   }
 
@@ -264,8 +264,10 @@ ControlsFile ControlsWatch::finish() {
   }
 
   Hands h{hands_, start_};
-  h.pitch = start_.place->angles[0];
-  h.yaw = start_.place->angles[1];
+  if (start_.place) {
+    h.pitch = start_.place->angles[0];
+    h.yaw = start_.place->angles[1];
+  }
   uint64_t us = 0;
   std::array<bool, kAll> used{};
   file.frames.reserve(pictures_.size() + 1);
