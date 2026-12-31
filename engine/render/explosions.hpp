@@ -21,8 +21,10 @@
 //   nearly opaque.
 // - THE COST is a pixel's steps where a fireball covers the screen, and nothing elsewhere: two
 //   fetches a step (five where the smoke is lit), one draw for every blast. The march
-//   runs COARSE (`ExplosionSettings::coarse_from`: one ray a 2 x 2 block, 3 x 3 or 4 x 4 on the
-//   biggest renders) and explosions_up.wgsl lays it over the picture by depth.
+//   runs into targets of its own, one ray a block of the render (`ExplosionSettings::coarse_from`:
+//   a pixel on a small one, then 2 x 2, 3 x 3, 4 x 4 on the biggest), and explosions_up.wgsl lays
+//   it over the picture by depth, each pixel the mean of the 3 x 3 rays round it. Neighbouring
+//   rays start at different depths, so few steps draw no slices; their mean draws no dots either.
 //   At most kMaxExplosions are drawn a frame (the nearest kept), back to front, premultiplied
 //   over the picture; each writes the motion target's reactive channel so TAA does not smear it.
 // - MUZZLE FIRE (render/muzzle.hpp) is drawn by the same march: a shot's flame is a ball
@@ -42,7 +44,7 @@
 // ge:keywords render explosions fireball volume raymarch billboard impostor smoke emission
 // ge:keywords blackbody sparks debris create_explosions prepare_explosions encode_explosions
 // ge:keywords throw_blast spark_particle explosion-cost muzzle-fire flame stretched prongs
-// ge:keywords throw_shot throw_impact impact coarse-march upsample explosions-up
+// ge:keywords throw_shot throw_impact impact coarse-march upsample dither crosshatch explosions-up
 // ge:skill render
 // ge:test tests/render_explosion_test.cpp
 #pragma once
@@ -68,8 +70,8 @@ inline constexpr double kBlastBound = 1.3;      // the volume's radius over the 
 
 struct ExplosionSettings {
   uint32_t steps = 10;  // the march's steps through a ball
-  // COARSE: from a render this wide (pixels) up, one ray a 2 x 2 block, a 3 x 3, a 4 x 4, into
-  // targets of its own, laid over the picture by explosions_up.wgsl (each pixel by its own
+  // COARSE: from a render this wide (pixels) up, one ray a 2 x 2 block, a 3 x 3, a 4 x 4 (below:
+  // one a pixel), laid over the picture by explosions_up.wgsl (each pixel by its own
   // surface's depth, so a wall keeps its edge). Smoke has nothing finer to show, and a bigger
   // screen then costs the march no more than a small one. 0: never.
   uint32_t coarse_from[3] = {640, 2400, 3600};
@@ -118,14 +120,14 @@ struct Explosions {
   wgpu::Buffer params, blasts;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group;
-  uint32_t p_draw = 0;
-  // Coarse (ExplosionSettings::coarse_from), set by bind_explosion_targets: the march's targets
+  // Set by bind_explosion_targets: the march's targets (ExplosionSettings::coarse_from's size)
   // and the pass that lays it over the picture, drawn over `rects`: what the staged balls cover,
   // no two overlapping, so blasts far apart do not have the picture between them read.
   uint32_t coarse = 1;  // march_block's
-  uint32_t p_coarse = 0, p_up = 0;
+  uint32_t p_march = 0, p_up = 0;
   wgpu::Texture fire, stop;  // the light and its alpha; the depth each ray stopped at
   wgpu::TextureView fire_view, stop_view;
+  wgpu::Sampler point;  // never filters: what the stops are gathered by
   wgpu::BindGroupLayout up_layout;
   wgpu::BindGroup up_group;
   ScreenRect rects[kMaxExplosions];
@@ -142,7 +144,7 @@ struct Explosions {
 // layout.
 void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosions& ex,
                        const wgpu::BindGroupLayout& frame, const ExplosionSettings& settings = {});
-// The group over a frame's depth (again after a resize), and the coarse march's targets.
+// The group over a frame's depth (again after a resize), and the march's targets.
 void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTargets& targets);
 
 // This frame's blasts and muzzle flames: each one alive at `view.time_s` and on the screen of a
@@ -162,14 +164,14 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 // gives none. The count appended.
 size_t flash_lights(std::span<const Blast> blasts, double now_s, std::vector<LocalLight>& out);
 
-// The pass "explosions" (after the particles, before the resolve): one quad a staged blast; coarse,
-// the march into its own targets, then "explosions.up" over the picture.
+// The pass "explosions" (after the particles, before the resolve): one quad a staged blast,
+// marched into targets of its own, then "explosions.up" over the picture.
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame);
 // Its two halves, for a pass shared with the other see-through kinds (render/frame.hpp's OverPass):
-// the coarse march (nothing at full size), any time after the depth and before the shared pass,
-// then the fire drawn, or laid over the picture, inside it.
+// the march, any time after the depth and before the shared pass, then the fire laid over the
+// picture inside it.
 void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipelines,
                             FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                             const wgpu::BindGroup& frame);
