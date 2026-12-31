@@ -115,7 +115,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK(report.stages.size() == std::size(ce::kStages));
   for (const ce::StageResult& r : report.stages) CHECK(r.ran && r.files > 0);
   CHECK(fs::file_size(dir / "pack" / "pak0.pak") == src.pack.size());
-  CHECK(read_text(dir / "NOTICE.txt").find("do not share") != std::string::npos);
+  CHECK(read_text(dir / "NOTICE.txt").find("keep the folder on") != std::string::npos);
   CHECK(read_text(dir / "source.txt").find(sha) != std::string::npos);
   // Each map's light rebaked, with its bounce, for every vertex of the map.
   for (const char* m : {"a_copy", "b_hall"}) {

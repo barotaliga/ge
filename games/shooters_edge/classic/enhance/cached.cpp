@@ -278,7 +278,7 @@ fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
     if (kept.size() > kDigestsKept) kept.erase(kept.begin(), kept.end() - kDigestsKept);
     write_kept_digests(base, kept);
   }
-  const fs::path dir = pack_dir(base, set_key(digests));
+  fs::path dir = pack_dir(base, set_key(digests));
   // A cache that holds either the textures or the pictures (a run of one stage alone) is found.
   const bool any = !recorded_key(dir, "textures").empty() || !recorded_key(dir, "pictures").empty();
   if (!any) return {};

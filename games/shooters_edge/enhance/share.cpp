@@ -93,6 +93,7 @@ std::vector<Take> taken(const fs::path& at, bool sounds) {
     return f.ends_with(".png") && found.contains(f.substr(0, f.size() - 4) + "_solid.png");
   });
   std::vector<Take> out;
+  out.reserve(found.size());
   for (const std::string& f : found) out.push_back({f, f});
   return out;
 }
@@ -170,7 +171,7 @@ bool write_folder(const std::vector<File>& files, const ShareOptions& o, std::st
   return true;
 }
 
-bool write_file(std::vector<File> files, Kind kind, const ShareOptions& o, uint64_t* bytes,
+bool write_file(const std::vector<File>& files, Kind kind, const ShareOptions& o, uint64_t* bytes,
                 std::string* error) {
   uint64_t total = 0;
   for (const File& f : files) total += f.second.size() + f.first.size() + 200;
@@ -275,7 +276,7 @@ bool share_upscaled(const Source& source, const fs::path& cache, const ShareOpti
   report->files = uint32_t(files.size());
   for (const File& f : files) report->bytes += f.second.size();
   return kind == Kind::folder ? write_folder(files, opts, error)
-                              : write_file(std::move(files), kind, opts, &report->bytes, error);
+                              : write_file(files, kind, opts, &report->bytes, error);
 }
 
 std::string share_words(const classic::content::Profile& profile, const fs::path& out) {

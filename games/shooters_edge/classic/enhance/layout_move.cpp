@@ -212,7 +212,9 @@ std::map<std::string, std::string> names_in(const fs::path& dir) {
       const std::string second = std::string(kSecondProgram) + "/";
       const bool of_second = folder.starts_with(second);
       if (of_second) folder.erase(0, second.size());
-      out.emplace((of_second ? second : "") + set + "/" + folder, name);
+      std::string key = of_second ? second : "";
+      key.append(set).append("/").append(folder);
+      out.emplace(std::move(key), name);
     }
   };
   for (const std::string set : {"textures", "skins"})
@@ -258,8 +260,8 @@ Layout settle_layout(const fs::path& given) {
   if (kept > 0) {
     core::output::warn("The upscaled graphics in " + dir.string() +
                        " could not all be moved: " + std::to_string(kept) +
-                       " files are in the way or cannot be written. Check that the folder can be "
-                       "written to.");
+                       " files are in the way or cannot be written; next: check that the folder "
+                       "can be written to, or delete it and it is made again.");
     return Layout::none;
   }
   if (!write_text(dir / kLayoutFile, std::string(moved > 0 ? kMoved : kSettled) + "\n"))
