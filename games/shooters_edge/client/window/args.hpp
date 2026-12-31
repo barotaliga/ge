@@ -44,6 +44,10 @@ struct Args {
   std::string timedemo;          // a demo to benchmark, then quit ("": none)
   std::string demovideo, video;  // a demo to turn into the video file `video`, then quit
   std::string mapstill;          // a map to draw into the picture `video`, then quit
+  // A demo, or a folder of them, to make pictures of its matches' scores from, then quit; the
+  // folder they go in ("": beside each demo), and whether those there already are made again.
+  std::string demopictures, out, format = "jpeg";
+  bool again = false;
   double fps = 30, seconds = 0;
   double from = 0, to = -1;  // -demovideo's clip on the demo's timeline, s (to < 0: the end)
   int highlight = 0;         // -demovideo's clip: the tracked player's Nth highlight
@@ -88,6 +92,13 @@ inline constexpr Flag kFlags[] = {
     {"-mapstill", "<map> <file>",
      "Write a picture of a map from its intermission view with no window, then quit (with "
      "--size)."},
+    {"-demopictures", "<demo|folder>",
+     "Make a picture of every match in a demo, or in every demo in a folder and its sub-folders: "
+     "the map's intermission view with the final scores over it (with --out, --format, --size, "
+     "1280x1024 unless given, and -again). Then quit."},
+    {"-again", "", "In -demopictures, make the pictures that are there already anew."},
+    {"--out=", "<folder>", "Put the pictures here, not beside each demo (-demopictures)."},
+    {"--format=", "<jpeg|png>", "The pictures' format, jpeg unless given (-demopictures)."},
     {"-tv", "<host:port>", "Watch a live broadcast from a TV node."},
     {"-hidden", "", "Never show the window (a run that only takes screenshots)."},
     {"-recipes", "",
@@ -115,7 +126,7 @@ inline constexpr Flag kFlags[] = {
 bool known_flag(std::string_view word);
 
 // Whether the window is one a player sits at: no run that measures, records, writes and quits
-// (`-timedemo`, `-playdemo`, `-demovideo`, `-manual`, `--frames`, `-hidden`).
+// (`-timedemo`, `-playdemo`, `-demovideo`, `-demopictures`, `-manual`, `--frames`, `-hidden`).
 bool played_live(const Args& a);
 // The flags for the reference manual (play/session_flags.hpp's -config and -logfile first).
 std::vector<ge::console::FlagDoc> flag_docs();

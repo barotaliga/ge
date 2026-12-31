@@ -99,12 +99,9 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   return out;
 }
 
-struct FragmentOut {
-  @location(0) colour: vec4f,
-  @location(1) motion: vec4f,  // b only: the reactive mask
-}
-
-// A per-pixel offset in 0..1 that differs frame to frame (interleaved gradient noise).
+// A per-ray offset in 0..1 that differs frame to frame (interleaved gradient noise). Any 3 x 3 rays
+// hold nine offsets spread evenly over 0..1, which is what explosions_up.wgsl averages: the fire
+// hides the TAA's history, so nothing after it would take the pattern out.
 fn jitter(px: vec2f) -> f32 {
   let p = px + vec2f(5.588238, 5.588238) * f32(u32(frame.time.y) % 64u);
   return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
@@ -354,9 +351,7 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let smoke = b.state.z;
   let presence = fire + 0.7 * smoke;
   let hot = vec3f(b.ball[0].w, b.ball[1].w, b.ball[2].w);
-  // A burning ball a quarter more steps than smoke: its parcels differ far more in light.
-  let steps = select(kSteps, kSteps + kSteps / 4u, fire > 0.02);
-  let dt = (t1 - t0) / f32(steps);
+  let dt = (t1 - t0) / f32(kSteps);
   let sun = frame.sun.xyz;
   let sun_in = in.sun_in;
   let sky_in = in.sky_in;
@@ -385,7 +380,7 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   // pixel shows is less the luck of where the jitter put its steps: no stipple as the fire cools.
   var was = vec4f(0.0);
   var t = t0 + dt * jitter(seed);
-  for (var i = 0u; i < steps; i++) {
+  for (var i = 0u; i < kSteps; i++) {
     let q = o2 + d2 * t;
     if (dot(q, q) >= reach2) {
       t += dt;
@@ -455,27 +450,8 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   return vec4f(haze(light / alpha, uv, length(centre)) * alpha, alpha);
 }
 
-// How much of a pixel the fire is, 0..1: what it hides, or a flame's light against the white.
-fn there(c: vec4f, white: f32) -> f32 {
-  return max(c.a, min(max(c.r, max(c.g, c.b)) / white, 1.0) * step(c.a, 0.0));
-}
-
 // A pixel this faint is left alone.
 const kClear = 0.002;
-
-@fragment
-fn fs_main(in: VertexOut) -> FragmentOut {
-  let dz = textureLoad(scene_depth, vec2i(in.position.xy), 0);
-  let c = march(in, in.position.xy, in.position.xy, dz);
-  let share = there(c, in.white);
-  if (share <= kClear) {
-    discard;
-  }
-  var out: FragmentOut;
-  out.colour = c;
-  out.motion = vec4f(0.0, 0.0, share, 0.0);
-  return out;
-}
 
 // The nearest of the scene's depths under texel `h` of a march `n` times coarser (reversed-z: the
 // largest), so the march stops at the nearest surface in the block and explosions.up can tell the
@@ -491,18 +467,19 @@ fn block_depth(h: vec2i, n: i32) -> f32 {
   return most;
 }
 
-struct CoarseOut {
+struct MarchOut {
   @location(0) fire: vec4f,
   @location(1) depth: f32,  // where the march stopped: explosions.up's key, no second look
 }
 
-// COARSE (ExplosionSettings::coarse_from): one ray a block of the render, through the block's
-// centre; explosions_up.wgsl lays it over the picture.
+// One ray a block of the render (ExplosionSettings::coarse_from; a small render's block is one
+// pixel), through the block's centre; explosions_up.wgsl averages the jitter's pattern out of it
+// and lays it over the picture.
 @fragment
-fn fs_coarse(in: VertexOut) -> CoarseOut {
+fn fs_march(in: VertexOut) -> MarchOut {
   let h = vec2i(in.position.xy);
   let n = i32(xp.info.w);
-  var o: CoarseOut;
+  var o: MarchOut;
   o.depth = block_depth(h, n);
   o.fire = march(in, in.position.xy * f32(n), in.position.xy, o.depth);
   return o;

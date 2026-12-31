@@ -2438,8 +2438,8 @@ docs/console.md § The recordings page) over the engine's library of what the pl
 (docs/replays.md § The recordings library). It stands over the whole window, not on the menu's 320 x
 200 screen: no plaque, frame or logo. A game here hands it four things:
 
-- **Its recordings** (`client/demos/demo_library.hpp`). The game's adapter reads each to its last
-  scoreboard (`client/demos/demo_board.hpp`, the same as `secli demos show`), beside the menu and never
+- **Its recordings** (`client/demos/demo_library.hpp`). The game's adapter lists each by its
+  metadata (`client/demos/demo_facts.hpp`, the same as `secli demos show`), beside the menu and never
   while a level is played, packed ones too (`match.mvd.gz` is a recording, `maps.zip` is not). They
   lie in the game's own folder, in the player's (`demo_folders`) and in the packs, whose bytes are
   read once the page is opened. A game lists only its own kinds. What was read and what the player

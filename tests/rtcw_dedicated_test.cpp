@@ -287,6 +287,17 @@ TEST(a_player_is_stood_where_a_recording_began) {
   const auto& ps = rules.game.clients[0];
   CHECK(std::abs(ps.origin[0] - 100) < 0.1f && std::abs(ps.origin[1] + 50) < 0.1f);
   CHECK(std::abs(ps.view_angles[0] - 10) < 0.02f && std::abs(ps.view_angles[1] - 45) < 0.02f);
+  sv::PlayerPlace now;
+  CHECK(sv::rtcw_place_of(rules, 0, now));
+  CHECK(std::abs(now.origin.x - 100) < 0.1f && std::abs(now.view.y - 45) < 0.02f);
+  CHECK(now.eye == 40 && now.health >= 100 && now.on_ground && !now.dead && now.liquid == 0);
+  rules.perils[0].depth = 1;
+  rules.perils[0].liquid = ge::classic::kRtcwLava;
+  CHECK(sv::rtcw_place_of(rules, 0, now) && now.liquid == ge::shooter::kContentsLava);
+  rules.game.clients[0].move_type = ge::classic::kRtcwMoveDead;
+  CHECK(sv::rtcw_place_of(rules, 0, now) && now.dead);  // he is told of, and stood nowhere
+  CHECK(!sv::rtcw_stand_player(rules, 0, at));
+  CHECK(!sv::rtcw_place_of(rules, 3, now) && !sv::rtcw_place_of(rules, -1, now));
   CHECK(!sv::rtcw_stand_player(rules, 3, at) && !sv::rtcw_stand_player(rules, -1, at));
   gs::server_close(t.server);
   fs::remove_all(root);

@@ -11,7 +11,9 @@
 // ge:keywords test render explosion fireball flash sparks scorch stage draw knobs preset
 // ge:keywords burn_time smoke_speed fireball_among fade
 // ge:skill render testing
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <vector>
 
 #include "check.hpp"
@@ -340,8 +342,9 @@ void make_scene(ge::gpu::Device& d, Scene& s, const r::ExplosionSettings& settin
 }
 
 ge::gpu::Image frame(ge::gpu::Device& d, Scene& s, const ge::gpu::Target& out,
-                     const std::vector<r::Blast>& blasts, double t) {
+                     const std::vector<r::Blast>& blasts, double t, uint64_t index = 0) {
   r::FrameView v;
+  v.frame = index;
   v.eye[0] = 256;
   v.eye[1] = 2;
   v.eye[2] = 100;
@@ -465,5 +468,41 @@ TEST(marched_coarse_the_fire_lands_alike_and_only_in_its_rectangle) {
   CHECK(std::fabs(at_a[0] / fire_a - at_b[0] / fire_b) < 1.5);
   CHECK(std::fabs(at_a[1] / fire_a - at_b[1] / fire_b) < 1.5);
   CHECK(edge < 1);
+  CHECK(d.errors.load() == 0);
+}
+
+// The march's rays start at depths scattered ray by ray, a lattice of dots that moves every frame.
+// The fire hides the resolve's history, so one frame alone must show none of it: beside the mean of
+// eight frames of a stopped clock its fire is off by a shade. The ball stands on a floor seen at a
+// slant, whose rays stop at a new depth every row: they are averaged across the rows too.
+TEST(one_frame_of_fire_shows_no_lattice_of_dots) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  const std::vector<r::Blast> one = {ground_blast(256, 107, 5)};
+  for (const uint32_t from : {0u, kW}) {  // a ray a pixel, a ray a 2 x 2 block
+    Scene s;
+    make_scene(d, s, {.coarse_from = {from, 0, 0}});
+    const ge::gpu::Image bare = frame(d, s, out, {}, 0.3);
+    std::vector<ge::gpu::Image> seen;
+    for (uint64_t k = 0; k < 8; ++k) seen.push_back(frame(d, s, out, one, 0.3, k));
+    double off = 0;
+    int fire = 0;
+    for (uint32_t y = 0; y < kH; ++y) {
+      for (uint32_t x = 0; x < kW; ++x) {
+        double mean = 0;
+        for (const ge::gpu::Image& im : seen) mean += luma(im, x, y) / 8;
+        if (std::fabs(mean - luma(bare, x, y)) < 8) continue;
+        ++fire;
+        off += (luma(seen[0], x, y) - mean) * (luma(seen[0], x, y) - mean);
+      }
+    }
+    const double rms = std::sqrt(off / std::max(fire, 1));
+    std::printf("  block %u: %d pixels of fire, one frame off the mean by %.2f of 255\n",
+                s.explosions.coarse, fire, rms);
+    CHECK(fire > 200);
+    CHECK(rms < 12);  // a ray alone: 19
+  }
   CHECK(d.errors.load() == 0);
 }

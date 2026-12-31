@@ -61,6 +61,34 @@ TEST(a_servers_board_is_drawn_inside_its_box_in_the_menus_letters) {
   CHECK(brisk > 0 && brisk < ada);
 }
 
+TEST(colour_marks_paint_a_name_and_are_never_drawn) {
+  cl::HubBoard tinted;
+  tinted.layout = [](const gn::Status& s, const cl::HubBoardArt&, ge::hub::BoardSheet& out) {
+    ge::hub::BoardItem i;
+    i.text = s.players[0].name;
+    i.coloured = true, i.rgb = 0xffffff;
+    out.items.push_back(i);
+    return true;
+  };
+  cl::BoardPack p = pack();
+  p.board = &tinted;
+  gn::Status s;
+  s.players = {player("^2F^7red", 3, 40)};
+  ui::DrawList list;
+  list.begin(1280, 720);
+  CHECK(cl::draw_board(list, p, s, {0, 0, 1280, 720}));
+  int carets = 0, green = 0, white = 0;
+  for (const ui::Cmd& c : list.cmds()) {
+    if (c.kind != ui::CmdKind::box || c.box.image != &p.letters) continue;
+    const int code = static_cast<int>(c.box.uv.y / 8) * 16 + static_cast<int>(c.box.uv.x / 8);
+    const ui::Color ink = c.box.fill.at(0, 0);
+    carets += code == '^';
+    green += code == 'F' && ink.r == 0 && ink.g == 1 && ink.b == 0;
+    white += code == 'e' && ink.r == 1 && ink.g == 1 && ink.b == 1;
+  }
+  CHECK(carets == 0 && green == 1 && white == 1);
+}
+
 TEST(no_board_is_drawn_for_an_empty_server_or_a_game_without_one) {
   cl::BoardPack p = pack();
   gn::Status s;

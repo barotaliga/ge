@@ -73,6 +73,9 @@ struct RtcwRemote {
   RtcwRelease release = RtcwRelease::kSingle;
   RtcwJoined<RtcwRelease::kSingle> single;
   RtcwJoined<RtcwRelease::kMulti> multi;
+  // Level ms at which the way into a level is next asked for (NetModule::serve_past_opening, which
+  // sees the join as const); 0: nothing is in it.
+  mutable int32_t past_opening_at = 0;
 };
 
 // `f` called on the half that is joined.
