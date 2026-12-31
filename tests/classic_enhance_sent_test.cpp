@@ -73,7 +73,7 @@ TEST(a_part_at_half_the_size_is_drawn_out_to_the_whole) {
   std::vector<uint8_t> one(size_t{32} * 32);
   for (size_t i = 0; i < one.size(); ++i) one[i] = i % 2 == 0 ? 255 : 0;
   gc::SentPicture p;
-  p.path = "q3/pictures/enhanced/icon.png";
+  p.path = "q3/upscaled/icon.png";
   p.width = p.height = 32;
   p.colour = gc::SentPart::jpeg;
   p.colour_bytes = ge::capture::encode_jpeg(16, 16, small, 95, false);
@@ -99,8 +99,9 @@ TEST(a_cut_one_is_refused_at_every_length) {
 
 TEST(what_a_hub_sent_is_the_game_s_cache) {
   const fs::path root = fresh_root("cache");
-  CHECK(gc::place_sent(root, gc::write_sent(packed("q1/textures/wall/albedo.png", true, false))));
-  CHECK(gc::place_sent(root, gc::write_sent(packed("q1/textures/wall/emissive.png", false, true))));
+  CHECK(gc::place_sent(root, gc::write_sent(packed("q1/upscaled/textures/wall.png", true, false))));
+  CHECK(gc::place_sent(root,
+                       gc::write_sent(packed("q1/upscaled/textures/wall_luma.png", false, true))));
   const gc::content::SearchPath files;
   const fs::path dir = gc::content_cache(files, gc::content::q1_profile(), {}, root);
   CHECK(dir == root / gc::kSentFolder / "q1");

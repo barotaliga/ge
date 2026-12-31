@@ -5,6 +5,8 @@
 //   enhancer (glowing texels as an emissive picture), its mesh smooth-shaded with every frame's
 //   own normals, every frame a morph target and its frames played as clips (`morph::write_glb`),
 //   in metres; the facets stay as built, so the silhouettes are the ones the artists drew.
+//   Each skin is a picture of its own too (layout.hpp), the ones the game draws; `<name>.skins`
+//   lists them where they are a group's or the game's own files.
 // - A sprite (`progs/<name>.spr`) becomes `sprites/<name>/<frame>.png`, each frame with its
 //   transparent texels (index 255) clear, at the source size.
 // - The second family's models and sprites keep their pictures outside, in the game's picture
@@ -38,7 +40,7 @@
 namespace ge::enhance {
 
 // The stage's version: a rerun redoes the stage when it moves.
-// 2: each skin also as models/<name>/skin<k>.png; 3: named by `model_name`, outside skins read;
+// 2: each skin also a picture of its own; 3: named by `model_name`, outside skins read;
 // 4: an earlier run's glow pictures the run no longer makes removed; 5: drawn by the grower;
 // 6: its lamps and square frames kept; 7: its reader trained on electronics.
 inline constexpr int kModelStageVersion = 7;
@@ -69,5 +71,10 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
                     const std::filesystem::path& dir, const ModelOptions& opts,
                     const EnhanceOptions& textures, ModelStats* stats, std::string* error,
                     const classic::content::Profile& profile = classic::content::q1_profile());
+
+// The skins a cache of the earlier layout left numbered, renamed to where `enhance_models` writes
+// them, and listed; false with the reason.
+bool name_skins(std::span<const uint8_t> pack, const std::filesystem::path& dir,
+                const classic::content::Profile& profile, std::string* error);
 
 }  // namespace ge::enhance

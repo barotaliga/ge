@@ -118,9 +118,9 @@ TEST(an_enhanced_picture_is_drawn_at_the_packs_size_filtered_from_the_cache) {
   const std::filesystem::path cache =
       std::filesystem::temp_directory_path() / "ge_se_q2_bar_enhanced";
   ge::test::clear_dir(cache);
-  std::filesystem::create_directories(cache / "pictures" / "enhanced" / "pics");
+  std::filesystem::create_directories(cache / "upscaled/pics");
   ge::lab::Picture big{32, 32, std::vector<uint8_t>(size_t{32} * 32 * 4, 200)};
-  CHECK(ge::lab::write_png((cache / "pictures" / "enhanced" / "pics" / "ch1.png").string(), big));
+  CHECK(ge::lab::write_png((cache / "upscaled/pics" / "ch1.png").string(), big));
   cl::Q2Bar bar;
   bar.files = &files;
   bar.cache = cache;
