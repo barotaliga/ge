@@ -26,12 +26,6 @@
       "why": "struct: a 3x3 matrix's nine cofactors and determinant written out, then the translation turned back; a formula"
     },
     {
-      "file": "engine/assets/model.cpp",
-      "name": "to_affine",
-      "level": "fail",
-      "why": "struct: the rotation matrix of a unit quaternion scaled by columns, the textbook formula glTF's TRS asks for"
-    },
-    {
       "file": "engine/assets/pcx.cpp",
       "name": "decode_pcx",
       "level": "warn",
