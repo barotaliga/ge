@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 
+#include "input/controls_file.hpp"
 #include "net/transport.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -181,6 +182,10 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
                       std::string_view word) {
   LocalServer& local = local_server();
   const bool single = word != "map";
+  local.asked = single ? "hostspmap" : "hostdedicated";
+  for (const auto& [name, value] : rules)
+    if (!ge::input::secret_setting(name))
+      local.asked.append(" ").append(name).append(" \"").append(value).append("\"");
   // A match others join is never played on an arena's server, which listens to this computer alone.
   if (local_running(local) && !single && !local.loopback) {
     for (const auto& [name, value] : rules) {

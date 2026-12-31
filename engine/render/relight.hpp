@@ -16,9 +16,17 @@
 // world's pass, the pairs drawn into the atlas by whoever owns the figures (`RelightPair::view`),
 // then the world's draws with `group` bound at 3 and wgsl/relight.wgsl's `relight_surface`.
 //
+// THE STILL VIEW: `still_group` in `group`'s place (`still_figure_group` in `figure_group`'s) shows
+// the same world by its own lamps alone: no guest's light, straight or bounced, on a wall or a
+// figure, and none of the live bounce at all, so a flickering lamp's bounce stands as built. It is
+// for a view that must not tell of what moves (a mirror in a competition). Kept up only while
+// `RelightSettings::still_view` is set. What figures' shadows a still lamp throws are in both: a
+// caller who wants none in a view hands no figures over, or draws none into their tiles.
+//
 // ge:summary Living light on the GPU: the field uploaded, guests traced by tile, bounce, figure
 // ge:summary shades
 // ge:keywords relight living-light create_relight prepare_relight encode_relight guest-lamp bounce
+// ge:keywords still_view still_group world-only-view fair-mirror
 // ge:keywords figure-shadow shade-atlas relight-pair moving-light rocket-light flicker
 // ge:skill render
 // ge:test tests/render_relight_test.cpp
@@ -59,6 +67,7 @@ struct RelightSettings {
   uint32_t pairs_a_figure = 3;  // the lamps that shade a figure most, those fading out beside
   float bright = 1;             // the field's light times this is shown, over the frame's white
   float dark = 0;  // light worth nothing is shown up to 1 + this stronger, light near white not
+  bool still_view = false;  // `Relight::still_group` is kept up, a small write a frame
 };
 
 // A figure: the round about it that casts, m, and the light on it (relight/body.hpp; none: it casts
@@ -134,6 +143,9 @@ struct Relight {
   // textures (a browser allows 16 sampled textures a stage: render/frame.hpp § What a pass reads).
   wgpu::BindGroupLayout layout, figure_layout;
   wgpu::BindGroup group, figure_group;
+  // The same with the still lamps' light alone (the header); nothing to draw with unless
+  // `settings.still_view` was set when the frame was prepared.
+  wgpu::BindGroup still_group, still_figure_group;
   // The atlas the pairs are drawn into.
   wgpu::Texture shade_atlas;
   wgpu::TextureView shade_view;
@@ -144,7 +156,8 @@ struct Relight {
   RelightStats stats;
 
   // Its own.
-  wgpu::Buffer info, book, lamps, live, jobs, grounds, sheets, means, changes, links, sent, gates;
+  wgpu::Buffer info, still_info, book, lamps, live, jobs, grounds, sheets, means, changes, links,
+      sent, gates;
   wgpu::Texture pages, rest, lean, guest_pages;
   wgpu::BindGroupLayout guests_layout, bounce_layout;
   wgpu::BindGroup guests_group, bounce_group;
@@ -169,7 +182,7 @@ struct Relight {
   std::vector<uint32_t> view_of;         // a tile's page, ~0 for none
   std::vector<uint32_t> free_views, held_views;
   std::vector<uint32_t> staged_jobs;
-  std::vector<uint8_t> staged_info, staged_lamps;
+  std::vector<uint8_t> staged_info, staged_still, staged_lamps;
   uint32_t tiles = 0, nodes = 0;
   uint32_t stamp = 0;
   int bounce_left = 0;        // half rounds the bounce still runs after the last change
