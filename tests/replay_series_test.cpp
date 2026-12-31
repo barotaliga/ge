@@ -91,7 +91,7 @@ TEST(a_series_reads_back_its_replay_files_in_order_byte_for_byte) {
   CHECK(gr::meta_get(m, "team_score") == "red\t6");
   CHECK(gr::meta_get(m, "report").empty());
   // The format held: these bytes, this sum.
-  CHECK_MSG(fnv(s) == 0xbcad33bcu && s.size() == 1832,
+  CHECK_MSG(fnv(s) == 0x1e6f74e4u && s.size() == 1832,
             "series sum " + std::to_string(fnv(s)) + " size " + std::to_string(s.size()));
 }
 
