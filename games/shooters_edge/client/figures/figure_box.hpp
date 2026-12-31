@@ -35,6 +35,10 @@ struct FigureBox {
   bool player = false;  // the players' own figure (a person, his weight and his strokes)
   bool crate = false;   // a box item (ammunition, health) or a small thing: it rings no water
   float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+  // Its own place, world m: where the game says it is, which its pose's swinging arms do not move
+  // as they move the box. None (`placed` false): the box's middle.
+  bool placed = false;
+  double place[3] = {0, 0, 0};
   // What it is made of; none: a picture of something (smoke, a flash), which touches nothing.
   std::optional<ge::water::Matter> matter = ge::water::Matter::flesh;
   int parts = 0;  // of `part`: 1 for what stands or is small, more along a lying body

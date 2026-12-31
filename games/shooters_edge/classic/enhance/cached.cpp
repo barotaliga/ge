@@ -21,6 +21,7 @@
 #include "core/read_file.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/classic/enhance/room.hpp"
 #include "shooters_edge/classic/enhance/sent.hpp"
 #include "shooters_edge/classic/enhance/stored_png.hpp"
@@ -57,31 +58,6 @@ std::optional<lab::Picture> read_picture(const std::string& path) {
   for (size_t y = 0; y < size_t(png.height); ++y)
     if (!png.row(&p.rgba[y * stride])) return {};
   return p;
-}
-
-// The relief of an earlier cache packed as its three pictures are read, a row of each at a time;
-// false when one of them is not as the cache writes them.
-bool packed_relief(const fs::path& at, uint32_t w, uint32_t h, std::vector<uint8_t>& rgba) {
-  StoredPng normal, height, rough;
-  for (const auto& [png, name] :
-       {std::pair{&normal, "normal.png"}, std::pair{&height, "height.png"},
-        std::pair{&rough, "roughness.png"}})
-    if (!png->open(at / name) || uint32_t(png->width) != w || uint32_t(png->height) != h)
-      return false;
-  const size_t stride = size_t(w) * 4;
-  std::vector<uint8_t> hv(stride), rv(stride);
-  rgba.resize(stride * h);
-  for (uint32_t y = 0; y < h; ++y) {
-    uint8_t* to = &rgba[y * stride];
-    if (!normal.row(to) || !height.row(hv.data()) || !rough.row(rv.data())) return false;
-    const uint8_t* const deep = hv.data();
-    const uint8_t* const dull = rv.data();
-    for (size_t i = 0; i < stride; i += 4) {
-      to[i + 2] = deep[i];
-      to[i + 3] = dull[i];
-    }
-  }
-  return true;
 }
 
 // The multiple of w x h a picture is at (1, 2, 4 or 8); 0 when it is none of them.
@@ -302,27 +278,24 @@ fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
     if (kept.size() > kDigestsKept) kept.erase(kept.begin(), kept.end() - kDigestsKept);
     write_kept_digests(base, kept);
   }
-  const fs::path dir = pack_dir(base, set_key(digests));
+  fs::path dir = pack_dir(base, set_key(digests));
   // A cache that holds either the textures or the pictures (a run of one stage alone) is found.
   const bool any = !recorded_key(dir, "textures").empty() || !recorded_key(dir, "pictures").empty();
-  return any ? dir : fs::path{};
-}
-
-fs::path texture_folder(const fs::path& dir, std::string_view name) {
-  const fs::path at = fs::path("textures") / safe_name(std::string(name));
-  return holding(dir, at / "albedo.png") / at;
+  if (!any) return {};
+  settle_layout(dir);
+  return dir;
 }
 
 bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                     std::vector<uint8_t>* rgba) {
   if (dir.empty() || left_to_pack(name)) return false;
-  const fs::path at = texture_folder(dir, name);
-  std::optional<lab::Picture> colour = read_picture((at / "albedo.png").string());
+  const fs::path file = texture_file(name), in = holding(dir, file);
+  std::optional<lab::Picture> colour = read_picture((in / file).string());
   if (!colour || scale_of(*colour, w, h) == 0) return false;
   std::error_code ec;
-  const uint32_t times = fs::exists(at / kReliefFile, ec) ? 2 : 1;
-  if (!room_for(PictureKind::wall, at, *colour, times)) return false;
-  mark_glow(*colour, at / "emissive.png");
+  const uint32_t times = fs::exists(in / relief_file(file), ec) ? 2 : 1;
+  if (!room_for(PictureKind::wall, in / file, *colour, times)) return false;
+  mark_glow(*colour, in / luma_file(file));
   *rgba = std::move(colour->rgba);
   return true;
 }
@@ -330,52 +303,27 @@ bool cached_texture(const fs::path& dir, std::string_view name, uint32_t w, uint
 bool cached_surface(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                     std::vector<uint8_t>* rgba) {
   if (dir.empty() || left_to_pack(name) || w == 0 || h == 0) return false;
-  const fs::path at = texture_folder(dir, name);
-  if (std::optional<lab::Picture> whole = read_picture((at / kReliefFile).string());
-      whole && uint32_t(whole->width) == w && uint32_t(whole->height) == h) {
-    *rgba = std::move(whole->rgba);
-    return true;
-  }
-  // A cache made before the relief was one file.
-  if (std::vector<uint8_t> packed; packed_relief(at, w, h, packed)) {
-    *rgba = std::move(packed);
-    return true;
-  }
-  const std::optional<lab::Picture> normal = read_picture((at / "normal.png").string());
-  const std::optional<lab::Picture> height = read_picture((at / "height.png").string());
-  const std::optional<lab::Picture> rough = read_picture((at / "roughness.png").string());
-  const auto fits = [&](const std::optional<lab::Picture>& p) {
-    return p && uint32_t(p->width) == w && uint32_t(p->height) == h &&
-           p->rgba.size() == size_t(w) * h * 4;
-  };
-  if (!normal || !height || !rough || !fits(normal) || !fits(height) || !fits(rough)) return false;
-  const std::vector<uint8_t>& nv = normal->rgba;
-  const std::vector<uint8_t>& hv = height->rgba;
-  const std::vector<uint8_t>& rv = rough->rgba;
-  rgba->resize(size_t(w) * h * 4);
-  for (size_t i = 0; i < rgba->size(); i += 4) {
-    (*rgba)[i] = nv[i];
-    (*rgba)[i + 1] = nv[i + 1];
-    (*rgba)[i + 2] = hv[i];
-    (*rgba)[i + 3] = rv[i];
-  }
+  const fs::path file = texture_file(name);
+  // The relief of the picture `cached_texture` hands over, not another program's of that name.
+  std::optional<lab::Picture> p = read_picture((holding(dir, file) / relief_file(file)).string());
+  if (!p || uint32_t(p->width) != w || uint32_t(p->height) != h) return false;
+  *rgba = std::move(p->rgba);
   return true;
 }
 
 bool cached_skins(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                   std::vector<assets::Image>* skins) {
   if (dir.empty()) return false;
-  const fs::path models = fs::path("models") / safe_name(std::string(name));
-  const fs::path at = holding(dir, models) / models;
   std::vector<assets::Image> out;
-  std::error_code ec;
-  for (int k = 0;; ++k) {
-    const fs::path file = at / ("skin" + std::to_string(k) + ".png");
-    if (!fs::exists(file, ec)) break;
-    std::optional<lab::Picture> p = read_picture(file.string());
-    if (!p || scale_of(*p, w, h) == 0 || !room_for(PictureKind::thing, file, *p)) return false;
-    mark_glow(*p, at / ("glow" + std::to_string(k) + ".png"));
-    out.push_back({p->width, p->height, std::move(p->rgba)});
+  for (const fs::path& in : program_dirs(dir)) {
+    for (const fs::path& file : skin_files(in, name)) {
+      std::optional<lab::Picture> p = read_picture((in / file).string());
+      if (!p || scale_of(*p, w, h) == 0 || !room_for(PictureKind::thing, in / file, *p))
+        return false;
+      mark_glow(*p, in / luma_file(file));
+      out.push_back({p->width, p->height, std::move(p->rgba)});
+    }
+    if (!out.empty()) break;
   }
   if (out.empty()) return false;
   *skins = std::move(out);
@@ -400,7 +348,7 @@ bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, 
 uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, uint32_t h,
                         assets::Image* out) {
   if (dir.empty() || name.empty() || name.find("..") != std::string_view::npos) return 0;
-  const fs::path picture = fs::path("pictures") / "enhanced" / (std::string(name) + ".png");
+  const fs::path picture = picture_file(name);
   const fs::path file = holding(dir, picture) / picture;
   std::error_code ec;
   if (!fs::exists(file, ec)) return 0;
@@ -413,36 +361,15 @@ uint32_t cached_picture(const fs::path& dir, std::string_view name, uint32_t w, 
 }
 
 uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uint32_t h,
-                     assets::Image* out, assets::Image* glow) {
-  if (dir.empty() || path.empty() || path.find("..") != std::string_view::npos) return 0;
-  std::string stem(path);
-  if (const size_t dot = stem.rfind('.');
-      dot != std::string::npos && stem.find('/', dot) == std::string::npos)
-    stem.resize(dot);
-  const fs::path skin = fs::path("skins") / safe_name(stem);
-  const fs::path at = holding(dir, skin) / skin;
+                     assets::Image* out) {
+  if (dir.empty() || path.empty()) return 0;
+  const fs::path skin = painted_file(path), file = holding(dir, skin) / skin;
   std::error_code ec;
-  if (!fs::exists(at / "albedo.png", ec)) return 0;
-  std::optional<lab::Picture> p = read_picture((at / "albedo.png").string());
+  if (!fs::exists(file, ec)) return 0;
+  std::optional<lab::Picture> p = read_picture(file.string());
   if (!p) return 0;
   const uint32_t k = scale_of(*p, w, h);
-  if (k == 0 || !room_for(PictureKind::thing, at, *p)) return 0;
-  std::optional<lab::Picture> alpha;
-  if (fs::exists(at / "alpha.png", ec)) alpha = read_picture((at / "alpha.png").string());
-  const bool fits = alpha && alpha->width == p->width && alpha->height == p->height;
-  if (glow != nullptr) {
-    glow->width = p->width;
-    glow->height = p->height;
-    glow->rgba.assign(p->rgba.size(), 0);
-  }
-  for (size_t i = 0; i + 3 < p->rgba.size(); i += 4) {
-    if (glow != nullptr) {
-      const uint8_t g = p->rgba[i + 3];
-      glow->rgba[i] = glow->rgba[i + 1] = glow->rgba[i + 2] = g;
-      glow->rgba[i + 3] = 255;
-    }
-    p->rgba[i + 3] = fits ? alpha->rgba[i] : uint8_t{255};
-  }
+  if (k == 0 || !room_for(PictureKind::thing, file, *p)) return 0;
   *out = {p->width, p->height, std::move(p->rgba)};
   return k;
 }
@@ -450,13 +377,13 @@ uint32_t cached_skin(const fs::path& dir, std::string_view path, uint32_t w, uin
 namespace {
 
 // The cached sound `name` under `dir`, or "" when it holds none.
-fs::path sound_file(const fs::path& dir, std::string_view name) {
+fs::path held_sound(const fs::path& dir, std::string_view name) {
   // The cache keeps the pack's own spelling ("weapons/Rocklr1b.wav") and a game asks in any case:
   // the exact spelling first, then each part of the name matched ignoring case.
-  fs::path at = dir / "sounds" / fs::path(std::string(name));
+  fs::path at = dir / sound_file(name);
   std::error_code ec;
   if (!fs::is_regular_file(at, ec)) {
-    at = dir / "sounds";
+    at = dir / sound_file("x").parent_path();
     size_t from = 0;
     while (from <= name.size()) {
       const size_t to = std::min(name.find('/', from), name.size());
@@ -490,7 +417,7 @@ bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_
     return false;
   fs::path at;
   for (const fs::path& d : program_dirs(dir))
-    if (at.empty()) at = sound_file(d, name);
+    if (at.empty()) at = held_sound(d, name);
   if (at.empty()) return false;
   std::vector<uint8_t> bytes;
   if (!core::read_file(at, bytes) || bytes.empty()) return false;

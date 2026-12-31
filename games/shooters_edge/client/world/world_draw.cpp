@@ -735,14 +735,16 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 view.time_s);
     // Every figure by the water (players, monsters, gibs, dead bodies) rings and splashes it; by
     // the slime, it and every item, shot and blast there is told to the acid.
-    // And every one by a teleporter's water.
+    // And every one by a teleporter's water, or by a fire its wind may bend.
     const auto by_liquid = [](const void* w, const double at[3]) {
       const auto& of = *static_cast<const WorldDraw*>(w);
-      return extras_liquid_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+      return extras_liquid_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM) ||
+             extras_fire_near(of.extras.get(), at);
     };
     const auto by_water = [](const void* w, const double at[3]) {
       const auto& of = *static_cast<const WorldDraw*>(w);
-      return extras_water_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM);
+      return extras_water_near(of.extras.get(), at) || near_world_portal(of, at, kPortalBodyM) ||
+             extras_fire_near(of.extras.get(), at);
     };
     figure_boxes(f.models, drawn, fx.has_self ? &fx.self : nullptr, view.time_s, by_liquid, &f,
                  f.figures);
@@ -756,9 +758,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         still ? std::span<const FigureBox>() : std::span<const FigureBox>(f.figures);
     step_extras(*f.extras, ringing, fx, view.time_s);  // before the swimmers: a wader is none
     swim_extras(*f.extras, ringing, view.time_s);
-    acid_extras(*f.extras, f.figures, fx,
-                f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
-                view.time_s);
+    const std::span<const LiquidStrike> own =
+        f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{};
+    acid_extras(*f.extras, f.figures, fx, own, view.time_s);
+    // r_mirrors 2: a flame that bent would tell of somebody round its corner.
+    bend_extras(*f.extras, f.figures, fx, own,
+                o.mode == ba::Mode::v2 && f.on.flames && f.on.wind && !still, view.time_s);
     if (!still) shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
     burn_extras(*f.extras, fx.fires);  // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers,

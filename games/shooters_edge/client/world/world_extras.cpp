@@ -434,6 +434,7 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, ba::BspDraw& bsp, const 
   if (v2 && on.lava)
     (ba::living_now(bsp, options) ? ba::level_lava_glows : ba::level_lava_lamps)(
         bsp, x.liquids, x.world, x.rows, view.eye);
+  bsp.fire_bends = x.passing.bends;  // their shadows lean a frame behind, as the lava's light
   x.fires.clear();
   if (v2 && on.flames && x.flames_drawn)
     ba::bsp_fires(*x.scene, view.time_s, options.brightness * options.fire_glow, x.fires,

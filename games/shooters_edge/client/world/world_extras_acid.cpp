@@ -3,7 +3,7 @@
 //
 // ge:summary The window's slime: contacts noted, craters and crowns; slime and lava on the synth
 // ge:keywords acid_extras hear_extras hear_lava find_slimes
-// ge:keywords extras_liquid_near acid slime contacts plunge
+// ge:keywords bend_extras extras_fire_near extras_liquid_near acid slime contacts plunge
 // ge:skill render shooter water
 #include <algorithm>
 #include <cmath>
@@ -186,6 +186,28 @@ void acid_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFra
           {e.body, {e.at[0], e.at[1], e.at[2]}, e.seed, std::clamp(e.strength, 0.05, 1.0)});
   }
   x.heard_t = t_s;
+}
+
+bool extras_fire_near(const void* p, const double at[3]) {
+  constexpr double kSeenM = 40;  // a flame farther from the eye bends by less than a pixel or two
+  const WorldExtras& x = *static_cast<const WorldExtras*>(p);
+  const double far = std::hypot(at[0] - x.eye[0], at[1] - x.eye[1], at[2] - x.eye[2]);
+  return x.bends && far <= kSeenM && by_fire(*x.scene, at);
+}
+
+void bend_extras(WorldExtras& x, std::span<const FigureBox> figures, const FxFrame& fx,
+                 std::span<const LiquidStrike> own, bool on, double t_s) {
+  x.bends = on;
+  if (!on) {
+    x.passing = {};
+    x.fire_look.bends = {};
+    return;
+  }
+  thread_local std::vector<LiquidStrike> strikes;
+  acid_strikes(fx, t_s, strikes);
+  strikes.insert(strikes.end(), own.begin(), own.end());
+  pass_flames(x.passing, *x.scene, x.fire_look, figures, strikes, t_s);
+  x.fire_look.bends = x.passing.bends;
 }
 
 void hear_extras(WorldExtras& x, ge::audio::Synth& synth, const gr::FrameView& view, double dt,

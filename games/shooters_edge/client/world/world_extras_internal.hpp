@@ -27,6 +27,7 @@
 #include "shooters_edge/client/sound/acid_ear.hpp"
 #include "shooters_edge/client/sound/lava_ear.hpp"
 #include "shooters_edge/client/world/acid_things.hpp"
+#include "shooters_edge/client/world/passing_flames.hpp"
 #include "shooters_edge/client/world/world_extras.hpp"
 #include "shooters_edge/client/world/world_models.hpp"
 #include "water/entry.hpp"
@@ -107,6 +108,8 @@ struct WorldExtras {
   std::vector<ge::render::Flame> fires;
   std::vector<ge::render::Flame> mark_fires;  // this frame's hot marks' (burn_extras)
   ge::bsp::app::FireLook fire_look;           // this frame's: bonfires or not, the wind
+  PassingFlames passing;                      // what goes by the map's fires (bend_extras)
+  bool bends = false;                         // and whether they bend by it
   double sparks_t = -1;  // the time the last sparks were thrown to (< 0: none yet)
   std::vector<ge::render::LiquidStir> stirs;  // this frame's (stir_extras)
   // The things in the slime (acid_extras) and its sound (hear_extras).

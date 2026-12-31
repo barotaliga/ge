@@ -423,8 +423,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     source.surface = surface_from_cache;
     source.most_texels = picture.wall_texels;
     source.user = &cache;
-    ge::core::output::status("shooters_edge: the enhanced textures from " +
-                             (cache / "textures").string());
+    ge::core::output::status("shooters_edge: the enhanced textures from " + cache.string());
   }
   // The map's textures as the game's adapter reads them.
   part(1, 0.15f);

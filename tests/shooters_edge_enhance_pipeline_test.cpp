@@ -40,6 +40,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/enhance/lightmaps.hpp"
 #include "shooters_edge/enhance/pipeline.hpp"
 #include "shooters_edge/enhance/progress.hpp"
@@ -114,7 +115,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   CHECK(report.stages.size() == std::size(ce::kStages));
   for (const ce::StageResult& r : report.stages) CHECK(r.ran && r.files > 0);
   CHECK(fs::file_size(dir / "pack" / "pak0.pak") == src.pack.size());
-  CHECK(read_text(dir / "NOTICE.txt").find("do not share") != std::string::npos);
+  CHECK(read_text(dir / "NOTICE.txt").find("keep the folder on") != std::string::npos);
   CHECK(read_text(dir / "source.txt").find(sha) != std::string::npos);
   // Each map's light rebaked, with its bounce, for every vertex of the map.
   for (const char* m : {"a_copy", "b_hall"}) {
@@ -129,7 +130,7 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   // The sound at 48 kHz, its loop start carried to the new rate, named in the index.
   ce::Pcm hum;
   {
-    std::ifstream f(dir / "sounds" / "ambience" / "hum1.wav", std::ios::binary);
+    std::ifstream f(dir / ge::classic::sound_file("ambience/hum1.wav"), std::ios::binary);
     const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
     CHECK_MSG(ce::read_wav(bytes, &hum, &error), error);
   }
@@ -165,11 +166,11 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
     }
     CHECK(fs::exists(dir / "pictures" / "gfx" / "ranking.png"));
     // And each enhanced at the textures' scale, the see-through index still clear.
-    const auto big = ge::lab::read_png((dir / "pictures" / "enhanced" / "sbar.png").string());
+    const auto big = ge::lab::read_png((dir / ge::classic::picture_file("sbar")).string());
     CHECK(big.has_value() && big->width == 8 && big->height == 4);
     if (big && big->rgba.size() == 128) CHECK(big->rgba[3] == 255 && big->rgba[4 * 4 + 3] < 128);
-    CHECK(fs::exists(dir / "pictures" / "enhanced" / "conchars.png") &&
-          fs::exists(dir / "pictures" / "enhanced" / "gfx" / "ranking.png"));
+    CHECK(fs::exists(dir / "upscaled/textures/charsets/conchars.png") &&
+          fs::exists(dir / "upscaled/gfx/ranking.png"));
   }
 
   // Every drawn texture of the fixture once, its maps beside it, named in the index.
@@ -180,9 +181,18 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   const std::string index = read_text(dir / "textures" / "index.txt");
   for (const ce::PackTexture& t : textures) {
     CHECK(t.map == "a_copy");  // the first map, by path, that carries it
-    const fs::path at = dir / "textures" / ge::classic::safe_name(t.name);
-    CHECK(fs::exists(at / "albedo.png"));
-    CHECK(index.find(t.name + " ") != std::string::npos);
+    const fs::path file = ge::classic::texture_file(t.name);
+    CHECK(fs::exists(dir / file));
+    CHECK(index.find(t.name + " " + file.generic_string() + " ") != std::string::npos);
+    CHECK(t.marks.sky || fs::exists(dir / ge::classic::relief_file(file)));
+    if (!t.marks.sky || t.width != 2 * t.height) continue;
+    // A sky once more as its two layers, the clouds in front seen through where they are not.
+    const auto front =
+        ge::lab::read_png((dir / ge::classic::texture_file(t.name + "_alpha")).string());
+    const auto back =
+        ge::lab::read_png((dir / ge::classic::texture_file(t.name + "_solid")).string());
+    CHECK(front && back && front->width == 2 * t.height && back->width == front->width);
+    CHECK(back && back->rgba[3] == 255);
   }
 
   // A rerun skips every stage; a new scale reruns the textures, the rebake that reads their
@@ -193,10 +203,10 @@ TEST(pipeline_writes_every_stage_and_skips_what_is_current) {
   // changed) is removed by the rerun, so it is never read and drawn again.
   std::vector<fs::path> stale;
   for (const ce::PackTexture& t : textures) {
-    const fs::path at = dir / "textures" / ge::classic::safe_name(t.name);
-    if (fs::exists(at / "emissive.png")) continue;
-    std::ofstream(at / "emissive.png") << "stale";
-    stale.push_back(at / "emissive.png");
+    const fs::path glow = dir / ge::classic::luma_file(ge::classic::texture_file(t.name));
+    if (fs::exists(glow)) continue;
+    std::ofstream(glow) << "stale";
+    stale.push_back(glow);
   }
   CHECK(!stale.empty());
   opts.textures.scale = 4;
@@ -342,7 +352,8 @@ TEST(what_is_waited_for_is_made_alone_and_the_rest_goes_on_from_it) {
   CHECK_MSG(ce::run_pipeline(src, root / "parts", opts, &report, &error), error);
   const fs::path whole = ge::classic::pack_dir(root / "whole", sha),
                  parts = ge::classic::pack_dir(root / "parts", sha);
-  CHECK(fs::exists(parts / "models/thing/skin0.png") && fs::exists(parts / "models.partial"));
+  CHECK(fs::exists(parts / ge::classic::skin_file("thing", 0)) &&
+        fs::exists(parts / "models.partial"));
   CHECK(!fs::exists(parts / "sprites") && !fs::exists(parts / "models/index.txt"));
   CHECK(!fs::exists(parts / "textures/index.txt"));
   CHECK(ge::classic::recorded_key(parts, "textures").empty());
@@ -421,7 +432,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
                              : r.files > 0),
               std::string(ce::stage_name(r.stage)) + ": " + r.note);
   }
-  CHECK(!fs::exists(dir / "sounds"));
+  CHECK(!fs::exists(dir / "sounds") && !fs::exists(dir / ge::classic::kDropIn / "sound"));
   // The models and the textures enhanced as for any pack: the textures at the asked scale.
   CHECK(fs::exists(dir / "models" / "thing.glb") && fs::exists(dir / "replaced.txt"));
   std::vector<ce::PackTexture> textures;
@@ -429,8 +440,7 @@ TEST(pipeline_leaves_a_release_with_remade_sounds_its_sounds_and_enhances_the_re
   CHECK_MSG(ce::pack_textures(src.pack, &pal, &textures, &error), error);
   CHECK(!textures.empty());
   for (const ce::PackTexture& t : textures) {
-    const auto albedo = ge::lab::read_png(
-        (dir / "textures" / ge::classic::safe_name(t.name) / "albedo.png").string());
+    const auto albedo = ge::lab::read_png((dir / ge::classic::texture_file(t.name)).string());
     CHECK_MSG(albedo && albedo->width == 2 * t.width && albedo->height == 2 * t.height, t.name);
   }
   // A rerun skips every stage, the left one too.
@@ -583,30 +593,32 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
             of(report, Stage::sounds).note);
   CHECK(of(report, Stage::sounds).note.find("1 that do not read") != std::string::npos);
   {
-    std::ifstream f(report.dir / "sounds" / "world" / "deep" / "hum.wav", std::ios::binary);
+    std::ifstream f(report.dir / ge::classic::sound_file("world/deep/hum.wav"), std::ios::binary);
     const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
     ce::Pcm got;
     CHECK_MSG(ce::read_wav(bytes, &got, &error), error);
     CHECK(got.rate == 48000);
   }
-  // The model's skin enhanced the textures' way, under the skins' folder by its path.
+  // The model's skin enhanced the textures' way, under its own path.
   CHECK_MSG(of(report, Stage::models).ran &&
                 of(report, Stage::models).note.find(" model skins at ") != std::string::npos,
             of(report, Stage::models).note);
   {
-    const fs::path at =
-        report.dir / "skins" / ge::classic::safe_name("models/players/fixture/body");
-    const auto albedo = ge::lab::read_png((at / "albedo.png").string());
+    const auto albedo = ge::lab::read_png(
+        (report.dir / ge::classic::painted_file("models/players/fixture/body")).string());
     CHECK(albedo.has_value() && albedo->width == 16 * opts.models.skin_scale);
     CHECK(read_text(report.dir / "skins" / "index.txt").find("models/players/fixture/body ") !=
           std::string::npos);
-    // An opaque skin has no alpha of its own; one that blends by its alpha keeps it, upscaled.
-    CHECK(!fs::exists(at / "alpha.png"));
-    const auto alpha =
-        ge::lab::read_png((report.dir / "skins" /
-                           ge::classic::safe_name("models/players/fixture/shine") / "alpha.png")
-                              .string());
-    CHECK(alpha.has_value() && alpha->width == 8 * opts.models.skin_scale);
+    // An opaque skin is solid; one that blends by its alpha keeps it, upscaled.
+    const auto solid = [](const ge::lab::Picture& p) {
+      for (size_t i = 3; i < p.rgba.size(); i += 4)
+        if (p.rgba[i] != 255) return false;
+      return true;
+    };
+    CHECK(albedo && solid(*albedo));
+    const auto shine = ge::lab::read_png(
+        (report.dir / ge::classic::painted_file("models/players/fixture/shine")).string());
+    CHECK(shine.has_value() && shine->width == 8 * opts.models.skin_scale && !solid(*shine));
   }
   // The 2D pictures at the textures' scale, their soft alpha kept, read back by name; the one
   // that does not read left out.
@@ -623,7 +635,7 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
     CHECK(partial);
     ge::assets::Image cross;
     CHECK(ge::classic::cached_picture(report.dir, "gfx/2d/crosshaira", 8, 8, &cross) == 2);
-    CHECK(!fs::exists(report.dir / "pictures" / "enhanced" / "gfx" / "2d" / "broken.png"));
+    CHECK(!fs::exists(report.dir / ge::classic::picture_file("gfx/2d/broken")));
   }
   // The game finds this cache by its own search path, as it finds every game's.
   CHECK(ge::classic::content_cache(*src.files, root) == report.dir);
@@ -632,8 +644,8 @@ TEST(pipeline_bakes_a_full_colour_install_read_in_place) {
   CHECK(read_text(report.dir / "source.txt").find(src.pack_sha256) != std::string::npos);
   const std::string index = read_text(report.dir / "textures" / "index.txt");
   for (const ce::PackTexture& t : textures) {
-    const fs::path at = report.dir / "textures" / ge::classic::safe_name(t.name);
-    const auto albedo = ge::lab::read_png((at / "albedo.png").string());
+    const auto albedo =
+        ge::lab::read_png((report.dir / ge::classic::texture_file(t.name)).string());
     CHECK_MSG(albedo.has_value(), t.name);
     if (albedo) CHECK(albedo->width == t.width * 2 && albedo->height == t.height * 2);
     CHECK(index.find(t.name + " ") != std::string::npos);
@@ -707,12 +719,12 @@ TEST(pipeline_bakes_the_packs_only_a_second_program_mounts) {
   CHECK(fs::exists(report.dir / "textures" / "index.txt"));
   for (const ce::StageResult& r : report.stages)
     if (r.stage == ce::Stage::textures) CHECK(r.files > 1);
-  CHECK(fs::exists(report.dir / "sounds" / "multiplayer" / "horn.wav"));
-  CHECK(fs::exists(report.dir / "sounds" / "world" / "hum.wav"));
+  CHECK(fs::exists(report.dir / ge::classic::sound_file("multiplayer/horn.wav")));
+  CHECK(fs::exists(report.dir / ge::classic::sound_file("world/hum.wav")));
   // What the two hold different files by: the second's own in its folder, nothing else there.
   const fs::path own = ge::classic::program_dir(report.dir, true);
-  CHECK(!fs::exists(own / "sounds" / "world" / "hum.wav"));
-  CHECK(!fs::exists(own / "textures" / ge::classic::safe_name("textures/fixture/floor")));
+  CHECK(!fs::exists(own / ge::classic::sound_file("world/hum.wav")));
+  CHECK(!fs::exists(own / ge::classic::texture_file("textures/fixture/floor")));
   CHECK(ge::classic::content_cache(*src.files, root) == report.dir);
   CHECK(ge::classic::content_cache(*src.second_files, root) == own);
   CHECK(ge::classic::recorded_key(own, "textures") ==
@@ -740,8 +752,7 @@ TEST(a_46_maps_lights_come_from_its_materials_in_their_light_pictures_colour) {
   {
     ge::lab::Picture red{2, 2, std::vector<uint8_t>(16, 0)};
     for (size_t i = 0; i < 16; i += 4) red.rgba[i] = 255, red.rgba[i + 3] = 255;
-    const fs::path at =
-        cache / "textures" / ge::classic::safe_name("textures/sfx/red") / "albedo.png";
+    const fs::path at = cache / ge::classic::texture_file("textures/sfx/red");
     fs::create_directories(at.parent_path());
     CHECK(ge::lab::write_png(at.string(), red));
   }
