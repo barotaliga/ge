@@ -30,8 +30,18 @@ constexpr size_t kLabelChars = 22;
 
 // A row's columns: the game's own where it sets a row apart (`ClassicPages::columns`), else the
 // menu's.
-ClassicColumns columns_of(const ClassicPages* pages, const ui::Page& page, const ui::Item& it) {
-  if (pages != nullptr && pages->columns != nullptr) return pages->columns(page.id, it);
+ClassicColumns columns_of(const ClassicLayout& l, const ui::Page& page, const ui::Item& it) {
+  if (l.pages != nullptr && l.pages->columns != nullptr) {
+    const ClassicColumns own = l.pages->columns(page.id, it);
+    if (own.line_x > 0 || own.value_x != ClassicColumns{}.value_x) return own;
+  }
+  // A page whose choices stand in columns of their own has all its rows there on the modern menu.
+  if (l.modern && l.pages != nullptr && l.pages->columns != nullptr) {
+    const ClassicColumns own = l.pages->columns(page.id, {.kind = ui::ItemKind::choice});
+    if (own.value_x != ClassicColumns{}.value_x) return own;
+  }
+  // The modern menu's names are longer, its sliders shorter with their number beside them.
+  if (l.modern) return {.label_end = 200, .cursor_x = 204, .value_x = 216, .value_chars = 14};
   return {};
 }
 
@@ -41,7 +51,14 @@ size_t label_chars(const ClassicLayout& l, float end = kLabelEnd) {
   const auto room = static_cast<size_t>(std::max(0.0f, (end - l.label_left) / 8));
   return std::min(kLabelChars, room);
 }
-constexpr int kSliderCells = 10;
+constexpr int kSliderCells = 10, kModernCells = 6;
+constexpr float kModernFoot = 178;  // the modern menu's rows end here, the hint's lines under them
+// The glyphs the modern menu's value has beside it: a slider's number stands right of its bar.
+size_t modern_room(const ui::Item& it) {
+  return it.kind == ui::ItemKind::text                     ? 64
+         : it.kind == ui::ItemKind::slider && !it.disabled ? 4
+                                                           : 14;
+}
 
 }  // namespace
 
@@ -52,6 +69,28 @@ std::string sentence(std::string_view s) {
   for (char& c : out) {
     if (c >= 'A' && c <= 'Z' && !first) c = static_cast<char>(c - 'A' + 'a');
     if (c != ' ') first = false;
+  }
+  return out;
+}
+
+bool heading_row(const ui::Item& it) {
+  return it.kind == ui::ItemKind::label && it.id.starts_with("head_");
+}
+
+std::string modern_value(const ui::Item& it) { return ui::item_value(it, "On", "Off"); }
+
+std::vector<std::string> hint_lines(const ui::Page& page, size_t chars) {
+  std::vector<std::string> out;
+  if (page.focus < 0 || static_cast<size_t>(page.focus) >= page.items.size()) return out;
+  std::string_view left = page.items[static_cast<size_t>(page.focus)].hint;
+  while (!left.empty() && out.size() < 2) {
+    size_t take = left.size();
+    if (take > chars) {
+      take = left.rfind(' ', chars);
+      if (take == std::string_view::npos || take == 0) take = chars;
+    }
+    out.emplace_back(left.substr(0, take));
+    left.remove_prefix(std::min(left.size(), take + (take < left.size() && left[take] == ' ')));
   }
   return out;
 }
@@ -133,26 +172,30 @@ ClassicLayout classic_screen(const ClassicArt& art, int width, int height) {
 
 namespace {
 
-// A page longer than the screen's rows shows the ones round the focus, moved up so the last
-// fits; the rows above and below are not drawn (and not pointed at).
-void scroll_rows(const ui::Page& page, ClassicLayout& l, float top) {
-  const auto fit = static_cast<int>((kScreenH - kRowTop) / 8);
+// A page longer than the screen's rows shows the ones round the focus, moved up so the first of
+// them stands at the top; the rows above and below are not drawn (and not pointed at).
+void scroll_rows(const ui::Page& page, ClassicLayout& l, float bottom) {
   std::vector<size_t> shown;
-  int focus_row = 0;
+  size_t focus = 0;
   for (size_t i = 0; i < page.items.size(); i++) {
     if (l.items[i].w <= 0) continue;
-    if (static_cast<int>(i) == page.focus) focus_row = static_cast<int>(shown.size());
+    if (static_cast<int>(i) == page.focus) focus = shown.size();
     shown.push_back(i);
   }
-  const int n = static_cast<int>(shown.size());
-  if (n <= fit) return;
-  const int first = std::clamp(focus_row - fit / 2, 0, n - fit);
-  for (int k = 0; k < n; k++) {
-    ui::Rect& r = l.items[shown[static_cast<size_t>(k)]];
-    if (k < first || k >= first + fit)
+  const auto box = [&](size_t k) -> ui::Rect& { return l.items[shown[k]]; };
+  const float room = (bottom - kRowTop) * l.scale;
+  if (shown.empty() || box(shown.size() - 1).bottom() - box(0).y <= room) return;
+  // The rows round the focus: as many over it as fill half the room, the last row at the foot.
+  size_t first = focus;
+  while (first > 0 && box(focus).y - box(first - 1).y <= std::floor(room / 2)) first--;
+  while (first > 0 && box(shown.size() - 1).bottom() - box(first - 1).y <= room) first--;
+  const float top = box(first).y, up = top - (l.y + kRowTop * l.scale);
+  for (size_t k = 0; k < shown.size(); k++) {
+    ui::Rect& r = box(k);
+    if (k < first || r.bottom() - top > room)
       r = {};
     else
-      r.y = top + static_cast<float>((k - first) * 8) * l.scale;
+      r.y -= up;
   }
 }
 
@@ -164,12 +207,14 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
   l.pages = art.pages;
+  l.modern = art.modern;
   const bool quit = page.id == "quit" || page.id == "newgame";  // a question in its box
   const ClassicQuestion* q = question_of(art.pages, page);
   float row = q != nullptr ? q->y + 8 : quit ? 84 : kRowTop;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
-    if (!drawn(it)) continue;
+    if (!drawn(it) || !menu.shown(page, i)) continue;
+    if (l.modern && heading_row(it) && row > kRowTop) row += 4;  // a heading stands apart
     l.items[i] = {l.x + 16 * l.scale, l.y + row * l.scale, (kScreenW - 32) * l.scale, 8 * l.scale};
     row += 8;
     // The game's quit question of several lines: its lines in the box, the answers `gap` under.
@@ -178,7 +223,7 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
       row += 8 * static_cast<float>(q->lines - 1) + q->gap;
     }
   }
-  if (!quit) scroll_rows(page, l, kRowTop * l.scale + l.y);
+  if (!quit) scroll_rows(page, l, l.modern ? kModernFoot : kScreenH);
   if (art.pages != nullptr && art.pages->label_left != nullptr)
     l.label_left = art.pages->label_left(art, page.id);
   return l;
@@ -197,7 +242,7 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
         r.bottom() > screen.bottom())
       out.push_back("page '" + page.id + "', row '" + it.id + "' is off the screen");
     if (layout.strip) continue;
-    const ClassicColumns cols = columns_of(layout.pages, page, it);
+    const ClassicColumns cols = columns_of(layout, page, it);
     const size_t cap = it.kind == ui::ItemKind::label ? 40
                        : cols.line_x > 0              ? cols.line_chars
                                                       : label_chars(layout, cols.label_end);
@@ -210,10 +255,11 @@ std::vector<std::string> classic_problems(const ui::Menu& menu, const ClassicLay
     if (widest > cap)
       out.push_back("page '" + page.id + "', row '" + it.id + "': the label \"" + it.text +
                     "\" is wider than its " + std::to_string(cap) + " glyphs; shorten it");
-    if (it.kind != ui::ItemKind::text && value_of(it).size() > cols.value_chars)
-      out.push_back("page '" + page.id + "', row '" + it.id + "': the value \"" + value_of(it) +
-                    "\" is wider than its " + std::to_string(cols.value_chars) +
-                    " glyphs; shorten its choice");
+    if (layout.modern ? modern_value(it).size() > modern_room(it)
+                      : it.kind != ui::ItemKind::text && value_of(it).size() > cols.value_chars)
+      out.push_back("page '" + page.id + "', row '" + it.id + "': the value \"" +
+                    (layout.modern ? modern_value(it) : value_of(it)) + "\" is wider than its " +
+                    std::to_string(cols.value_chars) + " glyphs; shorten its choice");
   }
   return out;
 }
@@ -231,6 +277,17 @@ SetupFigureBox setup_figure_box(const ui::Page& page, const ClassicLayout& l,
   const float top = below + 6, bottom = screen_h - 4 - (colours ? kSwatches + 2 : 0);
   const float x = std::floor((kScreenW - kWide) / 2);
   SetupFigureBox box;
+  // The modern menu's rows and hint fill the page: the figure stands right of the values, where
+  // the window is wide enough.
+  constexpr float kBeside = 284, kLeast = 72;
+  if (const float room = kScreenW + l.x / l.scale - kBeside; l.modern && room >= kLeast) {
+    const float w = std::min(kWide, room - 4), foot = kModernFoot - (colours ? kSwatches + 2 : 0);
+    box.figure = {l.x + kBeside * l.scale, l.y + kRowTop * l.scale, w * l.scale,
+                  (foot - kRowTop) * l.scale};
+    if (colours)
+      box.swatches = {box.figure.x, l.y + (foot + 2) * l.scale, w * l.scale, kSwatches * l.scale};
+    return box;
+  }
   box.figure = {l.x + x * l.scale, l.y + top * l.scale, kWide * l.scale,
                 std::max(0.0f, bottom - top) * l.scale};
   if (colours)
@@ -309,11 +366,19 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       }
       // The window's question names folders: their letters stand as they are.
       const std::string s = QuestionPage::owns(page.id) ? it.text : sentence(it.text);
+      if (l.modern) {  // a heading over the names' column, in the other letters
+        const float end = columns_of(l, page, it).label_end;
+        const float x = heading_row(it)
+                            ? end - 8 * static_cast<float>(it.text.size())
+                            : std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2);
+        pen.text(it.text, x, y, false);
+        continue;
+      }
       pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), y, rows_alt(art));
       continue;
     }
-    std::string label = sentence(it.text);
-    const ClassicColumns cols = columns_of(art.pages, page, it);
+    std::string label = l.modern ? it.text : sentence(it.text);
+    const ClassicColumns cols = columns_of(l, page, it);
     if (cols.line_x > 0) {  // a whole line as its text stands (a save's comment), then its cursor
       label = it.text;
       if (label.size() > cols.line_chars) label.resize(cols.line_chars);
@@ -333,17 +398,21 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       continue;
     }
     pen.text(label, cols.label_end - 8 * static_cast<float>(label.size()), y, true, alpha);
-    if (it.kind == ui::ItemKind::slider) {
+    if (it.kind == ui::ItemKind::slider && !(l.modern && it.disabled)) {
+      const int cells = l.modern ? kModernCells : kSliderCells;
       const double span = it.max - it.min;
       const double f = span > 0 ? std::clamp((it.value - it.min) / span, 0.0, 1.0) : 0;
       pen.glyph(128, cols.value_x, y, alpha);
-      for (int c = 0; c < kSliderCells; c++)
+      for (int c = 0; c < cells; c++)
         pen.glyph(129, cols.value_x + 8 * static_cast<float>(c + 1), y, alpha);
-      pen.glyph(130, cols.value_x + 8 * (kSliderCells + 1), y, alpha);
-      pen.glyph(131, cols.value_x + 8 + static_cast<float>(std::lround(f * (kSliderCells - 1) * 8)),
-                y, alpha);
+      pen.glyph(130, cols.value_x + 8 * static_cast<float>(cells + 1), y, alpha);
+      pen.glyph(131, cols.value_x + 8 + static_cast<float>(std::lround(f * (cells - 1) * 8)), y,
+                alpha);
+      if (l.modern)
+        pen.text(modern_value(it), cols.value_x + 8 * static_cast<float>(cells + 2), y,
+                 rows_alt(art), alpha);
     } else {
-      std::string v = value_of(it);
+      std::string v = l.modern ? modern_value(it) : value_of(it);
       const bool typing = it.kind == ui::ItemKind::text && static_cast<int>(i) == page.focus;
       const size_t room = cols.value_chars - (typing && cols.value_chars > 0 ? 1 : 0);
       if (v.size() > room) v = typing ? v.substr(v.size() - room) : v.substr(0, room);
@@ -355,6 +424,13 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
     if (static_cast<int>(i) == page.focus)
       pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), cols.cursor_x,
                 y);
+  }
+  if (!l.modern || page.id == "quit" || page.id == "newgame") return;
+  // The line about the focused row, on the screen's foot.
+  float y = kModernFoot + 3;
+  for (const std::string& line : hint_lines(page, 38)) {
+    pen.text(line, std::floor((kScreenW - 8 * static_cast<float>(line.size())) / 2), y, false);
+    y += 9;
   }
 }
 

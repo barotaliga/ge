@@ -545,7 +545,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     l.items[tabs[k]] = at(controls ? kControlsTabsEnd - w : kTabsEnd - w, y, w, art.words.height);
   }
   for (size_t i = 0; i < page.items.size(); ++i) {
-    if (page.items[i].id.starts_with(kTabPrefix)) continue;
+    if (page.items[i].id.starts_with(kTabPrefix) || !menu.shown(page, i)) continue;
     if (static_cast<int>(i) == l.back) {
       l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
       continue;
@@ -573,7 +573,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
       continue;
     }
     float right = value_start + small_width(value);
-    if (it.kind == ui::ItemKind::slider) right += kTrack + kSmallW;
+    if (it.kind == ui::ItemKind::slider && it.why.empty()) right += kTrack + kSmallW;
     if (it.kind == ui::ItemKind::toggle) right += kLamp;
     l.items[i] = at(label_end - label, y, right - (label_end - label), kSmallH);
   }

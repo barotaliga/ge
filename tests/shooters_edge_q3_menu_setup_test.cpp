@@ -73,6 +73,7 @@ TEST(load_config_runs_a_file_found_and_save_config_writes_one_by_name) {
 
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
   g.show(host, "options");
@@ -120,6 +121,7 @@ TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
   w.con.cvars().add({.name = "rate", .fallback = "25000"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "video");
@@ -160,6 +162,7 @@ TEST(brightness_is_the_games_r_gamma_read_and_written_through_our_gamma) {
   w.con.cvars().set("gamma", "0.5", ge::console::Source::local);
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "display");

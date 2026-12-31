@@ -24,11 +24,12 @@ namespace shooters_edge::menu {
 
 // CUSTOMIZE CONTROLS: one move a row, the command a key is bound to and the row's words.
 // `tab`: the set of rows it is listed in when a game splits the page (Quake III Arena's LOOK,
-// MOVE, SHOOT, MISC); a list with no tabs is one page.
+// MOVE, SHOOT, MISC), or its heading in the modern menu; a list with no tabs is one page.
 struct Control {
   std::string_view command = {};
   std::string_view text = {};
   std::string_view tab = {};
+  bool advanced = false;  // shown only in the Advanced menu
 };
 // The moves every game shares, in the classic page's order.
 std::span<const Control> controls();

@@ -55,6 +55,9 @@ struct ClassicArt {
   // Another game's set, worn in the played game's place (classic remix's `cr_menu`): the played
   // game's own look, when it has one, stands aside for it.
   bool worn = false;
+  // The tree up is the modern menu's (`menu_modern`, modern/modern_menu.hpp): its titles and rows
+  // are set in the look's own letters word for word, its headings apart, its hints at the foot.
+  bool modern = false;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
   // The sheet text is written in while the menu wears another game's letters: `glyphs` with the
   // played game's gold figures (client/remix/remix_pictures.hpp). Empty: `glyphs`.

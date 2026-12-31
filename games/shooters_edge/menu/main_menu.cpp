@@ -12,6 +12,7 @@
 #include <cmath>
 
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
@@ -37,7 +38,7 @@ std::string control_id(size_t i) { return "c" + std::to_string(i); }
 
 // The slot pages, built here rather than from the table: one row a slot, its words the save's
 // line (`Host::saves`), and the slot's console line `load s<i>` or `save s<i>`.
-constexpr const char* kSlotPages[][2] = {{"load", "LOAD"}, {"save", "SAVE"}};
+constexpr const char* kSlotPages[][3] = {{"load", "LOAD", "Load"}, {"save", "SAVE", "Save"}};
 
 // A save's line cut to `chars`, the title shortened before the kills are: "the long
 // corridor of doors, kills 4/31" reads "the long c, kills 4/31" in 22.
@@ -52,6 +53,13 @@ std::string slot_text(const std::string& line, size_t chars) {
   head.resize(chars - tail.size());
   while (!head.empty() && head.back() == ' ') head.pop_back();
   return head + tail;
+}
+
+// The word a held row shows where its value stood: who holds it.
+std::string_view held_word(const ge::console::CvarLock& lock) {
+  return lock.owner == ge::classic::kClassicModeOwner ? "Classic"
+         : lock.owner == "ruleset"                    ? "Ruleset"
+                                                      : "Locked";
 }
 
 bool same_value(std::string_view a, std::string_view b) {
@@ -115,7 +123,19 @@ void skin_row(ge::ui::Item& it, const Host& host) {
 namespace detail::main_menu {
 
 // The cvar a setting reads and writes: its id, or for a bit of a number the number's (`needs`).
-std::string_view cvar_of(const Entry& e) { return e.bit >= 0 ? e.needs : e.id; }
+std::string_view cvar_of(const Entry& e) { return e.bit >= 0 || e.pairs ? e.needs : e.id; }
+
+std::vector<SettingPair> pairs_of(std::string_view value) {
+  std::vector<SettingPair> out;
+  while (!value.empty()) {
+    const size_t end = std::min(value.find(';'), value.size());
+    const std::string_view one = value.substr(0, end);
+    if (const size_t gap = one.find(' '); gap != one.npos)
+      out.push_back({one.substr(0, gap), one.substr(gap + 1)});
+    value.remove_prefix(std::min(end + 1, value.size()));
+  }
+  return out;
+}
 
 // The bits from `Entry::bit` a row of a number holds: one for a toggle, as many as a choice's
 // highest value takes (three choices: two bits).
@@ -204,6 +224,10 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
     it.hint = std::string(e.hint);
     it.opens = std::string(e.opens);
     it.entry = std::string(e.starts);
+    it.advanced = e.advanced;
+    it.words = std::string(e.words);
+    if (e.target != Target::none && !cvar_of(e).empty())  // found by its setting's name too
+      it.words += (it.words.empty() ? "" : " ") + std::string(cvar_of(e));
     it.prominent = e.page == "host" && e.id == "start";
     for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
     for (size_t i = 0; e.kind == ItemKind::choice && !e.starts.empty() && i < e.choices.size(); i++)
@@ -213,7 +237,8 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
       it.choices = {"???"};
       if (it.hint.empty()) it.hint = "Press Enter to change, Backspace to clear";
     }
-    it.min = e.min, it.max = e.max, it.step = e.step, it.unit = std::string(e.unit);
+    it.min = e.min * e.shows, it.max = e.max * e.shows, it.step = e.step * e.shows;
+    it.unit = std::string(e.unit);
     if (e.reversed) {  // shown 0 to 100 %, the cvar's max at 0 and its min at 100
       it.min = 0, it.max = 100, it.unit = "%";
       it.step = 100 * e.step / (e.max - e.min);
@@ -254,9 +279,33 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
   }
   {
     // One page, or one a tab in the order the tabs first come, each led by every tab's row.
+    // The modern menu's is one page, each set under its heading.
     const std::span<const Control> moves = controls_of(table);
     const std::vector<std::string_view> tabs = controls_tabs(moves);
-    for (size_t t = 0; t < tabs.size(); t++) {
+    const auto move_row = [](const Control& c, size_t i) {
+      ge::ui::Item it{.id = control_id(i), .text = std::string(c.text), .kind = ItemKind::choice};
+      it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
+      it.choices = {"---"};
+      it.advanced = c.advanced;
+      return it;
+    };
+    if (table.modern_tree) {
+      ge::ui::Page& page = m.add_page("controls", controls_title);
+      for (size_t t = 0; t < tabs.size(); t++) {
+        ge::ui::Item head{.id = "head" + std::to_string(t),
+                          .text = std::string(tabs[t]),
+                          .kind = ItemKind::label};
+        head.advanced = true;  // unless one of its rows is simple
+        for (const Control& c : moves)
+          if (c.tab == tabs[t] && !c.advanced) head.advanced = false;
+        page.items.push_back(std::move(head));
+        for (size_t i = 0; i < moves.size(); i++)
+          if (moves[i].tab == tabs[t]) page.items.push_back(move_row(moves[i], i));
+      }
+      for (const Entry& e : table.entries)
+        if (e.page == "controls") page.items.push_back(item_of(e));
+    }
+    for (size_t t = 0; t < tabs.size() && !table.modern_tree; t++) {
       ge::ui::Page& page = m.add_page(controls_tab_page(tabs[t], t == 0), controls_title);
       if (tabs.size() > 1)
         for (size_t k = 0; k < tabs.size(); k++)
@@ -264,20 +313,15 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
                                 .text = std::string(tabs[k]),
                                 .hint = "Another set of the controls."});
       for (size_t i = 0; i < moves.size(); i++) {
-        if (moves[i].tab != tabs[t]) continue;
-        ge::ui::Item it{
-            .id = control_id(i), .text = std::string(moves[i].text), .kind = ItemKind::choice};
-        it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
-        it.choices = {"---"};
-        page.items.push_back(std::move(it));
+        if (moves[i].tab == tabs[t]) page.items.push_back(move_row(moves[i], i));
       }
       for (const Entry& e : table.entries)  // the game's own rows under the moves, on every tab
         if (e.page == "controls") page.items.push_back(item_of(e));
       page.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
     }
   }
-  for (const auto& [id, title] : kSlotPages) {
-    ge::ui::Page& page = m.add_page(id, title);
+  for (const auto& [id, title, modern] : kSlotPages) {
+    ge::ui::Page& page = m.add_page(id, table.modern_tree ? modern : title);
     const bool load = std::string_view(id) == "load";
     int gaps = 0;
     for (const std::string_view name : slots_of(table, load)) {
@@ -290,7 +334,8 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
       it.hint = load ? "Load this game." : "Save the game here.";
       page.items.push_back(std::move(it));
     }
-    page.items.push_back({.id = "back", .text = "BACK", .kind = ItemKind::back});
+    page.items.push_back(
+        {.id = "back", .text = table.modern_tree ? "Back" : "BACK", .kind = ItemKind::back});
   }
   return m;
 }
@@ -373,9 +418,23 @@ void quality_row(const Entry& e, ge::ui::Item& it, const Host& host) {
   it.choices.clear();
   for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
   if (host.console == nullptr || it.disabled) return;
-  const int level = ge::console::preset_level(host.console->cvars(), quality_table());
-  if (level < 0) it.choices.emplace_back("CUSTOM");
-  it.choice = level >= 0 ? level : static_cast<int>(it.choices.size()) - 1;
+  const std::string level =
+      host.quality_auto
+          ? "auto"
+          : std::to_string(ge::console::preset_level(host.console->cvars(), quality_table()));
+  const auto at = std::ranges::find(e.choices, std::string_view(level), &Choice::value);
+  if (at != e.choices.end()) {
+    it.choice = static_cast<int>(at - e.choices.begin());
+    return;
+  }
+  // The shell's own row has no AUTO: the level it picked, as before.
+  const int made = ge::console::preset_level(host.console->cvars(), quality_table());
+  if (host.quality_auto && made >= 0 && static_cast<size_t>(made) < e.choices.size()) {
+    it.choice = made;
+    return;
+  }
+  it.choices.emplace_back(table_of(host).modern_tree ? "Custom" : "CUSTOM");
+  it.choice = static_cast<int>(it.choices.size()) - 1;
 }
 
 // A setting typed in place on its page (a text row naming the setting it writes).
@@ -417,6 +476,28 @@ bool held(const Entry& e, const Host& host) {
   return c != nullptr && c->lock != nullptr && c->lock->fixed;
 }
 
+// The row's marks: why it is held, and whether its settings are at other than their defaults.
+void mark_row(const Entry& e, ge::ui::Item& it, const Host& host) {
+  it.why.clear();
+  it.changed = false;
+  if (e.target != Target::client || host.console == nullptr) return;
+  const ge::console::Cvars& cv = host.console->cvars();
+  const auto of = [&cv](std::string_view name) -> const ge::console::Cvar* {
+    if (const ge::console::Cvar* c = cv.find(name)) return c;
+    const ge::console::Synonym* s = cv.synonym(name);
+    return s != nullptr ? s->target : nullptr;
+  };
+  if (const ge::console::Cvar* c = of(cvar_of(e)); c != nullptr) {
+    if (it.disabled && c->lock != nullptr && c->lock->fixed) it.why = held_word(*c->lock);
+    it.changed = !c->is_default();
+  }
+  if (e.pairs)
+    for (const Choice& choice : e.choices)
+      for (const SettingPair& p : pairs_of(choice.value))
+        if (const ge::console::Cvar* c = of(p.name); c != nullptr && !c->is_default())
+          it.changed = true;
+}
+
 // The mouse pointer's row: the one the game was made with, then the game's pointers by their names,
 // in the order of the row's values 0, 1, 2 ...; dimmed when the game offers none.
 void pointer_row(ge::ui::Item& it, const Host& host) {
@@ -445,6 +526,25 @@ void read_setting(const Entry& e, ge::ui::Item& it, const Host& host) {
     const bool set =
         e.bit >= 0 ? number && (static_cast<long>(x) >> e.bit & 1) != 0 : number && x != 0;
     it.on = set != e.inverted;
+  } else if (e.pairs) {
+    const auto holds = [&host](const Choice& c) {
+      return std::ranges::all_of(pairs_of(c.value), [&host](const SettingPair& p) {
+        return !host_knows(host, p.name) ||
+               same_value(host_value(host, p.name), p.value == "\"\"" ? "" : p.value);
+      });
+    };
+    it.choices.resize(e.choices.size());
+    for (size_t i = 0; i < e.choices.size(); i++) it.choices[i] = std::string(e.choices[i].text);
+    const auto at = std::ranges::find_if(e.choices, holds);
+    it.choice = static_cast<int>(at - e.choices.begin());
+    if (at == e.choices.end()) it.choices.emplace_back("Custom");
+  } else if (e.open) {
+    it.choices.resize(e.choices.size());
+    for (size_t i = 0; i < e.choices.size(); i++) it.choices[i] = std::string(e.choices[i].text);
+    const auto at =
+        std::ranges::find_if(e.choices, [&v](const Choice& c) { return same_value(v, c.value); });
+    it.choice = static_cast<int>(at - e.choices.begin());
+    if (at == e.choices.end()) it.choices.push_back(v.empty() ? std::string("Game") : v);
   } else if (e.kind == ItemKind::choice) {
     double x = 0;
     const std::string field =  // a choice of some bits of a number: those bits' value
@@ -457,7 +557,7 @@ void read_setting(const Entry& e, ge::ui::Item& it, const Host& host) {
     double x = 0;
     if (ge::console::parse_number(v, x)) {
       x = std::fmin(e.max, std::fmax(e.min, x));
-      it.value = e.reversed ? std::round((e.max - x) / (e.max - e.min) * 100) : x;
+      it.value = e.reversed ? std::round((e.max - x) / (e.max - e.min) * 100) : x * e.shows;
     }
   }
 }
@@ -473,10 +573,12 @@ void read_settings(ge::ui::Menu& menu, const Host& host) {
         (e->kind != ItemKind::toggle && e->kind != ItemKind::choice && e->kind != ItemKind::slider))
       continue;
     if (held(*e, host)) it.disabled = true;  // let go by a refresh, as the game's own dimming is
+    mark_row(*e, it, host);
     if (e->id == quality_table().name)
       quality_row(*e, it, host);
     else if (shown(*e, host) &&  // choices the game's table filled in are the table's to set
-             (e->kind != ItemKind::choice || it.choices.size() == e->choices.size()))
+             (e->kind != ItemKind::choice || e->pairs || e->open ||
+              it.choices.size() == e->choices.size()))
       read_setting(*e, it, host);
   }
   if (page->focus >= 0 && !page->items[static_cast<size_t>(page->focus)].stop()) menu.move_focus(0);
@@ -495,11 +597,15 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       const Entry* e = find_entry(id, it.id, table_of(host));
       if (e == nullptr) continue;
       if (e->kind == ItemKind::back) {
-        it.disabled = hide_back && e->page != "quit" && e->page != "newgame";
+        // A question's NO and the in-game page's RESUME are rows of every look.
+        it.disabled = hide_back && e->page != "quit" && e->page != "newgame" &&
+                      !(table_of(host).modern_tree &&
+                        (e->page == table_of(host).in_level || e->page == "reset"));
         continue;
       }
       if (e->kind == ItemKind::label) continue;
       it.disabled = !shown(*e, host) || held(*e, host);
+      mark_row(*e, it, host);
       // A config run mid-match would change the match's own settings: not offered in a level.
       if (config_page(e->opens) && host.in_level) it.disabled = true;
       if (!e->bind.empty()) {
@@ -599,7 +705,8 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
       page->focus = -1;  // the menu moves it to the first stop
   }
   const std::vector<std::string_view> tabs = controls_tabs(controls_of(table_of(host)));
-  for (size_t t = 0; t < tabs.size(); t++) {
+  const size_t sets = table_of(host).modern_tree ? 1 : tabs.size();
+  for (size_t t = 0; t < sets; t++) {
     ge::ui::Page* page = menu.page(controls_tab_page(tabs[t], t == 0));
     if (page == nullptr) continue;
     for (ge::ui::Item& it : page->items) {
@@ -621,7 +728,7 @@ void refresh(ge::ui::Menu& menu, const Host& host, bool hide_back) {
   }
   const std::vector<std::string> names = slot_names(table_of(host));
   const size_t chars = table_of(host).slot_chars != 0 ? table_of(host).slot_chars : kSlotChars;
-  for (const auto& [id, title] : kSlotPages) {
+  for (const auto& [id, title, modern] : kSlotPages) {
     ge::ui::Page* page = menu.page(id);
     if (page == nullptr) continue;
     const bool load = std::string_view(id) == "load";

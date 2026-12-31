@@ -292,6 +292,7 @@ TEST(the_game_menu_reads_the_script_off_its_files_unless_told_not_to) {
       {.name = "adr5", .fallback = "10.0.0.5:27910", .kind = ge::console::CvarKind::text});
   sm::GameMenu g;
   g.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   const sm::MenuTable& t = g.set_table(sm::q2_menu(), &sp);
   CHECK(&t != &sm::q2_menu() && has_page(t, "mine") && g.main().page("mine") != nullptr);
   sm::Host host{.console = &con, .table = &t};

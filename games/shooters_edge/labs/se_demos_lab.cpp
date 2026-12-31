@@ -172,7 +172,8 @@ struct Window {
                           "load", "save", "disconnect"})
       con.add_command(c, "", [](ge::console::Console&, const ge::console::Args&) {});
     menu.add_cvars(con);
-    cl::bind_remix(con.cvars(), &remix);  // cr_menu
+    con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
+    cl::bind_remix(con.cvars(), &remix);                              // cr_menu
     host = {.console = &con, .maps = {"start", "halls"}};
   }
   // DEMOS over the matches invented here.

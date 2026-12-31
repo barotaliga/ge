@@ -65,6 +65,16 @@ constexpr Place kPlaces[] = {
      .banner = false},
 };
 
+// A page of the modern menu's: under its banner, a page's names and values from 16 px right of the
+// middle; its rows end over the two lines of the focused row's hint.
+constexpr Place kModernPlace{
+    .page = {}, .x = 16, .y = -70, .centred = true, .column = Column::right};
+constexpr float kModernTop = -70, kModernFoot = 96;  // from the middle
+// The modern pages the game's own layouts still draw.
+constexpr std::string_view kOwnLayouts[] = {"host",   "hostmore",  "gameflags",     "load",
+                                            "save",   "addresses", "moreaddresses", "setup",
+                                            "single", "multi"};
+
 const Place* place_of(std::string_view page) {
   for (const Place& p : kPlaces)
     if (p.page == page) return &p;
@@ -155,6 +165,85 @@ float slider(const ClassicPen& pen, const ui::Item& it, float x, float y, float 
       span > 0 ? static_cast<float>(std::clamp((it.value - it.min) / span, 0.0, 1.0)) : 0;
   pen.glyph(131, std::floor(x + kGlyph + (kCells - 1) * kGlyph * share), y, o);
   return kGlyph * (kCells + 2);
+}
+
+int focus_of(const ui::Page& page) {
+  int focused = page.focus;
+  for (size_t i = 0; focused < 0 && i < page.items.size(); i++)
+    if (page.items[i].stop()) focused = static_cast<int>(i);
+  return focused;
+}
+
+// The rows of a modern page (`kModernPlace`): what the mode shows, a heading in the second set with
+// a little room over it, as many rows round the focus as the page holds.
+void draw_modern(const ClassicPen& pen, const ui::Menu& menu, double t,
+                 std::vector<ui::Rect>* hits) {
+  const ui::Page& page = menu.top();
+  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
+  const int focused = focus_of(page);
+  constexpr float kHeadingGap = 4;
+  struct Row {
+    size_t item;
+    float y;
+  };
+  std::vector<Row> rows;
+  float down = 0;
+  size_t focus_row = 0;
+  for (size_t i = 0; i < page.items.size(); i++) {
+    const ui::Item& it = page.items[i];
+    if (hidden(it) || !menu.shown(page, i)) continue;
+    if (heading_row(it) && !rows.empty()) down += kHeadingGap;
+    if (static_cast<int>(i) == focused) focus_row = rows.size();
+    rows.push_back({i, down});
+    down += kRowStep;
+  }
+  if (rows.empty()) return;
+  constexpr float kRoom = kModernFoot - kModernTop;
+  size_t first = 0;
+  if (down > kRoom) {
+    first = focus_row;
+    while (first > 0 && rows[focus_row].y - rows[first - 1].y <= std::floor(kRoom / 2)) first--;
+    while (first > 0 && down - rows[first - 1].y <= kRoom) first--;
+  }
+  const float tall = std::min(down, kRoom);
+  const float top = kMidY + kModernTop + std::floor((kRoom - tall) / 2) - rows[first].y;
+  const float x = kMidX + kModernPlace.x;
+  for (size_t r = first; r < rows.size(); r++) {
+    const ui::Item& it = page.items[rows[r].item];
+    const float y = top + rows[r].y;
+    if (rows[r].y + kRowStep - rows[first].y > kRoom) break;
+    if (it.kind == ui::ItemKind::label) {
+      if (heading_row(it))
+        text_to(pen, it.text, x - 2 * kGlyph, y, true, 1);
+      else
+        pen.text(it.text, std::floor(kMidX - kGlyph * static_cast<float>(it.text.size()) / 2), y,
+                 true);
+      continue;
+    }
+    const float o = it.disabled ? 0.5f : 1;
+    text_to(pen, it.text, x - 2 * kGlyph, y, false, o);
+    const float vx = x + 2 * kGlyph;
+    std::string v = modern_value(it);
+    float to = vx;
+    if (it.kind == ui::ItemKind::slider && !it.disabled) to = vx + slider(pen, it, vx, y, o);
+    if (static_cast<int>(rows[r].item) == focused) {
+      pen.glyph(blink ? 13 : 12, x, y);
+      if (it.kind == ui::ItemKind::text && blink) v += static_cast<char>(11);
+    }
+    pen.text(v, to, y, false, o);
+    to += kGlyph * static_cast<float>(v.size());
+    const float from = x - kGlyph - kGlyph * static_cast<float>(it.text.size());
+    if (hits != nullptr) (*hits)[rows[r].item] = pen.at(from, y, to - from, kGlyph);
+  }
+}
+
+// The focused row's hint over the window's foot, in two lines at most.
+void modern_hint(const ClassicPen& pen, const ui::Page& page) {
+  float y = kMidY + kModernFoot + 4;
+  for (const std::string& line : hint_lines(page, 38)) {
+    pen.text(line, std::floor(kMidX - kGlyph * static_cast<float>(line.size()) / 2), y, false);
+    y += kGlyph + 1;
+  }
 }
 
 void draw_rows(const ClassicPen& pen, const ui::Page& page, const Place& p, double t,
@@ -256,13 +345,6 @@ std::pair<std::string, std::string> name_and_words(const ui::Item& it) {
   return {it.text.substr(0, cut), it.text.substr(cut + 2)};
 }
 
-int focus_of(const ui::Page& page) {
-  int focused = page.focus;
-  for (size_t i = 0; focused < 0 && i < page.items.size(); i++)
-    if (page.items[i].stop()) focused = static_cast<int>(i);
-  return focused;
-}
-
 constexpr int kClearColour = 2;   // the software renderer's fill under a view with no world
 constexpr float kClearBelow = 4;  // the view drawn that much taller than its box
 
@@ -278,16 +360,21 @@ void own_pixels(const ClassicPen& pen, const ui::Image* img, float x, float y) {
   pen.dl.box(b);
 }
 
-void draw_setup(const ClassicPen& pen, const ui::Page& page, double t, bool soft,
+void draw_setup(const ClassicPen& pen, const ui::Menu& menu, double t, bool soft,
                 std::vector<ui::Rect>* hits) {
+  const ui::Page& page = menu.top();
   const float x = kMidX + kSetupX, top = kMidY + kSetupY;
   const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
   int focused = page.focus;
   for (size_t i = 0; focused < 0 && i < page.items.size(); i++)
     if (page.items[i].stop()) focused = static_cast<int>(i);
-  float last = top + kSpinTop;
+  float last = top + kSpinTop, extra = 2 * kRowStep;
+  for (size_t k = 0; k < std::size(kSetupSpins); k++)
+    if (page.find(kSetupSpins[k]) != nullptr)
+      last = top + kSpinTop + kSpinStep * static_cast<float>(k);
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
+    if (hidden(it) || !menu.shown(page, i)) continue;
     const bool focus = static_cast<int>(i) == focused;
     const float o = it.disabled ? 0.5f : 1;
     ui::Rect box;
@@ -298,7 +385,6 @@ void draw_setup(const ClassicPen& pen, const ui::Page& page, double t, bool soft
     } else if (const auto at = std::find(std::begin(kSetupSpins), std::end(kSetupSpins), it.id);
                at != std::end(kSetupSpins)) {
       const float y = top + kSpinTop + kSpinStep * static_cast<float>(at - std::begin(kSetupSpins));
-      last = y;
       // The title ends at the column's left by its own length, as the game's titles stand.
       text_to(pen, it.text, x - 6 * kGlyph + kGlyph * static_cast<float>(it.text.size()),
               y - kRowStep, true, o);
@@ -306,9 +392,13 @@ void draw_setup(const ClassicPen& pen, const ui::Page& page, double t, bool soft
       pen.text(v, x + kSpinValue, y, false, o);
       if (focus) pen.glyph(blink ? 13 : 12, x + kSpinCursor, y);
       box = pen.at(x + kSpinCursor, y, kGlyph * static_cast<float>(v.size() + 1), kGlyph);
-    } else if (it.kind == ui::ItemKind::action) {  // DOWNLOAD OPTIONS, written from the left
-      const float y = last + 2 * kRowStep;
-      pen.text(it.text, x - 5 * kGlyph, y, false, o);
+    } else if (it.kind != ui::ItemKind::label) {  // DOWNLOAD OPTIONS, written from the left
+      const float y = last + extra;               // (the modern menu's others under it)
+      extra += kRowStep;
+      const std::string v = value_of(it);
+      pen.text(it.text, x - 5 * kGlyph, y, !v.empty(), o);
+      if (!v.empty())
+        pen.text(v, x - 4 * kGlyph + kGlyph * static_cast<float>(it.text.size()), y, false, o);
       if (focus) pen.glyph(blink ? 13 : 12, x - 6 * kGlyph, y);
       box = pen.at(x - 6 * kGlyph, y, kGlyph * static_cast<float>(it.text.size() + 1), kGlyph);
     }
@@ -476,12 +566,26 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
   const bool credits = page.id == "credits", setup = page.id == "setup";
   const bool book = page.id == "addresses" || page.id == "moreaddresses", serve = page.id == "host";
   const ui::Image* quit = page.id == "quit" ? art.find("quit") : nullptr;
-  if (page.id == "main" && art.of("q2")) {  // the root: a plate a row (q2_classic_root.cpp)
+  if ((page.id == "main" || (art.modern && page.id == "game")) &&
+      art.of("q2")) {  // the root: a plate a row (q2_classic_root.cpp)
     const ClassicLayout l = q2_root_layout(menu, art, f.width, f.height);
     dl.rect({0, 0, static_cast<float>(dl.width()), static_cast<float>(dl.height())},
             ui::hex(0x000000, 0.6f));
     draw_q2_root(ClassicPen{dl, art, l}, page, f.t);
     if (hits != nullptr) *hits = l.items;
+    return true;
+  }
+  const bool modern = art.modern && page.id != "quit" && page.id != "credits" &&
+                      page.id != "newgame" &&
+                      std::ranges::find(kOwnLayouts, page.id) == std::end(kOwnLayouts);
+  if (modern && !art.glyphs.empty()) {
+    const ClassicLayout l = classic_screen(art, f.width, f.height);
+    const ClassicPen pen{dl, art, l};
+    fade(dl, l, f.soft);
+    if (hits != nullptr) hits->assign(page.items.size(), {});
+    q2_classic_title(pen, {.page = page.id, .words = page.title});
+    draw_modern(pen, menu, f.t, hits);
+    modern_hint(pen, page);
     return true;
   }
   if ((p == nullptr && !credits && !setup && !book && !serve && quit == nullptr) ||
@@ -501,7 +605,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     return true;
   }
   if (setup) {
-    draw_setup(pen, page, f.t, f.soft, hits);
+    draw_setup(pen, menu, f.t, f.soft, hits);
     foot(pen, {});
     return true;
   }

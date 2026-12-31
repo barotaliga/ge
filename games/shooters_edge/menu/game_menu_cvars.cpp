@@ -37,6 +37,19 @@ namespace ui = ge::ui;
 
 void GameMenu::add_cvars(ge::console::Console& con, bool recipes) {
   con_ = &con;
+  con.cvars().bind({.name = "menu_modern",
+                    .fallback = "1",
+                    .flags = ge::console::kArchive,
+                    .help = "What is in the menu: the same pages, names and settings in every "
+                            "game, or the menu the game came with.",
+                    .kind = ge::console::CvarKind::boolean,
+                    .min = 0,
+                    .max = 1,
+                    .values = "0: the game's own menu; 1: the same menu in every game, in this "
+                              "game's look (the default)",
+                    .related = "menu_advanced cr_menu"},
+                   &modern_on_);
+  options_.bind(con.cvars(), /*sized=*/false);
   con.cvars().bind({.name = "menu_attract",
                     .fallback = "auto",
                     .flags = ge::console::kArchive,

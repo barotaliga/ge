@@ -436,7 +436,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_view)
 # game cannot do yet dimmed, drawn in the engine's menu view or in the classic pack's own pictures,
 # with classic-enhance's menu under OPTIONS. No GPU: the `se-menu` lab and the tests draw it on the
 # CPU (skill: ui). Headers are spelled "shooters_edge/menu/<file>.hpp".
-file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp)
+file(GLOB SHOOTERS_EDGE_MENU_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/menu/*.cpp
+                                                         ${CMAKE_CURRENT_SOURCE_DIR}/menu/modern/*.cpp)
 se_module_sources(SHOOTERS_EDGE_MENU_SOURCES menu)
 se_drop_unbuilt(SHOOTERS_EDGE_MENU_SOURCES)
 add_library(shooters_edge_menu STATIC ${SHOOTERS_EDGE_MENU_SOURCES})

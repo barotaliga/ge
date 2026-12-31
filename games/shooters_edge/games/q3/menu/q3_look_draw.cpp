@@ -245,7 +245,7 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
     pen.small(art.small, it.text, x, y, ink);
     if (focus && blink) pen.sign(art.small, 13, layout.middle - kSmallW / 2, y, ink);
     float vx = layout.middle + kSmallW;
-    if (it.kind == ui::ItemKind::slider) {
+    if (it.kind == ui::ItemKind::slider && it.why.empty()) {
       const double span = it.max - it.min;
       const float share =
           span > 0 ? static_cast<float>(std::clamp((it.value - it.min) / span, 0.0, 1.0)) : 0;

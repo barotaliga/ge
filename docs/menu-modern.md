@@ -156,7 +156,7 @@ Top of the page:
 | Lighting | Original, Live | `r_living`, `r_lamps` | S C |
 | Shadows | Off, Low, Medium, High | `r_shadows_live`, `_quality` | S C |
 | Shadow Lights | 4 to 16 | `r_shadows_lights` | A C |
-| Moving Light Shadows | Off, 1 to 4 | `r_shadows_moving` | A C |
+| Rocket Shadows | Off, 1 to 4 | `r_shadows_moving` | A C |
 | Contact Shadows | Off, On | `r_ao` | A C |
 | Ray Tracing | Off, Shadows, Reflections, All | `r_raytrace` | A C |
 | Reflections | Off, On | `r_reflections` | S C |
@@ -433,6 +433,22 @@ Two questions, one setting each:
 | Quake III | yes | yes, not on the tier pages | |
 | Wolfenstein | yes | settings and lists only | its framed pages are drawn for one size |
 | Shooter's Edge look | yes | yes | |
+
+### Where it lives
+
+| What | Where |
+|---|---|
+| The shared rows, a table a page: name, setting, values, hint, advanced | `games/shooters_edge/menu/modern/*_pages.cpp`, spelled with `modern_rows.hpp` |
+| Put together for one game: pages, rows, keys, the foot, search, reset | `games/shooters_edge/menu/modern/modern_menu.cpp` (`ModernMenu::build`) |
+| A game's part: its own rows and keys, shared rows it does without, pages of its own it keeps | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`modern/modern_parts.hpp`) |
+| How a page looks | the game's look, as for its original menu: `menu/classic_view.cpp` (Quake), `q2_menu_look.cpp`, `q3_look.cpp` |
+
+A row whose setting or command the running program lacks is left out, so one table serves a game
+alone, a mod, and all of them together. A row over several settings (`pairs`) writes and reads them
+as one. A value none of the choices has reads *Custom*, or as it is where any value is fine (`offer`).
+
+Left out because nothing answers them yet: a key for the next player to watch, and a page for calling
+votes. Render Scale offers 25, 50 and 100 %, the steps that stay sharp.
 
 ### How Quality maps to the levels of `r_quality`
 

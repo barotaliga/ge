@@ -69,6 +69,11 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   }
   dt_ = dt;
   waiting_fresh_ = false;
+  const bool picked = open_ && waiting_.empty() && pick_table();  // `menu_modern` changed
+  host.table = table_;
+  host.quality_auto = quality_auto_.on;
+  if (picked) refresh_main(host);
+  options_.apply(main_);
   if (std::exchange(own_asked_, false)) open_own_screen();
   if (own_screen_) {  // the game's own screen has every key while it is up
     if (!game_table(*table_).own_screen->update(own_screen_.get(), in, dt)) hide();
@@ -228,6 +233,10 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       if (e.kind == ui::EventKind::closed) refresh_main(host);
       continue;
     }
+    if (modern_.event(e, main_, host)) {
+      refresh_main(host);
+      continue;
+    }
     if (e.kind == ui::EventKind::activated)
       if (const Entry* row = find_entry(e.page, e.item, table_of(host));
           row != nullptr && !row->sound.empty())
@@ -271,6 +280,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       refresh_main(host);
     }
   }
+  modern_.refresh(main_);
   read_settings(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {

@@ -39,8 +39,11 @@ constexpr Strip kStrips[] = {
     {"single", "ttl_sgl", "sp_menu", kSingleRows},
     {"multi", "p_multi", "mp_menu", kMultiRows},
 };
+// ESCAPE in a match on the modern menu: every row in the strips' letters.
+constexpr Strip kLevelStrip{"game", "ttl_main", "mainmenu", {}};
 
 const Strip* strip_of(std::string_view page) {
+  if (page == kLevelStrip.page) return &kLevelStrip;
   for (const Strip& s : kStrips)
     if (s.page == page) return &s;
   return nullptr;
@@ -69,6 +72,25 @@ std::string sentence(std::string_view s) {
 void darken(ui::DrawList& dl) {
   dl.rect({0, 0, static_cast<float>(dl.width()), static_cast<float>(dl.height())},
           ui::hex(0x000000, 0.6f));
+}
+
+// `text` in the art's cut letters, its line's top left at (x, y), classic px.
+void set_letters(const ClassicPen& pen, std::string_view text, float x, float y) {
+  const ClassicArt& art = pen.art;
+  const std::map<char, ui::Image>& set = art.letters;
+  std::vector<float> xs;
+  carved_layout(art, text, &xs);
+  for (size_t i = 0; i < text.size(); i++) {
+    if (text[i] == ' ') continue;
+    const ui::Image& img = set.at(text[i]);
+    ui::Box b;
+    b.rect = pen.at(x + xs[i], y, art.width_of(img), kCarvedLine);
+    b.image = &img;
+    b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
+    b.nearest = art.density <= 1;
+    b.feather = 0;
+    pen.dl.box(b);
+  }
 }
 
 void draw_strip(const ClassicPen& pen, const ui::Page& page, const Strip& s, double t) {
@@ -106,6 +128,8 @@ void draw_strip(const ClassicPen& pen, const ui::Page& page, const Strip& s, dou
       b.nearest = art.density <= 1;
       b.feather = 0;
       pen.dl.box(b);
+    } else if (art.modern && carved_text_width(art, page.items[i].text) > 0) {
+      set_letters(pen, page.items[i].text, 74, local_y(r));
     } else if (!carve_word(pen, page.items[i].id, 74, local_y(r))) {
       pen.big_text(page.items[i].text, 74, local_y(r) + 2);
     }
@@ -144,6 +168,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     return true;
   }
   const Strip* s = strip_of(page.id);
+  if (s == &kLevelStrip && !art.modern) return false;
   if (s == nullptr || art.find(s->strip) == nullptr) return false;
   const ClassicLayout l = q1_strip_layout(menu, art, f.width, f.height);
   darken(dl);
@@ -165,25 +190,6 @@ std::string_view letter_word(const ClassicArt& art, std::string_view id) {
   for (const LetterWord& w : kLetterWords)
     if (w.row == id && carved_text_width(art, w.text) > 0) return w.text;
   return {};
-}
-
-// `text` in the art's cut letters, its line's top left at (x, y), classic px.
-void set_letters(const ClassicPen& pen, std::string_view text, float x, float y) {
-  const ClassicArt& art = pen.art;
-  const std::map<char, ui::Image>& set = art.letters;
-  std::vector<float> xs;
-  carved_layout(art, text, &xs);
-  for (size_t i = 0; i < text.size(); i++) {
-    if (text[i] == ' ') continue;
-    const ui::Image& img = set.at(text[i]);
-    ui::Box b;
-    b.rect = pen.at(x + xs[i], y, art.width_of(img), kCarvedLine);
-    b.image = &img;
-    b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
-    b.nearest = art.density <= 1;
-    b.feather = 0;
-    pen.dl.box(b);
-  }
 }
 
 // The hook's row word: in the strips' cut letters, else none.
@@ -235,6 +241,12 @@ void title(const ClassicPen& pen, const ClassicTitle& t) {
     return;
   }
   if (t.page == "quit" || t.page == "newgame") return;
+  if (art.modern) {  // the page's own name in the strips' letters
+    if (const float w = carved_text_width(art, t.words); w > 0) {
+      set_letters(pen, t.words, std::floor((kScreenW - w) / 2), 4);
+      return;
+    }
+  }
   for (const PageArt& a : kPageArt)
     if (a.page == t.page) {
       if (const ui::Image* pic = art.find(a.title)) {
@@ -290,8 +302,11 @@ ClassicLayout q1_strip_layout(const ui::Menu& menu, const ClassicArt& art, int w
   int row = 0;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
-    if (!drawn(it) || it.kind == ui::ItemKind::back) continue;
-    l.bands[i] = band_of(*s, it.id);
+    if (!drawn(it) || !menu.shown(page, i)) continue;
+    if (it.kind == ui::ItemKind::back && page.id != "game") continue;
+    // The modern menu's words, where the letters have them, not the pictures' own.
+    const bool words = art.modern && carved_text_width(art, it.text) > 0;
+    l.bands[i] = words ? -1 : band_of(*s, it.id);
     l.items[i] = {l.x + 72 * l.scale, l.y + (kRowTop + kBand * static_cast<float>(row++)) * l.scale,
                   art.width_of(*strip) * l.scale, kBand * l.scale};
   }

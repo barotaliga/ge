@@ -105,6 +105,7 @@ TEST(customize_controls_shows_the_binds_and_binds_the_next_key) {
   w.con.execute("bind w +forward; bind up +forward; bind space +jump");
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   CHECK(sm::bound_keys(w.con, "+forward") == (std::vector<std::string>{"up", "w"}));
   CHECK(ge::ui::keys_label(sm::bound_keys(w.con, "+forward")) == "UP, W");
@@ -179,6 +180,7 @@ TEST(classic_enhance_is_the_consoles_not_the_menus) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   // Its switches and `enhance` are on the console; no page of the menu shows them.
   for (const char* name : {"r_water", "r_rebake", "fs_enhance_auto"})
     CHECK_MSG(w.con.cvars().find(name) != nullptr, name);
@@ -198,6 +200,7 @@ TEST(select_game_opens_a_kept_install_and_asks_for_a_folder_otherwise) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   int listed = 0;
   g.games().set_lister([&listed] {
@@ -267,6 +270,7 @@ TEST(classic_load_save_and_controls_pages_wear_their_title_pictures) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con, .maps = {"start"}};
   host.table = &g.set_table(sm::q1_menu());  // the pictures are Quake's: its titles
   g.set_art(std::move(art));
@@ -375,6 +379,7 @@ TEST(setup_takes_the_hostname_typed_on_its_row) {
   w.con.cvars().set("sv_hostname", "Den", ge::console::Source::local);
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   g.show(host, "setup");
   const auto* row = item(g.main(), "setup", "hostname");
@@ -393,6 +398,7 @@ TEST(a_classic_page_longer_than_the_screen_scrolls_to_its_focus) {
   for (const char* b : {"forward", "lookup", "klook"}) w.con.add_button(b, "");
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   sm::ClassicArt art;
   std::string error;
@@ -421,6 +427,7 @@ TEST(cr_menu_se_draws_our_own_menus_in_any_game) {
     };
     sm::GameMenu g;
     g.add_cvars(w.con);
+    w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
     sm::Host host{.console = &w.con, .maps = {"start"}, .table = &g.set_table(*table)};
     sm::ClassicArt art;
     std::string error;
@@ -482,6 +489,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}, .table = &sm::q1_menu()};
   g.set_table(sm::q1_menu());
   host.saves = {"", "the hall, kills 3/12", "a line longer than the label column holds"};
@@ -673,6 +681,7 @@ TEST(a_row_shows_what_its_setting_is_whoever_set_it_and_dims_while_it_is_held) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   g.show(host, "video");
   const Item* hud = item(g.main(), "video", "hud_style");
@@ -701,6 +710,7 @@ TEST(the_first_start_opens_select_game_with_its_note) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   g.games().set_lister([] { return std::vector<sm::GameRow>{}; });
   g.show_setup(host, "No game was found.");
@@ -727,6 +737,7 @@ TEST(one_games_build_finds_its_folder_from_options_not_the_root) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_select_game(false);
   sm::Host host{.console = &w.con};
   g.games().set_lister([] { return std::vector<sm::GameRow>{}; });

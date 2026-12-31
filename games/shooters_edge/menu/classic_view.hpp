@@ -58,6 +58,7 @@ struct ClassicLayout {
   // carved capitals; classic_view.cpp), or, on strips it was not measured on, the glyph sheet's
   // menu letters at twice their size.
   std::vector<int> bands;
+  bool modern = false;  // the modern menu's tree (`ClassicArt::modern`)
   // The game's own pages the layout was made for (`art.pages`), for its rows' columns; may be null.
   const ClassicPages* pages = nullptr;
 };
@@ -154,6 +155,14 @@ struct ClassicPen {
 // classic px, 0 when there is none.
 bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false);
 float carved_width(const ClassicArt& art, std::string_view id);
+
+// The modern menu's heading (`head_...`): a word over the rows of one kind.
+bool heading_row(const ge::ui::Item& it);
+// A row's value as the modern menu writes it: a toggle's On or Off, a slider's number with its
+// unit, a pick's words; on a greyed row why it is, in a word.
+std::string modern_value(const ge::ui::Item& it);
+// The line about the focused row, broken at spaces into at most two of `chars` glyphs.
+std::vector<std::string> hint_lines(const ge::ui::Page& page, size_t chars);
 
 // The bare classic screen (no page) on a `width` x `height` screen: scaled and centred.
 ClassicLayout classic_screen(int width, int height);
