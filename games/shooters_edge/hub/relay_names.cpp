@@ -32,6 +32,7 @@ constexpr Ending kEndings[] = {
     {".dem", "q1"},
     {".qwd", "q1"},
     {".mvd", "q1"},
+    {".mvdz", "q1"},
     {".dm2", "q2"},
     {".mvd2", "q2"},
     {".dm_68", "q3"},

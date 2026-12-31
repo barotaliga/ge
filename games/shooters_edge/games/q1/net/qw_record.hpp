@@ -29,8 +29,7 @@
 // far; the stream is flushed every `kPackFlushBytes` of recording, so a file saved from `pack.out`
 // mid-match (or left by a crash) plays to the last flush. `record_stop` and `mvd_stop` end the
 // stream and leave the whole packed file in `bytes`, which unpacks to exactly the plain recording's
-// bytes (client/demos/demo.hpp's `packed_extension` names it: `.qwdz`, `.mvdz`, `.qwdvz`,
-// `.mvdvz`).
+// bytes (client/demos/demo_pack.hpp names the packed forms).
 //
 // Nothing reads a clock but the server's and the network's, so a session over the simulated
 // network records the same bytes every run.
@@ -38,7 +37,7 @@
 // ge:summary Our client's and server's recordings, plain or with voice (.qwdv, .mvdv)
 // ge:keywords record recorder client-recording multiview mvd mvdv qwdv voice-format demo-record
 // ge:keywords own-voice team-voice signon packet command stats events mvd_frame mvd_stop
-// ge:keywords packed zstd qwdz mvdz qwdvz mvdvz record_stop flush live-stream mvd_print
+// ge:keywords packed zstd qwdz qwdvz mvdvz record_stop flush live-stream mvd_print
 // ge:keywords mvd_player_view player-view
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_record_test.cpp

@@ -307,7 +307,7 @@ as playlists to browse, each recording fetched only when a viewer first picks it
   `relay:<host>:<port>`, a community relay's own recordings, by the list of names it serves.
 - **The listing**, once as the node starts: an item's files from its metadata, a repository's
   from its tree. A file with a recording's ending (`.dem`, `.qwd`, `.mvd`, `.dm2`, `.mvd2`,
-  `.dm_66` to `.dm_68`, `.ged`, `.geds`, `.dz`) is a recording. A Dzip or a zip archive is opened
+  `.dm_66` to `.dm_68`, `.mvdz`, `.ged`, `.geds`, `.dz`) is a recording. A Dzip or a zip archive is opened
   by its directory alone, fetched as ranges of the file (a Dzip's head and then its directory, a
   zip's last 64 KB and then its directory), so an item of one archive of nine thousand
   recordings is listed for a few hundred KB in about two seconds; every entry of it that is a
@@ -573,7 +573,7 @@ against none and lets a late joiner start at most 30 seconds back; one every 10 
 Measured by the `replay-codec` lab on 13 real classic match recordings (sizes in KB; unpacking
 with the release flags):
 
-| Recording | Raw | zstd 19 (today's `.mvdz`) | xz 6 | `.ged` | `.ged` / `.mvdz` | Unpack |
+| Recording | Raw | zstd 19 (today's packed demo) | xz 6 | `.ged` | `.ged` / zstd | Unpack |
 | --- | --- | --- | --- | --- | --- | --- |
 | 4on4, dm2, 20 min | 7,354 | 3,876 | 3,465 | 1,907 | 0.49 | 0.34 s (revision 1) |
 | 4on4, e1m2, 20 min | 7,125 | 3,763 | 3,366 | 1,871 | 0.50 | |

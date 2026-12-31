@@ -41,6 +41,7 @@
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/client/demos/demo_content.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/fine.hpp"
@@ -167,7 +168,9 @@ ge::hub::HubSpec spec() {
     o.name = std::string(name);
     if (const std::string_view g = shooters_edge::hub::recording_game(name); !g.empty())
       o.meta.emplace_back("variant", g);
-    return shooters_edge::client::pack_demo(recording, out, error, o);
+    std::vector<uint8_t> plain(recording.begin(), recording.end());
+    return shooters_edge::client::unwrap_recording(plain, error) &&
+           shooters_edge::client::pack_demo(plain, out, error, o);
   };
   // The community relays' recordings by their names (QuakeWorld's naming).
   s.relay_demo = shooters_edge::hub::relay_demo_name;
