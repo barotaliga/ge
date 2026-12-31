@@ -67,6 +67,13 @@ all read the same air with no state to send.
   state (a rotor's downwash, a blast, a vehicle's slipstream, a whirl), each a closed-form
   velocity field with a radius. They come from state, so they are as deterministic as the
   state is.
+- **Passing bodies** (`wind/passing.hpp`, M174): the air a runner, a rocket or a thrown thing moves,
+  read beside its path. The shove as it goes by is the flow round a moving ball or post. The wake it
+  leaves keeps the push of its drag (half its drag area times its speed squared) and widens at a
+  quarter of its own speed, so its speed falls as the two thirds power of time, and its eddies turn
+  over ever slower as it widens. A game passes each body its place and velocity every frame
+  (`pass_body`, `settle`) and asks at each flame (`passing_at`); the flame leans and stands up again at
+  the pace of its own gas (`render::bend_flame`). Presentation only: nothing in a simulation reads it.
 
 Readers: the waves (the mean only: a sea is grown by hours of wind, not this second's gust),
 the particles and the falling snow, the clouds' drift, a body's aerodynamic drag, the trees'

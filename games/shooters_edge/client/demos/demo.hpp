@@ -665,6 +665,10 @@ struct DemoSeries {
   std::vector<std::string> names;  // each entry's name
   std::vector<std::vector<uint8_t>> entries;
   std::string cut;  // "": whole; else where its last entry was cut or damaged
+  // The entries are several players' views of one match (a merge's): which of the match's levels
+  // each one shows. Empty for recordings that follow one another.
+  std::vector<int> level_of;
+  bool views() const { return !level_of.empty(); }
 };
 
 // A GAME MODULE'S OWN READER STATE on a demo (what its `demo_next` keeps between frames and the
@@ -698,7 +702,7 @@ struct Demo {
   DemoModuleBox module_state;  // the format's module's own (null: it keeps none)
   // The module whose demo_next_last reads it (client_module.hpp; null: a demo_begin one's).
   const ClientModule* last_reader = nullptr;
-  const char* archive = nullptr;  // the game archive it came out of ("dzip"; demo_archive.hpp)
+  const char* archive = nullptr;  // the game's archive or packing it was in ("dzip", "mvdz")
   // Opened from a demo series: the series and the entry these bytes are (null: a lone recording).
   std::shared_ptr<const DemoSeries> series;
   size_t series_at = 0;

@@ -45,8 +45,10 @@ Q3Sheet::Q3Sheet(ui::DrawList& list, const Q3MenuArt& art, const OwnLookFrame& f
       width_(static_cast<float>(frame.width)),
       height_(static_cast<float>(frame.height)),
       pulse_(0.5f + 0.5f * static_cast<float>(ge::core::libm::sin(frame.t * 1000.0 / 75.0))) {
+  // A smaller menu has smaller letters, so more lines: these pages use the whole window anyway.
   layout_.scale =
-      width_ > height_ ? std::min(width_ / 640, height_ / 480) : width_ / (48 * kQ3SmallW);
+      (width_ > height_ ? std::min(width_ / 640, height_ / 480) : width_ / (48 * kQ3SmallW)) *
+      frame.size.clamped();
   list.rect({0, 0, width_, height_}, frame.in_level ? shade(kBlack, 1, 0.75f) : kBlack);
 }
 

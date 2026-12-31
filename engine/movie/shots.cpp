@@ -1,0 +1,150 @@
+// The times worth a still, and the stills on one sheet (shots.hpp).
+//
+// ge:summary Times spread evenly or at each cut and camera move; stills drawn, shrunk and labelled
+// ge:keywords movie stills contact-sheet times_of still scene_named
+// ge:skill movie
+// ge:test tests/movie_shots_test.cpp
+#include "movie/shots.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
+
+#include "movie/words.hpp"
+#include "ui/font.hpp"
+#include "ui/raster.hpp"
+
+namespace ge::movie {
+namespace {
+
+constexpr int kGap = 10, kStrip = 46;
+constexpr double kInside = 0.05;  // a cut's picture is just after it, an end's just before
+
+std::string lower(std::string s) {
+  for (char& c : s)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return s;
+}
+
+}  // namespace
+
+Span span_of(const Plan& plan, int scene) {
+  if (scene < 0 || size_t(scene) >= plan.scenes.size()) return {0, plan.seconds};
+  const size_t n = size_t(scene) + 1;
+  return {plan.scenes[size_t(scene)].from_s,
+          n < plan.scenes.size() ? plan.scenes[n].from_s : plan.seconds};
+}
+
+int scene_at(const Plan& plan, double t) {
+  int n = 0;
+  while (size_t(n) + 1 < plan.scenes.size() && plan.scenes[size_t(n) + 1].from_s <= t) n++;
+  return n;
+}
+
+int scene_named(const Plan& plan, const std::string& word) {
+  for (size_t i = 0; i < plan.scenes.size(); i++)
+    if (lower(plan.scenes[i].name) == lower(word)) return static_cast<int>(i);
+  char* end = nullptr;
+  const long n = std::strtol(word.c_str(), &end, 10);
+  if (word.empty() || *end || n < 1 || n > static_cast<long>(plan.scenes.size())) return -1;
+  return static_cast<int>(n - 1);
+}
+
+std::vector<double> times_of(const Plan& plan, Span span, const Look& look) {
+  std::vector<double> t;
+  const double length = span.to_s - span.from_s;
+  if (look.at == Look::At::evenly) {
+    const int n = std::clamp(look.count, 1, static_cast<int>(kMostStills));
+    for (int i = 0; i < n; i++) t.push_back(span.from_s + length * (i + 0.5) / n);
+    return t;
+  }
+  for (size_t i = 0; i < plan.shots.size(); i++) {
+    const Shot& s = plan.shots[i];
+    const double from = std::max(s.from_s, span.from_s),
+                 to = std::min(i + 1 < plan.shots.size() ? plan.shots[i + 1].from_s : plan.seconds,
+                               span.to_s);
+    if (to - from < kInside) continue;
+    t.push_back(from + std::min(kInside, (to - from) / 2));
+    if (s.camera < 0) continue;
+    for (const LensMove& m : plan.cameras[size_t(s.camera)].moves)
+      if (m.to_s > from && m.to_s < to) t.push_back(m.to_s);
+  }
+  t.push_back(std::max(span.from_s, span.to_s - kInside));
+  std::ranges::sort(t);
+  // Two moves done together are one picture.
+  const auto twice = std::ranges::unique(t, [](double a, double b) { return b - a < 0.2; });
+  t.erase(twice.begin(), twice.end());
+  if (t.size() <= kMostStills) return t;
+  std::vector<double> fewer;
+  for (size_t i = 0; i < kMostStills; i++) fewer.push_back(t[i * t.size() / kMostStills]);
+  return fewer;
+}
+
+std::string where_text(const Plan& plan, double t) {
+  const int n = scene_at(plan, t), minutes = static_cast<int>(t) / 60;
+  char at[32];
+  std::snprintf(at, sizeof at, "%d:%05.2f", minutes, t - 60 * minutes);
+  if (plan.scenes.empty()) return at;
+  return std::to_string(n + 1) + " " + plan.scenes[size_t(n)].name + "  " + at;
+}
+
+std::string camera_text(const Plan& plan, const Moment& m) {
+  if (m.camera < 0) return "the eyes of " + plan.actors[size_t(m.eyes)].name;
+  return plan.cameras[size_t(m.camera)].name + ", " + std::to_string(std::lround(m.lens.mm)) +
+         " mm";
+}
+
+bool still(const Moment& m, const FilmHooks& hooks, int width, int height, lab::Picture& out,
+           std::string& error) {
+  out = lab::create_picture(width, height, {0, 0, 0});
+  if (!hooks.draw || !hooks.draw(m, out, error)) {
+    if (error.empty()) error = "the game drew no picture";
+    return false;
+  }
+  draw_over(m, out);
+  return true;
+}
+
+Sheet::Sheet(const Plan& plan, std::vector<double> times, int columns, int width)
+    : plan_(plan), times_(std::move(times)), columns_(columns), width_(width) {
+  const double shape = plan.script.picture > 0 ? plan.script.picture : 16.0 / 9;
+  height_ = std::max(2, static_cast<int>(std::lround(width / shape)));
+  columns_ = std::max(1, std::min(columns, static_cast<int>(times_.size())));
+  const int rows = (static_cast<int>(times_.size()) + columns_ - 1) / columns_;
+  sheet_ = lab::create_picture(columns_ * (width_ + kGap) + kGap,
+                               rows * (height_ + kStrip + kGap) + kGap, {24, 25, 28});
+}
+
+bool Sheet::next(const FilmHooks& hooks, std::string& error) {
+  if (finished()) return true;
+  const double t = times_[next_];
+  const Moment m = moment_at(plan_, t);
+  lab::Picture big;
+  // Drawn at twice the size: thin things stay whole when it is shrunk.
+  if (!still(m, hooks, width_ * 2, height_ * 2, big, error)) return false;
+  const lab::Picture small = lab::resized(big, width_, height_);
+  const int x = kGap + static_cast<int>(next_) % columns_ * (width_ + kGap);
+  const int y = kGap + static_cast<int>(next_) / columns_ * (height_ + kStrip + kGap);
+  for (int r = 0; r < height_; r++)
+    std::copy_n(small.rgba.begin() + std::ptrdiff_t{4} * r * width_, 4 * width_,
+                sheet_.rgba.begin() + std::ptrdiff_t{4} * ((y + r) * sheet_.width + x));
+  ui::DrawList list;
+  list.begin(width_, kStrip);
+  list.rect({0, 0, float(width_), float(kStrip)}, {24 / 255.f, 25 / 255.f, 28 / 255.f, 1});
+  list.text(ui::ui_font(), 19, 2, 19, where_text(plan_, t), {1, 1, 0.96f, 1}, ui::Align::left);
+  list.text(ui::ui_font(), 16, 2, 38, camera_text(plan_, m), {0.7f, 0.72f, 0.76f, 1},
+            ui::Align::left);
+  ui::Image strip;
+  strip.width = width_, strip.height = kStrip;
+  strip.rgba.assign(size_t(4) * size_t(width_) * kStrip, 255);
+  ui::render(list, strip);
+  for (int r = 0; r < kStrip; r++)
+    std::copy_n(strip.rgba.begin() + std::ptrdiff_t{4} * r * width_, 4 * width_,
+                sheet_.rgba.begin() + std::ptrdiff_t{4} * ((y + height_ + r) * sheet_.width + x));
+  next_++;
+  return true;
+}
+
+}  // namespace ge::movie

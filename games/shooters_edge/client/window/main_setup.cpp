@@ -512,7 +512,7 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   auto& word_first = early.word_first;
   cl::add_user_info_cvars(console, user_info);
   ge::platform::add_pacing_cvars(console, pacing);
-  cl::add_demo_commands(console, bench_ask, play_ask);
+  cl::add_demo_commands(console, bench_ask, play_ask, &early.with_ask);
   cl::hold_host_words(console, early.held_hosts);  // before the configs and the command line
   sn::add_remote_commands(console, remote);
   remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };

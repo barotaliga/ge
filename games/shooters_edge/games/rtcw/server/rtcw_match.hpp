@@ -183,6 +183,13 @@ struct RtcwVote {
   std::string line;  // what the server runs
 };
 
+// An objective through the round: who began with it (unset until the map says) and who has it.
+struct RtcwHeld {
+  std::optional<int32_t> began;
+  int32_t now = -1;                 // 0 the Axis, 1 the Allies, -1 no one
+  std::optional<int32_t> since_ms;  // level time it last changed hands
+};
+
 struct RtcwMatch {
   std::array<RtcwMatchPlayer, kRtcwGameClients> players{};
   std::vector<RtcwObjectivePlace> places;
@@ -197,6 +204,7 @@ struct RtcwMatch {
   std::vector<RtcwFlag> flags;
   RtcwMatchFlames flames;
   RtcwRound round;
+  std::array<RtcwHeld, 6> held{};  // by objective
   RtcwVote vote;
   std::vector<RtcwNamedPlace> named;  // numbered from 1
   bool named_told = false;

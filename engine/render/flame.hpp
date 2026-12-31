@@ -22,6 +22,9 @@
 //   brightens with it. A game puts the light in its lights list beside its other lamps; one whose
 //   lights flicker by their own rules sets `level` to its light's and the gas follows that.
 // - THE AIR: `wind` (m/s, the air moving past it) bends the flame downwind, more toward the tip.
+//   Air that changes in a moment (a runner going by, wind/passing.hpp) goes through `bend_flame`:
+//   the gas takes the time it needs to climb to lean over and to stand up again, and swings a
+//   little past.
 // - THE MOTION is a real flame's, not a noise scrolled up through a fixed teardrop. The hot gas
 //   ACCELERATES as it rises (buoyancy: its speed grows as the square root of its height, so a
 //   parcel takes `kFlameTransit` puff cycles from the fuel to the tip, slow at the base and fast
@@ -40,6 +43,7 @@
 // ge:keywords render flame fire torch candle brazier campfire bonfire blackbody planck cie
 // ge:keywords colour-temperature kelvin turbulence value-noise volume ray-march emission additive
 // ge:keywords flame_light prepare_flames encode_flames blackbody flame-flicker wind-lean
+// ge:keywords bend_flame flame-bend
 // ge:keywords puff puffing flame_puff_hz flame_puff_level buoyancy flame-motion vortex-shedding
 // ge:skill render
 // ge:test tests/render_flame_test.cpp
@@ -91,6 +95,15 @@ LocalLight flame_light(const Flame& flame);
 
 // The flame's level at `t_s`: its light's (`flicker_level` of `flame_light`).
 float flame_level(const Flame& flame, double t_s);
+
+// How a flame hangs in air that changes, kept by the caller a flame.
+struct FlameBend {
+  float wind[2] = {0, 0};  // m/s: the air it leans as if in (x, z)
+  float rate[2] = {0, 0};
+};
+// The flame `dt_s` on in air moving at `air` (m/s, x y z): `bend` follows it and is put in the
+// flame's `wind`. Air that stands still leaves the flame as it was.
+void bend_flame(Flame& flame, FlameBend& bend, const double air[3], double dt_s);
 
 // The puffs a second a flame `width_m` across sheds: 1.5 / sqrt(width), the pool fires' and gas
 // burners' measured law (a buoyant diffusion flame's ring vortices), held between 1 and 12.

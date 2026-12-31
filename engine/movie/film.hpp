@@ -1,0 +1,98 @@
+// A FILM SAVED AS A VIDEO (docs/movies.md § Saving it): every picture drawn at its own moment and
+// every sound rendered up to it, so none is dropped however slowly the machine draws, and the same
+// film gives the same pictures. Two kinds:
+//
+//   upload   one .mp4 a video site takes as it is: H.264 (AV1 where the machine has no H.264
+//            encoder), a key picture every half second, 384 kbit/s stereo, the words in the picture
+//   editor   a lossless .mov (capture/editor_mov.hpp): every pixel kept, voices, effects and music
+//            a track each, the words left out and written beside it as an .srt
+//
+// The game draws; the pieces around it are here. One picture a `next`, so a window lives on.
+//
+// ge:summary A film saved picture by picture: an .mp4 to upload, or a lossless .mov and .srt
+// ge:keywords movie film save export upload youtube mp4 lossless mov editor stems srt save-film
+// ge:keywords 4k60 fixed-rate offline
+// ge:skill movie replay
+// ge:test tests/movie_film_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "audio/synth.hpp"
+#include "capture/av_export.hpp"
+#include "capture/editor_mov.hpp"
+#include "movie/moment.hpp"
+#include "movie/soundtrack.hpp"
+
+namespace ge::movie {
+
+enum class FilmKind : uint8_t { upload, editor };
+
+struct FilmOptions {
+  FilmKind kind = FilmKind::upload;
+  std::string file;  // "" in memory
+  int width = 1920, height = 1080;
+  double fps = 60;
+  double from = 0, to = -1;    // of the film; negative: its end
+  std::optional<bool> words;   // in the picture; unset: as the kind has it
+  std::string codec = "auto";  // of an upload (capture/video.hpp)
+};
+
+// "rough", "720p", "1080p60", "4k60", "2560x1440@30" into the size and the rate; false when it
+// reads as none.
+bool read_film_size(std::string_view word, FilmOptions& o);
+
+struct FilmHooks {
+  // The world as it is at the moment, at the picture's size. The moments come in their order; a
+  // cut to an earlier time of a recording is in `Moment::source`.
+  std::function<bool(const Moment&, lab::Picture&, std::string& error)> draw;
+  // The game's own sounds between two times of the film (a recording's shots, an effect's bang)
+  // played on `effects`. May be empty.
+  std::function<void(const Moment&, double from, double to, audio::Synth& effects)> sounds;
+  ReadFile read;
+};
+
+class SaveFilm {
+ public:
+  // `plan` outlives it. Refused when the disk has no room for the film.
+  bool open(const Plan& plan, FilmOptions o, FilmHooks hooks, std::string& error);
+  // The next picture and its sound; false when something failed.
+  bool next(std::string& error);
+  bool finished() const { return frame_ >= frames_; }
+  // Closed: the file is whole. A film stopped early is one that ends there.
+  bool close(std::string& error);
+
+  int64_t frame() const { return frame_; }
+  int64_t frames() const { return frames_; }
+  // What a film of this length takes on the disk, about.
+  int64_t expected_bytes() const;
+  const std::vector<std::string>& missing() const { return track_->missing(); }
+  const std::vector<uint8_t>& memory() const;
+  // The words' file beside the video; "" when it has none.
+  const std::string& words_file() const { return srt_; }
+
+ private:
+  Stems stems();
+  capture::EditorMovOptions editor_options() const;
+
+  const Plan* plan_ = nullptr;
+  FilmOptions opt_;
+  FilmHooks hooks_;
+  // The synths read the track's recordings, so they go first.
+  std::unique_ptr<Soundtrack> track_;
+  std::vector<std::unique_ptr<audio::Synth>> synths_;  // one, or a stem each
+  std::unique_ptr<capture::AvExport> upload_;
+  std::unique_ptr<capture::EditorMov> editor_;
+  lab::Picture picture_;
+  std::vector<float> samples_;
+  std::string srt_;
+  int64_t frame_ = 0, frames_ = 0;
+};
+
+}  // namespace ge::movie

@@ -1,0 +1,93 @@
+// ONE MOMENT OF A FILM, worked out from its timeline (movie/plan.hpp) and the time alone: every
+// actor's place, turn, look, animation and mouth; the camera with its lens; the words on the
+// picture. The game draws it as it draws a recording's frame. Nothing is kept between two moments,
+// so 0:40 shows the same picture whether it was played to, jumped to or come to backwards.
+//
+// THE LENS is a real one: a focal length over a sensor gives the field of view, and the focus
+// distance and the aperture give the blur (`Moment::blur`, what engine/render/dof.hpp takes): with
+// a long lens wide open only the one in focus is sharp.
+//
+// ge:summary A film's moment as a pure function of time: actors, clips, camera, lens blur, words
+// ge:keywords movie film moment frame pose actor camera lens depth-of-field focal-length aperture
+// ge:keywords dolly-zoom vertigo moment_at mouth gait clip-mix subtitle letterbox fade
+// ge:skill movie
+// ge:test tests/movie_moment_test.cpp
+#pragma once
+
+#include <vector>
+
+#include "camera/pose.hpp"
+#include "movie/plan.hpp"
+
+namespace ge::movie {
+
+// A clip and how far into it: `last_s` of `last` still shows by `last_share` (a change of
+// animation runs over a few frames).
+struct Playing {
+  int clip = -1;  // -1: the figure has none
+  double at_s = 0;
+  int last = -1;
+  double last_s = 0;
+  double last_share = 0;
+};
+
+struct ActorMoment {
+  int actor = 0;
+  Vec3 pos{0, 0, 0};
+  Vec3 vel{0, 0, 0};    // units a second
+  double yaw = 0;       // the body's
+  double look_yaw = 0;  // the head's, held to what a neck does
+  double look_pitch = 0;
+  Playing legs, upper;  // the same but on a figure whose body is free of its legs
+  bool moving = false;
+  bool speaking = false;
+  double mouth = 0;          // 0 shut .. 1
+  const std::string* holds;  // never null
+};
+
+struct Lens {
+  double mm = 35;       // the focal length the picture is seen through
+  double aperture = 0;  // 0: everything sharp
+  double focus = 0;     // units
+};
+
+// A happening (plan.hpp) that is under way.
+struct Under {
+  const Happening* what = nullptr;
+  double age_s = 0;
+  Vec3 pos{0, 0, 0};  // where it is now: its place, or how far it has flown
+};
+
+// The recording to show: which, when and how fast it runs. A film cuts back and to other
+// recordings, so a time may be before the last one asked for.
+struct Source {
+  const Footage* footage = nullptr;  // null: the stage's own world
+  int index = -1;
+  double at_s = 0, speed = 1;
+};
+
+struct Moment {
+  double t = 0;
+  std::vector<ActorMoment> actors;  // those that are there
+  int shot = 0;                     // Plan::shots
+  int camera = 0;                   // -1: through the eyes of
+  int eyes = -1;                    // this actor
+  Source source;
+  camera::Pose pose;  // the eye in units
+  Lens lens;
+  double blur = 0;                     // the widest circle, DofSettings::strength
+  double fade = 0;                     // 1: black
+  double picture = 0;                  // width over height; 0: the window's
+  std::vector<Under> under;            // effects, shots and the map's own things
+  std::vector<const Subtitle*> words;  // up now, the oldest first
+};
+
+Moment moment_at(const Plan& plan, double t);
+
+// The pieces, for an editor and the lab.
+Vec3 actor_place(const Plan& plan, int actor, double t);
+camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens = nullptr);
+// The strength of the blur a lens gives something far behind its focus (render/dof.hpp).
+double lens_blur(const Lens& lens, double unit_m, double sensor_mm);
+
+}  // namespace ge::movie

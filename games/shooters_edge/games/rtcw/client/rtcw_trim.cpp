@@ -24,6 +24,7 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demos/demo_trim.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
@@ -78,10 +79,7 @@ class Cutter {
       const bool shown =
           d_.news.snapshot_valid && (d_.stream.newest.flags & g3::kSnapNotActive) == 0;
       const int32_t time = shown ? d_.stream.newest.server_time : 0;
-      if (d_.news.game_state) {
-        pieces_.clear();
-        standing_.clear();
-      }
+      if (d_.news.game_state) begin_level({recording_.data() + block, d_.at - block});
       const bool starts = first_ < 0 && (whole_ || (shown && time >= from_ms_));
       if (starts) first_ = d_.sequence;
       if (starts && !whole_ && !open(before, out)) {
@@ -104,6 +102,14 @@ class Cutter {
   }
 
  private:
+  // A level's first message: nothing said before it stands any more.
+  void begin_level(std::span<const uint8_t> block) {
+    pieces_.clear();
+    standing_.clear();
+    if (std::string date; rtcw_demo_began(block, date))
+      began_.assign(ge::classic::kRecordedStart).append(date) += '\n';
+  }
+
   bool from_before() const {
     const auto& snap = d_.stream.newest;
     return snap.delta_message > 0 && snap.delta_message < first_;
@@ -121,7 +127,9 @@ class Cutter {
     net::rtcw_write_game_state<R>(w, game);
     w.write_byte(g3::kSvcEnd);
     if (w.overflowed || !write_whole(said, before, first)) return false;
+    const size_t opening = out.size();
     rtcw_demo_append(out, d_.sequence - 1, {state.data(), w.size()});
+    ge::classic::mark_game_state_start(out, opening, began_);
     rtcw_demo_append(out, d_.sequence, first);
     return true;
   }
@@ -170,6 +178,7 @@ class Cutter {
   RtcwDemoReader<R> d_;
   LastWords standing_;
   std::string pieces_;
+  std::string began_;   // the recording's own line about its start
   int32_t first_ = -1;  // the first message kept
 };
 

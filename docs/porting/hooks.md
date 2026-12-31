@@ -104,6 +104,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
 | `tv_port`, `tv_open`, `tv_watch_web`, `tv_own_masters` | Its matches on TV; whether the hub may watch any of its servers for a page; whether a TV node of it reports to masters of its own kind |
 | `served_player`, `serve_player_at` | The window's own player on its own server, read and stood somewhere for recorded controls. Null: the window's rules hold him (`GameModule::place_player`) |
+| `serve_past_opening` | A level's briefing left and its opening scene skipped before a recording is played on it. Null: its levels begin at once |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
@@ -130,6 +131,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | --- | --- | --- |
 | `id`, `adapter`, `add_cvars`, `preset`, `rules_words`, `campaign` | The adapter, its settings, its settings pack, its console words, its campaigns | |
 | `demo_begin`, `demo_next`, `demo_begin_last`, `demo_next_last`, `demo_unwrap`, `demo_words`, `demo_follow`, `demo_record`, `archive`, `map_version`, `replay` | Its recordings read and played | Its recordings do not open |
+| `packing` | A packing its recordings come in that holds one alone ([demos.md](demos.md) § A game's own packing) | A recording packed that way does not open |
 | `demo_board` | What its recording says of scores, teams and mode, for the list on DEMOS | DEMOS lists the recording with the shared state's scores only |
 | `metadata_readers` | Its recordings read into the demo metadata standard (`client/demos/demo_metadata.hpp`), for `replay metadata`, `replay index` and the hub | `replay metadata` does not know its recordings |
 | `metadata_games` | The games its recordings are of, by the standard's names | DEMOS reads the whole of a `.ged` that describes itself |

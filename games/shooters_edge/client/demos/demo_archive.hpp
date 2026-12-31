@@ -5,9 +5,14 @@
 // asks every row's `is` and writes the recording back with `unpack`, and a web source reads a
 // large archive's head, then its directory, then fetches one entry's range alone.
 //
+// A GAME'S OWN PACKING (`DemoPacking`, a row's `packing`) is one recording alone, stored by its
+// fields in less room than a general packer needs (QuakeWorld's `.mvdz`): told by its first bytes,
+// read wherever a recording is, and written by the player's tool.
+//
 // ge:summary A game's own archive of recordings as a module row's hook: test, unpack, list, fetch
 // ge:keywords demo-archive archive-entry game-archive packed-recording module-hook web-source
 // ge:keywords demo_archive_of demo_archive_by_ending
+// ge:keywords demo-packing mvdz demo_packing_of demo_packing_by_ending
 // ge:skill shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
@@ -48,6 +53,20 @@ struct DemoArchive {
   bool (*entry)(std::span<const uint8_t> stored, const ArchiveEntry& e, std::vector<uint8_t>& out,
                 std::string& error);
 };
+
+struct DemoPacking {
+  const char* word;    // how a recording's wrappings name it ("mvdz")
+  const char* ending;  // its file name's ending, lower case, no dot ("mvdz")
+  bool (*is)(std::span<const uint8_t> bytes);
+  // The recording back byte for byte, and one packed; false with the reason in a player's words.
+  bool (*unpack)(std::span<const uint8_t> bytes, std::vector<uint8_t>& out, std::string& error);
+  bool (*pack)(std::span<const uint8_t> recording, std::vector<uint8_t>& out, std::string& error);
+};
+
+// The built modules' packing that `bytes` are in, and the one whose files end in `ending`; null:
+// none.
+const DemoPacking* demo_packing_of(std::span<const uint8_t> bytes);
+const DemoPacking* demo_packing_by_ending(std::string_view ending);
 
 // The built modules' archive that `bytes` open as; null: none.
 const DemoArchive* demo_archive_of(std::span<const uint8_t> bytes);

@@ -77,3 +77,26 @@ TEST(a_flame_puffs_by_its_width_and_its_level_swings_round_one) {
   for (int i = 0; i < 400; ++i)
     CHECK(r::flame_puff_phase(3, (i + 1) * 0.01, 0.3) > r::flame_puff_phase(3, i * 0.01, 0.3));
 }
+
+// Air that starts and stops: the flame leans over in the time its gas takes to climb, swings a
+// little past, stands up again, and does the same at 30 and at 240 frames a second.
+TEST(a_flame_leans_over_and_stands_up_again) {
+  const double base[3] = {0, 0, 0}, wind[3] = {1, 0, 0}, still[3] = {0, 0, 0};
+  float mid[2] = {0, 0};
+  const int rates[2] = {30, 240};
+  for (size_t i = 0; i < 2; ++i) {
+    ge::render::Flame f = ge::render::torch_flame(base, 1);
+    ge::render::FlameBend bend;
+    float most = 0;
+    for (int k = 0; k < rates[i]; ++k) {
+      ge::render::bend_flame(f, bend, wind, 1.0 / rates[i]);
+      if (k == rates[i] / 5) mid[i] = f.wind[0];
+      most = std::max(most, f.wind[0]);
+    }
+    CHECK(most > 1.02f && most < 1.3f);
+    CHECK(std::fabs(f.wind[0] - 1) < 0.1f && f.wind[2] == 0.0f);
+    for (int k = 0; k < 3 * rates[i]; ++k) ge::render::bend_flame(f, bend, still, 1.0 / rates[i]);
+    CHECK(std::fabs(f.wind[0]) < 0.01f);
+  }
+  CHECK(mid[0] > 0.3f && mid[0] < 1.0f && std::fabs(mid[0] - mid[1]) < 0.15f);
+}

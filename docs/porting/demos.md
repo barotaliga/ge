@@ -20,9 +20,10 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
 | Engine | `engine/vfs/zstd.hpp` | Recordings packed as they are written |
 | Shooter kit | `genres/shooter/demo_transport.hpp` | What a player does with a demo in any shooter: `demo_speed`, `demo_seek`, `demo_skip`, `demo_next`, `demo_bar`, `demo_lerp`, `demo_snapshots` |
 | Shell | `games/shooters_edge/client/demos/demo_playback.hpp`, `demo_scan.hpp`, `demo_highlights.hpp`, `demo_autotrack.hpp`, `demo_replays.hpp`, `live_scan.hpp`, `demo_lerp.hpp`, `demo_eyes.hpp`, `demo_free_look.hpp` | Watched like a video with highlight markers; kills scanned; multi-kills and air shots; action replays; autotrack; frames interpolated; the classic eye; SHIFT's free look |
+| Shell | `games/shooters_edge/client/demos/demo_together.hpp`, `together_play.hpp`, `demo_timeline.hpp` | Several players' demos of one match joined as they are and watched as one: the match's clock, jump to the next player who has a demo of the moment |
 | Engine | `engine/replay/library.hpp`, `library_search.hpp`, `library_settings.hpp` | A player's recordings known: folders walked beside the game, facts kept, words searched, `demo_folders` |
 | Shell | `games/shooters_edge/client/demos/demo_library.hpp`, `demo_board.hpp`, `demo_sites.hpp`; the page is `engine/replay/recordings_page.hpp` | DEMOS in every game: the game's reader (map, mode, players, teams, final scores) behind the library, the packs' own recordings, the page and its looks |
-| Shell | `games/shooters_edge/client/demos/demo_convert.hpp` (each game's pairs from its row's `convert_stream`), `demo_v2.hpp`, `demo_pack.hpp`, `demo_dzip.hpp` | Conversion as a stream; the client recording for the oldest clients; recordings packed in replay file v2 and back exactly; dzip archives |
+| Shell | `games/shooters_edge/client/demos/demo_convert.hpp` (each game's pairs from its row's `convert_stream`), `demo_v2.hpp`, `demo_pack.hpp`, `demo_archive.hpp` | Conversion as a stream; the client recording for the oldest clients; recordings packed in replay file v2 and back exactly; a game's own archive and packing |
 | Shell | `games/shooters_edge/client/demos/demo_video.hpp`, `demo_caption.hpp`, `demo_voice.hpp`, `demo_sound.hpp`, `timedemo.hpp` | A demo as a video with captions, voices and sounds; the demo benchmark |
 | Shell | `games/shooters_edge/client/tv/tv_live.hpp`, `listen_record.hpp` | A live broadcast played as a growing demo; `record` on the listen game |
 | Shell | `games/shooters_edge/livemap/` | The live map from a match or a demo |
@@ -187,6 +188,21 @@ held, as a player there saw them: the shared board for the games without a scree
 layout). The mouse pointer is worn for three seconds after it moved or a key, and while paused
 (`playback_pointer_shown`): with the play bar where that comes and goes, and also where a game's
 bar never shows or always does (Quake II's `scr_demobar`). Over a menu or the console it stays.
+
+## A game's own packing
+
+A packing holds one recording alone, by its own fields, and gives it back byte for byte. A game's
+row names one (`ClientModule::packing`, `client/demos/demo_archive.hpp`: its word, its ending, its first
+bytes, `unpack`, `pack`), and from then on it is read wherever a recording is: `playdemo`, DEMOS, the
+metadata (`content_sha256` is the plain recording's), a page's viewer, a hub's folders and relays,
+web sources, and inside a gzip or a zip. The player's CLI writes and undoes it (`secli demos convert
+final.mvd final.mvdz`, `secli demos unpack final.mvdz`). A packing with no room for a description
+keeps it in the file beside it.
+
+QuakeWorld's is MVDZ (`.mvdz`, `games/q1/net/mvdz.hpp`), a multiview recording in about a quarter of its
+size: near the replay file's, where zstd keeps a half. It is told by its first bytes, never by its name: an
+older `.mvdz` of ours is plain zstd and still plays. We do not record in it: the replay file is as
+small, and carries what ours adds.
 
 ## A recording cut short
 

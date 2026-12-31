@@ -70,9 +70,9 @@ struct RtcwLookPage {
 RtcwLookPage rtcw_look_page(const ge::ui::Menu& menu, const ge::gen3::MenuFonts& fonts,
                             const OwnLookFrame& frame);
 
-// Where a box on the window of rows stands at the player's menu size: with `menu_fill` the window
-// keeps its ground, else it shrinks to its middle.
-ge::ui::Rect rtcw_window_box(const ge::ui::Rect& box, const ge::ui::MenuSize& size);
+// Where a box on the window of rows stands on the field at the player's menu size, on a page whose
+// rows fit the window as it is.
+ge::ui::Rect rtcw_window_box(const ge::ui::Rect& box, const OwnLookFrame& frame);
 
 // The server list over the whole window: its boxes go to `page`, its rows' lights and the panel's
 // back to `list`, and the letters and pictures of the packs to `put` (rtcw_sheet.hpp). `picture`

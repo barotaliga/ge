@@ -139,11 +139,7 @@ TEST(a_voice_format_opens_on_its_header_and_a_wrong_header_is_refused) {
   CHECK(cl::voice_extension(cl::DemoFormat::multiview) == ".mvdv");
 }
 
-TEST(packed_names_and_the_archive_pick) {
-  CHECK(cl::packed_extension(cl::DemoFormat::multiview, false) == ".mvdz");
-  CHECK(cl::packed_extension(cl::DemoFormat::multiview, true) == ".mvdvz");
-  CHECK(cl::packed_extension(cl::DemoFormat::client, true) == ".qwdvz");
-  CHECK(cl::packed_extension(cl::DemoFormat::single, false) == ".demz");
+TEST(the_archive_pick_passes_over_the_notes) {
   for (const char* yes : {"match.mvd", "DEMOS/Final.MVDVZ", "duel", "a.qwdz", "x.dem"})
     CHECK_MSG(cl::demo_name(yes), yes);
   for (const char* no : {"README", "readme.txt", "dir/notes.TXT", "file_id.diz", "shot.png",
