@@ -96,6 +96,24 @@ fn fresnel_exit_rough(cos_i: f32, tilt: f32) -> vec3f {
   return r;
 }
 
+// THE SURFACE WITH NO WINDOW IN IT (render/water.hpp's WaterQuality::window off): what of the light
+// over the water comes down through a sheet nobody can see through, at `xz` along the eye's ray `d`
+// (up) and the waves' normal `n`. The average of the room and the open sky, never what stands
+// there: brightest straight up and on the waves that lean toward the eye, by a smooth curve with no
+// rim, and gathered into moving lace as the waves focus it.
+const kShutLight = 0.5;   // the most of it that comes through
+const kShutHue = 0.75;    // how far it takes the water's own hue
+const kShutWaves = 8.0;   // the waves' slopes as this light shows them, times the true ones
+fn shut_light(xz: vec2f, d: vec3f, n: vec3f, foot: f32, room: vec3f) -> vec3f {
+  let over = mix(room * kRoomAlbedo, sky_irradiance(vec3f(0.0, 1.0, 0.0)) / PI, body.rough.w);
+  let lean = normalize(vec3f(n.x * kShutWaves, n.y, n.z * kShutWaves));
+  let c = max(dot(d, lean), 0.0);
+  let lace = select(1.0, net_under(xz, 1.0, foot, 0.04), body.wind.w != 0.0);
+  let deep = body.deep.rgb;
+  let hue = mix(vec3f(1.0), deep / max(max(deep.r, max(deep.g, deep.b)), 1e-5), kShutHue);
+  return over * hue * (kShutLight * c * c * lace);
+}
+
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,  // camera-relative world position, m
