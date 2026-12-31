@@ -129,9 +129,7 @@ void stand_things_living(WorldDraw& f, std::span<const Placed> placed, const dou
     least_living_light(f.models.in_living, it.key, it.own);
   }
   if (f.materials) materials_lit_by(*f.materials, f.things_lit, f.things_figures);
-  // r_shadows_live 0: no figure throws a shadow or stands in one; what the fires burn on does.
-  if (f.stops.shadows == look::Stop::off)
-    for (gr::RelightFigure& it : f.models.in_living.figures) it.radius = 0, it.shaded = false;
+  // With r_shadows_live 0 too, where no figure throws one: what a fire burns on is the level's.
   stand_holders_living(f, placed, eye);
 }
 
