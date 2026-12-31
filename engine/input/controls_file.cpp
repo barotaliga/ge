@@ -577,7 +577,8 @@ void tidy_controls(ControlsFile& file, std::string_view (*name_of)(uint16_t)) {
   // The keys that started and stopped it: on another player's machine they may do something else.
   for (ControlsFrame& f : file.frames)
     std::erase_if(f.q.events, [&](const Event& e) {
-      return e.type == EventType::key && bound_to(name_of(e.code)).starts_with("controls_");
+      const std::string_view does = e.type == EventType::key ? bound_to(name_of(e.code)) : "";
+      return does.starts_with("controls_") || does.starts_with("+controls_");
     });
 
   for (const ControlsFrame& f : file.frames)

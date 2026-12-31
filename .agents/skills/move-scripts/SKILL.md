@@ -79,9 +79,13 @@ What the log answers, and what to change:
   says its own.
 - A script cannot be played on someone else's server or under a competition ruleset.
 
-## A bug a player shows
+## A bug a player shows, or a move someone else makes
 
 Ask for the recording (`controls_record`, do it, `controls_stop`; the game prints it in the
 terminal to paste). `ge controls show` lists its presses and its longest pictures, `controls_play
 <file> log` tells it line by line with the file's own line numbers, and `ge controls tidy` keeps one
 stretch. When it does not come back, write the same move as a script and change one thing at a time.
+
+A move seen in a demo, as a spectator or on TV is recorded the same way: watch the player and hold a
+key bound to `+controls_record` (`docs/input.md` § Another player's controls). The file's `controls`
+line says whether the keys are his own or worked out.

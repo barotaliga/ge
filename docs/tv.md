@@ -129,7 +129,8 @@ learns from people: a recording made by a server holds every player's exact hand
 
 **Who may see it.** A player's exact input is more than a spectator sees, so the server's owner
 decides: `sv_demo_inputs 0` keeps it out of the server's recordings and its TV broadcast alike
-(they are the same bytes). It defaults to 1 because the track adds nothing a recording does not
+(they are the same bytes), and from
+spectators on the server itself (`docs/servers.md` § A watched player's commands). It defaults to 1 because the track adds nothing a recording does not
 already give away in coarser form (where each player stood and looked, many times a second), a
 broadcast is already held back by `sv_tvdelay`, and a referee wants it most on the servers that
 never thought to turn it on. A player's own client can record only its own hands. The cost

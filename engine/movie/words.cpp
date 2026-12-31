@@ -21,7 +21,7 @@ namespace {
 
 // Rows no wider than `width`, broken at spaces; two of nearly one length rather than a long one
 // and a word.
-std::vector<std::string> rows_of(const ui::Font& font, const std::string& text, float size,
+std::vector<std::string> rows_of(const Letters& font, const std::string& text, float size,
                                  float width) {
   const auto fill = [&](float most) {
     std::vector<std::string> rows(1);
@@ -67,40 +67,203 @@ Frame frame_of(double picture, int width, int height) {
   return f;
 }
 
-void draw_over(const Moment& moment, ui::DrawList& list, bool words) {
+namespace {
+
+ui::Color color_of(const Tint& t, double alpha) {
+  return {t.r, t.g, t.b, static_cast<float>(alpha)};
+}
+
+// The first `share` of a row's letters, whole ones.
+std::string typed(const std::string& text, double share) {
+  if (share >= 1) return text;
+  size_t n = 0, i = 0;
+  while (i < text.size()) ui::next_codepoint(text, i), n++;
+  auto left = static_cast<size_t>(share * static_cast<double>(n));
+  for (i = 0; i < text.size() && left > 0; left--) ui::next_codepoint(text, i);
+  return text.substr(0, i);
+}
+
+struct Painter {
+  ui::DrawList& list;
+  Frame f;
+  const Over& over;
+
+  // `x` the row's left edge.
+  void row(const Letters& font, float x, float baseline, const std::string& text, float size,
+           const Tint& tint, double alpha) const {
+    const float edge = std::max(1.0f, size / 18);
+    const auto dark = static_cast<float>(0.7 * alpha);
+    for (const auto& [dx, dy] : {std::pair{-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {0, 2}})
+      font.write(list, x + edge * float(dx), baseline + edge * float(dy), text, size,
+                 {0, 0, 0, dark});
+    font.write(list, x, baseline, text, size, color_of(tint, alpha));
+  }
+
+  Letters letters(const TextStyle& own, const TextStyle& film) const {
+    return over.art ? over.art->letters(own.font.empty() ? film.font : own.font) : Letters();
+  }
+
+  void picture(const Flat& flat, float x, float y) const {
+    const ui::Image* image = over.art ? over.art->picture(flat.block->what->picture) : nullptr;
+    if (!image) return;
+    const double size = flat.block->what->style.size > 0 ? flat.block->what->style.size : 0.5;
+    const float h = f.h * static_cast<float>(size * flat.scale);
+    const float w = h * static_cast<float>(image->width) / static_cast<float>(image->height);
+    const Align align = flat.block->what->align;
+    ui::Box box;
+    box.rect = {align == Align::left    ? x
+                : align == Align::right ? x - w
+                                        : x - w / 2,
+                y - h / 2, w, h};
+    box.image = image;
+    box.uv = {0, 0, static_cast<float>(image->width), static_cast<float>(image->height)};
+    box.opacity = static_cast<float>(flat.alpha);
+    list.box(box);
+  }
+
+  void flat(const Flat& flat) const {
+    const BlockLine& b = *flat.block->what;
+    const float x = f.x + f.w * static_cast<float>(b.x + flat.dx);
+    float y = f.y + f.h * static_cast<float>(b.y + (b.rolls ? 0 : flat.dy));
+    if (!b.picture.empty()) return picture(flat, x, y);
+    const TextStyle film = over.art ? over.art->titles() : TextStyle{};
+    const Letters font = letters(b.style, film);
+    const Tint tint = b.style.tint.value_or(film.tint.value_or(Tint{1, 1, 0.96f}));
+    const double share = b.style.size > 0 ? b.style.size
+                         : b.rolls        ? 0.055
+                         : film.size > 0  ? film.size
+                                          : 0.11;
+    const float size = f.h * static_cast<float>(share * flat.scale);
+    const float gap = size * 0.4f, line = b.rolls ? size * 1.35f : size;
+    struct Set {
+      std::string left, right;
+    };
+    std::vector<Set> rows;
+    for (const TextRow& r : b.rows) {
+      if (!r.right.empty()) {
+        rows.push_back({r.text, r.right});
+        continue;
+      }
+      for (std::string& part : rows_of(font, r.text, size, f.w * 0.9f))
+        rows.push_back({std::move(part), ""});
+    }
+    const float tall = line * static_cast<float>(rows.size());
+    if (b.rolls)
+      y = f.y + f.h + size - (f.h + size + tall) * static_cast<float>(flat.dy);
+    else
+      y -= tall / 2;
+    float baseline = y + line / 2 + size * 0.3f;
+    for (const Set& r : rows) {
+      if (baseline > f.y - size && baseline < f.y + f.h + size * 2) {
+        const float w = font.advance(r.left, size);
+        const std::string left = typed(r.left, flat.letters);
+        if (!r.right.empty()) {
+          row(font, x - gap - w, baseline, left, size, tint, flat.alpha * 0.75);
+          row(font, x + gap, baseline, typed(r.right, flat.letters), size, tint, flat.alpha);
+        } else {
+          row(font,
+              b.align == Align::left    ? x
+              : b.align == Align::right ? x - w
+                                        : x - w / 2,
+              baseline, left, size, tint, flat.alpha);
+        }
+      }
+      baseline += line;
+    }
+  }
+
+  // The picture last shown, what is left of it.
+  void held(const Joined& j, float w, float h) const {
+    if (j.turn < Turn::dissolve || !over.held || over.held->empty()) return;
+    ui::Box box;
+    box.rect = {0, 0, w, h};
+    box.image = over.held;
+    box.uv = {0, 0, static_cast<float>(over.held->width), static_cast<float>(over.held->height)};
+    const auto s = static_cast<float>(j.share);
+    ui::Rect left{0, 0, w, h};
+    switch (j.turn) {
+      case Turn::dissolve:
+        box.opacity = 1 - s;
+        break;
+      case Turn::wipe_left:  // the edge runs to the left
+        left = {0, 0, w * (1 - s), h};
+        break;
+      case Turn::wipe_right:
+        left = {w * s, 0, w * (1 - s), h};
+        break;
+      case Turn::wipe_up:
+        left = {0, 0, w, h * (1 - s)};
+        break;
+      case Turn::wipe_down:
+        left = {0, h * s, w, h * (1 - s)};
+        break;
+      default:
+        break;
+    }
+    box.feather = 0;
+    list.push_clip(left);
+    list.box(box);
+    list.pop_clip();
+  }
+
+  void subtitles(const std::vector<const Subtitle*>& words) const {
+    const TextStyle film = over.art ? over.art->subtitles() : TextStyle{};
+    const Letters font = letters({}, film);
+    const float size = f.h * static_cast<float>(film.size > 0 ? film.size : 0.058);
+    float foot = f.y + f.h * 0.94f;
+    // The newest lowest, each on its own rows.
+    for (size_t i = words.size(); i-- > 0;) {
+      const std::vector<std::string> rows = rows_of(font, words[i]->text, size, f.w * 0.86f);
+      float baseline = foot - static_cast<float>(rows.size() - 1) * size;
+      foot = baseline - size * 1.15f;
+      for (const std::string& r : rows) {
+        row(font, f.x + (f.w - font.advance(r, size)) / 2, baseline, r, size,
+            film.tint.value_or(Tint{1, 1, 0.96f}), 1);
+        baseline += size;
+      }
+    }
+  }
+};
+
+}  // namespace
+
+void draw_over(const Moment& moment, ui::DrawList& list, const Over& over) {
   const auto w = static_cast<float>(list.width()), h = static_cast<float>(list.height());
   const Frame f = frame_of(moment.picture, list.width(), list.height());
+  const Painter p{list, f, over};
+  if (moment.page && moment.actors.empty()) {
+    list.rect({0, 0, w, h}, color_of(moment.page->over->tint, 1));
+    const std::string& file = moment.page->over->picture;
+    if (const ui::Image* image = over.art && !file.empty() ? over.art->picture(file) : nullptr) {
+      ui::Box box;
+      box.rect = {f.x, f.y, f.w, f.h};
+      box.image = image;
+      box.uv = ui::fit_uv(*image, f.w, f.h, ui::Fit::cover);
+      list.box(box);
+    }
+  }
+  const auto flats = [&] {
+    list.push_clip({f.x, f.y, f.w, f.h});
+    for (const Flat& flat : moment.flats) p.flat(flat);
+    list.pop_clip();
+  };
+  // Over black a title is read; a scene that goes through white or black takes its words along.
+  const bool turning = moment.join.turn == Turn::black || moment.white > 0;
+  if (turning) flats();
   if (moment.fade > 0) list.rect({0, 0, w, h}, {0, 0, 0, static_cast<float>(moment.fade)});
+  if (moment.white > 0) list.rect({0, 0, w, h}, {1, 1, 1, static_cast<float>(moment.white)});
+  if (!turning) flats();
+  p.held(moment.join, w, h);
   const ui::Color black{0, 0, 0, 1};
   if (f.y > 0) list.rect({0, 0, w, f.y}, black), list.rect({0, f.y + f.h, w, h - f.y - f.h}, black);
   if (f.x > 0) list.rect({0, 0, f.x, h}, black), list.rect({f.x + f.w, 0, w - f.x - f.w, h}, black);
-  if (!words) return;
-  const ui::Font& font = ui::ui_font();
-  const auto row = [&](const std::string& text, float size, float baseline) {
-    const float edge = std::max(1.0f, size / 18), x = f.x + f.w / 2;
-    for (const auto& [dx, dy] : {std::pair{-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {0, 2}})
-      list.text(font, size, x + edge * float(dx), baseline + edge * float(dy), text,
-                {0, 0, 0, 0.7f}, ui::Align::center);
-    list.text(font, size, x, baseline, text, {1, 1, 0.96f, 1}, ui::Align::center);
-  };
-  float foot = f.y + f.h * 0.94f;
-  // The newest lowest, each on its own rows.
-  for (size_t i = moment.words.size(); i-- > 0;) {
-    const Subtitle& s = *moment.words[i];
-    const float size = f.h * (s.title ? 0.11f : 0.058f);
-    const std::vector<std::string> rows = rows_of(font, s.text, size, f.w * 0.86f);
-    const auto n = static_cast<float>(rows.size());
-    float baseline =
-        s.title ? f.y + f.h / 2 - (n - 1) * size / 2 + size * 0.3f : foot - (n - 1) * size;
-    if (!s.title) foot = baseline - size * 1.15f;
-    for (const std::string& r : rows) row(r, size, baseline), baseline += size;
-  }
+  if (over.words) p.subtitles(moment.words);
 }
 
-void draw_over(const Moment& moment, lab::Picture& picture, bool words) {
+void draw_over(const Moment& moment, lab::Picture& picture, const Over& over) {
   ui::DrawList list;
   list.begin(picture.width, picture.height);
-  draw_over(moment, list, words);
+  draw_over(moment, list, over);
   if (list.size() == 0) return;
   ui::Image image;
   image.width = picture.width;
@@ -114,7 +277,7 @@ std::string srt_text(const Plan& plan, double from, double to) {
   std::string out;
   int n = 0;
   for (const Subtitle& s : plan.subtitles) {
-    if (s.title || s.to_s <= from || s.from_s >= to) continue;
+    if (s.to_s <= from || s.from_s >= to) continue;
     out += std::to_string(++n) + "\n" + stamp(std::max(s.from_s, from) - from) + " --> " +
            stamp(std::min(s.to_s, to) - from) + "\n" + s.text + "\n\n";
   }

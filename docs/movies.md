@@ -6,8 +6,8 @@ recording, and is saved as a video. Its actors are the game's own figures walked
 film, or the players of recorded matches (`.ged` and every format the game reads), or both.
 
 `engine/movie` (`ge::movie`) does all of it but the drawing: each game hands in what its figures can
-do and draws a moment (§ What a game hands in). Rows: M197 (this), M198 (title pages, fonts and
-transitions).
+do and draws a moment (§ What a game hands in). Rows: M197, M198 (pages, fonts, transitions, credits), M199.
+For an agent who makes films with a player: [`consumer-skills/movie/SKILL.md`](../consumer-skills/movie/SKILL.md).
 
 ## A first film
 
@@ -67,6 +67,7 @@ cameras, marks and config if it wants them.
 | `actor <name> figure <figure>` or `model <file>` | with `at`, `facing`, `skin`, `colours`, `holds`, `scale`, `hidden` |
 | `prop <name> model <file> at <place>` | Something that only stands, or is carried by the film |
 | `camera <name> at <place>` or `behind <actor> <n> [up <n>] [side <n>]` | with `looks at`, `facing`, `tilt`, `roll`, `lens`, `fov`, `zoom`, `aperture`, `focus on`, `focus <n>`, `handheld <0..1>` |
+| `font <name> <file>`, `titles ...`, `subtitles ...` | § Pages, titles and transitions |
 | `demo <name> <file>`, `player <name> "<name in it or #n>"` | Recordings and who is in them |
 
 `mark` and `camera` may also stand in the scene that uses them.
@@ -74,14 +75,25 @@ cameras, marks and config if it wants them.
 ## The directions
 
 **Anyone:** `cut to <camera>`, `cut to eyes of <actor>`, `wait <t>`, `fade in|out over <t>`,
-`title "<words>" for <t>`, `music <file> [volume <n>] [over <t>]`, `music stops over <t>`,
+`title ... for <t>`, `picture <file> for <t>`, `music <file> [volume <n>] [over <t>]`, `music stops over <t>`,
 `sound <file> [at <place>]`, `effect <name> at <place>` or `from <place> to <place> [at speed <n>]`,
-`trigger <thing of the map>`, `speed to <n> over <t>` (a recording's).
+`trigger <thing of the map>`, `speed to <n> over <t>` (slow motion, below).
 
-**An actor:** `walks to`, `runs to`, `moves to` (carried), `stands`, `appears [at]`, `leaves`,
+**An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
 `looks at <who, and who>`, `looks ahead`, `turns to`, `says "<words>" [voice <file>]`,
 `plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`. Ways go round walls where the
 game knows a way; `via <mark>` says which.
+
+A **jump** goes in one throw from where they are, falling as the game's things fall: how high decides
+how long it takes. `high <n>` is how far over the higher of its two ends its top is (without it, thrown
+at 45 degrees); `over <t>` or `at speed <n>` says how long instead, and with `high` too it floats or
+snaps as it must. `moves to ... evenly` is one pace from its first moment to its last, so several in a
+row are one movement; without it each starts and stops gently.
+
+**Slow motion.** `speed to 0.25 over 0.3` slows what everyone DOES, in a recording's scene and in a staged
+one: walks, jumps, animations, effects on their way. Words, titles, sounds, `wait` and the cameras go by
+the film's own time, so a camera can go round someone hanging in the air. A line that waits for a slowed
+walk waits as long as it then takes. The next scene is as fast as it was made.
 
 **A camera** has two things, where it is and what it is aimed at, and each moves on its own:
 
@@ -101,6 +113,57 @@ game knows a way; `via <mark>` says which.
 
 Each takes `over <t>`, and begins and ends gently unless it says `evenly` or `suddenly`. A long lens
 wide open blurs what is before and behind; `aperture off` keeps everything sharp.
+
+## Pages, titles and transitions
+
+A **page** is a scene with no world: words, pictures and the game's own figures over a colour or a
+picture. It stands between scenes of any map or demo.
+
+```
+font poster fonts/poster.ttf
+titles font poster colour gold
+subtitles size 0.05
+
+page "Opening" over 101c28
+  rook shown at 0.76 0.52 size 0.8 turned 60 turning -12
+  together
+    rook plays run for 4
+    title "The practice hall" at 0.32 0.42 size 0.085 comes sliding right goes fading for 4
+    at 1 title "presents" at 0.32 0.56 font typewriter comes typing for 3
+  end
+page "At home" over black with black 1
+  title "At home" size 0.16 font gothic comes growing 0.8 for 2.5
+scene "The chase" from first 0:02 to 0:05 with dissolve 1
+  cut to high
+page "The end" with dissolve
+  credits over 12
+    "Directed by" "Rook"
+    ""
+    "Nobody was hurt."
+  end
+```
+
+| Line | What |
+| --- | --- |
+| `page "<name>" [over <colour>` or `over picture <file>]` | Black without a word. A picture covers it |
+| `<actor> shown at <across> <down> [size <s>] [turned <deg>] [turning <deg a second>]` | On a page: where in the picture, 0 to 1 each way, and how much of its height they fill. It plays its animations, holds and speaks as anywhere. Someone only pages show needs no `at` |
+| `title "<row>" ["<row>" ...]` | Rows of words, on a page or over a scene |
+| `picture <file>` | A `.png`, `.jpg` or `.tga`, see-through where it is |
+| `credits over <t>` ... `end` | Rows that roll up: one in the middle, or a part and a name; `""` is a gap |
+
+A title, a picture and credits take `at <across> <down>`, `size <share of the height>`, `font <name>`,
+`colour <colour>`, `aligned left|right|middle`, and `comes` and `goes` with a way and its time: `fading`,
+`sliding left|right|up|down`, `growing`, `typing`, `at once`. A colour is six digits (`e0d8c0`, with no
+`#`: that begins a comment) or a name (`gold`); a word that is no colour is answered with them all.
+
+**Fonts.** `font <name> <file>` is a TrueType file, or a picture of 16 x 16 letters as a classic game's
+console has (a player's own charset); `font <name> game` is the game's own. The engine's charsets go by
+their names with no line (`movie_has` lists them). A letter a font lacks (a charset has no å) is written
+in the engine's font. `titles` and `subtitles` set the film's own for all of them.
+
+**Transitions.** `with <how> [<t>]` at the end of a `scene` or `page` line is how it follows the one
+before: `dissolve`, `black`, `white`, `flash`, `wipe left|right|up|down`; without it, a cut. What is left
+stands still while a dissolve or a wipe runs, so it may be of another map.
 
 ## Films cut from demos
 
@@ -164,12 +227,13 @@ among the game's own.
 | `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
 | `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
 | `movie_trace` | § What looks wrong |
+| `movie_map` | § From above |
 | `movie_save <file> [upload, editor or prores] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
 | `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
 
-Outside the game: `ge movie check|show|pack`. Films do not play on a server someone else runs or
+Outside the game: `ge movie guide|check|show|pack`. Films do not play on a server someone else runs or
 under a competition's rules.
 
 ## Looking at it
@@ -181,10 +245,30 @@ Pictures go in `movies/stills`, none over another.
   time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
   shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
 - `movie_has night` lists what the game has for a film: its figures with their animations, effects,
-  things to hold, and for each recording who is in it and when each life began and ended.
+  things to hold, fonts, maps, models, sounds, and for each recording who is in it, when each life began
+  and ended, and what happened when. `movie_has night quad` keeps the lines with a word.
 - `movie_save night rough scene 2` is a small quick video of one scene.
 
 Each takes a film by name too, plays none of it and ends: `movie_sheet night cuts`.
+
+## From above
+
+`movie_map night` draws the film on its map, one picture a scene and one of the whole film, in
+`movies/maps`; `scene 2` takes one. A scene of more than six shots also gets pictures of a few shots each.
+Nothing is played or saved for it. On each:
+
+- everyone's way in a colour of their own, the one a `skin` or `colours` of theirs names, a ring where they begin, an arrow where they end up; the
+  recording's players the film doesn't name are thinner; shots and what else moves on its own, thin
+  and orange;
+- the camera's way in gold, numbered by the shot, with a wedge for where it looks and how much it
+  sees, which stops at a wall;
+- the film's time along every line, the same round times on all of them, so one sees who is where when;
+- effects and shots fired as stars, a recording's events in the list beside the map;
+- **from the side** under it when the camera or anyone goes more than 40 units up or down: the same
+  lines over the floors, along the way people go in the air, for a jump, a lift or someone met up there.
+
+The numbers along the edges are the map's own, as `at` has them in the film's file. A line breaks at
+a cut in the recording, a teleporter or a new life.
 
 ## What looks wrong
 
@@ -267,7 +351,7 @@ is the game's own and is left out: whoever plays it has the game.
 (moment.hpp: every figure, the camera, the lens, the words at `t`). Nothing is kept between two
 moments, so any time looks the same whether played to, sought or come to backwards; the lab `movie`
 holds it to that. Around it: footage.hpp (recordings and a scene's clock over them), look.hpp,
-soundtrack.hpp, words.hpp, film.hpp (saving), pack.hpp, deck.hpp (the console).
+soundtrack.hpp, words.hpp, page.hpp (pages, titles, transitions), art.hpp (fonts and pictures), film.hpp (saving), pack.hpp, deck.hpp (the console).
 
 ## What a game hands in
 
@@ -279,20 +363,35 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    alone) with no player, no monsters thinking and no status bar, and fill the `Stage` (stage.hpp):
    the axes and the unit; the `figures` with their animations named (from the model's own frame names:
    `stand`, `run`, `pain1`), lengths, a walk's and a run's stride, the height of the eyes; `effects` with
-   how long each lasts; `things` a figure can hold; `stand` (a body dropped to the floor), `way` (the
-   bots' way finder) and `clear` (a trace through the map it is asked about: a recording's, whatever was
-   drawn last, or the film's own); `footage`, which reads a recording through once and gives every
-   player's place, view and whether they are alive, 20 times a second or more.
+   how long each lasts; `things` a figure can hold; `maps`, `models` and `sounds` a film may name;
+   `stand` (a body dropped to the floor), `way` (the bots' way finder) and `clear` (a trace through the
+   map it is asked about: a recording's, whatever was drawn last, or the film's own); `footage`, which
+   reads a recording through once and gives every player's place, view and whether they are alive, 20
+   times a second or more, and the recording's `events` in words ("Ada killed Bo with a rocket in the
+   air"), as `movie_has` lists them.
 3. **Draw a `Moment`** in place of its own view when `frame(dt)` returns one: the actors by their
    clips (`legs`, `upper`, mixed with the last by its share), what each holds, `under` (the effects by
    their age, shots, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the
-   focus distance into the depth of field, then `draw_over` (words.hpp).
+   focus distance into the depth of field, then `MovieDeck::draw`.
+   A **page** (`Moment::page`) is the same with no world: its `actors` drawn from the moment's camera
+   with an even light over the page's colour (or its picture, `MovieDeck::art`); one with nobody on it is
+   never asked for in a save, and in the window `MovieDeck::draw` fills it.
 4. **A recording's scene** (`Moment::source`): the recording read to `at_s`, forward or back, at
    `speed`, on whatever map it is; its own free or following view replaced by the moment's camera, or
    by the player `eyes` with their weapon and no status bar.
+   In a staged scene `Moment::world_s` and `pace` are the world's clock and how fast it runs: what the
+   game keeps going itself (trails, smoke, falling pieces) goes by it, as `Under::age_s` and
+   `ActorMoment::vel` already do. `Stage::gravity` and `Figure::air` are for its jumps.
 5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
    the effects' own noise between two times, `read` for a sound file of the game's.
-6. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
-7. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
+6. **`ready` and `keep`**: `Moment::next` names the next recording and `next_in_s` how soon: load its map
+   meanwhile and answer `ready` when it can be drawn, and the film waits on what is up instead of
+   stopping. `keep` reads back the last picture shown, for a dissolve. `hooks.letters` lends the game's
+   console letters, `Stage::tall` says how tall a model stands.
+7. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
+8. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
    animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing; what another
    thing carries (a torso, a weapon) says so. Asked in rising time, 60 a second.
+9. **`above`** for `movie_map`: the map from above as `overview::Picture` (engine/overview), for the
+   part `MapAsk` names or more; floors over its `hi[2]` left out, or a roof hides the scene; `roof` filled, for
+   the side view. Asked once `ready` said yes to a moment on that map. Without it: a grid.

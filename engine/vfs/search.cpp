@@ -305,6 +305,32 @@ bool add_archive_file(SearchPath* sp, const std::string& at, const std::string& 
   return mount_archive(sp, at, std::move(bytes), game, error, 0);
 }
 
+bool add_archive_from(SearchPath* sp, const std::string& name, BytesAt from, uint64_t size,
+                      const std::string& game, std::string* error) {
+  Source s;
+  s.path = name;
+  s.game = game;
+  s.from = std::move(from);
+  s.from_size = size;
+  uint8_t magic[4] = {};
+  std::string why = "it is too short or could not be read";
+  bool ok = size >= 4 && s.from(0, magic);
+  if (ok && magic[0] == 'P' && magic[1] == 'A') {
+    s.kind = SourceKind::pack;
+    ok = read_pak_in(s.from, size, &s.pak, &why);
+  } else if (ok) {
+    s.kind = SourceKind::zip;
+    ok = list_zip_in(s.from, size, name, &s.zip.entries, &why);
+  }
+  if (!ok) {
+    if (error) *error = "vfs: " + name + ": " + why;
+    return false;
+  }
+  sp->sources.push_back(std::move(s));
+  index_source(*sp, uint32_t(sp->sources.size() - 1));
+  return true;
+}
+
 bool add_directory(SearchPath* sp, const std::string& dir, const std::string& game,
                    std::string* error) {
   Source s;
@@ -572,6 +598,7 @@ std::optional<FileRef> find_below(const SearchPath& sp, std::string_view path, s
 
 std::span<const uint8_t> view(const SearchPath& sp, const FileRef& file) {
   const Source& s = sp.sources[file.source];
+  if (s.from) return {};  // not in memory
   if (s.kind == SourceKind::pack) return pak_file(s.bytes, s.pak.entries[file.entry]);
   if (s.kind == SourceKind::zip) {
     const ZipEntry& e = s.zip.entries[file.entry];
@@ -589,13 +616,22 @@ bool read(const SearchPath& sp, const FileRef& file, std::vector<uint8_t>* out,
   const Source& s = sp.sources[file.source];
   switch (s.kind) {
     case SourceKind::pack: {
+      if (s.from) {
+        const PakEntry& e = s.pak.entries[file.entry];
+        out->resize(e.size);
+        if (e.size == 0 || s.from(e.offset, *out)) return true;
+        if (error) *error = "vfs: " + s.path + ": " + e.path + " could not be read";
+        return false;
+      }
       const std::span<const uint8_t> b = view(sp, file);
       out->assign(b.begin(), b.end());
       return true;
     }
     case SourceKind::zip: {
       std::string why;
-      if (!zip_unpack(s.bytes, s.zip.entries[file.entry], out, &why)) {
+      const ZipEntry& e = s.zip.entries[file.entry];
+      if (!(s.from ? read_zip_entry_in(s.from, s.from_size, s.path, e, out, &why)
+                   : zip_unpack(s.bytes, e, out, &why))) {
         if (error) *error = "vfs: " + s.path + ": " + why;
         return false;
       }

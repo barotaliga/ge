@@ -14,6 +14,7 @@
 #include <fstream>
 #include <utility>
 
+#include "charset/charset.hpp"
 #include "core/math.hpp"
 #include "core/safe_path.hpp"
 #include "lab/png.hpp"
@@ -40,6 +41,8 @@ std::string words_of(const fs::path& p) {
 std::string word(const console::Args& a, size_t i) {
   return i < a.words.size() ? a.words[i] : std::string();
 }
+constexpr size_t kMostListed = 24;
+
 std::string clock(double t) {
   const int minutes = static_cast<int>(t) / 60;
   return words("%d:%05.2f", minutes, t - 60 * minutes);
@@ -93,15 +96,21 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       "[film] [scene <scene>] [from] [to]: where the camera and every model are, picture by "
       "picture, in a file, and what looks wrong: shakes, jerks, walls, sliding feet.",
       [this](const Args& a) { trace(a); });
+  add("movie_map",
+      "[film] [scene <s>]: the map from above and from the side, with everyone's way, the camera's "
+      "and where it looks, and the times; a picture a scene and one of the whole film.",
+      [this](const Args& a) { map(a); });
   add("movie_has",
-      "<file>: what the game has for the film: figures and their animations, effects, "
-      "things to hold, and who is in its recordings.",
+      "<file> [word]: what the game has for the film: figures and their animations, effects, "
+      "things to hold, fonts, maps, models, sounds, and who is in its recordings and what "
+      "happened when. A word keeps the lines with it.",
       [this](const Args& a) {
         if (!word(a, 1).empty()) {
           begin(a, word(a, 1));
           has_asked_ = close_after_ = phase_ == Phase::loading;
+          has_about_ = word(a, 2);
         } else if (plan_) {
-          has();
+          has("");
         } else {
           console_.print("Say which film.");
         }
@@ -155,7 +164,8 @@ void MovieDeck::play(const console::Args& a) {
   file_ = f;
   script_ = std::move(script);
   scene_.clear(), save_scene_.clear();
-  sheet_asked_ = has_asked_ = close_after_ = save_asked_ = trace_asked_ = once_ = false;
+  sheet_asked_ = has_asked_ = close_after_ = save_asked_ = trace_asked_ = map_asked_ = once_ =
+      false;
   at_ = std::max(0.0, word(a, 2).empty() ? 0.0 : read_time(word(a, 2)));
   speed_ = 1;
   paused_ = false;
@@ -182,6 +192,9 @@ void MovieDeck::seek(const std::string& to) {
 void MovieDeck::where() {
   if (phase_ != Phase::playing) return console_.print("No film is playing.");
   const Vec3 eye = to_file(plan_->stage.axes, now_.pose.eye);
+  if (now_.camera < 0 && now_.eyes < 0)
+    return console_.print(
+        words("%s of %s, a page", clock(at_).c_str(), clock(plan_->seconds).c_str()));
   const std::string camera = now_.camera < 0
                                  ? "the eyes of " + plan_->actors[size_t(now_.eyes)].name
                                  : plan_->cameras[size_t(now_.camera)].name;
@@ -312,7 +325,7 @@ void MovieDeck::still_of(const console::Args& a) {
   std::string error;
   const std::string name = files_.name() + words("-%.2f", t);
   const std::string out = words_of(free_name("movies/stills", name, ".png"));
-  if (!still(moment_at(*plan_, t), hooks(), size.width, size.height, p, error))
+  if (!still(*plan_, t, hooks(), &art_, size.width, size.height, p, error))
     console_.print("No picture: " + error + ".");
   else if (!lab::write_png(out, p))
     console_.print("The picture cannot be written: " + out);
@@ -321,7 +334,7 @@ void MovieDeck::still_of(const console::Args& a) {
 }
 
 void MovieDeck::sheet(const console::Args& a) {
-  if (save_ || sheet_) return console_.print("The film is busy being saved.");
+  if (save_ || sheet_ || map_) return console_.print("The film is busy being saved.");
   std::string film, of;
   Look look;
   bool said = false;
@@ -366,7 +379,8 @@ void MovieDeck::take_sheet() {
       console_.print("No scene called " + sheet_scene_ + ".");
       return;
     }
-    sheet_ = std::make_unique<Sheet>(*plan_, times_of(*plan_, span_of(*plan_, n), sheet_look_));
+    sheet_ =
+        std::make_unique<Sheet>(*plan_, &art_, times_of(*plan_, span_of(*plan_, n), sheet_look_));
   }
   look_.wear(size_t(scene_at(*plan_, sheet_->time())));
   if (!sheet_->next(hooks(), error)) {
@@ -391,7 +405,7 @@ void MovieDeck::take_sheet() {
 }
 
 void MovieDeck::trace(const console::Args& a) {
-  if (save_ || sheet_ || trace_) return console_.print("The film is busy.");
+  if (save_ || sheet_ || trace_ || map_) return console_.print("The film is busy.");
   std::string film, of;
   std::vector<double> times;
   for (size_t i = 1; i < a.words.size(); i++) {
@@ -429,7 +443,11 @@ void MovieDeck::take_trace() {
     if (trace_times_.size() > 1) span.to_s = trace_times_[1];
     trace_ = std::make_unique<Trace>(*plan_, span.from_s, span.to_s, host_.drawn);
   }
-  for (int i = 0; i < 8 && !trace_->finished(); i++) trace_->next();
+  for (int i = 0; i < 8 && !trace_->finished(); i++) {
+    // A map it comes to is loaded first, as for a picture.
+    if (host_.ready && !host_.ready(moment_at(*plan_, trace_->time()))) return;
+    trace_->next();
+  }
   if (!trace_->finished()) return;
   const std::string out = words_of(free_name("movies/traces", files_.name(), ".tsv"));
   const std::string text = trace_->text();
@@ -440,20 +458,120 @@ void MovieDeck::take_trace() {
   trace_.reset();
 }
 
-void MovieDeck::has() const {
+void MovieDeck::map(const console::Args& a) {
+  if (save_ || sheet_ || trace_ || map_) return console_.print("The film is busy.");
+  std::string film, of;
+  for (size_t i = 1; i < a.words.size(); i++) {
+    const std::string& w = a.words[i];
+    if (w == "scene" && i + 1 < a.words.size())
+      of = a.words[++i];
+    else if (i == 1)
+      film = w;
+    else
+      return console_.print("Not a scene: " + w + ".");
+  }
+  if (!film.empty()) {
+    begin(a, film);
+    if (phase_ != Phase::loading) return;
+    close_after_ = true;
+  } else if (phase_ != Phase::playing) {
+    return console_.print("Say which film.");
+  }
+  map_scene_ = of;
+  map_asked_ = true;
+}
+
+// A stretch of the film a frame, then a picture.
+void MovieDeck::take_map() {
+  if (map_asked_) {
+    map_asked_ = false;
+    const int n = map_scene_.empty() ? -1 : scene_named(*plan_, map_scene_);
+    if (n < 0 && !map_scene_.empty()) return console_.print("No scene called " + map_scene_ + ".");
+    map_left_.clear();
+    const auto scene = [&](int i, bool whole) {
+      const std::string title = std::to_string(i + 1) + "  " + plan_->scenes[size_t(i)].name,
+                        name = "-scene-" + std::to_string(i + 1);
+      const Span span = span_of(*plan_, i);
+      if (whole) map_left_.push_back({span, title, name});
+      for (const ShotsSpan& s : by_shots(*plan_, span)) {
+        const std::string from = std::to_string(s.first), to = std::to_string(s.last);
+        std::string says = title, file = name;
+        says.append(", shots ").append(from).append(" to ").append(to);
+        file.append("-shots-").append(from).append("-").append(to);
+        map_left_.push_back({s.span, says, file});
+      }
+    };
+    const int scenes = static_cast<int>(plan_->scenes.size());
+    if (n >= 0) {
+      scene(n, true);
+    } else {
+      for (int i = 0; i < scenes; i++)
+        if (!plan_->page(plan_->scenes[size_t(i)].from_s)) scene(i, scenes > 1);
+      map_left_.push_back({span_of(*plan_, -1),
+                           plan_->script.title.empty() ? files_.name() : plan_->script.title, ""});
+    }
+    std::ranges::reverse(map_left_);
+  }
+  if (!map_) {
+    if (map_left_.empty()) return;
+    const MapPart& p = map_left_.back();
+    map_ = std::make_unique<FilmMap>(*plan_, p.span, p.title, host_.drawn, host_.above);
+  }
+  for (int i = 0; i < 8 && !map_->finished(); i++) {
+    if (host_.ready && !host_.ready(moment_at(*plan_, map_->time()))) return;
+    const size_t had = map_->pictures();
+    map_->next();
+    if (map_->pictures() != had) break;
+  }
+  if (!map_->finished()) return;
+  for (size_t i = 0; i < map_->pictures(); i++) {
+    const std::string out =
+        words_of(free_name("movies/maps", files_.name() + map_left_.back().name, ".png"));
+    console_.print((lab::write_png(out, map_->picture(i)) ? "From above: "
+                                                          : "The picture cannot be written: ") +
+                   out);
+  }
+  if (map_->pictures() == 0) console_.print("Nothing goes on on a map there: it is all pages.");
+  map_.reset();
+  map_left_.pop_back();
+}
+
+void MovieDeck::has(const std::string& about) const {
   const Stage& s = plan_->stage;
-  const auto line = [&](const std::string& head, const auto& all, auto name) {
-    std::string out = head + ":";
-    for (const auto& x : all) out += " " + name(x);
-    if (!all.empty()) console_.print(out);
+  const auto lower = [](std::string t) {
+    for (char& c : t)
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return t;
   };
-  for (const Figure& f : s.figures)
-    line("figure " + f.name, f.clips,
-         [](const Clip& c) { return c.name + words("(%.1fs)", c.seconds); });
-  line("effects", s.effects, [](const Effect& e) { return e.name; });
-  line("things", s.things, [](const std::string& t) { return t; });
+  const std::string wanted = lower(about);
+  const auto say = [&](const std::string& line) {
+    if (wanted.empty() || lower(line).find(wanted) != line.npos) console_.print(line);
+  };
+  for (const Figure& f : s.figures) {
+    std::string line = "figure " + f.name + ":";
+    for (const Clip& c : f.clips) line += " " + c.name + words("(%.1fs)", c.seconds);
+    say(line);
+  }
+  // Many of a kind are counted until they are asked for.
+  const auto each = [&](const char* kind, const std::vector<std::string>& all) {
+    if (wanted.empty() && all.size() > kMostListed)
+      return console_.print(std::string(kind) + ": " + std::to_string(all.size()) +
+                            " of them; movie_has " + files_.name() + " " + kind +
+                            " lists them, or any word in their names");
+    for (const std::string& one : all) say(std::string(kind) + " " + one);
+  };
+  std::vector<std::string> effects, fonts;
+  for (const Effect& e : s.effects) effects.push_back(e.name + words(" (%.1fs)", e.seconds));
+  for (const charset::FontInfo& f : charset::fonts()) fonts.emplace_back(f.name);
+  each("effect", effects);
+  each("thing", s.things);
+  each("font", fonts);
+  each("map", s.maps);
+  each("model", s.models);
+  each("sound", s.sounds);
   for (const Footage& f : plan_->footage) {
-    console_.print("demo " + f.name + ": " + f.map + ", " + clock(f.seconds));
+    const std::string demo = "demo " + f.name;
+    say(demo + ": " + f.map + ", " + clock(f.seconds));
     for (const FootagePlayer& p : f.players) {
       // When each life began and ended, for a scene to be cut round.
       std::string lives;
@@ -463,8 +581,9 @@ void MovieDeck::has() const {
           lives += k.there ? " " + clock(k.at_s) + " to" : " " + clock(k.at_s) + ",";
         last = &k;
       }
-      console_.print("  " + p.name + ", alive" + (lives.empty() ? " never" : lives));
+      say(demo + ": " + p.name + ", alive" + (lives.empty() ? " never" : lives));
     }
+    for (const FootageEvent& h : f.events) say(demo + " " + clock(h.at_s) + " " + h.what);
   }
 }
 
@@ -477,6 +596,8 @@ void MovieDeck::done() {
 void MovieDeck::let_go() {
   sheet_.reset();
   trace_.reset();
+  map_.reset();
+  map_left_.clear();
   if (track_) {
     track_->silence(stems());
     kept_.push_back({std::move(plan_), std::move(track_)});
@@ -495,7 +616,7 @@ void MovieDeck::end(const std::string& why) {
                      save_as_.file);
     save_.reset();
   }
-  save_asked_ = sheet_asked_ = has_asked_ = trace_asked_ = false;
+  save_asked_ = sheet_asked_ = has_asked_ = trace_asked_ = map_asked_ = false;
   phase_ = Phase::off;
   let_go();
   look_.take_off();
@@ -546,7 +667,11 @@ void MovieDeck::stage() {
   at_ = std::min(at_, plan_->seconds);
   phase_ = Phase::playing;
   if (host_.to_game) host_.to_game();
+  held_ = {};
+  shown_ = false;
+  art_.load(plan_->script, read, host_.hooks.letters);
   if (!save_asked_) {
+    for (const std::string& m : art_.missing()) console_.print("Not shown: " + m + ".");
     track_ = std::make_unique<Soundtrack>(*plan_, read);
     for (const std::string& m : track_->missing()) console_.print("No sound, " + m + ".");
     return;
@@ -564,7 +689,7 @@ void MovieDeck::stage() {
   std::string error;
   if (!save->open(*plan_, save_as_, hooks(), error))
     return end("The film was not saved: " + error + ".");
-  for (const std::string& m : save->missing()) console_.print("No sound, " + m + ".");
+  for (const std::string& m : save->missing()) console_.print("Missing: " + m + ".");
   console_.print(words("Saving %lld pictures of %dx%d, about %.1f GB. movie_stop ends it.",
                        static_cast<long long>(save->frames()), save_as_.width, save_as_.height,
                        double(save->expected_bytes()) / 1e9));
@@ -599,7 +724,7 @@ const Moment* MovieDeck::frame(double dt) {
     }
     return &now_;
   }
-  if (has_asked_) has(), has_asked_ = false;
+  if (has_asked_) has(has_about_), has_asked_ = false;
   if (sheet_asked_ || sheet_) {
     if (track_) track_->silence(stems());
     take_sheet();
@@ -612,7 +737,15 @@ const Moment* MovieDeck::frame(double dt) {
     now_ = moment_at(*plan_, trace_->time());
     return &now_;
   }
-  if (close_after_ && !sheet_) {
+  if (map_asked_ || map_ || !map_left_.empty()) {
+    if (track_) track_->silence(stems());
+    take_map();
+  }
+  if (map_) {
+    now_ = moment_at(*plan_, map_->time());
+    return &now_;
+  }
+  if (close_after_ && !sheet_ && map_left_.empty()) {
     end("");
     return nullptr;
   }
@@ -638,7 +771,17 @@ const Moment* MovieDeck::frame(double dt) {
     }
   }
   if (!plan_) return nullptr;
-  now_ = moment_at(*plan_, at_);
+  Moment next_up = moment_at(*plan_, at_);
+  if (host_.ready && !host_.ready(next_up)) {
+    // What was up stays up: a page, most often, while the next map loads.
+    if (track_) track_->silence(stems());
+    return shown_ ? &now_ : nullptr;
+  }
+  const bool over = next_up.join.turn >= Turn::dissolve;
+  const bool take = over && held_.empty() && shown_ && now_.t < at_ && host_.keep;
+  if (!over || (take && !host_.keep(held_))) held_ = {};
+  now_ = std::move(next_up);
+  shown_ = true;
   look_.wear(size_t(scene_at(*plan_, at_)));
   if (paused_) {
     if (track_) track_->silence(stems());

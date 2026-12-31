@@ -165,6 +165,12 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
        "browsed server names.");
   number(con, "hub_demo_relays_every", &o.demo_relays_every, 10, kAny,
          "Seconds between reads of each relay's list of recordings.");
+  integer(con, "hub_lock", &o.lock, 0, 1,
+          "1: the game's files are sent locked, and only this hub's own pages get the keys.");
+  integer(con, "hub_download", &o.download, 0, 2,
+          "What the hub sends of a game. 0: nothing, visitors use their own copy; 1: everything "
+          "it has; 2: only what is in hub_free, the rest from the visitor's own copy.");
+  text(con, "hub_free", &o.free, "The folder of free content, laid out as hub_content.");
   // One a game the hub plays (main.hpp's seed_map_backends), the text the game reads.
   for (auto& [game, text_of_game] : o.map_backends) {
     const std::string name = game.empty() ? "hub_map_backends" : "hub_map_backends_" + game;
@@ -313,6 +319,49 @@ bool hub_game_list(const HubSpec& spec, const std::string& words, std::vector<st
     if (std::find(out.begin(), out.end(), w) == out.end()) out.push_back(w);
   }
   return true;
+}
+
+bool hub_download_ready(HubOptions& o, std::string& error) {
+  if (o.download == 1) return true;
+  std::error_code ec;
+  if (o.download == 0) {
+    if (o.archive.empty()) o.archive = "hub-archive";
+    o.free = (fs::path(o.archive) / "free" / "none").string();
+    fs::create_directories(o.free, ec);
+    if (ec || !fs::is_empty(o.free, ec) || ec) {
+      error =
+          "hub_download 0: '" + o.free +
+          "' is not an empty folder; next: empty it, or set hub_download 2 to send free content";
+      return false;
+    }
+  }
+  if (o.free.empty() || !fs::is_directory(o.free, ec)) {
+    error = "hub_download 2: hub_free " +
+            (o.free.empty() ? std::string("names no folder") : "'" + o.free + "' is not a folder") +
+            "; next: name the folder your free content lies in, or set hub_download 0 to send none";
+    return false;
+  }
+  // In full: a game reads some words as a place of its own ("local", the games on this machine).
+  o.free = fs::absolute(o.free, ec).lexically_normal().string();
+  o.content = o.free;
+  o.stills = (fs::path(o.stills) / "free").string();
+  for (auto& [game, sources] : o.map_backends) sources.clear();
+  if (o.archive.empty()) return true;
+  for (fs::directory_iterator it(fs::path(o.archive) / "free" / "content", ec), end;
+       !ec && it != end; it.increment(ec)) {
+    std::error_code e2;
+    if (it->path().extension() == ".txt") fs::remove(it->path(), e2);
+  }
+  return true;
+}
+
+std::string hub_download_warning(const HubOptions& o) {
+  if (o.download != 1 || o.viewer.empty() || o.ip.rfind("127.", 0) == 0 || o.ip == "::1" ||
+      o.ip == "[::1]")
+    return "";
+  return std::string("anybody who can open this hub is sent the game's own files") +
+         (o.lock != 0 ? " (locked, which slows copying and does not stop it)" : ", unlocked") +
+         "; if those are not yours to share, set hub_download 0, or hub_ip 127.0.0.1";
 }
 
 bool hub_shows(const HubSpec& spec, const std::vector<std::string>& games,

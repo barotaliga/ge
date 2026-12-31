@@ -54,6 +54,7 @@ struct Figure {
   std::vector<Clip> clips;
   std::string idle;  // the clip it stands in
   std::string talk;  // the one it speaks in; "" goes on standing
+  std::string air;   // the one it is in the air with; "" as it stands
   Gait walk, run;
   double eyes = 0;          // its eyes over its place, units
   bool upper_free = false;  // the body can do one thing while the legs do another
@@ -79,9 +80,13 @@ struct Footage;  // footage.hpp
 struct Stage {
   Axes axes = Axes::z_up;
   double unit_m = 1.0 / 32;
+  double gravity = 800;  // units a second a second: what a jump or a throw falls by
   std::vector<Figure> figures;
   std::vector<Effect> effects;
   std::vector<std::string> things;  // what an actor can hold; empty: anything
+
+  // For whoever writes a film (`movie_has`): the files a film may name. All may be left empty.
+  std::vector<std::string> maps, models, sounds;
 
   // Every one may be left out. Places are the engine's (x, height, z).
   // Where a body standing nearest to `at` is; without it, `at` itself.
@@ -99,6 +104,9 @@ struct Stage {
   // A recording read through: its map, its length and its players (footage.hpp). False with the
   // reason. A film with no `demo` needs none.
   std::function<bool(const std::string& file, Footage& footage, std::string& error)> footage;
+  // How tall a model of an actor's or a prop's stands, units, for a page; without it, a figure's by
+  // its eyes and a prop as a crate.
+  std::function<double(std::string_view figure, std::string_view model)> tall;
   const Figure* figure(std::string_view named) const;
   const Effect* effect(std::string_view named) const;
 };

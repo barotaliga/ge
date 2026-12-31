@@ -15,6 +15,11 @@
 // A pack's finer files (hub/finer.hpp) are listed the same way at `/content/<pack sha>.finer`, with
 // no pack line, and a line `more` while the hub is still making some.
 //
+// A hub that sends no game files, or only free ones (hub_download 0 and 2), says so with a line
+// `free`, and names what it has not got, to be taken from the visitor's own copy
+// (web/own_files.hpp): `own <name>` a file the match can do without, `need <name>` one it cannot
+// (its map).
+//
 // A map the hub does not hold yet and is fetching itself (hub/map_backends.hpp) is answered 202
 // with a wait in the list's place: `ge-wait 1`, then `<bytes come> <bytes in all, 0 unknown>
 // <where from, to the end of the line>`. The page asks again each second.
@@ -22,7 +27,7 @@
 // ge:summary A content pack's files by hash: the list the hub writes and the page reads, the URLs
 // ge:keywords web hub content files file-list by-hash cache browser-cache sha256 map-change
 // ge:keywords list-wait ge-wait fetching-map poll
-// ge:keywords finer_url pack_sha_of more
+// ge:keywords finer_url pack_sha_of more free-content own need
 // ge:keywords write_file_list read_file_list pack_list_url map_list_url file_url
 // ge:skill net
 // ge:test tests/web_file_list_test.cpp
@@ -48,6 +53,8 @@ struct FileList {
   std::string pack;  // the whole pack's SHA-256 ("": none named)
   std::vector<ListedFile> files;
   bool more = false;  // a list of finer files the hub is still adding to
+  bool free = false;  // the hub sends only free content: the visitor's own files go over these
+  std::vector<std::string> own, need;  // ... names it has not got: missed, or the match's map
 };
 
 std::string write_file_list(const FileList& list);

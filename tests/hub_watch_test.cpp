@@ -117,8 +117,9 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "<canvas id=\"view\""));
   CHECK(has(a.body, "\"--tv=ws://10.0.0.5:28080/\",\"--stream=2\""));
   // The page fetches the wasm itself (the bar follows it, 4 bytes in all), then starts the script.
-  CHECK(has(a.body, "fetch(\"/viewer/test_game_viewer.wasm\")") && has(a.body, "total=4,"));
-  CHECK(has(a.body, "s.src=\"/viewer/test_game_viewer.js\"") && has(a.body, "Module.wasmBinary"));
+  CHECK(has(a.body, "fetch(\"/viewer/test_game_viewer.wasm?v=4\")") && has(a.body, "total=4,"));
+  CHECK(has(a.body, "s.src=\"/viewer/test_game_viewer.js?v=4\"") &&
+        has(a.body, "Module.wasmBinary"));
   CHECK(has(a.body, "<progress id=\"viewer-bar\""));
   CHECK(has(a.body, "Final &lt;A&gt;") && has(a.body, "p&lt;0&gt;"));  // the match's scoreboard
   CHECK(has(a.body, "/watch/10.0.0.5:28000/3\">Other Match"));         // also live

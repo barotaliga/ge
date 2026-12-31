@@ -108,7 +108,9 @@ Games::~Games() {
 }
 
 void Games::start(const HubSpec& spec, const std::vector<std::string>& shown,
-                  const std::string& content, const std::string& fetched_in, bool worker) {
+                  const std::string& content, const std::string& fetched_in, bool worker,
+                  bool free) {
+  free_ = free;
   for (const HubGame& g : spec.plays) {
     if (!shown.empty() && std::find(shown.begin(), shown.end(), g.id) == shown.end()) continue;
     games_.push_back(g);
@@ -132,7 +134,11 @@ void Games::open_all(const std::string& content) {
     }
     auto sp = std::make_shared<vfs::SearchPath>();
     std::string why;
-    const bool ok = games_[i].open && games_[i].open(content, *sp, why);
+    bool ok = games_[i].open && games_[i].open(content, *sp, why);
+    if (!ok && free_) {
+      sp = std::make_shared<vfs::SearchPath>();
+      ok = true;
+    }
     const std::lock_guard<std::mutex> hold(lock_);
     Held& h = held_[i];
     said_.push_back(games_[i].name +

@@ -144,6 +144,12 @@ TEST(the_watcher_tracks_a_player_and_its_recording_plays_as_his_view) {
   }
   CHECK_MSG(got == cl::DemoRead::end, error);
   CHECK_MSG(ridden > frames * 3 / 4, std::to_string(ridden) + " of " + std::to_string(frames));
+  // The server told everyone's ping, the watcher's own too: a scoreboard shows a spectator's.
+  for (const int slot : {r.a.playernum, r.b.playernum, r.watcher.client.playernum}) {
+    const int ping = d.state.ping[static_cast<size_t>(slot)];
+    CHECK_MSG(ping > 0 && ping < 200, std::to_string(slot) + ": " + std::to_string(ping));
+  }
+  CHECK(d.state.spectator[static_cast<size_t>(r.watcher.client.playernum)]);
 }
 
 TEST(ptrack_is_a_spectators_and_a_bad_slot_is_refused) {

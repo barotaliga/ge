@@ -20,16 +20,22 @@
 #include "web/browser.hpp"
 #include "web/file_list.hpp"
 #include "web/finer.hpp"
+#include "web/unlock.hpp"
 
 namespace {
 
-// The URLs (one a line) the browser's store holds, read from it (`ge-content`, a secure page's
-// Cache Storage; nothing elsewhere), or with `hub` fetched from the hub six at a time. 0 with one
-// malloc'd block: each URL's 1 (its body follows: 4 bytes of length, little-endian, then the
-// bytes) or 0 (not had), in order; the HTTP status of the first fetch that failed; -1 when one did
-// not answer. With a label the status line counts the files fetched.
+using ge::web::browser_store;
+using ge::web::unlock;
+
+// The URLs (one a line) the browser's store holds, read from it (`browser_store()`, a secure
+// page's Cache Storage; nothing elsewhere), or with `hub` fetched from the hub six at a time. 0
+// with one malloc'd block: each URL's 1 (its body follows: 4 bytes of length, little-endian, then
+// the bytes) or 0 (not had), in order; the HTTP status of the first fetch that failed; -1 when one
+// did not answer. With a label the status line counts the files fetched.
 EM_ASYNC_JS(int, ge_web_take_files,
-            (const char* urls, int hub, uint8_t** out, int* len, const char* label), {
+            (const char* urls, int hub, uint8_t** out, int* len, const char* label,
+             const char* kept_in),
+            {
               const list =
                   UTF8ToString(urls).split("\n").filter(function(u) { return u.length > 0; });
               const said = UTF8ToString(label);
@@ -37,7 +43,7 @@ EM_ASYNC_JS(int, ge_web_take_files,
               let store = null;
               try {
                 if (!hub && globalThis.isSecureContext && globalThis.caches)
-                  store = await caches.open("ge-content");
+                  store = await caches.open(UTF8ToString(kept_in));
               } catch (e) {
                 store = null;
               }
@@ -98,15 +104,26 @@ EM_ASYNC_JS(int, ge_web_take_files,
             });
 
 // A checked file kept in the browser's store under its URL, for the next visit.
-EM_ASYNC_JS(void, ge_web_keep_file, (const char* url, const uint8_t* data, int len), {
-  try {
-    if (!globalThis.isSecureContext || !globalThis.caches) return;
-    const store = await caches.open("ge-content");
-    const b = HEAPU8.slice(data, data + len);
-    await store.put(UTF8ToString(url),
+EM_ASYNC_JS(void, ge_web_keep_file,
+            (const char* url, const uint8_t* data, int len, const char* kept_in), {
+              try {
+                if (!globalThis.isSecureContext || !globalThis.caches) return;
+                const store = await caches.open(UTF8ToString(kept_in));
+                const b = HEAPU8.slice(data, data + len);
+                await store.put(
+                    UTF8ToString(url),
                     new Response(b, {headers : {"Content-Type" : "application/octet-stream"}}));
-  } catch (e) {
-  }
+              } catch (e) {
+              }
+            });
+
+// What the visitor has to do, on the status line from here on in place of all the game says of it.
+EM_JS(void, ge_web_instead, (const char* text), {
+  Module.geInstead = UTF8ToString(text);
+  const line = document.getElementById("viewer-status");
+  if (line) line.textContent = Module.geInstead;
+  const busy = document.querySelector("#viewer-bar + .run");
+  if (busy) busy.style.display = "none";
 });
 
 // `ms` waited, `text` on the status line the while ("": the line left alone).
@@ -116,6 +133,13 @@ EM_ASYNC_JS(void, ge_web_wait, (const char* text, int ms), {
   if (said && line) line.textContent = said;
   await new Promise(function(done) { setTimeout(done, ms); });
 });
+
+// A name as the visitor's packs are asked for it.
+std::string folded(std::string s) {
+  for (char& c : s)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return s;
+}
 
 constexpr int kPollMs = 1000;
 constexpr int kMostPolls = 600;  // a map is waited for ten minutes at most
@@ -128,7 +152,8 @@ bool take(const std::string& urls, size_t count, bool hub, Got& out, std::string
           const std::string& progress) {
   uint8_t* data = nullptr;
   int len = 0;
-  const int status = ge_web_take_files(urls.c_str(), hub ? 1 : 0, &data, &len, progress.c_str());
+  const int status =
+      ge_web_take_files(urls.c_str(), hub ? 1 : 0, &data, &len, progress.c_str(), browser_store());
   if (status != 0) {
     error = status < 0 ? "the hub did not answer for a file"
                        : "the hub answered " + std::to_string(status) + " for a file";
@@ -144,6 +169,14 @@ bool take(const std::string& urls, size_t count, bool hub, Got& out, std::string
     if (at + 4 + n > size) break;
     out[i].emplace(data + at + 4, data + at + 4 + n);
     at += 4 + n;
+    // One the browser kept that does not open is fetched again; one from the hub is refused.
+    if (!unlock(*out[i], error)) {
+      if (hub) {
+        std::free(data);
+        return false;
+      }
+      out[i].reset();
+    }
   }
   std::free(data);
   return true;
@@ -188,14 +221,40 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
     return false;
   }
   store.pack = list.pack;
+  // The visitor's own copy of the game first (web/own_files.hpp).
+  const vfs::SearchPath& own = page_own_files();
+  std::vector<NamedFile> named;
+  std::set<std::string> own_names;
+  if (list.free && !take_own(own, store.own_walk, list, store.held, named, own_names, error)) {
+    ge_web_instead(error.c_str());
+    return false;
+  }
+  for (const auto& [name, bytes] : named) {
+    store.held.insert(own_held(name));
+    store.from_own += bytes.size();
+  }
   std::vector<const ListedFile*> want;
   std::string urls;
   for (const ListedFile& f : list.files) {
-    if (store.held.count(f.sha) != 0) continue;
+    if (store.held.count(f.sha) != 0 || own_names.count(folded(f.name)) != 0) continue;
+    std::vector<uint8_t> copy;
+    if (!list.free && own_copy(own, f, copy)) {
+      store.held.insert(f.sha);
+      store.from_own += copy.size();
+      named.emplace_back(f.name, std::move(copy));
+      continue;
+    }
     want.push_back(&f);
     urls += file_url(f.sha) + "\n";
   }
-  if (want.empty()) return true;
+  const auto pack = [&] {
+    files = named.size();
+    return named.empty() || vfs::write_archive(named, &pak, &error);
+  };
+  if (want.empty()) return pack();
+  // Every key at once, on a hub that locks its files; else each would be asked for alone.
+  if (std::string_view(browser_store()) == "ge-locked" && !ask_keys(list.pack + ".files", error))
+    return false;
 
   // What the browser kept, checked; a copy that is not its hash's is fetched again.
   Got kept;
@@ -251,17 +310,16 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
       return false;
     }
     const std::string url = file_url(f.sha);
-    ge_web_keep_file(url.c_str(), bytes[i].data(), static_cast<int>(bytes[i].size()));
+    const std::vector<uint8_t> keep = for_store(url, bytes[i]);
+    ge_web_keep_file(url.c_str(), keep.data(), static_cast<int>(keep.size()), browser_store());
   }
 
-  std::vector<std::pair<std::string, std::vector<uint8_t>>> named;
   for (size_t i = 0; i < want.size(); i++) {
     store.held.insert(want[i]->sha);
     named.emplace_back(want[i]->name, std::move(bytes[i]));
   }
-  files = named.size();
   store.fetched += lack.size();
-  return ge::vfs::write_archive(named, &pak, &error);
+  return pack();
 }
 
 }  // namespace ge::web

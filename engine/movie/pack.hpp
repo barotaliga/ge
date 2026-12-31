@@ -47,8 +47,8 @@ class FilmFiles {
   vfs::Zip zip_;
 };
 
-// Every file a film names, each once, in its order: configs, recordings, models, skins, voices,
-// sounds, music.
+// Every file a film names, each once, in its order: configs, fonts, pictures, recordings, models,
+// skins, voices, sounds, music.
 std::vector<std::string> files_of(const Script& script);
 
 struct Packed {
