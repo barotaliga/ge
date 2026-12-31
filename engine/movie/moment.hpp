@@ -49,6 +49,7 @@ struct Lens {
   double mm = 35;       // the focal length the picture is seen through
   double aperture = 0;  // 0: everything sharp
   double focus = 0;     // units
+  double open = 1;      // how much of a following camera's distance the walls leave it
 };
 
 // A happening (plan.hpp) that is under way.

@@ -124,6 +124,11 @@ scene "Before it" from semi 1:02 to 1:09
   cut to near
 ```
 
+A camera that follows or looks at a player never shakes: a wall draws it in gently and lets it out
+gently, however the player runs and looks about. A player who dies and comes back somewhere else near
+the end of a shot is not flown after, the shot stays where they fell; in the middle of a long one the
+view cuts to them, as it does through a teleporter.
+
 A scene is any stretch of any demo, as short as wanted and as often as wanted, each time with other
 cameras. It lasts exactly its stretch, slowed or hurried as its `speed` lines say. Recordings of
 different maps may follow each other.

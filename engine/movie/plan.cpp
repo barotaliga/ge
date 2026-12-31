@@ -687,6 +687,31 @@ struct Maker {
     }
   }
 
+  void find_leaps(ActorTrack& a) const {
+    if (!a.player) {
+      constexpr double kElsewhere = 24;
+      for (size_t i = 1; i < a.moves.size(); i++) {
+        const Move &m = a.moves[i], &before = a.moves[i - 1];
+        const Vec3 from = along(
+            before.way, before.at,
+            travelled(before.at.back(), before.to_s - before.from_s, m.from_s - before.from_s));
+        const Vec3& to = m.way[0];
+        if (core::hypot3(to.x - from.x, to.y - from.y, to.z - from.z) > kElsewhere)
+          a.leaps.push_back({m.from_s, false});
+      }
+      return;
+    }
+    for (const Stretch& s : plan.stretches) {
+      const int who = a.in[size_t(s.footage)];
+      if (who < 0) continue;
+      const std::vector<Taken>& f = plan.footage[size_t(s.footage)].players[size_t(who)].frames;
+      const double end = s.at(s.to_s);
+      for (size_t i = 1; i < f.size(); i++)
+        if (f[i].at_s > s.start && f[i].at_s < end && leapt(f[i - 1], f[i]))
+          a.leaps.push_back({s.film(f[i].at_s), !f[i - 1].there});
+    }
+  }
+
   void make() {
     film_tan = tan_half_of({-1, script().fov, -1, -1}, 0.5, script().sensor);
     footage();
@@ -712,7 +737,7 @@ struct Maker {
     by_time(plan.happenings);
     for (ActorTrack& a : plan.actors)
       by_time(a.body), by_time(a.head), by_time(a.clips), by_time(a.held), by_time(a.seen),
-          by_time(a.speech);
+          by_time(a.speech), find_leaps(a);
     if (plan.shots.empty() || plan.shots[0].from_s > 0) {
       const bool camera = !plan.cameras.empty(), someone = !plan.actors.empty();
       if (!camera && !someone)
