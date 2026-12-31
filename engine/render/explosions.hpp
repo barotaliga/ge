@@ -81,15 +81,22 @@ uint32_t march_block(const ExplosionSettings& settings, uint32_t width);
 struct GpuBlast {
   float centre[4];  // camera-relative, m; the fireball's radius
   float state[4];   // the core's temperature, K; the fire share; the smoke; the age, s
-  float look[4];    // the noise's offset (its tile's units); the bound's radius, m
+  float look[4];    // the noise's offset (its tile's units); a flame's bound's radius, m
   float more[4];    // 1 when the eye is inside the bound; the prongs' depth; the glow; 0
-  float shape[4];   // the look's billows; fray; the noise's tiles per radius; roll, radii/s
+  float shape[4];   // the look's billows; fray; the noise's tiles per radius; 0
   float soot[4];    // the smoke's albedo times its tint; 1: a thin flame, no smoke
   float axis[4];    // the stretch's axis (unit); the stretch, its length over its width (1: none)
   float side[4];    // where the first prong points (unit, square to the axis); the prongs (0: none)
   float light[4];   // the local light on it, whites (BlastLight::lit); the sun's and sky's share
+  // A blast's ball (a flame has none): the rows that take a step from its centre, m, into the unit
+  // ball its gas is made in, pressed among its walls and turned; each with a part of the way its
+  // fire burns hottest.
+  float ball[3][4];
+  float body[4];  // the way to a body in it (unit, in the ball); how far, radii
+  float edge[4];  // the body's size, radii; how much it holds the gas off; the quad's half sizes
+                  // on the screen's two ways at the centre, m
 };
-static_assert(sizeof(GpuBlast) == 144, "match explosions.wgsl's Blast");
+static_assert(sizeof(GpuBlast) == 224, "match explosions.wgsl's Blast");
 
 // A shot's flame this frame: the shot and the muzzle's pose of this frame.
 struct MuzzleFire {
