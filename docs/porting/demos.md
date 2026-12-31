@@ -71,6 +71,11 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    which lines or states begin and end a match, what day it was, and the statistics its server prints
    or keeps in the file. Held to the schema by
    `shooters_edge_demo_metadata_test` and `shooters_edge_demo_metadata_games_test`.
+   DEMOS lists what `metadata_words` reads, a `.ged`'s own description first
+   (`client/demo_facts.hpp`); `metadata_games` names the standard's ids the module plays.
+   A `.ged` packed from the game's demo describes itself (`client/demo_v2.hpp`), a server's recording
+   by the game's `ServerGame::demo_match`, and a recording in the game's own format says when it began
+   (`classic/recorded_start.hpp`).
 10. **Action replays and autotrack**, from the first day the game has a multiview recording: the
    section below.
 

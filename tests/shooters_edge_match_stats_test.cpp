@@ -4,15 +4,18 @@
 // same lines for both games, read off a report whose columns carry more after the stats'.
 //
 // ge:summary Tests the shared match stats: both games' columns, the counting rules, the lines
-// ge:keywords match-stats shared-stats stats_died stats_lines midair spawn-frags quad-run
+// ge:keywords demo-metadata report_metadata match-stats shared-stats
+// ge:keywords stats_died stats_lines midair spawn-frags quad-run
 // ge:skill net shooter
 #include <string>
 
 #include "check.hpp"
 #include "net/report.hpp"
+#include "replay/metadata_stream.hpp"
 #include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/q2/server/q2_stats.hpp"
 #include "shooters_edge/server/match_stats.hpp"
+#include "shooters_edge/server/report_metadata.hpp"
 
 namespace sv = shooters_edge::server;
 namespace gn = ge::net;
@@ -32,6 +35,55 @@ TEST(both_games_lay_their_columns_out_alike) {
   }
   CHECK(sv::stats_column_name(qw, sv::stat_rest(qw, sv::kStatPowerC)) == "ring");
   CHECK(sv::stats_column_name(q2, sv::stat_rest(q2, sv::kStatArmourLight)) == "ja");
+}
+
+// A recording's metadata gets the columns under the standard's names; what was not counted and what
+// the standard counts another way stay out.
+TEST(a_report_becomes_the_standards_statistics) {
+  namespace md = ge::replay::metadata;
+  const sv::StatsGame& g = sv::q2_stats_game();
+  sv::PlayerStats a;
+  sv::stats_attack(&a, g.rl, 8);
+  sv::stats_hit(&a, g.rl, 3);
+  sv::stats_took(g, &a, sv::StatItem::quad);
+  sv::stats_took(g, &a, sv::StatItem::power_c);
+  a.n[static_cast<size_t>(sv::stat_rest(g, sv::kStatDmgGiven))] = 250;
+  a.n[static_cast<size_t>(sv::stat_rest(g, sv::kStatQuadS))] = 21;
+  gn::MatchReport r;
+  for (int k = 0; k < sv::stats_columns(g); k++) r.columns.push_back(sv::stats_column_name(g, k));
+  gn::ReportPlayer p;
+  p.name = "ana";
+  p.columns = sv::stats_row(g, a);
+  r.players = {p};
+  sv::ReportNames names;
+  names.weapons[static_cast<size_t>(g.rl)] = "rl";
+  names.items[4] = "quad";
+  names.raw_damage = true;
+
+  md::Demo demo;
+  md::Match& m = md::add_match(demo, r);
+  sv::add_report_stats(g, names, r, m);
+  const std::vector<md::MatchPlayer>& rows = md::known(m.players);
+  CHECK(rows.size() == 1);
+  if (rows.size() != 1) return;
+  const md::Stats& s = md::known(rows[0].stats);
+  CHECK(s.damage_raw_given == 250 && !s.damage_given && !s.damage_given_armed);
+  CHECK(s.weapons.size() == 1 && s.items.size() == 1);
+  if (!(s.weapons.size() == 1 && s.items.size() == 1)) return;
+  CHECK(s.weapons[0].first == "rl" && s.weapons[0].second.shots == 8);
+  CHECK(s.weapons[0].second.hits == 3 && s.weapons[0].second.accuracy_pct == 37.5);
+  CHECK(!s.weapons[0].second.blast_hits);
+  CHECK(s.items[0].first == "quad" && s.items[0].second.taken == 1);
+  CHECK(s.items[0].second.held_ms == 21000);
+
+  // Another game's columns: nothing is guessed.
+  r.columns[0] = "other";
+  md::Demo none;
+  md::Match& bare = md::add_match(none, r);
+  sv::add_report_stats(g, names, r, bare);
+  CHECK(md::known(bare.players).size() == 1);
+  for (const md::MatchPlayer& q : md::known(bare.players))
+    CHECK(md::known(q.stats).weapons.empty());
 }
 
 TEST(the_rules_count_alike_for_every_game) {

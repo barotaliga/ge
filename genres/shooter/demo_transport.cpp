@@ -98,6 +98,49 @@ void q2_seek(console::Console& c, DemoTransport& p, const console::Args& a, bool
     p.seek_ask = t;
 }
 
+// `demo_match`: the matches listed (`word` ""), or the demo sent to one of them.
+void to_match(console::Console& c, DemoTransport& p, const DemoCalls& calls,
+              const std::string& word) {
+  if (calls.playing && !calls.playing()) {
+    c.print("No demo is playing.");
+    return;
+  }
+  const std::vector<DemoMatch> all = calls.matches ? calls.matches() : std::vector<DemoMatch>{};
+  if (all.empty()) {
+    c.print("This demo has no match to go to.");
+    return;
+  }
+  const double now = calls.now_s ? calls.now_s() : 0;
+  constexpr double kJustBegun = 2;  // s into a match, `prev` still means the one before it
+  int to = -1;
+  if (word.empty()) {
+    for (size_t i = 0; i < all.size(); i++) {
+      const int s = static_cast<int>(all[i].start_s);
+      char at[32];
+      std::snprintf(at, sizeof at, "%d  %d:%02d  ", static_cast<int>(i) + 1, s / 60, s % 60);
+      c.print(at + all[i].what);
+    }
+    return;
+  }
+  if (word == "next") {
+    for (size_t i = all.size(); i-- > 0;)
+      if (all[i].start_s > now) to = static_cast<int>(i);
+    if (to < 0) c.print("This is the last match.");
+  } else if (word == "prev") {
+    to = 0;
+    for (size_t i = 0; i < all.size(); i++)
+      if (all[i].start_s < now - kJustBegun) to = static_cast<int>(i);
+  } else {
+    to = std::atoi(word.c_str()) - 1;
+    if (to < 0 || to >= static_cast<int>(all.size())) {
+      to = -1;
+      c.print("This demo has " + std::to_string(all.size()) +
+              (all.size() == 1 ? " match." : " matches."));
+    }
+  }
+  if (to >= 0) p.seek_ask = all[static_cast<size_t>(to)].start_s;
+}
+
 }  // namespace
 
 void add_demo_transport(console::Console& console, DemoTransport& p, const DemoCalls& calls) {
@@ -200,6 +243,12 @@ void add_demo_transport(console::Console& console, DemoTransport& p, const DemoC
                           c.print(line);
                       });
   console.set_command_related("demo_highlights", "demo_next demo_prev");
+  console.add_command(
+      "demo_match",
+      "demo_match [<number>|next|prev]: Moves the playing demo to the start of a match in it. With "
+      "no number it lists them.",
+      [&p, calls](Con& c, const CArgs& a) { to_match(c, p, calls, a.size() > 1 ? a[1] : ""); });
+  console.set_command_related("demo_match", "demo_seek demo_next");
   console.cvars().bind({.name = "demo_skip_forward",
                         .fallback = "15",
                         .flags = console::kArchive,

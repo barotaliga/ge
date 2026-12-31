@@ -19,6 +19,7 @@
 #include <system_error>
 
 #include "replay/series.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/match_name.hpp"
@@ -251,6 +252,12 @@ void record_listen_begin(ListenRecorder& r, const Listen& l, int pack_level) {
     lists.str(user_info(c));
   }
   record(r, 0, kAll, 0, lists);
+  if (r.began_unix > 0) {
+    Out began;
+    began.u8(9);  // stufftext
+    began.str(ge::classic::recorded_start_line(r.began_unix));
+    record(r, 0, kAll, 0, began);
+  }
   if (r.places != nullptr && !r.places->points.empty()) {
     Out places;
     for (const std::string& line : ge::classic::recorded_loc_lines(*r.places)) {
@@ -404,6 +411,9 @@ void level_begin(ListenRecorder& r, const Listen& l) {
       return;
     }
   }
+  r.began_unix = std::chrono::duration_cast<std::chrono::seconds>(
+                     std::chrono::system_clock::now().time_since_epoch())
+                     .count();
   record_listen_begin(r, l, 0);
   take_ready(r);
 }
@@ -427,6 +437,9 @@ std::string level_end(ListenRecorder& r) {
   std::vector<uint8_t> ged, entry;
   std::string error;
   DemoPackOptions pack;
+  pack.ended_s = std::chrono::duration_cast<std::chrono::seconds>(
+                     std::chrono::system_clock::now().time_since_epoch())
+                     .count();
   for (const auto& [key, value] : r.level_info) {
     std::string line = key;
     line += '\t';

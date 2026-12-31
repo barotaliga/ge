@@ -89,6 +89,15 @@ void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> s
   end_block(b);
 }
 
+void q2_line_block(std::string_view line, std::vector<uint8_t>& out) {
+  constexpr uint8_t kStuffText = 11;
+  const auto n = static_cast<uint32_t>(line.size() + 2);  // the id, the line, its zero
+  for (int k = 0; k < 4; k++) out.push_back(static_cast<uint8_t>(n >> (8 * k)));
+  out.push_back(kStuffText);
+  out.insert(out.end(), line.begin(), line.end());
+  out.push_back(0);
+}
+
 bool q2_hidden_bytes(std::string_view line, std::vector<uint8_t>& out) {
   if (!line.starts_with(kHiddenWord)) return false;
   line.remove_prefix(kHiddenWord.size());

@@ -10,7 +10,9 @@
 #include <utility>
 
 #include "replay/series.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/client/demo_timeline.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 
@@ -85,11 +87,24 @@ bool trim_ged(std::span<const uint8_t> ged, int64_t from_ms, int64_t to_ms,
   // What its recorder wrote of it, the moment it began moved on; the rest is read from the shorter
   // recording again as it is packed.
   DemoPackOptions options;
+  const int64_t later_s = (range.cut.from_ms + 500) / 1000;
   for (const auto& [key, value] : ge::replay::ged_meta(ged)) {
     if (key == "title" || key == "tag") options.meta.emplace_back(key, value);
     if (key == "start")
-      options.meta.emplace_back(
-          key, std::to_string(std::atoll(value.c_str()) + (range.cut.from_ms + 500) / 1000));
+      options.meta.emplace_back(key, std::to_string(std::atoll(value.c_str()) + later_s));
+  }
+  if (DemoSelf self = demo_self(ged); self.says) {
+    options.told.title = std::move(self.told.title);
+    options.told.tags = std::move(self.told.tags);
+    if (self.told.start) options.told.start = date_moved(*self.told.start, later_s);
+  }
+  // The date inside the game's own format is the cut's too.
+  const std::string_view text{reinterpret_cast<const char*>(shorter.data()), shorter.size()};
+  if (const size_t at = ge::classic::find_recorded_start(text); at < text.size()) {
+    const std::string date = options.told.start.value_or(
+        date_moved(text.substr(at, ge::classic::kRecordedDate), later_s));
+    if (date.size() == ge::classic::kRecordedDate && date.back() == 'Z')
+      std::ranges::copy(date, shorter.begin() + static_cast<std::ptrdiff_t>(at));
   }
   out.clear();
   if (!pack_demo(shorter, out, error, options)) return false;

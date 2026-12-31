@@ -175,7 +175,10 @@ void fill_status(const void* g, ge::net::Status& st) {
     if (own == nullptr) return;
     const double in_game = own->level_time - own->clients[slot].entered_at;
     p.minutes = static_cast<uint16_t>(std::clamp(in_game / 60.0, 0.0, 9999.0));
-    if (!ctf) return;
+    if (!ctf) {
+      p.team = q2_match_team(game.match, slot);
+      return;
+    }
     const sv::CtfSide side = sv::ctf_side(*own, slot);
     if (side == sv::CtfSide::none)
       p.flags |= ge::net::kPlayerSpectator;

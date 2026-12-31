@@ -16,7 +16,8 @@ namespace cl = shooters_edge::client;
 using namespace record_bytes;  // NOLINT(google-build-using-namespace): the shared writers
 
 namespace {
-constexpr int kRecRead = 1;  // a record of the packets read
+constexpr int kRecRead = 1;                 // a record of the packets read
+constexpr size_t kRecordPacketMost = 1450;  // what a classic client reads of a packet, bytes
 }  // namespace
 
 void record_start(ClientRecorder& r, bool voice, int pack_level) {
@@ -56,6 +57,14 @@ void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> head
   }
   kept.insert(kept.end(), r.own.begin(), r.own.end());
   r.own.clear();
+  // Its message is the line stuffed: the id, the text, the zero.
+  if (!r.start_line.empty() && !header.empty() &&
+      kept.size() + r.start_line.size() + 2 <= kRecordPacketMost) {
+    kept.push_back(svc::stufftext);
+    kept.insert(kept.end(), r.start_line.begin(), r.start_line.end());
+    kept.push_back(0);
+    r.start_line.clear();
+  }
   put_f32(r.bytes, static_cast<float>(time));
   put_u8(r.bytes, kRecRead);
   put_i32(r.bytes, static_cast<int32_t>(kept.size()));

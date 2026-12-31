@@ -21,6 +21,7 @@
 #include "core/read_file.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/sent.hpp"
 #include "shooters_edge/classic/enhance/stored_png.hpp"
 
 namespace ge::classic {
@@ -29,11 +30,24 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// The cache's picture at `path`: straight off the disk as the cache writes them, else (one packed
-// by hand) as any PNG. Nothing when it is missing or damaged.
+// The picture at `path` as a hub sent it (sent.hpp), or as any PNG.
+std::optional<lab::Picture> read_packed(const std::string& path) {
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(path, bytes) || !is_sent(bytes)) return lab::read_png(path);
+  std::optional<assets::Image> sent = read_sent(bytes);
+  if (!sent) return {};
+  lab::Picture p;
+  p.width = sent->width;
+  p.height = sent->height;
+  p.rgba = std::move(sent->rgba);
+  return p;
+}
+
+// The cache's picture at `path`: straight off the disk as the cache writes them, else one packed
+// by a hub or by hand. Nothing when it is missing or damaged.
 std::optional<lab::Picture> read_picture(const std::string& path) {
   StoredPng png;
-  if (!png.open(path)) return lab::read_png(path);
+  if (!png.open(path)) return read_packed(path);
   lab::Picture p;
   p.width = png.width;
   p.height = png.height;
@@ -105,7 +119,7 @@ void mark_glow(lab::Picture& colour, const fs::path& path) {
     }
     return;
   }
-  const std::optional<lab::Picture> glow = lab::read_png(path.string());
+  const std::optional<lab::Picture> glow = read_packed(path.string());
   if (!glow || glow->width != colour.width || glow->height != colour.height) return none();
   mark_row(colour.rgba.data(), glow->rgba.data(), colour.rgba.size());
 }
@@ -516,9 +530,26 @@ fs::path cache_of(const classic::content::SearchPath& path,
   return of_program(find_cache(base, pack_paths(path, base), root));
 }
 
+// What a hub sent of the game `id` (sent.hpp), or an empty path. No game named: the one game's
+// there is.
+fs::path sent_folder(const fs::path& root, std::string_view id) {
+  const fs::path base = root.empty() ? default_cache_root() : root;
+  if (base.empty()) return {};
+  const fs::path sent = base / kSentFolder;
+  std::error_code ec;
+  if (!id.empty()) return fs::is_directory(sent / id, ec) ? sent / id : fs::path{};
+  fs::path only;
+  for (fs::directory_iterator it(sent, ec), end; !ec && it != end; it.increment(ec)) {
+    if (!only.empty()) return {};
+    only = it->path();
+  }
+  return only;
+}
+
 }  // namespace
 
 fs::path content_cache(const classic::content::SearchPath& path, const fs::path& root) {
+  if (fs::path sent = sent_folder(root, {}); !sent.empty()) return sent;
   if (path.made_cache && !path.made_cache->empty()) return *path.made_cache;
   const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
   if (base.empty()) return {};
@@ -528,6 +559,7 @@ fs::path content_cache(const classic::content::SearchPath& path, const fs::path&
 fs::path content_cache(const classic::content::SearchPath& path,
                        const classic::content::Profile& game, std::string_view pack,
                        const fs::path& root) {
+  if (fs::path sent = sent_folder(root, game.id); !sent.empty()) return sent;
   const std::vector<std::span<const uint8_t>> base =
       classic::content::content_packs(path, game.base_dir);
   if (base.empty()) return {};

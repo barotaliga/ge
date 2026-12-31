@@ -414,7 +414,7 @@ engine's one web build (G5) with its one sibling, the player of § Playing in a 
 | --- | --- |
 | The web viewer | A game's viewer target, `ge_add_web_viewer(<game>)`: its renderer, its demo reader and the TV client, nothing of input beyond the camera and the transport. Built by Emscripten, drawing through the browser's WebGPU with the same WGSL the native renderer uses (Dawn ships the browser's binding) |
 | Its stream | The TV node's stream carried over a WebSocket (the TV layer's browser carriage), the same messages a native spectator reads: the viewer says hello, turns the messages back into the replay file as it grows (`tv::Watch`) and unpacks each whole block into the recording as it comes (Shooter's Edge's `unpack_more`); it plays two blocks behind and holds its last frame when the next block is late. A demo is fetched by its hash from the archive, decoded in the viewer |
-| Its content | A demo's own content pack (`engine/hub/content.hpp`): the game names the files the demo draws from (`HubSpec::demo_files`: Shooter's Edge's maps, precached models and sounds, and the basics every picture needs, from each game's own row, `client/page_files.hpp`: the held weapons and the status bar's pictures among them; and `HubSpec::file_needs_in`, what each file found names in turn: a Quake II map's texture files, the pictures a Quake III Arena map's materials are drawn with by the game's scripts, a sky box), the hub takes them out of the packs beside the viewer (a later pack wins, as a game folder's numbered packs), writes them as one pack, zstd-packs it and keeps it in the archive's `content/` named by its own SHA-256, served at `/content/<sha>.pak.zst` and cached by the browser for a year. It is made when the demo arrives, so no visitor waits; two demos that need the same files share one pack. A 20-minute 4on4 on Quake's third level takes 1.6 MB instead of the two packs' 52 MB. A game that names no files hands the viewer every pack beside it |
+| Its content | A demo's own content pack (`engine/hub/content.hpp`): the game names the files the demo draws from (`HubSpec::demo_files`: Shooter's Edge's maps, precached models and sounds, and the basics every picture needs, from each game's own row, `client/page_files.hpp`: the held weapons and the status bar's pictures among them; and `HubSpec::file_needs_in`, what each file found names in turn: a Quake II map's texture files, the pictures a Quake III Arena map's materials are drawn with by the game's scripts, a sky box), the hub takes them out of the packs beside the viewer (a later pack wins, as a game folder's numbered packs), writes them as one pack (a stored zip when a path is past the 55 bytes a pack holds, as some player models' are; the viewer mounts either), zstd-packs it and keeps it in the archive's `content/` named by its own SHA-256, served at `/content/<sha>.pak.zst` and cached by the browser for a year. It is made when the demo arrives, so no visitor waits; two demos that need the same files share one pack. A 20-minute 4on4 on Quake's third level takes 1.6 MB instead of the two packs' 52 MB. A game that names no files hands the viewer every pack beside it |
 | Its channels | A TV node that broadcasts a playlist of recordings (`setv --playlist`, `docs/tv.md` § A playlist on the air) is a CHANNEL: the front page lists it, and its Watch page (the node's stream 0) plays the recording on the air at the broadcast's moment, the same for every visitor. The viewer steps off it and back (next, previous, shuffle, the playlist, Back to live), and writes what plays after the address's `#` (`demo=<hash>&t=<seconds>`), so the address bar's link opens that moment; a reload returns to the broadcast. A node with playlists to browse (`setv --playlists`, the record's `playlists`) is a channel as well: its row and its Watch page say how many, and link to the viewer's Playlists page (`#playlists`) |
 | Its games | One viewer plays every classic game's recordings: the format is read off the demo's bytes (Shooter's Edge's `client/demo.hpp`), and the world is drawn with that game's palette and models. Quake II's demo pack's own recording plays from a 9.7 MB content pack; a Quake III Arena recording takes about 950 files, 42 MB before packing, of the game's 500 MB: its scripts, the folders any match draws from, each player's figure and voice, and the map's own pictures; a Wolfenstein match about 2,000 files, 75 to 92 MB of 800 |
 | Its controls | Seek, speed, pause, whom to follow and free camera, through the transport the native replay player already has (`engine/replay`); clip links (`?t=from-to:who`) |
@@ -658,6 +658,22 @@ The work is the hub's computer's, done once; a visitor's browser only downloads 
 How much a visitor gets is the game's to say. A big game's whole set is far past what a page can
 hold (wasm memory ends at 2 GB, and `take` holds a pack twice for a moment), so the game hands over
 the map's files, not its cache.
+
+### Upscaled graphics
+
+Shooter's Edge's finer files are classic enhance's: the packs' textures, skins, letters and status
+bar drawn larger, with the relief and glow its light needs. The hub's computer makes them, once, in
+the cache the game itself keeps there: what the game made is found made, and what the hub makes the
+game finds.
+
+| Piece | What it does |
+| --- | --- |
+| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then walls and figures, the map a visitor opened before the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
+| `hub/fine.hpp` | The pages' own letters, scoreboards and banner: letters traced at once, pictures from the cache |
+| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures, packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed |
+| `web/finer_look.hpp` | The page's half: lays them out as a cache in the page's memory, then makes the world and the bar again. That holds the picture for a moment, so no oftener than every 90 s |
+
+A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
 
 ## Playing in a browser
 

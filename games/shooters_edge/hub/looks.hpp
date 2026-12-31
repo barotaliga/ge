@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -117,6 +118,11 @@ bool hub_picture(const client::SearchPath& files, std::string_view name, ge::hub
 // letters in them.
 bool hub_skin(std::string_view content, std::string_view game, ge::hub::GameSkin& out,
               std::string& error);
+
+// `skin`'s pictures (its board's and its banner) as the game's enhanced cache `dir` has them
+// (classic/enhance/cached.hpp); one it lacks, or has of another size, stays.
+void fine_pictures(const client::SearchPath& files, std::string_view game,
+                   const std::filesystem::path& dir, ge::hub::GameSkin& skin);
 
 // `game`'s scoreboard for `s` (client/hub_board.hpp), with what `hub_skin` read of its packs.
 // False before that, or for a game with no board: the hub's plain rows.

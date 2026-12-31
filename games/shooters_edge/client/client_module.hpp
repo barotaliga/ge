@@ -199,6 +199,9 @@ struct ClientModule {
   // Its recordings read into the metadata standard, a reader for each kind that has one
   // (demo_metadata.hpp); listed by `demo_metadata_readers`.
   std::span<const ge::replay::metadata::DemoReader* const> metadata_readers = {};
+  // The games its recordings are of by the standard's names ("quake2"): a recording that describes
+  // itself is listed by its word alone when it names one of them.
+  std::span<const std::string_view> metadata_games = {};
   // The game's own words for `d`, one of its recordings, whose file is called `name`.
   std::unique_ptr<DemoWords> (*metadata_words)(const Demo& d, std::string_view name) = nullptr;
   // One player's recording cut to a stretch of its frames (demo_trim.hpp), for a merge of views

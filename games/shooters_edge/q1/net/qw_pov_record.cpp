@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "replay/demo_name.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -82,6 +83,8 @@ PovSeat* seat_for(PovRecorder& r, const QwServer& s, int slot) {
   seat.team = plain_letters(cp::info_get(c.userinfo, "team"));
   seat.clocked = c.ext.has(ExtFamily::ge, kGeClock);
   record_start(seat.rec, false, 0);
+  if (seat.started_unix > 0)
+    seat.rec.start_line = ge::classic::recorded_start_line(seat.started_unix);
   return &seat;
 }
 

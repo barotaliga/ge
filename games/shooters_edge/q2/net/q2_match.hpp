@@ -121,6 +121,8 @@ void q2_match_frame(Q2Match& m, const std::string& map, double now);
 // A map change about to happen: the match over unless it is a restart. A match never opened (a
 // server with no network) has nothing to end.
 void q2_match_map_change(Q2Match& m, bool restart, double now);
+// The name of the team `slot` plays for, as the report has it ("": none, or no team game).
+std::string q2_match_team(const Q2Match& m, int slot);
 // The match that just ended, once (net/report.hpp): false when none is waiting.
 bool q2_match_report(Q2Match& m, ge::net::MatchReport& out);
 // The phase as the server's status says it ("" with no lobby).

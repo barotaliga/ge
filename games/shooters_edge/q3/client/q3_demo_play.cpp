@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_q3_demo_play_test.cpp
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/drawn_sounds.hpp"
 #include "shooters_edge/client/view_jolt.hpp"
 #include "shooters_edge/q3/client/q3_demo_play_internal.hpp"
@@ -552,7 +553,12 @@ DemoRead next_q3(Demo& d, std::string& error) {
       return DemoRead::end;
     }
     const net::Q3MessageNews& news = p->reader.news;
-    if (news.game_state) new_level(d, *p);
+    if (news.game_state) {
+      new_level(d, *p);
+      const size_t n = p->reader.message_bytes;
+      ge::classic::read_game_state_start(
+          {reinterpret_cast<const char*>(d.bytes.data()) + (d.pos - n), n}, d.state.recorded_start);
+    }
     for (int32_t c = news.first_command; c <= news.last_command; c++)
       take_command(d, *p, p->reader.stream.command(c));
     if (!news.snapshot_valid || d.state.levels == 0) continue;

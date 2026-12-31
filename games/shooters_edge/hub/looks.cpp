@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/hub_board.hpp"
 #include "shooters_edge/hub/cards.hpp"
@@ -176,6 +177,43 @@ bool hub_skin(std::string_view content, std::string_view game, ge::hub::GameSkin
   out.accent = look->accent;
   read_board(content, files, game, out);
   return true;
+}
+
+namespace {
+
+// The cache's copy of the pack's `file` in place of `picture`, the pack's own.
+bool fine_picture(const std::filesystem::path& dir, std::string_view file,
+                  ge::hub::CardPicture& picture) {
+  const size_t lump = file.find(".wad:");
+  const std::string_view name =
+      lump != std::string_view::npos ? file.substr(lump + 5) : file.substr(0, file.rfind('.'));
+  ge::assets::Image big;
+  if (picture.width <= 0 || picture.height <= 0 ||
+      ge::classic::cached_picture(dir, name, uint32_t(picture.width), uint32_t(picture.height),
+                                  &big) == 0)
+    return false;
+  picture = {big.width, big.height, std::move(big.rgba)};
+  return true;
+}
+
+}  // namespace
+
+void fine_pictures(const cl::SearchPath& files, std::string_view game,
+                   const std::filesystem::path& dir, ge::hub::GameSkin& skin) {
+  const HubLook* look = hub_look(game);
+  if (dir.empty() || look == nullptr) return;
+  if (const cl::HubBoard* board = board_of(game))
+    for (const cl::HubBoardPicture& p : board->pictures)
+      if (const auto it = skin.pictures.find(p.name); it != skin.pictures.end())
+        fine_picture(dir, p.file, it->second);
+  // The banner is made of the pack's again, as the plain one was, each part large.
+  ge::hub::CardPicture banner, over;
+  if (!hub_picture(files, look->banner, banner) || !fine_picture(dir, look->banner, banner)) return;
+  if (hub_picture(files, look->banner_over, over) && fine_picture(dir, look->banner_over, over))
+    add_light(banner, over);
+  brighten(banner, look->pictures_gain);
+  cover(banner);
+  skin.banner = std::move(banner);
 }
 
 bool hub_board(std::string_view game, const ge::net::Status& s, ge::hub::BoardSheet& out) {

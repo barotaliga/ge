@@ -14,9 +14,11 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "replay/demo_name.hpp"
 #include "replay/library_search.hpp"
+#include "replay/metadata_own.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_board.hpp"
+#include "shooters_edge/client/demo_facts.hpp"
 #include "shooters_edge/client/demo_library.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -27,6 +29,7 @@
 namespace fs = std::filesystem;
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;
+namespace md = ge::replay::metadata;
 
 namespace {
 
@@ -83,12 +86,14 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
     menu.show(host, "demos");
     const auto rows = demos.library().rows();
     size_t ok = 0;
+    bool scored = false;  // a recording that tells no score cannot be known for another's copy
     for (const gr::RecordingRef& r : rows->list) {
       const gr::RecordingFacts& f = r->facts;
       if (f.name.starts_with("match-" + id + ".")) {
         ok++;
         CHECK_MSG(f.read == gr::ReadState::ok, id + ": " + f.why);
         CHECK_MSG(!f.map.empty() && f.players.size() >= 2 && f.duration_ms > 0, id);
+        for (const gr::RecordedPlayer& p : f.players) scored = scored || p.score != gr::kNoFigure;
         const auto hits = gr::search_recordings(*rows, "map:" + f.map, -2, gr::player_today());
         CHECK_MSG(!hits.empty(), id);
       } else {
@@ -97,7 +102,8 @@ TEST(demo_library_reads_each_games_recordings_with_its_own_reader) {
     }
     CHECK_MSG(ok == 2, id);  // its own form and ours, in the folder they all share
     // Two forms of one match are copies, one row; the packs' own another.
-    CHECK_MSG(menu.demos().count() == 2, id + ": " + std::to_string(menu.demos().count()));
+    CHECK_MSG(menu.demos().count() == (scored ? 2 : 3),
+              id + ": " + std::to_string(menu.demos().count()));
   }
   fs::remove_all(root, ec);
 }
@@ -118,11 +124,10 @@ TEST(demo_library_tells_whose_recording_a_shared_ending_is) {
       who.append("'s asked for by ").append(m->id).append(": ");
       const cl::GameAdapter& adapter = cl::adapter_of(m->id);
       for (const std::vector<uint8_t>& bytes : {ged, plain}) {
-        cl::DemoBoard board;
+        gr::RecordingFacts facts;
         std::string why;
-        const bool read = cl::read_demo_board_bytes(bytes, "match.ged", board, why, &adapter);
-        CHECK_MSG(read == (m == of), who + why);
-        CHECK_MSG(board.other_game == (m != of), who);
+        const cl::ListedDemo read = cl::list_demo_bytes(bytes, "match.ged", &adapter, facts, why);
+        CHECK_MSG(read == (m == of ? cl::ListedDemo::read : cl::ListedDemo::other_game), who + why);
         if (m != of) CHECK_MSG(why.find("another game") != std::string::npos, who + why);
       }
     }
@@ -142,4 +147,52 @@ TEST(demo_library_lists_a_games_own_endings) {
     CHECK_MSG(takes(a, ".mvd") == (m->id == std::string_view("q1")), std::string(m->id));
     CHECK_MSG(takes(a, ".dem") == (m->id == std::string_view("q1")), std::string(m->id));
   }
+}
+
+// A `.ged` that carries its own description is listed by it, to the last letter of a coloured name,
+// and never read past its end; one of another game is still another game's.
+TEST(demo_library_lists_a_recording_by_its_own_description) {
+  const fs::path file = fs::temp_directory_path() / "ge_se_demo_own" / "own.ged";
+  for (const cl::ClientModule* m : cl::client_modules()) {
+    if (m->sample_recording == nullptr || m->metadata_games.empty()) continue;
+    const std::string id(m->id);
+    std::vector<uint8_t> ged;
+    std::string why;
+    CHECK_MSG(cl::pack_demo(m->sample_recording(), ged, why), why);
+    md::Demo own;
+    own.game = std::string(m->metadata_games.front());
+    own.start = "2008-08-12T00:21:18";
+    md::Player anna;
+    anna.id = 1, anna.name = "anna", anna.raw_name = md::raw_text("\xe1nna");
+    own.players = {anna};
+    md::Match match;
+    match.map = "only_said_here";
+    md::MatchPlayer row;
+    row.player = 1, row.score = 7;
+    match.players = {row};
+    own.matches = {match};
+    CHECK_MSG(md::write_own(ged, own, why), why);
+    put(file, ged);
+    for (const bool whole : {false, true}) {
+      gr::RecordingFacts f;
+      f.path = "kept";
+      const cl::GameAdapter& adapter = cl::adapter_of(m->id);
+      const cl::ListedDemo read = whole ? cl::list_demo_bytes(ged, "own.ged", &adapter, f, why)
+                                        : cl::list_demo_file(file.string(), &adapter, f, why);
+      CHECK_MSG(read == cl::ListedDemo::read, why);
+      CHECK_MSG(f.map == "only_said_here" && f.path == "kept" && f.game == id, id + " " + f.map);
+      CHECK_MSG(f.players.size() == 1 && f.players[0].name == "\xe1nna" && f.players[0].score == 7,
+                id);
+      // No zone said: the same clock on this machine's wall.
+      CHECK(f.start_s + gr::local_utc_offset(f.start_s) == 1218500478);
+    }
+    for (const cl::ClientModule* other : cl::client_modules()) {
+      if (other == m) continue;
+      gr::RecordingFacts f;
+      CHECK(cl::list_demo_file(file.string(), &cl::adapter_of(other->id), f, why) ==
+            cl::ListedDemo::other_game);
+    }
+  }
+  std::error_code ec;
+  fs::remove_all(file.parent_path(), ec);
 }

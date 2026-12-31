@@ -6,10 +6,12 @@
 // ge:test tests/shooters_edge_classicenhance_texture_set_test.cpp
 #include "shooters_edge/classicenhance/texture_set.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <numeric>
 #include <set>
 #include <system_error>
 #include <vector>
@@ -194,8 +196,13 @@ bool enhance_set(const TextureSet& set, const RunOptions& o, Reports& rep, Stage
   rep.started(set.textures.size());
   if (!room_for(set, o, rep, error)) return false;
   SetRun run(set, o, rep, error);
+  std::vector<size_t> order(set.textures.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  if (o.sooner)
+    std::stable_partition(order.begin(), order.end(),
+                          [&](size_t i) { return o.sooner(set.textures[i].name); });
   core::run_pieces(set.textures.size(), beside_a_game(o.textures), o.leg,
-                   [&run](size_t i) { run.make(i); });
+                   [&](size_t i) { run.make(order[i]); });
   r.files += run.files;
   if (run.failed || rep.cancelled(error)) return false;
   std::string index = "# name folder width height material glows (first map)\n";

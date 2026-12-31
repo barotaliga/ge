@@ -27,13 +27,15 @@
 // (`name<TAB>frags`, the last count seen) and, with teams, a `team_score` for each team (the sum of
 // its players'). Names, teams and the server's name are written as plain ASCII (demo_caption.hpp's
 // `plain_text`: the classic font's gold and bracket bytes folded). `DemoPackOptions::meta` adds the
-// caller's own (`start`, `title`, `tag`).
+// caller's own (`start`, `title`, `tag`). The header always says when the recording began
+// (`start`, unix seconds) if the caller, the recording or its file's name tells the hour.
 //
 // ge:summary Shooter's Edge's face on replay file v2: classic recordings packed and back exactly
 // ge:keywords replay-v2 face field-codec multiview client-recording single-player-recording
 // ge:keywords pack unpack residual prediction ged
 // ge:keywords pack_demo unpack_demo keyframe round-trip compress unpack_more growing live
 // ge:keywords hub-meta archive map mode player score team-score demo_hub_meta
+// ge:keywords own-description put_own demo-metadata start date
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_v2_test.cpp
 #pragma once
@@ -46,6 +48,7 @@
 #include <string>
 #include <vector>
 
+#include "replay/metadata.hpp"
 #include "replay/stream.hpp"
 
 namespace shooters_edge::client {
@@ -63,6 +66,15 @@ struct DemoPackOptions {
   // A client recording made here: the pointer's raw counts right and down during each of the
   // recording's own commands, in order, for its commands track (demo_commands.hpp); empty: none.
   std::vector<std::array<int32_t, 2>> mouse;
+  // THE FILE DESCRIBES ITSELF (engine/replay/metadata_own.hpp): the recording is read into the
+  // metadata standard and that is kept at the file's end. `name`: the recording's file, whose name
+  // may tell its day; `told`: what is known of it that its bytes do not say (the start, a title),
+  // believed before them. A file nobody keeps goes without.
+  bool describe = true;
+  int64_t ended_s = 0;  // when its last frame was written, for one made here: it began its length
+                        // before that; unix seconds, 0 not known
+  std::string name;
+  ge::replay::metadata::Demo told;
 };
 
 // The hub's words for `recording` (above): `header` and `final` appended to. Nothing when the

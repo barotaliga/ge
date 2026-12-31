@@ -20,6 +20,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demo_trim.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 
@@ -73,8 +74,8 @@ bool q3_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
   d.file = recording;
   out.clear();
   Boards boards;
-  std::string pieces;
-  int32_t kept_from = -1;  // the first message kept
+  std::string pieces, began;  // the recording's own line about its start
+  int32_t kept_from = -1;     // the first message kept
   for (;;) {
     const size_t block = d.at;
     // The state before the message, for the game state the opening tells.
@@ -85,7 +86,14 @@ bool q3_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
     const bool shown =
         d.news.snapshot_valid && (d.stream.newest.flags & ge::gen3::kSnapNotActive) == 0;
     const int32_t time = shown ? d.stream.newest.server_time : 0;
-    if (d.news.game_state) pieces.clear(), boards.clear();
+    if (d.news.game_state) {
+      pieces.clear(), boards.clear();
+      std::string date;
+      const std::string_view message{reinterpret_cast<const char*>(recording.data()) + block + 8,
+                                     d.at - block - 8};
+      if (ge::classic::read_game_state_start(message, date))
+        began.assign(ge::classic::kRecordedStart).append(date) += '\n';
+    }
     const bool starts = kept_from < 0 && (range.first <= 0 || (shown && time >= from_ms));
     if (starts) {
       kept_from = d.sequence;
@@ -102,7 +110,9 @@ bool q3_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
           error = "its game state does not fit a message";
           return false;
         }
+        const size_t opening = out.size();
         q3_demo_append(out, d.sequence - 1, {room.data(), w.size()});
+        ge::classic::mark_game_state_start(out, opening, began);
       }
     }
     if (kept_from >= 0) {

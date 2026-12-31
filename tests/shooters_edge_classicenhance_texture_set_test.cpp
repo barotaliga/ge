@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -143,6 +144,32 @@ TEST(two_names_of_one_folder_are_made_once) {
   std::vector<ce::PackTexture> textures = {blocks("Wall1"), blocks("rock"), blocks("wall1")};
   ce::one_a_folder(&textures);
   CHECK(textures.size() == 2 && textures[0].name == "Wall1" && textures[1].name == "rock");
+}
+
+TEST(those_someone_waits_for_are_made_first) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_sooner";
+  ge::test::clear_dir(root);
+  const std::vector<ce::PackTexture> textures = {blocks("a"), blocks("b"), blocks("c"),
+                                                 blocks("d")};
+  const ge::classic::Palette pal = palette();
+  ce::RunOptions o;
+  o.textures = options();
+  o.textures.workers = 1;
+  o.sooner = [](const std::string& name) { return name == "b" || name == "d"; };
+  ce::Reports rep{o, ce::Stage::textures, nullptr};
+  ce::StageResult r;
+  uint32_t glowing = 0;
+  std::string error, order;
+  std::mutex lock;
+  const auto make = [&](const ce::PackTexture& t) {
+    const std::scoped_lock hold(lock);
+    order += t.name;
+    return ce::enhance_texture(t.name, t.indexed, t.width, t.height, pal, o.textures);
+  };
+  CHECK_MSG(ce::enhance_set({root, "walls", textures, &pal, make}, o, rep, r, &glowing, &error),
+            error);
+  CHECK_MSG(order == "bdac", order);
+  ge::test::clear_dir(root);
 }
 
 TEST(a_picture_s_own_alpha_is_written_beside_its_maps) {

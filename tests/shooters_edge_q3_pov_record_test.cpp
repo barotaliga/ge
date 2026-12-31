@@ -14,6 +14,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/write.hpp"
@@ -22,6 +23,7 @@
 #include "net/sim_network.hpp"
 #include "server/pov_record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -145,6 +147,14 @@ TEST(each_player_s_file_from_the_server_is_his_own_whole_and_reaches_the_demo_ma
     if (file.empty()) continue;
     // The one who went last is named with the other too, not as if he had played alone.
     CHECK_MSG(file.filename().string().find("1on1") != std::string::npos, file.filename().string());
+    // The server's says when it began; his own is given the same date to be held against it.
+    const std::vector<uint8_t> its = read_file(file);
+    const std::string_view text(reinterpret_cast<const char*>(its.data()), its.size());
+    const size_t dated = ge::classic::find_recorded_start(text);
+    CHECK_MSG(dated < text.size(), name + ": no date");
+    if (dated >= text.size()) continue;
+    const std::string date(text.substr(dated, ge::classic::kRecordedDate));
+    ge::classic::mark_game_state_start(own[i], 0, "//start " + date + "\n");
     const auto mine = blocks(own[i]), theirs = blocks(read_file(file));
     CHECK_MSG(mine.size() > 50, std::to_string(mine.size()));
     size_t same = 0;

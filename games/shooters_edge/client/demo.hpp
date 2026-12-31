@@ -418,6 +418,8 @@ struct DemoState {
   // The level's place names as the recording kept them (`//loc` lines,
   // games/shooters_edge/classic/locs.hpp); empty when it kept none.
   ge::classic::Locs places;
+  // When the recording began, as it says itself (classic/recorded_start.hpp); "": it does not.
+  std::string recorded_start;
   double time = 0;   // the demo's clock, s
   sh::Vec3f eye;     // the view's eye, units
   sh::Vec3f angles;  // the view's angles, degrees

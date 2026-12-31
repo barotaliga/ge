@@ -20,6 +20,7 @@
 #include "replay/stream.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 #include "vfs/unpack.hpp"
 #include "web/file_list.hpp"
 
@@ -274,4 +275,35 @@ TEST(a_packs_files_are_kept_by_hash_and_listed_and_a_map_is_asked_for_by_name) {
   CHECK(shared);
   CHECK(content_answer(ge::web::map_list_url("nowhere"), f.site, a, &s) && a.code == 404);
   CHECK(content_answer(ge::web::map_list_url("Bad"), f.site, a, &s) && a.code == 404);
+}
+
+// A path longer than a pack's directory holds: the pack is made all the same, as an archive the
+// viewer mounts, every file listed under its whole name.
+TEST(a_file_with_a_long_path_is_packed_with_the_rest) {
+  Fixture f;
+  const std::string helmet = "models/players/some_long_team/acc/helmet_steel/helmet_cap.md3";
+  CHECK(helmet.size() > 55);
+  const fs::path at = fs::path(f.site.viewer_dir) / "loose" / helmet;
+  fs::create_directories(at.parent_path());
+  std::ofstream(at) << "helmet";
+  HubSpec s = spec();
+  s.map_files = [&](std::string_view m, const ge::vfs::SearchPath&, std::vector<std::string>& names,
+                    std::string&) {
+    names = {"maps/" + std::string(m) + ".bsp", helmet};
+    return true;
+  };
+  ContentPack pack;
+  std::string error;
+  CHECK_MSG(map_content(f.site, s, "yard", pack, error), error);
+  CHECK(pack.files == 2 && pack.missing == 0);
+  Answer a;
+  CHECK(content_answer("/" + content_path(pack.sha), f.site, a) && a.code == 200);
+  std::vector<uint8_t> raw, got;
+  CHECK_MSG(ge::vfs::unpack_layer(std::vector<uint8_t>(a.body.begin(), a.body.end()), raw, error),
+            error);
+  ge::vfs::SearchPath sp;
+  CHECK_MSG(ge::vfs::add_archive(&sp, "pack", std::move(raw), "", &error), error);
+  const ge::vfs::FileRef* ref = ge::vfs::find(sp, helmet);
+  CHECK(ref != nullptr && ge::vfs::read(sp, *ref, &got, &error) && got == bytes("helmet"));
+  CHECK(content_answer("/content/" + pack.sha + ".files", f.site, a) && has(a.body, helmet));
 }
