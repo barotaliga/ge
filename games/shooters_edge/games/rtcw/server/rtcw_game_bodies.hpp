@@ -39,6 +39,9 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap);
 // Whether the player in `slot` is in the level, alive and free to move: not one who watches, waits
 // to come back or is held still by a scene.
 bool rtcw_stands(const RtcwGameRules& r, int slot);
+// Where the player in `slot` is and how he fares: him who stands, and one who lies dead in it.
+// False for everyone else, and `out` is left alone.
+bool rtcw_place_of(const RtcwGameRules& r, int slot, PlayerPlace& out);
 // Him stood at `at` as he stood there: no flash, and nobody hurt. False when he does not stand.
 bool rtcw_stand_player(RtcwGameRules& r, int slot, const PlayerPlace& at);
 

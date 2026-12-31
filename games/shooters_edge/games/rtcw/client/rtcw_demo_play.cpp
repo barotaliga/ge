@@ -821,6 +821,7 @@ JoinGreeting rtcw_play_greeting(std::string_view map) {
 }
 
 void rtcw_play_starts() { ++shared_starts(); }
+int32_t rtcw_play_started() { return shared_starts(); }
 
 std::optional<gc::RtcwRelease> rtcw_recording_release(std::span<const uint8_t> bytes) {
   if (opens_as<net::RtcwSpRecords>(bytes, gc::RtcwRelease::kSingle))

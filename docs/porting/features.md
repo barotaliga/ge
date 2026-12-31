@@ -47,7 +47,7 @@ and another did not is on in its own game and off in the others
 | Co-op companions | `bot/brain/companion.hpp` | its rules' buttons and exits | lab `se-coop` | in co-op |
 | A view that turns freely after a teleporter (M157) | `client/window/`, `classic/teleporters.hpp` | `NetModule::pitch_limit`, when its move lets a view look less far than the window does; `NetModule::remote_teleporters` | `shooters_edge_view_turns_test` | always |
 | Remixed monsters as hard as those they replace (`cr_monsters_match`, M159) | `classic/monster_might.hpp` | its monsters' health and attack tables; the sum is counted off them, never written by hand | `shooters_edge_monster_might_test`; a level with `cr_monsters <id>` | on |
-| Controls recorded, played back and written as scripts (`controls_record`, `controls_play`, M186) | `engine/input/controls_*`, `engine/input/move_script.hpp`, `client/window/main_controls.cpp` | `GameModule::place_player`; on its own server `NetModule::served_player`, `NetModule::serve_player_at` | `controls_play <file> log fast quit report=` of a recording made in it (`move-scripts` skill); lab `input-controls` | a command |
+| Controls recorded, played back and written as scripts (`controls_record`, `controls_play`, M186) | `engine/input/controls_*`, `engine/input/move_script.hpp`, `client/window/main_controls.cpp` | `GameModule::place_player`; on its own server `NetModule::served_player`, `NetModule::serve_player_at`; levels that open with a briefing or a scene, `NetModule::serve_past_opening` | `controls_play <file> log fast quit report=` of a recording made in it (`move-scripts` skill); lab `input-controls` | a command |
 
 ## Seeing
 
@@ -183,5 +183,5 @@ These reach a game by themselves once the steps before them are done. Open each 
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its finer
-  pictures on the hub's pages (M185), explosions shaped by the room (M173).
+  pictures on the hub's pages (M185).
 - Every game: maps from the web outside QuakeWorld (M181).
