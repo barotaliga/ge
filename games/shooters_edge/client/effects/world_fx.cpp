@@ -344,6 +344,7 @@ FxSwitches fx_switches(const look::Picture& picture) {
   const ge::classic::Replacement* blast =
       ge::classic::replacement_of(kEffectModels[size_t(EffectModel::explosion)]);
   s.explosions = picture.ce.explosions && blast != nullptr && blast->effect == "explosion";
+  s.explosions_bend = picture.explosions_bend;
   s.smoke_speed = picture.smoke_speed;
   s.trails = picture.ce.trails;
   s.beams = picture.ce.beams;
@@ -501,7 +502,7 @@ fx::BlastOf thrown_there(const FxState& s, const double p[3], fx::BlastOf else_)
 }
 
 void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const BlastSays& says,
-                double t, FxFrame& out) {
+                double t, FxFrame& out, std::span<const sh::Vec3f> before) {
   double p[3];
   put(engine_point(boom), p);
   // The surface it went off against, if one is within a ball's reach of it: the nearest hit
@@ -518,7 +519,8 @@ void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const Blast
           ? says.of
           : thrown_there(
                 s, p, grenade_near(s.flights, boom) ? fx::BlastOf::grenade : fx::BlastOf::common);
-  fx::blast(p, against ? normal : nullptr, s.seed++, t, &s.blasts, &out.births, of);
+  fx::blast(p, against ? normal : nullptr, sent_seed(before, boom), t, &s.blasts, &out.births, of,
+            room_feeler(l, s, p));
   const bool wet =
       !says.no_ball && blast_under_water(l, s, s.blasts[first], against ? normal : nullptr, t, out);
   if (says.no_specks || wet) out.births.resize(thrown);
@@ -616,7 +618,8 @@ void step_fx_blasts(const FxScene& l, FxState& s, double t, FxFrame& out) {
     const bool no_specks = says.no_specks;
     const bool no_ball = says.no_ball;
     if (s.on.explosions) {
-      burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out);
+      burn_blast(l, s, l.explosions[s.explosions_seen], says, t, out,
+                 l.explosions.first(s.explosions_seen));
     } else if (take_lent_blast(l, s, l.explosions[s.explosions_seen],
                                s.explosions_seen < l.explosion_told.size()
                                    ? l.explosion_told[s.explosions_seen]

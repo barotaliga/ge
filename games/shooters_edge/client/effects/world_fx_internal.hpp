@@ -112,6 +112,13 @@ double floor_under(const LoadedMap& m, const sh::Vec3f& at, const sh::Vec3f& sho
 
 int press(FxState& s, const ge::detail::DecalAt& placed);
 
+// The seed of a blast at `at` from what the server sent every viewer: its place, and how many of
+// `before` (this level's blasts up to it) went off on that very spot (world_fx_room.cpp).
+uint32_t sent_seed(std::span<const sh::Vec3f> before, const sh::Vec3f& at);
+// What feels the room for each ball of a blast at `at` (engine m), by r_explosions_bend; empty
+// without a map or at 0.
+effects::FeelBall room_feeler(const FxScene& l, FxState& s, const double at[3]);
+
 // The player's own arc gun's beam, turned to the aim (cl_fakeshaft): not the grappling beam, not
 // a rail's or a bolt's streak, and only with a map to trace and a player to be.
 bool turned_own(const FxScene& l, const FxState& s, const HeldBeam& b);
