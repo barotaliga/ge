@@ -15,6 +15,9 @@
 // ge:keywords page_files rtcw rtcw_page_files basics content-pack characters portraits voice-list
 // ge:skill shooter net
 // ge:test tests/rtcw_page_files_test.cpp
+#include <algorithm>
+#include <array>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -118,6 +121,20 @@ constexpr std::string_view kMatch[] = {
     "ui_mp/assets/usa_flag.tga",
 };
 
+// Whoever may join a match: a man of either side, and the voice of one without his own.
+constexpr std::string_view kFighters[] = {
+    "models/players/multi/",
+    "models/players/multi_axis/",
+    "sound/player/bj2/",
+};
+
+// A live match's page has no recording to say what kind it is: only a match is broadcast.
+constexpr auto kLive = [] {
+  std::array<std::string_view, std::size(kMatch) + std::size(kFighters)> all{};
+  std::ranges::copy(kFighters, std::ranges::copy(kMatch, all.begin()).out);
+  return all;
+}();
+
 constexpr std::string_view kCampaign[] = {
     "ui/assets/gradientbar2.tga",
     "ui/hud.menu",
@@ -155,6 +172,7 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kRtcwPageFiles{.basics = kAlways, .model_folders = true, .recorded = recorded};
+const PageFiles kRtcwPageFiles{
+    .basics = kAlways, .model_folders = true, .recorded = recorded, .figures = kLive};
 
 }  // namespace shooters_edge::client
