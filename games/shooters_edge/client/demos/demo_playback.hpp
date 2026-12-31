@@ -252,8 +252,12 @@ void playback_record(DemoPlayback& p, const Demo& d);
 // and for kBarShowS after the pointer moved or a key.
 bool playback_bar_shown(const DemoPlayback& p, double now_s);
 // Whether the mouse pointer shows over what is watched: as the bar of `demo_bar 1` does, also where
-// the bar never shows or, as Quake II's (`scr_demobar`), always.
+// the bar never shows (then no pause holds it) or, as Quake II's (`scr_demobar`), always.
 bool playback_pointer_shown(const DemoPlayback& p, double now_s);
+// The pointer at `x`, `y` px this frame: a move shows it for kBarShowS. Whether it shows by that
+// alone, which is all a joined server's spectator has (no bar, no pause); `playback_controls` reads
+// it for what is played.
+bool playback_pointer_seen(DemoPlayback& p, float x, float y, double now_s);
 
 // The play bar into `overlay` when it shows, and the demo clock when it is on.
 void playback_draw(ge::ui::DrawList& overlay, const DemoPlayback& p, const Timedemo& t, int w,
