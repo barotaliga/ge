@@ -101,6 +101,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
 | `tv_port`, `tv_open`, `tv_watch_web`, `tv_own_masters` | Its matches on TV; whether the hub may watch any of its servers for a page; whether a TV node of it reports to masters of its own kind |
 | `served_player`, `serve_player_at` | The window's own player on its own server, read and stood somewhere for recorded controls. Null: the window's rules hold him (`GameModule::place_player`) |
+| `serve_past_opening` | A level's briefing left and its opening scene skipped before a recording is played on it. Null: its levels begin at once |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,

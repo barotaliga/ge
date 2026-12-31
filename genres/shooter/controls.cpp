@@ -506,6 +506,15 @@ double pitch_per_count(const Controls& c) {
   return c.sensitivity < 0.5 ? c.sensitivity : c.sensitivity * c.m_pitch;
 }
 
+MouseDegrees mouse_degrees(const Controls& c) {
+  const AutoSens lens = auto_sens(c);
+  MouseDegrees d;
+  if (!down(c.buttons.strafe) && !c.lookstrafe) d.right = yaw_per_count(c) * lens.x;
+  if (c.freelook || down(c.buttons.mlook))
+    d.down = pitch_per_count(c) * lens.y * (c.invert ? -1 : 1);
+  return d;
+}
+
 void turn_view(const input::InputState& in, const Moves& m, const Controls& c, double dt,
                Vec3f& view) {
   const bool strafe = m.strafe || c.lookstrafe;
