@@ -224,9 +224,11 @@ TEST(a_whole_file_has_its_index_first_and_every_sample_where_it_says) {
     gc::MatroskaOptions o = small();
     o.whole = true;
     o.edit_list = false;
-    o.audio->codec = "A_AAC";
-    o.audio->codec_private = {0x11, 0x90};
-    o.audio->packet_samples = 1024;
+    if (o.audio) {
+      o.audio->codec = "A_AAC";
+      o.audio->codec_private = {0x11, 0x90};
+      o.audio->packet_samples = 1024;
+    }
     const std::string path =
         on_disk ? (fs::temp_directory_path() / "ge_capture_whole.mp4").string() : std::string();
     std::string error;
