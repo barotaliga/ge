@@ -17,6 +17,7 @@
 #include "replay/merge.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/demos/demo_together.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
@@ -202,3 +203,51 @@ TEST(a_merged_series_plays_its_views_as_one_and_what_is_no_part_of_it_is_left_ou
 }
 
 }  // namespace
+
+// A name clicked in DEMOS on a recording that has every player: the view goes to him as soon as he
+// is in it, and a player chosen meanwhile stands.
+TEST(a_multiviews_camera_goes_to_the_player_whose_name_was_clicked) {
+  for (const bool another : {false, true}) {
+    cl::Timedemo t;
+    std::string error;
+    CHECK_MSG(cl::open_demo(cl::write_multiview_match(cl::highlight_match()), t.start, error),
+              error);
+    t.demo = t.start;
+    t.active = t.paced = true;
+    cl::DemoPlayback p;
+    CHECK_MSG(cl::playback_begin(p, t, error), error);
+    p.replays.view.settings.replays = 0;
+    std::vector<std::string> say;
+    double now = 0;
+    const auto frames = [&](int count) {
+      play(p, t, {}, now, say, [&, n = 0]() mutable { return n++ >= count; });
+    };
+    frames(20);
+    int slot = -1;
+    const auto& names = t.demo.state.names;
+    for (int i = 0; i < 32; i++)
+      if (i != t.demo.state.player && !names[static_cast<size_t>(i)].empty()) slot = i;
+    CHECK(slot >= 0);
+    const int watched = t.demo.state.player;
+    p.together.wanted = cl::player_name(names, slot);
+    if (another) t.demo.track = watched;
+    frames(20);
+    CHECK_MSG(t.demo.state.player == (another ? watched : slot),
+              std::to_string(t.demo.state.player) + " for " + std::to_string(slot));
+    CHECK(p.together.wanted.empty());
+  }
+}
+
+TEST(only_other_players_own_demos_are_joined) {
+  const auto copy = [](const char* path, const char* who) {
+    rp::RecordingFacts f;
+    f.path = path, f.recorder = who;
+    return f;
+  };
+  // The same player twice is one view; a recording of everybody is no part of a join.
+  const std::vector<std::string> joined = cl::files_to_join(
+      {copy("a", "ada"), copy("a2", "ada"), copy("all", ""), copy("b", "bob"), copy("b2", "bob")});
+  CHECK(joined == std::vector<std::string>{"b"});
+  CHECK(cl::files_to_join({copy("all", ""), copy("b", "bob")}).empty());
+  CHECK(cl::files_to_join({}).empty());
+}

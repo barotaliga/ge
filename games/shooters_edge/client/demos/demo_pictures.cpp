@@ -180,7 +180,8 @@ bool MatchBoards::draw(const rp::RecordingFacts& f, ge::ui::Image& picture) cons
   list.begin(picture.width, picture.height);
   const ge::ui::Rect all{0, 0, static_cast<float>(picture.width),
                          static_cast<float>(picture.height)};
-  if (!(art_ != nullptr && menu::draw_recorded_board(list, all, *art_, f)) &&
+  std::vector<rp::RecordingName> unread;  // nobody points at a picture
+  if (!(art_ != nullptr && menu::draw_recorded_board(list, all, *art_, f, -1, unread)) &&
       !draw_board(list, pack_, record_of(f), all))
     return false;
   ge::ui::render(list, picture);

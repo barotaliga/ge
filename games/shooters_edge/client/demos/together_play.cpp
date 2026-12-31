@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -101,7 +102,35 @@ void take_in(TogetherPlay& g, Timedemo& t, std::vector<std::string>& say) {
                 ". Jump goes to the next player.");
 }
 
+// The player picked by name, once the recording has him.
+void look_for_wanted(TogetherPlay& g, Timedemo& t) {
+  if (g.wanted.empty()) return;
+  if (t.demo.track >= 0) {  // the viewer chose another meanwhile
+    g.wanted.clear();
+    return;
+  }
+  for (int slot = 0; slot < static_cast<int>(t.demo.state.names.size()); slot++) {
+    const std::string& name = t.demo.state.names[static_cast<size_t>(slot)];
+    if (name.empty() || !same_name(shown_name(name), shown_name(g.wanted))) continue;
+    t.demo.track = slot;
+    g.wanted.clear();
+    return;
+  }
+}
+
 }  // namespace
+
+std::vector<std::string> files_to_join(const std::vector<ge::replay::RecordingFacts>& copies) {
+  std::vector<std::string> out;
+  if (copies.empty() || copies.front().recorder.empty()) return out;
+  std::vector<std::string_view> whose{copies.front().recorder};
+  for (const ge::replay::RecordingFacts& f : copies) {
+    if (f.recorder.empty() || std::ranges::find(whose, f.recorder) != whose.end()) continue;
+    whose.push_back(f.recorder);
+    out.push_back(f.path);
+  }
+  return out;
+}
 
 void together_reset(TogetherPlay& g) {
   const bool held = g.jump_held;
@@ -158,6 +187,7 @@ std::optional<TimedemoStep> together_step(DemoPlayback& p, Timedemo& t,
   int next = std::exchange(g.next_ask, 0);
   const std::string player = std::exchange(g.player_ask, {});
   if (g.match == nullptr) {
+    look_for_wanted(g, t);
     if (g.job != nullptr && (next > 0 || !player.empty()))
       say.push_back("The other players' demos are still being read.");
     return std::nullopt;

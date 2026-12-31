@@ -42,12 +42,14 @@ Scoreboard recorded_board(const ge::replay::RecordingFacts& f) {
 }
 
 bool draw_recorded_board(ge::ui::DrawList& list, const ge::ui::Rect& box, const ClassicArt& art,
-                         const ge::replay::RecordingFacts& f) {
+                         const ge::replay::RecordingFacts& f, int lit,
+                         std::vector<ge::replay::RecordingName>& names) {
   if (art.pages == nullptr || art.pages->board == nullptr) return false;
   const auto played = std::ranges::count_if(
       f.players, [](const ge::replay::RecordedPlayer& p) { return !p.spectator; });
   if (played == 0 || played > (f.teamplay ? kTeamLines : kLines)) return false;
-  BoardView view;
+  std::vector<BoardName> drawn;
+  BoardView view{.lit = lit, .names = &drawn};
   const auto draw = f.teamplay ? draw_team_scoreboard : draw_scoreboard;
   // A game's board is laid over a whole screen: here that screen is the box.
   ge::ui::DrawList screen;
@@ -61,6 +63,8 @@ bool draw_recorded_board(ge::ui::DrawList& list, const ge::ui::Rect& box, const 
     moved.rect.y += box.y;
     list.box(moved);
   }
+  for (const BoardName& n : drawn)  // the rows stand as the players do
+    names.push_back({n.row, {n.at.x + box.x, n.at.y + box.y, n.at.w, n.at.h}});
   return true;
 }
 
