@@ -57,7 +57,7 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_centertime | `cg_centertime 3` | how long a centred message stays, seconds | done | `games/shooters_edge/games/q3/client/q3_cvars.cpp` |
 | cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | done | `cg_runpitch`, the view's run tilt (`q3_view_motion`, games/q3/defs/q3_view.cpp; bound in q3_cvars.cpp `add_q3_view_cvars`) |
 | cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | done | as `cg_runpitch` |
-| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (a cheat), the stride's lift, at most 6 units (games/q3/defs/q3_view.cpp) |
+| cvar.cg_bobup | `cg_bobup 0.005` | the eye lifted by each stride | done | `cg_bobup` (starts at 0; no cheat here), the stride's lift, at most 6 units (games/q3/defs/q3_view.cpp) |
 | cvar.cg_bobpitch | `cg_bobpitch 0.002` | the view pitched by each stride | done | as `cg_bobup`, tripled crouched |
 | cvar.cg_bobroll | `cg_bobroll 0.002` | the view rolled by each stride | done | as `cg_bobup`, its side flipped each stride |
 | cvar.cg_swingspeed | `cg_swingSpeed 0.3` | how fast a figure's torso and legs turn after its view (cheat) | done | `cg_swingSpeed` (q3_cvars.cpp) sets `Q3FigureInput::swing_rate`, the torso's and legs' yaw trails in `q3_pose_figure` |

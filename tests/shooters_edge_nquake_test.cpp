@@ -227,7 +227,7 @@ TEST(nquake_has_no_bob_and_an_older_save_s_never_shakes_the_walk) {
     cl::NquakePreset p;
     p.on = on;
     p.check(c);
-    CHECK(camera.bob == (on ? 0 : 0.02) && camera.bobcycle == 0.6 && camera.bobup == 0.5);
+    CHECK(camera.bob == 0 && camera.bobcycle == 0.6 && camera.bobup == 0.5);
     c.execute("v_bob 0.02; v_bob_cycle 0");  // no length asked for: no bob
     cl::ViewState eyes;
     cl::apply_view_cvars(camera, eyes);

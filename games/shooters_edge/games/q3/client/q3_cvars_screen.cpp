@@ -334,24 +334,25 @@ ge::classic::Q3ViewFeel& q3_view_feel() {
   return feel;
 }
 
-// The view's motion settings: each one's field in `Q3ViewFeel` (its default there too), whether
-// it is a cheat, and what it does.
+// The view's motion settings: each one's field in `Q3ViewFeel` (the original's value there) and
+// what it does. The eye's rise is no cheat here as it is in the original: it starts at 0, and a
+// player who wants the original's walk may turn it on anywhere.
 struct ViewFeelRow {
   const char* name;
   float ge::classic::Q3ViewFeel::*field;
-  bool cheat;
   const char* help;
 };
 constexpr ViewFeelRow kViewFeelRows[] = {
-    {"cg_bobpitch", &ge::classic::Q3ViewFeel::bob_pitch, false,
-     "How far your view nods with each stride, by your speed."},
-    {"cg_bobroll", &ge::classic::Q3ViewFeel::bob_roll, false,
-     "How far your view rocks side to side with each stride, by your speed."},
-    {"cg_bobup", &ge::classic::Q3ViewFeel::bob_up, true,
-     "How far your eye rises with each stride, by your speed (a cheat)."},
-    {"cg_runpitch", &ge::classic::Q3ViewFeel::run_pitch, false,
+    {"cg_bobpitch", &ge::classic::Q3ViewFeel::bob_pitch,
+     "How far your view nods with each stride, by your speed (0.002 in the original)."},
+    {"cg_bobroll", &ge::classic::Q3ViewFeel::bob_roll,
+     "How far your view rocks side to side with each stride, by your speed (0.002 in the "
+     "original)."},
+    {"cg_bobup", &ge::classic::Q3ViewFeel::bob_up,
+     "How far your eye rises with each stride, by your speed (0.005 in the original)."},
+    {"cg_runpitch", &ge::classic::Q3ViewFeel::run_pitch,
      "How far your view tips down as you run forward, by your speed."},
-    {"cg_runroll", &ge::classic::Q3ViewFeel::run_roll, false,
+    {"cg_runroll", &ge::classic::Q3ViewFeel::run_roll,
      "How far your view leans as you run sideways, by your speed (0.005 in the original)."},
 };
 
@@ -430,13 +431,14 @@ void add_q3_view_cvars(con::Cvars& v) {
          &play.smooth_clients);
   ge::classic::Q3ViewFeel& feel = q3_view_feel();
   feel = {};
-  feel.run_roll = 0;  // no lean to begin with, as v_rollangle has it in every game
+  // No lean and no bob to begin with, as v_rollangle and v_bob have it in every game.
+  feel.run_roll = feel.bob_up = feel.bob_pitch = feel.bob_roll = 0;
   for (const ViewFeelRow& row : kViewFeelRows) {
     float& field = feel.*row.field;
     const std::string fallback = ge::core::num::to_fixed(double(field), 3);
     v.bind({.name = row.name,
             .fallback = fallback,
-            .flags = row.cheat ? con::kCheat : con::kArchive,
+            .flags = con::kArchive,
             .help = row.help,
             .values = "0: still; larger moves the view further",
             .related = "cg_bobpitch cg_runpitch"},
