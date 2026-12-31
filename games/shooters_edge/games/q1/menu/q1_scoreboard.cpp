@@ -85,6 +85,10 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
     if (b.tells_loss)
       type.text(padded(std::clamp(r.loss_pct, 0, 100), 3), x + 32, y, r.loss_pct > 25);
     const float name_x = teams ? box_x + 88 : box_x + 48;
+    if (static_cast<int>(k) == view.lit) {  // under the pointer: a band behind the line
+      pen.dl.rect(pen.at(x, y, name_x + 8.0f * kNameChars - x, 8), ui::hex(0xffffff, 0.22f));
+      type.glyph(13, x - 8, y);
+    }
     if (r.spectator) {
       // Over the columns he has nothing in; with too few of them his name moves on.
       type.text("(spectator)", x + 40, y);
@@ -100,7 +104,10 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
         type.glyph(17, box_x + 32, y);
       }
       if (teams) type.text(clipped(r.team, kTeamChars), box_x + 48, y);
-      type.text(clipped(r.name, kNameChars), name_x, y);
+      const std::string name = clipped(r.name, kNameChars);
+      type.text(name, name_x, y, static_cast<int>(k) == view.lit);
+      if (view.names != nullptr)
+        view.names->push_back({k, pen.at(name_x, y, 8.0f * static_cast<float>(name.size()), 8)});
     }
     if (y >= last_row) view.large = true;
     y += step;

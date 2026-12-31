@@ -41,17 +41,18 @@ using FinerFiles = std::vector<std::pair<std::string, std::vector<uint8_t>>>;
 
 // What a pack's names lead to in a cache.
 struct FinerNames {
-  std::set<std::string> textures;  // folders under textures/, as `safe_name` writes them
-  std::set<std::string> folders;   // under skins/ and models/ ("skins/<name>")
-  std::set<std::string> pictures;  // under pictures/enhanced/, without the ending
+  std::set<std::string> textures;  // the maps' textures
+  std::set<std::string> models;    // as `safe_name` writes them
+  std::set<std::string> pictures;  // by their paths without the ending
   bool every_picture = false;      // and the pack's whole wad of them
 };
 FinerNames finer_names(const client::SearchPath& files, std::span<const std::string> names);
 
-// A file of a cache: the folder it is kept in and its path below that.
+// A file of a cache: the folder it is kept in, its path below that, and the path a page's own cache
+// has it by.
 struct FinerPath {
   std::filesystem::path under;
-  std::string path;
+  std::string path, as;
 };
 
 // The files of the cache `dir` those lead to and that are there, in their paths' order. A game's

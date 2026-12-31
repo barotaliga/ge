@@ -19,6 +19,7 @@
 #include "morph/glb.hpp"
 #include "morph/read.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "vfs/pak.hpp"
 
@@ -43,17 +44,57 @@ bool outside_picture(const vfs::Pak& pak, std::span<const uint8_t> pack, std::st
   return e != nullptr && assets::decode_pcx(vfs::pak_file(pack, *e), path, out, &ignored);
 }
 
+// Where each skin of `m`, the model at `path`, is kept: a picture of the game's own under its path,
+// one in the model by the model's name and its number, a group's by its number in the group too.
+std::vector<fs::path> skin_places(const morph::Model& m, const std::string& name,
+                                  std::span<const std::string> outside) {
+  std::vector<fs::path> out;
+  const size_t own = m.skins.size() - outside.size();
+  for (size_t i = 0, in_group = 0; i < own; i++) {
+    const morph::Skin& s = m.skins[i];
+    in_group = i > 0 && m.skins[i - 1].group == s.group ? in_group + 1 : 0;
+    const bool lone = s.interval <= 0;
+    out.push_back(lone ? classic::skin_file(name, size_t(s.group))
+                       : classic::skin_file(name + "_" + std::to_string(s.group), in_group));
+  }
+  for (const std::string& path : outside) out.push_back(classic::painted_file(path));
+  return out;
+}
+
+// The list of those, for the readers, when they are not simply numbered.
+bool list_skins(const fs::path& dir, const std::string& name, std::span<const fs::path> places) {
+  std::string list;
+  bool numbered = true;
+  for (size_t k = 0; k < places.size(); k++) {
+    numbered = numbered && places[k] == classic::skin_file(name, k);
+    list += places[k].lexically_relative(classic::kDropIn).generic_string() + "\n";
+  }
+  std::error_code gone;
+  if (!numbered) return classic::write_text(dir / classic::skins_list(name), list);
+  fs::remove(dir / classic::skins_list(name), gone);
+  return true;
+}
+
+// `m` with the skins the game keeps outside it that read; their paths.
+std::vector<std::string> take_outside(morph::Model& m, const vfs::Pak& pak,
+                                      std::span<const uint8_t> pack) {
+  std::vector<std::string> out;
+  for (const std::string& path : m.skin_paths) {
+    assets::IndexedImage img;
+    if (!outside_picture(pak, pack, path, &img)) continue;
+    m.skins.push_back({img.width, img.height, std::move(img.indices), 0.0f, int(m.skins.size())});
+    out.push_back(path);
+  }
+  return out;
+}
+
 bool write_model(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const uint8_t> pack,
                  const classic::Palette& palette, const fs::path& dir, const ModelOptions& o,
                  const EnhanceOptions& textures, std::string& index, ModelStats* stats,
                  std::string* error) {
   morph::Model m;
   if (!morph::read_model(vfs::pak_file(pack, e), e.path, &m, error)) return false;
-  for (const std::string& path : m.skin_paths) {
-    assets::IndexedImage img;
-    if (!outside_picture(pak, pack, path, &img)) continue;
-    m.skins.push_back({img.width, img.height, std::move(img.indices), 0.0f, int(m.skins.size())});
-  }
+  const std::vector<std::string> outside = take_outside(m, pak, pack);
   const classic::Replacement* rep = classic::replacement_of(e.path);
   if (rep != nullptr && !rep->keep_glowing) m = classic::drop_glowing(m);
   const std::string name = classic::safe_name(classic::model_name(e.path));
@@ -67,24 +108,26 @@ bool write_model(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const ui
   t.scale = o.skin_scale;
   t.tiles = false;
   std::vector<morph::GlbSkin> skins;
+  const std::vector<fs::path> places = skin_places(m, name, outside);
   for (const morph::Skin& s : m.skins) {
     const Enhanced en = enhance_texture(e.path, s.indices, s.width, s.height, palette, t);
     skins.push_back({png_of(en.albedo), en.glows ? png_of(en.emissive) : std::vector<uint8_t>{}});
     // The skin beside the model too, for a game that draws the pack's own model with it.
-    const std::string k = std::to_string(skins.size() - 1);
-    const fs::path skin = dir / "models" / name / ("skin" + k + ".png");
+    const fs::path skin = dir / places[skins.size() - 1], glow = classic::luma_file(skin);
     if (skins.back().glow_png.empty()) {  // an earlier run's glow, no longer made, is not read
       std::error_code gone;
-      fs::remove(dir / "models" / name / ("glow" + k + ".png"), gone);
+      fs::remove(glow, gone);
     }
     if (!classic::write_whole(skin, skins.back().png) ||
-        (!skins.back().glow_png.empty() &&
-         !classic::write_whole(dir / "models" / name / ("glow" + k + ".png"),
-                               skins.back().glow_png))) {
+        (!skins.back().glow_png.empty() && !classic::write_whole(glow, skins.back().glow_png))) {
       *error = "cannot write " + skin.string();
       return false;
     }
     stats->files += skins.back().glow_png.empty() ? 1 : 2;
+  }
+  if (!list_skins(dir, name, places)) {
+    *error = "cannot write " + (dir / classic::skins_list(name)).string();
+    return false;
   }
   morph::GlbOptions g;
   g.unit_m = float(bsp::kUnitM);
@@ -138,6 +181,36 @@ bool write_sprite(const vfs::PakEntry& e, const vfs::Pak& pak, std::span<const u
 }
 
 }  // namespace
+
+bool name_skins(std::span<const uint8_t> pack, const fs::path& dir,
+                const classic::content::Profile& profile, std::string* error) {
+  vfs::Pak pak;
+  if (!vfs::read_pak(pack, &pak, error)) return false;
+  for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.models)) {
+    morph::Model m;
+    std::string unread;
+    if (!morph::read_model(vfs::pak_file(pack, *e), e->path, &m, &unread)) continue;
+    const std::string name = classic::safe_name(classic::model_name(e->path));
+    const std::vector<std::string> outside = take_outside(m, pak, pack);
+    const std::vector<fs::path> places = skin_places(m, name, outside);
+    std::error_code ec;
+    size_t there = 0;
+    for (size_t k = 0; k < places.size(); k++) {
+      const fs::path from = dir / classic::skin_file(name, k), to = dir / places[k];
+      if (from != to && fs::exists(from, ec)) {
+        fs::create_directories(to.parent_path(), ec);
+        fs::rename(classic::luma_file(from), classic::luma_file(to), ec);
+        fs::rename(from, to, ec);
+      }
+      there += fs::exists(to, ec) ? 1 : 0;
+    }
+    if (there == places.size() && !places.empty() && !list_skins(dir, name, places)) {
+      *error = "cannot write " + (dir / classic::skins_list(name)).string();
+      return false;
+    }
+  }
+  return true;
+}
 
 bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palette,
                     const fs::path& dir, const ModelOptions& opts, const EnhanceOptions& textures,

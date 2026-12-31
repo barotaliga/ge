@@ -410,6 +410,10 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
       // Picked on DEMOS by a highlight or a player: from there, through his eyes.
       if (const auto from = std::exchange(r.early.demo_start, {}); play_ask) {
         if (from.eyes >= 0) bench.demo.track = from.eyes;
+        if (from.eyes < 0 && !from.who.empty()) {
+          bench.demo.track = -1;
+          playback.together.wanted = from.who;
+        }
         if (from.from_ms > 0) playback.seek_ask = static_cast<double>(from.from_ms) / 1000;
       }
       if (!attract) con_view.set_open(false);

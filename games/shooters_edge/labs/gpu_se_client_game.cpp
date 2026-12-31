@@ -41,6 +41,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/content/files.hpp"
@@ -63,6 +64,7 @@
 #include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/enhance/pipeline.hpp"
 #include "shooters_edge/enhance/texture.hpp"
+#include "shooters_edge/enhance/texture_set.hpp"
 #include "shooters_edge/games/q1/client/q1_campaign.hpp"
 #include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/games/q1/net/qw_game.hpp"
@@ -128,17 +130,15 @@ bool enhance_fixture(std::span<const uint8_t> pack, const std::filesystem::path&
   const std::filesystem::path dir = ge::classic::pack_dir(root, ge::assets::sha256_hex(pack));
   for (const ce::PackTexture& t : textures) {
     const ce::Enhanced e = ce::enhance_texture(t.name, t.indexed, t.width, t.height, palette);
-    const std::filesystem::path at = dir / "textures" / ge::classic::safe_name(t.name);
-    std::filesystem::create_directories(at);
-    const std::pair<const char*, const ge::assets::Image*> maps[] = {{"albedo", &e.albedo},
-                                                                     {"height", &e.height},
-                                                                     {"normal", &e.normal},
-                                                                     {"roughness", &e.roughness}};
-    for (const auto& [name, img] : maps) {
+    const std::filesystem::path file = ge::classic::texture_file(t.name);
+    const ge::assets::Image relief = ce::relief_of(e);
+    const std::pair<std::filesystem::path, const ge::assets::Image*> maps[] = {
+        {dir / file, &e.albedo}, {dir / ge::classic::relief_file(file), &relief}};
+    for (const auto& [at, img] : maps) {
       if (img->rgba.empty()) continue;
-      if (!gl::write_png((at / (std::string(name) + ".png")).string(),
-                         {img->width, img->height, img->rgba})) {
-        error = "cannot write " + (at / name).string();
+      std::filesystem::create_directories(at.parent_path());
+      if (!gl::write_png(at.string(), {img->width, img->height, img->rgba})) {
+        error = "cannot write " + at.string();
         return false;
       }
     }

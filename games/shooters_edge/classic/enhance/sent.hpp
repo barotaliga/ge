@@ -3,7 +3,7 @@
 // a browser packs each picture small and hands it over with the name it has in the cache, and the
 // page's viewer lays them out as a cache of its own, one folder a game:
 //
-//   <root>/sent/<game id>/textures/<name>/albedo.png    (its bytes a packed picture, not a PNG)
+//   <root>/sent/<game id>/upscaled/textures/<name>.png  (its bytes a packed picture, not a PNG)
 //
 // `content_cache` finds that folder by the game's id, since a page never holds the whole packs a
 // cache is keyed by, and every reader of cached.hpp takes a packed picture where it takes a PNG.
@@ -41,7 +41,7 @@ inline constexpr const char* kSentFolder = "sent";
 enum class SentPart : uint8_t { none, jpeg, zstd };
 
 struct SentPicture {
-  std::string path;  // "<game id>/textures/<name>/albedo.png"
+  std::string path;  // "<game id>/upscaled/textures/<name>.png"
   uint16_t width = 0, height = 0;
   SentPart colour = SentPart::none, fourth = SentPart::none;
   std::vector<uint8_t> colour_bytes;  // zstd: three bytes a texel

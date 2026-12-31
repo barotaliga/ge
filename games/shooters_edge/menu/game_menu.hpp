@@ -246,6 +246,10 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   std::string take_demo() { return std::exchange(demo_ask_, std::string()); }
   // Where the demo taken begins, and through whose eyes (its highlights, its players).
   ge::replay::RecordingStart take_demo_start() { return std::exchange(demo_start_, {}); }
+  // It and the other files of its match, it first.
+  std::vector<ge::replay::RecordingFacts> take_demo_copies() {
+    return std::exchange(demo_copies_, {});
+  }
   // DEMOS asked for a folder of the player's since the last call: the window opens the system's
   // chooser and hands its answer to `demos().folder_picked`.
   bool take_demo_folder() { return std::exchange(demo_folder_ask_, false); }
@@ -445,6 +449,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   LentCorners demo_corners_;  // the look's own buttons on the page, as last drawn
   std::string demo_ask_;      // the demo picked, the window not told yet
   ge::replay::RecordingStart demo_start_;
+  std::vector<ge::replay::RecordingFacts> demo_copies_;
   bool demo_folder_ask_ = false;
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
