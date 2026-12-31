@@ -518,10 +518,10 @@ TEST(both_looks_lay_every_page_out_clean) {
   const sm::ClassicLayout l = sm::q1_strip_layout(g.main(), art, 1280, 720);
   CHECK(l.strip && l.scale == 3);
   CHECK(l.items[1].y - l.items[0].y == 60);
-  // SELECT GAME and DEMOS have no words in the strip: each its own band, the strip's rows in
-  // between and after.
+  // SELECT GAME, DEMOS and FILMS have no words in the strip: each its own band, the strip's rows
+  // in between and after.
   CHECK(l.bands[0] == -1 && l.bands[1] == 0 && l.bands[2] == 1 && l.bands[3] == -1 &&
-        l.bands[4] == 2);
+        l.bands[4] == -1 && l.bands[5] == 2);
   CHECK(l.items[4].y - l.items[3].y == 60);
 
   // DEMOS and SELECT GAME set in the strips' own letters, each cut into its own picture, only on
@@ -554,7 +554,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   // Every letter its own columns, on the 24 px line (the tails below the 20 px row).
   for (const auto& [ch, img] : pack.letters) CHECK(img.height == 24 && img.width > 0);
   CHECK(root(art, nullptr).second == 0);
-  CHECK(root(pack, nullptr).second == 5 + 10);  // DEMOS, SELECT GAME (the space no picture)
+  CHECK(root(pack, nullptr).second ==
+        5 + 5 + 10);  // DEMOS, FILMS, SELECT GAME (the space no picture)
   CHECK(root(pack, &pack.glyphs).first < root(art, &art.glyphs).first);
   CHECK(sm::carved_text_width(pack, "Demos") > 0 && sm::carved_text_width(pack, "Demos!") == 0);
 

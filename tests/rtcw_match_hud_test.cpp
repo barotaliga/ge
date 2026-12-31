@@ -104,6 +104,9 @@ TEST(a_matchs_texts_and_words_reach_the_hud) {
   CHECK(v.match.side_scores[0] == 5 && v.match.side_scores[1] == 7);
   CHECK(v.match.chat.size() == 1 && v.match.notices.size() == 1);
   CHECK(v.match.page_chat.size() == 2 && v.match.page_chat[1].text == "Bo: ready");
+  // Shown by the match itself, the lines are for the console alone.
+  const auto& prints = play.demo.state.prints;
+  CHECK(prints.size() == 3 && std::ranges::all_of(prints, &cl::DemoPrint::quiet));
 
   Drawn d(v);
   CHECK(d.over("7:59"));

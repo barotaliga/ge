@@ -142,6 +142,26 @@ TEST(a_shared_style_is_drawn_in_the_marks_place) {
   look(match);
 }
 
+TEST(a_match_says_itself_whom_you_watch_and_that_you_only_watch) {
+  const auto told = [](int32_t side, int32_t flags) {
+    Tape<cn::RtcwMpRecords> t(60);
+    t.now.player.persistant[3] = side;
+    t.now.player.move_flags = flags;
+    t.begin();
+    t.tick();
+    Window w;
+    Watch play(std::move(t.file));
+    play.next();
+    CHECK(w.draw(play.demo.state));
+    const bool says = w.screen.says_watched();
+    w.screen.set_aside();
+    return says;
+  };
+  CHECK(!told(1, 0));  // a player's own eyes
+  CHECK(told(1, ge::classic::kRtcwFlagFollow));
+  CHECK(told(3, 0));  // SPECTATOR
+}
+
 TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {
   const auto look = [](auto& t, std::string_view own) {
     t.begin();

@@ -417,6 +417,8 @@ bool tv_demo_export(std::span<const uint8_t> replay, int player, std::vector<TvD
 template <class C>
 bool tv_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
                 TvDemoNotes& notes, std::string& error) {
+  const bool nobody = player == kNobody;
+  if (nobody) player = 0;
   notes = {};
   out.clear();
   TvState<typename C::Tv> state;
@@ -436,7 +438,8 @@ bool tv_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t
             if (state.players[p].present) player = int(p);
           if (player < 0) return true;
         }
-        if (player >= int(state.players.size()) || !state.players[size_t(player)].present)
+        if (player >= int(state.players.size()) ||
+            (!nobody && !state.players[size_t(player)].present))
           return true;
         return tv_demo_detail::write_frame<C>(o, state, player, notes, error);
       });

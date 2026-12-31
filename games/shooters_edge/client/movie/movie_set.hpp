@@ -1,0 +1,86 @@
+// SCENES A FILM MAKES ITSELF (docs/movies.md): a level with nobody in it, and the game's own
+// figures put on it by the film.
+//
+// - THE LEVEL is one moment of the game's own server run on the map alone (`record_set`): the
+//   server is played for `kSetS` with no socket and nobody in it, recorded to a file, and that
+//   recording's last frame is what stands there: its items, its lights, its doors. So a set is
+//   whatever the game itself puts on the map, and is drawn as any recording is.
+// - THE FIGURES (`MovieSet`) are written into a copy of that frame at each moment: a player's in a
+//   player's slot (his colours, his skin, what he carries), any other as an entity of its own, its
+//   frame that of the animation the film plays.
+// - SHOTS AND EFFECTS are the film's happenings turned into what the game's protocol would have
+//   told: an explosion's message, a missile's entity on its way, a sound started.
+//
+// ge:summary A film's own scenes: a level recorded empty, figures, shots and effects put on it
+// ge:keywords movie set film actors figures movie_set record_set empty-level machinima staged-scene
+// ge:skill shooter replay render
+// ge:test tests/shooters_edge_movie_set_test.cpp
+#pragma once
+
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "movie/moment.hpp"
+#include "movie/plan.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/movie/film_cast.hpp"
+
+namespace shooters_edge::client {
+
+inline constexpr double kSetS = 1.5;      // the level's own time a set is recorded for
+inline constexpr double kSetWarmS = 1.2;  // effects begun this long before a cut still show
+inline constexpr double kShotMostS = 8;   // a missile is not followed for longer
+
+// The game's server run on `map` with nobody in it and recorded into `file`; `folder`: the mod's
+// ("": the game's own). False with the reason in a player's words.
+bool record_set(const std::string& game, const std::string& basedir, const std::string& folder,
+                const std::string& map, const std::string& file, std::string& error);
+
+// A game's cast with the animations its files hold; what they do not hold left out.
+struct ReadCast {
+  FilmCast cast;
+  std::vector<std::vector<FilmClip>> clips;  // a figure's, in the cast's order
+};
+bool read_cast(const ClientModule* module, const GameAdapter& adapter, const SearchPath& files,
+               ReadCast& out);
+// The stage's figures, effects and things of it.
+void stage_cast(const ReadCast& cast, ge::movie::Stage& stage);
+
+class MovieSet {
+ public:
+  using Trace = std::function<double(const ge::core::Vec3& from, const ge::core::Vec3& to)>;
+
+  // The models the film needs put after those of `level` (an empty level's frame). `cast` and
+  // `level` are kept as they are given.
+  MovieSet(const ReadCast& cast, const DemoState& level, bool pitch_down);
+
+  // The models `plan`'s figures, shots and effects need, listed before the world is made with them.
+  void prepare(const ge::movie::Plan& plan);
+  const DemoState& level() const { return level_; }  // nobody in it
+  DemoState& shown() { return now_; }                // the last frame made
+
+  // The level with the film's figures at `now` and what began after `since_s` in its effects,
+  // `started` the sounds that did. `hide`: an actor not shown (whose eyes the camera is; -1 none).
+  const DemoState& frame(const ge::movie::Plan& plan, const ge::movie::Moment& now, double since_s,
+                         int hide, const Trace& clear, std::vector<DemoSound>& started);
+
+ private:
+  int model(const std::string& name);
+  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& a, double t, int& slot);
+  void missile(const std::string& name, int bits, const ge::core::Vec3& from,
+               const ge::core::Vec3& to, double share, int id);
+  DemoEntity& entity(int id);
+
+  const ReadCast& cast_;
+  DemoState level_, now_;
+  FilmScene scene_;  // for a game that puts it into the frame itself
+  bool pitch_down_ = false;
+  int base_ = 0;  // the first entity number of the film's own
+};
+
+}  // namespace shooters_edge::client

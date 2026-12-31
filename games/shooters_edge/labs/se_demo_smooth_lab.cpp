@@ -5,7 +5,8 @@
 // (demo_lerp.hpp, `demo_lerp 2`, the default). By default the demo is a multiview match written in
 // code (demo_write.hpp: a player walking a circle at a steady 320 units a second, recorded at 77
 // frames a second as a modern server writes them, a second one standing); `--file=<path>` reads a
-// real one (plain, packed or in an archive), `--track=<slot>` picks the view's player.
+// real one (plain, packed or in an archive), `--track=<slot>` picks the view's player, `--speed`
+// plays it slower or faster.
 //
 // What it shows: per picture, how far the view's eye moved on the plan (a steady walk should move
 // it the same each picture; a picture that repeats the last frame moves it 0 and the next one
@@ -110,7 +111,7 @@ cl::MatchScript walk(double fps, double seconds) {
 }
 
 // `how`: 0 each frame as read, 1 straight between frames, 2 with the speed carried across them.
-bool play(std::vector<uint8_t> bytes, int track, int how, double fps, Play& out,
+bool play(std::vector<uint8_t> bytes, int track, int how, double fps, double speed, Play& out,
           std::string& error) {
   const bool smooth = how != 0;
   cl::Timedemo t;
@@ -161,7 +162,7 @@ bool play(std::vector<uint8_t> bytes, int track, int how, double fps, Play& out,
     o.step = step;
   };
   for (int64_t i = 0; i < 4'000'000; i++) {
-    const cl::TimedemoStep st = cl::playdemo_step(t, 1.0 / fps, 1, error);
+    const cl::TimedemoStep st = cl::playdemo_step(t, 1.0 / fps, speed, error);
     if (st == cl::TimedemoStep::error) return false;
     if (st == cl::TimedemoStep::end) break;
     if (st == cl::TimedemoStep::new_level) {
@@ -239,6 +240,7 @@ Numbers numbers(const Play& p) {
 void run(gl::Lab& lab) {
   const std::string file = lab.arg("file");
   const double fps = std::max(1.0, lab.arg_num("fps"));
+  const double speed = std::max(0.01, lab.arg_num("speed"));
   const double rec_fps = std::max(1.0, lab.arg_num("record-fps"));
   const int track = static_cast<int>(lab.arg_num("track"));
   const double from = lab.arg_num("from"), span = std::max(0.1, lab.arg_num("seconds"));
@@ -256,12 +258,14 @@ void run(gl::Lab& lab) {
   const std::vector<std::pair<std::string, std::string>> in = {
       {"file", file.empty() ? "(a walk written in code)" : file},
       {"fps", to_fixed(fps, 0)},
+      {"speed", to_fixed(speed, 2)},
       {"track", std::to_string(track)}};
 
   Play raw, straight, smooth;
   std::string error;
-  if (!play(bytes, track, 0, fps, raw, error) || !play(bytes, track, 1, fps, straight, error) ||
-      !play(bytes, track, 2, fps, smooth, error)) {
+  if (!play(bytes, track, 0, fps, speed, raw, error) ||
+      !play(bytes, track, 1, fps, speed, straight, error) ||
+      !play(bytes, track, 2, fps, speed, smooth, error)) {
     lab.fail("se-demo-smooth: " + error, "next: check the file with the se-demo lab");
     return;
   }
@@ -421,6 +425,7 @@ const gl::LabSpec kSpec{
         {"track", "-1",
          "the slot the view rides in a multiview recording (-1: the lowest playing)"},
         {"fps", "60", "pictures a second the demo is drawn at"},
+        {"speed", "1", "how fast the demo plays (demo_speed): 0.25 slow motion, 4 fast"},
         {"record-fps", "77", "the written walk's frames a second (a modern server's default)"},
         {"from", "-1", "where the charts start, s of play (-1: the middle)"},
         {"seconds", "2", "how long the charts run, s"},
