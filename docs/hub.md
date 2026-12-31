@@ -280,6 +280,7 @@ there. What a game gives, and what the hub does with it:
 | `browse`, `known_masters` | Its servers browsed in its own protocol from its own masters, side by side with the others' (`browses.hpp`). Its masters and servers by hand are `hub_browse_master_<game>` and `hub_browse_server_<game>`; the settings with no game's name are the first game's. One game may fill only its share of the index, so a crowded one leaves the others room |
 | `open` | Its own files, opened once on a thread of their own (`games.hpp`), found from the `--content` word. A game whose files cannot be opened gives the reason in a visitor's words, and that is what stands in the picture's place |
 | `map_files`, `map_shown` | What a match on its map needs, and which of its maps the Play page lists |
+| `played_in_page` | False for a game that is only watched: the Play page and its form for a visitor's own map leave it out |
 
 **Each game's own files.** A demo's pack is made from the demo's own game, a match's from the
 match's: the Watch page hands the viewer only the map's pack. Two games may each have a map of one

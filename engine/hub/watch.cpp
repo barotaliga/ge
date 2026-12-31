@@ -611,7 +611,7 @@ std::string play_lists(const Site& site, const std::string& only, std::set<std::
                        int& waiting) {
   std::string h;
   for (const HubGame& g : site.games->list()) {
-    if (!g.map_files || (!only.empty() && g.id != only)) continue;
+    if (!g.map_files || !g.played_in_page || (!only.empty() && g.id != only)) continue;
     const GameFiles f = site.games->files(g.id);
     if (f.state == FilesState::open && f.maps->empty()) continue;
     if (f.state == FilesState::none && only.empty()) continue;
@@ -638,7 +638,7 @@ std::string own_map_form(const Site& site, const std::string& only) {
   if (several_games(site)) {
     h += "<select name=\"game\" aria-label=\"Its game\">";
     for (const HubGame& g : site.games->list())
-      if (g.map_files)
+      if (g.map_files && g.played_in_page)
         h += "<option value=\"" + html_escape(g.id) + "\"" + (g.id == only ? " selected" : "") +
              ">" + html_escape(g.name) + "</option>";
     h += "</select>";
@@ -707,7 +707,15 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
   }
   const std::string at = "/play/" + (game.empty() ? std::string() : game + "/");
   // On a hub that sends only free content any map may be the visitor's own.
-  const bool own_map = site.free() && (!several_games(site) || site.games->find(game) != nullptr);
+  const HubGame* const played = several_games(site) ? site.games->find(game) : nullptr;
+  const bool own_map = site.free() && (!several_games(site) || played != nullptr);
+  if (played != nullptr && !played->played_in_page) {
+    return not_found(spec, "Not played in a page",
+                     html_escape(played->name) +
+                         " is only watched here. The games to play are on <a "
+                         "href=\"/play\">the Play page</a>.",
+                     "Play");
+  }
   if (!map_name_ok(map) || (!own_map && std::find(maps.begin(), maps.end(), map) == maps.end())) {
     return not_found(spec, "No such map",
                      "The hub holds no map by that name. The maps are on <a "
