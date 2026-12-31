@@ -301,6 +301,15 @@ struct AskedElsewhere {
   bool joined = false;  // a server joined this frame
   bool demo = false;    // another demo asked for
 };
+// What `AskedElsewhere::demo` is told against: the demo waiting (`ask`) when it is the title's own
+// (`attract`), as it was before the frame's queued commands (`unfed`) when they asked for another
+// (`fed`); "" for any other, which is always an ask of the player's: the command line and a
+// commands file ask before the frame looks.
+inline std::string demo_asked_before(const std::string& ask, const std::string& unfed, bool fed,
+                                     bool attract) {
+  if (!attract) return {};
+  return fed && !unfed.empty() ? unfed : ask;
+}
 // The menu is put away for a map or a recording asked for this frame, typed in the console as
 // much as picked from a page: the player asked to see it. A title recording (`attract`) plays
 // behind the menu instead. A server joined puts it away the same way (typed in the console, or

@@ -451,8 +451,11 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
     if (console_ != nullptr) console_->print(line);
   q3_things_said().clear();
   const Q3DemoView* view = q3_demo_view(ds);
-  over_up_ = false;
+  over_up_ = says_watched_ = false;
   if (view == nullptr) return false;
+  says_watched_ =
+      (view->player.move_flags & ge::classic::kQ3MfFollow) != 0 ||
+      view->player.persistant[ge::classic::kQ3PersTeam] == ge::classic::kQ3TeamSpectator;
   // The server asked for the level's picture (`clientLevelShot`, after its `levelshot`): taken
   // once, and only for the server this window runs, so one elsewhere cannot write over the menus'
   // pictures.

@@ -434,6 +434,20 @@ TEST(a_line_printed_in_pieces_shows_as_one_line) {
   CHECK(lines.size() == 3 && lines[2] == "next");
 }
 
+TEST(a_line_the_games_own_screen_shows_is_for_the_console_alone) {
+  ge::audio::Synth synth;
+  cl::DemoHearing hearing(synth);
+  cl::DemoState s;
+  cl::DemoHeard h;
+  std::vector<std::string> lines;
+  std::vector<cl::HeardLine> kinds;
+  std::string centre;
+  h.prints = {{1, "Benny fell", true}, {2, "\n"}, {3, "Benny: gg\n"}, {2, "Match over\n"}};
+  hearing.frame(s, h, 0.1f, lines, centre, &kinds);
+  CHECK(lines.size() == 3);  // every line is there to print
+  CHECK((kinds == std::vector{cl::HeardLine::quiet, cl::HeardLine::chat, cl::HeardLine::news}));
+}
+
 TEST(a_demo_stopped_keeps_its_recordings_until_their_voices_have_faded) {
   // Escape stops a played demo while the audio thread still fades its voices: the recordings they
   // read must outlive the fade (freed at once, the render below reads freed memory under ASan).
