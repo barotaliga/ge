@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/layout.hpp"
 
 namespace ge::enhance {
 
@@ -43,8 +44,10 @@ bool rgba_mean(const std::vector<uint8_t>& px, double mean[3], bool stored = fal
 // The mean of the cache's enhanced albedo of `name` in linear light; false when there is none.
 bool cached_mean(const std::filesystem::path& cache, std::string_view name, double mean[3]) {
   if (cache.empty() || name.empty()) return false;
-  const std::optional<lab::Picture> pic =
-      lab::read_png((classic::texture_folder(cache, name) / "albedo.png").string());
+  const std::filesystem::path file = classic::texture_file(name);
+  std::optional<lab::Picture> pic;
+  for (const std::filesystem::path& dir : classic::program_dirs(cache))
+    if (!pic) pic = lab::read_png((dir / file).string());
   return pic && rgba_mean(pic->rgba, mean);
 }
 

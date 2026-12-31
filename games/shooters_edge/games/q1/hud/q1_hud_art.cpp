@@ -132,10 +132,12 @@ bool classic_art(const PictureFind& find, std::string_view where, HudArt* out, s
 
 bool classic_art(const std::filesystem::path& dir, HudArt* out, std::string* error) {
   const PictureFind find = [&dir](std::string_view name, ui::Image* img) {
-    return load_png(dir / (std::string(name) + ".png"), img);
+    const std::string file = std::string(name) + ".png";
+    // The enhanced letters lie beside the other pictures' folder.
+    return load_png(dir / file, img) || load_png(dir.parent_path() / "charsets" / file, img);
   };
   if (classic_art(find, dir.string(), out, error)) {
-    // The cache's enhanced folder (`pictures/enhanced/`) holds the same pictures at a whole
+    // The cache's enhanced folder (`upscaled/textures/wad/`) holds the same pictures at a whole
     // multiple of their size: the bar (320 art pixels wide) says which.
     if (out->bar.width >= 640 && out->bar.width % 320 == 0) {
       out->density = static_cast<float>(out->bar.width) / 320.0f;

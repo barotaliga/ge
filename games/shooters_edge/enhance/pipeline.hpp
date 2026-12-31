@@ -6,11 +6,12 @@
 //    `NOTICE.txt`.
 // 2. **pictures**: the pack's 2D art (pictures.hpp: the wad's pictures and font sheet, the
 //    `gfx/` pictures) in the palette's colours under `pictures/<name>.png`, unscaled, and
-//    drawn large (`enhance_picture`, at the textures' scale) under `pictures/enhanced/<name>.png`,
+//    drawn large (`enhance_picture`, at the textures' scale) into the drop-in folder (layout.hpp),
 //    with `pictures/index.txt`: the letters and the numbers first, so the menus are readable a
 //    moment into a run of many minutes.
 // 3. **textures**: every texture of every map in the pack (`maps/*.bsp`), once each by name,
-//    enhanced (texture.hpp) into `textures/<name>/`, with `textures/index.txt`: the pixels the map
+//    enhanced (texture.hpp) into the drop-in folder, with `textures/index.txt`, and a sky once more
+//    as its two layers: the pixels the map
 //    carries, or, for a family that keeps them outside, the texture's own wall texture file
 //    (`textures/<name>.wal`, a texture some face is drawn with). Its material is the map's sky and
 //    liquid marks, else the words of the content row (`Profile::words`). Textures nobody sees
@@ -19,16 +20,15 @@
 //    as glTF with enhanced skins under `models/`, sprites' frames under `sprites/`, and
 //    `replaced.txt`: what the engine draws in their place (replace.hpp).
 // 5. **sounds**: every sound in the pack (`sound/**.wav`) enhanced (sound.hpp) to 48 kHz 16-bit
-//    WAV under `sounds/` at the same relative path, with `sounds/index.txt`.
+//    WAV at the same relative path, with `sounds/index.txt`.
 // 6. **lightmaps**: each map's light (lightmaps.hpp) into `lightmaps/`, off the textures' means.
 //
 // **A full-colour game** (no palette in its row: Quake III Arena) is read in place through its
 // search path (`Source::files`); no pack is copied. Its textures are its maps' face pictures
 // (`files_textures`); its lightmaps rebake its 46 maps; its sounds are every WAV under the sounds'
 // folder; its models stage enhances every picture under the models' folder (the skins its models
-// name) into `skins/<safe name>/` the textures' way, with `skins/index.txt`; its pictures stage
-// draws large every picture under the pictures' folder with its alpha as drawn into
-// `pictures/enhanced/<path without the ending>.png` (`cached_picture`'s name).
+// name) into its own path the textures' way, with `skins/index.txt`; its pictures stage
+// draws large every picture under the pictures' folder with its alpha as drawn, likewise.
 //
 // A stage of textures or skins says before it starts when the disk has no room for them (an
 // uncompressed set: thousands of megabytes for a big game), and writes nothing.
@@ -51,6 +51,9 @@
 // (`<stage>.partial`, its key and each finished item) lets a rerun with the same key skip every
 // item already written, so a long bake goes on where it stopped; a changed key or `force` starts
 // the stage over. The pack and models stages have no journal.
+//
+// A cache of the earlier layout is moved over before the first stage (layout.hpp), and what the
+// move alone cannot give it is made: the skies' layers, the skins' names.
 //
 // ge:summary The enhancement pipeline's stages, the letters first, into the cache
 // ge:keywords pipeline stage pack textures lightmaps sounds models run skip force cache enhance
@@ -178,9 +181,11 @@ struct PackTexture {
 };
 // The palette and every drawn texture of every map in `pack` (the profile's maps), once each by
 // name, in the order the maps (sorted by path) and their texture lumps give; false with the reason.
+// `maps` (not empty) keeps only those maps.
 bool pack_textures(std::span<const uint8_t> pack, classic::Palette* palette,
                    std::vector<PackTexture>* out, std::string* error,
-                   const classic::content::Profile& profile = classic::content::q1_profile());
+                   const classic::content::Profile& profile = classic::content::q1_profile(),
+                   std::span<const std::string> maps = {});
 // A full-colour game's textures (Quake III Arena's): every map the search path holds, each
 // texture the one picture its faces show (content/open.hpp's `map_textures`, without the light a
 // material's later stages play over it: a sign that blinks), hidden and never-drawn ones left out,
