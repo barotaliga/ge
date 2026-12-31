@@ -190,7 +190,7 @@ TEST(its_look_draws_headings_and_held_rows_and_no_hidden_one) {
   CHECK(says(sm::rtcw_look_page(m, f, {}), "Deep"));
 }
 
-TEST(a_smaller_menu_shows_more_rows_or_stands_in_the_middle) {
+TEST(a_smaller_menu_takes_the_room_its_rows_need_and_stands_as_asked) {
   ui::Menu m;
   m.add_page("main");
   ui::Page& page = m.add_page("set", "Set");
@@ -202,18 +202,33 @@ TEST(a_smaller_menu_shows_more_rows_or_stands_in_the_middle) {
   const auto shown = [](const sm::RtcwLookPage& l) {
     return std::ranges::count_if(l.items, [](const ui::Rect& r) { return r.w > 0; });
   };
-  const sm::RtcwLookPage whole = sm::rtcw_look_page(m, f, {});
-  sm::OwnLookFrame frame;
+  sm::OwnLookFrame frame{.width = 1280, .height = 960};
+  const sm::RtcwLookPage whole = sm::rtcw_look_page(m, f, frame);
   frame.size.scale = 0.5f;
   const sm::RtcwLookPage spread = sm::rtcw_look_page(m, f, frame);
-  frame.size.fill = false;
+  frame.size.padding = 0.25f;
+  const sm::RtcwLookPage padded = sm::rtcw_look_page(m, f, frame);
+  frame.size.padding = 0, frame.size.fill = false;
   const sm::RtcwLookPage alone = sm::rtcw_look_page(m, f, frame);
-  CHECK(shown(whole) == 18 && shown(spread) == 38 && shown(alone) == 18);
-  // The rows keep the ground they had, or half of it, and are half as tall.
-  CHECK(spread.items[0].x == whole.items[0].x && spread.items[0].w == whole.items[0].w);
-  CHECK(alone.items[0].w == whole.items[0].w / 2);
+  frame.size.top = true;
+  const sm::RtcwLookPage top = sm::rtcw_look_page(m, f, frame);
+  CHECK(shown(whole) == 18 && shown(spread) == 35 && shown(alone) == 18 && shown(padded) == 18);
+  CHECK(spread.items[0].w == alone.items[0].w && alone.items[0].w == whole.items[0].w / 2);
   CHECK(spread.items[0].h == whole.items[0].h / 2 && alone.items[0].h == spread.items[0].h);
-  for (const ui::Rect& r : spread.items) CHECK(r.y >= 0 && r.bottom() <= 480);
+  // At the top the block's own top stands where the whole menu's does.
+  CHECK(top.items[0].y < alone.items[0].y && top.items[0].y > 112);
+  // The way back stays under the rows, and all of it under the banner.
+  for (const sm::RtcwLookPage* l : {&spread, &padded, &alone, &top}) {
+    for (const ui::Rect& r : l->items) CHECK(r.w == 0 || (r.y >= 112 && r.bottom() <= 470));
+    const float foot = l->items.back().y;
+    CHECK(foot - l->items[0].y > 0 && foot > l->items[16].bottom());
+  }
+  // A page whose rows fit takes no more, whatever is free.
+  frame.size = {.scale = 0.5f};
+  while (page.items.size() > 5) page.items.erase(page.items.begin());
+  page.focus = 0;
+  const sm::RtcwLookPage few = sm::rtcw_look_page(m, f, frame);
+  CHECK(few.items[0].w == alone.items[0].w && few.items[0].y == alone.items[0].y);
 }
 
 TEST(menu_modern_0_brings_its_own_menu) {
