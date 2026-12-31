@@ -98,7 +98,7 @@ struct TeamMatchOptions {
   std::vector<std::string> settings;
   uint32_t seed = 1;    // the mod's generator; fighter k's hands seed + 31 k
   bool record = true;   // keep the multiview recording
-  bool packed = false;  // record it packed (qw_record.hpp: a `.mvdz`)
+  bool packed = false;  // record it packed in zstd frames (qw_record.hpp)
   // Every player's own client recording twice: his client's, kept from before it connects, and
   // the server's of what it sent him (sv_demo_pov, qw_pov_record.hpp); in `TeamMatchReport::pov`.
   bool pov = false;

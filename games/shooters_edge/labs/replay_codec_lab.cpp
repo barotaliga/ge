@@ -4,9 +4,9 @@
 // this game's face into a version 2 file (`.ged`, client/demos/demo_v2.hpp) and unpacked again:
 // each must come back byte for byte. Beside it the same recording packed as today's packed demo
 // (zstd 19,
-// `.mvdz`) and by xz 6, with the sizes, the ratios and the face's pack and unpack times. The row's
-// bar (docs/goals/M57a.md): a multiview recording at most half its `.mvdz`, a 20-minute 4on4
-// unpacked in under a second.
+// `.mvd.zst`), by xz 6 and, a multiview one, as an MVDZ (`.mvdz`, games/q1/net/mvdz.hpp), with the
+// sizes, the ratios and the face's pack and unpack times. The row's bar (docs/goals/M57a.md): a
+// multiview recording at most half its zstd form, a 20-minute 4on4 unpacked in under a second.
 //
 // The round trips and the `.ged` sizes are deterministic (the coder writes the same bytes
 // everywhere); zstd's and xz's sizes are the libraries' and the times are measured.
@@ -35,8 +35,8 @@
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/mvdz.hpp"
 #include "vfs/lzma.hpp"
-#include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
 
 namespace {
@@ -62,11 +62,9 @@ bool read_file(const std::string& path, Input& in, std::string& error) {
     error = path + " does not open";
     return false;
   }
-  vfs::Unpacked u;
-  if (!vfs::unpack_one(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}), u, error,
-                       cl::demo_name))
-    return false;
-  in = {path.substr(path.find_last_of("/\\") + 1), std::move(u.bytes)};
+  std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(f), {});
+  if (!cl::unwrap_recording(bytes, error)) return false;
+  in = {path.substr(path.find_last_of("/\\") + 1), std::move(bytes)};
   return true;
 }
 
@@ -128,17 +126,20 @@ void run(gl::Lab& lab) {
     inputs.push_back(std::move(in));
   }
 
-  gl::LabTable table{"each recording as a replay file version 2, against today's packed demo",
-                     {"recording", "format", "MB plain", "MB .mvdz", "MB xz", "MB .ged",
-                      ".ged / .mvdz", "ratio", "kept as bytes", "pack s", "unpack s", "same"},
-                     {}};
+  gl::LabTable table{
+      "each recording as a replay file version 2, against today's packed demo",
+      {"recording", "format", "MB plain", "MB zstd", "MB xz", "MB .mvdz", "MB .ged", ".ged / zstd",
+       "ratio", "kept as bytes", "pack s", "unpack s", ".mvdz unpack s", "same"},
+      {}};
   gl::LineChart chart;
   chart.frame = {"HOW MANY TIMES SMALLER", "each recording by each packer", "plain size (MB)",
                  "ratio (plain / packed)"};
   chart.points = true;
   chart.spikes = false;
-  std::vector<gl::Trace> traces = {
-      {"zstd 19 (.mvdz)", {}, {}}, {"xz 6", {}, {}}, {"field codec (.ged)", {}, {}}};
+  std::vector<gl::Trace> traces = {{"zstd 19", {}, {}},
+                                   {"xz 6", {}, {}},
+                                   {"field codec (.ged)", {}, {}},
+                                   {"MVDZ (.mvdz)", {}, {}}};
   std::array<double, 256> spent{};  // the packed bytes by message id, every multiview recording
   double spent_total = 0;
   std::array<double, static_cast<size_t>(cl::DemoPart::count)> parts{};
@@ -164,9 +165,24 @@ void run(gl::Lab& lab) {
                    (error.empty() ? std::string() : ": " + error),
                "next: run tests/shooters_edge_demo_v2_test.cpp; find the first message the walk "
                "writes differently in client/demos/demo_v2.cpp. Skill: replay.");
-    const size_t mvdz = vfs::zstd_pack(in.bytes).size();
+    const size_t zst = vfs::zstd_pack(in.bytes).size();
     const size_t xz = vfs::xz_pack(in.bytes, 6).size();
-    const double half = static_cast<double>(ged.size()) / static_cast<double>(mvdz);
+    std::vector<uint8_t> mvdz;
+    double mvdz_s = 0;
+    if (rep.format == "multiview") {
+      std::string why;
+      bool came_back = shooters_edge::net::mvdz_pack(in.bytes, mvdz, why);
+      const auto t2 = std::chrono::steady_clock::now();
+      came_back = came_back && shooters_edge::net::mvdz_unpack(mvdz, back, why) && back == in.bytes;
+      mvdz_s = seconds_since(t2);
+      if (!came_back)
+        lab.fail("replay-codec: " + in.name + " did not come back from an .mvdz: " + why,
+                 "next: run tests/shooters_edge_q1_mvdz_test.cpp. Skill: shooter.");
+      traces[3].x.push_back(mb);
+      traces[3].y.push_back(static_cast<double>(in.bytes.size()) /
+                            static_cast<double>(mvdz.size()));
+    }
+    const double half = static_cast<double>(ged.size()) / static_cast<double>(zst);
     if (rep.format == "multiview") {
       for (size_t id = 0; id < 256; id++) spent[id] += rep.message_bytes[id];
       for (size_t p = 0; p < parts.size(); p++) parts[p] += rep.part_bytes[p];
@@ -177,15 +193,16 @@ void run(gl::Lab& lab) {
     const auto ratio = [&](size_t n) {
       return static_cast<double>(in.bytes.size()) / static_cast<double>(n);
     };
-    table.rows.push_back({in.name, rep.format, to_fixed(mb, 2),
-                          to_fixed(static_cast<double>(mvdz) / 1e6, 3),
-                          to_fixed(static_cast<double>(xz) / 1e6, 3),
-                          to_fixed(static_cast<double>(ged.size()) / 1e6, 3), to_fixed(half, 2),
-                          to_fixed(ratio(ged.size()), 2),
-                          std::to_string(rep.kept) + " of " + std::to_string(rep.records),
-                          to_fixed(pack_s, 2), to_fixed(unpack_s, 2), same ? "yes" : "NO"});
+    table.rows.push_back(
+        {in.name, rep.format, to_fixed(mb, 2), to_fixed(static_cast<double>(zst) / 1e6, 3),
+         to_fixed(static_cast<double>(xz) / 1e6, 3),
+         mvdz.empty() ? "-" : to_fixed(static_cast<double>(mvdz.size()) / 1e6, 3),
+         to_fixed(static_cast<double>(ged.size()) / 1e6, 3), to_fixed(half, 2),
+         to_fixed(ratio(ged.size()), 2),
+         std::to_string(rep.kept) + " of " + std::to_string(rep.records), to_fixed(pack_s, 2),
+         to_fixed(unpack_s, 2), mvdz.empty() ? "-" : to_fixed(mvdz_s, 3), same ? "yes" : "NO"});
     traces[0].x.push_back(mb);
-    traces[0].y.push_back(ratio(mvdz));
+    traces[0].y.push_back(ratio(zst));
     traces[1].x.push_back(mb);
     traces[1].y.push_back(ratio(xz));
     traces[2].x.push_back(mb);
@@ -193,8 +210,9 @@ void run(gl::Lab& lab) {
     if (k == 0) {
       lab.metric("match.plain-bytes", static_cast<double>(in.bytes.size()), "bytes");
       lab.metric("match.ged-bytes", static_cast<double>(ged.size()), "bytes");
+      lab.metric("match.mvdz-bytes", static_cast<double>(mvdz.size()), "bytes");
       lab.metric("match.records-kept", static_cast<double>(rep.kept), "count");
-      lab.metric("match.ged-per-mvdz", half, "x", gl::Det::measured);
+      lab.metric("match.ged-per-zstd", half, "x", gl::Det::measured);
     }
   }
   lab.table(table, gl::Det::measured);
@@ -232,18 +250,19 @@ void run(gl::Lab& lab) {
   lab.table(by_part, gl::Det::measured);
   lab.metric("round-trips", same_count, "count");
   lab.metric("recordings", static_cast<double>(inputs.size()), "count");
-  lab.metric("worst.ged-per-mvdz", worst_half, "x", gl::Det::measured);
+  lab.metric("worst.ged-per-zstd", worst_half, "x", gl::Det::measured);
   lab.metric("slowest.unpack-s-per-mb", slowest_unpack_per_mb, "s/MB", gl::Det::measured);
   chart.traces = traces;
   chart.rules = {};
   const std::vector<std::pair<std::string, std::string>> args = {{"minutes", lab.arg("minutes")},
                                                                  {"corpus", lab.arg("corpus")}};
-  lab.shot(
-      {"ratios", chart.frame.title,
-       "Each recording packed three ways: today's packed demo (zstd 19), xz, and the replay "
-       "file version 2 with the field codec. Higher is smaller.",
-       "the field codec's points well above zstd's and xz's for every multiview recording", args},
-      gl::to_picture(gl::line_chart(chart).plot), gl::Det::measured);
+  lab.shot({"ratios", chart.frame.title,
+            "Each recording packed: today's packed demo (zstd 19), xz, the replay file version 2 "
+            "with the field codec, and a multiview one as an MVDZ. Higher is smaller.",
+            "the field codec's and MVDZ's points well above zstd's and xz's for every multiview "
+            "recording",
+            args},
+           gl::to_picture(gl::line_chart(chart).plot), gl::Det::measured);
 }
 
 const gl::LabSpec kSpec{

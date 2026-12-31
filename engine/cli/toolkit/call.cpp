@@ -11,6 +11,7 @@
 #include "cli/toolkit/controls.hpp"
 #include "cli/toolkit/map.hpp"
 #include "cli/toolkit/mod.hpp"
+#include "cli/toolkit/movie.hpp"
 #include "cli/toolkit/pak.hpp"
 #include "cli/toolkit/pmove.hpp"
 #include "cli/toolkit/qc.hpp"
@@ -35,7 +36,7 @@ std::span<const Row> rows() {
   static const std::vector<Row> all = [] {
     std::vector<Row> v;
     for (std::span<const Row> group : {pak_rows(), qc_rows(), mod_rows(), map_rows(), pmove_rows(),
-                                       replay_rows(), controls_rows()})
+                                       replay_rows(), controls_rows(), movie_rows()})
       v.insert(v.end(), group.begin(), group.end());
     return v;
   }();

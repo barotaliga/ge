@@ -205,6 +205,10 @@ TEST(a_smaller_menu_gives_a_page_of_rows_the_room_it_frees) {
   };
   CHECK(shown(alone) == shown(whole) && shown(spread) >= shown(whole));
   for (const Rect& r : spread.items) CHECK(r.y >= 0 && r.bottom() <= 960);
+  half.size.top = true;  // the copy at the top, 5 % of the window under its edge
+  CHECK(sm::layout_q3(menu, *art, half).y == 48);
+  half.size.padding = 0;
+  CHECK(sm::layout_q3(menu, *art, half).y == 0);
 }
 
 TEST(a_page_of_doors_keeps_the_column_and_puts_the_way_back_in_the_corner) {

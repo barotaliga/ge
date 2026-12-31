@@ -286,6 +286,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   const ClassicArt* list_art() const;
   // Black under a list page in the own look out of a level, where the look's own pages are black.
   void own_backdrop(ge::ui::DrawList& list, int width, int height) const;
+  // What every page of a look with pictures of its own is drawn by: the window and the size.
+  OwnLookFrame own_frame(int width, int height, double t) const;
   ge::ui::Menu& main() { return main_; }
   // The game's own menu (its adapter's `menu`) in place of Quake's: the pages rebuilt. With
   // `files` and `menu_script` on, the table's menu script found there is read over it

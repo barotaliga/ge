@@ -717,7 +717,10 @@ TEST(a_round_decided_is_told_with_who_did_what) {
   m.kind.demo_match(m.game, told, demo, match);
   CHECK(demo.game == "rtcw" && !demo.mod);
   CHECK(match.mode_name == "Objective");
-  CHECK(match.winner && match.winner->team == "Allies");
+  md::Demo named;
+  m.kind.demo_game(m.game, named);
+  CHECK(named.game == "rtcw" && !named.mod);
+  CHECK(match.winner && match.winner->team == "allies");
   size_t met = 0;
   for (size_t n = 0; n < told.players.size() && n < match.players->size(); ++n) {
     const ge::net::ReportPlayer& p = told.players[n];
@@ -726,12 +729,12 @@ TEST(a_round_decided_is_told_with_who_did_what) {
     if (p.name == "Arthur") {
       ++met;
       CHECK(p.frags == 1 && p.team_kills == 1 && p.suicides == 1 && p.deaths == 1);
-      CHECK(p.team == "Allies" && to.stats && to.stats->kills == 1);
+      CHECK(p.team == "allies" && to.stats && to.stats->kills == 1);
       CHECK(to.stats->weapons.size() == 1 && to.stats->weapons[0].first == "venom");
-      CHECK(!to.left && to.more.size() == 1 && to.more[0].key == "x_ge_class");
+      CHECK(!to.left && to.role && to.more.empty());
     } else if (p.name == "Fritz") {
       ++met;
-      CHECK(p.team == "Axis" && p.deaths == 2 && to.stats->world_deaths == 1);
+      CHECK(p.team == "axis" && p.deaths == 2 && to.stats->world_deaths == 1);
     } else {
       ++met;
       CHECK(p.name == "Kenneth" && to.left == true && p.deaths == 1);

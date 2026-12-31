@@ -171,8 +171,9 @@ std::vector<std::string> hint_lines(const ge::ui::Page& page, size_t chars);
 ClassicLayout classic_screen(int width, int height);
 // The same for the art's own screen: Quake II's plates' 320 x 240 (above), else 320 x 200.
 ClassicLayout classic_screen(const ClassicArt& art, int width, int height);
-// ... and where the page's rows spread into the room a smaller menu frees (`menu_fill`).
-ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height);
+// ... and where the page's rows take the room a smaller menu frees (`menu_fill`, page_room.hpp),
+// being `needs` classic px taller than the screen's own room for them.
+ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height, float needs);
 // The glyphs a line across a page's screen holds.
 inline size_t line_chars(const ClassicLayout& l) {
   return 38 + static_cast<size_t>(l.more_across / 8);

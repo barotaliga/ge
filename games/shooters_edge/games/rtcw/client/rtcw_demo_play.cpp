@@ -709,6 +709,7 @@ template <class R>
 std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std::string& error) {
   r.file = d.bytes;
   r.at = d.pos;
+  const size_t block = d.pos;
   const RtcwDemoRead got = rtcw_demo_next(r, error);
   d.pos = r.at;
   if (got == RtcwDemoRead::error) return DemoRead::error;
@@ -724,8 +725,10 @@ std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std
   std::vector<std::string>& strings = r.stream.game.strings;
   // A hub's seat is shown an empty match while its server still lets it in: no level yet.
   const bool in_level = !strings[size_t(kTextServer)].empty();
-  if (r.news.game_state && in_level)
+  if (r.news.game_state && in_level) {
     new_level(d, p, strings, r.stream.game.baselines, r.stream.game.client);
+    rtcw_demo_began(r.file.subspan(block, r.at - block), d.state.recorded_start);
+  }
   for (int32_t n = r.news.first_command; n <= r.news.last_command; ++n)
     take_command(d, p, strings, r.stream.command(n));
   const bool drawn = r.news.snapshot_valid && in_level && d.state.levels > 0 &&

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "replay/metadata_block.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "vfs/unpack.hpp"
 
 namespace shooters_edge::client {
@@ -37,7 +38,7 @@ std::span<const uint8_t> demo_own_bytes(std::span<const uint8_t> file) {
 
 bool close_own_bytes(const std::vector<uint8_t>& file, CloseDemo close, std::vector<uint8_t>& own,
                      std::string& error) {
-  if (ge::vfs::wrapping_of(file) != ge::vfs::Wrapping::none) {
+  if (ge::vfs::wrapping_of(file) != ge::vfs::Wrapping::none || demo_packing_of(file) != nullptr) {
     error = "it is packed: unpack it first, the description goes inside the demo itself";
     return false;
   }

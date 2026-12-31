@@ -61,6 +61,9 @@ struct MatroskaOptions {
   std::string app = "ge";  // the muxing and writing app's name in the info
   int64_t cluster_ms = 1000;
   size_t cluster_bytes = size_t{16} << 20;
+  // MP4: the audio encoder's delay (6.5 ms of Opus) cut away by an edit list, which players honour
+  // and a video site may refuse. Without it the sound comes that much late.
+  bool edit_list = true;
 };
 
 // "webm" when every track's codec is one WebM allows, else "matroska".

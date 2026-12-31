@@ -1,0 +1,239 @@
+# Movies: films made in the game
+
+A film is a text file, `night.ges` (game engine script), that says who is there, where the cameras
+stand and what happens, a line at a time. It plays inside the game, can be paused and sought like a
+recording, and is saved as a video. Its actors are the game's own figures walked and spoken by the
+film, or the players of recorded matches (`.ged` and every format the game reads), or both.
+
+`engine/movie` (`ge::movie`) does all of it but the drawing: each game hands in what its figures can
+do and draws a moment (§ What a game hands in). Rows: M197 (this), M198 (title pages, fonts and
+transitions).
+
+## A first film
+
+Put this in the game's `movies` folder and type `movie_play night`:
+
+```
+movie "Night watch"
+game quake
+map e1m1
+picture 2.39                          # bars above and below, as in a cinema
+
+mark lift 480 -300 88                 # x y z as the game counts them (movie_where, getpos)
+mark hall 480 100 88 facing 90
+actor rook figure player holds shotgun at lift
+actor knox figure player colours 4 13 at hall
+camera wide at 560 -420 180 looks at rook lens 35
+camera low at 440 60 100 looks at knox lens 85 aperture 2
+
+scene "The lift"
+  fade in over 1 meanwhile
+  cut to wide
+  wide pushes in 60 over 4
+  rook walks to hall
+  rook says "Did you hear that?" voice rook-01.wav
+  cut to low
+  low dolly zooms to 0.4 over 1.5
+  effect explosion at lift
+  knox plays pain1
+  fade out over 1
+```
+
+The game stays open beside the text: save the file and the film goes on from the same moment with
+its new words. A line that does not read is named in the console with what may stand there, and the
+last good film stays up.
+
+## When things happen
+
+One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the
+next line until they are done; a cut, a camera's move, a look, a sound, an effect do not. A line that
+ends in `meanwhile` lets the next begin with it. `together` ... `end` begins every line in it at once
+and goes on when the last is done; `in order` ... `end` inside it is a run of lines.
+`at 1:02.5 <line>` begins a line that far into its scene, `on 0:41 <line>` when the scene's recording
+is there. Times are seconds or minutes and seconds.
+
+A **scene** is what the maker says it is: a stretch of the film with its own directions, and its own
+cameras, marks and config if it wants them.
+
+## What stands above the scenes
+
+| Line | What |
+| --- | --- |
+| `movie "<name>"`, `by "<who>"`, `game <game>`, `map <map>` | What it is and where it plays |
+| `picture 2.39` or `picture 16 to 9` | The picture's shape; without it the window's |
+| `fov 75`, `sensor 24` | The film's own field of view; the sensor's height in mm a lens is seen over |
+| `config <file>`, `set <name> <value>` | The look (§ Its look) |
+| `mark <name> <x> <y> <z> [facing <degrees or name>]` | A place by name |
+| `actor <name> figure <figure>` or `model <file>` | with `at`, `facing`, `skin`, `colours`, `holds`, `scale`, `hidden` |
+| `prop <name> model <file> at <place>` | Something that only stands, or is carried by the film |
+| `camera <name> at <place>` or `behind <actor> <n> [up <n>] [side <n>]` | with `looks at`, `facing`, `tilt`, `roll`, `lens`, `fov`, `zoom`, `aperture`, `focus on`, `focus <n>`, `handheld <0..1>` |
+| `demo <name> <file>`, `player <name> "<name in it or #n>"` | Recordings and who is in them |
+
+`mark` and `camera` may also stand in the scene that uses them.
+
+## The directions
+
+**Anyone:** `cut to <camera>`, `cut to eyes of <actor>`, `wait <t>`, `fade in|out over <t>`,
+`title "<words>" for <t>`, `music <file> [volume <n>] [over <t>]`, `music stops over <t>`,
+`sound <file> [at <place>]`, `effect <name> at <place>` or `from <place> to <place> [at speed <n>]`,
+`trigger <thing of the map>`, `speed to <n> over <t>` (a recording's).
+
+**An actor:** `walks to`, `runs to`, `moves to` (carried), `stands`, `appears [at]`, `leaves`,
+`looks at <who, and who>`, `looks ahead`, `turns to`, `says "<words>" [voice <file>]`,
+`plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`. Ways go round walls where the
+game knows a way; `via <mark>` says which.
+
+**A camera** has two things, where it is and what it is aimed at, and each moves on its own:
+
+| Line | On a film set |
+| --- | --- |
+| `pushes in 60`, `pulls back 60` | a dolly |
+| `slides left 40`, `rises 80`, `sinks 80` | a track, a crane |
+| `pans right 30`, `tilts up 10`, `rolls left 5` | the head turned |
+| `orbits rook 180` | round someone |
+| `moves to <place> via <place>` | travels its own way at its own pace, still aimed at whom it looks at |
+| `follows rook behind 90 up 30 side 20` | keeps by someone; a wall between them brings it nearer |
+| `looks at knox`, `looks at rook and knox` | aimed anew, over a time |
+| `lens to 85`, `zooms to 2`, `fov to 40` | the lens |
+| `dolly zooms to 0.4` | nearer while the lens widens: the one it looks at keeps their size and the room opens behind them (the "vertigo" shot) |
+| `focuses on knox`, `aperture to 1.8` | what is sharp, and how little else is |
+| `handheld 0.5`, `shakes 0.8 for 0.7` | a hand, a blast |
+
+Each takes `over <t>`, and begins and ends gently unless it says `evenly` or `suddenly`. A long lens
+wide open blurs what is before and behind; `aperture off` keeps everything sharp.
+
+## Films cut from demos
+
+```
+demo final  final-dm3.ged
+demo semi   semi-dm6.ged
+player ada  "Ada"
+camera high at 40 40 300 looks at ada lens 24
+camera chase behind ada 110 up 26
+
+scene "The quad" from final 4:12 to 4:20
+  music theme.flac volume 0.7
+  cut to chase
+  on 4:17 speed to 0.25 over 0.3      # slow motion as the rocket lands
+  on 4:18 cut to high
+  on 4:19 speed to 1 over 0.2
+scene "The same again" from final 4:16 to 4:19 at speed 0.5
+  cut to eyes of ada
+scene "Before it" from semi 1:02 to 1:09
+  camera near at 200 180 60 looks at ada lens 85
+  cut to near
+```
+
+A scene is any stretch of any demo, as short as wanted and as often as wanted, each time with other
+cameras. It lasts exactly its stretch, slowed or hurried as its `speed` lines say. Recordings of
+different maps may follow each other.
+
+## Its look
+
+`config night.cfg` above the scenes is for the whole film; in a scene, for that scene and over the
+film's. `set r_exposure 0.7` is one setting. They are in force while the film plays or is saved, and
+the player's own come back after it, however it ends; nothing is saved over them meanwhile, so a game
+that dies in the middle has them as they were.
+
+A film may be someone else's, so a config is read as a list of settings and never run. The
+renderer's settings, the view's and the volumes are taken; a command, a bind, an alias, a password, a
+server's or a name's setting is left out, and the console says which.
+
+## Sound
+
+Voices, sounds and music are `.wav` or `.flac` files, made in any program. A spoken line lasts as
+long as its voice, and the speaker's mouth moves by its loudness; without a file it stays up for a
+reader's time. The words are the subtitle (two lines at a time at most; `movie_save` writes them as
+an `.srt` too). Voices are heard from who speaks but never lost by distance, sounds from their place,
+music in stereo and lower while someone speaks. A file is looked for beside the film first, then
+among the game's own.
+
+## Playing one
+
+| Command | |
+| --- | --- |
+| `movie_play <file> [time]`, `movie_stop`, `movie_list` | from the game's `movies` folder, or by path |
+| `movie_pause`, `movie_seek 2:05`, `movie_seek -5`, `movie_speed 0.25` | |
+| `movie_where` | the time, the shot, and where the camera is as a film writes it |
+| `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
+| `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
+| `movie_save <file> [upload or editor] [size] [from] [to] [scene <scene>]` | § Saving it |
+| `movie_pack <file>` | § One file to pass on |
+
+| `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
+
+Outside the game: `ge movie check|show|pack`. Films do not play on a server someone else runs or
+under a competition's rules.
+
+## Looking at it
+
+Pictures go in `movies/stills`, none over another.
+
+- `movie_still` keeps the picture as it is now, `movie_still 0:12.4 4k` one of another time and size.
+- `movie_sheet scene 2` puts twelve pictures of a scene on one, evenly spread, each with its scene,
+  time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
+  shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
+- `movie_has night` lists what the game has for a film: its figures with their animations, effects,
+  things to hold, and for each recording who is in it and when each life began and ended.
+- `movie_save night rough scene 2` is a small quick video of one scene.
+
+Each takes a film by name too, plays none of it and ends: `movie_sheet night cuts`.
+
+## Saving it
+
+A film is saved picture by picture at its own rate, however long each takes to draw: none is dropped.
+
+**`upload`** (as it is without a word): one `.mp4` a video site takes as it is. H.264 by the machine's
+encoder (AV1 where it has none), a key picture every half second, stereo Opus at 384 kbit/s, the
+index first and no edit list, the subtitles in the picture. `movie_save night 4k60`.
+
+**`editor`**: a lossless `.mov` for Final Cut Pro, DaVinci Resolve or Premiere Pro. Every pixel is
+kept as it was drawn (QuickTime's Animation codec, 8-bit RGB, every picture a key picture), the sound
+is uncompressed 24-bit in three tracks (Voices, Effects, Music), and the subtitles are left out of the
+picture and written beside it as an `.srt`. It is the one lossless codec all three list for a Mac.
+It is large, at most:
+
+| | 30 a second | 60 a second |
+| --- | --- | --- |
+| 1920 x 1080 | 11 GB a minute | 22 GB a minute |
+| 3840 x 2160 | 45 GB a minute | 90 GB a minute |
+
+The save is refused at once when the disk has no room for it.
+
+## One file to pass on
+
+`movie_pack night` writes `night.gesz`: the film with its voices, music, models, configs and recordings,
+an ordinary zip. It plays by its name like a `.ges`. What the film names that is not in its folder
+is the game's own and is left out: whoever plays it has the game.
+
+## How it works
+
+`read_script` (script.hpp) → `make_plan` (plan.hpp: every line on the clock) → `moment_at(plan, t)`
+(moment.hpp: every figure, the camera, the lens, the words at `t`). Nothing is kept between two
+moments, so any time looks the same whether played to, sought or come to backwards; the lab `movie`
+holds it to that. Around it: footage.hpp (recordings and a scene's clock over them), look.hpp,
+soundtrack.hpp, words.hpp, film.hpp (saving), pack.hpp, deck.hpp (the console).
+
+## What a game hands in
+
+One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
+
+1. **`refuses`**: a player's words when joined to a server someone else runs, or under a
+   competition's rules; "" else.
+2. **`stage`**: called until it says ready. Load the film's `map` (none for a film of recordings
+   alone) with no player, no monsters thinking and no status bar, and fill the `Stage` (stage.hpp):
+   the axes and the unit; the `figures` with their animations named (from the model's own frame names:
+   `stand`, `run`, `pain1`), lengths, a walk's and a run's stride, the height of the eyes; `effects` with
+   how long each lasts; `things` a figure can hold; `stand` (a body dropped to the floor), `way` (the
+   bots' way finder) and `clear` (a trace); `footage`, which reads a recording through once and gives
+   every player's place, view and whether they are alive, 20 times a second or more.
+3. **Draw a `Moment`** in place of its own view when `frame(dt)` returns one: the actors by their
+   clips (`legs`, `upper`, mixed with the last by its share), what each holds, `under` (the effects by
+   their age, shots, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the
+   focus distance into the depth of field, then `draw_over` (words.hpp).
+4. **A recording's scene** (`Moment::source`): the recording read to `at_s`, forward or back, at
+   `speed`, on whatever map it is; its own free or following view replaced by the moment's camera, or
+   by the player `eyes` with their weapon and no status bar.
+5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
+   the effects' own noise between two times, `read` for a sound file of the game's.
+6. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
