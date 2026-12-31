@@ -431,7 +431,10 @@ config stays as it was; with none the series' config is the one reset), but keep
 played: `fs_basegame`, `fs_basedir_<id>`, `fs_artifacts_basedir`, `fs_game`), so a restart comes back
 to the same game; with a name it deletes that named config alone. `cfg_reset` is everything: every
 config (the series', each game's own file and own config) and the games set up, so the next start is
-a first run.
+a first run. Only the player's own word does that (typed, a key, a menu, the command line). In a
+file (a mod's `autoexec.cfg`, someone's config run with `exec`) either command puts the settings and
+keys back, keeps the games and deletes and saves nothing; in the files read at the start or when a
+game is loaded it is left out, with a line saying so (`ConfigsRunning`, `classic/game_configs.hpp`).
 
 **The config opened.** `cfg_open [name]` opens the player's config (the one the settings are saved
 to; with a name, `<name>.cfg` beside it) in the program the system opens a .cfg with, and
@@ -917,6 +920,10 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
   `start().who` is his name in the file `chosen()` is. P lists the same players for the keys. A look
   gives back where it drew each name (`Boxes::names`) and asks who is lit (`lit_player`); a game's
   own board does both through `RecordingsSetup::named_board`.
+- **Its pictures.** A `.ged` that carries small pictures (`docs/ged/README.md` § 9) shows them over the
+  scores in the panel: the closing scores' one, and its moments in a row with their times. A moment is
+  framed under the pointer, the foot says "Click to watch 4:46: the last flag", and a click plays from 5 s
+  before it. A game does nothing for it; one that takes all of the panel's room for its scores keeps it.
 - **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder

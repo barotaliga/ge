@@ -11,6 +11,7 @@
 #include <cstdlib>
 
 #include "shooters_edge/menu/config_pages.hpp"
+#include "shooters_edge/menu/films_page.hpp"
 #include "shooters_edge/menu/modern/modern_rows.hpp"
 #include "ui/menu_search.hpp"
 
@@ -45,6 +46,8 @@ constexpr PageTitle kPages[] = {
     {"quit", ""},
     {"server", "Server"},
     {"stream", "Streaming"},
+    {"films", "Films"},
+    {"film", "Film"},
 };
 
 // The pages with the foot under them.
@@ -217,6 +220,7 @@ const MenuTable* ModernMenu::build(const MenuTable& game, const Known& known) {
   rows.push_back(leave("configs"));
   if (!kept(kLoadConfigPage))
     for (const Entry& e : config_entries()) rows.push_back(restyled(e));
+  for (const Entry& e : films_entries()) rows.push_back(restyled(e));
   for (const std::string_view page : kSettingsPages) {
     if (kept(page)) continue;
     rows.push_back(

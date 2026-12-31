@@ -18,6 +18,7 @@
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
+#include "shooters_edge/menu/films_page.hpp"
 #include "shooters_edge/menu/main_menu_internal.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
@@ -143,6 +144,8 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         fill_load_config(*files, config_files(con, host.files));
     if (config_event(e, menu, con)) return Outcome::none;
   }
+  if (const FilmsAnswer films = films_event(e, menu, con); films.ours)
+    return films.close ? Outcome::close : Outcome::none;
   // The modern keys page has settings of its own under the keys.
   if (is_controls_page(e.page) &&
       (!table_of(host).modern_tree || find_entry(e.page, e.item, table_of(host)) == nullptr)) {

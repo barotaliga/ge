@@ -1,0 +1,37 @@
+{
+  "game": "example",
+  "game_version": -2,
+  "opening": [
+    ["map", "tower"],
+    ["mode", "1on1"],
+    ["server", "Example #1"],
+    ["start", "1798718400"],
+    ["player", "anna"],
+    ["player", "bo\u0009red"],
+    ["commands", "server"],
+    ["command_buttons", "attack jump"],
+    ["command_view", "degrees: pitch down, yaw left, roll right"],
+    ["command_move", "units a second: forward, right, up"],
+    ["command_weapons", "axe shotgun"]
+  ],
+  "game_bytes": "010203",
+  "tracks": [
+    {"number": 1, "kind": 3, "packing": 1, "name": "state"},
+    {"number": 4, "kind": 10, "packing": 1, "name": "commands"},
+    {"number": 5, "kind": 9, "packing": 0, "name": "radar"},
+    {"number": 9, "kind": 1, "packing": 0, "name": "metadata"}
+  ],
+  "blocks": [
+    {"number": 0, "time": 5000, "keyframe": true,
+      "pieces": [
+        {"track": 1, "time": 5000, "bytes": "01010101010101010101010101010101010101010101010101010101010101010101010101010101"},
+        {"track": 4, "time": 5000, "commands": [{"player": 0, "length": 13, "buttons": 1, "view": [0, 90, 0], "move": [320, 0, 0], "choice": 0, "mouse": [0, 0], "weapon": 2, "fired": 0}, {"player": 1, "length": 13, "buttons": 0, "view": [0, -45.5, 0], "move": [0, 0, 0], "choice": 2, "mouse": [-3, 7], "weapon": 1, "fired": 0}, {"player": 0, "length": 13, "buttons": 1, "view": [0, 90, 0], "move": [320, 0, 0], "choice": 0, "mouse": [0, 0], "weapon": 2, "fired": 2}]},
+        {"track": 4, "time": 5013, "commands": [{"player": 0, "length": 13, "buttons": 1, "view": [0, 91, 0], "move": [320, 0, 0], "choice": 0, "mouse": [0, 0], "weapon": 2, "fired": 0}, {"player": 1, "length": 13, "buttons": 0, "view": [0, -45.5, 0], "move": [0, 0, 0], "choice": 0, "mouse": [-3, 7], "weapon": 1, "fired": 0}, {"player": 0, "length": 13, "buttons": 3, "view": [0, 91, 0], "move": [320, 0, 0], "choice": 0, "mouse": [0, 0], "weapon": 2, "fired": 0}]},
+        {"track": 5, "time": 5000, "radar": {"players": [{"slot": 0, "name": "anna", "team": ""}, {"slot": 1, "name": "bo", "team": "red"}]}},
+        {"track": 5, "time": 5000, "radar": {"outline": [[-500, -500, 500, -500]]}},
+        {"track": 5, "time": 5250, "radar": {"places": [{"slot": 0, "flags": 0, "x": -120, "y": 40, "heading": 64}, {"slot": 1, "flags": 3, "x": 300, "y": -200, "heading": 192}]}}
+      ]
+    }
+  ],
+  "complete": false
+}

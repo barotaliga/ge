@@ -84,6 +84,7 @@
 #include "particles/effect.hpp"
 #include "render/beam.hpp"
 #include "render/beams.hpp"
+#include "render/dof.hpp"
 #include "render/explosions.hpp"
 #include "render/gas_globe.hpp"
 #include "render/haze.hpp"
@@ -753,6 +754,8 @@ struct FxFrame {
   // The players seen through walls (xray.hpp's demo_xray): set only while the window watches (TV,
   // a recording, a spectator's seat), never for a player in a live match; null draws none.
   const XraySettings* xray = nullptr;
+  // A film camera's blur before and behind its focus (client/movie); off for every other view.
+  ge::render::DofSettings lens;
   effects::Particles births;
   std::vector<LiquidHit> liquid_hits;        // this frame's rounds into a liquid
   std::vector<RoundHit> strikes;             // this frame's rounds into anything solid

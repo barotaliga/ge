@@ -17,6 +17,7 @@
 #include "camera/pose.hpp"
 #include "hud/crosshair.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -92,19 +93,25 @@ RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
 
 // The texts of every language are the multiplayer program's: its packs are opened for them alone
 // while the campaign's are the ones played.
+// The packs of the match (`match`) or of the campaign in the folder `played` was opened from;
+// false: there are none.
+static bool open_program(const SearchPath& played, bool match, SearchPath& out) {
+  namespace content = ge::classic::content;
+  const content::Profile* row = content::find_profile("rtcw");
+  const std::filesystem::path folder(played.folder);
+  const std::string name = folder.filename().string();
+  std::string why;
+  return row != nullptr &&
+         content::open_game_dir(folder.parent_path().string(), name == row->base_dir ? "" : name,
+                                out, why, *row, match);
+}
+
 void RtcwGameScreen::tell_language_files() const {
   if (files_ == nullptr) return hud::rtcw_language_files({});
   hud::rtcw_language_files([played = files_] {
-    namespace content = ge::classic::content;
     auto files = std::make_shared<SearchPath>();
-    const content::Profile* row = content::find_profile("rtcw");
-    const std::filesystem::path folder(played->folder);
-    const std::string name = folder.filename().string();
-    std::string why;  // no such packs: what is played has no other language
-    if (played->multiplayer || row == nullptr ||
-        !content::open_game_dir(folder.parent_path().string(), name == row->base_dir ? "" : name,
-                                *files, why, *row, true))
-      *files = *played;
+    // No such packs: what is played has no other language.
+    if (played->multiplayer || !open_program(*played, true, *files)) *files = *played;
     return [files](const std::string& path, std::string& text) {
       std::vector<uint8_t> store;
       const std::span<const uint8_t> bytes = find_file(*files, path, store);
@@ -131,6 +138,8 @@ void RtcwGameScreen::pictures(const ClassicPictures& pics) {
   own_things_ = pics.own_things;
   lent_marks_ = pics.crosshair;
   opened_ = false;  // the files are another game's, or their pictures are
+  other_ = {};
+  other_for_.reset();
   tell_language_files();
 }
 
@@ -184,20 +193,35 @@ bool RtcwGameScreen::tell_over(const RtcwDemoView& view, double t) {
   return true;
 }
 
+void RtcwGameScreen::follow_program(bool of_match) {
+  if (files_ == nullptr || other_for_ == of_match) return;
+  other_for_ = of_match;
+  const bool had = !other_.vfs.sources.empty();
+  other_ = {};
+  const bool has = files_->multiplayer != of_match && !files_->folder.empty() &&
+                   open_program(*files_, of_match, other_);
+  if (!has) other_ = {};
+  if (has || had) opened_ = false;
+}
+
 void RtcwGameScreen::open_files() {
   if (opened_ || files_ == nullptr) return;
   opened_ = true;
-  open_rtcw_hud_art(art, *files_, cache_);
+  const SearchPath& shown = other_.vfs.sources.empty() ? *files_ : other_;
+  std::filesystem::path cache = cache_;
+  if (&shown == &other_ && !cache.empty())
+    cache = other_.multiplayer ? ge::classic::program_dir(cache, true) : cache.parent_path();
+  open_rtcw_hud_art(art, shown, std::move(cache));
   if (own_things_) art.open = rtcw_own_pictures(std::move(art.open));
   if (guests_) art.open = rtcw_worn_pictures(guest_files(guests_), std::move(art.open));
   auto files = std::make_shared<RtcwPlayFiles>();
-  files->open = [from = *files_](const std::string& name, std::string& out) {
+  files->open = [from = shown](const std::string& name, std::string& out) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find_file(from, name, store);
     out.assign(bytes.begin(), bytes.end());
     return !bytes.empty();
   };
-  files->has = [from = *files_, worn = guest_files(guests_)](const std::string& name) {
+  files->has = [from = shown, worn = guest_files(guests_)](const std::string& name) {
     std::vector<uint8_t> store;
     return !find_file(from, name, store).empty() ||
            (worn && !find_file(*worn, name, store).empty());
@@ -408,6 +432,7 @@ bool RtcwGameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   says_watched_ = false;
   const RtcwDemoView* view = rtcw_demo_view(ds);
   if (view == nullptr) return false;
+  follow_program(view->release == ge::classic::RtcwRelease::kMulti);
   open_files();
   tell_menu(*view, lag != nullptr);
   level_over_ = ds.intermission;

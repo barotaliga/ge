@@ -22,6 +22,7 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "gen3/lag_graph.hpp"
@@ -103,6 +104,9 @@ class RtcwGameScreen final : public GameScreen {
 
  private:
   void open_files();
+  // A match's recording watched from the campaign's window is drawn with the match's packs, and the
+  // other way round.
+  void follow_program(bool of_match);
   void tell_language_files() const;
   // The lent mark that crosshair setting `n` picks, its picture put among the HUD's; null: none.
   const hud::RtcwLentMark* lent_mark(RtcwHudArt& into, int32_t n);
@@ -120,6 +124,8 @@ class RtcwGameScreen final : public GameScreen {
 
   ScreenSetup setup_;
   const SearchPath* files_ = nullptr;
+  SearchPath other_;               // the packs of the program `files_` is not; none: `files_` it is
+  std::optional<bool> other_for_;  // what `other_` was opened for: a match, or the campaign
   const Screen2D* shared_2d_ = nullptr;
   const std::map<std::string, std::string>* binds_ = nullptr;
   ge::console::Console* console_ = nullptr;

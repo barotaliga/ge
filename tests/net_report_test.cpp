@@ -115,7 +115,7 @@ TEST(report_damage_is_refused) {
 TEST(report_as_text_round_trips_and_refuses_what_is_not_hex) {
   std::string text, err;
   CHECK(gn::report_text(sample(), text, err));
-  CHECK(text.rfind("67654d52", 0) == 0);  // "geMR"
+  CHECK(text.rfind("4d544348", 0) == 0);  // "MTCH"
   gn::MatchReport back;
   CHECK(gn::report_from_text(text, back, err));
   CHECK(back.id == sample().id && back.players.size() == 2 && back.players[0].name == "Niclas");
