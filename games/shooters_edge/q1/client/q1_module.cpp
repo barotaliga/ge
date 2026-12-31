@@ -35,6 +35,7 @@ namespace {
 constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_flag)},
                                   {.effect = 32, .picture = int(SignArt::blue_flag)}};
 
+constexpr std::string_view kMetadataGames[] = {"quake", "quakeworld"};
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader,
                                                                  &kQ1MetadataReader};
 // Quake's recordings, or QuakeWorld's.
@@ -54,6 +55,7 @@ extern const ClientModule q1_client_module;
 const ClientModule q1_client_module{
     .id = "q1",
     .metadata_readers = kMetadata,
+    .metadata_games = kMetadataGames,
     .metadata_words = &metadata_words,
     .demo_trim = &demo_trim,
     .demo_begin_last = &q1_demo_begin,

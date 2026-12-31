@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "gen3/oob.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
 namespace shooters_edge::net {
@@ -81,7 +82,9 @@ void sent(Q3PovRecorder& r, const Q3ServerEnd& end, int slot, int32_t sequence,
   put_word(seat.bytes, sequence);
   put_word(seat.bytes, int32_t(message.size()));
   seat.bytes.insert(seat.bytes.end(), message.begin(), message.end());
-  seat.blocks++;
+  if (seat.blocks++ == 0 && seat.started_unix > 0)  // the game state says when it began
+    ge::classic::mark_game_state_start(seat.bytes, 0,
+                                       ge::classic::recorded_start_line(seat.started_unix));
 }
 
 }  // namespace

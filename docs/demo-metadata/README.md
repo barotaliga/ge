@@ -424,6 +424,22 @@ In this engine's `.ged` it is the word `metadata` among the closing words at the
 last 64 KiB and it is there. A recording that broke off, or is still being written, has no closing
 words: a reader has the opening ones (game, server, map, `start`) until it is closed.
 
+### 10.1 The date in a game's own format
+
+The classic formats have no place for the date, and a file's own time is lost when it is copied. A
+program that records one SHOULD add this line, and other programs pass over it:
+
+```
+//start 2026-12-30T22:37:33Z
+```
+
+It is the moment of the recording's first byte, UTC, ended by a newline. In Quake, QuakeWorld and
+Quake II it is a stuffed line (`svc_stufftext`; a console takes it for a comment) at the end of the
+first message or in one right after it. In Quake III it is plain bytes after the end of the game state's message,
+inside its block, where no client reads. A recording that goes on over several levels may have one at
+each level's start. A program that cuts the demo moves the first. A reader writes `start` from it
+with the source `recorded`.
+
 ## 11. Versions and additions
 
 - `version` stands before every member whose meaning may change, in a file, in an index and in a demo

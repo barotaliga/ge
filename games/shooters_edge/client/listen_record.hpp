@@ -91,6 +91,7 @@ struct ListenRecorder {
   int64_t plain = 0, flushed_at = 0;  // plain bytes recorded, and at the last flush
   int64_t frames = 0;                 // frames recorded
   double last_time = 0;               // the server's time at the last frame, s
+  int64_t began_unix = 0;             // the clock when it began, kept in the file (0: not told)
   double flushed_time = 0;            // the server's time at the last flush, s
   size_t prints_seen = 0, explosions_seen = 0;
   std::array<int, 32> frags{};

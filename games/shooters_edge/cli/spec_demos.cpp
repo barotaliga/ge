@@ -46,9 +46,9 @@
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_convert.hpp"
 #include "shooters_edge/client/demo_export.hpp"
+#include "shooters_edge/client/demo_facts.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_radar.hpp"
 #include "shooters_edge/client/demo_timeline.hpp"
@@ -148,7 +148,7 @@ bool write_bytes(const fs::path& f, std::span<const uint8_t> bytes) {
 
 std::string kib(size_t bytes) { return std::to_string((bytes + 512) / 1024) + " KiB"; }
 
-// What each recording is of and how it ended, as the DEMOS page lists it (client/demo_board.hpp).
+// What each recording is of and how it ended, as the DEMOS page lists it (client/demo_facts.hpp).
 int cmd_demos_show(gc::Ctx& ctx) {
   if (ctx.words.empty())
     return gc::refuse(ctx, 2, "demos show takes a recording's name or file, or several",
@@ -160,41 +160,44 @@ int cmd_demos_show(gc::Ctx& ctx) {
     const fs::path file = find_demo_file(ctx, word);
     if (file.empty())
       return gc::refuse(ctx, 1, "no recording is called '" + word + "'", "secli demos");
-    cl::DemoBoard b;
+    ge::replay::RecordingFacts f;
     std::string why;
-    if (!cl::read_demo_board_file(file.string(), b, why)) {
+    if (cl::list_demo_file(file.string(), nullptr, f, why) != cl::ListedDemo::read) {
       rows.push_back(json_obj({{"file", json_str(file.string())}, {"error", json_str(why)}}));
       text += file.filename().string() + ": " + why + "\n";
       continue;
     }
     const auto plain = [](const std::string& s) { return ge::classic::plain_text(s); };
-    const int length = static_cast<int>(b.length_s);
+    const auto score = [](int32_t n, const char* unknown) {
+      return n == ge::replay::kNoFigure ? std::string(unknown) : std::to_string(n);
+    };
+    const auto length = static_cast<long long>(std::max<int64_t>(0, f.duration_ms) / 1000);
     const std::string minutes = std::to_string(length / 60) + ":" + (length % 60 < 10 ? "0" : "") +
                                 std::to_string(length % 60);
     std::vector<std::string> teams, players;
-    text += file.filename().string() + "\n  " + b.map + "  " + b.mode + "  " + minutes +
-            (b.server.empty() ? "" : "  " + b.server) + "\n";
-    for (const cl::DemoTeamScore& t : b.teams) {
-      teams.push_back(json_obj({{"name", json_str(plain(t.name))}, {"score", json_num(t.score)}}));
-      text += "  " + plain(t.name) + " " + std::to_string(t.score) + "\n";
+    text += file.filename().string() + "\n  " + f.map + "  " + f.mode + "  " + minutes +
+            (f.server.empty() ? "" : "  " + f.server) + "\n";
+    for (const ge::replay::RecordedTeam& t : f.teams) {
+      teams.push_back(
+          json_obj({{"name", json_str(plain(t.name))}, {"score", score(t.score, "null")}}));
+      text += "  " + plain(t.name) + " " + score(t.score, "?") + "\n";
     }
-    for (const size_t i : menu::score_order(b.board)) {
-      const menu::ScoreRow& r = b.board.rows[i];
+    for (const ge::replay::RecordedPlayer& r : f.players) {
       players.push_back(json_obj({{"name", json_str(plain(r.name))},
                                   {"team", json_str(plain(r.team))},
-                                  {"score", json_num(r.score)},
+                                  {"score", score(r.score, "null")},
                                   {"spectator", ge::core::json_bool(r.spectator)}}));
-      text += "    " + (r.spectator ? std::string("watching") : std::to_string(r.score)) + "  " +
+      text += "    " + (r.spectator ? std::string("watching") : score(r.score, "?")) + "  " +
               plain(r.name) + (r.team.empty() ? "" : "  (" + plain(r.team) + ")") + "\n";
     }
     rows.push_back(json_obj({{"file", json_str(file.string())},
-                             {"game", json_str(b.game)},
-                             {"map", json_str(b.map)},
-                             {"title", json_str(plain(b.title))},
-                             {"mode", json_str(b.mode)},
-                             {"server", json_str(b.server)},
-                             {"recorder", json_str(plain(b.recorder))},
-                             {"start", json_num(static_cast<long long>(b.start_s))},
+                             {"game", json_str(f.game)},
+                             {"map", json_str(f.map)},
+                             {"title", json_str(plain(f.map_title))},
+                             {"mode", json_str(f.mode)},
+                             {"server", json_str(f.server)},
+                             {"recorder", json_str(plain(f.recorder))},
+                             {"start", json_num(static_cast<long long>(f.start_s))},
                              {"seconds", json_num(length)},
                              {"teams", json_arr(teams)},
                              {"players", json_arr(players)}}));
@@ -242,7 +245,9 @@ int cmd_demos_pack(gc::Ctx& ctx) {
   std::vector<uint8_t> packed, back;
   std::string error;
   client::DemoPackReport rep;
-  if (!client::pack_demo(bytes, packed, error, {}, &rep))
+  client::DemoPackOptions options;
+  options.name = file.filename().generic_string();
+  if (!client::pack_demo(bytes, packed, error, options, &rep))
     return gc::refuse(ctx, 1, "the recording does not pack: " + error, "report it with the file");
   if (!client::unpack_demo(packed, back, error) || back != bytes)
     return gc::refuse(ctx, 1, "the packed file does not give back the recording's bytes",
@@ -504,8 +509,10 @@ bool as_series_part(const fs::path& file, std::vector<uint8_t>& bytes, std::stri
     if (ge::replay::is_stream(bytes) || ge::replay::is_series(bytes)) return true;
   }
   std::vector<uint8_t> packed, back;
-  if (!client::pack_demo(bytes, packed, error) || !client::unpack_demo(packed, back, error) ||
-      back != bytes) {
+  client::DemoPackOptions options;
+  options.name = file.filename().generic_string();
+  if (!client::pack_demo(bytes, packed, error, options) ||
+      !client::unpack_demo(packed, back, error) || back != bytes) {
     error = file.string() + " does not pack as a replay file: " + error;
     return false;
   }
@@ -596,7 +603,9 @@ int cmd_demos_export(gc::Ctx& ctx) {
     // Not a replay file or a series: a plain multiview recording is one once packed.
     std::vector<uint8_t> packed;
     std::string why;
-    if (!client::pack_demo(bytes, packed, why) ||
+    client::DemoPackOptions options;
+    options.describe = false;  // packed only to be taken apart
+    if (!client::pack_demo(bytes, packed, why, options) ||
         !ge::replay::export_demos(packed, ask, formats, made, why))
       return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
                         "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "

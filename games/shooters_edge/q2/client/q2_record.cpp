@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/q2/server/q2_mvd2.hpp"
 #include "shooters_edge/q2/server/q2_mvd2_live.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -111,6 +112,7 @@ std::unique_ptr<GameRecording> q2_listen_recording(const Listen& l,
   if (l.map) opt.map_checksum = sv::q2_map_checksum(l.map->file);
   if (l.map && l.map->spec.brushes) sv::q2_sky(*l.map->spec.brushes, opt);
   if (places != nullptr) opt.stuffed = ge::classic::recorded_loc_lines(*places);
+  opt.stuffed.insert(opt.stuffed.begin(), ge::classic::recorded_start_now());
   if (company(l)) return std::make_unique<Q2Multiview>(l, opt);  // the companions' views too
   return std::make_unique<Q2Recording>(l, opt);
 }

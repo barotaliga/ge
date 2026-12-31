@@ -25,6 +25,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -108,6 +109,7 @@ struct Session {
     net = gn::make_sim_network(7, link);
     gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortServer));
     cn::ServerConfig cfg;
+    cfg.unix_time = [] { return int64_t{902491200}; };
     rules = sv::qc_runner_over(*qc);
     if (!cn::qw_start(server, rules, st, cfg, error)) return false;
     cn::pov_attach(server, &pov);
@@ -121,6 +123,7 @@ struct Session {
       if (classic) cc.ask[cn::ExtFamily::ge] = 0;
       cn::client_start(c[i], ct[i], gn::sim_address(0, cn::kPortServer), cc, 0);
       cn::record_start(own[i], false);  // before anything in band has come
+      own[i].start_line = ge::classic::recorded_start_line(902491200);  // as the server dates its
       c[i].record = &own[i];
     }
     for (int f = 0; f < kTicks; f++) {

@@ -14,6 +14,7 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "brush/map.hpp"
@@ -23,6 +24,7 @@
 #include "hub/upload.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/pov_files.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
@@ -66,7 +68,7 @@ std::shared_ptr<const br::Map> hall() {
   return map;
 }
 
-// A .dm2's blocks, the end mark left out.
+// A .dm2's blocks, the end mark and the line that says when it began left out.
 std::vector<std::vector<uint8_t>> blocks(const std::vector<uint8_t>& f) {
   std::vector<std::vector<uint8_t>> out;
   size_t at = 0;
@@ -75,6 +77,11 @@ std::vector<std::vector<uint8_t>> blocks(const std::vector<uint8_t>& f) {
     std::memcpy(&n, f.data() + at, 4);
     at += 4;
     if (n == 0xFFFFFFFFu || at + n > f.size()) break;
+    const std::string_view text(reinterpret_cast<const char*>(f.data()) + at, n);
+    if (text.starts_with("\x0b//start ")) {
+      at += n;
+      continue;
+    }
     out.emplace_back(f.begin() + static_cast<std::ptrdiff_t>(at),
                      f.begin() + static_cast<std::ptrdiff_t>(at + n));
     at += n;
@@ -103,6 +110,7 @@ struct Session {
     gn::open_sim_transport(st, net, gn::sim_address(0, cn::kPortQ2));
     cn::Q2NetConfig cfg;
     cfg.mvd.demos = demos;
+    cfg.unix_time = [] { return int64_t{902491200}; };
     if (!cn::q2_net_start(server, rules, st, cfg, error)) return false;
     // sv_demo_pov 1, as the server core turns it on (ServerGame::demo_pov)
     cn::q2_pov_set(server, true,
@@ -159,6 +167,11 @@ TEST(with_nothing_lost_each_block_is_the_player_s_own) {
     CHECK_MSG(same == mine.size(), std::to_string(same) + " of " + std::to_string(mine.size()));
     CHECK(f->bytes.size() >= 4 && std::memcmp(f->bytes.data() + f->bytes.size() - 4,
                                               "\xff\xff\xff\xff", 4) == 0);  // the end mark
+    const std::string_view text(reinterpret_cast<const char*>(f->bytes.data()), f->bytes.size());
+    const size_t at = ge::classic::find_recorded_start(text);
+    CHECK_MSG(
+        at < text.size() && text.substr(at, ge::classic::kRecordedDate) == "1998-08-07T12:00:00Z",
+        "the date it began");
   }
 }
 

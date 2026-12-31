@@ -239,10 +239,27 @@ class DemoGather {
   bool running_ = false, waited_ = false, paused_ = false;
   double closing_until_ = -1;
   std::string start_, start_source_;
+  std::string told_start_;  // the recording's own line about it, as read last
   const DemoState* state_ = nullptr;
   DemoRoster roster_;
 };
 
+// The demo began at `date`, as its recorder knew it: its matches' starts follow.
+void began_at(md::Demo& demo, std::string_view date);
+// What a `.ged` says of itself. `whole`: it carries its own description, and `told` is it; else
+// `told` holds the little its recorder wrote (when, where), when it `says` any.
+struct DemoSelf {
+  bool ged = false, whole = false, says = false;
+  md::Demo told;
+};
+DemoSelf demo_self(std::span<const uint8_t> file);
+// `d`, just opened from the file `self` is of, read by its game's `words`.
+bool read_opened_metadata(Demo& d, DemoWords& words, DemoSelf self, md::Demo& out,
+                          std::string& error);
+// A plain recording read for the `.ged` it is packed into: `told` is what whoever packs it knows,
+// believed before it. False when its game has no words, or it holds nothing.
+bool describe_recording(std::span<const uint8_t> recording, std::string_view name, md::Demo told,
+                        md::Demo& out);
 // `file` (unpacked, called `name`) read by its game's words; false with the reason when it does not
 // open or breaks off.
 bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md::Demo& out,
@@ -265,6 +282,9 @@ inline std::string_view campaign_end(const GatherMatch& m, const DemoState& next
 // The day a file's name tells, with the clock when it has one; "" none.
 std::string demo_named_date(std::string_view name);
 
+// `date`'s moment in Unix seconds, 0 when it is none: a clock without a zone is this machine's, so
+// a day reads back as it was written, and a day alone is its noon.
+int64_t date_here(std::string_view date);
 // `date` (a standard's, with or without a zone) `by_s` later; the same when it has no clock.
 std::string date_moved(std::string_view date, int64_t by_s);
 

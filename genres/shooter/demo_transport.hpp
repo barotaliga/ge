@@ -51,10 +51,19 @@ struct DemoTransport {
   double share_skip_ask = 0;  // a share of the demo on or back (`seek +10%`)
 };
 
+// A match of a demo that holds one or more: when it begins on the timeline, s, and what it was.
+struct DemoMatch {
+  double start_s = 0;
+  std::string what;
+};
+
 // What the words ask of the game: `tracked` hears a new `demo_track`, `highlights` lists the
 // demo's highlights (everyone's with `all`), `playing` says whether a demo plays (Quake II's
 // `seek` without one answers "Not playing a demo."). Any may be empty.
 struct DemoCalls {
+  // The playing demo's matches, in order (`demo_match`), and the timeline's time now, s.
+  std::function<std::vector<DemoMatch>()> matches;
+  std::function<double()> now_s;
   std::function<void(int track)> tracked;
   std::function<std::vector<std::string>(bool all)> highlights;
   std::function<bool()> playing;

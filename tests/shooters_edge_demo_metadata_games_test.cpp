@@ -17,7 +17,11 @@
 #include "core/json_tree.hpp"
 #include "json_schema.hpp"
 #include "replay/metadata.hpp"
+#include "replay/metadata_own.hpp"
+#include "replay/series.hpp"
+#include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demo_metadata.hpp"
+#include "shooters_edge/client/demo_trim.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/client/q1_metadata.hpp"
@@ -275,7 +279,10 @@ TEST(each_games_ged_reads_as_the_recording_it_came_from) {
   for (const auto& one : all) {
     Bytes ged;
     std::string error;
-    CHECK(cl::pack_demo(one.file, ged, error));
+    cl::DemoPackOptions options;
+    options.meta = {{"start", "1767092400"}, {"title", "the final"}};
+    options.name = one.name;
+    CHECK(cl::pack_demo(one.file, ged, error, options));
     if (!error.empty()) ge::test::fail(one.name, 0, error);
     const md::Demo from = read(one.file, one.name), to = read(ged, "a.ged");
     CHECK(to.game == one.game && to.recording && to.recording->type == "ged");
@@ -289,6 +296,44 @@ TEST(each_games_ged_reads_as_the_recording_it_came_from) {
       CHECK(of(to, b, who).score == p.score && of(to, b, who).deaths == p.deaths);
     }
   }
+}
+
+TEST(a_ged_describes_itself_and_so_does_what_is_cut_from_it) {
+  const Bytes files[] = {quake(4, true), quake2(), cl::write_q3_demo(quake3())};
+  for (const Bytes& file : files) {
+    Bytes ged, cut;
+    std::string error, why;
+    cl::DemoPackOptions options;
+    options.meta = {{"start", "1767092400"}, {"title", "the final"}};
+    CHECK(cl::pack_demo(file, ged, error, options));
+    md::Demo own;
+    CHECK_MSG(md::take_own(ge::replay::ged_meta(ged), own, why), why);
+    CHECK(own.start == "2025-12-30T11:00:00Z" && own.title == "the final");
+    CHECK(md::known(own.players).size() == md::known(read(ged, "a.ged").players).size());
+    CHECK(md::known(own.matches).size() == 1 && own.duration_ms.value_or(0) > 0);
+
+    const int64_t whole = own.duration_ms.value_or(0);
+    ge::replay::TrimCut kept;
+    CHECK_MSG(cl::trim_ged(ged, 0, whole / 2, cut, kept, error), error);
+    md::Demo shorter;
+    CHECK_MSG(md::take_own(ge::replay::ged_meta(cut), shorter, why), why);
+    CHECK(shorter.duration_ms.value_or(0) < whole && shorter.title == "the final");
+    CHECK(shorter.start && shorter.game == own.game);
+
+    // One nobody keeps goes without.
+    options.describe = false;
+    Bytes plain;
+    CHECK(cl::pack_demo(file, plain, error, options));
+    CHECK(!md::take_own(ge::replay::ged_meta(plain), own));
+  }
+}
+
+TEST(a_date_inside_the_recording_is_the_demos_start) {
+  Bytes file = cl::write_q3_demo(quake3());
+  gc::mark_game_state_start(file, 0, gc::recorded_start_line(1767092400));
+  const md::Demo d = read(file, "four.dm_68");
+  CHECK(d.start == "2025-12-30T11:00:00Z");
+  CHECK(only(d).map == "q3dm17");
 }
 
 TEST(a_recording_nobody_can_read_says_why) {

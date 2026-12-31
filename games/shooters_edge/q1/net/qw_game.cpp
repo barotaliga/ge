@@ -7,8 +7,11 @@
 // ge:test tests/shooters_edge_qw_game_test.cpp
 #include "shooters_edge/q1/net/qw_game.hpp"
 
+#include "replay/metadata.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/q1/net/qw_game_internal.hpp"
+#include "shooters_edge/q1/net/qw_stats.hpp"
+#include "shooters_edge/server/report_metadata.hpp"
 
 #include <utility>
 
@@ -383,6 +386,19 @@ bool match_report(void* g, ge::net::MatchReport& out) {
   return true;
 }
 
+// That match in the standard's words (docs/demo-metadata).
+void demo_match(const void* g, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
+                ge::replay::metadata::Match& match) {
+  const std::string& folder = static_cast<const Game*>(g)->cfg.gamedir;
+  demo.game = "quakeworld";
+  if (!folder.empty() && folder != "id1" && folder != "qw") demo.mod.emplace().id = folder;
+  sv::ReportNames names;
+  names.weapons = {"axe", "sg", "ssg", "ng", "sng", "gl", "rl", "lg"};
+  names.items = {"armor_green", "armor_yellow", "armor_red", "health_100", "quad", "pent", "ring"};
+  names.armed = true;
+  sv::add_report_stats(qw_stats_game(), names, r, match);
+}
+
 int seated(const void* g) {
   const Game& game = *static_cast<const Game*>(g);
   if (game.coop) return coop_seated(*game.coop);
@@ -626,6 +642,7 @@ gs::ServerGame make() {
   g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
   g.listing = listing_protocol("qw");
   g.match_report = match_report;
+  g.demo_match = demo_match;
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {
     sheet_rows(*static_cast<const Game*>(game), out);

@@ -22,6 +22,7 @@
 #include "shooters_edge/client/demo_eyes.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_info.hpp"
+#include "shooters_edge/client/demo_matches.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/hud/layout.hpp"
 
@@ -355,7 +356,13 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   console.set_command_related("autotrack", "cam_autotrack demo_track");
   ge::shooter::add_demo_transport(
       console, p,
-      {.tracked =
+      {.matches =
+           [&bench, &p] {
+             if (!p.matches) p.matches = demo_matches(bench.start);
+             return *p.matches;
+           },
+       .now_s = [&bench] { return bench.timeline.t; },
+       .tracked =
            [&bench, &console, &p](int track) {
              bench.demo.track = track;
              hook_event(console, "f_trackspectate");  // the camera locked on a player
@@ -382,6 +389,7 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.share_skip_ask = 0;
   p.plan = {};
   p.plan_state = 0;
+  p.matches.reset();
   p.match_starts = 0;
   p.watched = nullptr;
   p.keys_state = 0;
@@ -412,6 +420,7 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
   p.marked_for = -2;
   p.plan = {};
   p.plan_state = 0;
+  p.matches.reset();
   p.match_starts = 0;
   p.watched = nullptr;
   p.keys_state = 0;

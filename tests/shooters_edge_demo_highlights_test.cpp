@@ -344,6 +344,36 @@ TEST(demo_jump_goes_to_a_time_or_on_and_back_by_one) {
   CHECK(t.seek_ask < 0 && t.skip_ask == 10);
 }
 
+TEST(demo_match_lists_the_matches_and_goes_to_one) {
+  ge::console::Console con{false};
+  ge::shooter::DemoTransport t;
+  double now = 0;
+  ge::shooter::DemoCalls calls;
+  calls.matches = [] {
+    return std::vector<ge::shooter::DemoMatch>{{5, "dm2"}, {605, "dm4"}, {1300, "dm6"}};
+  };
+  calls.now_s = [&now] { return now; };
+  ge::shooter::add_demo_transport(con, t, calls);
+  con.run_now("demo_match");
+  CHECK(t.seek_ask < 0);  // the list alone
+  con.run_now("demo_match 2");
+  CHECK(t.seek_ask == 605);
+  now = 700;
+  con.run_now("demo_match next");
+  CHECK(t.seek_ask == 1300);
+  con.run_now("demo_match prev");
+  CHECK(t.seek_ask == 605);  // the start of the match being watched
+  now = 606;
+  con.run_now("demo_match prev");
+  CHECK(t.seek_ask == 5);
+  t.seek_ask = -1;
+  now = 1400;
+  con.run_now("demo_match next");
+  con.run_now("demo_match 4");
+  con.run_now("demo_match x");
+  CHECK(t.seek_ask < 0);
+}
+
 TEST(the_demo_clock_says_hours_minutes_and_seconds) {
   CHECK(cl::demo_clock_text(0) == "00:00:00");
   CHECK(cl::demo_clock_text(-3) == "00:00:00");

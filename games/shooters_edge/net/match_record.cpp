@@ -16,6 +16,7 @@
 #include <system_error>
 #include <vector>
 
+#include "core/file_time.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
@@ -352,6 +353,10 @@ bool remote_write_inputs(const Remote& r, const fs::path& qwd, fs::path& ged, st
   }
   // Each of the recording's commands matched to one sent, in order, by what it asked for.
   client::DemoPackOptions options;
+  options.name = qwd.filename().generic_string();
+  std::error_code no_time;
+  const fs::file_time_type closed = fs::last_write_time(qwd, no_time);
+  if (!no_time) options.ended_s = ge::core::unix_seconds(closed);
   size_t at = 0;
   constexpr size_t kLookAhead = 64;
   for (const client::CommandFrame& f : frames)
