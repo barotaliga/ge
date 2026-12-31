@@ -9,5 +9,5 @@ concepts: [move, rename, gen, generated-header, wgsl, leftover, clean-build, emb
 `kits/`, `games/<game>/kits/` or `games/`. A kit moved to a new root got a new header path while its sources
 still included the old one, and every local build passed: the header made before the move was still in `gen/`.
 The merge queue, building from nothing, failed on the first file.
-A move of directories is proven only by a build from an empty build folder (`rm -rf build/debug`; the compiler
+A move of directories is proven only by a build from an empty build folder (`make clean`; the compiler
 cache keeps that short), with `-DGE_FALL_LINE=ON` once when it touches a kit of Fall Line.
