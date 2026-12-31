@@ -168,7 +168,7 @@ void run(ge::lab::Lab& lab) {
     MenuView view;
     view.settle(m, layout_menu(m, main.w, main.h, st));
     shoot(advanced ? "settings-advanced" : "settings-simple",
-          advanced ? "A SETTINGS PAGE WITH ITS ADVANCED ROWS" : "THE SAME PAGE, SIMPLE",
+          advanced ? "THE SAME PAGE WITH ITS ADVANCED ROWS" : "A SETTINGS PAGE, SIMPLE",
           "BLOOM cannot be changed while the look is CLASSIC, and says so in its value's place. " +
               std::to_string(m.hidden_changed(m.top())) + " changed row(s) hidden.",
           advanced ? "three more rows; CLASSIC dimmed at BLOOM's right"

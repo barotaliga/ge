@@ -25,7 +25,8 @@
 // THE PLAYER'S SIZE (`MenuStyle::size`, menu_size.hpp) scales everything drawn, the small print
 // too. With `fill` the page still has the whole screen: more rows stand before it scrolls and the
 // column keeps the width it had at size 1, so values get the room the smaller words leave. Without
-// it the page is the size-1 page made smaller, in the middle of the screen.
+// it the page is the size-1 page made smaller, in the middle of the screen. The size is the one the
+// player asked for down to where a long page's words stop being readable; there it scrolls instead.
 //
 // An advanced row the menu does not show (`Menu::shown`) takes no room; its box is empty.
 //
