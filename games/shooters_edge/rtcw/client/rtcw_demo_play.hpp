@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -101,6 +102,13 @@ struct RtcwPagesTold {
   int32_t news = 0;    // what that was last: 1 a page, 2 an objective
 };
 
+// A player's death, as a match's server told everyone of it.
+struct RtcwDeath {
+  int32_t dead = 0;
+  int32_t by = -1;    // a player's number, the dead one's own for his own doing; -1 no player's
+  int32_t cause = 0;  // the multiplayer release's number
+};
+
 struct RtcwDemoView final : DemoModuleView {
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   int32_t time_ms = 0;
@@ -118,6 +126,7 @@ struct RtcwDemoView final : DemoModuleView {
   RtcwHeldSway sway;
   hud::RtcwHudMemory hud;
   hud::RtcwMatchTold match;          // of a multiplayer server alone
+  std::vector<RtcwDeath> deaths;     // told since the frame before
   int32_t message = 0, command = 0;  // the numbers of the snapshot and the newest server command
   bool held_back = false;            // the snapshot waited for the player's rate
   int32_t taken_item = 0;            // the row of what `hud.taken` names
@@ -137,6 +146,8 @@ struct RtcwDemoView final : DemoModuleView {
   std::vector<std::string> to_server;
 };
 
+// The release whose recording `bytes` are; none for anything else.
+std::optional<ge::classic::RtcwRelease> rtcw_recording_release(std::span<const uint8_t> bytes);
 // `d` begun on `bytes` when they are a recording of either release (ClientModule's `demo_begin`).
 bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d);
 // `d` begun with nothing read; its bytes are set. The release is the one whose reader takes the

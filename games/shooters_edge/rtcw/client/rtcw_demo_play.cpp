@@ -687,6 +687,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;
   view->match = p.match;
+  view->deaths = std::exchange(p.deaths, {});
   view->taken_item = p.taken_item;
   view->music = p.music;
   view->pages = p.pages;
@@ -755,13 +756,6 @@ bool opens_as(std::span<const uint8_t> bytes, gc::RtcwRelease release) {
   }
 }
 
-std::optional<gc::RtcwRelease> release_of(std::span<const uint8_t> bytes) {
-  if (opens_as<net::RtcwSpRecords>(bytes, gc::RtcwRelease::kSingle))
-    return gc::RtcwRelease::kSingle;
-  if (opens_as<net::RtcwMpRecords>(bytes, gc::RtcwRelease::kMulti)) return gc::RtcwRelease::kMulti;
-  return std::nullopt;
-}
-
 void glide(gc::RtcwTrajectory& to, const gc::RtcwTrajectory& from, float f, bool turns) {
   if (to.kind != gc::kRtcwTrInterpolate || from.kind != gc::kRtcwTrInterpolate) return;
   constexpr float kRound = 360;
@@ -825,8 +819,15 @@ JoinGreeting rtcw_play_greeting(std::string_view map) {
 
 void rtcw_play_starts() { ++shared_starts(); }
 
+std::optional<gc::RtcwRelease> rtcw_recording_release(std::span<const uint8_t> bytes) {
+  if (opens_as<net::RtcwSpRecords>(bytes, gc::RtcwRelease::kSingle))
+    return gc::RtcwRelease::kSingle;
+  if (opens_as<net::RtcwMpRecords>(bytes, gc::RtcwRelease::kMulti)) return gc::RtcwRelease::kMulti;
+  return std::nullopt;
+}
+
 bool rtcw_play_open(std::span<const uint8_t> bytes, Demo& d) {
-  const std::optional<gc::RtcwRelease> release = release_of(bytes);
+  const std::optional<gc::RtcwRelease> release = rtcw_recording_release(bytes);
   if (release) rtcw_play_begin(d, *release);
   return release.has_value();
 }
@@ -845,7 +846,7 @@ void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
 }
 
 void rtcw_play_begin(Demo& d) {
-  rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+  rtcw_play_begin(d, rtcw_recording_release(d.bytes).value_or(gc::RtcwRelease::kSingle));
 }
 
 const g3::ServerStream<net::RtcwMpRecords>* rtcw_match_stream(const Demo& d) {

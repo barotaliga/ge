@@ -389,7 +389,10 @@ bool rtcw_serve_bot_leaves(RtcwMpServe& serve, int slot) {
       !serve.bots->all[size_t(slot)].in)
     return false;
   serve.bots->all[size_t(slot)] = {};
+  std::vector<sv::RtcwMatchGone>& gone = serve.rules.match.gone;
+  const size_t before = gone.size();
   serve.rules_gone(slot);
+  if (gone.size() > before) gone.back().bot = true;
   serve.host.end.bots &= ~(uint64_t{1} << slot);
   return true;
 }

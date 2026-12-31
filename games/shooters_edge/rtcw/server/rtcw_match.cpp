@@ -454,6 +454,7 @@ void rtcw_match_begin(RtcwGameRules& r, int slot) {
   RtcwMatchPlayer& f = fighter_of(r, slot);
   f.entered_at = r.game.level_time;
   f.first_body = true;
+  f.tally = {};
   rtcw_match_logs(r, gc::log_enters(slot));
   std::array<int32_t, gc::kRtcwListEntries> kept{};
   kept[kRtcwMpKeptSpawns] = state_of(r, slot).persistant[kRtcwMpKeptSpawns];
@@ -682,6 +683,24 @@ void rtcw_match_left(RtcwGameRules& r, int slot) {
   const RtcwSeat& seat = r.seats[size_t(slot)];
   if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
     rtcw_match_let_go(r, slot);
+  if (seat.state != RtcwSeatState::kPlaying || !fights(seat.team) || !rtcw_match_fought(r) ||
+      r.match.round.ended)
+    return;
+  const RtcwMatchPlayer& f = fighter_of(r, slot);
+  r.match.gone.push_back({.name = seat.name,
+                          .team = seat.team,
+                          .play_as = f.play_as,
+                          .score = rtcw_match_points(r, slot),
+                          .ping = seat.ping,
+                          .played_ms = r.game.level_time - f.entered_at,
+                          .tally = f.tally});
+}
+
+int32_t rtcw_match_points(const RtcwGameRules& r, int slot) {
+  const RtcwMatchPlayer& f = r.match.players[size_t(slot)];
+  return f.watching != RtcwWatching::kNone
+             ? f.kept[kRtcwKeptScore]
+             : r.game.clients[size_t(slot)].persistant[kRtcwKeptScore];
 }
 
 bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {

@@ -150,6 +150,7 @@ void rtcw_match_end_round(RtcwGameRules& r, std::string_view why) {
   RtcwRound& round = r.match.round;
   if (round.ended || !rtcw_match_fought(r)) return;
   round.ended = true;
+  round.number = r.rounds.second ? 2 : 1;
   rtcw_match_logs_end(r, why);
   rtcw_set_text(r, kTextEnding, "1");
   if (r.set.game_type != gc::kRtcwGameStopwatch) return;

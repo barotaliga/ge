@@ -110,6 +110,27 @@ void settle_score(RtcwGameRules& r, int32_t victim, int32_t killer) {
   if (own && killer != victim) rtcw_match_may_complain(r, victim, killer);
 }
 
+// The fall of `victim` as the match's report has it.
+void tally(RtcwGameRules& r, int32_t victim, int32_t killer, int32_t cause) {
+  RtcwMatchTally& fell = r.match.players[size_t(victim)].tally;
+  ++fell.deaths;
+  if (!is_player(r, killer) || (killer == victim && gc::rtcw_mp_mishap(cause))) {
+    ++fell.mishaps;
+  } else if (killer == victim) {
+    ++fell.suicides;
+  } else if (RtcwMatchTally& did = r.match.players[size_t(killer)].tally;
+             one_side(r, victim, killer)) {
+    ++did.team_kills;
+  } else {
+    ++did.kills;
+    const auto has = std::ranges::find(did.by_cause, cause, &std::pair<int32_t, int32_t>::first);
+    if (has != did.by_cause.end())
+      ++has->second;
+    else
+      did.by_cause.emplace_back(cause, 1);
+  }
+}
+
 }  // namespace
 
 void rtcw_match_score(RtcwGameRules& r, int32_t slot, int32_t points) {
@@ -136,6 +157,7 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   told.r.sv_flags = kRtcwSvBroadcast;
   rtcw_match_logs_kill(r, blow.target, killer, blow.cause);
   ++ps.persistant[kRtcwKeptDeaths];
+  tally(r, blow.target, killer, blow.cause);
   rtcw_match_drop_live(r, blow.target);
   settle_score(r, blow.target, killer);
   // The fallen look at the scores, as do those who watched them from among the watchers.

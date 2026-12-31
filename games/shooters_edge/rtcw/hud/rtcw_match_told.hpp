@@ -93,6 +93,7 @@ struct RtcwMate {
 struct RtcwScoreRow {
   int32_t client = 0, score = 0, ping = 0, minutes = 0, flags = 0, powers = 0, play_as = 0,
           lives = -1;
+  bool operator==(const RtcwScoreRow&) const = default;
 };
 
 struct RtcwSaidLine {
