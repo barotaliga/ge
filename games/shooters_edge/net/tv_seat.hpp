@@ -6,7 +6,7 @@
 // QuakeWorld's answer says who only watches, so its seat needs no name of its own.
 //
 // ge:summary Our TV's seat on a server it watches: its name, and it marked in a status answer
-// ge:keywords tv seat spectator watcher name roster status-answer mark_tv_seats kTvSeatName
+// ge:keywords tv seat spectator watcher name roster status-answer mark_tv_seats is_tv_seat
 // ge:skill net
 // ge:test tests/shooters_edge_hub_plays_test.cpp
 #pragma once
