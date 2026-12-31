@@ -286,7 +286,7 @@ did (`controls_file.hpp`, `controls_tape.hpp`, `platform/controls_deck.hpp`, row
 | Command | What it does |
 | --- | --- |
 | `controls_record [name]` | starts, from where the player stands; again, or `controls_stop`, stops and says where the file is |
-| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `clock`, `fast`, `nolook`, `nosettings`, `quit`, `report=<file>` |
+| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>` |
 | `controls_play_here <name>` | the movement alone, from where the player stands on the map they are on: for a key (`bind f6 "controls_play_here jump"`) |
 | `controls_at <s> <command>` | a command that far into the play-back: a screenshot, a `profile` |
 | `controls_folder` | the folder shown in the file manager |
@@ -315,8 +315,39 @@ none.
 
 **What a game does** (`ControlsHost`): one deck beside its devices; `deck.frame` right after
 `poll_input`, and the clock it returns for the frame's length and for how long a key was held;
-`describe` (the map, the skill, the seed), `place`, `load`, `ready`, `put`, `to_game`, `folder` and
+`describe` (the map, the skill, the seed), `place`, `sense` (scripts and the log), `load`, `ready`, `put`, `to_game`, `folder` and
 `refuses_play`; `close` before it saves its settings.
+
+## Movement scripts
+
+A MOVEMENT SCRIPT is a move written from nothing, for an agent or a player with a text editor
+(`move_script.hpp`, the `move-scripts` skill). It plays by the same `controls_play` and
+`controls_play_here`, with a recording's head (`map`, `set`, `bind`, `start`) and steps below it:
+
+| Step | What it does |
+| --- | --- |
+| `hold w space`, `release w`, `release all`, `tap space [ms]` | keys and mouse buttons |
+| `turn 90 [-10]`, `look 0 90`, `face x y [z]`, each `[over ms] [meanwhile]` | the view turned by that much, to a pitch and a yaw, to a point |
+| `track x y [z]` | the view kept on a point until the next turning |
+| `wait 500`, `until <test> [for s]`, `check <test>` | time, a wait for something to be so, a test that ends the script |
+| `say`, `run <command>`, `repeat 4` ... `next`, `pictures 10` | a line in the log, a console command, a loop, each picture's length |
+
+The tests read where the player is (`x`, `y`, `z`, `near x y within r`), how he moves (`speed`,
+`up`, `ground`, `air`, `still`), where he looks (`pitch`, `yaw`) and how he is (`health`, `dead`,
+`in lava`, `dry`), joined with `and`.
+
+**He is steered by where he is.** The game answers `ControlsHost::sense` before every picture, and a
+turning sends the mouse counts that are still missing, whole ones as a mouse does, so aim help, a
+clamped pitch or a scale that is a little off leaves no error behind. An `until` that never comes
+true fails after its limit, with the place, the view and the speed in the reason.
+
+### The log
+
+`controls_play <file> log` prints what happens, for a script and a recording alike, a line each,
+every one beginning `controls` and the seconds (`controls_log.hpp`): the file's line as it begins,
+where the player is four times a second (`log=0.05`: that often; `log=0`: never), and what befell
+them: left the ground, landed (how long, how far, how high), hurt, died, stuck, moving again, entered
+or left a liquid, carried by a teleporter. Without the word nothing is printed.
 
 ## Fall Line played by hand
 

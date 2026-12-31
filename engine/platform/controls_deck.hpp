@@ -11,10 +11,15 @@
 //       nolook     this machine's own look (the r_ settings), as for a machine that draws in
 //       software nosettings this machine's own settings and keys     quit   leave the game when it
 //       ends report=<file>   what happened, as JSON
+//       log   each line as it begins, and what happens to the player, in the console; log=<s>:
+//       where he is every so often (0.25 s when not said, 0 never)
 //   controls_play_here <file> [clock] [fast]   the controls alone, from where the player stands on
 //                            the map he is on: no map loaded, nobody moved. To bind to a key.
 //   controls_at <seconds> <command>   run a command that far into the next or running play-back
 //   controls_folder          the folder shown in the file manager
+//
+// The file may be a MOVEMENT SCRIPT instead (input/move_script.hpp): moves written from nothing,
+// played by the same two commands with the same words.
 //
 // The file is text to read and to change (input/controls_file.hpp). Stopped, it loses its noise,
 // and a game started from a terminal prints it there whole, to copy.
@@ -38,6 +43,7 @@
 // ge:summary Console commands and frame hook that record a player's controls and play them back
 // ge:keywords controls_record controls_stop controls_play controls_at controls_folder controls-deck
 // ge:keywords controls_play_here bind-recording macro-movement controls-host reproduce-bug
+// ge:keywords movement-script play-log controls-sense
 // ge:keywords replay-input drive-player record-input playback report
 // ge:skill input
 // ge:test tests/platform_controls_test.cpp
@@ -55,7 +61,9 @@
 
 #include "console/console.hpp"
 #include "console/settings_loan.hpp"
+#include "input/controls_log.hpp"
 #include "input/controls_tape.hpp"
+#include "input/move_script.hpp"
 #include "input/state.hpp"
 #include "platform/window.hpp"
 
@@ -82,6 +90,9 @@ struct ControlsHost {
   std::function<void(const input::ControlsStart&)> put;
   // Where the player is; none with no map.
   std::function<std::optional<input::ControlsPlace>()> place;
+  // How the player stands now, and what a mouse count turns his view by; none with no map. A
+  // movement script needs it, and the log.
+  std::function<std::optional<input::ControlsSense>()> sense;
   // The console and the menus closed: a recording begins and is played with neither up.
   std::function<void()> to_game;
   // The game's folder: recordings go to `controls` in it.
@@ -117,10 +128,17 @@ class ControlsDeck {
   void end_record();
   void begin_play(uint64_t clock);
   void end_play(std::string_view how, input::Queue* q);
+  void play_script(uint64_t now, input::Queue& q);
+  void log_frame(const std::optional<input::ControlsSense>& sense);
+  std::optional<input::ControlsSense> sense() const;
+  double played_seconds() const { return script_ ? runner_.seconds() : player_.seconds(); }
   void play_frame(uint64_t now, InputSnapshot& in, input::Queue& q);
   bool borrows(const console::Cvar& v) const;
   void borrow_settings();
+  void run_due();
+  void log_tape(const input::ControlsFrame& f);
   void report(std::string_view how);
+  void report_script(std::string_view how);
   std::filesystem::path folder() const;
 
   console::Console& console_;
@@ -140,6 +158,11 @@ class ControlsDeck {
   input::ControlsFile tape_;
   std::vector<uint8_t> state_;
   input::ControlsPlayer player_;
+  std::optional<input::MoveScript> script_;  // instead of the tape, whose `start` is its head
+  input::MoveRunner runner_;
+  std::optional<input::ControlsLog> log_;
+  std::string holding_;
+  std::vector<std::string> held_names_;
   input::ControlsPace pace_ = input::ControlsPace::frames;
   bool settings_ = true, look_ = true, quit_ = false;
   bool here_ = false;  // from where the player stands: no map, no place, nothing of the server's

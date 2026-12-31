@@ -21,6 +21,7 @@
 #endif
 
 #include "core/safe_path.hpp"
+#include "input/names.hpp"
 #include "platform/reveal.hpp"
 
 namespace ge::platform {
@@ -142,13 +143,16 @@ ControlsDeck::ControlsDeck(console::Console& console, ControlsHost host)
                        [this](Console&, const Args&) { want_stop_ = true; });
   console_.add_command(
       "controls_play",
-      "<file or last> [clock] [fast] [nolook] [nosettings] [quit] [report=<file>]: plays recorded "
-      "controls. The map loads and your player does what was recorded; ESCAPE stops it.",
+      "<file or last> [clock] [fast] [nolook] [nosettings] [quit] [log] [report=<file>]: plays "
+      "recorded controls or a movement script. The map loads and your player does what it says; "
+      "log "
+      "tells it line by line; ESCAPE stops it.",
       [this](Console&, const Args& a) { ask_play(a, false); });
   console_.add_command(
       "controls_play_here",
-      "<file or last> [clock] [fast]: plays recorded controls from where you stand, on the map you "
-      "are on. Bind it to a key to repeat a move; ESCAPE stops it.",
+      "<file or last> [clock] [fast] [log]: plays recorded controls or a movement script from "
+      "where "
+      "you stand, on the map you are on. Bind it to a key to repeat a move; ESCAPE stops it.",
       [this](Console&, const Args& a) { ask_play(a, true); });
   console_.add_command("controls_at",
                        "<seconds> <command>: runs a command that far into a recording being "
@@ -291,6 +295,7 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
   quit_ = false;
   here_ = here;
   report_.clear();
+  log_.reset();
   const bool operators = console::operators_words(a.source, a.where);
   for (size_t i = 2; i < a.size(); i++) {
     const std::string& w = a[i];
@@ -304,11 +309,15 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
       settings_ = false;
     else if (w == "quit")
       quit_ = true;
+    else if (w == "log")
+      log_.emplace();
+    else if (w.starts_with("log=") && std::atof(w.c_str() + 4) >= 0)
+      log_.emplace(std::atof(w.c_str() + 4));
     else if (w.starts_with("report=") && operators)
       report_ = path_of(w.substr(7));
     else {
       console_.print(a[0] + " does not know \"" + w +
-                     "\". It takes clock, fast, nolook, nosettings, quit and report=<file>.");
+                     "\". It takes clock, fast, nolook, nosettings, quit, log and report=<file>.");
       return;
     }
   }
@@ -343,12 +352,21 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
     return;
   }
   std::string error;
+  const std::string text = text_of(file);
   tape_ = {};
-  if (!input::read_controls(text_of(file), tape_, error)) {
+  script_.reset();
+  if (input::is_moves(text) ? !input::read_moves(text, script_.emplace(), error)
+                            : !input::read_controls(text, tape_, error)) {
     fail(path_words(file.filename()) + ": " + error);
     return;
   }
-  if (tape_.frames.empty()) {
+  if (script_) {
+    tape_.start = script_->start;
+    if (!host_.sense) {
+      fail("This game can't play movement scripts.");
+      return;
+    }
+  } else if (tape_.frames.empty()) {
     fail(path_words(file.filename()) + " holds no controls: it was stopped at once.");
     return;
   }
@@ -404,15 +422,72 @@ void ControlsDeck::borrow_settings() {
 
 void ControlsDeck::begin_play(uint64_t clock) {
   if (host_.to_game) host_.to_game();
-  if (host_.put && !here_) host_.put(tape_.start);
+  // A script with no place starts where the map puts him.
+  if (host_.put && !here_ && (!script_ || tape_.start.place)) host_.put(tape_.start);
   // What the game holds is what it was given, not what the devices hold.
   const uint64_t wall = now_ns();
-  player_.begin(tape_, pace_, given_, clock, wall);
+  if (script_)
+    runner_.begin(*script_, pace_, given_, clock, wall);
+  else
+    player_.begin(tape_, pace_, given_, clock, wall);
+  holding_.clear();
+  held_names_.clear();
   played_ = 0;
   slowest_ = {};
   left_ns_ = 0;
   phase_ = Phase::playing;
   std::ranges::stable_sort(at_, {}, &std::pair<double, std::string>::first);
+}
+
+void ControlsDeck::run_due() {
+  while (!at_.empty() && at_.front().first <= played_seconds()) {
+    console_.append(at_.front().second);
+    at_.erase(at_.begin());
+  }
+}
+
+// A recording's presses, by the file's line.
+void ControlsDeck::log_tape(const input::ControlsFrame& f) {
+  if (!log_) return;
+  std::string words;
+  for (const input::Event& e : f.q.events) {
+    const bool key = e.type == input::EventType::key && e.aux == 0;
+    if (!key && e.type != input::EventType::mouse_button) continue;
+    const std::string name =
+        key ? std::string(input::key_name(e.code))
+            : "mouse_" +
+                  std::string(input::mouse_button_name(static_cast<input::MouseButton>(e.code)));
+    words += (words.empty() ? "" : "; ") + std::string(e.v[0] != 0 ? "press " : "release ") + name;
+    std::erase(held_names_, name);
+    if (e.v[0] != 0) held_names_.push_back(name);
+  }
+  if (words.empty()) return;
+  holding_.clear();
+  for (const std::string& n : held_names_) holding_ += (holding_.empty() ? "" : " ") + n;
+  log_->say(player_.seconds(), "line " + std::to_string(f.line) + ": " + words);
+}
+
+std::optional<input::ControlsSense> ControlsDeck::sense() const {
+  return host_.sense ? host_.sense() : std::nullopt;
+}
+
+void ControlsDeck::log_frame(const std::optional<input::ControlsSense>& sense) {
+  if (!log_) return;
+  if (sense) log_->frame(played_seconds(), *sense, holding_);
+  for (const std::string& line : log_->take()) console_.print(line);
+}
+
+void ControlsDeck::play_script(uint64_t now, input::Queue& q) {
+  wait_until_ns(runner_.due_ns());
+  const std::optional<input::ControlsSense> sense = this->sense();
+  if (!sense) return;  // between two maps: the picture passes without a step
+  clock_ = std::max(clock_, runner_.frame(std::max(now, now_ns()), q, *sense));
+  if (log_) {
+    for (const std::string& line : runner_.began()) log_->say(runner_.seconds(), line);
+    holding_ = runner_.holding();
+  }
+  log_frame(sense);
+  for (const std::string& c : runner_.commands()) console_.append(c);
 }
 
 void ControlsDeck::play_frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
@@ -427,25 +502,61 @@ void ControlsDeck::play_frame(uint64_t now, InputSnapshot& in, input::Queue& q) 
                             ? static_cast<double>(f[played_].t_ns - f[played_ - 1].t_ns) * 1e-9
                             : 0;
   }
+  if (script_) {
+    play_script(now, q);
+    run_due();
+    left_ns_ = now_ns();
+    return;
+  }
   wait_until_ns(player_.due_ns());
   std::optional<input::ControlsPlace> place;
   if (host_.place && !here_) place = host_.place();
   input::WindowMoment window;
   const uint64_t wall = std::max(now, now_ns());
   clock_ = std::max(clock_, player_.frame(wall, q, window, place ? &*place : nullptr));
-  while (played_ < tape_.frames.size() &&
-         static_cast<double>(tape_.frames[played_].t_ns) * 1e-9 <= player_.seconds())
-    played_++;
+  for (; played_ < tape_.frames.size() &&
+         static_cast<double>(tape_.frames[played_].t_ns) * 1e-9 <= player_.seconds();
+       played_++)
+    log_tape(tape_.frames[played_]);
+  log_frame(log_ ? sense() : std::nullopt);
   in.focus_lost = window.focus_lost;
   in.focus_gained = window.focus_gained;
-  while (!at_.empty() && at_.front().first <= player_.seconds()) {
-    console_.append(at_.front().second);
-    at_.erase(at_.begin());
-  }
+  run_due();
   left_ns_ = now_ns();
 }
 
+void ControlsDeck::report_script(std::string_view how) {
+  const std::string& why = runner_.failed();
+  if (!why.empty()) console_.print("The movement script failed at " + why);
+  if (!here_ || log_)
+    console_.print(words("Movement script %.*s after %.2f seconds.", static_cast<int>(how.size()),
+                         how.data(), runner_.seconds()));
+  if (report_.empty()) return;
+  std::ofstream out(report_, std::ios::binary);
+  out << "{\"file\": ";
+  json_text(out, path_words(path_.filename()));
+  out << ", \"map\": ";
+  json_text(out, tape_.start.fact("map"));
+  out << ", \"how\": ";
+  json_text(out, how);
+  out << ", \"why\": ";
+  json_text(out, why);
+  out << words(", \"seconds\": %.3f", runner_.seconds());
+  if (const auto s = sense())
+    out << words(
+        ", \"at\": [%.6g, %.6g, %.6g], \"look\": [%.6g, %.6g], \"health\": %.6g, \"ground\": %s, "
+        "\"dead\": %s",
+        s->place.at[0], s->place.at[1], s->place.at[2], s->place.angles[0], s->place.angles[1],
+        s->health, s->on_ground ? "true" : "false", s->dead ? "true" : "false");
+  out << "}\n";
+  if (!out) console_.print("The report could not be written to " + path_words(report_) + ".");
+}
+
 void ControlsDeck::report(std::string_view how) {
+  if (script_) {
+    report_script(how);
+    return;
+  }
   if (here_ && report_.empty()) return;  // a move on a key says nothing
   const input::ControlsDrift& d = player_.drift();
   const input::ControlsSummary s = input::summarize(tape_);
@@ -487,7 +598,12 @@ void ControlsDeck::end_play(std::string_view how, input::Queue* q) {
   if (phase_ == Phase::off) return;
   const bool began = phase_ == Phase::playing;
   phase_ = Phase::off;
-  if (began && q != nullptr) player_.end(now_ns(), *q);
+  if (began && q != nullptr) {
+    if (script_)
+      runner_.end(now_ns(), *q);
+    else
+      player_.end(now_ns(), *q);
+  }
   loan_.give_back(console_);
   at_.clear();
   if (began) report(how);
@@ -551,7 +667,7 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
     ran_on();
     if (host_.ready()) {
       const std::string size = words("%dx%d", in.width_px, in.height_px);
-      if (tape_.start.fact("window") != size)
+      if (!script_ && tape_.start.fact("window") != size)
         console_.print("Recorded in a window of " + std::string(tape_.start.fact("window")) +
                        ", played in one of " + size + ": clicks in menus may miss.");
       begin_play(clock_);
@@ -561,7 +677,8 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
     }
   } else if (stop.empty()) {
     play_frame(now, in, q);
-    if (player_.done()) stop = "played";
+    if (script_ ? runner_.done() : player_.done())
+      stop = script_ && !runner_.failed().empty() ? "failed" : "played";
   }
   if (!stop.empty()) {
     end_play(stop, &q);
