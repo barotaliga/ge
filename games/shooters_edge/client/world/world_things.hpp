@@ -39,6 +39,7 @@
 #include "bsp/material.hpp"
 #include "shooter/powers.hpp"
 #include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/figures/fallen.hpp"
 #include "shooters_edge/client/figures/figure_box.hpp"
 #include "shooters_edge/client/world/acid_things.hpp"
 #include "viewmodel/place.hpp"
@@ -56,8 +57,6 @@ namespace shooters_edge::client {
 
 struct FxFrame;
 struct Burning;
-struct FallenBodies;
-struct FallenMover;
 
 // What the read hands a game: where its things' materials join, and what the match shows.
 struct ThingsRead {
