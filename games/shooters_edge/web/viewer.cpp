@@ -74,6 +74,7 @@
 #include "shooters_edge/livemap/watch.hpp"
 #include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/join.hpp"
+#include "shooters_edge/web/page_panel.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "shooters_edge/web/play.hpp"
 #include "tv/node.hpp"
@@ -281,6 +282,7 @@ int main(int argc, char** argv) {
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
   ge::web::audio_open();
+  shooters_edge::web::PagePanel panel;     // the log and the scores beside the picture
   shooters_edge::livemap::Watch live_map;  // M: the match from above (livemap/watch.hpp)
 
   std::string waiting = "Joining the broadcast...";  // the status line while a broadcast starts
@@ -392,6 +394,7 @@ int main(int argc, char** argv) {
     }
     const cl::DemoState& read = t.demo.state;
     ge::web::page_following(cl::followed_name(read));  // his row lit in the scores beside it
+    panel.watched(playback, t);
     if (st == cl::TimedemoStep::new_level) {
       ge::web::say("Loading " + read.map + "...");
       map = cl::load_named_map(files, read.map, error);

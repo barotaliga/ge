@@ -677,9 +677,9 @@ endif()
 if(TARGET shooters_edge_client_gpu)
   set(se_web_sources "")
   se_module_sources(se_web_sources web)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp ${se_web_sources}
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
-  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/play.cpp
+  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/play.cpp
                             web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_games
                     DEFINES SE_WEB_PLAY=1)

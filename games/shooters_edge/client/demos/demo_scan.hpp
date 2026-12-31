@@ -36,6 +36,7 @@
 #include "shooter/vec.hpp"
 #include "shooterbots/hops.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/match_told.hpp"
 #include "shooters_edge/hud/status.hpp"
 
 namespace shooters_edge::client {
@@ -63,6 +64,7 @@ struct DemoScan {
   int64_t rockets = 0;                   // rockets followed
   std::vector<ge::shooter::Hurt> hurts;  // who was hurt when, in time order
   std::vector<ge::shooter::Flight> flights;  // every rocket and grenade, in the order they landed
+  std::vector<ToldLine> told;                // every line the match wrote (match_told.hpp)
   std::string map;                           // the last level's map name
   std::array<int32_t, 32> frags{};           // each slot's frags at the end
   // With `tracks` asked for: every player's track on the scan's own clock (the flights'), one
@@ -95,6 +97,7 @@ class DemoScanner {
   ge::shooter::MatchScan match_;
   ge::shooter::MatchFrame frame_;
   int64_t notices_read_ = 0;
+  ToldReader told_;
 };
 
 // `opened` (a demo as `open_demo` left it, at its first frame) read to its end, every player's

@@ -651,9 +651,17 @@ which tab was picked last (`localStorage`, `side`).
 | `web::show_log` | Tells the page what changed. The tabs show from the first call on; a game that hands no log over has the scores alone |
 | `web::page_scores` | The scores as they stand on the picture, as a status record. The page asks the hub for the game's own board of them (`/side?game=<the look>&r=<the record in hex>`, `side_answer`, which keeps nothing), at most once a second, and takes them in place of what the hub last heard. A demo and a match in the page have scores only so |
 
+THE GAME'S HALF is `web::PagePanel` (`games/shooters_edge/web/page_panel.hpp`), one for every game of
+Shooter's Edge. A recording and a broadcast are read ahead of their picture, so all their lines are
+handed over with their moments (`DemoScan::told`); in a match played they come as they are written. A
+line that comes in several prints is one line (`client/demos/match_told.hpp`). What the player picks
+up is left out: it is his own HUD's. The clock before a line is the play bar's in a recording or a
+broadcast, so the moment can be found again, and the scoreboard's in a match played. A level
+played alone sends no scores.
+
 The newest line is at the bottom. The log follows it while the end is in view; a visitor who scrolled
 up stays where they read, with a Newest button. Lines are in the game's own letters and colours, as
-the wire has them, with the match's clock before them.
+the wire has them, with a clock before them.
 
 IN THE THEATRE the panel takes what the picture leaves of the window's width (300 pixels at least) and
 is as high as the picture. FULLSCREEN is the picture alone: the game writes its last lines on it

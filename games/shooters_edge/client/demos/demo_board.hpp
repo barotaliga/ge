@@ -41,6 +41,8 @@ struct DemoBoard {
 
 // The board as it stands in `s` now (a server joined, a demo watched).
 DemoBoard board_now(const DemoState& s);
+// The same of a match whose rows are read already (this program's own, scores.hpp's `scores_of`).
+DemoBoard board_of(const menu::Scoreboard& rows, std::string map);
 
 // The day and hour in a match's `matchdate:` line, or in a file's name; unix s by this machine's
 // zone, nothing when there is none.
