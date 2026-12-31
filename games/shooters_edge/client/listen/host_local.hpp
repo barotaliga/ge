@@ -27,6 +27,8 @@ namespace shooters_edge::client {
 struct LocalServer {
   std::vector<std::pair<std::string, bool>> lines;  // printed since the last frame (error or not)
   int port = 0;
+  std::string asked;      // the console word that started its match, and its rules (no map)
+  int starts = 0;         // servers started so far, this one among them
   bool loopback = false;  // a single-player arena's: on 127.0.0.1 alone, never a match others join
   // Last, so destroyed first: one still running prints its closing lines into `lines`.
   ge::server::HostedRun run;
@@ -48,7 +50,9 @@ bool local_running(const LocalServer& s);
 bool local_is(const LocalServer& s, const std::string& address);
 
 // Its frames due by now, and the lines it printed said on `con`; an ended run closed and said.
-void local_frame(LocalServer& s, ge::console::Console& con);
+// `ahead_ns`: how far the window's game clock is ahead of the wall's (a recording of the player's
+// controls played back faster than it was made: main_controls.cpp).
+void local_frame(LocalServer& s, ge::console::Console& con, int64_t ahead_ns = 0);
 
 // The administrator's words typed in the window (`status`, `users`, `kick`, `clientkick` and
 // `sv <line>`) run on this window's own server's console while `joined` (the server the window is
