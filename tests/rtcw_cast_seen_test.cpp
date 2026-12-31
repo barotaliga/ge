@@ -7,7 +7,7 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_seen.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_seen.hpp"
 
 namespace {
 

@@ -1,9 +1,9 @@
-// Tests: Return to Castle Wolfenstein's deltas (games/shooters_edge/rtcw/server/rtcw_delta.hpp).
-// Each release's tables cover its records; an entity, the player's state and a command read back
-// bit for bit in both releases, against an old record and against nothing; a single player entity
-// that changes exactly a common vector's fields names the vector, any other change sends its whole
-// vector; the player's lists, ammo and clips travel; a command sends only its release's values;
-// a damaged count leaves the old record.
+// Tests: Return to Castle Wolfenstein's deltas
+// (games/shooters_edge/games/rtcw/server/rtcw_delta.hpp). Each release's tables cover its records;
+// an entity, the player's state and a command read back bit for bit in both releases, against an
+// old record and against nothing; a single player entity that changes exactly a common vector's
+// fields names the vector, any other change sends its whole vector; the player's lists, ammo and
+// clips travel; a command sends only its release's values; a damaged count leaves the old record.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's deltas: entity, player, command, both releases
 // ge:keywords rtcw delta entity-state player-state usercmd change-vector common-vectors round-trip
@@ -12,7 +12,7 @@
 #include <cstring>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_delta.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_delta.hpp"
 
 namespace {
 

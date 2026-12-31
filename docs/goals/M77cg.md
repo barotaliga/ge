@@ -1,6 +1,6 @@
 Status: done
 Milestone: **RtCW's maps in the modern look, checked map by map against the classic picture**: painted metal, dark rooms, lamps, a fogged sky, the far land behind the sky, and classic enhance over both programs' packs
-Exit: `brush/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `brush/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`; `brush/app/bsp_views.hpp` (`share_of_view`); `is_mist`, `is_haze`, `clouds_over_sky`; `classic::program_dir`
+Exit: `bsp/app/sky_behind.hpp`; `MaterialFace::reflection_share`; `TextureSource::picture_gamma`; `bsp/lamp_flares.hpp`; `GameProfile::map_flares`, `water_lit`; `Source::second_files`; `bsp/app/bsp_views.hpp` (`share_of_view`); `is_mist`, `is_haze`, `clouds_over_sky`; `classic::program_dir`
 Labs: `se-rtcw-world` (29 maps, modern beside classic), `q3-look`
 
 **Built (2026-12-22).** Found by drawing 29 maps both ways and reading the pairs side by side.

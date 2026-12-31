@@ -1,7 +1,7 @@
 ---
 title: A bot whose view eases toward its aim never fires when the gap's sign is flipped
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain.cpp
 concepts: [q3-brain, over-reaction-view, turn-view, trigger, se-q3-brain]
 ---
 

@@ -12,7 +12,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ui = ge::ui;
 namespace gn = ge::gen3;
 

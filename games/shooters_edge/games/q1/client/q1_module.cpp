@@ -1,0 +1,85 @@
+// Quake's row of the client's game module table (client/module/client_module.hpp): its adapter,
+// which the window, the web viewer and the demo video read Quake's content with, and nQuake's
+// settings pack (`cfg_nquake`, nquake.hpp), its own settings (q1_cvars.hpp), and its recording
+// formats with their conversions (q1_demo.hpp), and the Dzip archive its single-player recordings
+// are shared in (q1_demo_dzip.hpp), and its glyph sheet for the demo video's words
+// (q1_caption_glyphs.hpp). Quake's own effects and HUD are the shared client's defaults.
+//
+// ge:summary Quake's row of the client module table: its adapter, settings pack and recordings
+// ge:keywords client-module q1 module-row adapter qw-adapter
+// ge:skill shooter
+// ge:test tests/shooters_edge_game_module_test.cpp
+#include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q1/client/nquake.hpp"
+#include "shooters_edge/games/q1/client/q1_campaign.hpp"
+#include "shooters_edge/games/q1/client/q1_caption_glyphs.hpp"
+#include "shooters_edge/games/q1/client/q1_corpse_marks.hpp"
+#include "shooters_edge/games/q1/client/q1_cvars.hpp"
+#include "shooters_edge/games/q1/client/q1_demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/q1_metadata.hpp"
+#include "shooters_edge/games/q1/client/q1_skies.hpp"
+#include "shooters_edge/games/q1/client/q1_trim.hpp"
+#include "shooters_edge/games/q1/client/q1_windows.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/client/qw_demo_status.hpp"
+#include "shooters_edge/games/q1/client/qw_metadata.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+// QuakeWorld's servers mark whoever has a flag with an effect bit of its colour.
+constexpr CarrierMark kFlags[] = {{.effect = 16, .picture = int(SignArt::red_flag)},
+                                  {.effect = 32, .picture = int(SignArt::blue_flag)}};
+
+constexpr std::string_view kMetadataGames[] = {"quake", "quakeworld"};
+constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kQwMetadataReader,
+                                                                 &kQ1MetadataReader};
+// Quake's recordings, or QuakeWorld's.
+std::unique_ptr<DemoWords> metadata_words(const Demo& d, std::string_view name) {
+  return d.state.format == DemoFormat::single ? q1_metadata_words(name) : qw_metadata_words(name);
+}
+
+bool demo_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
+               std::vector<uint8_t>& out, std::string& error) {
+  return range.format == DemoFormat::single ? q1_trim_single(recording, range, out, error)
+                                            : qw_trim_client(recording, range, out, error);
+}
+
+}  // namespace
+
+extern const ClientModule q1_client_module;
+const ClientModule q1_client_module{
+    .id = "q1",
+    .metadata_readers = kMetadata,
+    .metadata_games = kMetadataGames,
+    .metadata_words = &metadata_words,
+    .demo_trim = &demo_trim,
+    .demo_begin_last = &q1_demo_begin,
+    .demo_next_last = &q1_demo_next,
+    .demo_words =
+        "a single-player demo (it opens with the music track: digits and a newline), a "
+        "client recording (a time and a record type 0..2) or a multiview recording (a "
+        "milliseconds byte, a record type and the server data)",
+    .archive = &q1_dzip_archive,
+    .demo_record = &qw_demo_record,
+    .caption_glyphs = &q1_caption_glyphs,
+    .modelless_is_hidden = true,
+    .sample_recording = &q1_sample_recording,
+    .adapter = &qw_adapter,
+    .sky_rows = &q1_sky_rows,
+    .window_rows = &q1_window_rows,
+    .add_cvars = &add_q1_cvars,
+    .convert_stream = &q1_convert_stream,
+    .convert_words =
+        "a .dem converts to a .mvd, a .qwd or a protocol 15 .dem, a .mvd to a .qwd or a "
+        ".dem of one player's view, and a .qwd to a .mvd or a .dem",
+    .corpse_marks = &q1_corpse_marks,
+    .carriers = kFlags,
+    .preset = &kNquakePreset,
+    .campaign = &kQ1CampaignRow};
+
+}  // namespace shooters_edge::client

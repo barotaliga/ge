@@ -1,7 +1,7 @@
 ---
 title: A command added after console::start is unknown to the command line's + lines
 date: 2026-11-02
-scope: games/shooters_edge/client/main.cpp, games/fall_line/app/main.cpp, engine/console/cfg.hpp
+scope: games/shooters_edge/client/window/main.cpp, games/fall_line/app/main.cpp, engine/console/cfg.hpp
 concepts: [plus-commands, start, add-command, command-line, unknown-command, order, screenshot]
 ---
 

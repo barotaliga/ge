@@ -4,7 +4,7 @@ Exit: with `cr_enabled 1; cr_items q1` (`q2`, `q3`) a match hosted from the wind
 Labs: `se-rtcw-level --wear=q3 --remix=<install>`, `se-rtcw-hud --wear=q3 --remix=<install>`
 
 Done 2026-12-24. The window reads the server's `sv_wear` and dresses the worn arm (M77gj) by its name: one row a
-weapon in `rtcw/client/rtcw_worn_looks.*` holds its model at the eye and in others' hands, its missile, icon, light and
+weapon in `games/rtcw/client/rtcw_worn_looks.*` holds its model at the eye and in others' hands, its missile, icon, light and
 sounds. The models are read by `gpu_rtcw_worn_things.*` out of the packs classic remix opened; a beam is laid and
 a rail's streak fades in `rtcw_worn_lines.*`; the icon (a file, or a picture in Quake's wad) and the one count that
 stands for clip and reserve are `rtcw_worn_pictures.*`. A worn missile is marked by its server

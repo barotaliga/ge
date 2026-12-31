@@ -1,6 +1,6 @@
-// A multiplayer match as the server core's game (rtcw/net/rtcw_match_dedicated.hpp) and the one
-// server game that is a match or the campaign (rtcw/net/rtcw_server_game.hpp): maps and what
-// follows them, settings by name, bots by name and by number, kicks, and who may come in.
+// A multiplayer match as the server core's game (games/rtcw/net/rtcw_match_dedicated.hpp) and the
+// one server game that is a match or the campaign (games/rtcw/net/rtcw_server_game.hpp): maps and
+// what follows them, settings by name, bots by name and by number, kicks, and who may come in.
 //
 // ge:summary Tests of a hosted Return to Castle Wolfenstein match: maps, settings, bots, joining
 // ge:keywords rtcw match server-game addbot bot_minplayers kick nextmap sv_maprotation password
@@ -17,26 +17,26 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "replay/metadata_stream.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_script.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;
 namespace gc = ge::classic;

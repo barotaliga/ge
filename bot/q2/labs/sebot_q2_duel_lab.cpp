@@ -24,8 +24,8 @@
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
 
 namespace {
 

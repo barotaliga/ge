@@ -1,4 +1,4 @@
-// games/shooters_edge/q3/defs/q3_set_fixture.hpp: the set holds the map under the game's
+// games/shooters_edge/games/q3/defs/q3_set_fixture.hpp: the set holds the map under the game's
 // maps folder, its script, the three pictures and the figure; the map reads as a 46 map whose
 // entities stand something at a portal surface; mounted as a pack, the script's two materials are
 // found and the map's textures each come with a picture.
@@ -11,19 +11,19 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace cc = ge::classic::content;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 const std::vector<uint8_t>* file_of(
     const std::vector<std::pair<std::string, std::vector<uint8_t>>>& set, const std::string& path) {

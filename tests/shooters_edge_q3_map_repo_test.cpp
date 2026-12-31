@@ -20,7 +20,7 @@
 #include <thread>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
@@ -29,13 +29,13 @@
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -73,7 +73,7 @@ void write_file(const fs::path& path, const std::vector<uint8_t>& bytes) {
 
 // A map of the game's family with two spawn spots.
 std::vector<uint8_t> hall() {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::Fixture halls = br::sample_fixture();
   for (const char* at : {"256 192 64", "700 256 64"}) {
     br::Entity e;

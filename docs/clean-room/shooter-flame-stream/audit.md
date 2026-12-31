@@ -28,22 +28,22 @@ comment. A wait that gives back a late touch and a heat kept as a fraction are n
 
 ## 3
 
-games/shooters_edge/q1/server/rules_common_flame.cpp: no resemblance (read). Flames and scorches as a
+games/shooters_edge/games/q1/server/rules_common_flame.cpp: no resemblance (read). Flames and scorches as a
 program's entities have no counterpart in the reference.
 
 ## 4
 
-games/shooters_edge/client/thrown_fire.hpp: no resemblance (read). The warning is on common words in the
+games/shooters_edge/client/effects/thrown_fire.hpp: no resemblance (read). The warning is on common words in the
 head comment.
 
 ## 5
 
-games/shooters_edge/client/thrown_fire.cpp: no resemblance (read). The warning is on finding a nozzle in a
+games/shooters_edge/client/effects/thrown_fire.cpp: no resemblance (read). The warning is on finding a nozzle in a
 list or adding one, which is a common shape. What it looks for and what it does then differ.
 
 ## 6
 
-games/shooters_edge/client/world_fx_fire.cpp: no resemblance (read). The fire is drawn another way
+games/shooters_edge/client/effects/world_fx_fire.cpp: no resemblance (read). The fire is drawn another way
 altogether, from other numbers.
 
 ## 7

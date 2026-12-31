@@ -1,11 +1,11 @@
-// Return to Castle Wolfenstein's multiplayer sides on the server (rtcw/server/rtcw_match.hpp,
+// Return to Castle Wolfenstein's multiplayer sides on the server (games/rtcw/server/rtcw_match.hpp,
 // rtcw_match_spots.hpp): a side joined, the spots a player is given, waves that bring the fallen
 // back, whom they watch meanwhile, the bodies left lying, and a medic's healing.
 //
 // ge:summary Test: Return to Castle Wolfenstein's team joining, spawn spots, limbo and waves
 // ge:keywords test rtcw match team-select limbo respawn-wave follow corpse medic spawn-target
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match.hpp"
 
 #include <cmath>
 #include <memory>
@@ -13,18 +13,18 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

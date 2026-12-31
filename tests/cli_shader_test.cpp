@@ -1,11 +1,11 @@
-// engine/cli/shader.hpp: `ge shader sizes` measures every set and entry and fails one past its
+// engine/cli/ge/shader.hpp: `ge shader sizes` measures every set and entry and fails one past its
 // budget, `cut` prints a set's text pruned to entries, and `check` (where the build has Tint)
 // compiles every set and names the set an error is in.
 //
 // ge:summary Tests ge shader: sizes against budgets, a cut's text, the per-set Tint check
 // ge:keywords test cli shader sizes cut check budget set tint
 // ge:skill testing agent-interface gpu
-#include "cli/shader.hpp"
+#include "cli/ge/shader.hpp"
 
 #include <filesystem>
 #include <fstream>

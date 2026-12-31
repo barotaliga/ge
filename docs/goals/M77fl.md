@@ -1,6 +1,6 @@
 Status: done
-Milestone: **Return to Castle Wolfenstein's drawn sounds on the shared box**: what its effects tell the playback goes through `client/drawn_sounds.hpp`, and its loops follow their loudness by `Channels::level`
-Exit: `games/shooters_edge/rtcw/client` holds the sounds' names and numbers and no player of its own for them; its sound tests and labs read what they read before, or the change is explained here
+Milestone: **Return to Castle Wolfenstein's drawn sounds on the shared box**: what its effects tell the playback goes through `client/sound/drawn_sounds.hpp`, and its loops follow their loudness by `Channels::level`
+Exit: `games/shooters_edge/games/rtcw/client` holds the sounds' names and numbers and no player of its own for them; its sound tests and labs read what they read before, or the change is explained here
 Labs: `se-drawn-sounds`; the module's own sound tests
 
 **What moved (2026-12-23).**

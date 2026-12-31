@@ -17,7 +17,7 @@
 
 namespace shooters_edge::net {
 
-// QuakeWorld's: the masters, then the rules' own (q1/server/commands.cpp's console lines)
+// QuakeWorld's: the masters, then the rules' own (games/q1/server/commands.cpp's console lines)
 // and the administrator's.
 inline constexpr ge::server::GameWord kQwServerWords[] = {
     {"map", "map <name>: start a new match on that map"},
@@ -32,7 +32,7 @@ inline constexpr ge::server::GameWord kQwServerWords[] = {
      nullptr, "heartbeat"},
     {"heartbeat", "heartbeat: Tells the master servers about the server now.", nullptr,
      "setmaster"},
-    // The administrator's (q1/net/qw_admin.hpp), as rcon runs them.
+    // The administrator's (games/q1/net/qw_admin.hpp), as rcon runs them.
     {"status", "status: Lists every player on the server, with their id, ping, address and aids.",
      nullptr, "users"},
     {"users", "users: Lists the players on the server, with their user ids and aids.", nullptr,

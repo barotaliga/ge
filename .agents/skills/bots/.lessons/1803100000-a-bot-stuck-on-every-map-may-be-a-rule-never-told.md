@@ -1,7 +1,7 @@
 ---
 title: When bots do the deed and the match goes on, read the map's script before tuning the bots
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_match_bots.cpp, games/shooters_edge/rtcw/server/rtcw_bot_map.cpp, games/shooters_edge/rtcw/labs/se_rtcw_match_lab.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_match_bots.cpp, games/shooters_edge/games/rtcw/server/rtcw_bot_map.cpp, games/shooters_edge/games/rtcw/labs/se_rtcw_match_lab.cpp
 concepts: [match, objective, script, lever, gate, bot-map, stuck, gap, area, watch, rounds]
 ---
 

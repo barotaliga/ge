@@ -14,8 +14,8 @@
 // ge:summary Lab: a single-player program on its layout table: the check, builtins, autoaim
 // ge:keywords lab se-campaign single-player campaign layout-table layout-check crc 5927 form
 // ge:keywords autoaim sv_aim builtins registered pop-lmp pak1 episodes progs-dat
-// ge:skill progs shooter labs
-// ge:test tests/progs_layout_test.cpp tests/shooters_edge_qc_single_player_test.cpp
+// ge:skill quakec shooter labs
+// ge:test tests/quakec_layout_test.cpp tests/shooters_edge_qc_single_player_test.cpp
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -35,18 +35,18 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "pack_mod.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/client/campaign_view.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/catalogue.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/q1_save.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
+#include "shooters_edge/client/listen/campaign_view.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/campaign_save.hpp"
+#include "shooters_edge/games/q1/server/catalogue.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/q1_save.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/sim/arena.hpp"
@@ -55,12 +55,12 @@
 namespace {
 
 namespace gl = ge::lab;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace la = shooters_edge::labs;
 namespace cl = shooters_edge::client;
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 using ge::core::num::to_fixed;
 using Inputs = std::vector<std::pair<std::string, std::string>>;
 
@@ -155,7 +155,7 @@ bool load_program(gl::Lab& lab, Loaded& out) {
   if (!pg::load_progs(bytes.data(), bytes.size(), out.progs, error, pg::every_form())) {
     lab.fail("se-campaign: the program was refused: " + error,
              "next: read the refusal; a crc of another form needs that form's table "
-             "(kits/progs/layout.hpp)");
+             "(kits/quakec/layout.hpp)");
     return false;
   }
   return true;
@@ -342,9 +342,10 @@ void autoaim(gl::Lab& lab, const Inputs& in) {
             in);
 }
 
-// THE SAVE CHECKED (q1/server/campaign_save.hpp): the game saved now, the save loaded into a second
-// campaign (`load` and `load_ctx` its own maps), and both run on `frames` frames with the same
-// packets (`packet(i)`, null for none): the frame their digests part at, -1 when they never do.
+// THE SAVE CHECKED (games/q1/server/campaign_save.hpp): the game saved now, the save loaded into a
+// second campaign (`load` and `load_ctx` its own maps), and both run on `frames` frames with the
+// same packets (`packet(i)`, null for none): the frame their digests part at, -1 when they never
+// do.
 struct SaveCheck {
   bool ok = false;
   std::string why;
@@ -861,7 +862,7 @@ void run(gl::Lab& lab) {
   std::unique_ptr<sv::QcServer> s = sv::make_qc_server(l.progs, o, error);
   if (!s) {
     lab.fail("se-campaign: the server refused the program: " + error,
-             "next: read the error; skill: progs");
+             "next: read the error; skill: quakec");
     return;
   }
   // The VM and its builtin table are made with a map: the arena under a bare world, so the
@@ -900,9 +901,9 @@ const gl::LabSpec kSpec{
     "se-campaign",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/progs' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
+    "kits/quakec' layout tables (the single-player form, crc 5927) and games/shooters_edge/"
     "server's mod server running a single-player program: the mirror, the builtins of that form",
-    "progs",
+    "quakec",
     "Does a single-player program load through its own layout table, and does the server give it "
     "the builtins its form expects (prints without a level, autoaim, no multicast)?",
     {

@@ -29,14 +29,14 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
+#include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/games/q2/defs/q2_step.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/solo_bodies.hpp"
-#include "shooters_edge/q2/bots/q2_arsenal.hpp"
-#include "shooters_edge/q2/defs/q2_step.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "vfs/pak.hpp"
 
@@ -197,8 +197,8 @@ class SoloQ2 {
       error = "no maps/" + map + ".bsp in the packs; next: --first=<a map they hold>";
       return false;
     }
-    auto read = std::make_shared<ge::brush::Map>();
-    if (!ge::brush::read_bsp(ge::vfs::pak_file(content_, *e), read.get(), &error)) return false;
+    auto read = std::make_shared<ge::bsp::Map>();
+    if (!ge::bsp::read_bsp(ge::vfs::pak_file(content_, *e), read.get(), &error)) return false;
     out.name = map;
     out.brushes = std::move(read);
     map_ = map;

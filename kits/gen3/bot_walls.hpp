@@ -35,17 +35,17 @@
 #include "gen3/aas.hpp"
 #include "gen3/aas_route.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Entity;
 struct Map;
-}  // namespace ge::brush
+}  // namespace ge::bsp
 
 namespace ge::gen3 {
 
 // A game's rule for the build: whether the brush entity `e` of `map` may be gone in a match.
 struct BotWallRule {
   std::string_view id;
-  bool (*goes)(const ge::brush::Map& map, const ge::brush::Entity& e) = nullptr;
+  bool (*goes)(const ge::bsp::Map& map, const ge::bsp::Entity& e) = nullptr;
 };
 
 // Where a wall is at a moment: `stands` false when it is gone or lets bodies through.

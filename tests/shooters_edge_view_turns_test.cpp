@@ -16,26 +16,26 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;
@@ -118,7 +118,7 @@ TEST(the_mouse_is_free_the_frame_after_a_teleport_in_the_windows_own_game) {
   std::string error;
   std::vector<uint8_t> pak;
   CHECK_MSG(ge::vfs::write_pak({{"maps/fixture.bsp", pad_hall()}}, &pak, &error), error);
-  ge::progs::Progs baseline;
+  ge::quakec::Progs baseline;
   CHECK_MSG(cl::baseline_progs(baseline, error), error);
   for (const float pitch : {0.0f, 60.0f, 85.0f, -80.0f}) {
     const std::string where = "at pitch " + std::to_string(pitch);
@@ -165,7 +165,7 @@ TEST(looking_straight_down_never_holds_the_view) {
   std::string error;
   std::vector<uint8_t> pak;
   CHECK_MSG(ge::vfs::write_pak({{"maps/fixture.bsp", pad_hall()}}, &pak, &error), error);
-  ge::progs::Progs baseline;
+  ge::quakec::Progs baseline;
   CHECK_MSG(cl::baseline_progs(baseline, error), error);
   {
     cl::SearchPath files;

@@ -1,5 +1,5 @@
-// Quake II's misc_actor and target_actor (games/shooters_edge/q2/server/q2_actor.hpp): the spawn
-// lines, the use, the walk to its points and what it says there, the taunt.
+// Quake II's misc_actor and target_actor (games/shooters_edge/games/q2/server/q2_actor.hpp): the
+// spawn lines, the use, the walk to its points and what it says there, the taunt.
 //
 // ge:summary Tests Quake II's misc_actor: spawn lines, use, the walk, the point's message, taunts
 // ge:keywords q2 misc_actor target_actor actor taunt test
@@ -9,16 +9,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_actor.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_actor.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

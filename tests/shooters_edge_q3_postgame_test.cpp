@@ -1,4 +1,4 @@
-// Tests: Quake III Arena's screen after a single-player arena (games/shooters_edge/q3/menu/
+// Tests: Quake III Arena's screen after a single-player arena (games/shooters_edge/games/q3/menu/
 // q3_postgame.cpp): the report's words read back as the joined window writes them, the place,
 // the awards and their count over arenas, the best place kept, the ladder's numbers, the tier won
 // and the level NEXT plays, and the screen's steps: the stand, the awards one by one, the buttons.
@@ -11,8 +11,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/menu/q3_postgame.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/games/q3/menu/q3_postgame.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
 
 namespace {
 

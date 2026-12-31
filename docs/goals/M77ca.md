@@ -4,7 +4,7 @@ Exit: `rtcw-play` ends each level of missions 1 to 3 on every skill with its exi
 Labs: `rtcw-play`
 
 **The plans apart (2026-12-22).** Each group of missions keeps its levels' steps in a file of its
-own (`rtcw/server/rtcw_tester_plans_1_3.cpp`, `_4_5.cpp`, `_6_7.cpp`), found by
+own (`games/rtcw/server/rtcw_tester_plans_1_3.cpp`, `_4_5.cpp`, `_6_7.cpp`), found by
 `rtcw_tester_plan` through `rtcw_tester_plans.hpp`, so the levels are written side by side.
 
 **A player who looks after himself (2026-12-22).** The bot heals when it is badly hurt, from as far

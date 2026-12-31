@@ -10,7 +10,7 @@
 //
 // ge:summary The campaign lab's pickups: every item touched, shown after and long after or not
 // ge:keywords lab pickups items taken item-respawn model-shown campaign-lab single-player coop
-// ge:skill progs shooter labs
+// ge:skill quakec shooter labs
 #pragma once
 
 #include <map>
@@ -19,11 +19,11 @@
 
 #include "campaign_movers.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/qc_world.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/qc_world.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace shooters_edge::labs {
@@ -38,7 +38,7 @@ struct PickupCounts {
 
 // Every item and weapon of the map touched in turn, then `seconds` of the map run on.
 inline PickupCounts pickups_table(ge::lab::Lab& lab, server::Campaign& c,
-                                  const ge::progs::Progs& progs, double seconds) {
+                                  const ge::quakec::Progs& progs, double seconds) {
   using namespace mv;
   PickupCounts n;
   if (!c.server) return n;

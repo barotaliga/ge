@@ -35,7 +35,7 @@
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 
@@ -79,8 +79,8 @@ std::string locs_text(const Locs& locs);
 //   _place <name>                    the place's name
 //   _place_mins, _place_maxs <x y z> its box in the map; without them the entity's brush model's
 //                                    box, and with no brushes the point of its `origin`
-// A plan's `area` becomes one (kits/brush/compile/plan.hpp), so our own maps name their rooms.
-int map_places(const ge::brush::Map& map, Locs& out);
+// A plan's `area` becomes one (kits/bsp/compile/plan.hpp), so our own maps name their rooms.
+int map_places(const ge::bsp::Map& map, Locs& out);
 
 // PLACES CARRIED IN A RECORDING: a recording keeps the place names its game was played with as
 // stuffed lines, `//loc ` and a line of the file's text (`locs_text`), one a point, so watching it

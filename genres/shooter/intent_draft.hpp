@@ -1,6 +1,6 @@
 // A MAP'S INTENT, DRAFTED from what lies on it: one `area` a room that holds a power item or a key
 // weapon, for a map nobody wrote a plan for (a proven map studied before a new one, map-design
-// skill section 0). The text is an `.intent` file (kits/brush/compile/plan.hpp's `read_intent`)
+// skill section 0). The text is an `.intent` file (kits/bsp/compile/plan.hpp's `read_intent`)
 // the map-overview and map-intent labs read like a written one.
 //
 // - The items it looks for, by classname (Quake's and Quake II's names): the best
@@ -25,7 +25,7 @@
 
 #include <string>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 
 namespace ge::shooter {
 
@@ -36,6 +36,6 @@ struct IntentDraftOptions {
 // The `.intent` text drafted from `map`'s items: a header comment and one `area` line an area
 // (none when the map has none of the items). Never fails; a room the slice cannot find is a
 // 256-unit box round its item.
-std::string draft_intent(const ge::brush::Map& map, const IntentDraftOptions& opt = {});
+std::string draft_intent(const ge::bsp::Map& map, const IntentDraftOptions& opt = {});
 
 }  // namespace ge::shooter

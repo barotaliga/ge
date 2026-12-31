@@ -1,6 +1,6 @@
-// Tests: Ground Zero's spheres (games/shooters_edge/q2/server/q2_gz_spheres.cpp): one out at a time
-// and following its owner, the defender's half and its bolts, the vengeance's strike, the hunter's
-// chase and the camera its owner's view rides, a doppleganger's sphere, and their ends.
+// Tests: Ground Zero's spheres (games/shooters_edge/games/q2/server/q2_gz_spheres.cpp): one out at
+// a time and following its owner, the defender's half and its bolts, the vengeance's strike, the
+// hunter's chase and the camera its owner's view rides, a doppleganger's sphere, and their ends.
 //
 // ge:summary Tests: Ground Zero's defender, hunter and vengeance spheres and the hunter's camera
 // ge:keywords test q2 ground-zero rogue sphere defender-sphere hunter-sphere vengeance-sphere
@@ -11,20 +11,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_fight_kit.hpp"
-#include "shooters_edge/q2/server/q2_gz.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_fight_kit.hpp"
+#include "shooters_edge/games/q2/server/q2_gz.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

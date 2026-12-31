@@ -1,5 +1,5 @@
-// Tests: the sounds a hosted client game starts (q3/client/q3_hosted_sounds.hpp): handed over by
-// stream once, a stream hosted for a second after it was last drawn, ended by our own HUD, and
+// Tests: the sounds a hosted client game starts (games/q3/client/q3_hosted_sounds.hpp): handed over
+// by stream once, a stream hosted for a second after it was last drawn, ended by our own HUD, and
 // one stream's sounds never reaching another's reader.
 //
 // ge:summary Tests: a hosted Quake III Arena client game's sounds handed to the stream's reader
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
+#include "shooters_edge/games/q3/client/q3_hosted_sounds.hpp"
 
 namespace client = shooters_edge::client;
 

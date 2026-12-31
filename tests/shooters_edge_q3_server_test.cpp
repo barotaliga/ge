@@ -1,8 +1,8 @@
-// Quake III Arena's rules as a runner (q3/server/q3_server.hpp), on the recorded matches' hall: a
-// map without brushes is refused; a map starts settled and seats whoever waited; the level's
-// clock runs a rules frame every 50 ms of the host's; commands walk a player and an old packet is
-// not run twice; a turned view is told and taken; a kill scores and the dead comes back; what is
-// said is a print for everyone; a vote's restart and kick reach the host; settings are the
+// Quake III Arena's rules as a runner (games/q3/server/q3_server.hpp), on the recorded matches'
+// hall: a map without brushes is refused; a map starts settled and seats whoever waited; the
+// level's clock runs a rules frame every 50 ms of the host's; commands walk a player and an old
+// packet is not run twice; a turned view is told and taken; a kill scores and the dead comes back;
+// what is said is a print for everyone; a vote's restart and kick reach the host; settings are the
 // console's; and the same calls play the same match.
 //
 // ge:summary Test: Quake III Arena's rules as a runner: start, seats, clock, commands, events
@@ -16,13 +16,13 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "check.hpp"
 #include "shooter/collision_sets.hpp"
-#include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/server/q3_rules.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
 
 namespace {
 
@@ -40,7 +40,7 @@ sv::MapSpec hall_spec() {
   sv::MapSpec spec;
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(hall, &hall->map);
   return spec;
 }
 

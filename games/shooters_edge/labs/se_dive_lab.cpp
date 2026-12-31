@@ -32,15 +32,15 @@
 #include <utility>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/liquid_harm.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
@@ -51,10 +51,10 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace gw = ge::water;
-namespace mc = ge::brush::mapc;
-namespace ce = ge::classicenhance;
+namespace mc = ge::bsp::mapc;
+namespace ce = ge::enhance;
 using ge::core::num::to_fixed;
 
 constexpr int kMsec = 14;  // a command on the 1/72 s host
@@ -238,7 +238,7 @@ void run(gl::Lab& lab) {
     mc::CompileReport rep;
     if (!mc::compile_map(src, opt, &hall.bsp, &rep, &err)) {
       lab.fail("se-dive: the hall does not compile: " + err,
-               "next: run tests/brush_compile_test, then fix kPlan");
+               "next: run tests/bsp_compile_test, then fix kPlan");
       return;
     }
   }
@@ -297,8 +297,7 @@ void run(gl::Lab& lab) {
       Row r = dive_into(*progs, co, liquid, contents, {x, 128, 0}, error);
       r.program = name;
       if (!error.empty()) {
-        lab.fail("se-dive: the hall does not start: " + error,
-                 "next: run tests/brush_compile_test");
+        lab.fail("se-dive: the hall does not start: " + error, "next: run tests/bsp_compile_test");
         return;
       }
       bool good = true;

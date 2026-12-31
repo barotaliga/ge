@@ -1,7 +1,7 @@
 ---
 title: Give a search for a pickup the longest way he would go for it, or a wide lake costs a minute
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester.cpp
 concepts: [way-search, water, items, limit, slow-run, hang]
 ---
 

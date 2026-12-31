@@ -13,7 +13,7 @@
 #include "render/explosion.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
 
 namespace cl = shooters_edge::client;
 namespace lk = ge::classic::look;

@@ -1,6 +1,6 @@
-// The picture of a save's moment (games/shooters_edge/client/save_shot.hpp), driven as the window's
-// frame copy drives it: a save waiting asks for one frame of its map, the copy that comes back goes
-// into that save's file, and a save of a map that is gone keeps none.
+// The picture of a save's moment (games/shooters_edge/client/window/save_shot.hpp), driven as the
+// window's frame copy drives it: a save waiting asks for one frame of its map, the copy that comes
+// back goes into that save's file, and a save of a map that is gone keeps none.
 //
 // ge:summary Tests: which frame a save's picture is taken from, and the save it goes into
 // ge:keywords test save-shot save-picture saves_due wants due retry write
@@ -14,7 +14,7 @@
 #include "check.hpp"
 #include "save/file.hpp"
 #include "shooters_edge/classic/content/save_picture.hpp"
-#include "shooters_edge/client/save_shot.hpp"
+#include "shooters_edge/client/window/save_shot.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

@@ -4,7 +4,7 @@
 //
 // ge:summary The classic held weapons into view models; the floor's light under the player
 // ge:keywords viewmodel held-weapon morph palette fullbright probe lightmap muzzle-flash torch
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_weapons_test.cpp
 #include "shooters_edge/classic/enhance/weapons.hpp"
 
@@ -31,8 +31,8 @@ void to_held(const float* in, float* out, double scale) {
 }
 
 // The lightmap's colour at (u, v) across lightmap `l`, bilinear between luxel centres.
-void luxel_rgb(const brush::Map& map, int32_t l, double u, double v, double out[3]) {
-  const brush::Lightmap& lm = map.lightmaps[size_t(l)];
+void luxel_rgb(const bsp::Map& map, int32_t l, double u, double v, double out[3]) {
+  const bsp::Lightmap& lm = map.lightmaps[size_t(l)];
   const double x = std::clamp(u * lm.width - 0.5, 0.0, double(lm.width) - 1);
   const double y = std::clamp(v * lm.height - 0.5, 0.0, double(lm.height) - 1);
   const auto x0 = uint32_t(x), y0 = uint32_t(y);
@@ -155,7 +155,7 @@ viewmodel::HeldModel held_from_morph(const morph::Model& model, const Palette& p
     h.normals.resize(size_t(n) * 3);
     const std::vector<float> nrm = morph::frame_normals(model, f);
     for (size_t v = 0; v < n; v++) {
-      to_held(&f.positions[v * 3], &h.positions[v * 3], brush::kUnitM);
+      to_held(&f.positions[v * 3], &h.positions[v * 3], bsp::kUnitM);
       to_held(&nrm[v * 3], &h.normals[v * 3], 1.0);
     }
     out.frames.push_back(std::move(h));
@@ -208,8 +208,7 @@ viewmodel::PlaceRow classic_weapon_row() {
   return row;
 }
 
-viewmodel::Probe probe_under(const brush::Map& map, const float at[3], bool* found,
-                             float* floor_z) {
+viewmodel::Probe probe_under(const bsp::Map& map, const float at[3], bool* found, float* floor_z) {
   viewmodel::Probe probe;
   probe.ambient[0] = probe.ambient[1] = probe.ambient[2] = 0;
   probe.toward[0] = 0;
@@ -217,18 +216,18 @@ viewmodel::Probe probe_under(const brush::Map& map, const float at[3], bool* fou
   probe.toward[2] = 0;
   if (found) *found = false;
   if (map.models.empty()) return probe;
-  const brush::Model& world = map.models[0];
+  const bsp::Model& world = map.models[0];
   double best = at[2] - kProbeDepth;
   bool hit = false;
   double rgb[3] = {0, 0, 0};
   for (uint32_t s = world.first_surface; s < world.first_surface + world.surface_count; s++) {
     if (s >= map.surfaces.size()) break;
-    const brush::Surface& surf = map.surfaces[s];
-    if (surf.lightmap < 0 || surf.kind != brush::SurfaceKind::planar) continue;
+    const bsp::Surface& surf = map.surfaces[s];
+    if (surf.lightmap < 0 || surf.kind != bsp::SurfaceKind::planar) continue;
     for (uint32_t t = surf.first; t + 2 < surf.first + surf.count; t += 3) {
-      const brush::Vertex& a = map.vertices[map.indices[t]];
-      const brush::Vertex& b = map.vertices[map.indices[t + 1]];
-      const brush::Vertex& c = map.vertices[map.indices[t + 2]];
+      const bsp::Vertex& a = map.vertices[map.indices[t]];
+      const bsp::Vertex& b = map.vertices[map.indices[t + 1]];
+      const bsp::Vertex& c = map.vertices[map.indices[t + 2]];
       // The line straight down meets the triangle where (x, y) is inside it seen from above.
       const double d = (double(b.pos[1]) - c.pos[1]) * (double(a.pos[0]) - c.pos[0]) +
                        (double(c.pos[0]) - b.pos[0]) * (double(a.pos[1]) - c.pos[1]);
@@ -270,13 +269,13 @@ viewmodel::PointLight muzzle_flash_light(const double muzzle[3]) {
   l.colour[2] = 0.55f;
   l.intensity = 0.6f;
   l.radius_m = 0.3f;
-  l.range_m = float(200 * brush::kUnitM);  // the classic flash reaches 200 units
+  l.range_m = float(200 * bsp::kUnitM);  // the classic flash reaches 200 units
   return l;
 }
 
-std::vector<viewmodel::PointLight> flame_lights(const brush::Map& map) {
+std::vector<viewmodel::PointLight> flame_lights(const bsp::Map& map) {
   std::vector<viewmodel::PointLight> out;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     const std::string& cls = e.get("classname");
     if (cls.rfind("light_torch", 0) != 0 && cls.rfind("light_flame", 0) != 0) continue;
     float o[3];
@@ -287,13 +286,13 @@ std::vector<viewmodel::PointLight> flame_lights(const brush::Map& map) {
       if (std::sscanf(s.c_str(), "%lf", &v) == 1 && v > 0) level = v;
     }
     viewmodel::PointLight l;
-    brush::to_engine(o, l.position);
+    bsp::to_engine(o, l.position);
     l.colour[0] = 1.0f;
     l.colour[1] = 0.62f;
     l.colour[2] = 0.3f;
     // The baked light falls off over `level` units; a metre off it is about (level - 40) / 128.
     l.intensity = float(level / 150.0);
-    l.range_m = float(level * brush::kUnitM);
+    l.range_m = float(level * bsp::kUnitM);
     l.radius_m = 0.3f;
     out.push_back(l);
   }

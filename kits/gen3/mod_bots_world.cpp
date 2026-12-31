@@ -6,7 +6,7 @@
 // ge:summary hands, weapons
 // ge:keywords botlib set-up load-map predict-route detours foresee area-info move-to-goal
 // ge:keywords weapon-info
-// ge:skill gen3 bots progs
+// ge:skill gen3 bots quakec
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #include "gen3/mod_bots_internal.hpp"
 
@@ -79,7 +79,7 @@ void shut_down(ModBots& b) {
 // the entity that names it.
 std::vector<BotModel> models_of(const ModBots& b) {
   int32_t count = 1;
-  for (const ge::brush::Entity& e : b.map_entities) {
+  for (const ge::bsp::Entity& e : b.map_entities) {
     const std::string& model = e.get("model");
     if (model.size() > 1 && model[0] == '*')
       count = std::max(count, std::atoi(model.c_str() + 1) + 1);
@@ -87,7 +87,7 @@ std::vector<BotModel> models_of(const ModBots& b) {
   std::vector<BotModel> models(static_cast<size_t>(count));
   for (int32_t n = 0; n < count && b.model_box; ++n)
     b.model_box(n, models[static_cast<size_t>(n)].mins, models[static_cast<size_t>(n)].maxs);
-  for (const ge::brush::Entity& e : b.map_entities) {
+  for (const ge::bsp::Entity& e : b.map_entities) {
     const std::string& model = e.get("model");
     if (model.size() < 2 || model[0] != '*') continue;
     const int32_t n = std::atoi(model.c_str() + 1);
@@ -100,9 +100,9 @@ std::vector<BotModel> models_of(const ModBots& b) {
 int32_t load_map(ModBots& b, const std::string& name) {
   if (!b.set_up) return kNotSetUp;
   b.loaded = b.ready = false;
-  std::vector<ge::brush::Entity> entities;
+  std::vector<ge::bsp::Entity> entities;
   std::string error;
-  if (!ge::brush::parse_entities(b.entities, &entities, &error)) {
+  if (!ge::bsp::parse_entities(b.entities, &entities, &error)) {
     say(b, "The bots could not read the map's entities: " + error);
     entities.clear();
   }
@@ -169,13 +169,13 @@ int32_t update_entity(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
 
 // THE MAP'S OWN ENTITIES by number (1 the first after the world's), and their keys; the last of
 // a key written twice counts.
-const ge::brush::Entity* map_entity(const ModBots& b, int32_t n) {
+const ge::bsp::Entity* map_entity(const ModBots& b, int32_t n) {
   if (n <= 0 || n >= static_cast<int32_t>(b.map_entities.size())) return nullptr;
   return &b.map_entities[static_cast<size_t>(n)];
 }
 bool map_key(const ModBots& b, int32_t n, const std::string& key, std::string& value) {
   value.clear();
-  const ge::brush::Entity* e = map_entity(b, n);
+  const ge::bsp::Entity* e = map_entity(b, n);
   if (e == nullptr) return false;
   for (auto pair = e->pairs.rbegin(); pair != e->pairs.rend(); ++pair)
     if (pair->first == key) {

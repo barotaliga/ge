@@ -1,5 +1,5 @@
-// The toolkit's pak group (engine/toolkit/pak.hpp), as `ge pak` and every game's player CLI run it:
-// a directory packed, listed, converted pack to zip and back, its files summed and held to the
+// The toolkit's pak group (engine/cli/toolkit/pak.hpp), as `ge pak` and every game's player CLI run
+// it: a directory packed, listed, converted pack to zip and back, its files summed and held to the
 // sums, one named file extracted byte for byte, an entry that would leave --out refused, and the
 // next steps spelled with the calling program's name.
 //
@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/toolkit/call.hpp"
+#include "cli/toolkit/pak.hpp"
 #include "temp_dir.hpp"
-#include "toolkit/call.hpp"
-#include "toolkit/pak.hpp"
 #include "vfs/pak.hpp"
 
 namespace fs = std::filesystem;

@@ -1,7 +1,7 @@
 ---
 title: A Quake III bot aims a worn weapon by its shot; one 120 s match cannot tell the change
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain.cpp
 concepts: [q3-brain, sv-wear, worn-arms, worn-shot, cr-bots, se-q3-brain, hit-share]
 ---
 

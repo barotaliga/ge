@@ -19,22 +19,22 @@
 #include "bot/brain/footwork.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_nav.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/trace.hpp"
 #include "shooterbots/bot_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q2/bots/q2_arsenal.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;

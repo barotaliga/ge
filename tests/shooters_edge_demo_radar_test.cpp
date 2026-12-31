@@ -1,19 +1,19 @@
-// games/shooters_edge/client/demo_radar.hpp: a scripted multiview match's radar, four times a
+// games/shooters_edge/client/demos/demo_radar.hpp: a scripted multiview match's radar, four times a
 // second, every player's place, heading and death; the roster with the teams; the track added to a
 // packed file, the file still unpacking to the same recording; a client recording refused.
 //
 // ge:summary Test: a multiview recording's radar track, sampled and added to its packed file
 // ge:keywords test demo radar track multiview positions heading roster add_radar
 // ge:skill replay testing
-#include "shooters_edge/client/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
 
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "replay/radar.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;

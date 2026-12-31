@@ -34,8 +34,8 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/compile/tree.hpp"
-#include "brush/map.hpp"
+#include "bsp/compile/tree.hpp"
+#include "bsp/map.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_move.hpp"
 
@@ -71,13 +71,12 @@ struct BotMoverAsk {
 // A point written as three numbers ("x y z"); missing ones are 0.
 sh::Vec3f botmap_point(const std::string& text);
 
-void botmap_lifts(const BotMoverAsk& ask, const ge::brush::Map& map, std::vector<BotWayMade>& out);
-void botmap_bobbing(const BotMoverAsk& ask, const ge::brush::Map& map,
-                    std::vector<BotWayMade>& out);
-void botmap_trains(const BotMoverAsk& ask, const ge::brush::Map& map, std::vector<BotWayMade>& out);
+void botmap_lifts(const BotMoverAsk& ask, const ge::bsp::Map& map, std::vector<BotWayMade>& out);
+void botmap_bobbing(const BotMoverAsk& ask, const ge::bsp::Map& map, std::vector<BotWayMade>& out);
+void botmap_trains(const BotMoverAsk& ask, const ge::bsp::Map& map, std::vector<BotWayMade>& out);
 // Marks the goal areas in `aas` (`kAasBlastGoal`); returns the foresights run, -1 when `leg`'s
 // job was given up.
-int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const ge::brush::Map& map,
+int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const ge::bsp::Map& map,
                            const BlastGear& gear, std::vector<BotWayMade>& out,
                            const core::Leg& leg = {});
 

@@ -1,17 +1,17 @@
-// The player's eye in Return to Castle Wolfenstein (rtcw/client/rtcw_eye.hpp).
+// The player's eye in Return to Castle Wolfenstein (games/rtcw/client/rtcw_eye.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's first-person view: kick, blow, landing, shake
 // ge:keywords rtcw rtcw_eye view-kick recoil damage-kick landing-dip step-smoothing camera-shake
 // ge:skill camera classic testing
-#include "shooters_edge/rtcw/client/rtcw_eye.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_eye.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

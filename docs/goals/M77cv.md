@@ -5,13 +5,13 @@ Labs: a picture lab of a match with each sign; a test of who sees which
 
 **Why (2026-12-22).** A player's machine that went quiet and a teammate who types are worth seeing in the older team games too.
 
-The behaviour is built in `games/shooters_edge/rtcw/client`, which is GPL-3.0-or-later. A session that
+The behaviour is built in `games/shooters_edge/games/rtcw/client`, which is GPL-3.0-or-later. A session that
 has not read that directory builds it anew from this row and the clean room's answers (`lift`).
 
 **Done (2026-12-23), in our own design from this row.** The rules are `genres/shooter/signs.hpp`: what a
 player is up to (`SignFacts`), the marks that gives him, and a table of rows, the first that holds
 winning (`kSigns`: not heard from, waits for help to his own side only, calls out, types, cannot be
-hurt yet). The pictures and their places are `games/shooters_edge/client/signs*.cpp`. The setting is
+hurt yet). The pictures and their places are `games/shooters_edge/client/hud/signs*.cpp`. The setting is
 `r_player_signs`, off by default and held off in classic mode; Quake and Quake II offer it in
 their own layers (`classic/sign_switches.hpp`), and a game that does not has no such setting. The lab is `se-signs`; who sees which
 is `tests/shooter_signs_test.cpp` and `tests/shooters_edge_signs_test.cpp`.

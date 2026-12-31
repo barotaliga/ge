@@ -7,9 +7,9 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_told.hpp"
 
 namespace {
 

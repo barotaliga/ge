@@ -7,15 +7,15 @@
 // muzzle fire, and a shot plays the firing frames at ten a second and comes back to rest.
 //
 // ge:summary Tests the classic held weapons: the held frame, winding, glow, the floor's light
-// ge:keywords test classicenhance viewmodel held-weapon morph winding glow fullbright probe
+// ge:keywords test enhance viewmodel held-weapon morph winding glow fullbright probe
 // ge:keywords lightmap torch flame pack weapons
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include <cmath>
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
@@ -34,14 +34,13 @@ ge::classic::Palette grey_palette() {
   return p;
 }
 
-ge::brush::Map fixture_map() {
+ge::bsp::Map fixture_map() {
   std::vector<uint8_t> bytes;
   std::string error;
-  ge::brush::Map map;
-  CHECK_MSG(
-      ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error),
-      error);
-  CHECK_MSG(ge::brush::read_bsp(bytes, &map, &error), error);
+  ge::bsp::Map map;
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error),
+            error);
+  CHECK_MSG(ge::bsp::read_bsp(bytes, &map, &error), error);
   return map;
 }
 
@@ -58,9 +57,9 @@ TEST(held_from_morph_puts_the_eye_frame_into_the_held_frame) {
     for (size_t v = 0; v < m.vertex_count(); v++) {
       const float* in = &m.frames[f].positions[v * 3];
       const float* out = &h.frames[f].positions[v * 3];
-      CHECK(std::fabs(out[0] - float(-in[1] * ge::brush::kUnitM)) < 1e-6f);
-      CHECK(std::fabs(out[1] - float(in[2] * ge::brush::kUnitM)) < 1e-6f);
-      CHECK(std::fabs(out[2] - float(in[0] * ge::brush::kUnitM)) < 1e-6f);
+      CHECK(std::fabs(out[0] - float(-in[1] * ge::bsp::kUnitM)) < 1e-6f);
+      CHECK(std::fabs(out[1] - float(in[2] * ge::bsp::kUnitM)) < 1e-6f);
+      CHECK(std::fabs(out[2] - float(in[0] * ge::bsp::kUnitM)) < 1e-6f);
     }
   }
 }
@@ -121,7 +120,7 @@ TEST(classic_weapon_row_holds_the_weapon_at_the_eye) {
 }
 
 TEST(probe_under_reads_the_floor_lightmap) {
-  const ge::brush::Map map = fixture_map();
+  const ge::bsp::Map map = fixture_map();
   bool found = false;
   // Under the hall's lamp (256, 192, 200), and in its far corner.
   const float lamp[3] = {256, 192, 48};
@@ -139,22 +138,22 @@ TEST(probe_under_reads_the_floor_lightmap) {
 }
 
 TEST(flame_lights_are_the_maps_torches) {
-  ge::brush::Map map;
-  ge::brush::Entity torch;
+  ge::bsp::Map map;
+  ge::bsp::Entity torch;
   torch.pairs = {
       {"classname", "light_torch_small_walltorch"}, {"origin", "64 32 40"}, {"light", "250"}};
-  ge::brush::Entity flame;
+  ge::bsp::Entity flame;
   flame.pairs = {{"classname", "light_flame_large_yellow"}, {"origin", "0 0 0"}};
-  ge::brush::Entity plain;
+  ge::bsp::Entity plain;
   plain.pairs = {{"classname", "light"}, {"origin", "0 0 0"}};
   map.entities = {torch, flame, plain};
   const std::vector<vm::PointLight> lights = ge::classic::flame_lights(map);
   CHECK(lights.size() == 2);
   const float o[3] = {64, 32, 40};
   double at[3];
-  ge::brush::to_engine(o, at);
+  ge::bsp::to_engine(o, at);
   for (size_t k = 0; k < 3; k++) CHECK(lights[0].position[k] == at[k]);
-  CHECK(std::fabs(lights[0].range_m - float(250 * ge::brush::kUnitM)) < 1e-5f);
+  CHECK(std::fabs(lights[0].range_m - float(250 * ge::bsp::kUnitM)) < 1e-5f);
   CHECK(lights[1].range_m < lights[0].range_m);  // the default 200
 }
 

@@ -48,9 +48,9 @@
 #include "bot/brain/companion.hpp"
 #include "bot/brain/party.hpp"
 #include "bot/brain/way_through.hpp"
-#include "shooters_edge/q1/bots/q1_arrival_gear.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/bots/q1_arrival_gear.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {
 
@@ -82,8 +82,8 @@ struct EpisodeOptions {
   sb::AimSkill leader = sb::AimSkill::expert;
   int skill = 1;  // the campaign's `skill`
   uint32_t seed = 1;
-  std::string root = ".";                   // the repository's root (the campaign's sources)
-  const ge::progs::Progs* progs = nullptr;  // a program of the caller's (none: our campaign)
+  std::string root = ".";                    // the repository's root (the campaign's sources)
+  const ge::quakec::Progs* progs = nullptr;  // a program of the caller's (none: our campaign)
   // The weapons and items the bots know (arsenals.hpp; none: Quake's own): a mission pack's
   // (`arsenal_for_mod`) when its program runs.
   const sb::BotArsenal* arsenal = nullptr;

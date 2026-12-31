@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/manual.hpp"
+#include "cli/ge/manual.hpp"
 #include "temp_dir.hpp"
 
 namespace c = ge::cli;

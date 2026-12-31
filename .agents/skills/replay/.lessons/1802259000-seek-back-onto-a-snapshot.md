@@ -1,7 +1,7 @@
 ---
 title: Test a seek back that lands exactly on a snapshot, under ASan
 date: 2026-12-30
-scope: games/shooters_edge/client/timedemo.cpp, games/shooters_edge/q3/client/q3_demo_play.cpp
+scope: games/shooters_edge/client/demos/timedemo.cpp, games/shooters_edge/games/q3/client/q3_demo_play.cpp
 concepts: [demo-seek, snapshot, use-after-free, module-view, jumps]
 ---
 

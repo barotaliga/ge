@@ -1,7 +1,7 @@
 ---
 title: The lobby's keys are console words already; a recipe needs no new command for them
 date: 2026-11-23
-scope: games/shooters_edge/client/lobby_console.cpp, engine/server/listen_console.cpp
+scope: games/shooters_edge/client/listen/lobby_console.cpp, engine/server/listen_console.cpp
 concepts: [recipe, lobby, togglewarmup, listen-server, sv-cvars]
 ---
 

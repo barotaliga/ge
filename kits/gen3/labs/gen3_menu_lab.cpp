@@ -32,8 +32,8 @@
 #include <vector>
 
 #include "assets/tga.hpp"
-#include "brush/jpeg.hpp"
-#include "brush/material.hpp"
+#include "bsp/jpeg.hpp"
+#include "bsp/material.hpp"
 #include "gen3/keys.hpp"
 #include "gen3/menu_draw.hpp"
 #include "gen3/menu_show.hpp"
@@ -46,7 +46,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gn = ge::gen3;
 namespace lab = ge::lab;
 namespace ui = ge::ui;

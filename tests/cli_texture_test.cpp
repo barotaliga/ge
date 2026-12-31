@@ -1,11 +1,11 @@
-// engine/cli/texture.hpp: `ge texture kinds` lists the layer table, `check` turns a recipe's
+// engine/cli/ge/texture.hpp: `ge texture kinds` lists the layer table, `check` turns a recipe's
 // mistakes into findings at their lines, `bake` writes a variant once and reuses it after, and
 // `match` writes a texture map, keeps the agent's pinned lines and asks for their argument.
 //
 // ge:summary Tests ge texture: kinds, check findings, bake and reuse in a cache directory
 // ge:keywords test cli texture kinds check bake findings cache
 // ge:skill testing agent-interface textures
-#include "cli/texture.hpp"
+#include "cli/ge/texture.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/texture_grow.hpp"
+#include "cli/ge/texture_grow.hpp"
 #include "lab/png.hpp"
 #include "temp_dir.hpp"
 #include "texgen/bake.hpp"

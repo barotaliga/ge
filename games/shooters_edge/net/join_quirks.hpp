@@ -1,7 +1,8 @@
 // The few places where one game's join of a server works unlike the others', held as one value in
 // its network row (`NetModule::quirks`, net/net_module.hpp). The shared join (net/remote.cpp,
 // net/match_record.cpp) asks it before taking its usual way; a row that leaves it at its defaults
-// is joined the usual way. Quake's row (q1/net/q1_module.cpp) is today the only one that sets any.
+// is joined the usual way. Quake's row (games/q1/net/q1_module.cpp) is today the only one that sets
+// any.
 //
 // ge:summary Where one game's join differs from the others': flags and hooks a network row sets,
 // ge:summary each at the usual way by default

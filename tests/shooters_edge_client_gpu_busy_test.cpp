@@ -9,7 +9,7 @@
 #include <limits>
 
 #include "check.hpp"
-#include "shooters_edge/client/gpu_busy.hpp"
+#include "shooters_edge/client/window/gpu_busy.hpp"
 
 namespace {
 

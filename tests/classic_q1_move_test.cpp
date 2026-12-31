@@ -1,8 +1,9 @@
 // QUAKE'S OWN MOVE HELD TO THE RECORDINGS: every scenario of tests/golden/shooter_recording.txt
 // replayed through the copy of the move Quake and QuakeWorld keep for themselves
-// (games/shooters_edge/q1/defs/q1_move.hpp), named in each scenario's settings, each command's
-// result within the recordings' tolerance. So a change to the shooter kit's own steps that these
-// games must not feel leaves this test as it was, and a change to their copy answers here.
+// (games/shooters_edge/games/q1/defs/q1_move.hpp), named in each scenario's settings, each
+// command's result within the recordings' tolerance. So a change to the shooter kit's own steps
+// that these games must not feel leaves this test as it was, and a change to their copy answers
+// here.
 //
 // ge:summary Tests: Quake's own player move against every recorded line, and the seam naming it
 // ge:keywords test q1-move q1_player_move q1_plays recording tolerance move-step own-copy
@@ -19,7 +20,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/predict.hpp"
 #include "shooter/recording.hpp"
-#include "shooters_edge/q1/defs/q1_move.hpp"
+#include "shooters_edge/games/q1/defs/q1_move.hpp"
 
 namespace sh = ge::shooter;
 
@@ -123,7 +124,7 @@ TEST(quakes_own_move_keeps_every_recorded_line) {
   CHECK_MSG(failed == 0,
             std::to_string(failed) +
                 " scenarios leave the recordings' tolerance on Quake's own move: read the step "
-                "each names in games/shooters_edge/q1/defs/q1_move.cpp");
+                "each names in games/shooters_edge/games/q1/defs/q1_move.cpp");
 }
 
 TEST(quakes_own_box_never_crouches) {

@@ -1,5 +1,6 @@
-// A setting typed on a running Quake II server is in force at once (q2/net/q2_game_settings.cpp):
-// its name, its passwords, its limits and its bans; a value it cannot read changes nothing.
+// A setting typed on a running Quake II server is in force at once
+// (games/q2/net/q2_game_settings.cpp): its name, its passwords, its limits and its bans; a value it
+// cannot read changes nothing.
 //
 // ge:summary Test: settings typed on a running Quake II server reach it, a bad one changes nothing
 // ge:keywords q2 live-settings sv_password sv_hostname sv_banmode running-server test
@@ -11,16 +12,16 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_game_internal.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = ge::server;

@@ -235,11 +235,11 @@ TEST(the_looks_switch_the_world_renderer_and_the_post) {
   CHECK(lk::parse_look("modern", &l) && l == lk::Look::modern);
   CHECK(!lk::parse_look("retro", &l));
   const auto c = lk::world_options(lk::Look::classic);
-  CHECK(c.mode == ge::brush::app::Mode::classic && c.crisp);
+  CHECK(c.mode == ge::bsp::app::Mode::classic && c.crisp);
   CHECK(lk::post_settings(lk::Look::classic).bloom == 0);
   const auto m = lk::world_options(lk::Look::modern);
-  CHECK(m.mode == ge::brush::app::Mode::v2 && !m.crisp &&
-        m.lighting == ge::brush::app::Lighting::lightmaps && m.painted_light);
+  CHECK(m.mode == ge::bsp::app::Mode::v2 && !m.crisp &&
+        m.lighting == ge::bsp::app::Lighting::lightmaps && m.painted_light);
   CHECK(lk::post_settings(lk::Look::modern).bloom > 0);
   CHECK(c.dynamic_strength == 1 && m.dynamic_strength < 1);
   CHECK(lk::effects_glow(lk::Look::classic) == 1 && lk::effects_glow(lk::Look::modern) < 1);
@@ -467,14 +467,14 @@ TEST(r_mirrors_0_leaves_nothing_that_mirrors) {
 
 TEST(a_maps_liquid_keys_and_a_servers_watervis) {
   namespace lk = shooters_edge::look;
-  ge::brush::Map m;
-  ge::brush::Entity world;
+  ge::bsp::Map m;
+  ge::bsp::Entity world;
   world.pairs = {{"wateralpha", "0.5"}, {"_lavaalpha", "0.8"}, {"telealpha", "x"}};
   m.entities.push_back(world);
   double a[4];
   lk::map_liquid_alphas(m, a);
   CHECK(a[0] == 0.5 && a[1] < 0 && a[2] == 0.8 && a[3] < 0);
-  lk::map_liquid_alphas(ge::brush::Map{}, a);
+  lk::map_liquid_alphas(ge::bsp::Map{}, a);
   CHECK(a[0] < 0 && a[3] < 0);
   CHECK(lk::watervis_allowed({}));  // absent: allowed
   CHECK(lk::watervis_allowed({{"hostname", "x"}, {"watervis", "1"}}));
@@ -952,7 +952,7 @@ TEST(a_figure_well_clear_of_a_lights_way_is_passed_over_to_the_same_shade) {
   ge::core::Rng rng = ge::core::make_rng(5);
   const auto at = [&](double span) { return ge::core::range(rng, 0, span); };
   for (int i = 0; i < 4000; ++i) {
-    ge::brush::app::CasterBox box{};
+    ge::bsp::app::CasterBox box{};
     const double size[3] = {0.2 + at(1), 0.1 + at(2), 0.2 + at(1)};
     for (int k = 0; k < 3; ++k) {
       box.lo[k] = float(at(4));
@@ -964,7 +964,7 @@ TEST(a_figure_well_clear_of_a_lights_way_is_passed_over_to_the_same_shade) {
     whole.far = 1;
     for (int k = 0; k < 3; ++k) whole.at[k] = lamp[k];
     const double light = 0.05 + at(0.5);
-    const std::span<const ge::brush::app::CasterBox> one(&box, 1);
+    const std::span<const ge::bsp::app::CasterBox> one(&box, 1);
     const double quick = fx::figures_pass(one, lamp, p, {}, light);
     CHECK(quick == fx::figures_pass(one, lamp, p, whole, light));
     rounds.take(one);  // and by its ball, told apart in floats

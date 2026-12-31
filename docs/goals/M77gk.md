@@ -6,7 +6,7 @@ Labs: `rtcw-play`, before and after
 For a session on the GPL-3.0-or-later side. The module's own step, feet, fight and three plan files are
 gone; the shared player decides, the shared runner saves, dies and goes back.
 
-**What the module still says itself** (`games/shooters_edge/rtcw/server/`):
+**What the module still says itself** (`games/shooters_edge/games/rtcw/server/`):
 
 - `rtcw_tester.*`: the host. It moves the rules on, saves and loads them, and says when he is out. No
   save while the mission is lost or a running script comes to that (an alarm on its way), nor below 55

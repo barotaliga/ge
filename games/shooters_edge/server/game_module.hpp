@@ -1,8 +1,8 @@
 // THE GAME MODULES: what each classic game built into Shooter's Edge answers for the shared code,
 // so the shared code never names a game. A module is one game's folder
-// (`games/shooters_edge/<id>/`) and one row of this table; `SE_GAMES` (cmake) picks the modules a
-// build compiles, and the table holds a row for each of them and no other (`game_modules.cpp`,
-// written at configure time).
+// (`games/shooters_edge/games/<id>/`) and one row of this table; `SE_GAMES` (cmake) picks the
+// modules a build compiles, and the table holds a row for each of them and no other
+// (`game_modules.cpp`, written at configure time).
 //
 // - **Its rules**: which maps its rules run (`takes_map`: Quake II's take a map that carries
 //   brushes), which are its own game's (`own_map`: Quake III Arena's are family 46, so they go to
@@ -45,7 +45,7 @@
 #include "shooters_edge/classic/lent_things.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
-namespace ge::progs {
+namespace ge::quakec {
 struct Progs;
 }
 
@@ -74,7 +74,7 @@ struct ModuleRules {
   // The program a game whose rules are a program's runs (Quake's: the packs' `progs.dat`, a mod's,
   // or our own rules as a native program); null: no rules are made. Its entity slots' limit (0:
   // the program server's own default).
-  const ge::progs::Progs* program = nullptr;
+  const ge::quakec::Progs* program = nullptr;
   int max_entities = 0;
 };
 
@@ -123,7 +123,7 @@ struct GameModule {
   bool (*own_map)(const MapSpec& map) = nullptr;
   // The match's phase its `rules` hold themselves (their own warm-up, countdown and scores) when no
   // lobby of ours runs it: a match hosted here then records itself and a server says its `status`
-  // as every game does (client/match_auto.hpp). False: its rules keep no match of their own.
+  // as every game does (client/demos/match_auto.hpp). False: its rules keep no match of their own.
   bool (*match_phase)(const RulesRunner& rules, ge::server::LobbyPhase& out) = nullptr;
   // A lobby's team for the player in `slot` (0 none, 1 red, 2 blue) put where its `rules` keep a
   // team besides the user info the lobby sets (a program's own field). Null: the user info is all.

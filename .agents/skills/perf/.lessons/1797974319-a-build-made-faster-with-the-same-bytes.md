@@ -1,7 +1,7 @@
 ---
 title: Making a long geometry build faster while its bytes stay the same
 date: 2026-12-22
-scope: kits/brush/compile/tree_split.cpp, kits/brush/compile/tree.cpp, kits/gen3/botmap_ways.cpp
+scope: kits/bsp/compile/tree_split.cpp, kits/bsp/compile/tree.cpp, kits/gen3/botmap_ways.cpp
 concepts: [same-bytes, bot-map, build-tree, portals, own-threads, peak-memory, order-of-ids]
 ---
 

@@ -1,10 +1,10 @@
-// Tests: the compiled-module server (games/shooters_edge/q1/server/qvm_server.hpp) and its adapter
-// (games/shooters_edge/sim/qvm_program.hpp) driving the hand-assembled test mod: the map's start
-// in the module's order (init's game data block, the entity text read token by token, an entity
-// spawned per block), the loop calling the module's think through its export, start frame each
-// frame, a client connecting (the connect print, the module's set-up of the player: model, box,
-// spot, health) and moving on the loop, a client command the module answers and one it does not,
-// the runner's table, a module that refuses to start, and two runs agreeing bit for bit; the
+// Tests: the compiled-module server (games/shooters_edge/games/q1/server/qvm_server.hpp) and its
+// adapter (games/shooters_edge/sim/qvm_program.hpp) driving the hand-assembled test mod: the map's
+// start in the module's order (init's game data block, the entity text read token by token, an
+// entity spawned per block), the loop calling the module's think through its export, start frame
+// each frame, a client connecting (the connect print, the module's set-up of the player: model,
+// box, spot, health) and moving on the loop, a client command the module answers and one it does
+// not, the runner's table, a module that refuses to start, and two runs agreeing bit for bit; the
 // module's own bots (bot frames at the packet rate, add_bot over the host's seat hook, a stored
 // command walking the bot, the shown keys, removal, a full server) and the server's state carried
 // to the next map.
@@ -12,26 +12,26 @@
 // ge:summary Tests: a hand-assembled compiled module running a match on the module server
 // ge:keywords test qvm server compiled-module game-data-block entity-token think connect
 // ge:keywords client-command runner qvm_test_mod determinism
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/qvm_asm.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/qvm_asm.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qvm_server.hpp"
-#include "shooters_edge/q1/server/qvm_test_mod.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qvm_server.hpp"
+#include "shooters_edge/games/q1/server/qvm_test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;
 namespace sim = shooters_edge::sim;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {
@@ -98,7 +98,7 @@ TEST(the_map_starts_in_the_modules_order) {
 // A version 38 map (classic remix: Quake II's map under a classic mod's module) has brushes and
 // no hulls: the module's server plays on its models' bounds and traces them through the brushes.
 TEST(a_module_plays_on_a_map_of_brushes) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   br::BrushWorld world;
   world.models.resize(1);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};

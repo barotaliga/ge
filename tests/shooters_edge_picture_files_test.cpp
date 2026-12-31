@@ -1,5 +1,5 @@
-// games/shooters_edge/client/picture_files: a picture read by its extension (TGA, PNG, PCX through
-// its own palette or the game's, a see-through index); the crosshair picture found under
+// games/shooters_edge/client/content/picture_files: a picture read by its extension (TGA, PNG, PCX
+// through its own palette or the game's, a see-through index); the crosshair picture found under
 // crosshairs/ by its bare name or with an extension, the first type in order winning, a name that
 // climbs out of the folder or names nothing refused; crosshair_image drawn through the reader in
 // place of the mark, even under crosshair 0, at its own pixels times crosshair_size.
@@ -18,7 +18,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "hud/crosshair.hpp"
-#include "shooters_edge/client/picture_files.hpp"
+#include "shooters_edge/client/content/picture_files.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

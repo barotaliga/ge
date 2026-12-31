@@ -1,4 +1,4 @@
-// The game folder a player loads (games/shooters_edge/client/game_folder.hpp) over installs
+// The game folder a player loads (games/shooters_edge/client/content/game_folder.hpp) over installs
 // written here: an install with its first pack in any case taken, its base folder picked taken as
 // its parent, a folder with no base folder or no pack refused with what it lacks; the multiplayer
 // folder played over the base when the install has one; the game opened from the install its
@@ -13,7 +13,7 @@
 // ge:keywords fs_basedir read_base_game bind_base_game base_game_asked
 // ge:keywords fs_artifacts_basedir own_files own_game_folder
 // ge:keywords choose_folder load_programs campaign_commands coopgame addbot new_game
-// ge:skill shooter classicenhance testing
+// ge:skill shooter enhance testing
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -26,11 +26,11 @@
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
@@ -477,7 +477,7 @@ TEST(map_with_no_rules_set_plays_the_single_player) {
   CHECK_MSG(
       cl::load_programs(cl::adapter_of(shooters_edge::profiles::q1_game()), files, "", c, error),
       error);  // the deathmatch program
-  ge::progs::Progs campaign;
+  ge::quakec::Progs campaign;
   CHECK_MSG(shooters_edge::server::build_campaign_stub(campaign, error), error);
   c.campaign = &campaign;
   c.own_campaign = {};  // the pack's program, which needs no server game of its own here

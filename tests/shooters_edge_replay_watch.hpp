@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
 
 namespace replay_watch {
 

@@ -9,5 +9,5 @@ The server browser lab opens the page, closes it and opens a new one hours later
 clock began at 0 while the simulated network's stood far ahead, so every answer came "late": each
 kept server was asked three times (4,000 packets for 1,400 servers) and read a ping of thousands.
 Call `frame(<the network's seconds>)` on the new page before `open`; a test that does the same in
-`tests/browser_known_test.cpp` needs it too. When a count of packets is a small multiple of what
+`tests/serverlist_known_test.cpp` needs it too. When a count of packets is a small multiple of what
 you expect, look at the clock before the policy.

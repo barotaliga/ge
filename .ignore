@@ -2,7 +2,7 @@
 # that has read a line of them may write no GPL-2.0 and no MPL code. grep reads the fence
 # tools/licence-fence.mjs puts up instead; its selftest holds this list to the LICENSE.md files.
 /bot/rtcw/
-/games/shooters_edge/rtcw/
+/games/shooters_edge/games/rtcw/
 /porting/parity/rtcw-look/
 /porting/parity/rtcw-move/
 /tests/rtcw_*

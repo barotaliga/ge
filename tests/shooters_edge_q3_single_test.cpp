@@ -1,5 +1,5 @@
-// Quake III Arena's single player (q3/server/q3_arenas.hpp, q3_podium.cpp): the arenas read from
-// the packs, a map's limits and its bots joining at their times, the person's report and the
+// Quake III Arena's single player (games/q3/server/q3_arenas.hpp, q3_podium.cpp): the arenas read
+// from the packs, a map's limits and its bots joining at their times, the person's report and the
 // winners' stand at the match's end, the winner's gesture and `abort_podium`.
 //
 // ge:summary Tests Quake III Arena's single player: arenas, limits, arena bots, postgame, podium
@@ -15,12 +15,12 @@
 #include "console/cvar.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
-#include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/server/q3_arenas.hpp"
-#include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/client/listen/lobby_room.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/server/q3_arenas.hpp"
+#include "shooters_edge/games/q3/server/q3_rules.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
 
 namespace {
 
@@ -101,7 +101,7 @@ TEST(a_single_player_match_seats_its_arena_and_ends_on_the_winners_stand) {
   sv::MapSpec spec;
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(hall, &hall->map);
   sv::Q3ServerOptions opt;
   opt.read = read_file;
   opt.list = list_files;

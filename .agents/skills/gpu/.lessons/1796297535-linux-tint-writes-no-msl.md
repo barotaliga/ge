@@ -1,7 +1,7 @@
 ---
 title: The container's Tint has no Metal writer, so a shader's MSL is first made on a Mac
 date: 2026-12-03
-scope: cmake/Wgsl.cmake, engine/cli/shader.cpp
+scope: cmake/Wgsl.cmake, engine/cli/ge/shader.cpp
 concepts: [tint, msl, metal, shaders-check, spirv, macos]
 ---
 

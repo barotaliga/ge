@@ -33,7 +33,7 @@
 #include "bot/brain/fighter.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -41,8 +41,8 @@
 #include "lab/raster.hpp"
 #include "shooter/entity.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
@@ -239,9 +239,9 @@ void run(gl::Lab& lab) {
       bytes.assign(f.begin(), f.end());
     }
   } else {
-    ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error);
+    ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error);
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (bytes.empty() || !cl::baseline_progs(progs, error)) {
     lab.fail("se-keymap: the map or the baseline mod: " + error,
              "next: run tests/shooters_edge_team_test.cpp");

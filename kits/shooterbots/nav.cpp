@@ -15,7 +15,7 @@
 #include <span>
 #include <utility>
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/parallel.hpp"
@@ -280,7 +280,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
     ge::core::parallel_bands(workers, workers, [&](size_t lo, size_t hi) {
       ai::Search scratch;
       MoveWorld on = world;
-      std::vector<ge::brush::BrushTracer> own;
+      std::vector<ge::bsp::BrushTracer> own;
       own.reserve(static_cast<size_t>(on.count));
       for (int i = 0; i < on.count; i++)
         if (on.solids[i].tracer != nullptr) {

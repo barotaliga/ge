@@ -1,6 +1,7 @@
-// Tests: the ground round a match's objective (games/shooters_edge/rtcw/client/rtcw_grounds.hpp).
-// Its brush is found in a map among the others, touched by the player's box and not only their
-// middle, and read about by the living and by whoever watches; the playback says its name.
+// Tests: the ground round a match's objective
+// (games/shooters_edge/games/rtcw/client/rtcw_grounds.hpp). Its brush is found in a map among the
+// others, touched by the player's box and not only their middle, and read about by the living and
+// by whoever watches; the playback says its name.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's "You are near ..." beside an objective
 // ge:keywords rtcw objective-ground near-objective trigger-touch match-hud playback
@@ -12,14 +13,14 @@
 
 #include "check.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_grounds.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 using cl::kRtcwTextGrounds;

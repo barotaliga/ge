@@ -3,8 +3,8 @@
 // ge:summary Test: Return to Castle Wolfenstein's match guns: taken, held, fired, broken, mended
 // ge:keywords test rtcw match mounted-gun misc_mg42 mount fire-arc repair pliers
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_mounted.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_mounted.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,10 +13,10 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 

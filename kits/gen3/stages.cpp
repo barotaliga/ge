@@ -15,7 +15,7 @@ namespace ge::gen3 {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ui = ge::ui;
 
 constexpr double kPi = 3.14159265358979323846;

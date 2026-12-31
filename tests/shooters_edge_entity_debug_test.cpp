@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/entity_debug.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/view/entity_debug.hpp"
 
 namespace cl = shooters_edge::client;
 

@@ -14,9 +14,9 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_route.hpp"
@@ -26,7 +26,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gn = ge::gen3;
 namespace sh = ge::shooter;
 

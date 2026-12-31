@@ -1,7 +1,7 @@
-// kits/mountain/tarn/tarn.hpp: a tarn's site lies high on the mountain, flat and clear of every
-// run and lift; the winter so far counts from the freeze-up and is none in summer; ice that bears
-// a skier is filled flat, thinner ice lies over a bowl dug under the rim, the trees in it felled;
-// the same map lays the same tarn.
+// games/fall_line/kits/mountain/tarn/tarn.hpp: a tarn's site lies high on the mountain, flat and
+// clear of every run and lift; the winter so far counts from the freeze-up and is none in summer;
+// ice that bears a skier is filled flat, thinner ice lies over a bowl dug under the rim, the trees
+// in it felled; the same map lays the same tarn.
 //
 // ge:summary Test: a tarn laid on a map: its site, the winter's days, the basin dug or filled
 // ge:keywords test tarn find_tarn lay_tarn dig_basin winter_days tarn_ice bears on_lake

@@ -9,7 +9,7 @@
 // - **The numbers are the rows'** (`arsenal_by_row`): the played game's own firing code, which
 //   keeps its weapons' numbers in itself, steps aside for the code that reads the rows. Rules that
 //   put on another game's weapons by name (`sv_wear`, Quake III Arena's) put on ours the same way
-//   (`worn`): their rows are theirs (q3/server/q3_worn_arms.hpp), made by `own_in_slot`.
+//   (`worn`): their rows are theirs (games/q3/server/q3_worn_arms.hpp), made by `own_in_slot`.
 // - **A mission pack's own program** keeps its rules (`own_drawn`): its campaign is played by the
 //   pack's numbers, and ours are what its weapons and items look and sound like.
 // - **A game whose rules have no place for ours** (Return to Castle Wolfenstein's) keeps them the

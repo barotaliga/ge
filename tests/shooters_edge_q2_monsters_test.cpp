@@ -1,4 +1,4 @@
-// Tests: Quake II's monsters (games/shooters_edge/q2/server/q2_monsters.cpp) in a hall built
+// Tests: Quake II's monsters (games/shooters_edge/games/q2/server/q2_monsters.cpp) in a hall built
 // here: removed in deathmatch; sight, a shot heard, a corpse, a big blow, a path, a waiting
 // monster; the full game's medic, brain, technician, super tank, Jorg and the Makron, gladiator and
 // the commander's body; the classic monsters under Quake II's rules; ducking; the g_ settings.
@@ -12,24 +12,24 @@
 #include <string>
 #include <string_view>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/defs/q2_monster_pain_rules.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_pain_rules.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace sh = ge::shooter;
 
@@ -409,9 +409,9 @@ TEST(the_classic_monsters_run_by_q2_rules) {
 #endif
 
 #if SE_BUILT_Q1  // Quake's monster
-// Quake's monsters keep Quake's mind under Quake II's rules (q1/defs/q1_monster_mind.hpp): one
-// that faces away 600 units off hears none of the player's shots, where one of Quake II's goes to
-// them.
+// Quake's monsters keep Quake's mind under Quake II's rules (games/q1/defs/q1_monster_mind.hpp):
+// one that faces away 600 units off hears none of the player's shots, where one of Quake II's goes
+// to them.
 TEST(a_classic_monster_hears_no_shot_under_q2_rules) {
   for (const char* kind : {"monster_army", "monster_infantry"}) {
     auto h = open_hall({monster(kind, "0 0 24", "0")});

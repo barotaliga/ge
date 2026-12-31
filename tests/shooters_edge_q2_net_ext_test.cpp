@@ -1,4 +1,4 @@
-// Tests: Quake II's protocols 35 and 36 on the live connection (q2/net/q2_net_ext.hpp): the
+// Tests: Quake II's protocols 35 and 36 on the live connection (games/q2/net/q2_net_ext.hpp): the
 // connect's tail and its refusals, the packet length, the move without a checksum and 35's compact
 // form, the batched moves both ways and their limits, and an extended server's refusal of older
 // clients.
@@ -12,7 +12,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/protocol/wire.hpp"
-#include "shooters_edge/q2/net/q2_net_ext.hpp"
+#include "shooters_edge/games/q2/net/q2_net_ext.hpp"
 
 namespace sn = shooters_edge::net;
 namespace gn = ge::net;

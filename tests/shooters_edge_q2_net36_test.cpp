@@ -1,8 +1,8 @@
-// Quake II's net server (q2/net/q2_net_server.hpp) to clients of its later protocols: a raw client
-// of protocol 36 on the newer channel and one of 35 on the old channel join over the simulated
-// network: the challenge lists every protocol, the connect is answered with the channel kind, the
-// signon comes whole (streams or batches, compressed), the frames come in the later form, the
-// batched or compact moves walk the player, and the client settings leave out what they ask.
+// Quake II's net server (games/q2/net/q2_net_server.hpp) to clients of its later protocols: a raw
+// client of protocol 36 on the newer channel and one of 35 on the old channel join over the
+// simulated network: the challenge lists every protocol, the connect is answered with the channel
+// kind, the signon comes whole (streams or batches, compressed), the frames come in the later form,
+// the batched or compact moves walk the player, and the client settings leave out what they ask.
 //
 // ge:summary Test: Quake II's server to protocol 35 and 36 clients, joined and walking
 // ge:keywords test protocol-35 protocol-36 newer-channel zpacket gamestate batched-moves
@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "core/deflate.hpp"
 #include "core/inflate.hpp"
@@ -23,14 +23,14 @@
 #include "server/settingban.hpp"
 #include "shooters_edge/classic/protocol/channel.hpp"
 #include "shooters_edge/classic/protocol/wire.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_ext.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_ext.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sp = ge::classic::protocol;

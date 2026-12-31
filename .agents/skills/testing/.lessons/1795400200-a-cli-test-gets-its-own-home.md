@@ -1,7 +1,7 @@
 ---
 title: A test that runs a game's CLI points HOME at its own folder, or the machine's settings leak in
 date: 2026-11-22
-scope: tests/gamecli_cli_test.cpp, engine/gamecli/gamecli.cpp, games/shooters_edge/cli/spec.cpp
+scope: tests/gamecli_cli_test.cpp, engine/cli/game/gamecli.cpp, games/shooters_edge/cli/spec.cpp
 concepts: [gamecli, prefs-dir, home, hermetic, sb-masters, masters, test]
 ---
 

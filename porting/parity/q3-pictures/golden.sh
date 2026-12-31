@@ -9,7 +9,7 @@
 #
 #   porting/parity/q3-pictures/golden.sh <quake3 checkout>
 #
-# Needs python3 with Pillow and `brush` built. Rerun it only when the fixtures change: the
+# Needs python3 with Pillow and `bsp` built. Rerun it only when the fixtures change: the
 # encoder's bytes may differ between Pillow versions, the decoded pictures' hashes then too.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

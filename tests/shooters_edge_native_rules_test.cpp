@@ -1,4 +1,4 @@
-// Tests: rules written in C++ as a native program (progs/native.hpp) on the mod server, through
+// Tests: rules written in C++ as a native program (quakec/native.hpp) on the mod server, through
 // the classic server's calls (shooters_edge/server/rules_calls.hpp). The test mod in C++
 // (test_mod_native.cpp) and the assembled test mod play the same match side by side: every
 // player's path and frags each frame, every hook call in order, every print and frag line, every
@@ -6,12 +6,12 @@
 //
 // ge:summary Tests: the test mod in C++ plays the assembled test mod's match to the bit
 // ge:keywords test native native-program rules-calls side-by-side test-mod parity mod-match
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace sv = shooters_edge::server;
 

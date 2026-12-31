@@ -1,5 +1,5 @@
-// Tests: Quake II's poses (games/shooters_edge/q2/server/q2_poses.cpp) in a hall built here: a
-// spawned player brings his weapon up, then stands, runs, shoots, flinches at a blow, dies on a
+// Tests: Quake II's poses (games/shooters_edge/games/q2/server/q2_poses.cpp) in a hall built here:
+// a spawned player brings his weapon up, then stands, runs, shoots, flinches at a blow, dies on a
 // death held to its last frame and leaves it to his corpse; a guard stands, attacks the player it
 // sees and dies on a death it holds; items turn where they lie, but not ammo, health or one placed
 // untouchable, and the frames and the turn reach the world's rows; a living player carries his
@@ -13,21 +13,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_poses.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_poses.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace fr = gc::sq_frames;

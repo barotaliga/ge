@@ -1,4 +1,4 @@
-// Tests: the campaign's pages over the window (games/shooters_edge/rtcw/client/
+// Tests: the campaign's pages over the window (games/shooters_edge/games/rtcw/client/
 // rtcw_window_pages.hpp): a level told by a tape waits behind its briefing until the click that
 // begins it, the notebook opens at its word and closes at its own key, a paper at any, and what a
 // page tests is what the server told.
@@ -16,9 +16,9 @@
 #include "gen3/keys.hpp"
 #include "hud/net_graph.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/rtcw/client/rtcw_game_screen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
 #include "ui/draw.hpp"
 #include "vfs/zip.hpp"
 

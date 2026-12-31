@@ -30,11 +30,11 @@ fi
 # are the point), and linked against that tree's libraries.
 cxx="$(node -e '
   const cc = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-  const e = cc.find((c) => c.file.endsWith("/games/shooters_edge/q3/defs/q3_arms_cases.cpp"));
+  const e = cc.find((c) => c.file.endsWith("/games/shooters_edge/games/q3/defs/q3_arms_cases.cpp"));
   if (!e) process.exit(1);
   process.stdout.write(e.command.replace(/ -o \S+ -c \S+$/, ""));
 ' "$build/compile_commands.json")" || {
-  echo "record.sh: $build/compile_commands.json has no games/shooters_edge/q3/defs/q3_arms_cases.cpp; next: make build" >&2
+  echo "record.sh: $build/compile_commands.json has no games/shooters_edge/games/q3/defs/q3_arms_cases.cpp; next: make build" >&2
   exit 2
 }
 # shellcheck disable=SC2086
@@ -42,7 +42,7 @@ cxx="$(node -e '
 san=()
 case "$cxx" in *-fsanitize=*) san=(-fsanitize=address,undefined) ;; esac
 c++ "${san[@]}" "$out/recorder.o" -Wl,--start-group "$build/games/shooters_edge/classic/libge_classic.a" \
-  "$build/kits/brush/libge_brush.a" "$build/kits/progs/libge_progs.a" \
+  "$build/kits/bsp/libge_brush.a" "$build/kits/quakec/libge_progs.a" \
   "$build/genres/shooter/libge_shooter.a" "$build/libge_core.a" -Wl,--end-group \
   -o "$out/q3_arms_recorder"
 "$out/q3_arms_recorder" "$out/harness.qvm" "$root/tests/golden/classic_q3_arms.txt" "${flags[@]}"

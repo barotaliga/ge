@@ -1,5 +1,5 @@
-// Tests: the map's lamps on a model (games/shooters_edge/client/model_lamps.hpp): a lamp within
-// reach pulls the model's light toward it and takes its share of the floor light (at most
+// Tests: the map's lamps on a model (games/shooters_edge/client/figures/model_lamps.hpp): a lamp
+// within reach pulls the model's light toward it and takes its share of the floor light (at most
 // kLampMost); a lamp out of reach, behind a wall, a moment's light or one throwing no figure's
 // shadow gives none; the shade keeps the lit side as bright as the classic split and leaves the
 // side turned away the bounce alone; with no share the classic's shade unchanged; every light the
@@ -12,19 +12,19 @@
 #include <cmath>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/model_lamps.hpp"
+#include "shooters_edge/client/figures/model_lamps.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 
 // A torch of value 200 at `x` m along +x of the origin, 1 m up: reach 1.5 times its light's end.
 ba::GpuLight torch(double x) {
   ba::GpuLight g{};
-  const double end = 200 * ge::brush::kUnitM;
+  const double end = 200 * ge::bsp::kUnitM;
   g.pos[0] = float(x);
   g.pos[1] = 1;
   g.pos[3] = float(1.5 * end);
@@ -82,7 +82,7 @@ TEST(a_fill_light_shades_a_model_and_a_pool_light_does_not) {
   // the frame's lights leave it out, but its light still comes from above.
   ba::PointLight fill;
   fill.value = 180;
-  fill.reach = 180 * ge::brush::kUnitM;
+  fill.reach = 180 * ge::bsp::kUnitM;
   fill.pos[1] = 2.5;
   ba::PointLight pool = fill;
   pool.physical = true;

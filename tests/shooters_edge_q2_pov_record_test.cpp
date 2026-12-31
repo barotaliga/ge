@@ -1,5 +1,5 @@
-// games/shooters_edge/q2/net/q2_pov_record.hpp: every player's own Quake II recording written by
-// the server (sv_demo_pov). Two players on a small hall: with nothing lost each block the server
+// games/shooters_edge/games/q2/net/q2_pov_record.hpp: every player's own Quake II recording written
+// by the server (sv_demo_pov). Two players on a small hall: with nothing lost each block the server
 // wrote is the block in the player's own recording, byte for byte; over a lossy link the
 // player's blocks are the server's with the lost ones left out; the files go into the demo
 // folder's pov folder and are packed for the demo master.
@@ -17,24 +17,24 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "hub/upload.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/classic/recorded_start.hpp"
-#include "shooters_edge/client/pov_files.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_pov_record.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/demos/pov_files.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_pov_record.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

@@ -2,7 +2,7 @@
 // ge:keywords models cache model_name drop_glowing glow fullbright largest_piece unarmed
 // ge:keywords without_arms swinging-arms painted_flash muzzle-flash
 // ge:skill classic
-// ge:test tests/shooters_edge_classicenhance_models_test.cpp
+// ge:test tests/shooters_edge_enhance_models_test.cpp
 #include "shooters_edge/classic/enhance/models.hpp"
 
 #include <algorithm>

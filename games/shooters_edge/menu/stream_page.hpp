@@ -13,7 +13,8 @@
 // - Under it the page says what the stream does now, or why it ended, in the player's words.
 //
 // The page knows no stream: what it shows and what it asks for go through `StreamDesk`, which the
-// window fills (client/window_stream.hpp). With no desk (a lab, a test) the page shows its rows.
+// window fills (client/window/window_stream.hpp). With no desk (a lab, a test) the page shows its
+// rows.
 //
 // ge:summary OPTIONS > STREAMING: service, picture, upload, the key as stars, start and stop
 // ge:keywords stream-page streaming menu live twitch youtube stream-key stars

@@ -23,7 +23,7 @@
 
 #include "bot/brain/fighter.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 
 namespace shooters_edge::bots {
 

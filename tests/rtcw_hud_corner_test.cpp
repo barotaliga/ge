@@ -1,5 +1,5 @@
-// The upper right corner (rtcw/hud/rtcw_hud_corner.cpp): which lines stand there, in what order,
-// and the clock of the campaign and of a match.
+// The upper right corner (games/rtcw/hud/rtcw_hud_corner.cpp): which lines stand there, in what
+// order, and the clock of the campaign and of a match.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's clock, frame rate and snapshot lines
 // ge:keywords test rtcw rtcw_hud_corner cg_drawtimer cg_drawfps cg_drawsnapshot time-left
@@ -8,8 +8,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_match_hud.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_match_hud.hpp"
 
 namespace {
 

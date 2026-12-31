@@ -4,16 +4,16 @@
 // ge:summary Tests: a classic status with this game's weapons in its slots, told to this game's HUD
 // ge:keywords rtcw classic-remix cr_items rtcw_lent_bar lent-bar status-bar keys test
 // ge:skill ui classic
-#include "shooters_edge/rtcw/client/rtcw_lent_bar.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_lent_bar.hpp"
 
 #include <algorithm>
 #include <array>
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_lent.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_lent.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

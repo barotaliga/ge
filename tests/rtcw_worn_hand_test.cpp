@@ -6,19 +6,19 @@
 // ge:summary Tests a borrowed weapon's view frames, by this game's rules, against its hand at home
 // ge:keywords test rtcw remix one-path home-borrowed worn-hand rtcw_worn_hand_frames view-model
 // ge:skill classic shooter testing
-#include "shooters_edge/rtcw/client/rtcw_worn_hand.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_hand.hpp"
 
 #include <algorithm>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

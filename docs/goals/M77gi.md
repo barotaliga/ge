@@ -7,7 +7,7 @@ Everything is in the shared folders, under version 2 or later of the licence, an
 needed: its numbers were measured on the running game, the rest is read from the player's own packs.
 
 - **Maps**: `classic/rtcw_map.hpp` writes a map's entities in Quake III Arena's plain words;
-  `client/remix_entities.cpp` (`load_remixed_map`) and `q3/server/q3_map_level.cpp` take them from there. The
+  `client/remix/remix_entities.cpp` (`load_remixed_map`) and `games/q3/server/q3_map_level.cpp` take them from there. The
   item roles are in `profiles/remix.hpp`. The match maps hold no items: 28 laid on each of the eight,
   `classic/rtcw_laid_items.hpp`, written by `se-lay-items`.
 - **The soldier** (`cr_player rtcw`): `classic/figure_bones.hpp` bakes him into the runs every window plays.

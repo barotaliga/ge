@@ -1,7 +1,7 @@
 ---
 title: A header lifted down a layer leaves its old file as using-declarations when a GPL directory includes it
 date: 2026-12-30
-scope: engine/cli/json_tree.hpp, engine/core/json_tree.hpp
+scope: engine/cli/ge/json_tree.hpp, engine/core/json_tree.hpp
 concepts: [lift, move, include, licence, using-declaration, core]
 ---
 

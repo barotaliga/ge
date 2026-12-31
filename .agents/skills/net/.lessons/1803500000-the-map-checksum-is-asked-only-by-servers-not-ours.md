@@ -1,7 +1,7 @@
 ---
 title: A QuakeWorld join must bring a reader of the level's file: a public server checks the map's checksum and drops a 0, and our own server never asks
 date: 2026-12-30
-scope: games/shooters_edge/net/remote.cpp, games/shooters_edge/web/join.cpp, games/shooters_edge/q1/net/qw_client.hpp
+scope: games/shooters_edge/net/remote.cpp, games/shooters_edge/web/join.cpp, games/shooters_edge/games/q1/net/qw_client.hpp
 concepts: [map-checksum, read-file, play-here, web-player, join, spectator, public-server, qw]
 ---
 

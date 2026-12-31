@@ -1,7 +1,7 @@
-// Return to Castle Wolfenstein's server list (rtcw/net/rtcw_list.hpp's filters and settings,
-// rtcw/menu/rtcw_look.hpp's page): servers on a simulated network that say yes, no and nothing of
-// each of the game's four words, every choice of every filter stepped, the choice kept in the
-// config, and the page laid out in the game's look with what each box says and does.
+// Return to Castle Wolfenstein's server list (games/rtcw/net/rtcw_list.hpp's filters and settings,
+// games/rtcw/menu/rtcw_look.hpp's page): servers on a simulated network that say yes, no and
+// nothing of each of the game's four words, every choice of every filter stepped, the choice kept
+// in the config, and the page laid out in the game's look with what each box says and does.
 //
 // ge:summary Tests Return to Castle Wolfenstein's four server filters, their settings, the page
 // ge:keywords test rtcw server-browser filters friendly-fire maxlives tourney antilag own-look
@@ -18,9 +18,9 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_list.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_look.hpp"
-#include "shooters_edge/rtcw/net/rtcw_list.hpp"
 
 namespace {
 
@@ -131,7 +131,7 @@ Drawn drawn(menu::ServersPage& page, const ge::gen3::MenuFonts& fonts, int width
   return out;
 }
 
-ge::browser::BrowserResult click(menu::ServersPage& page, float x, float y) {
+ge::serverlist::BrowserResult click(menu::ServersPage& page, float x, float y) {
   ge::ui::MenuInput in;
   in.pointer_x = x, in.pointer_y = y;
   in.pointer_moved = in.click = true;
@@ -210,7 +210,7 @@ TEST(the_page_fills_the_window_and_a_press_on_a_filter_steps_it) {
   if (at == nullptr) return;
   const float scale = menu::rtcw_sheet_scale({.width = 1280, .height = 720});
   CHECK(click(lan.page, (at->x + 4) * scale, (at->y - 4) * scale) ==
-        ge::browser::BrowserResult::none);
+        ge::serverlist::BrowserResult::none);
   CHECK(lan.page.filter_words(0) == "friendly fire only");
   CHECK(drawn(lan.page, fonts, 1280, 720).saying("friendly fire only") != nullptr);
 }
@@ -247,7 +247,7 @@ TEST(the_words_at_the_foot_leave_and_ask_for_an_address) {
     const ge::gen3::MenuTextRun* at = p.saying(word);
     return click(lan.page, (at->x + 4) * scale, (at->y - 4) * scale);
   };
-  CHECK(press("SPECIFY") == ge::browser::BrowserResult::door);
+  CHECK(press("SPECIFY") == ge::serverlist::BrowserResult::door);
   CHECK(lan.page.door() == menu::kSpecifyDoor);
-  CHECK(press("BACK") == ge::browser::BrowserResult::leave);
+  CHECK(press("BACK") == ge::serverlist::BrowserResult::leave);
 }

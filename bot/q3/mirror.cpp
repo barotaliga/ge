@@ -12,13 +12,13 @@
 
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_config_strings.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_entity.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_config_strings.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_entity.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
 
 namespace shooters_edge::net {
 
@@ -119,7 +119,7 @@ bool put(Q3ClientMirror& m, const gc::Q3EntityState& e, int32_t at_ms, sh::World
              m.map != nullptr && e.model > 0 &&
              static_cast<size_t>(e.model) < m.map->models.size()) {
     model = e.model + 1;  // inline model N is the list's N + 1th (the map is the first)
-    const ge::brush::Model& bm = m.map->models[static_cast<size_t>(e.model)];
+    const ge::bsp::Model& bm = m.map->models[static_cast<size_t>(e.model)];
     mins = {bm.mins[0], bm.mins[1], bm.mins[2]};
     maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
   } else {
@@ -186,12 +186,12 @@ void numbers_of(const gc::Q3PlayerState& ps, sh::PlayerNumbers& n) {
 
 bool Q3ClientMirror::start(const SquadMap& sm, std::string& error) {
   const Q3ServerStream& st = c->stream;
-  if (!sm.spec.brushes || sm.spec.brushes->family != ge::brush::Family::v46) {
+  if (!sm.spec.brushes || sm.spec.brushes->family != ge::bsp::Family::v46) {
     error = "the map the server named (" + sm.name + ") is not a Quake III Arena map";
     return false;
   }
   map = sm.spec.brushes.get();
-  tracer = std::make_unique<ge::brush::BrushTracer>(*map, ge::brush::TraceRules::q3);
+  tracer = std::make_unique<ge::bsp::BrushTracer>(*map, ge::bsp::TraceRules::q3);
   solids = Q3SolidWorld{};
   solids.map = server::q3_brush_collide(*tracer);
   world = solids.world();
@@ -220,7 +220,7 @@ bool Q3ClientMirror::start(const SquadMap& sm, std::string& error) {
     sh::BrushModel b;
     const size_t k = i - 1;  // the map is model 0, then its inline models
     if (k < map->models.size()) {
-      const ge::brush::Model& bm = map->models[k];
+      const ge::bsp::Model& bm = map->models[k];
       b.mins = {bm.mins[0], bm.mins[1], bm.mins[2]};
       b.maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
     }
@@ -236,7 +236,7 @@ bool Q3ClientMirror::start(const SquadMap& sm, std::string& error) {
   set.move.maxspeed = static_cast<float>(gc::kQ3DefaultSpeed);
   set.move.friction = gc::kQ3Friction;
   sh::create_server(s.sv, set, by_index, sh::Program{});
-  const ge::brush::Model& w = map->models[0];
+  const ge::bsp::Model& w = map->models[0];
   world_solid = sh::brushes_solid(*tracer, 0, {}, {w.mins[0], w.mins[1], w.mins[2]},
                                   {w.maxs[0], w.maxs[1], w.maxs[2]});
   s.sv.brushes = &world_solid;

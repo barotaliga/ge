@@ -1,7 +1,7 @@
 // THE LOBBY'S SCREEN: the multiplayer lobby as a screen of its own, over the main menu's backdrop
-// (the title's night, client/title.hpp), never over the game. The player is on it from the moment
-// a match's map opens until he joins the WARMUP (F4), and again when he leaves it (F4 on the map)
-// or the match ends; the bots and whoever joined the warmup fight on meanwhile.
+// (the title's night, client/window/title.hpp), never over the game. The player is on it from the
+// moment a match's map opens until he joins the WARMUP (F4), and again when he leaves it (F4 on the
+// map) or the match ends; the bots and whoever joined the warmup fight on meanwhile.
 //
 // What is drawn, on a `w` x `h` screen (laid out for 1280 x 720 and scaled; on a narrow screen,
 // a phone held upright, the teams stack):

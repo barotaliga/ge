@@ -1,8 +1,8 @@
 // The enhanced cache's own PNGs read row by row (stored_png.hpp): the header, the stored blocks.
 //
 // ge:summary The stored PNG's header and size checked, its blocks crossed, its rows handed out
-// ge:keywords classicenhance cache png stored-png ihdr idat stored-block
-// ge:skill classic classicenhance
+// ge:keywords enhance cache png stored-png ihdr idat stored-block
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_stored_png_test.cpp
 #include "shooters_edge/classic/enhance/stored_png.hpp"
 

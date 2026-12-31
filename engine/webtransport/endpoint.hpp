@@ -2,8 +2,8 @@
 // network without a WebSocket server in between. A page cannot send UDP; it can open a
 // WebTransport session (QUIC, HTTP/3, an extended CONNECT) and send unreliable datagrams on it,
 // which is what a game's packets want. The endpoint here is the far side of that session: the
-// forwarder (engine/forward) takes each session's datagrams and sends them on to the game server
-// as UDP, one for one.
+// forwarder (engine/hops/forward) takes each session's datagrams and sends them on to the game
+// server as UDP, one for one.
 //
 // THE SERVER takes UDP datagrams from its socket (`receive`), answers through the caller's `Send`,
 // and reports what happened as events: a session opened (its path, origin and peer), a datagram

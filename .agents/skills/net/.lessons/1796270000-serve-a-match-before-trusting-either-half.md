@@ -1,7 +1,7 @@
 ---
 title: Join the rules and the server end in a played match before trusting either half
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_serve.hpp, games/shooters_edge/q3/net/q3_serve_trial.cpp
+scope: games/shooters_edge/games/q3/net/q3_serve.hpp, games/shooters_edge/games/q3/net/q3_serve_trial.cpp
 concepts: [serve, rules, server-end, slot-order, reconnect, respawn, fire-button, quiet-tail, map-restart]
 ---
 

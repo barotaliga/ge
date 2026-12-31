@@ -11,8 +11,8 @@
 #include <string>
 #include <utility>
 
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/play_content.hpp"
+#include "shooters_edge/client/content/play_content.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/enhancer.hpp"
 #include "shooters_edge/hub/installs.hpp"

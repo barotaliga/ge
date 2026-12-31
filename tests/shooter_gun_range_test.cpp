@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "check.hpp"
 #include "core/prng.hpp"
 #include "shooter/gun_range.hpp"
@@ -100,11 +100,11 @@ TEST(each_fault_is_named_for_what_is_off) {
 
 TEST(the_ranges_map_has_its_wall_where_it_says_and_a_ledge_to_stand_on) {
   std::string error;
-  const std::shared_ptr<const ge::brush::Map> map = sh::range_map(&error);
+  const std::shared_ptr<const ge::bsp::Map> map = sh::range_map(&error);
   CHECK_MSG(map != nullptr, error);
   if (map == nullptr) return;
   CHECK(map->entities.size() == 5);  // the world, and each start under both names
-  ge::brush::BrushTracer tracer(*map);
+  ge::bsp::BrushTracer tracer(*map);
   const float eye[3] = {0, 0, 46}, far[3] = {4000, 0, 46}, down[3] = {0, 0, -100};
   const float low[3] = {4000, 0, -700};
   const float point[3] = {};

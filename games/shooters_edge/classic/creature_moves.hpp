@@ -1,8 +1,9 @@
 // WHAT A CREATURE'S BODY DOES AS IT ATTACKS, as rows a game's module fills from its own monsters:
 // over which of its model's frames it draws its power in, swings something, holds something, tears
 // something off itself or reaches out, and where on the model that is. The client reads them to
-// place the engine's effects on the creature as its frame poses it (client/world_fx_creatures.cpp);
-// no rule reads them, so nothing here moves a hit, a shot or a moment.
+// place the engine's effects on the creature as its frame poses it
+// (client/effects/world_fx_creatures.cpp); no rule reads them, so nothing here moves a hit, a shot
+// or a moment.
 //
 // - **The frames** are the model's own, a tenth of a second each. A gather's last frame is the one
 //   before it lets go: what it gathered for leaves on the next.

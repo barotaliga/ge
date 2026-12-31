@@ -1,7 +1,7 @@
-// games/shooters_edge/q2/net/q2_admin.hpp: Quake II server's administrator words over its remote
-// console. No password and a wrong one are refused alike; `status` lists the clients; a rules
-// line runs on the rules' console; `kick` and `dumpuser` take a slot or a name and answer a bad
-// one in the server's words; `addip` drops a client it comes to refuse and refuses its next
+// games/shooters_edge/games/q2/net/q2_admin.hpp: Quake II server's administrator words over its
+// remote console. No password and a wrong one are refused alike; `status` lists the clients; a
+// rules line runs on the rules' console; `kick` and `dumpuser` take a slot or a name and answer a
+// bad one in the server's words; `addip` drops a client it comes to refuse and refuses its next
 // connect ("Banned."); `writeip` saves the list and the server reads it back; a banned address's
 // remote console is not answered. Spectators: their password is the `spectator` key, their own
 // slots under `max_spectators` (or players' slots when 0), and `status` tells both in its info.
@@ -21,24 +21,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "core/num.hpp"
 #include "net/conditions.hpp"
 #include "net/packet.hpp"
 #include "net/sim_network.hpp"
 #include "server/bans.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace gs = ge::server;

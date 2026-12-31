@@ -1,7 +1,7 @@
-// The window's cvar layers (games/shooters_edge/client/cvar_layers.hpp): every layer's settings
-// registered as the window registers them, for each classic game, meet without a clash; each
-// game's own rows are in its layer, and loading another game swaps them; the series config; zoom,
-// view height, the lens and each game's gun place.
+// The window's cvar layers (games/shooters_edge/client/window/cvar_layers.hpp): every layer's
+// settings registered as the window registers them, for each classic game, meet without a clash;
+// each game's own rows are in its layer, and loading another game swaps them; the series config;
+// zoom, view height, the lens and each game's gun place.
 //
 // ge:summary Tests the window's cvar layers: no clash in any game, Quake II's crosshair, swaps
 // ge:keywords test cvar-layer game-cvars per-game-cvar clash one-name-one-meaning game-switch
@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 #include "audio/music_console.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "camera/cvars.hpp"
 #include "capture/screenshot.hpp"
 #include "check.hpp"
@@ -27,27 +27,27 @@
 #include "console/view.hpp"
 #include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/game_start.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/window/game_start.hpp"
+#include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_predict.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "temp_dir.hpp"
 
 // Its window starts as Quake and changes game from there: the test goes with Quake's module.
-// needs-module: shooters_edge/q1
+// needs-module: shooters_edge/games/q1
 
 namespace {
 
@@ -57,7 +57,7 @@ namespace pr = shooters_edge::profiles;
 
 namespace con = ge::console;
 
-// The window's settings, registered in client/main.cpp's order and layers (less the window's
+// The window's settings, registered in client/window/main.cpp's order and layers (less the window's
 // and the pacing's own, which link the platform: engine settings no game declares).
 struct Window {
   con::Console console{false};
@@ -485,7 +485,7 @@ TEST(classic_mode_holds_a_games_own_meaning_of_a_held_setting) {
 }
 #endif
 
-// ONE CONFIG FOR THE SERIES (client/settings.hpp): the series' file holds our names with the
+// ONE CONFIG FOR THE SERIES (client/window/settings.hpp): the series' file holds our names with the
 // values they have outside the loaded game; the game's own file only its own meanings.
 TEST(the_series_config_keeps_our_names_and_the_game_file_its_own_meanings) {
   Window w(pr::kGameProfiles[0]);
@@ -643,7 +643,7 @@ TEST(autosens_slows_the_mouse_by_the_lens) {
 TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
-  CHECK(w.view.unit_m == ge::brush::kUnitM);
+  CHECK(w.view.unit_m == ge::bsp::kUnitM);
   // Quake's "right down forward" over our three, its second word ours turned over.
   CHECK(v.set("r_viewmodeloffset", "4 2", con::Source::local) == con::SetResult::changed);
   CHECK(w.view.gun_units[0] == 4 && w.view.gun_units[1] == -2 && w.view.gun_units[2] == 0);
@@ -651,8 +651,8 @@ TEST(each_games_gun_place_and_lens_are_its_spellings_of_ours) {
   CHECK(offset != nullptr && v.synonym_value(*offset) == "4 2 0");
   v.set("r_viewmodel_size", "0.5", con::Source::local);
   const ge::viewmodel::PlaceRow row = shooters_edge::view::eye_row(w.view);
-  CHECK(std::fabs(row.offset_m[0] - 4 * ge::brush::kUnitM) < 1e-12);
-  CHECK(std::fabs(row.offset_m[1] + 2 * ge::brush::kUnitM) < 1e-12 && row.offset_m[2] == 0);
+  CHECK(std::fabs(row.offset_m[0] - 4 * ge::bsp::kUnitM) < 1e-12);
+  CHECK(std::fabs(row.offset_m[1] + 2 * ge::bsp::kUnitM) < 1e-12 && row.offset_m[2] == 0);
   CHECK(row.depth == 0.75 && row.fov_y > 0);  // a lens of its own
   CHECK(v.synonym("cl_gun_x") == nullptr && v.synonym("cl_gunfov") == nullptr);  // Quake II's
   // Quake II: its axes (x right, y forward, z up) and its lens.

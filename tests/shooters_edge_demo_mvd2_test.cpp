@@ -1,7 +1,7 @@
-// Quake II's multiview recording (games/shooters_edge/q2/client/q2_demo_mvd2.hpp): a match of two
-// players written as `.mvd2` opens through `open_demo` as the lowest player's view and plays frame
-// by frame with his eye, every player's entity placed from his own state (origin, a third of the
-// pitch, the yaw); `mvd2_follow` changes the view to the other player at the frame it is at;
+// Quake II's multiview recording (games/shooters_edge/games/q2/client/q2_demo_mvd2.hpp): a match of
+// two players written as `.mvd2` opens through `open_demo` as the lowest player's view and plays
+// frame by frame with his eye, every player's entity placed from his own state (origin, a third of
+// the pitch, the yaw); `mvd2_follow` changes the view to the other player at the frame it is at;
 // `demo_track` (the demo's `track`) does the same from the next frame; `convert_demo` writes any
 // player's view as a protocol 34 `.dm2` that Quake II's own rewriter passes through byte for
 // byte; a player who leaves keeps his last view; a print and a message to one player reach only the
@@ -14,16 +14,16 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_autotrack.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_radar.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
-#include "shooters_edge/q2/server/q2_mvd2.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_autotrack.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/server/q2_mvd2.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;

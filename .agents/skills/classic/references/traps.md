@@ -76,7 +76,7 @@ Folded from the skill's lessons on 2026-12-27. Read the section you are about to
 
 ## Shared code held to a game's own
 
-- Compile the game's shared code unchanged into a module, run it in `kits/progs/qvm.hpp` with traps
+- Compile the game's shared code unchanged into a module, run it in `kits/quakec/qvm.hpp` with traps
   answered by OUR world and libm, and step both line by line. What cannot compile alone goes in as
   copied arithmetic, our side split into steps with no entity in them. Count outcomes in the
   recording before trusting a clean run; break ours once on purpose.

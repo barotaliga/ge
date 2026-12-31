@@ -1,14 +1,15 @@
-// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (kits/brush) with four
-// deathmatch spots, the baseline mod as a listen server with the lobby on (client/lobby_room.hpp),
-// the player and two sebot clients (bot/q1/listen_beside.hpp) seated; the frame drawn as the window
-// draws it at four moments: the LOBBY'S SCREEN (hud/lobby_page.hpp over the main menu's night,
-// client/title.hpp: the player not yet on the map, the bots warming up), the WARMUP after F4 (the
-// world from the player's eyes, the weapon in hand, the HUD, the banner of hud/lobby_panel.hpp over
-// it), the COUNTDOWN after his `ready`, and the MATCH's first frame after the map restarted (no
-// banner). The first three are drawn again in the CLASSIC LOOK (menu/lobby_screen.hpp): in the
-// fixture's menu pictures (`classic-*`) and, given `--pack`, in the player's own pack's (`pack-*`,
-// never committed or published beyond a private page). The lobby's counts are deterministic
-// metrics; the pictures are measured (each adapter rasterises its own way).
+// LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (kits/bsp) with four
+// deathmatch spots, the baseline mod as a listen server with the lobby on
+// (client/listen/lobby_room.hpp), the player and two sebot clients (bot/q1/listen_beside.hpp)
+// seated; the frame drawn as the window draws it at four moments: the LOBBY'S SCREEN
+// (hud/lobby_page.hpp over the main menu's night, client/window/title.hpp: the player not yet on
+// the map, the bots warming up), the WARMUP after F4 (the world from the player's eyes, the weapon
+// in hand, the HUD, the banner of hud/lobby_panel.hpp over it), the COUNTDOWN after his `ready`,
+// and the MATCH's first frame after the map restarted (no banner). The first three are drawn again
+// in the CLASSIC LOOK (menu/lobby_screen.hpp): in the fixture's menu pictures (`classic-*`) and,
+// given `--pack`, in the player's own pack's (`pack-*`, never committed or published beyond a
+// private page). The lobby's counts are deterministic metrics; the pictures are measured (each
+// adapter rasterises its own way).
 //
 // ge:summary Lab: the lobby drawn in the window's frame: warmup, countdown, the match's start
 // ge:keywords lab se-lobby-view lobby warmup countdown panel frame hud listen-server halls
@@ -19,27 +20,27 @@
 #include <vector>
 
 #include "bot/q1/listen_beside.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/title.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/window/title.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/lobby_screen.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "vfs/pak.hpp"
 
@@ -53,8 +54,8 @@ namespace sv = shooters_edge::server;
 namespace ls = ge::lab::liquid_scene;
 namespace sm = shooters_edge::menu;
 
-ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }
@@ -62,12 +63,12 @@ ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::strin
 // The halls with four deathmatch spots (the hall twice, the side room, the vault) and a rocket
 // launcher under the first, in a pack.
 bool halls_pack(std::vector<uint8_t>& out, std::vector<uint8_t>& bsp, std::string& error) {
-  ge::brush::Fixture f = ge::brush::sample_fixture();
+  ge::bsp::Fixture f = ge::bsp::sample_fixture();
   for (const char* at : {"128 192 40", "400 96 40", "700 256 40", "544 700 40"})
     f.entities.push_back(
         entity({{"classname", "info_player_deathmatch"}, {"origin", at}, {"angle", "0"}}));
   f.entities.push_back(entity({{"classname", "weapon_rocketlauncher"}, {"origin", "128 192 0"}}));
-  if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
+  if (!ge::bsp::write_bsp(f, ge::bsp::Family::v29, &bsp, &error)) return false;
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &out, &error);
 }
 
@@ -78,7 +79,7 @@ void run(gl::Lab& lab) {
   std::string error;
   cl::SearchPath files;
   std::vector<uint8_t> pak, bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!halls_pack(pak, bsp, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error) ||
       !cl::baseline_progs(progs, error)) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
@@ -100,14 +101,14 @@ void run(gl::Lab& lab) {
                                  : std::span<const uint8_t>(it->second);
     };
     if (!sm::load_q1_menu_art(find, &f.art, &error)) {
-      lab.fail(
-          "the fixture's menu pictures did not load: " + error,
-          "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
+      lab.fail("the fixture's menu pictures did not load: " + error,
+               "check q1_menu_fixture_files in games/shooters_edge/games/q1/menu/q1_menu_art.cpp. "
+               "Skill: ui.");
       return;
     }
     looks.push_back(std::move(f));
   }
-  ge::classicenhance::Source src;
+  ge::enhance::Source src;
   ge::vfs::Pak src_dir;
   if (!lab.arg("pack").empty()) {
     Look p{"pack", {}};
@@ -116,7 +117,7 @@ void run(gl::Lab& lab) {
       const ge::vfs::PakEntry* e = ge::vfs::pak_find(src_dir, path);
       return e ? ge::vfs::pak_file(src.pack, *e) : std::span<const uint8_t>{};
     };
-    if (!ge::classicenhance::open_source(lab.arg("pack"), &src, &error) ||
+    if (!ge::enhance::open_source(lab.arg("pack"), &src, &error) ||
         !ge::vfs::read_pak(src.pack, &src_dir, &error) ||
         !sm::load_q1_menu_art(find, &p.art, &error))
       lab.fail("the pack's menu pictures did not load: " + error,

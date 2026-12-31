@@ -15,19 +15,19 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/labs/rtcw_play_game.hpp"
-#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/labs/rtcw_play_game.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace cn = shooters_edge::net;

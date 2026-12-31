@@ -8,28 +8,28 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_arms.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
 #endif
-#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_arms.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_built.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_perils.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 

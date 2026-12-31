@@ -1,5 +1,5 @@
-// Quake's monsters' mind (q1/defs/q1_monster_mind.hpp): the decisions the classic campaign's own
-// monsters and Quake's monsters under Quake II's rules both take. Each rule is held on its own
+// Quake's monsters' mind (games/q1/defs/q1_monster_mind.hpp): the decisions the classic campaign's
+// own monsters and Quake's monsters under Quake II's rules both take. Each rule is held on its own
 // here; the campaign at work by shooters_edge_campaign_rules_test.cpp and the lab digests.
 //
 // ge:summary Tests Quake's monster mind: ranges, sight, the attack test, leaps, kinds, infighting
@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/defs/q1_monster_mind.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q1/defs/q1_monster_mind.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
 
 namespace gc = ge::classic;
 

@@ -1,5 +1,5 @@
 // A CLASSIC MODEL'S NAME IN THE CACHE, AND ITS GLOWING PIECES: what a game reads of classic
-// enhance's models stage (classicenhance/models.hpp writes them): a model's name there, from its
+// enhance's models stage (enhance/models.hpp writes them): a model's name there, from its
 // path in the game's files, the model without the pieces drawn at full brightness (a painted
 // flame), which the engine's effects replace, and a figure without what it holds.
 //
@@ -7,7 +7,7 @@
 // ge:keywords models cache model_name drop_glowing glow fullbright flame pieces largest_piece
 // ge:keywords painted_flash muzzle-flash unarmed own-body without_arms arms reach swinging-arms
 // ge:skill classic
-// ge:test tests/shooters_edge_classicenhance_models_test.cpp
+// ge:test tests/shooters_edge_enhance_models_test.cpp
 #pragma once
 
 #include <string>

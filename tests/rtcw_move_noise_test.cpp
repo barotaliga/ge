@@ -1,12 +1,12 @@
-// Return to Castle Wolfenstein's noises of a move (rtcw/defs/rtcw_move_noise.hpp).
+// Return to Castle Wolfenstein's noises of a move (games/rtcw/defs/rtcw_move_noise.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's noises of a move
 // ge:keywords test rtcw noise footstep hard-landing sneak
 // ge:skill testing shooter
-#include "shooters_edge/rtcw/defs/rtcw_move_noise.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_noise.hpp"
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace {
 

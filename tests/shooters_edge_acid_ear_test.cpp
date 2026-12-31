@@ -1,5 +1,5 @@
-// games/shooters_edge/client/acid_ear.hpp: how far the ear is from a map's slime (0 in it, its
-// height over it, farther behind a wall, out of reach none); a pool near by simmers and what it
+// games/shooters_edge/client/sound/acid_ear.hpp: how far the ear is from a map's slime (0 in it,
+// its height over it, farther behind a wall, out of reach none); a pool near by simmers and what it
 // eats is louder; a paused clock falls silent and hushing tears the bed down.
 //
 // ge:summary Tests for the slime heard on a map: its distance, the bed, a pause, the hush
@@ -10,14 +10,14 @@
 #include <vector>
 
 #include "audio/meter.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/acid_ear.hpp"
+#include "shooters_edge/client/sound/acid_ear.hpp"
 
 namespace {
 
 namespace a = ge::audio;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 
 // Slime under z = 0 everywhere, air over it; a slab of wall x 0..16 units standing in the air.

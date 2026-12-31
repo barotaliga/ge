@@ -1,7 +1,7 @@
 ---
 title: An effect a scene marks fresh is listed in more than one picture, so what it starts is keyed by its birth
 date: 2026-12-04
-scope: games/shooters_edge/q3/client/q3_effect_meshes.cpp
+scope: games/shooters_edge/games/q3/client/q3_effect_meshes.cpp
 concepts: [fresh, born-ms, begin-once, between-snapshots, glide, mark, gibs, plum, pellet, held-still, lint, precheck]
 ---
 

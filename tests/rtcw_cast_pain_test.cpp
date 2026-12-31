@@ -1,5 +1,5 @@
 // Tests: when Return to Castle Wolfenstein's characters show pain
-// (games/shooters_edge/rtcw/server/rtcw_cast_pain.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_cast_pain.hpp).
 //
 // ge:summary Tests of hits summed into pain shown: thresholds, draining, quiet, near, stuns
 // ge:keywords rtcw cast pain damage-quota stunned threshold
@@ -7,7 +7,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_pain.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_pain.hpp"
 
 namespace {
 

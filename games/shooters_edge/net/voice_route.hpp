@@ -37,7 +37,7 @@
 #include <vector>
 
 #include "net/wire.hpp"
-#include "progs/text.hpp"
+#include "quakec/text.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::net {
@@ -78,9 +78,9 @@ inline bool talk_mutes(const TalkState& t, int talker) {
 }
 // A client's talk word (voicetarg, unmuteall, muteall, vignore) applied to `t`: true when it was
 // one. `slots`: the slots there are.
-bool talk_word(TalkState& t, const ge::progs::Words& w, int slots);
+bool talk_word(TalkState& t, const ge::quakec::Words& w, int slots);
 // The text a `say_near` carries, its surrounding quotes dropped.
-std::string talk_said(const ge::progs::Words& w);
+std::string talk_said(const ge::quakec::Words& w);
 // The line a nearby chat prints: "<name> (nearby): <text>\n".
 std::string talk_near_line(const std::string& name, const std::string& text);
 

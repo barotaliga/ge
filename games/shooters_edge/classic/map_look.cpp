@@ -12,7 +12,7 @@ namespace ge::classic {
 
 namespace {
 
-using brush::Family;
+using bsp::Family;
 
 // A castle's textures: the third family's sets are named for what they are.
 constexpr std::string_view kStone[] = {"gothic", "stone", "castle", "church", "medieval"};
@@ -107,7 +107,7 @@ constexpr MapLook kMapLooks[] = {
 
 std::span<const MapLook> map_looks() { return kMapLooks; }
 
-const MapLook& map_look(brush::Family family, int32_t version) {
+const MapLook& map_look(bsp::Family family, int32_t version) {
   const MapLook* found = &kMapLooks[0];
   for (const MapLook& row : kMapLooks) {
     if (family < row.first || family > row.last) continue;
@@ -117,6 +117,6 @@ const MapLook& map_look(brush::Family family, int32_t version) {
   return *found;
 }
 
-const MapLook& map_look(const brush::Map& map) { return map_look(map.family, map.version); }
+const MapLook& map_look(const bsp::Map& map) { return map_look(map.family, map.version); }
 
 }  // namespace ge::classic

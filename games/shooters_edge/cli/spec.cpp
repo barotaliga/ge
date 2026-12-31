@@ -21,19 +21,19 @@
 #include <iterator>
 #include <memory>
 
-#include "brush/cli/commands.hpp"
+#include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/cli/commands.hpp"
+#include "shooters_edge/enhance/cli/commands.hpp"
 #endif
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
-#include "progs/cli/commands.hpp"
+#include "quakec/cli/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/process.hpp"
@@ -41,23 +41,23 @@
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_metadata.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/demo_radar.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/kept_games.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/take_in.hpp"
-#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/kept_games.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -109,7 +109,7 @@ std::vector<fs::path> series_files(const gc::Ctx& ctx) {
 }
 
 // Game `content`'s copy in the data folder (or the folder of its own), where the window took
-// it in (client/take_in.hpp); "" none.
+// it in (client/content/take_in.hpp); "" none.
 std::string taken_copy(const gc::Ctx& ctx, const ge::classic::content::Profile& content) {
   std::string copy, why;
   return cl::check_game_folder(data_folders(ctx).of(content.id), &copy, &why, content) ? copy : "";
@@ -273,9 +273,10 @@ void add_game_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
 }
 
 // Every player setting the libraries without a window register, as the window registers them
-// (client/main.cpp): the console's (its look, the player's name), the controls, the user info, the
-// co-op options, the HUD, the held weapons, the menus (the browser's sb_ settings among them) and
-// the screenshots. The window's own (the picture, the window, the pacing) come from its catalog.
+// (client/window/main.cpp): the console's (its look, the player's name), the controls, the user
+// info, the co-op options, the HUD, the held weapons, the menus (the browser's sb_ settings among
+// them) and the screenshots. The window's own (the picture, the window, the pacing) come from its
+// catalog.
 struct Registered {
   cl::ControlSettings controls;
   cl::UserInfo user_info;
@@ -322,7 +323,7 @@ std::span<const ge::console::Ruleset> rulesets_of(const gc::Ctx& ctx) {
 }
 
 // `path`'s rows beyond the engine's: the folders the window writes for the game played
-// (client/game_folder.hpp § Where the player's files go), each game's apart.
+// (client/content/game_folder.hpp § Where the player's files go), each game's apart.
 void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   const cl::BaseGame base = base_game(ctx);
   const auto* content = ge::classic::content::find_profile(base.game);
@@ -385,7 +386,7 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx).string();
-  // Each game's folder, kept in a file of its own before it (client/kept_games.hpp).
+  // Each game's folder, kept in a file of its own before it (client/content/kept_games.hpp).
   for (const fs::path& f : cl::game_files(out.series)) out.first.push_back(f.string());
   // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.
   // None there: the CLI never makes one, or the window would keep every later change in it.
@@ -445,8 +446,9 @@ void spectate_words(const gc::Ctx& ctx, const std::string& address, std::vector<
 }
 
 // A hub's Watch link ("Open in the game"): the window plays the TV node's live broadcast
-// (client/tv_live.hpp); a node carries one stream, so `stream` names nothing more. A broadcast of a
-// game the player has not added starts the window in that game, which asks for its folder first.
+// (client/tv/tv_live.hpp); a node carries one stream, so `stream` names nothing more. A broadcast
+// of a game the player has not added starts the window in that game, which asks for its folder
+// first.
 void tv_words(const gc::Ctx& ctx, const std::string& node, uint32_t /*stream*/,
               std::vector<std::string>& w) {
   if (const auto* content = link_content(ctx);
@@ -458,7 +460,7 @@ void tv_words(const gc::Ctx& ctx, const std::string& node, uint32_t /*stream*/,
 }
 
 // A hub's Play link: the replay file (version 2) the CLI fetched, unpacked beside it into the
-// recording the demo player reads (client/demo_v2.hpp), then played.
+// recording the demo player reads (client/demos/demo_v2.hpp), then played.
 bool demo_words(const gc::Ctx& ctx, const std::string& path, std::vector<std::string>& w,
                 std::string& error) {
   std::vector<uint8_t> file;
@@ -601,14 +603,14 @@ gc::Spec make() {
   s.tv_words = tv_words;
   s.demo_words = demo_words;
 #if SE_CLASSIC_ENHANCE
-  s.commands = ge::classicenhance::cli::commands();  // classic enhance's group, when built
+  s.commands = ge::enhance::cli::commands();  // classic enhance's group, when built
 #endif
-  for (const ge::gamecli::Command& c : ge::brush::cli::commands()) s.commands.push_back(c);
-  s.command_flags = ge::brush::cli::command_flags();
+  for (const ge::gamecli::Command& c : ge::bsp::cli::commands()) s.commands.push_back(c);
+  s.command_flags = ge::bsp::cli::command_flags();
   // The toolkit's qc and map rows, their tools run in this process, and its mod rows: the game
   // loads C++ mod packages.
-  s.offers = ge::progs::cli::tools();
-  for (const std::string& t : ge::brush::cli::tools()) s.offers.push_back(t);
+  s.offers = ge::quakec::cli::tools();
+  for (const std::string& t : ge::bsp::cli::tools()) s.offers.push_back(t);
   s.offers.emplace_back("mod");
   s.offers.emplace_back("demo-export");
   s.offers.emplace_back("demo-merge");
@@ -617,8 +619,8 @@ gc::Spec make() {
   s.view_readers = se_view_readers();
   s.tool = [](std::string_view program, std::string_view name,
               const std::vector<std::string>& args) {
-    return name == "brush" ? ge::brush::cli::run_tool(program, name, args)
-                           : ge::progs::cli::run_tool(program, name, args);
+    return name == "bsp" ? ge::bsp::cli::run_tool(program, name, args)
+                         : ge::quakec::cli::run_tool(program, name, args);
   };
   s.commands.push_back({"import", "[source]",
                         "a game, its mission packs or a pack alone copied into the data folder "

@@ -7,7 +7,7 @@ Labs: none (`tests/shooters_edge_q3_remote_servers_test.cpp`, `tests/shooters_ed
 a game whose load orders differ (`two_programs`, `classic/content/load_order.hpp`). A game's module
 answers `NetModule::remote_multiplayer`; a third-generation join asks before each of its steps and as
 a level is told, so what the window tells a server that checks packs is the right program's from the
-first word. `mount_program` (`client/main_calls.cpp`) mounts the folder again and lets go of the
+first word. `mount_program` (`client/window/main_calls.cpp`) mounts the folder again and lets go of the
 world, the loads, the sounds, the menu, the pictures, the held weapons and the remix's copy, as a
 change of game folder does; settings, groups and links stay. The scripts' rules follow
 (`material_rules_of`), and a recording whose reader sets `DemoState::multiplayer` loads its level from

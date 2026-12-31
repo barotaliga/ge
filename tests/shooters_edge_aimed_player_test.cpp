@@ -1,4 +1,4 @@
-// WHO IS AIMED AT AND WHO HURT THE PLAYER where no server says (client/aimed_player.hpp): the
+// WHO IS AIMED AT AND WHO HURT THE PLAYER where no server says (client/chat/aimed_player.hpp): the
 // player nearest the view's line and never a cloaked one, the player a blow came from, the killer
 // a death line names, for Quake's and Quake II's lines alike, and the words said to them.
 //
@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/aimed_player.hpp"
-#include "shooters_edge/client/team_point.hpp"
+#include "shooters_edge/client/chat/aimed_player.hpp"
+#include "shooters_edge/client/chat/team_point.hpp"
 #include "shooters_edge/hud/layout.hpp"
 
 namespace cl = shooters_edge::client;

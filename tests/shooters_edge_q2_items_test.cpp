@@ -1,5 +1,5 @@
-// Tests: Quake II's items as data (games/shooters_edge/q2/server/q2_items.hpp): every class name
-// finds its row; ammo stops at the carry limit and is refused there; a weapon is always taken;
+// Tests: Quake II's items as data (games/shooters_edge/games/q2/server/q2_items.hpp): every class
+// name finds its row; ammo stops at the carry limit and is refused there; a weapon is always taken;
 // health is refused at the maximum except the small one and the mega; armour converts by the
 // ratio of the shares, the better one winning; a shard adds 2 or starts a jacket; powerups are held
 // to the skill's count; the bandolier and the pack raise the limits.
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
 
 namespace gc = ge::classic;
 

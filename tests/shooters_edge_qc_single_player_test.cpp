@@ -2,12 +2,13 @@
 // that form's offsets, and the builtins that differ from the multiplayer form behave as its rules
 // say: bprint and sprint take no level, aim is the autoaim under `sv_aim`, the Write family has no
 // multicast destination, and the multiplayer server's own numbers (79..82) are not in the table.
-// The program is the test mod's single-player stub (games/shooters_edge/q1/server/test_mod.hpp).
+// The program is the test mod's single-player stub
+// (games/shooters_edge/games/q1/server/test_mod.hpp).
 //
 // ge:summary Tests: a single-player program on the mod server: the mirror and its builtins
 // ge:keywords test qc single-player campaign form layout mirror bprint sprint aim autoaim sv_aim
 // ge:keywords multicast destination logfrag infokey stof tell ping client-ping-times
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -19,7 +20,7 @@
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

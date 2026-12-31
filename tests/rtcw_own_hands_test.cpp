@@ -1,12 +1,12 @@
-// Return to Castle Wolfenstein's own keys and words (rtcw/client/rtcw_own_hands.hpp).
+// Return to Castle Wolfenstein's own keys and words (games/rtcw/client/rtcw_own_hands.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's own keys, weapon words and their settings
 // ge:keywords rtcw keys lean kick words settings test
 // ge:skill console shooter
-#include "shooters_edge/rtcw/client/rtcw_own_hands.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_hands.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace {
 

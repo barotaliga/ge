@@ -20,15 +20,15 @@
 #include "bot/squad/nav_job.hpp"
 #include "bot/squad/team.hpp"
 #include "bot/squad/team_view.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/entity_text.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "quakec/entity_text.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 
 namespace cn = shooters_edge::net;
@@ -38,18 +38,18 @@ namespace gn = ge::net;
 
 TEST(a_bot_team_joins_a_server_sets_up_readies_and_takes_console_lines) {
   // The fixture halls furnished for a team game, as a map file the bots load too.
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
-  std::vector<ge::progs::EntityBlock> blocks;
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
+  std::vector<ge::quakec::EntityBlock> blocks;
   std::string error;
-  CHECK(ge::progs::parse_entity_text(cn::kTeamHallsEntities, blocks, error));
-  for (const ge::progs::EntityBlock& b : blocks) {
-    ge::brush::Entity e;
+  CHECK(ge::quakec::parse_entity_text(cn::kTeamHallsEntities, blocks, error));
+  for (const ge::quakec::EntityBlock& b : blocks) {
+    ge::bsp::Entity e;
     e.pairs = b.pairs;
     if (e.get("classname") != "worldspawn") fx.entities.push_back(e);
   }
   std::vector<uint8_t> bsp;
-  CHECK(ge::brush::write_bsp(fx, ge::brush::Family::v29, &bsp, &error));
-  ge::progs::Progs progs;
+  CHECK(ge::bsp::write_bsp(fx, ge::bsp::Family::v29, &bsp, &error));
+  ge::quakec::Progs progs;
   CHECK(cl::baseline_progs(progs, error));
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bsp, "halls", error);
   CHECK(map != nullptr);

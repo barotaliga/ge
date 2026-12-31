@@ -1,7 +1,7 @@
 ---
 title: A weapon the bot folder never weighs still needs a brain row
 date: 2026-12-10
-scope: games/shooters_edge/q3/server/q3_brain.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain.cpp
 concepts: [team-arena, prox-mine, nailgun, brain-arms, avoid-spot, se-q3-serve-bots, m96f]
 ---
 Team Arena's own weight file has no weights for the nailgun, chaingun or prox launcher, so its

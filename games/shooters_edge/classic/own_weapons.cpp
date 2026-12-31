@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "assets/gltf.hpp"
-#include "shooters_edge/q2/defs/q2_hook.hpp"
+#include "shooters_edge/games/q2/defs/q2_hook.hpp"
 
 namespace ge::classic {
 

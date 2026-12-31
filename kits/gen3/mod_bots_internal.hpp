@@ -5,7 +5,7 @@
 // ge:summary The bot library for a hosted module: records, slots, settings
 // ge:summary mod_bots*.cpp share
 // ge:keywords botlib bot-records record-layout
-// ge:skill gen3 bots progs
+// ge:skill gen3 bots quakec
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #pragma once
 
@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_detours.hpp"
 #include "gen3/aas_move.hpp"
@@ -34,7 +34,7 @@
 #include "gen3/botmap.hpp"
 
 namespace ge::gen3 {
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 
 namespace detail::mod_bots {
 // THE LIBRARY'S ERROR NUMBERS, as a module reads them: 0 is none, then the library's own faults
@@ -345,7 +345,7 @@ int32_t set_up(ModBots& b);
 void shut_down(ModBots& b);
 int32_t load_map(ModBots& b, const std::string& name);
 int32_t update_entity(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
-const ge::brush::Entity* map_entity(const ModBots& b, int32_t n);
+const ge::bsp::Entity* map_entity(const ModBots& b, int32_t n);
 bool map_key(const ModBots& b, int32_t n, const std::string& key, std::string& value);
 bool area_ok(const ModBots& b, int32_t area);
 int32_t travel_time(ModBots& b, int32_t area, const sh::Vec3f* origin, int32_t goal,

@@ -1,7 +1,7 @@
 ---
 title: Another game's thing that does its work unseen has three quiet readers
 date: 2026-12-26
-scope: games/shooters_edge/q3/client/
+scope: games/shooters_edge/games/q3/client/
 concepts: [q3, classic-remix, missing-model, props, effect-models, cable]
 ---
 

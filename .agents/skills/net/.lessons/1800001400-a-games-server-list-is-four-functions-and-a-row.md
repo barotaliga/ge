@@ -1,7 +1,7 @@
 ---
 title: A game's servers reach the browser by four functions and one line of its module row
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_list.cpp, games/shooters_edge/q3/net/q3_module.cpp, engine/net/server_list.hpp
+scope: games/shooters_edge/games/q3/net/q3_list.cpp, games/shooters_edge/games/q3/net/q3_module.cpp, engine/net/server_list.hpp
 concepts: [server-browser, server-query, master-list, module-row, sim-network, ping-column]
 ---
 

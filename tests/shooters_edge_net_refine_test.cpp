@@ -1,5 +1,5 @@
 // A server's finished recordings refining its bots' where head
-// (games/shooters_edge/client/net_refine.hpp): the rows store's round trip and a damaged one
+// (games/shooters_edge/client/demos/net_refine.hpp): the rows store's round trip and a damaged one
 // refused, a refinement kept only when it does better on the held-back newest recording, a first
 // recording only starting the store, and the server's hook doing nothing until `sv_botnets` is on.
 //
@@ -15,8 +15,8 @@
 #include "check.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/where.hpp"
-#include "shooters_edge/client/net_refine.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/net_refine.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;

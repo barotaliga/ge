@@ -1,7 +1,7 @@
 ---
 title: What a world reads once for a look must be asked for again wherever the world is drawn, not on one path of the window
 date: 2026-12-04
-scope: games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/reload_watch.hpp, games/shooters_edge/client/main_asks.cpp
+scope: games/shooters_edge/client/world/world_draw.cpp, games/shooters_edge/client/world/reload_watch.hpp, games/shooters_edge/client/window/main_asks.cpp
 concepts: [reload-watch, stale-world, r-quality, look-crossed, demo, joined-match, reload-asked, pack-sky, own-sky]
 ---
 

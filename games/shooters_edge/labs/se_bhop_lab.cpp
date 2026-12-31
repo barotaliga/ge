@@ -49,8 +49,8 @@
 #include "bot/brain/pilot.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "bot/squad/team_nav.hpp"
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -60,11 +60,11 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/hop_course.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/messages.hpp"
 
@@ -78,7 +78,7 @@ namespace bt = shooters_edge::bots;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 using ge::core::num::to_fixed;
 
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
@@ -151,7 +151,7 @@ Run run_course(std::span<const uint8_t> bsp, const la::HopCourse& course, sb::Ai
   r.seed = seed;
   std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bsp, "hop_course", r.error);
   if (!map) return r;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!sv::baseline_mod(progs, r.error)) return r;
   sv::QcServerOptions so;
   so.seed = seed;
@@ -464,7 +464,7 @@ void run(gl::Lab& lab) {
   // The world the reader traces the ground in.
   std::unique_ptr<cl::LoadedMap> loaded = cl::map_from_bytes(bsp, "hop_course", err);
   if (!loaded) {
-    lab.fail("se-bhop: the course does not load: " + err, "next: run tests/brush_compile_test");
+    lab.fail("se-bhop: the course does not load: " + err, "next: run tests/bsp_compile_test");
     return;
   }
   sh::MoveWorld world;

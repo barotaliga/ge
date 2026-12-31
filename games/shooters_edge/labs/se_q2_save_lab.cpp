@@ -1,4 +1,4 @@
-// LAB `se-q2-save`: QUAKE II'S LEVELS KEPT AND ITS GAMES SAVED (q2/server/q2_save.hpp), on
+// LAB `se-q2-save`: QUAKE II'S LEVELS KEPT AND ITS GAMES SAVED (games/q2/server/q2_save.hpp), on
 // the window's listen server as a single-player game (`deathmatch 0`).
 //
 // - **A level entered again**: the player walks the first map by a simple rule (toward the
@@ -30,28 +30,28 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "vfs/pak.hpp"
 
@@ -60,7 +60,7 @@ namespace gc = ge::classic;
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
@@ -95,9 +95,9 @@ bool hall(float w, const char* next, bool monster, std::vector<uint8_t>& out, st
   return br::write_brush_world(world, &out, &error);
 }
 
-const ge::progs::Progs& progs() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& progs() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string why;
     cl::baseline_progs(out, why);
     return out;
@@ -239,7 +239,8 @@ Run play(const cl::SearchPath& files, const std::string& first, const std::strin
     if (f == frames / 2) {
       if (!cl::listen_save(l, file, error)) return out;
       // A load re-arms each unfired cross-level target to check its bits `delay` from now
-      // (q2/server/q2_save.cpp's q2_enter): the game played on does the same, so both run alike.
+      // (games/q2/server/q2_save.cpp's q2_enter): the game played on does the same, so both run
+      // alike.
       sv::map_revisit(*sv::q2_of(*l.rules));
     }
   }
@@ -363,7 +364,7 @@ void run(gl::Lab& lab) {
     if (!hall(512, "next", true, a, error) || !hall(768, "hall", false, b, error) ||
         !ge::vfs::write_pak({{"maps/hall.bsp", a}, {"maps/next.bsp", b}}, &pak, &error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "The fixture halls should write and mount. Skill: brush.");
+      lab.fail(error, "The fixture halls should write and mount. Skill: bsp.");
       return;
     }
   } else {
@@ -439,12 +440,12 @@ void run(gl::Lab& lab) {
   if (r.compared == 0 || r.matched != r.compared)
     lab.fail("the loaded game went its own way: " + std::to_string(r.matched) + " of " +
                  std::to_string(r.compared) + " frames matched",
-             "A field the save does not walk: compare q2/server/q2_save.cpp's walks with "
+             "A field the save does not walk: compare games/q2/server/q2_save.cpp's walks with "
              "Q2Server and Q2Player. Skill: save.");
   if (r.found.taken < r.left.taken || r.found.time < r.left.time + 9.9)
     lab.fail("the level was not kept: taken " + std::to_string(r.left.taken) + " then " +
                  std::to_string(r.found.taken),
-             "Check q2/server/q2_save.cpp's q2_leave and q2_enter. Skill: shooter.");
+             "Check games/q2/server/q2_save.cpp's q2_leave and q2_enter. Skill: shooter.");
   if (!r.autosave_ok || r.came_health != r.carried_health)
     lab.fail("the autosave did not bring the player in with what he carried",
              "Check q2_load_end's autosave branch. Skill: shooter.");
@@ -454,7 +455,7 @@ void run(gl::Lab& lab) {
   std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
   br::Map read;
   if (!m || !br::read_bsp(m->file, &read, &error)) {
-    lab.fail(first + ": " + error, "Read the reason above. Skill: brush.");
+    lab.fail(first + ": " + error, "Read the reason above. Skill: bsp.");
     return;
   }
   const std::string from = own ? "fixture" : "local packs";
@@ -484,7 +485,7 @@ const gl::LabSpec kSpec{
     "se-q2-save",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "q2/server/q2_save.hpp: a level of Quake II kept within its unit, a save loaded, the "
+    "games/q2/server/q2_save.hpp: a level of Quake II kept within its unit, a save loaded, the "
     "autosave and death's load menu, on the window's listen server",
     "shooter",
     "Does a level of Quake II's game come back as the player left it, does a save loaded into "

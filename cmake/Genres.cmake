@@ -1,5 +1,5 @@
 # THE PLUGIN CONTRACT's build half (docs/architecture.md § Plugins). Every directory
-# genres/<name>/ (a genre: shooter, racing) or kits/<name>/ (a kit: brush, mountain,
+# genres/<name>/ (a genre: shooter, racing) or kits/<name>/ (a kit: bsp, mountain,
 # skier...) with a CMakeLists.txt is a plugin; the root CMakeLists.txt adds them all, so a
 # new plugin is a new directory and nothing is registered by hand. A plugin's CMakeLists.txt is
 # one call:
@@ -15,7 +15,7 @@
 # simulation target never links a renderer or a synth. A half whose APP list names an engine
 # target this build does not make (APP render with GE_GPU=OFF) is not built, and nothing that
 # links it is either. A plugin's commands in a game's player CLI (<root>/<name>/cli/: a group of
-# rows a game adds to its `<game>_cli`, engine/gamecli) are built into ge_<name>_cli, which links
+# rows a game adds to its `<game>_cli`, engine/cli/game) are built into ge_<name>_cli, which links
 # ge_<name> and ge_gamecli, so neither the plugin nor the game's window links the CLI's
 # machinery. A half's shaders are embedded beside the call, under
 # `if(TARGET ge_<name>_app)`: ge_embed_wgsl(ge_<name>_app app/<file>.wgsl). Those lists are the plugin's whole
@@ -69,8 +69,9 @@ function(ge_add_genre name)
   endif()
   # Installed, a plugin's headers sit beside the engine's (cmake/Packaging.cmake), so the include
   # root it inherits from ge_core serves it there.
+  # A kit one game owns (games/<game>/kits/<name>/) has that kits/ as its root.
   target_include_directories(${target} ${scope} "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/genres>"
-    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/kits>")
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/kits>" "$<BUILD_INTERFACE:${root_dir}>")
   foreach(module IN LISTS arg_ENGINE)
     target_link_libraries(${target} ${scope} ge_${module})
   endforeach()

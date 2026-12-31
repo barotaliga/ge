@@ -1,6 +1,6 @@
-// Every player's own recording out of a multiview recording (client/demo_export.hpp): one file
-// a player who plays, each the bytes the one-view conversion writes; one slot alone; the target
-// chosen; a recording of one view refused.
+// Every player's own recording out of a multiview recording (client/demos/demo_export.hpp): one
+// file a player who plays, each the bytes the one-view conversion writes; one slot alone; the
+// target chosen; a recording of one view refused.
 //
 // ge:summary Tests every player's single-view recording exported from a multiview recording
 // ge:keywords demo-export export_views every-player multiview client-recording single-player-demo
@@ -10,10 +10,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace {
 

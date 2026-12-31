@@ -1,6 +1,6 @@
 // Tests: who is under the crosshair in Quake III Arena
-// (games/shooters_edge/q3/client/q3_crosshair_name.cpp): the nearest player's box on the line of
-// sight, the viewer's own figure, the dead and the invisible passed over, a crouched figure's
+// (games/shooters_edge/games/q3/client/q3_crosshair_name.cpp): the nearest player's box on the line
+// of sight, the viewer's own figure, the dead and the invisible passed over, a crouched figure's
 // lower box, and the world asked once whether the line to the box is clear.
 //
 // ge:summary Tests: Quake III Arena's crosshair target: nearest box, who is passed over, the world
@@ -8,8 +8,8 @@
 // ge:skill ui testing
 // ge:test tests/shooters_edge_q3_crosshair_name_test.cpp
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_crosshair_name.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/client/q3_crosshair_name.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace {
 

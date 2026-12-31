@@ -1,12 +1,13 @@
-// Each game's folder in a file of its own (client/kept_games.hpp): an older config's line found and
-// moved there on the first save, the file read by the programs that look for the games and by the
-// configs, a line in the series' config still the last word, a game taken away staying away.
+// Each game's folder in a file of its own (client/content/kept_games.hpp): an older config's line
+// found and moved there on the first save, the file read by the programs that look for the games
+// and by the configs, a line in the series' config still the last word, a game taken away staying
+// away.
 //
 // ge:summary Tests each game's folder kept in games/<id>.cfg, read before the series' config
 // ge:keywords test kept-games games-folder fs_basedir game_files save_settings read_base_game
 // ge:skill shooter console
-// ge:test games/shooters_edge/client/kept_games.hpp
-#include "shooters_edge/client/kept_games.hpp"
+// ge:test games/shooters_edge/client/content/kept_games.hpp
+#include "shooters_edge/client/content/kept_games.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -16,8 +17,8 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

@@ -51,7 +51,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
 
 namespace shooters_edge::net {
 

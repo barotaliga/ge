@@ -1,7 +1,7 @@
-// Classic remix changed while a map is played (client/remix_live.hpp): which settings apply at once
-// and which wait, the console's line for the waiting ones, the lines a running server is given, and
-// a Quake and a Quake II match whose players move as another game's from the next frame, then as
-// their own again; the window's own settings and a joined server's kept apart.
+// Classic remix changed while a map is played (client/remix/remix_live.hpp): which settings apply
+// at once and which wait, the console's line for the waiting ones, the lines a running server is
+// given, and a Quake and a Quake II match whose players move as another game's from the next frame,
+// then as their own again; the window's own settings and a joined server's kept apart.
 //
 // ge:summary Tests classic remix's settings changed during a map: live, waiting, and turned back
 // ge:keywords test remix live_remix remix_waits_line changed_lines listen_remix mid-map cr_physics
@@ -11,32 +11,32 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/collision_sets.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_live.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_live.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;

@@ -2,12 +2,12 @@
 // player's client and a server as a process of its own, so any client (ours or an existing one)
 // goes through it. `SE_HOP` (set by the CMake target) picks the binary:
 //
-//   sefwd   a forward (engine/forward with the home game's face, `NetModule::forward`: Quake's
+//   sefwd   a forward (engine/hops/forward with the home game's face, `NetModule::forward`: Quake's
 //           routes by the connect's `prx`), or a fixed route to one server (fixed.hpp)
-//   seproxy the near or far proxy (engine/proxy), or both with a lossy link between them
+//   seproxy the near or far proxy (engine/hops/proxy), or both with a lossy link between them
 //   setv    a TV node: the game's own (`NetModule::tv_open`; +set fs_basegame <id>, else the home
 //           game's: Quake's in q1_tv.hpp, Quake II's in q2_tv_relay.hpp and q2_tv_demo.hpp), or a
-//           playlist of recordings (client/tv_playlist_host.hpp); its delay by default:
+//           playlist of recordings (client/tv/tv_playlist_host.hpp); its delay by default:
 //           net/tv_delay.hpp
 //
 // Each runs until stopped or `--seconds`, a status line every `--status` seconds.
@@ -37,12 +37,12 @@
 //   setv --port=27900 --playlist=<list> [--web=<tcp port>] [--master=<host[:port],...>]
 //        [--name=<name>]   a list of recordings (any format the game plays, one file a line)
 //        broadcast one after another on a clock every viewer shares; a viewer may step off it
-//        and back (client/tv_playlist_host.hpp); --playlists=<folder> (with it or alone):
+//        and back (client/tv/tv_playlist_host.hpp); --playlists=<folder> (with it or alone):
 //        playlist files (title:, description:, then recordings) a viewer browses and watches;
 //        --source=<archive:<item>, github:<owner>/<repo> or hub:<address>> (with them or alone,
 //        again for more):
 //        the recordings there as playlists to browse, each fetched when first picked and kept in
-//        --cache=<folder> [--source-refresh=<s>] (client/tv_demo_source.hpp)
+//        --cache=<folder> [--source-refresh=<s>] (client/tv/tv_demo_source.hpp)
 //   setv +set fs_basegame q2 --port=27911 --server=<q2 host:port> [--server-password=<pw>]
 //        [--password=<pw>] [--delay=45] [--name=tv]   (q2_tv_relay.hpp)
 //   setv +set fs_basegame q2 --port=27911 --demo=<file.dm2>   round and round (q2_tv_demo.hpp)
@@ -72,23 +72,23 @@
 #include <thread>
 #include <vector>
 
+#include "cli/game/gamecli.hpp"
 #include "core/num_text.hpp"
-#include "forward/fixed.hpp"
-#include "forward/forward.hpp"
-#include "forward/websocket.hpp"
-#include "gamecli/gamecli.hpp"
+#include "hops/forward/fixed.hpp"
+#include "hops/forward/forward.hpp"
+#include "hops/forward/websocket.hpp"
+#include "hops/proxy/proxy.hpp"
 #include "net/address.hpp"
 #include "net/conditions.hpp"
 #include "net/master.hpp"
 #include "net/packet.hpp"
 #include "net/transport.hpp"
-#include "proxy/proxy.hpp"
 #include "server/process.hpp"
-#include "shooters_edge/client/data_folders.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/tv_playlist_host.hpp"
+#include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/tv/tv_playlist_host.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "webtransport/forward.hpp"

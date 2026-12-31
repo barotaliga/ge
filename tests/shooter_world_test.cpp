@@ -13,13 +13,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/world.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
 
 namespace sh = ge::shooter;
 
@@ -91,7 +91,7 @@ TEST(box_free_and_contents) {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 br::WorldBrush wbox(float x0, float y0, float z0, float x1, float y1, float z1, int32_t contents) {
   const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};

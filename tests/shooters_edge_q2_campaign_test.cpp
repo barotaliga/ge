@@ -1,4 +1,4 @@
-// Tests: Quake II's campaign (games/shooters_edge/q2/server/q2_campaign.cpp) in a hall built
+// Tests: Quake II's campaign (games/shooters_edge/games/q2/server/q2_campaign.cpp) in a hall built
 // here: a help computer's message marks the help unread and beeps three times, `help` shows it and
 // clears the mark; a level change carries the body (health cut to its maximum) and comes in at the
 // spawn point the exit named; a new game starts afresh; the cross-level bits wake a target on the
@@ -12,19 +12,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_campaign.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_campaign.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_screens.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

@@ -1,6 +1,6 @@
-// The map drawn from above (kits/mountain/picture): the whole map is the window over the whole
-// map pixel for pixel, a window round a point puts that point at the picture's centre, and a
-// window off the map's edge draws without reading past it.
+// The map drawn from above (games/fall_line/kits/mountain/picture): the whole map is the window
+// over the whole map pixel for pixel, a window round a point puts that point at the picture's
+// centre, and a window off the map's edge draws without reading past it.
 //
 // ge:summary Tests: the map from above, whole and windowed, and a window over the map's edge
 // ge:keywords test mountain map picture draw_map window

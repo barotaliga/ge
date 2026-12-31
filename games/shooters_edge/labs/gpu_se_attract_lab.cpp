@@ -1,7 +1,7 @@
 // LAB `se-attract`: A CLASSIC GAME'S MAIN MENU OVER ITS OWN RECORDING, drawn as the window draws it
 // with no window. Once a classic game is loaded, the window plays the game's recordings behind the
-// main menu (`menu_attract`, client/main.cpp) in place of the title's night, and the menu, the
-// console and the pages under the menu are drawn in the game's own pictures and letters
+// main menu (`menu_attract`, client/window/main.cpp) in place of the title's night, and the menu,
+// the console and the pages under the menu are drawn in the game's own pictures and letters
 // (menu/classic_view.hpp, menu/classic_pages.hpp, menu/classic_console.hpp). The lab plays the
 // recording (`--demo`, demo1) to `--frame` and draws over that frame, each a picture:
 //
@@ -34,7 +34,7 @@
 #include <system_error>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
 #include "console/view.hpp"
@@ -48,32 +48,32 @@
 #include "server/sheet.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/demo_library.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/game_start.hpp"
-#include "shooters_edge/client/install_configs.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/window/game_start.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/menu/q1_carved_letters.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/menu/q2_plate_letters.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/classic_console.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/menu/q1_carved_letters.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/menu/q2_plate_letters.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
 
@@ -89,7 +89,7 @@ namespace ls = ge::lab::liquid_scene;
 // The fixture: a hall, a walk through it recorded, and the menu's stand-in pictures.
 bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error))
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error))
     return false;
   const cl::DemoScript s = cl::loop_script("halls", {256, 192, 24}, 120, 600);
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files = {
@@ -342,7 +342,7 @@ void run(gl::Lab& lab) {
            [&](ge::ui::DrawList& dl) { menu.draw(dl, iw, ih, t); });
     }
     menu.hide();
-    // A game picked: the console over the screen, then sliding up (client/game_start.hpp).
+    // A game picked: the console over the screen, then sliding up (client/window/game_start.hpp).
     {
       cl::GameStart start;
       cl::add_start_cvars(con, start, *adapter.game);
@@ -582,7 +582,7 @@ void run(gl::Lab& lab) {
   // The recording, played to the frame the pictures are taken on.
   cl::Timedemo bench;
   // `title`: the first recording the title plays, a mod's own quake.rc list first (the window's
-  // `menu_attract auto`, client/main.cpp).
+  // `menu_attract auto`, client/window/main.cpp).
   std::string demo = lab.arg("demo");
   if (demo == "title") {
     const std::string list =

@@ -36,7 +36,7 @@ way: measured, they move the hands no better, and view 9's places they named (15
 so a bot's game may fill them and the net is not moved by it.
 
 THE FILES are the C++ side's, stated there: the rows file in
-games/shooters_edge/client/demo_rows.hpp, the net file in kits/shooterbots/net.hpp. Both name
+games/shooters_edge/client/demos/demo_rows.hpp, the net file in kits/shooterbots/net.hpp. Both name
 the view's version; the trainer copies it through, so a net is refused by a build whose view moved.
 
 ge:summary The bots' net trained offline from rows files with PyTorch, written as a .genet file

@@ -11,18 +11,18 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooterbots/way_play.hpp"
 #include "shooters_edge/classic/way_map.hpp"
-#include "shooters_edge/q1/defs/q1_move.hpp"
-#include "shooters_edge/q2/defs/q2_step.hpp"
+#include "shooters_edge/games/q1/defs/q1_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_step.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;

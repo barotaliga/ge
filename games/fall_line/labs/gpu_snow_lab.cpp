@@ -1,13 +1,13 @@
-// LAB `snow`: the snow's material (kits/mountain/app/snow.hpp) up close. It generates a seed's
-// map, makes Fall Line's frame on a headless device and shoots the close views of the snow in
-// the sun (games/fall_line/app/views.hpp: `corduroy` over the groomed piste, `powder` across the
-// sun on the loose snow beside it, `glitter` toward the sun) at each --hours hour, every view
-// twice: PLAIN (every gain of the material at nought: the game's albedo lit by the sun and the
-// sky, the ground as it was before the material) and SNOW (the material's tuned look). Beside
-// each picture, over the nearest snow (the lowest third of the frame): its mean luma, its DETAIL
-// (the mean step of luma to the next pixel right and down, in 8-bit levels: what the relief, the
-// comb and the lanes add) and its GLINTS (pixels 8 levels or more over the mean of the eight round
-// them, all of which are bright: the crystals' flares on the snow, not an edge).
+// LAB `snow`: the snow's material (games/fall_line/kits/mountain/app/snow.hpp) up close. It
+// generates a seed's map, makes Fall Line's frame on a headless device and shoots the close views
+// of the snow in the sun (games/fall_line/app/views.hpp: `corduroy` over the groomed piste,
+// `powder` across the sun on the loose snow beside it, `glitter` toward the sun) at each --hours
+// hour, every view twice: PLAIN (every gain of the material at nought: the game's albedo lit by the
+// sun and the sky, the ground as it was before the material) and SNOW (the material's tuned look).
+// Beside each picture, over the nearest snow (the lowest third of the frame): its mean luma, its
+// DETAIL (the mean step of luma to the next pixel right and down, in 8-bit levels: what the relief,
+// the comb and the lanes add) and its GLINTS (pixels 8 levels or more over the mean of the eight
+// round them, all of which are bright: the crystals' flares on the snow, not an edge).
 //
 // What must hold on every row is deterministic (the shots taken, no pipeline after load, no GPU
 // error); pixels are measured. Without an adapter it notes that and draws placeholders, so the
@@ -249,7 +249,7 @@ const ge::lab::LabSpec kSpec{
     "snow",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "kits/mountain/app/snow.wgsl (the snow's material) in Fall Line's frame",
+    "games/fall_line/kits/mountain/app/snow.wgsl (the snow's material) in Fall Line's frame",
     "mountain",
     "How does the snow's material change the snow up close, against the plain lit albedo?",
     {

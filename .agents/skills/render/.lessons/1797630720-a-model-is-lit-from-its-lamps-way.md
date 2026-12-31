@@ -1,7 +1,7 @@
 ---
 title: A classic model's light has one made-up way; the modern look turns it toward the lamps that cast its shadow
 date: 2026-12-18
-scope: games/shooters_edge/client/world_models.cpp, games/shooters_edge/client/model_lamps.cpp, engine/render/morph.wgsl
+scope: games/shooters_edge/client/world/world_models.cpp, games/shooters_edge/client/figures/model_lamps.cpp, engine/render/morph.wgsl
 concepts: [model-light, self-shadow, shade-dir, morph, frame-lights, line-clear, bounce]
 ---
 

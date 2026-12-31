@@ -1,8 +1,9 @@
-// WHEN A MATCH'S FIGURES ARE READ AGAIN (games/shooters_edge/client/demo.hpp, `figures_moment`):
-// a world read with nobody named is made again at once, so a player who has just joined a server
-// meets the others in their own looks; one made again on a thread while the last stays drawn (a
-// joined match) is made at once, so a bot added mid-match wears its own figure; one that stops the
-// picture (a timedemo) read with names waits for the viewer to go down or the level to end.
+// WHEN A MATCH'S FIGURES ARE READ AGAIN (games/shooters_edge/client/demos/demo.hpp,
+// `figures_moment`): a world read with nobody named is made again at once, so a player who has just
+// joined a server meets the others in their own looks; one made again on a thread while the last
+// stays drawn (a joined match) is made at once, so a bot added mid-match wears its own figure; one
+// that stops the picture (a timedemo) read with names waits for the viewer to go down or the level
+// to end.
 //
 // ge:summary Tests: the moment a match's figures are read again, at once after a join
 // ge:keywords test figures_moment figures-read-again join stand-in intermission addbot newcomer
@@ -11,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace cl = shooters_edge::client;
 

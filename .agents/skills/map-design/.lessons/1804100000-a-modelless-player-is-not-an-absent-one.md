@@ -1,7 +1,7 @@
 ---
 title: A player with no model number is not an absent player; ask player_stands, and give a game a sample
 date: 2026-12-25
-scope: games/shooters_edge/client/demo_players.hpp
+scope: games/shooters_edge/client/demos/demo_players.hpp
 concepts: [live-map, players, demo-entity, present, modelless, sample-recording, followed-player]
 ---
 

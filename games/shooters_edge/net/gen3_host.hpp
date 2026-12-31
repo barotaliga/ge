@@ -22,8 +22,8 @@
 // its datagrams travel inside it: the connect that follows the challenge is the first, held until
 // the node is accepted. With no offer nothing changes and the socket carries the session.
 //
-// THROUGH FORWARDERS (engine/forward): the route is dialled first, hop by hop, and only then does
-// the game's handshake start, with the first hop as its server. The hop copies every datagram
+// THROUGH FORWARDERS (engine/hops/forward): the route is dialled first, hop by hop, and only then
+// does the game's handshake start, with the first hop as its server. The hop copies every datagram
 // both ways untouched, so the game's own port number and the link ride through it.
 //
 // The templates are header-only; the end's own templates are instantiated by the game.
@@ -45,9 +45,9 @@
 #include <string_view>
 #include <vector>
 
-#include "forward/forward.hpp"
 #include "gen3/client_end.hpp"
 #include "gen3/server_end.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/net/native.hpp"

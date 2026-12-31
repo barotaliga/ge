@@ -1,9 +1,10 @@
-// Tests: The Reckoning's rules beside Quake II's (games/shooters_edge/q2/server/q2_reckoning.hpp):
-// its items in their list's numbers and its ammunition's limits; the ion ripper's and the
-// phalanx's frames, ammunition and periods; dual fire stepping the hand twice; the obituaries; on
-// a hall played under the pack, the ion ripper's bolt bouncing off the wall until its 3 s end, the
-// phalanx's two balls, the trap pulling a player in and killing him past invulnerability, and the
-// `use hyperblaster` and `use railgun` toggles; the base game left as it was.
+// Tests: The Reckoning's rules beside Quake II's
+// (games/shooters_edge/games/q2/server/q2_reckoning.hpp): its items in their list's numbers and its
+// ammunition's limits; the ion ripper's and the phalanx's frames, ammunition and periods; dual fire
+// stepping the hand twice; the obituaries; on a hall played under the pack, the ion ripper's bolt
+// bouncing off the wall until its 3 s end, the phalanx's two balls, the trap pulling a player in
+// and killing him past invulnerability, and the `use hyperblaster` and `use railgun` toggles; the
+// base game left as it was.
 //
 // ge:summary Tests: The Reckoning's items, weapons, dual fire, trap, toggles and words
 // ge:keywords test q2 reckoning ion-ripper phalanx trap dual-fire mag-slug item-number toggle
@@ -15,26 +16,26 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/item_roles.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_powers.hpp"
+#include "shooters_edge/games/q2/server/q2_reckoning.hpp"
+#include "shooters_edge/games/q2/server/q2_save.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/remix.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_powers.hpp"
-#include "shooters_edge/q2/server/q2_reckoning.hpp"
-#include "shooters_edge/q2/server/q2_save.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using gc::Q2Pack;

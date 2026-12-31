@@ -15,16 +15,16 @@
 #include <span>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
-#include "progs/entity_text.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooters_edge/classic/rtcw_laid_items.hpp"
 
 namespace ge::classic {
 
 namespace {
 
-using ge::progs::EntityBlock;
+using ge::quakec::EntityBlock;
 
 struct Point {
   float at[3] = {0, 0, 0};
@@ -62,7 +62,7 @@ float apart(const Point& a, const Point& b) {
 }
 
 // The brush model `b` names, or null.
-const ge::brush::Model* model_of(const EntityBlock& b, const ge::brush::Map& map) {
+const ge::bsp::Model* model_of(const EntityBlock& b, const ge::bsp::Map& map) {
   const std::string name(value_of(b, "model"));
   if (name.size() < 2 || name[0] != '*') return nullptr;
   const size_t n = size_t(std::atoi(name.c_str() + 1));
@@ -158,7 +158,7 @@ constexpr int32_t kSolidPiece = 2;   // a `script_mover` that stops what runs in
 
 struct Rewrite {
   const RtcwMapText& text;
-  const ge::brush::Map& map;
+  const ge::bsp::Map& map;
   std::string_view host;
   std::map<std::string_view, Scripted> script;
   std::vector<EntityBlock> out{};
@@ -172,7 +172,7 @@ struct Rewrite {
   }
 
   void breakable(const EntityBlock& b) {
-    const ge::brush::Model* m = model_of(b, map);
+    const ge::bsp::Model* m = model_of(b, map);
     if (m == nullptr || (flags_of(b) & (1 | kChargeOnly)) != 0 || number_of(b, "health") <= 0 ||
         find_value(b, "model2") != nullptr)
       return;
@@ -294,7 +294,7 @@ struct Rewrite {
   // The campaign's: where a soldier stands with room for a player, the furthest from the rest
   // first.
   void starts_of_posts() {
-    ge::brush::BrushTracer tracer(map);
+    ge::bsp::BrushTracer tracer(map);
     const float lo[3] = {-16, -16, -kFeetBelow}, hi[3] = {16, 16, 32};
     std::erase_if(posts, [&](const EntityBlock& b) {
       Point at = origin_of(b);
@@ -352,11 +352,11 @@ struct Rewrite {
 
 }  // namespace
 
-bool rtcw_map_entities(const RtcwMapText& text, const ge::brush::Map& map, std::string_view host,
+bool rtcw_map_entities(const RtcwMapText& text, const ge::bsp::Map& map, std::string_view host,
                        std::string& out, std::string& error) {
   std::vector<EntityBlock> blocks;
   const std::string owned(text.entities);
-  if (!ge::progs::parse_entity_text(owned.c_str(), blocks, error)) return false;
+  if (!ge::quakec::parse_entity_text(owned.c_str(), blocks, error)) return false;
   Rewrite r{.text = text, .map = map, .host = host, .script = read_script(text.script)};
   for (const EntityBlock& b : blocks) r.read(b);
   r.tie_off();

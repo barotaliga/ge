@@ -34,7 +34,7 @@
 #include "bot/brain/features.hpp"
 #include "bot/brain/pilot.hpp"
 #include "bot/brain/view_book.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
@@ -44,9 +44,9 @@
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/games/q1/net/qw_hits.hpp"
 #include "shooters_edge/labs/chase_read.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/q1/net/qw_hits.hpp"
 
 namespace ge::shooterbots {
 struct Fighter;
@@ -85,7 +85,7 @@ struct TeamMatchOptions {
   // The server's hot file for the map (shooterbots/hotspots.hpp; no events: none), its fights the
   // `hotspam` feature's blind rockets go to.
   sb::HotSpots hot;
-  const ge::progs::Progs* progs = nullptr;  // the baseline mod, compiled
+  const ge::quakec::Progs* progs = nullptr;  // the baseline mod, compiled
   TeamSide teams[2] = {TeamSide("red", 4), TeamSide("blue", 13)};
   int frames = 46154;  // server frames of 13 ms (ten minutes)
   int timelimit = 0;   // minutes the mod ends the match at (0: none)
@@ -412,7 +412,7 @@ struct TeamMatchReport {
 
 TeamMatchReport run_team_match(const TeamMatchOptions& opt);
 
-// The fixture halls (kits/brush's sample fixture) furnished for a team game: eight deathmatch
+// The fixture halls (kits/bsp's sample fixture) furnished for a team game: eight deathmatch
 // spawns, the 150 armour in the vault, the quad in the side room, the rocket launcher in the hall,
 // a mega health in the corridor, health, shells and rockets about.
 extern const char* const kTeamHallsEntities;

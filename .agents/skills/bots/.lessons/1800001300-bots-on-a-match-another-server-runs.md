@@ -1,7 +1,7 @@
 ---
 title: Bots on a match another server runs borrow its rules, not their own copy
 date: 2026-12-05
-scope: games/shooters_edge/q3/net/q3_serve_bots.cpp
+scope: games/shooters_edge/games/q3/net/q3_serve_bots.cpp
 concepts: [borrowed-rules, dedicated-bots, q3-borrowed-server, mirror-players, bot-slot-held]
 ---
 

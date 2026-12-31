@@ -1,8 +1,8 @@
 // Tests: a demo file picked in the main menu's DEMOS checked before it plays
-// (games/shooters_edge/client/demo_check.hpp). A recording of each format passes with its facts,
-// plain and packed (gzip, a zip with a readme beside it, a tar in gzip); a text file named as a
-// demo, a damaged recording, an archive of two recordings and a file that is gone are each refused
-// with the reason, and the facts read as one line.
+// (games/shooters_edge/client/demos/demo_check.hpp). A recording of each format passes with its
+// facts, plain and packed (gzip, a zip with a readme beside it, a tar in gzip); a text file named
+// as a demo, a damaged recording, an archive of two recordings and a file that is gone are each
+// refused with the reason, and the facts read as one line.
 //
 // ge:summary Tests the DEMOS page's check: each format plain and packed passes, the rest refused
 // ge:keywords test demo-check check_demo_file check_demo_bytes facts_line valid-demo packed
@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_check.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/client/demos/demo_check.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "temp_dir.hpp"
 #include "vfs/tar.hpp"
 #include "vfs/unpack.hpp"

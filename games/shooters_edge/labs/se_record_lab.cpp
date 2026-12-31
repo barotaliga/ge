@@ -1,10 +1,11 @@
 // LAB `se-record`: THE GAME BEING PLAYED, RECORDED. The listen server the window runs
-// (client/listen.hpp) on the fixture halls: the player picks up the rocket launcher, then runs
-// rings round the hall firing a rocket every couple of seconds, for `--seconds`. Two recorders
-// (client/listen_record.hpp) take every frame of the same server: one plain (`demo_pack 0`, a
+// (client/listen/listen.hpp) on the fixture halls: the player picks up the rocket launcher, then
+// runs rings round the hall firing a rocket every couple of seconds, for `--seconds`. Two recorders
+// (client/listen/listen_record.hpp) take every frame of the same server: one plain (`demo_pack 0`,
+// a
 // `.mvd`), one packed as it goes (the default, `.mvdz` at zstd 19). The packed file must unpack to
-// the plain one's bytes exactly, and play back (client/demo.hpp) with the player where the server
-// had him, every frame.
+// the plain one's bytes exactly, and play back (client/demos/demo.hpp) with the player where the
+// server had him, every frame.
 //
 // What it shows: the two files growing over the match (the packed one a thin line under the plain),
 // the player's path from above as the server ran it and as the recording plays it back (one line on
@@ -22,16 +23,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 
@@ -39,7 +40,7 @@ namespace {
 
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 using ge::core::num::to_fixed;
 
@@ -60,11 +61,11 @@ void run(gl::Lab& lab) {
   std::string error;
   if (!br::write_bsp(f, br::Family::v29, &bsp, &error) ||
       !ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error)) {
-    lab.fail("se-record: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    lab.fail("se-record: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
   cl::SearchPath files;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map;
   if (cl::add_archive(files, "pak0.pak", pak, error))

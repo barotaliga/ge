@@ -1,7 +1,7 @@
 ---
 title: A digest red on the Mac alone: nudge the system's libm on Linux and see whether it moves
 date: 2026-12-23
-scope: tools/check-libm.sh, games/shooters_edge/rtcw/server, tests/digests
+scope: tools/check-libm.sh, games/shooters_edge/games/rtcw/server, tests/digests
 concepts: [libm, cross-platform, mac, digest, ld-preload, nm]
 ---
 

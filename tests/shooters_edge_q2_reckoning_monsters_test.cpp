@@ -1,6 +1,6 @@
-// Tests: The Reckoning's monsters (games/shooters_edge/q2/server/q2_reckoning_monsters.cpp and the
-// pack's rows in q2_monster_kinds.hpp) in a hall built here, under the pack's switch: the new
-// kinds only under the pack; the three guards' guns (ion ripper discs, blue bolts, a laser that
+// Tests: The Reckoning's monsters (games/shooters_edge/games/q2/server/q2_reckoning_monsters.cpp
+// and the pack's rows in q2_monster_kinds.hpp) in a hall built here, under the pack's switch: the
+// new kinds only under the pack; the three guards' guns (ion ripper discs, blue bolts, a laser that
 // burns through); the gekk's green blood, its chant and its heal; the power shields of the beta
 // gladiator, the beta super tank and the super tank with spawn flag 8; the repair bot roaming,
 // welding a repair object and raising the dead with its beam; the brain's eyes; the pack's words.
@@ -14,22 +14,22 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace ro = gc::roster;

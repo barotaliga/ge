@@ -1,5 +1,5 @@
-// Quake III Arena's TV face (q3/net/q3_tv_face.hpp): a client of the game's own protocol joins
-// the face, is given the match's level under the face's id with no file check, sees the match
+// Quake III Arena's TV face (games/q3/net/q3_tv_face.hpp): a client of the game's own protocol
+// joins the face, is given the match's level under the face's id with no file check, sees the match
 // through the first player's eyes, takes the next with the fire button, hears the lines told to
 // everyone and to the player it follows, is given a new level when the match changes its own,
 // and is turned away without the face's password.
@@ -15,10 +15,10 @@
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_tv_face.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_tv_face.hpp"
 
 using namespace shooters_edge::net;
 

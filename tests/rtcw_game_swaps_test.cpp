@@ -1,4 +1,4 @@
-// Surfaces a map changes as it is played (shooters_edge/rtcw/server/rtcw_game_swaps.cpp).
+// Surfaces a map changes as it is played (shooters_edge/games/rtcw/server/rtcw_game_swaps.cpp).
 //
 // ge:summary Tests: a Wolfenstein map's material swaps kept in the server's text, changed in place
 // ge:keywords rtcw rtcw_swap_surfaces targetshadername material-swap test
@@ -7,9 +7,9 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_swaps.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_swaps.hpp"
 
 namespace {
 

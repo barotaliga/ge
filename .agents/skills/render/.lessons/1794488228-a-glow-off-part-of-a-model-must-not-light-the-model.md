@@ -1,7 +1,7 @@
 ---
 title: A light that stands for part of a model glowing must not light that model
 date: 2026-11-12
-scope: games/shooters_edge/client/world_fx.cpp
+scope: games/shooters_edge/client/effects/world_fx.cpp
 concepts: [dynamic-light, grenade, glow, fullbright, self-lighting, model-lighting, classic-look]
 ---
 

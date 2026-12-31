@@ -21,10 +21,10 @@
 #include "shooter/pmove.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_packs.hpp"
 
 namespace shooters_edge::net {
 
@@ -273,7 +273,7 @@ class RtcwSquadClient final : public SquadClient {
     const float lo[3] = {-kHalf, -kHalf, kStep - kFeet};
     const auto clear = [&](float top) {
       const float hi[3] = {kHalf, kHalf, top};
-      const ge::brush::Trace met = level->trace(from, to, lo, hi, gc::kRtcwMaskPlayerSolid);
+      const ge::bsp::Trace met = level->trace(from, to, lo, hi, gc::kRtcwMaskPlayerSolid);
       return !met.start_solid && met.fraction == 1;
     };
     return !clear(kStands) && clear(kStoops);

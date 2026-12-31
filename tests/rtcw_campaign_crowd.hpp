@@ -11,8 +11,8 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_frame.hpp"
 
 namespace rtcw_crowd {
 

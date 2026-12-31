@@ -1,7 +1,7 @@
 // CLASSIC REMIX'S ARSENALS: a game's rules with another game's things (`cr_items`,
 // docs/goals/M18u.md). A weapon swapped in is the other game's weapon whole: Quake II's weapons in
 // Quake's rules fire by Quake II's own hand and shots (`q2_worn`,
-// shooters_edge/q2/defs/q2_arms.hpp: frames, refire, damage, spreads, missiles, blasts, hits,
+// shooters_edge/games/q2/defs/q2_arms.hpp: frames, refire, damage, spreads, missiles, blasts, hits,
 // sounds), on the ammunition of Quake's that stands for theirs. The map keeps its class names, so
 // its items stand where they always have; each weapon's view model and pickup, and each armour's
 // model and pickup sound, are the other game's.
@@ -38,14 +38,14 @@
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_arms.hpp"
-#include "shooters_edge/q2/defs/q2_body.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
+#include "shooters_edge/games/q2/defs/q2_body.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
 #endif
 #if SE_BUILT_Q3
-#include "shooters_edge/q3/defs/q3_arm_strings.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_arm_strings.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
 #endif
 
 namespace shooters_edge::profiles {
@@ -69,7 +69,7 @@ constexpr size_t remix_rows(size_t per, bool q1_q2, bool q1_q3, bool q2_q3) {
 #if SE_BUILT_Q2
 
 // A slot of the classic rules holding Quake II's weapon `id` whole: the rules fire it by Quake II's
-// own hand and shots (shooters_edge/q2/defs/q2_arms.hpp: its frames, refire, damage, spreads,
+// own hand and shots (shooters_edge/games/q2/defs/q2_arms.hpp: its frames, refire, damage, spreads,
 // missiles, blasts, hits and sounds), spending `ammo` (Quake's kind that stands for Quake II's) a
 // shot as Quake II does. The row's refire is the weapon's period for a reader (the hand keeps its
 // own time); its pellets, damage, spread, reach, life and splash are the hand's, so the row leaves
@@ -180,8 +180,8 @@ inline constexpr std::string_view kQ1AsQ2Held[] = {
 #if SE_REMIX_Q1_Q3
 
 // A slot of the classic rules holding Quake III Arena's weapon `weapon` whole: the rules fire it
-// by its own clock, shot and missile (shooters_edge/q3/defs/q3_arms.hpp) and land it by Quake III
-// Arena's hit set, spending one of `ammo` (Quake's kind that stands for its own) a shot. The
+// by its own clock, shot and missile (shooters_edge/games/q3/defs/q3_arms.hpp) and land it by Quake
+// III Arena's hit set, spending one of `ammo` (Quake's kind that stands for its own) a shot. The
 // row's refire is the weapon's clock; its damage, spread, reach, life and splash are the weapon's
 // own numbers, so the row leaves them 0. It carries up to Quake III Arena's 200.
 inline constexpr int32_t kQ3MostAmmo = 200;
@@ -256,9 +256,9 @@ inline constexpr ArmourRow kQ1AsQ3Armour[] = {
     {3, 0.66f, 100, 0, "models/powerups/armor/armor_red.md3", "misc/ar2_pkup.wav", -200, kQ3Lift},
 };
 // Its ammunition, health and artifacts as Quake III Arena's, each giving Quake III Arena's own
-// amount (its item table, q3/defs/q3_items.cpp): the shells as the bullets (the machinegun is the
-// spawn's weapon on them), the nails as the plasma gun's cells, the rockets as rockets, the cells
-// as the railgun's slugs; the small health the 25, the plain one the 50, the mega health the
+// amount (its item table, games/q3/defs/q3_items.cpp): the shells as the bullets (the machinegun is
+// the spawn's weapon on them), the nails as the plasma gun's cells, the rockets as rockets, the
+// cells as the railgun's slugs; the small health the 25, the plain one the 50, the mega health the
 // mega; the quad, the pentagram and the suit as the quad damage and the battle suit, the ring as
 // the invisibility, each with Quake III Arena's own pickup sound.
 inline constexpr ItemLook kQ1AsQ3Looks[] = {
@@ -348,7 +348,7 @@ inline constexpr float kArtifact = 24 - kQ2Lift;
 // machinegun and chaingun the nailguns, the hyperblaster, railgun and BFG the lightning gun), the
 // armour, the boxes and packs by kind and size, the artifacts, what the monsters' missiles look
 // and sound like, the pickups' sounds. The weapons in the hand are not renamed: Quake's own eight
-// are fired whole (q2/server/q2_quake_arms.hpp), their models and sounds their own. The map's
+// are fired whole (games/q2/server/q2_quake_arms.hpp), their models and sounds their own. The map's
 // set pieces are Quake's where Quake has one: the exploding box, the bodies a map lays down.
 #if SE_REMIX_Q1_Q2
 inline constexpr Look kQ2AsQ1[] = {
@@ -402,9 +402,9 @@ inline constexpr Look kQ2AsQ1[] = {
 #endif  // SE_REMIX_Q1_Q2
 
 // Quake II's rules in Quake III Arena's things (`RemixArms::looks`): the weapons are Quake III
-// Arena's own, fired whole (q2/server/q2_arena_arms.hpp); the rest of what lies on a map wears
-// Quake III Arena's model of the same role (q3/defs/q3_item_roles.hpp): the jacket and combat
-// armour the yellow armour, the body armour the red, the shard the shard; the stimpack the 5
+// Arena's own, fired whole (games/q2/server/q2_arena_arms.hpp); the rest of what lies on a map
+// wears Quake III Arena's model of the same role (games/q3/defs/q3_item_roles.hpp): the jacket and
+// combat armour the yellow armour, the body armour the red, the shard the shard; the stimpack the 5
 // health, the medium and large health the 25 and the 50, the mega health the mega; each ammunition
 // box the one of the weapon it feeds (the cells the plasma gun's); the quad, the invulnerability
 // and the environment suit the quad damage and the battle suit. Both games measure their items from
@@ -453,10 +453,10 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
 
 // THE WEAPONS WHOLE ON THE GAME'S OWN BAR: the played game's own rules fire `items`'s weapons whole
 // (its `sv_wear`) and keep their own status bar and held set's order: Quake II's rules with Quake
-// III Arena's nine (q2/server/q2_arena_arms.hpp), the rest of what lies on a map renamed to Quake
-// III Arena's (`looks`, `kQ2AsQ3`), its amounts Quake II's; Quake III Arena's rules with Quake's
-// eight or eight of Quake II's in its own slots (q3/server/q3_worn_arms.hpp); Return to Castle
-// Wolfenstein's with any of the three's shots out of its own guns.
+// III Arena's nine (games/q2/server/q2_arena_arms.hpp), the rest of what lies on a map renamed to
+// Quake III Arena's (`looks`, `kQ2AsQ3`), its amounts Quake II's; Quake III Arena's rules with
+// Quake's eight or eight of Quake II's in its own slots (games/q3/server/q3_worn_arms.hpp); Return
+// to Castle Wolfenstein's with any of the three's shots out of its own guns.
 struct RemixArms {
   std::string_view played;           // the content profile id whose rules play
   std::string_view items;            // the content profile id whose weapons they fire
@@ -527,8 +527,8 @@ struct RemixFigure {
 };
 
 // Quake III Arena's and Return to Castle Wolfenstein's players wear the others' one-piece figures
-// (its window draws them, q3/client/q3_worn_figure.hpp); the others wear its default figure, its
-// three parts joined into one (a `file` ending in a slash names the figure's folder:
+// (its window draws them, games/q3/client/q3_worn_figure.hpp); the others wear its default figure,
+// its three parts joined into one (a `file` ending in a slash names the figure's folder:
 // classic/figure_parts.hpp), and all three Return to Castle Wolfenstein's soldier, his body on
 // bones baked the same way in the skin `skin` names (classic/figure_bones.hpp).
 inline constexpr std::array<RemixFigure,
@@ -737,7 +737,7 @@ constexpr const Q3Physics* q3_physics_as(std::string_view physics) {
 
 // A view model whose file holds every animation: the frame it rests on and its firing frames,
 // and the weapon of Quake II's it is (its hand's runs and its kick,
-// games/shooters_edge/q2/defs/q2_arms.hpp).
+// games/shooters_edge/games/q2/defs/q2_arms.hpp).
 struct HeldFrames {
   std::string_view model;
   int rest = 0;        // the first idle frame

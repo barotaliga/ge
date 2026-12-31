@@ -26,24 +26,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/way_play.hpp"
 #include "shooters_edge/classic/way_map.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/games/q1/defs/q1_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_step.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/defs/q1_move.hpp"
-#include "shooters_edge/q2/defs/q2_step.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 namespace gl = ge::lab;
@@ -265,7 +265,7 @@ void run_level(gl::Lab& lab, const Level& level, Games& games, gl::LabTable& tab
   std::string error;
   br::Map map;
   if (!br::read_bsp(level.bytes, &map, &error)) {
-    lab.fail("se-way: " + level.name + ": " + error, "Pass a map of the game. Skill: brush.");
+    lab.fail("se-way: " + level.name + ": " + error, "Pass a map of the game. Skill: bsp.");
     return;
   }
   sh::MoveSettings set;
@@ -367,7 +367,7 @@ void run(gl::Lab& lab) {
     l.name = "sample";
     if (!br::mapc::read_plan(kSample, &src, &error) ||
         !br::mapc::compile_map(src, {}, &l.bytes, &rep, &error)) {
-      lab.fail("se-way: the sample: " + error, "Fix the lab's sample. Skill: brush.");
+      lab.fail("se-way: the sample: " + error, "Fix the lab's sample. Skill: bsp.");
       return;
     }
     levels.push_back(std::move(l));

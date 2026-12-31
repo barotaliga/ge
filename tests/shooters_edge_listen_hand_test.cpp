@@ -7,7 +7,7 @@
 // ge:summary Tests: the listen server's HUD status, powers, held weapon, named effects and sounds
 // ge:keywords test listen-server hud-status held-weapon step_held quad shield powers pointparticles
 // ge:keywords trailparticles named-effect sounds
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 
 #include <algorithm>
 #include <bit>
@@ -24,35 +24,35 @@
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
 #include "bot/brain/party.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "save/file.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/listen_sound.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/weapon_groups.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/held/weapon_groups.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/listen/listen_sound.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qvm_server.hpp"
+#include "shooters_edge/games/q1/server/qvm_test_mod.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/client/q2_held.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_native.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qvm_server.hpp"
-#include "shooters_edge/q1/server/qvm_test_mod.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
-#include "shooters_edge/q2/client/q2_held.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_native.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "temp_dir.hpp"
@@ -62,7 +62,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace sh = ge::shooter;
 
@@ -91,9 +91,9 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
   return out;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(cl::baseline_progs(out, error), error);
     return out;
@@ -193,10 +193,10 @@ const Rjump& the_jump() {
 }
 
 void set_field(cl::Listen& l, int entity, const char* name, float value) {
-  const ge::progs::Def* d = ge::progs::find_field(*l.progs, name);
+  const ge::quakec::Def* d = ge::quakec::find_field(*l.progs, name);
   CHECK_MSG(d != nullptr, std::string("the baseline mod has no field ") + name);
   if (d != nullptr) {
-    *ge::progs::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, entity, d->offset) =
+    *ge::quakec::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, entity, d->offset) =
         std::bit_cast<uint32_t>(value);
   }
 }

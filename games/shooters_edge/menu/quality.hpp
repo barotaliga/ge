@@ -39,12 +39,12 @@ inline constexpr int kQualityShipped = 9;  // every default
 const ge::console::PresetTable& quality_table();
 
 // THE AUTO LEVEL (`r_quality auto`): the level follows the GPU's own work on the frame (its passes'
-// busy time, `client/late_start.hpp` gpu_busy_ms: never the frame's interval, which vsync holds at
-// the display's, nor the GPU's idle wait for a free drawable) against `r_budget`. Over each run of
-// measured frames after a level settles, a median over the budget steps the level down and marks it
-// too slow at this size; a median well under it steps up, never to a level found too slow and never
-// past the shipped one. A new window size forgets what was too slow. A level typed, or a setting
-// changed by hand, ends it.
+// busy time, `client/window/late_start.hpp` gpu_busy_ms: never the frame's interval, which vsync
+// holds at the display's, nor the GPU's idle wait for a free drawable) against `r_budget`. Over
+// each run of measured frames after a level settles, a median over the budget steps the level down
+// and marks it too slow at this size; a median well under it steps up, never to a level found too
+// slow and never past the shipped one. A new window size forgets what was too slow. A level typed,
+// or a setting changed by hand, ends it.
 struct QualityAuto {
   bool on = false;
   int ceiling = kQualityLevels;  // the lowest level found too slow at this size

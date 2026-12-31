@@ -1,7 +1,7 @@
 ---
 title: A first-person arrival needs the whole view; particles at the eye read as a few specks
 date: 2026-11-09
-scope: engine/render/post.wgsl, games/shooters_edge/client/world_fx.cpp, games/shooters_edge/labs/warp_film.hpp
+scope: engine/render/post.wgsl, games/shooters_edge/client/effects/world_fx.cpp, games/shooters_edge/labs/warp_film.hpp
 concepts: [arrival, teleport, spawn, first-person, post-warp, screen-effect, r-arrival, live-uniform]
 ---
 

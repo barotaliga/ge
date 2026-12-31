@@ -35,9 +35,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/survey.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -45,18 +45,18 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -69,7 +69,7 @@ namespace sh = ge::shooter;
 namespace sl = shooters_edge::labs;
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 using ge::core::num::to_fixed;
 
 constexpr float kYank = 0.5f;  // units: the server's word moving the prediction more is a yank
@@ -87,7 +87,7 @@ struct Map {
 
 struct Session {
   bool q2 = false;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -326,7 +326,7 @@ bool read_vec(const std::string& text, sh::Vec3f& v) {
 bool site_of(const Map& m, const std::string& kind, int index, sh::Vec3f& lo, sh::Vec3f& hi,
              float& angle) {
   int seen = 0;
-  for (const ge::brush::Entity& e : m.bsp().entities) {
+  for (const ge::bsp::Entity& e : m.bsp().entities) {
     if (e.get("classname") != kind) continue;
     if (seen++ != index) continue;
     const std::string& model = e.get("model");
@@ -355,7 +355,7 @@ const char* event_name(Event e) {
 // The brush model number of the `index`th entity of `kind`; -1 none.
 int model_of(const Map& m, const std::string& kind, int index) {
   int seen = 0;
-  for (const ge::brush::Entity& e : m.bsp().entities)
+  for (const ge::bsp::Entity& e : m.bsp().entities)
     if (e.get("classname") == kind && seen++ == index && e.get("model").size() > 1)
       return std::atoi(e.get("model").c_str() + 1);
   return -1;
@@ -373,7 +373,7 @@ bool open_box(const Map& m, sh::Vec3f at) {
                         at.z + (i == 8         ? 0
                                 : (i & 4) != 0 ? 31.f
                                                : -23.f)};
-    if (ge::brush::cell_at(m.bsp(), p) != ge::brush::Cell::empty) return false;
+    if (ge::bsp::cell_at(m.bsp(), p) != ge::bsp::Cell::empty) return false;
   }
   return true;
 }
@@ -385,8 +385,8 @@ std::vector<Drive> drives_for(const Map& m, Event ev, int index, std::string& wh
   float angle = 0;
   if (ev == Event::water) {
     std::vector<std::pair<float, std::pair<sh::Vec3f, sh::Vec3f>>> bodies;
-    for (const ge::brush::LiquidBody& b : ge::brush::liquid_bodies(m.bsp())) {
-      if (b.kind != ge::brush::Cell::water) continue;
+    for (const ge::bsp::LiquidBody& b : ge::bsp::liquid_bodies(m.bsp())) {
+      if (b.kind != ge::bsp::Cell::water) continue;
       const sh::Vec3f bl{b.mins[0], b.mins[1], b.mins[2]}, bh{b.maxs[0], b.maxs[1], b.maxs[2]};
       bodies.push_back({(bh.x - bl.x) * (bh.y - bl.y), {bl, bh}});
     }

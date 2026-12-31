@@ -1,7 +1,7 @@
 ---
 title: More loops in reach than voices: sum those of one recording before the playback
 date: 2026-12-23
-scope: games/shooters_edge/client/demo_sound.cpp, games/shooters_edge/rtcw/client/rtcw_loops_heard.cpp
+scope: games/shooters_edge/client/demos/demo_sound.cpp, games/shooters_edge/games/rtcw/client/rtcw_loops_heard.cpp
 concepts: [loop, voices, merged-loops, loop-attenuation, fall-off, reach, pan]
 ---
 

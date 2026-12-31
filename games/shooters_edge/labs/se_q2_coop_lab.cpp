@@ -3,10 +3,10 @@
 // COOPERATIVE and `coopgame` start), the player takes a shotgun, shells and armour on the first
 // map, the level changes to the second, and the window enters it as it would (`listen_change`). In
 // co-op Quake II's own server carries each player's body from level to level
-// (q2/server/q2_campaign.hpp), so the player enters the next level with what he left with; the
-// same run in deathmatch starts him afresh on every map. The table lists what he holds before and
-// after, both ways; the pictures show each map from above (its floors, the single-player starts in
-// green, the co-op starts in blue, where the player came in, ringed in red).
+// (games/q2/server/q2_campaign.hpp), so the player enters the next level with what he left with;
+// the same run in deathmatch starts him afresh on every map. The table lists what he holds before
+// and after, both ways; the pictures show each map from above (its floors, the single-player starts
+// in green, the co-op starts in blue, where the player came in, ringed in red).
 //
 // THE COMPANION: a single-player game on the first map, `addbot expert` (a sebot companion joining
 // over the network, bot/squad/company.hpp: the game turns co-op for it), and the player walking the
@@ -37,24 +37,24 @@
 
 #include "bot/q2/squad_q2.hpp"
 #include "bot/squad/company.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_demo_mvd2.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace gc = ge::classic;
@@ -62,7 +62,7 @@ namespace gc = ge::classic;
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
@@ -112,8 +112,8 @@ void gear_up(sv::SqBody& b) {
 Played play(const cl::SearchPath& files, const std::string& first, const std::string& second,
             bool coop, std::string& error) {
   Played out;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -199,8 +199,8 @@ int read_back(const std::string& path, int slot, Path& out, bool& multiview, std
 Escorted escort(const cl::SearchPath& files, const std::string& first, int frames,
                 std::string& error) {
   Escorted out;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -398,7 +398,7 @@ void run(gl::Lab& lab) {
     if (!hall(512, a, error) || !hall(768, b, error) ||
         !pack({{"maps/hall.bsp", a}, {"maps/next.bsp", b}}, pak, error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "The fixture halls should write and mount. Skill: brush.");
+      lab.fail(error, "The fixture halls should write and mount. Skill: bsp.");
       return;
     }
   } else {
@@ -450,9 +450,10 @@ void run(gl::Lab& lab) {
   lab.metric("deathmatch.items_carried", carried_dm, "count");
   lab.table(t);
   if (lost != 0)
-    lab.fail("co-op: the player did not carry his body to " + second,
-             "Check Quake II's campaign_start and the level change in q2/net/q2_game_levels.cpp. "
-             "Skill: shooter.");
+    lab.fail(
+        "co-op: the player did not carry his body to " + second,
+        "Check Quake II's campaign_start and the level change in games/q2/net/q2_game_levels.cpp. "
+        "Skill: shooter.");
   if (carried_dm != 0)
     lab.fail(
         "deathmatch: the player carried " + std::to_string(carried_dm) + " of his things to " +
@@ -493,12 +494,13 @@ void run(gl::Lab& lab) {
     lab.metric("record.companion_frames", e.recorded, "count",
                own ? gl::Det::deterministic : gl::Det::measured);
     if (!e.multiview || e.recorded == 0)
-      lab.fail("the co-op walk's recording: " + e.record_error,
-               "Quake II's co-op game records every player's view (client/listen_record.cpp's "
-               "multiview branch); read the reason above. Skill: replay.");
+      lab.fail(
+          "the co-op walk's recording: " + e.record_error,
+          "Quake II's co-op game records every player's view (client/listen/listen_record.cpp's "
+          "multiview branch); read the reason above. Skill: replay.");
     if (!e.turned_coop)
       lab.fail("the companion did not turn the single-player game co-op",
-               "Check client/listen.cpp's listen_company_port. Skill: bots.");
+               "Check client/listen/listen.cpp's listen_company_port. Skill: bots.");
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
     br::Map read;
     if (m && br::read_bsp(m->file, &read, &error))
@@ -522,8 +524,7 @@ void run(gl::Lab& lab) {
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, name, error);
     br::Map read;
     if (!m || !br::read_bsp(m->file, &read, &error)) {
-      lab.fail(std::string(name).append(": ").append(error),
-               "Read the reason above. Skill: brush.");
+      lab.fail(std::string(name).append(": ").append(error), "Read the reason above. Skill: bsp.");
       continue;
     }
     lab.shot({name + "-above",

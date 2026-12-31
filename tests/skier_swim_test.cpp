@@ -1,7 +1,7 @@
-// kits/skier/swim.hpp: the dressed skier goes through the ice of 1 degree water and does
-// nothing: once the plunge has settled his jacket's air holds his eyes out for the first minute,
-// his clothes soak several kilograms within two, his eyes go under within four, and he is metres
-// down by eight; swimming up flat out keeps his eyes out at least a minute longer.
+// games/fall_line/kits/skier/swim.hpp: the dressed skier goes through the ice of 1 degree water and
+// does nothing: once the plunge has settled his jacket's air holds his eyes out for the first
+// minute, his clothes soak several kilograms within two, his eyes go under within four, and he is
+// metres down by eight; swimming up flat out keeps his eyes out at least a minute longer.
 //
 // ge:summary Test: the dressed skier in cold water floats on his jacket's air, soaks and sinks
 // ge:keywords test skier swim dressed soak sink cold water preset

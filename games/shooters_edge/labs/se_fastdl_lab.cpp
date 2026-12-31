@@ -31,9 +31,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/view.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -43,11 +43,11 @@
 #include "net/sim_network.hpp"
 #include "net/tls_stream.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
-#include "shooters_edge/q1/net/qw_trial.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q1/net/qw_trial.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 
@@ -57,7 +57,7 @@ namespace gl = ge::lab;
 namespace gn = ge::net;
 namespace cn = shooters_edge::net;
 namespace wd = ge::classic::content;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using ge::core::num::to_fixed;

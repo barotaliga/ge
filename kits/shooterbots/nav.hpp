@@ -87,7 +87,7 @@ struct NavSettings {
   int msec = 13;         // a proof's command length, ms
   // The stairs' treads between the grid's columns get nodes (`build_nav`). Off: on e1m2 they
   // found the yellow armour's south tread but cost frags elsewhere (many new standing jumps);
-  // a key item's last steps are a scripted route's (q1/bots/q1_item_routes) instead.
+  // a key item's last steps are a scripted route's (games/q1/bots/q1_item_routes) instead.
   bool treads = false;
   // Floors in a corridor narrower than the grid get nodes (`nav_add_squeezes`). Off by default:
   // the campaign's maps turn it on, where a way out missed seals a bot in its room.
@@ -153,7 +153,7 @@ struct NavMover {
   // ride takes (its wait at rest, then the travel), s. Without a model it is only an obstacle.
   const BrushModel* model = nullptr;
   // Or (a version 38 map's plat) its brush model traced by `tracer` (`brushes_solid`).
-  ge::brush::BrushTracer* tracer = nullptr;
+  ge::bsp::BrushTracer* tracer = nullptr;
   uint32_t brush_model = 0;
   Vec3f travel;
   Vec3f rest;  // where its model stands at rest (a map's plat is built at its top and lowered)

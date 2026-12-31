@@ -1,4 +1,4 @@
-// THE CLASSIC SERVER'S CALLS FOR C++ RULES: what a native program (progs/native.hpp) on the mod
+// THE CLASSIC SERVER'S CALLS FOR C++ RULES: what a native program (quakec/native.hpp) on the mod
 // server (qc_server.hpp) reads and calls, typed so a rule carried over from bytecode reads like
 // the function it replaces. `Q q{*call}` at the top of a function (sim/rules_api.hpp), then:
 //
@@ -19,7 +19,7 @@
 // ge:keywords findradius bprint sprint sound writebyte multicast vector-math native-program
 // ge:keywords movetogoal walkmove checkclient changeyaw particle ambientsound single-player-form
 // ge:keywords pointparticles trailparticles particleeffectnum named-effect tracebox
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_native_rules_test.cpp
 #pragma once
 
@@ -29,12 +29,12 @@
 #include <initializer_list>
 #include <string_view>
 
-#include "progs/layout.hpp"
+#include "quakec/layout.hpp"
 #include "shooters_edge/sim/rules_api.hpp"
 
 namespace shooters_edge::server {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 struct Vec3 {
   float x = 0, y = 0, z = 0;
@@ -52,7 +52,7 @@ inline int32_t word_int(float f) {
 inline float bit_and(float a, float b) { return static_cast<float>(word_int(a) & word_int(b)); }
 inline float bit_or(float a, float b) { return static_cast<float>(word_int(a) | word_int(b)); }
 
-// The form's offsets as the call hands them: kits/progs/layout.hpp's structs, whose members
+// The form's offsets as the call hands them: kits/quakec/layout.hpp's structs, whose members
 // are the ints of its lists in order.
 static_assert(sizeof(pg::LayoutGlobals) % sizeof(int32_t) == 0 &&
               sizeof(pg::LayoutFields) % sizeof(int32_t) == 0 && sizeof(int) == sizeof(int32_t));

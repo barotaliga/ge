@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's warmup, waiting for players, restarts, sides
 // ge:keywords test rtcw match warmup countdown waiting start_match swap_teams reset_match
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_stage.hpp"
 
 #include <string>
 #include <string_view>
@@ -12,10 +12,10 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 
 namespace {
 

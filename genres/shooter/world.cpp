@@ -6,7 +6,7 @@
 // ge:test tests/shooter_world_test.cpp
 #include "shooter/world.hpp"
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/turned.hpp"
@@ -45,7 +45,7 @@ HullTrace brushes_trace(const Solid& s, Vec3f start, Vec3f end, Vec3f lo, Vec3f 
   }
   const float a[3] = {start.x, start.y, start.z}, b[3] = {end.x, end.y, end.z};
   const float mn[3] = {lo.x, lo.y, lo.z}, mx[3] = {hi.x, hi.y, hi.z};
-  const ge::brush::Trace t = s.tracer->trace(a, b, mn, mx, mask, s.model);
+  const ge::bsp::Trace t = s.tracer->trace(a, b, mn, mx, mask, s.model);
   HullTrace tr;
   tr.allsolid = t.all_solid;
   tr.startsolid = t.start_solid;
@@ -217,7 +217,7 @@ HullTrace solid_box_trace(const Solid& s, Vec3f start, Vec3f mins, Vec3f maxs, V
 
 int solid_point_contents(const Solid& s, Vec3f p) { return solid_contents(s, p); }
 
-Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+Solid brushes_solid(ge::bsp::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                     Vec3f maxs) {
   Solid s;
   s.kind = SolidKind::brushes;
@@ -229,7 +229,7 @@ Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin
   return s;
 }
 
-Solid turned_brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+Solid turned_brushes_solid(ge::bsp::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                            Vec3f maxs, Vec3f angles) {
   Solid s = brushes_solid(tracer, model, origin, mins, maxs);
   s.angles = angles;

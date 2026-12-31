@@ -10,10 +10,10 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "hud/crosshair.hpp"
+#include "shooters_edge/games/q2/menu/q2_pages.hpp"
+#include "shooters_edge/games/q3/menu/q3_pages.hpp"
 #include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
-#include "shooters_edge/q2/menu/q2_pages.hpp"
-#include "shooters_edge/q3/menu/q3_pages.hpp"
 
 namespace sm = shooters_edge::menu;
 

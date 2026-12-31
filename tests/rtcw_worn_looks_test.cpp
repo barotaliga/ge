@@ -5,16 +5,16 @@
 // ge:summary Tests: worn weapons' looks, beams, streaks and missiles in a scene
 // ge:keywords rtcw classic-remix sv_wear worn-looks worn-lines beam rail missile scene test
 // ge:skill classic render
-#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
 
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_lines.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_lines.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

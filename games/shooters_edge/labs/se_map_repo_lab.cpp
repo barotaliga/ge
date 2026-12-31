@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "lab/lab.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
@@ -37,8 +37,8 @@
 #include "server/server.hpp"
 #include "shooter/map_repo.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -89,15 +89,15 @@ sh::MapRepo repo_at(const Served& s, const std::string& under) {
 
 // The fixture halls with entities that name a sound and a model.
 bool halls(std::vector<uint8_t>& out, std::string& error) {
-  ge::brush::Fixture map = ge::brush::sample_fixture();
+  ge::bsp::Fixture map = ge::bsp::sample_fixture();
   const auto entity = [](std::vector<std::pair<std::string, std::string>> pairs) {
-    ge::brush::Entity e;
+    ge::bsp::Entity e;
     for (auto& [k, v] : pairs) e.pairs.emplace_back(std::move(k), std::move(v));
     return e;
   };
   map.entities.push_back(entity({{"classname", "ambient_hum"}, {"noise", "ambience/hum.wav"}}));
   map.entities.push_back(entity({{"classname", "item_flag"}, {"mdl", "progs/flag.mdl"}}));
-  return ge::brush::write_bsp(map, ge::brush::Family::v29, &out, &error);
+  return ge::bsp::write_bsp(map, ge::bsp::Family::v29, &out, &error);
 }
 
 void put(const fs::path& p, const std::vector<uint8_t>& b) {
@@ -345,7 +345,7 @@ void run(gl::Lab& lab) {
   }
   std::vector<uint8_t> map;
   if (!halls(map, error)) {
-    lab.fail("se-map-repo: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+    lab.fail("se-map-repo: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
   const fs::path root = fs::temp_directory_path() / "ge_lab_se_map_repo";

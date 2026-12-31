@@ -14,9 +14,9 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/words.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/words.hpp"
@@ -25,7 +25,7 @@ namespace {
 
 namespace sv = shooters_edge::server;
 namespace pf = shooters_edge::profiles;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 std::string bytes(std::initializer_list<int> b) {
   std::string s;

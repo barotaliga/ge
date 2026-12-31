@@ -1,7 +1,7 @@
 // Tests: Quake III Arena's HUD figures turned as models
-// (games/shooters_edge/q3/client/q3_hud_figures.cpp): a model's surfaces as one mesh with their
-// pictures stacked, a material's stages laid over one another as its script says, the pose of a
-// figure before the eye (fitted or set at a distance, turned as the game turns it), and the
+// (games/shooters_edge/games/q3/client/q3_hud_figures.cpp): a model's surfaces as one mesh with
+// their pictures stacked, a material's stages laid over one another as its script says, the pose of
+// a figure before the eye (fitted or set at a distance, turned as the game turns it), and the
 // drawer falling back to the flat picture for a model that cannot be turned.
 //
 // ge:summary Tests: Quake III Arena's HUD figures: the stacked mesh, a script's stages, the pose
@@ -16,7 +16,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
-#include "shooters_edge/q3/client/q3_hud_figures.hpp"
+#include "shooters_edge/games/q3/client/q3_hud_figures.hpp"
 
 namespace {
 
@@ -24,7 +24,7 @@ namespace hud = shooters_edge::hud;
 namespace client = shooters_edge::client;
 namespace ui = ge::ui;
 namespace morph = ge::morph;
-namespace brush = ge::brush;
+namespace bsp = ge::bsp;
 
 // A square card 18 units wide facing back along x, worn flat by one part of `layers`.
 client::Q3HudFigures::Built card(std::vector<shooters_edge::menu::Q3BannerLayer> layers) {
@@ -105,12 +105,12 @@ TEST(a_material_s_stages_are_laid_over_one_another_as_its_script_says) {
   model.st = {0, 1, 1, 1, 1, 0, 0, 0};
   model.indices = {0, 1, 2, 0, 2, 3};  // counter-clockwise as the eye sees it
   model.surfaces.push_back({"box", {"models/box"}, 0, 4, 0, 6});
-  brush::Material m;
+  bsp::Material m;
   m.name = "models/box", m.scripted = true;
   m.stages.resize(2);
-  m.stages[0].layers[0].frames.push_back({brush::PictureKind::file, "under"});
-  m.stages[1].layers[0].frames.push_back({brush::PictureKind::file, "over"});
-  m.stages[0].colour = brush::ColourFrom::diffuse_light;
+  m.stages[0].layers[0].frames.push_back({bsp::PictureKind::file, "under"});
+  m.stages[1].layers[0].frames.push_back({bsp::PictureKind::file, "over"});
+  m.stages[0].colour = bsp::ColourFrom::diffuse_light;
   float clear = 0;  // the upper picture's alpha
   const auto shown = [&] {
     client::Q3HudFigures::Built built;
@@ -127,22 +127,22 @@ TEST(a_material_s_stages_are_laid_over_one_another_as_its_script_says) {
   };
   const int under = 36;  // 51 in that light
   // Laid over it by its alpha: nothing of it, all of it in its own colours at their full strength.
-  m.stages[1].src = brush::Factor::src_alpha, m.stages[1].dst = brush::Factor::one_minus_src_alpha;
-  m.stages[1].colour = brush::ColourFrom::identity;
+  m.stages[1].src = bsp::Factor::src_alpha, m.stages[1].dst = bsp::Factor::one_minus_src_alpha;
+  m.stages[1].colour = bsp::ColourFrom::identity;
   CHECK(std::abs(shown() - under) <= 1);
   clear = 1;
   CHECK(std::abs(shown() - 204) <= 1);
   // Added: on top of it. Multiplied: that share of it.
-  m.stages[1].src = m.stages[1].dst = brush::Factor::one;
-  m.stages[1].colour = brush::ColourFrom::identity_lighting;
+  m.stages[1].src = m.stages[1].dst = bsp::Factor::one;
+  m.stages[1].colour = bsp::ColourFrom::identity_lighting;
   CHECK(std::abs(shown() - (under + 102)) <= 1);
-  m.stages[1].src = brush::Factor::dst_colour, m.stages[1].dst = brush::Factor::zero;
+  m.stages[1].src = bsp::Factor::dst_colour, m.stages[1].dst = bsp::Factor::zero;
   CHECK(std::abs(shown() - 15) <= 1);
   // A stage with no picture the files hold is passed over; cut by its alpha, nothing is there.
   m.stages[1].layers[0].frames[0].name = "nowhere";
   CHECK(std::abs(shown() - under) <= 1);
   m.stages[0].layers[0].frames[0].name = "over";
-  m.stages[0].alpha_test = brush::AlphaTest::from_128;
+  m.stages[0].alpha_test = bsp::AlphaTest::from_128;
   CHECK(std::abs(shown() - 73) <= 1);
   clear = 0;
   CHECK(shown() == 0);
@@ -150,7 +150,7 @@ TEST(a_material_s_stages_are_laid_over_one_another_as_its_script_says) {
   clear = 1;
   std::swap(model.indices[1], model.indices[2]), std::swap(model.indices[4], model.indices[5]);
   CHECK(shown() == 0);
-  m.cull = brush::Cull::none;
+  m.cull = bsp::Cull::none;
   CHECK(std::abs(shown() - 73) <= 1);
 }
 
@@ -199,14 +199,14 @@ TEST(with_no_files_a_figure_is_its_flat_picture_and_the_drawer_draws_that) {
 
 TEST(a_figure_is_lit_by_the_sun_of_the_map_s_sky_and_past_its_own_colours) {
   // The sun: the last material worn that sets one; the renderer's own where none does.
-  brush::MaterialBook book;
-  std::vector<brush::Texture> worn(2);
+  bsp::MaterialBook book;
+  std::vector<bsp::Texture> worn(2);
   worn[0].name = "textures/walls/plain", worn[1].name = "textures/skies/dusk";
   CHECK(client::q3_figure_sun(book, worn) == client::kQ3NoSun);
-  const brush::ScriptFile script{
+  const bsp::ScriptFile script{
       "scripts/sky.shader",
       "textures/skies/dusk\n{\nq3map_sun 1 1 1 80 90 30\n{\nmap $whiteimage\n}\n}\n"};
-  book = brush::read_materials({&script, 1});
+  book = bsp::read_materials({&script, 1});
   const ge::shooter::Vec3f sun = client::q3_figure_sun(book, worn);
   CHECK(near(sun.x, 0) && near(sun.y, std::sqrt(0.75F)) && near(sun.z, 0.5F));
 
