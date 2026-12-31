@@ -1,7 +1,7 @@
 // A recorded way followed (engine/input/controls_follow.hpp): a walker who starts beside it, runs
 // slower or faster than the one recorded, or meets a shut door.
 //
-// ge:summary Tests: a followed recording comes back to its way, keeps its jumps, and says it is lost
+// ge:summary Tests: a followed recording comes back to its way, keeps its jumps, says it is lost
 // ge:keywords test controls-follow follow steer-back lost slower-player beside-the-start
 // ge:skill input testing
 #include <algorithm>

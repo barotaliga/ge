@@ -1,6 +1,6 @@
 // The controls rows over a demo (engine/cli/toolkit/controls_demo.hpp), with a reader made here.
 //
-// ge:summary Tests: controls find names the command that cuts, controls cut writes a file that reads
+// ge:summary Tests: controls find names the command that cuts, controls cut writes a readable file
 // ge:keywords test toolkit controls cut find demo way
 // ge:skill agent-interface input testing
 #include <filesystem>

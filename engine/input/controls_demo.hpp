@@ -9,7 +9,7 @@
 //
 // ge:summary A player's controls cut out of a demo file, and the stretches between two places found
 // ge:keywords controls-demo demo-to-controls cut-way find-way extract-movement movement-from-demo
-// ge:keywords from-to start-near end-near item-places ControlsDemoReader pov stretch
+// ge:keywords from-to start-near end-near item-places demo-reader pov stretch
 // ge:skill input move-scripts
 // ge:test tests/input_controls_demo_test.cpp
 #pragma once
