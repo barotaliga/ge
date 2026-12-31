@@ -11,6 +11,9 @@
 // - **Once each.** A hit is told by its entity for as long as that is sent, and a gun's shots by
 //   the count of its owner's events: `DemoFx::game_flown` keeps the turn last taken of each entity,
 //   `DemoFx::game_shots` each figure's count, both only of what the last frame held.
+// - **Everyone standing is told** (`DemoFx::game_figures`), players and cast alike, so a blast
+// bends
+//   round them (`r_explosions_bend 2`); the map's doors are in the frame's models already.
 // - **The game's own stay** where they are a part of the level: what a map throws (rubble, smoke
 //   and dust it asks for), burning parts and columns, a marker's dye, tracers, the panzerfaust's
 //   tube, the dust off the walking dead. A gun's own flash
