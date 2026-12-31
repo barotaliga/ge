@@ -61,7 +61,8 @@ The game's own program runs the console's commands and quits:
 | `movie_save night rough scene 2` | a small quick video of one scene |
 | `movie_play night`, `movie_seek 1:05`, `movie_pause`, `movie_scene 2`, `movie_where` | in a window: played, one scene over and over as the file is saved again; where the camera is, as a film writes it |
 | `movie_save night` | an `.mp4` to send or put on a video site as it is; `4k60`, `1080p60`, `2560x1440@30` |
-| `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it; `prores` on a Mac is a seventh of its size |
+| `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it, for an editor on Windows or Linux; a Mac's own players cannot open it |
+| `movie_save night prores4444` | the same for a Mac, where it is made and plays everywhere; `prores` and `prores422` are smaller |
 | `movie_pack night` | `night.gesz`: the film with all its files, to pass on |
 
 ## A whole film

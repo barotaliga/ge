@@ -123,15 +123,15 @@ constexpr Stride kStrides[] = {
     {"cg_runroll", &ge::classic::StrideFeel::run_roll, "0",
      "How far your view leans as you run sideways, by your speed.",
      "0: not at all (the default); 0.005: as the game first had it; more leans further"},
-    {"cg_bobup", &ge::classic::StrideFeel::bob_up, "0.005",
+    {"cg_bobup", &ge::classic::StrideFeel::bob_up, "0",
      "How far your eye rises with each stride, by your speed.",
-     "0: not at all; 0.005: the default; more rises higher"},
-    {"cg_bobpitch", &ge::classic::StrideFeel::bob_pitch, "0.002",
+     "0: not at all (the default); 0.005: as the game first had it; more rises higher"},
+    {"cg_bobpitch", &ge::classic::StrideFeel::bob_pitch, "0",
      "How far your view nods with each stride, by your speed.",
-     "0: not at all; 0.002: the default; more nods further"},
-    {"cg_bobroll", &ge::classic::StrideFeel::bob_roll, "0.002",
+     "0: not at all (the default); 0.002: as the game first had it; more nods further"},
+    {"cg_bobroll", &ge::classic::StrideFeel::bob_roll, "0",
      "How far your view rocks from side to side with each stride, by your speed.",
-     "0: not at all; 0.002: the default; more rocks further"},
+     "0: not at all (the default); 0.002: as the game first had it; more rocks further"},
 };
 
 struct Muted {

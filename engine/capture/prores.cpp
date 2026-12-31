@@ -90,7 +90,7 @@ struct ProResEncoder::Impl {};
 ProResEncoder::ProResEncoder() = default;
 ProResEncoder::~ProResEncoder() = default;
 bool ProResEncoder::open(ProRes, int, int, double, std::string& error) {
-  error = "ProRes can only be made on a Mac: save it lossless, which every editor reads too";
+  error = "ProRes can only be made on a Mac: save it lossless instead";
   return false;
 }
 bool ProResEncoder::encode(const lab::Picture&, std::vector<uint8_t>&, std::string& error) {
