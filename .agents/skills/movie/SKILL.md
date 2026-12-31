@@ -42,3 +42,6 @@ as `movie_save` would; `ffprobe` and `ffmpeg -v warning -i x.mov -f null -` read
 `movie_trace <film>` in a game (`Trace`, trace.hpp) says what looks wrong before anyone watches: run it
 on a film before showing it, and after every change to moment.cpp. Its rows come from `moment_at` and
 the game's `MovieHost::drawn`; a fault it cannot see yet is a new kind there, with a test that has it.
+
+`movie_save` on Linux makes AV1 with Opus, which many phones do not open: before sending such a film to
+a person, turn it into H.264 with AAC by the `ffmpeg` line in docs/movies.md § Saving it.

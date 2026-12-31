@@ -8,7 +8,7 @@
 //   movie_seek <time>           2:05, or +5 and -5 from here
 //   movie_speed <n>             0.25 to look closely
 //   movie_where                 the time, the shot, and where the camera is as the film writes it
-//   movie_save <file> [upload|editor] [size] [from] [to]    1080p60, 4k60, 2560x1440@30
+//   movie_save <file> [upload|editor|prores] [size] [from] [to]    1080p60, 4k60, 2560x1440@30
 //   movie_pack <file>           the film and its files as one .gesz beside it
 //   movie_list
 //   movie_scene <scene> [once]  that scene over and over while its lines are changed; `all`: on

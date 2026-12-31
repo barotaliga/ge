@@ -9,6 +9,7 @@
 //   V_MPEGH/ISO/HEVC    `hvc1` with `hvcC` (the HEVCDecoderConfigurationRecord)
 //   A_OPUS              `Opus` with `dOps`, built from the OpusHead codec private; its pre-skip
 //                       is also the track's edit list, so a player drops the encoder's delay
+//   A_AAC               `mp4a` with `esds`, built from the AudioSpecificConfig codec private
 //
 // Uncompressed pictures and float PCM have no MP4 sample entry players read, so they stay in .mkv.
 //
@@ -21,6 +22,12 @@
 // `cluster_bytes` (with no video, by time alone). So a file cut short by a crash or a full disk
 // plays to its last whole fragment: nothing written after it is needed.
 //
+// WHOLE (`MatroskaOptions::whole`): no fragments, for a file that is given away. Phones, chat
+// programs and older players open what has one index, before the first sample: `ftyp`, a `moov`
+// with every sample's time, size and place, one `mdat`. The samples go to `<path>.part` until the
+// close, which writes the file from it and removes it, so a file cut short is not one. Pictures
+// then come at an even rate (`VideoTrack::fps`), each exactly a picture long.
+//
 // TIMES are milliseconds from the start, in rising order per track, as for the Matroska muxer.
 // The video track counts milliseconds; the audio track counts samples at its rate. A sample's
 // duration is the time to the next sample on its track, so the newest sample of each track waits
@@ -30,6 +37,7 @@
 // ge:summary The fragmented MP4 muxer: moov, moof and mdat fragments, mfra; AV1, H.264, HEVC, Opus
 // ge:keywords mp4 fmp4 fragmented-mp4 iso-bmff muxer moov moof mdat trun tfdt mfra tfra mehd
 // ge:keywords av01 av1c avc1 avcc hvc1 hvcc opus dops edit-list elst pre-skip crash-safe
+// ge:keywords whole faststart index-first stbl stts stss co64 mp4a esds aac phone
 // ge:skill replay
 // ge:test tests/capture_mp4_test.cpp
 #pragma once
@@ -55,6 +63,7 @@ class Mp4Writer {
   Mp4Writer() = default;
   Mp4Writer(const Mp4Writer&) = delete;
   Mp4Writer& operator=(const Mp4Writer&) = delete;
+  ~Mp4Writer();
 
   // Start a file at `path`, or with an empty path keep every byte in memory (`bytes()`).
   bool open(const std::string& path, const MatroskaOptions& o, std::string& error);
@@ -64,8 +73,8 @@ class Mp4Writer {
   // The samples still held, the `mfra`, and the `mehd`'s duration (`end_ms`) patched.
   bool close(int64_t end_ms, std::string& error);
 
-  const std::vector<uint8_t>& bytes() const { return out_.bytes(); }
-  int64_t written() const { return out_.written(); }
+  const std::vector<uint8_t>& bytes() const { return opt_.whole ? done_.bytes() : out_.bytes(); }
+  int64_t written() const { return done_.written() > 0 ? done_.written() : out_.written(); }
   int64_t fragments() const { return sequence_; }
 
  private:
@@ -75,6 +84,10 @@ class Mp4Writer {
     bool key = true;
     size_t offset = 0, size = 0;  // in the track's `data`
   };
+  struct Chunk {
+    int64_t offset;  // in the samples' own bytes
+    uint32_t samples;
+  };
   struct Track {
     bool on = false;
     uint32_t id = 0;
@@ -83,6 +96,7 @@ class Mp4Writer {
     std::vector<uint8_t> data;
     int64_t last_ms = -1;
     int64_t last_duration = -1;  // the newest written sample's
+    std::vector<Chunk> chunks;   // a whole file's
   };
   struct Start {
     int64_t t;       // the fragment's first video sample, in its track's timescale
@@ -92,9 +106,16 @@ class Mp4Writer {
   // A fragment of every sample whose duration is known.
   bool flush(std::string& error);
   size_t held_bytes() const;
+  bool add_whole(Track& k, int64_t ms, bool key, std::span<const uint8_t> data, std::string& error);
+  bool close_whole(int64_t end_ms, std::string& error);
 
   MatroskaOptions opt_;
-  OutFile out_;
+  OutFile out_;   // the file, or a whole file's samples alone until the close
+  OutFile done_;  // the whole file
+  std::string path_;
+  double fps_ = 30;                // a whole file's pictures
+  int packet_samples_ = 0;         // and its sound (AudioTrack)
+  const Track* newest_ = nullptr;  // the track of the last sample of a whole file
   bool open_ = false;
   Track video_, audio_;
   int64_t fragment_ms_ = -1;  // the open fragment's first video (or audio) time; < 0 none

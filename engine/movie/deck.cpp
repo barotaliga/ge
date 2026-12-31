@@ -74,7 +74,7 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
   add("movie_where", "The film's time and shot, and where the camera is, as a film writes it.",
       [this](const Args&) { where(); });
   add("movie_save",
-      "<file> [upload|editor] [size] [from] [to]: saves a film as an .mp4 to upload, "
+      "<file> [upload|editor|prores] [size] [from] [to]: saves a film as an .mp4 to upload, "
       "or a lossless .mov for a video editor. Sizes: 1080p60, 4k60, 2560x1440@30.",
       [this](const Args& a) { save(a); });
   add("movie_pack", "<file>: the film with its voices, music and models as one .gesz to pass on.",
@@ -228,15 +228,16 @@ void MovieDeck::save(const console::Args& a) {
     const std::string& w = a.words[i];
     if (w == "scene" && i + 1 < a.words.size())
       scene = a.words[++i];
-    else if (w == "editor" || w == "upload")
-      o.kind = w == "editor" ? FilmKind::editor : FilmKind::upload;
-    else if (read_film_size(w, o))
+    else if (read_film_kind(w, o) || read_film_size(w, o))
       continue;
     else if (const double t = read_time(w); t >= 0)
       times.push_back(t);
     else
-      return console_.print("Not a size, a time, upload or editor: " + w + ".");
+      return console_.print("Not a size, a time, upload, editor or prores: " + w + ".");
   }
+  if (o.prores && capture::prores_encoder_name().empty())
+    return console_.print("ProRes can only be made on a Mac. movie_save " + word(a, 1) +
+                          " editor makes a lossless film, which every editor reads too.");
   if (!times.empty()) o.from = times[0];
   if (times.size() > 1) o.to = times[1];
   begin(a, word(a, 1));
@@ -567,6 +568,10 @@ void MovieDeck::stage() {
   console_.print(words("Saving %lld pictures of %dx%d, about %.1f GB. movie_stop ends it.",
                        static_cast<long long>(save->frames()), save_as_.width, save_as_.height,
                        double(save->expected_bytes()) / 1e9));
+  if (save_as_.kind == FilmKind::upload && !save->plays_anywhere())
+    console_.print(
+        "This computer has no encoder for the kind of film every phone plays (H.264 with AAC). A "
+        "video site takes this one; some phones and players cannot open it.");
   save_ = std::move(save);
 }
 

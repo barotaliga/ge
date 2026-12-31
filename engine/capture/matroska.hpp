@@ -53,6 +53,8 @@ struct AudioTrack {
   std::vector<uint8_t> codec_private;
   int64_t codec_delay_ns = 0;    // > 0: the samples a decoder drops first (Opus's pre-skip)
   int64_t seek_pre_roll_ns = 0;  // > 0: how far before a seek's target decoding must start
+  // A whole MP4: > 0, every packet lasts this many samples; else until the next one's time.
+  int packet_samples = 0;
 };
 
 struct MatroskaOptions {
@@ -64,6 +66,8 @@ struct MatroskaOptions {
   // MP4: the audio encoder's delay (6.5 ms of Opus) cut away by an edit list, which players honour
   // and a video site may refuse. Without it the sound comes that much late.
   bool edit_list = true;
+  // MP4: no fragments, the whole index before the first sample (mp4.hpp § Whole).
+  bool whole = false;
 };
 
 // "webm" when every track's codec is one WebM allows, else "matroska".

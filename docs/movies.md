@@ -164,7 +164,7 @@ among the game's own.
 | `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
 | `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
 | `movie_trace` | § What looks wrong |
-| `movie_save <file> [upload or editor] [size] [from] [to] [scene <scene>]` | § Saving it |
+| `movie_save <file> [upload, editor or prores] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
 | `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
@@ -216,9 +216,17 @@ much of its distance the walls leave it (`open`).
 
 A film is saved picture by picture at its own rate, however long each takes to draw: none is dropped.
 
-**`upload`** (as it is without a word): one `.mp4` a video site takes as it is. H.264 by the machine's
-encoder (AV1 where it has none), a key picture every half second, stereo Opus at 384 kbit/s, the
-index first and no edit list, the subtitles in the picture. `movie_save night 4k60`.
+**`upload`** (as it is without a word): one `.mp4` to send to anyone or put on a video site as it is.
+A key picture every half second, the index first, no fragments and no edit list, the subtitles in the
+picture. `movie_save night 4k60`. What codes it is the system's, since only it may make H.264 and AAC:
+
+| | Pictures and sound | Opens on |
+| --- | --- | --- |
+| macOS, Windows | H.264, AAC at 320 and 192 kbit/s | every phone, site and player |
+| Linux | AV1, Opus at 384 kbit/s (H.264 by a graphics card that has it) | video sites, browsers, newer phones |
+
+The save says so when its film is not of the first kind. Another program makes one that is:
+`ffmpeg -i night.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 320k -movflags +faststart night-phone.mp4`.
 
 **`editor`**: a lossless `.mov` for Final Cut Pro, DaVinci Resolve or Premiere Pro. Every pixel is
 kept as it was drawn (QuickTime's Animation codec, 8-bit RGB, every picture a key picture), the sound
@@ -230,6 +238,20 @@ It is large, at most:
 | --- | --- | --- |
 | 1920 x 1080 | 11 GB a minute | 22 GB a minute |
 | 3840 x 2160 | 45 GB a minute | 90 GB a minute |
+
+**`prores`**, on a Mac: the same `.mov` with Apple ProRes 422 HQ pictures, made by the system's own
+encoder: about a seventh of the size, and nothing the eye finds missing. `prores422` is a third smaller
+again, `prores4444` keeps the colours as sharp as the light. About:
+
+| | 1080p30 | 1080p60 | 4K60 |
+| --- | --- | --- | --- |
+| `prores422` | 1.1 GB a minute | 2.2 | 8.8 |
+| `prores` (422 HQ) | 1.7 | 3.3 | 13 |
+| `prores4444` | 2.5 | 5 | 20 |
+
+ProRes encoders are Apple's to license (its public description, SMPTE RDD 36, speaks of encoder
+licensees), so the engine has none of its own: on Windows and Linux the command says so and offers the
+lossless film, which the same editors read.
 
 The save is refused at once when the disk has no room for it.
 
@@ -258,8 +280,9 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    the axes and the unit; the `figures` with their animations named (from the model's own frame names:
    `stand`, `run`, `pain1`), lengths, a walk's and a run's stride, the height of the eyes; `effects` with
    how long each lasts; `things` a figure can hold; `stand` (a body dropped to the floor), `way` (the
-   bots' way finder) and `clear` (a trace); `footage`, which reads a recording through once and gives
-   every player's place, view and whether they are alive, 20 times a second or more.
+   bots' way finder) and `clear` (a trace through the map it is asked about: a recording's, whatever was
+   drawn last, or the film's own); `footage`, which reads a recording through once and gives every
+   player's place, view and whether they are alive, 20 times a second or more.
 3. **Draw a `Moment`** in place of its own view when `frame(dt)` returns one: the actors by their
    clips (`legs`, `upper`, mixed with the last by its share), what each holds, `under` (the effects by
    their age, shots, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the
@@ -271,5 +294,5 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
 7. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
-   animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing. Asked in
-   rising time, 60 a second.
+   animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing; what another
+   thing carries (a torso, a weapon) says so. Asked in rising time, 60 a second.

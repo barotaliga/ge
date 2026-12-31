@@ -7,12 +7,12 @@
 #include "movie/film.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 
 #include "audio/voice.hpp"
+#include "console/cvar.hpp"
 #include "movie/words.hpp"
 
 namespace ge::movie {
@@ -28,13 +28,24 @@ constexpr int64_t kRoomLeft = int64_t{1} << 30;
 fs::path path_of(const std::string& s) { return {std::u8string(s.begin(), s.end())}; }
 
 bool take_number(std::string_view& s, double& out) {
-  const auto [end, ec] = std::from_chars(s.data(), s.data() + s.size(), out);
-  if (ec != std::errc{}) return false;
-  s.remove_prefix(static_cast<size_t>(end - s.data()));
+  size_t n = !s.empty() && s.front() == '-' ? 1 : 0;
+  while (n < s.size() && ((s[n] >= '0' && s[n] <= '9') || s[n] == '.')) n++;
+  if (!console::parse_number(s.substr(0, n), out)) return false;
+  s.remove_prefix(n);
   return true;
 }
 
 }  // namespace
+
+bool read_film_kind(std::string_view word, FilmOptions& o) {
+  o.prores.reset();
+  if (word == "prores" || word == "prores422hq") o.prores = capture::ProRes::k422Hq;
+  if (word == "prores422") o.prores = capture::ProRes::k422;
+  if (word == "prores4444") o.prores = capture::ProRes::k4444;
+  const bool editor = o.prores || word == "editor" || word == "lossless";
+  if (editor || word == "upload") o.kind = editor ? FilmKind::editor : FilmKind::upload;
+  return editor || word == "upload";
+}
 
 bool read_film_size(std::string_view word, FilmOptions& o) {
   if (word == "rough") word = "640x360@30";  // to see how it goes
@@ -70,7 +81,14 @@ bool read_film_size(std::string_view word, FilmOptions& o) {
 }
 
 capture::EditorMovOptions SaveFilm::editor_options() const {
-  return {opt_.width, opt_.height, opt_.fps, audio::kRate, {"Voices", "Effects", "Music"}};
+  capture::EditorMovOptions o;
+  o.width = opt_.width;
+  o.height = opt_.height;
+  o.fps = opt_.fps;
+  o.rate = audio::kRate;
+  o.stems = {"Voices", "Effects", "Music"};
+  o.prores = opt_.prores;
+  return o;
 }
 
 int64_t SaveFilm::expected_bytes() const {
@@ -136,6 +154,8 @@ bool SaveFilm::open(const Plan& plan, FilmOptions o, FilmHooks hooks, std::strin
   a.key_seconds = kKeySeconds;
   a.audio_bitrate = kUploadSound;
   a.edit_list = false;
+  a.whole = true;
+  a.aac = true;
   upload_ = std::make_unique<capture::AvExport>();
   return upload_->open(a, error);
 }

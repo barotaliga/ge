@@ -25,6 +25,7 @@ constexpr double kWhip = 400 * kDt;   // faster round, nothing is seen, degrees
 constexpr double kLeap = 2500 * kDt;  // farther, nobody ran there
 constexpr double kSlide = 100 * kDt;  // over the ground, units
 constexpr int kStill = 18;            // pictures on one frame before it slides
+constexpr double kCut = 0.1;          // the recording jumped farther than this, s: a cut
 constexpr int kGone = 4;              // away for no longer: it flickered
 constexpr int kSkip = 3;              // frames of an animation left out
 constexpr double kApart = 0.5;        // faults nearer in time than this are one, s
@@ -65,10 +66,13 @@ bool Trace::asked(const Moment& m) const {
   });
 }
 
-bool Trace::in_wall(const Vec3& eye) const {
+bool Trace::in_wall(const Moment& m) const {
+  const Vec3& eye = m.steady.eye;
   if (!plan_.stage.clear) return false;
-  for (const Vec3& way : {Vec3{0, 4, 0}, Vec3{0, -4, 0}, Vec3{4, 0, 0}, Vec3{-4, 0, 0}})
-    if (plan_.stage.clear(eye, {eye.x + way.x, eye.y + way.y, eye.z + way.z}) > 0.01) return false;
+  for (const Vec3& way : {Vec3{0, 4, 0}, Vec3{0, -4, 0}, Vec3{4, 0, 0}, Vec3{-4, 0, 0}}) {
+    const Vec3 to{eye.x + way.x, eye.y + way.y, eye.z + way.z};
+    if (plan_.stage.clear(eye, to, m.source.footage) > 0.01) return false;
+  }
   return true;
 }
 
@@ -138,7 +142,7 @@ void Trace::camera(const Moment& m) {
       fast > kWhip && m.camera >= 0 && !asked(m))
     fault("whips", name, m.t, fast / kDt);
   if (m.camera >= 0) {
-    if (in_wall(p.eye)) fault("wall", name, m.t, 0);
+    if (in_wall(m)) fault("wall", name, m.t, 0);
     if (m.lens.open < kPressed) fault("pressed", name, m.t, 1 - m.lens.open);
   }
   row(m, "camera", name, m.pose.eye, m.pose.yaw, m.pose.pitch, m.pose.roll, step, turn, change,
@@ -149,38 +153,49 @@ void Trace::camera(const Moment& m) {
   lens_.pictures++;
 }
 
+void Trace::cut_to(const Source& now) {
+  const double on = now.at_s - source_.at_s;
+  const bool follows = now.footage == source_.footage && now.index == source_.index &&
+                       (!now.footage || std::fabs(on) <= kDt * std::fabs(now.speed) + kCut);
+  if (!follows)
+    for (auto& [name, s] : seen_) s = {};
+  source_ = now;
+}
+
 void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
   Seen& s = seen_[d.name];
   const bool before = s.at == next_ - 1;
   if (!before && s.at >= 0 && next_ - s.at <= kGone && !d.moved)
     fault("flickers", d.name, m.t, double(next_ - s.at - 1));
   if (!before || d.moved) s = {};
+  // What it does is judged by the recording's time, slowed or hurried as that is.
+  const double pace = m.source.footage ? std::fabs(m.source.speed) : 1;
+  const double frames = kSkip * std::max(1.0, pace);
   Vec3 step{0, 0, 0};
   double turn = 0, change = 0;
   if (s.pictures > 0) {
     step = less(d.pos, s.pos);
     turn = core::angle_diff(s.yaw, d.yaw);
     change = s.pictures > 1 ? size(less(step, s.step)) : 0;
-    if (size(step) > kLeap) fault("leaps", d.name, m.t, size(step));
+    if (size(step) > kLeap * std::max(1.0, pace)) fault("leaps", d.name, m.t, size(step));
     if (!recorded && std::fabs(turn) > core::kPi / 6) fault("whirls", d.name, m.t, degrees(turn));
   }
   if (!d.animation.empty()) {
-    const double pace = m.source.footage ? std::max(1.0, m.source.speed) : 1;
     if (d.animation != s.animation || s.pictures == 0) {
       s.lowest = d.frame, s.still = 0;
     } else {
       const int on = d.frame - s.frame;
-      if (on > kSkip * pace)
+      if (on > frames)
         fault("skips", d.name, m.t, on, 0, d.animation);
-      else if (on < 0 && d.frame > s.lowest + kSkip * pace)
+      else if (on < 0 && d.frame > s.lowest + frames)
         fault("backwards", d.name, m.t, -on, 0, d.animation);
       s.lowest = std::min(s.lowest, d.frame);
       // On its feet, by going neither up nor down.
-      const bool goes = core::hypot(step.x, step.z) > kSlide * std::min(1.0, pace) &&
-                        std::fabs(step.y) < kSlide / 4;
-      s.still = goes && on == 0 ? s.still + 1 : 0;
+      const bool goes = !d.carried && core::hypot(step.x, step.z) > kSlide * pace &&
+                        std::fabs(step.y) < kSlide * pace / 4;
+      s.still = goes && on == 0 ? s.still + pace : 0;
       if (s.still >= kStill)
-        fault("slides", d.name, m.t, core::hypot(step.x, step.z) / kDt, 0, d.animation);
+        fault("slides", d.name, m.t, core::hypot(step.x, step.z) / (kDt * pace), 0, d.animation);
     }
   }
   row(m, "model", d.name, d.pos, d.yaw, d.pitch, d.roll, step, turn, change,
@@ -192,6 +207,7 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
 
 void Trace::next() {
   const Moment m = moment_at(plan_, time());
+  cut_to(m.source);
   camera(m);
   for (const ActorMoment& a : m.actors) {
     const ActorTrack& t = plan_.actors[size_t(a.actor)];

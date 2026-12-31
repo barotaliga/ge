@@ -5,7 +5,8 @@
 //   upload   one .mp4 a video site takes as it is: H.264 (AV1 where the machine has no H.264
 //            encoder), a key picture every half second, 384 kbit/s stereo, the words in the picture
 //   editor   a lossless .mov (capture/editor_mov.hpp): every pixel kept, voices, effects and music
-//            a track each, the words left out and written beside it as an .srt
+//            a track each, the words left out and written beside it as an .srt; on a Mac also
+//            as ProRes, far smaller (`prores`, `prores422`, `prores4444`)
 //
 // The game draws; the pieces around it are here. One picture a `next`, so a window lives on.
 //
@@ -39,13 +40,17 @@ struct FilmOptions {
   std::string file;  // "" in memory
   int width = 1920, height = 1080;
   double fps = 60;
-  double from = 0, to = -1;    // of the film; negative: its end
-  std::optional<bool> words;   // in the picture; unset: as the kind has it
-  std::string codec = "auto";  // of an upload (capture/video.hpp)
+  std::optional<capture::ProRes> prores;  // for an editor; unset: lossless
+  double from = 0, to = -1;               // of the film; negative: its end
+  std::optional<bool> words;              // in the picture; unset: as the kind has it
+  std::string codec = "auto";             // of an upload (capture/video.hpp)
 };
 
-// "rough", "720p", "1080p60", "4k60", "2560x1440@30" into the size and the rate; false when it
-// reads as none.
+// "upload", "editor" (lossless), "prores" (422 HQ), "prores422", "prores4444"; false when it is
+// none.
+bool read_film_kind(std::string_view word, FilmOptions& o);
+// "rough", "720p", "1080p60", "4k60", "2560x1440@30" into the size and the rate; false when it is
+// none.
 bool read_film_size(std::string_view word, FilmOptions& o);
 
 struct FilmHooks {
@@ -76,6 +81,8 @@ class SaveFilm {
   const std::vector<uint8_t>& memory() const;
   // The words' file beside the video; "" when it has none.
   const std::string& words_file() const { return srt_; }
+  // Whether any phone, site or player opens it: H.264 and AAC, which only the system can make.
+  bool plays_anywhere() const { return upload_ && upload_->plays_anywhere(); }
 
  private:
   Stems stems();

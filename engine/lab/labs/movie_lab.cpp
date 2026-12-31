@@ -172,6 +172,9 @@ void save(gl::Lab& lab, const mv::Plan& plan, const std::string& file) {
   mv::FilmOptions o;
   o.kind = file.ends_with(".mov") ? mv::FilmKind::editor : mv::FilmKind::upload;
   o.file = file;
+  if (const std::string& as = lab.arg("as"); !as.empty() && !mv::read_film_kind(as, o))
+    return lab.fail("no such kind: " + as,
+                    "next: say upload, editor, prores, prores422 or prores4444");
   if (!mv::read_film_size(lab.arg("size"), o))
     return lab.fail("no such size: " + lab.arg("size"), "next: say it as 720p30 or 1280x720@30");
   mv::FilmHooks hooks;
@@ -339,7 +342,8 @@ const gl::LabSpec kSpec = {
      {"file", "", "a .ges file to play in the practice hall instead of its own film"},
      {"rate", "60", "moments a second"},
      {"save", "", "also save the film here: a .mov for an editor, an .mp4 to upload"},
-     {"size", "720p30", "the saved film's size and rate"}},
+     {"size", "720p30", "the saved film's size and rate"},
+     {"as", "", "its kind, over the ending's: upload, editor, prores, prores422, prores4444"}},
     "--rate=30",
     run,
 };
