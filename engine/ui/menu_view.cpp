@@ -47,10 +47,11 @@ float item_gap(const MenuStyle& st, float share) { return st.gap * (0.25f + 0.75
 
 // The title and the items' height at the reference scale (the hint under them is the small
 // print's, apart).
-float block_height(const Page& p, bool root, const MenuStyle& st, float share) {
+float block_height(const Page& p, const std::vector<size_t>& rows, bool root, const MenuStyle& st,
+                   float share) {
   float h = (root ? st.logo_size : st.title_size) * 1.25f + st.gap * 2;
-  for (size_t i = 0; i < p.items.size(); i++)
-    h += item_height(p.items[i], st, share) + (i ? item_gap(st, share) : 0);
+  for (size_t k = 0; k < rows.size(); k++)
+    h += item_height(p.items[rows[k]], st, share) + (k ? item_gap(st, share) : 0);
   return h;
 }
 
@@ -65,7 +66,7 @@ float centred_baseline(const Font& f, float size, float y, float h) {
 // A box with something in it: a row in sight, a mark that is up.
 bool shown(Rect r) { return r.w > 0 && r.h > 0; }
 
-// The rows of a long page in sight: from `from` up to `to`.
+// The rows of a long page in sight, by their place among the rows shown: `from` up to `to`.
 struct Stretch {
   size_t from = 0, to = 0;
 };
@@ -73,10 +74,17 @@ struct Stretch {
 // The stretch of closed-up rows that fits `room` (at the reference scale): from where the page
 // stood, moved as little as shows the focus, the heading over it, and the notes under the last
 // stop. At least one row, and as many as fit at the page's end.
-Stretch rows_in_sight(const Page& p, const MenuStyle& st, float room) {
-  const size_t n = p.items.size();
+Stretch rows_in_sight(const Page& p, const std::vector<size_t>& rows, const MenuStyle& st,
+                      float room) {
+  const size_t n = rows.size();
   if (n == 0) return {};
-  const auto row = [&](size_t i) { return item_height(p.items[i], st, 0); };
+  // Where an item stands among the rows shown (the last one for an item past them all).
+  const auto place = [&](int item) {
+    const auto at = std::lower_bound(rows.begin(), rows.end(), static_cast<size_t>(item));
+    return std::min(static_cast<size_t>(at - rows.begin()), n - 1);
+  };
+  const auto stops = [&](size_t k) { return p.items[rows[k]].stop(); };
+  const auto row = [&](size_t k) { return item_height(p.items[rows[k]], st, 0); };
   const float gap = item_gap(st, 0);
   const auto down_from = [&](size_t from) {
     size_t to = from + 1;
@@ -89,14 +97,14 @@ Stretch rows_in_sight(const Page& p, const MenuStyle& st, float room) {
       h += gap + row(from - 1);
     return from;
   };
-  const size_t stood = std::min(static_cast<size_t>(std::max(p.shown_from, 0)), n - 1);
+  const size_t stood = place(std::max(p.shown_from, 0));
   size_t from = stood;
   if (p.focus >= 0) {
-    const size_t focus = std::min(static_cast<size_t>(p.focus), n - 1);
+    const size_t focus = place(p.focus);
     size_t head = focus, tail = focus;
-    while (head > 0 && !p.items[head - 1].stop()) head--;
+    while (head > 0 && !stops(head - 1)) head--;
     size_t next = focus + 1;
-    while (next < n && !p.items[next].stop()) next++;
+    while (next < n && !stops(next)) next++;
     if (next == n) tail = n - 1;
     from = std::min(from, head);
     if (tail >= down_from(from)) from = back_from(tail);
@@ -127,10 +135,20 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   L.width = width, L.height = height;
   L.safe = safe.w > 0 && safe.h > 0 ? safe : Rect{0, 0, float(width), float(height)};
   L.portrait = height > width;
+  const float size = st.size.clamped();
+  if (!st.size.fill && size < 1) {
+    const float w = L.safe.w * size, h = L.safe.h * size;
+    L.safe = {L.safe.x + (L.safe.w - w) / 2, L.safe.y + (L.safe.h - h) / 2, w, h};
+  }
   const Page& p = menu.top();
   const bool root = menu.at_root();
-  float s = L.portrait ? L.safe.w / 440.0f : L.safe.h / 720.0f;
-  s = std::max(s, 0.72f);
+  std::vector<size_t> rows;
+  for (size_t i = 0; i < p.items.size(); i++)
+    if (menu.shown(p, i)) rows.push_back(i);
+  // The screen's scale at size 1, then the player's size of it.
+  const float whole = st.size.fill ? 1.0f : size;
+  const float full = L.portrait ? L.safe.w / whole / 440.0f : L.safe.h / whole / 720.0f;
+  float s = std::max(full, 0.72f) * size;
   // The small print (the hint, the help, the footer) stays at the screen's scale: a long page
   // shrinks its column, never the words under it.
   const float print = s;
@@ -144,12 +162,12 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   for (int pass = 0; pass < 3; pass++) {
     m = std::min(st.margin * s, std::max(margin_of_short, 16.0f));
     avail = L.safe.h - 2 * m - help_h - hint_h;
-    const float ease = block_height(p, root, st, 1) * s;
+    const float ease = block_height(p, rows, root, st, 1) * s;
     if (ease <= avail) {
       share = 1;
       break;
     }
-    const float tight = block_height(p, root, st, 0) * s;
+    const float tight = block_height(p, rows, root, st, 0) * s;
     if (tight <= avail) {
       share = (avail - tight) / (ease - tight);
       break;
@@ -160,19 +178,22 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
   // Past what a player reads, the column shows a stretch of its rows at a size that reads well.
   const float title_block = (root ? st.logo_size : st.title_size) * 1.25f + st.gap * 2;
   const float mark = st.small_size;
-  const float reads_well = std::max(print * kScrollShare, kLeastScale);
+  // A player who asks for a smaller menu than that gets it: its rows scroll at the size asked for.
+  const float reads_well = std::min(std::max(print * kScrollShare, kLeastScale), print);
   const bool scrolls = s < reads_well * kFitShare;
-  Stretch seen{0, p.items.size()};
+  Stretch seen{0, rows.size()};
   if (scrolls) {
     s = reads_well, share = 0;
     m = std::min(st.margin * s, std::max(margin_of_short, 16.0f));
     avail = L.safe.h - 2 * m - help_h - hint_h;
-    seen = rows_in_sight(p, st, avail / s - title_block - 2 * mark);
+    seen = rows_in_sight(p, rows, st, avail / s - title_block - 2 * mark);
   }
   L.scale = s;
   L.squeeze = share;
-  const float cw = L.portrait ? L.safe.w - 2 * m : std::min(st.column_width * s, L.safe.w * 0.46f);
-  const float bh = (scrolls ? avail : block_height(p, root, st, share) * s) + hint_h;
+  const float wider = st.size.fill ? 1 / size : 1;  // the width it had at size 1
+  const float cw =
+      L.portrait ? L.safe.w - 2 * m : std::min(st.column_width * s * wider, L.safe.w * 0.46f);
+  const float bh = (scrolls ? avail : block_height(p, rows, root, st, share) * s) + hint_h;
   float x = st.side == Side::right && !L.portrait ? L.safe.right() - m - cw : L.safe.x + m;
   float y =
       L.portrait ? L.safe.bottom() - m - help_h - bh : L.safe.y + m + (avail + hint_h - bh) / 2;
@@ -185,18 +206,20 @@ MenuLayout layout_menu(const Menu& menu, int width, int height, const MenuStyle&
     if (seen.from > 0) L.more_above = {x, y, cw, mark * s};
     y += mark * s;
   }
-  for (size_t i = 0; i < p.items.size(); i++) {
-    if (i < seen.from || i >= seen.to) {
+  for (size_t i = 0, k = 0; i < p.items.size(); i++) {  // `k`: this row's place among those shown
+    const bool stands = k < rows.size() && rows[k] == i;
+    const size_t place = stands ? k++ : k;
+    if (!stands || place < seen.from || place >= seen.to) {
       L.items.push_back({x, y, 0, 0});
       continue;
     }
-    if (i > seen.from) y += item_gap(st, share) * s;
+    if (place > seen.from) y += item_gap(st, share) * s;
     const float h = item_height(p.items[i], st, share) * s;
     L.items.push_back({x, y, cw, h});
     y += h;
   }
   if (scrolls) {
-    if (seen.to < p.items.size()) L.more_below = {x, y, cw, mark * s};
+    if (seen.to < rows.size()) L.more_below = {x, y, cw, mark * s};
     y = L.column.y + avail;
   }
   L.hint = {x, y + st.gap * s, cw, st.small_size * print * 1.6f};
@@ -243,6 +266,7 @@ std::vector<std::string> layout_problems(const Menu& menu, const MenuLayout& L,
       !shown(L.items[static_cast<size_t>(p.focus)]))
     out.push_back("page '" + p.id + "': the focused item is out of sight; lay the page out again " +
                   "after the focus moves");
+  float above = L.safe.y - 1;  // the bottom of the row in sight before this one
   for (size_t i = 0; i < p.items.size() && i < L.items.size(); i++) {
     const Item& it = p.items[i];
     const Rect r = L.items[i];
@@ -250,12 +274,15 @@ std::vector<std::string> layout_problems(const Menu& menu, const MenuLayout& L,
     if (outside(r))
       out.push_back("page '" + p.id + "' item '" + it.id +
                     "': its slab leaves the safe area; the page has too many items for the screen");
-    if (i && shown(L.items[i - 1]) && r.y < L.items[i - 1].bottom() - 0.5f)
+    if (r.y < above - 0.5f)
       out.push_back("page '" + p.id + "' item '" + it.id + "' overlaps the item above it");
+    above = r.bottom();
     if (it.kind == ItemKind::label) continue;
     const float size = text_size(it, st) * s;
     float need = item_font(st).advance(it.text, size, st.tracking * s) + 2 * st.pad * s;
-    if (it.kind == ItemKind::slider) {
+    if (it.disabled && !it.why.empty()) {
+      need += item_font(st).advance(it.why, size) + st.pad * s;
+    } else if (it.kind == ItemKind::slider) {
       need += r.w * 0.36f;
     } else if (it.kind != ItemKind::action && it.kind != ItemKind::back) {
       need += item_font(st).advance("< " + item_value(it, st.on, st.off) + " >", size) + st.pad * s;
@@ -369,7 +396,9 @@ void MenuView::draw(DrawList& dl, const Menu& menu, const MenuLayout& L,
     const float base = centred_baseline(f, size, r.y, r.h);
     dl.text(f, size, r.x + st.pad * s, base, it.text, c, Align::left, st.tracking * s);
     const float right = r.right() - st.pad * s;
-    if (it.kind == ItemKind::slider) {
+    if (it.disabled && !it.why.empty()) {  // why it cannot be changed, where its value would be
+      dl.text(f, size, right, base, it.why, c, Align::right);
+    } else if (it.kind == ItemKind::slider) {
       const float tw = r.w * 0.3f, th = std::max(3.0f, 5 * s);
       const float tx = right - tw, ty = r.y + r.h / 2 - th / 2;
       const float span = static_cast<float>(it.max - it.min);
