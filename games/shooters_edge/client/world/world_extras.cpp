@@ -742,7 +742,7 @@ void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
 void set_extras_air_draws(WorldExtras& x, int n) { x.liquids.air_draws = n; }
 void set_extras_flames(WorldExtras& x, bool on) { x.flames_drawn = on; }
 void set_extras_mirrors(WorldExtras& x, int mirrors, int clear) {
-  x.liquids.reflections = mirrors != 0;
+  x.liquids.reflections = mirrors == 1;  // off the finished screen, whoever is on it
   x.mirrors = mirrors;
   x.clear = clear;
 }

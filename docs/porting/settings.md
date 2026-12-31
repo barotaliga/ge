@@ -76,7 +76,8 @@ procedure.
   reflections (`r_mirrors 2`) and shadows, and holds what would tell of a player, an item or a
   shot out of view: their reflections, their shadows (`r_shadows_live 0`, whatever the light, a
   rocket's too), their light reaching further than the game's (`r_fx_lights_reach 0`), liquids
-  clearer than the map (`r_water_clear 2`), a blast bending round them (`r_explosions_bend` 1 at most). An effect that draws players or items asks these.
+  clearer than the map (`r_water_clear 2`), the surface from below as anything but one plain colour
+  (`r_water_under 0`), a blast bending round them (`r_explosions_bend` 1 at most). An effect that draws players or items asks these.
 
 ## The common names across the games
 

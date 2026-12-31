@@ -376,6 +376,11 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // 2: the same, but a face its map paints see-through stays so (Quake II's maps have some). 1: as
   // the map, r_wateralpha and the quality have it.
   int water_clear = 1;
+  // r_water_under: what an eye inside a liquid sees of its surface. 1: as the look has it (the
+  // modern look's window onto the world above, the game's own texture where the liquid is solid);
+  // 0: one plain, opaque colour in either look, with no window, no texture and nothing mirrored. A
+  // surface the map itself paints see-through stays the game's own, without our window or mirror.
+  int water_under = 1;
   // r_mirrors: what the picture's mirrors show: 0 none, no floor, wet blood, liquid,
   // window or teleporter mirrors anything; 1 all that stands before them; 2 the level alone, no
   // player, item or shot and none of their light, so a mirror tells nothing a player does not

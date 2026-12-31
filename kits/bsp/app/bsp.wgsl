@@ -214,7 +214,8 @@ struct Bsp {
   // w, a bit a light: those in a pool's water; those that reach one's.
   figure_corner: vec4f,
   figure_per_m: vec4f,
-  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read);
+  // y 1 the whole liquid faces in one flat colour each (Options::plain_liquids).
   after: vec4f,
 };
 
@@ -2774,6 +2775,25 @@ fn sine_warped(st: vec2f) -> vec2f {
   return st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(bsp.info2.x));
 }
 
+// Whether the face is a whole liquid's drawn in one flat colour (bsp_draw.hpp's
+// Options::plain_liquids): never a teleporter's, nor one that is seen through.
+fn plain_liquid(in: Frag) -> bool {
+  return bsp.after.y > 0.5 && own_kind(in.kind) && in.kind != kTele &&
+         liquid_alpha_of(in.kind) >= 1.0 && own_alpha(in) >= 1.0;
+}
+
+// The mean of the texture at `rect`: the same at every pixel of its faces. Sixteen texels spread
+// evenly over its coarsest mip.
+fn liquid_mean(rect: vec4f) -> vec3f {
+  let top = f32(textureNumLevels(atlas) - 1u);
+  var sum = vec3f();
+  for (var i = 0u; i < 16u; i++) {
+    let at = (vec2f(f32(i & 3u), f32(i >> 2u)) + 0.5) / 4.0;
+    sum += texel(at * rect.zw, rect, top).rgb;
+  }
+  return sum / 16.0;
+}
+
 // The mip a pixel's footprint at `st` reads (Tap::lod).
 fn tap_lod(st: vec2f) -> f32 {
   let dx = select(vec2f(0.0), dpdx(st), finite2(dpdx(st)));
@@ -3008,6 +3028,10 @@ fn modern_face(in: Frag) -> ModernFace {
   let eye_dir = k.eye_dir;
 
 #if !solid
+  if (plain_liquid(in)) {
+    f.out.colour = vec4f(liquid_mean(in.rect) * white, 1.0);
+    return f;
+  }
   if (in.kind == kSky) {
     if (flat_sky()) {
       f.out.colour = fast_sky(white);
@@ -3736,6 +3760,11 @@ fn shade_gl(in: Frag) -> FsOut {
   let k = tapped(in, st);
   let white = k.white;
 
+  if (plain_liquid(in)) {
+    let mean = vec4f(liquid_mean(in.rect), 1.0);
+    out.colour = vec4f(srgb_to_linear(gl_texel(mean).rgb) * white, 1.0);
+    return out;
+  }
   if (in.kind == kSky) {
     if (bsp.fast_sky.w > 0.5) {
       out.colour = fast_sky(white);
@@ -3841,6 +3870,10 @@ fn shade_soft(in: Frag) -> FsOut {
   let k = tapped(in, st);
   let white = k.white;
 
+  if (plain_liquid(in)) {
+    out.colour = vec4f(liquid_mean(in.rect) * white, 1.0);
+    return out;
+  }
   if (in.kind == kSky) {
     if (bsp.fast_sky.w > 0.5) {
       out.colour = fast_sky(white);

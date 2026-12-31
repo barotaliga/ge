@@ -421,6 +421,10 @@ struct Options {
   // and in "bsp.liquids" where its map marks a face a third or two thirds opaque (draw_data.hpp's
   // DrawVertex, `lm`), at that (Quake II's see-through water); the classic mode's alone.
   bool face_alpha = false;
+  // THE LIQUIDS' FACES PLAIN: each whole liquid face drawn here (never a teleporter's) in one flat
+  // colour, its texture's mean, with none of the texture on it: what an eye inside the liquid is
+  // shown of its surface (r_water_under 0). A face the map marks see-through keeps its texture.
+  bool plain_liquids = false;
   // FLAT COLOURS (r_lightmap, r_fastsky): the solid faces drawn in one colour each in place of
   // their textures, still under their light: a floor (a face whose normal points up, within 45
   // degrees of straight up) in `floor_colour`, every other face (walls and ceilings) in
@@ -666,7 +670,8 @@ struct GpuBsp {
   // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
   // w, a bit a light: those in a pool's water; those that reach one's.
   float figure_corner[4], figure_per_m[4];
-  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read); y 1 the whole
+  // liquid faces in one flat colour each (Options::plain_liquids).
   float after[4];
 };
 

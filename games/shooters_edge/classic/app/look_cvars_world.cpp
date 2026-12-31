@@ -284,6 +284,19 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_wateralpha r_water r_mirrors"},
        &picture.water_clear);
   bind(cv,
+       {.name = "r_water_under",
+        .flags = gc::kArchive,
+        .help = "What the surface of water, slime and lava looks like from below, while you swim "
+                "in it. In the classic picture Quake III Arena's liquids stay as its maps have them.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 1,
+        .values = "0: one plain colour, with nothing seen through it or mirrored in it, as every "
+                  "competition ruleset has it (water the map itself painted see-through stays "
+                  "so); 1: as the picture's quality has it (the default)",
+        .related = "r_water_clear r_mirrors r_water"},
+       &picture.water_under);
+  bind(cv,
        {.name = "noskins",
         .flags = gc::kArchive,
         .help = "Whether players are drawn in their own skins.",
