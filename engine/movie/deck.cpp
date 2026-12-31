@@ -250,7 +250,7 @@ void MovieDeck::save(const console::Args& a) {
   }
   if (o.prores && capture::prores_encoder_name().empty())
     return console_.print("ProRes can only be made on a Mac. movie_save " + word(a, 1) +
-                          " editor makes a lossless film, which every editor reads too.");
+                          " editor makes a lossless film.");
   if (!times.empty()) o.from = times[0];
   if (times.size() > 1) o.to = times[1];
   begin(a, word(a, 1));
@@ -614,6 +614,11 @@ void MovieDeck::end(const std::string& why) {
     else
       console_.print((whole ? "Film saved: " : "Film saved up to where it was stopped: ") +
                      save_as_.file);
+    if (error.empty() && save_as_.kind == FilmKind::editor && !save_as_.prores &&
+        !capture::prores_encoder_name().empty())
+      console_.print(
+          "QuickTime Player and Quick Look can't open a lossless film. prores4444 "
+          "makes one that they and every editor on a Mac can.");
     save_.reset();
   }
   save_asked_ = sheet_asked_ = has_asked_ = trace_asked_ = map_asked_ = false;

@@ -476,7 +476,8 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
-  const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
+  const ge::classic::ClassicModeQuiet same_size;   // the window keeps its size (video_modes.hpp)
+  const ge::classic::ConfigsRunning files_run(c);  // no file resets what is read here
   // The console's own key closes it again whatever `unbindall` the files below run.
   const KeptKeys console_keys = keep_console_keys(c);
   configs_are_the_game_s(c, false);  // the defaults first
@@ -532,7 +533,8 @@ void lay_as_defaults(con::Console& c, const std::function<void()>& run) {
 
 void run_global_settings(con::Console& c, const std::string& basedir, const std::string& game,
                          const SeriesConfig& series) {
-  const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
+  const ge::classic::ClassicModeQuiet same_size;   // the window keeps its size (video_modes.hpp)
+  const ge::classic::ConfigsRunning files_run(c);  // no file resets what is read here
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
   run_series_configs(c, series);
@@ -579,6 +581,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
     con::start(c, con::client_order(c), given);
     return out;
   }
+  const ge::classic::ConfigsRunning files_run(c);  // no file resets what is read here
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const LoadOrder& order = load_order_of(content);
   std::vector<std::string> plus = given;

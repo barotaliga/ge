@@ -83,11 +83,16 @@ TEST(the_views_stride_and_the_steps_heard_are_set) {
   view.stride.run_pitch = 1;
   view.footsteps = false;
   cl::add_rtcw_view_cvars(c.cvars(), view);
-  CHECK(view.stride.run_pitch == 0.002f && view.stride.bob_up == 0.005f && view.footsteps);
+  CHECK(view.stride.run_pitch == 0.002f && view.footsteps);
   CHECK(view.stride.run_roll == 0);  // a strafe leaves the view level
-  c.execute("cg_bobup 0");
+  // and a walk leaves it still, until the player asks for the game's own bob.
+  CHECK(view.stride.bob_up == 0 && view.stride.bob_pitch == 0 && view.stride.bob_roll == 0);
+  c.execute("cg_bobup 0.005");
+  c.execute("cg_bobpitch 0.002");
+  c.execute("cg_bobroll 0.002");
   c.execute("cg_runroll 0.01");
-  CHECK(view.stride.bob_up == 0 && view.stride.run_roll == 0.01f);
+  CHECK(view.stride.bob_up == 0.005f && view.stride.bob_pitch == 0.002f);
+  CHECK(view.stride.bob_roll == 0.002f && view.stride.run_roll == 0.01f);
   CHECK(view.finds == 1);
   c.execute("cg_drawCrosshairPickups 2");
   CHECK(view.finds == 2);
