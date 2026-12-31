@@ -170,6 +170,11 @@ SettingsMenu::SettingsMenu(Menu& menu, SettingsConsole& console, std::vector<Set
     fresh.hint = r.hint;
     fresh.opens = r.opens;
     fresh.disabled = !r.built;
+    fresh.advanced = r.advanced;
+    fresh.words = r.words;
+    for (const std::string_view name : {setting_of(r), std::string_view(r.keys_of)})
+      if (r.route != SettingRoute::none || !r.keys_of.empty())
+        fresh.words.append(fresh.words.empty() || name.empty() ? "" : " ").append(name);
     fresh.entry = r.start_text;
     if (r.keys_of.empty()) {
       for (const SettingChoice& c : r.choices) fresh.choices.push_back(c.shown);
@@ -228,6 +233,19 @@ struct SettingsMenu::Ops {
     }
   }
 
+  // The word for why a row's setting cannot be changed now; "" when it can, or it has none.
+  std::string held(const SettingRow& row) const {
+    if (row.kind == ItemKind::label) return {};
+    if (row.route != SettingRoute::none || shape_of(row) == Shape::typed)
+      return con_.why_held(setting_of(row));
+    return row.needs.empty() ? std::string() : con_.why_held(row.needs);
+  }
+
+  bool changed(const SettingRow& row) const {
+    const bool typed = shape_of(row) == Shape::typed && !row.needs.empty();
+    return (row.route != SettingRoute::none || typed) && con_.changed(setting_of(row));
+  }
+
   bool lit(const SettingRow& row) const {
     if (row.kind == ItemKind::label) return true;
     const auto has = [this](std::string_view name) {
@@ -237,7 +255,7 @@ struct SettingsMenu::Ops {
     const bool usable = row.built && (con_.game_open() || !row.needs_game) &&
                         (row.needs.empty() || has(row.needs)) &&
                         (row.keys_of.empty() || has(command));
-    if (!usable) return false;
+    if (!usable || !held(row).empty()) return false;
     return row.kind != ItemKind::back || self.back_rows || listed(self.keep_back_on, row.page);
   }
 
@@ -355,6 +373,8 @@ struct SettingsMenu::Ops {
       Item* it = item_of(r);
       if (!it) continue;
       it->disabled = !lit(r);
+      it->why = it->disabled ? held(r) : std::string();
+      it->changed = changed(r);
       if (!it->disabled) sync(r, *it);
     }
     for (const SettingRow& r : rows_) {
@@ -488,6 +508,12 @@ struct SettingsMenu::Ops {
       if (r.route == SettingRoute::client) con_.restore_default(setting_of(r));
     refresh();
   }
+
+  void reset_page(std::string_view page) {
+    for (const SettingRow& r : rows_)
+      if (r.page == page && r.route == SettingRoute::client) con_.restore_default(setting_of(r));
+    refresh();
+  }
 };
 
 const SettingRow* SettingsMenu::row(std::string_view page, std::string_view id) const {
@@ -501,6 +527,7 @@ SettingsOutcome SettingsMenu::handle(const std::vector<MenuEvent>& events) {
 }
 void SettingsMenu::start() { Ops(*this).start(); }
 void SettingsMenu::reset() { Ops(*this).reset(); }
+void SettingsMenu::reset_page(std::string_view page) { Ops(*this).reset_page(page); }
 std::optional<std::string> SettingsMenu::expand_line(std::string_view page,
                                                      std::string_view line) const {
   return Ops(*this).expand_line(page, line);

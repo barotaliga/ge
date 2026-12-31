@@ -277,6 +277,47 @@ Everything above the backend is deterministic: the shapes, the ramps and the eff
 `core::libm`, and no clock is read but the events' stamps. So the same events give the same
 actions on every machine, and the labs' digests hold them.
 
+## Your controls recorded
+
+A player who sees something wrong records their controls while they do it again, and whoever looks
+for the fault plays them: the same map, the same place, and the game's own player does what they
+did (`controls_file.hpp`, `controls_tape.hpp`, `platform/controls_deck.hpp`, row M186).
+
+| Command | What it does |
+| --- | --- |
+| `controls_record [name]` | starts, from where the player stands; again, or `controls_stop`, stops and says where the file is |
+| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `clock`, `fast`, `nolook`, `nosettings`, `quit`, `report=<file>` |
+| `controls_play_here <name>` | the movement alone, from where the player stands on the map they are on: for a key (`bind f6 "controls_play_here jump"`) |
+| `controls_at <s> <command>` | a command that far into the play-back: a screenshot, a `profile` |
+| `controls_folder` | the folder shown in the file manager |
+
+From a command line, in a container too: `<game> +controls_play run.controls nolook quit
+report=out.json`. `secli controls show <file>` (or `ge`) lists every press with its time and the
+longest pictures with what came in during them; `controls tidy` keeps one stretch.
+
+**The file is text** to read and to change: `press w`, `mouse 12 -3`, `wait 500`. Each line carries
+its own length of time, so a deleted line is cut out and the rest follows on. It is written as it
+happens (a crash loses nothing) and loses its noise when it is stopped: the binds never pressed, the
+console opened to stop it. A game started from a terminal prints the finished file there, one block
+to copy; pasted into a file it plays as it is.
+
+**What makes it the same**: the map and the place, the settings that were not at their default, the
+keys' binds, each picture's length, and each picture's input. The game measures its frame by the
+clock the deck gives it, so a machine that draws at another rate still steps the frames that were
+recorded. **What can differ**: other players, bots and monsters, unless the game keeps its state and
+its random seed beside the recording; and whatever the system does between the hand and the program,
+since the played mouse never was a mouse. So a play-back says how far it strayed from the recorded
+path and when it left it, and its longest picture against the recording's.
+
+**Not a cheat.** A play-back asks the game whether it may before it starts and on every frame: never
+on a server someone else runs, never under a competition ruleset. A game that does not answer plays
+none.
+
+**What a game does** (`ControlsHost`): one deck beside its devices; `deck.frame` right after
+`poll_input`, and the clock it returns for the frame's length and for how long a key was held;
+`describe` (the map, the skill, the seed), `place`, `load`, `ready`, `put`, `to_game`, `folder` and
+`refuses_play`; `close` before it saves its settings.
+
 ## Fall Line played by hand
 
 `games/fall_line/controls` is Quake on the layer, and the shape a game repeats:
@@ -318,6 +359,7 @@ actions on every machine, and the labs' digests hold them.
 | Lab | Kind | What it shows |
 | --- | --- | --- |
 | `input-shape` | picture | Each dead zone's output against the push on a diagonal and near a cardinal; the response curves; the key ramps over time |
+| `input-controls` | scenario | A player's controls recorded at an uneven rate with one picture that froze, and played back frame by frame on a faster and a slower machine, without waiting and by the wall clock: how far each strays from the recorded path |
 | `input-session` | scenario | A scripted session on a simulated keyboard, mouse, pad, wheel with pedals and touch screen, read through a skier's, a shooter's and a racer's action maps at once; written as an event log, read back and replayed to the bit; two players joining and a pad unplugged and returned; rebinding a shooter's jump by pressing; a pad's gyro bias settling while it is still and holding through a turn |
 | `input-ffb` | scenario | Force-feedback effects on the simulated rim under a hand: a spring and a damper bringing it back (the settle time and the overshoot), a spring ringing, a constant pull held straight, a road's rumble |
 | `by-hand` | drive | Fall Line's bot's run held on a simulated pad as a device session and played back by hand through the bindings: the steps that read other axes than the bot's (0), the finish and the digest, the log replayed; the pad's stick and trigger against the steer and the tuck; the rumble motors over the run; the default bindings as a table. Then the same run on a phone's two thumbs (`touch_session`): every step reads back what the thumbs gave (0 off), the steps where a thumb asks other than the bot, the jumps and those with no room for a tap, the finish and the log replayed; the edge thumb and the lever charted against the bot. Writes the sessions, the run's log and the defaults for the window and `ge replay` |

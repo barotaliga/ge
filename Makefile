@@ -6,7 +6,7 @@ SOURCES := $(shell git ls-files --cached --others --exclude-standard '*.cpp' '*.
 
 .PHONY: help setup run build build-lean test fmt fmt-check lint clang-syntax agents-check dead-code odr-check test-coverage clean-room lift similarity gpl-audit gpl-trace gpl-tree index find lessons labs lab sim play labs-smoke \
 	bot-video bot-why bot-judge \
-	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean
+	labs-digests libm-check se-games-check release-check manual mapsdk-check shaders-check precheck ge clean clean-everything
 
 # make help (and a bare make): every target, one line each. A new target adds its line here.
 define HELP_TEXT
@@ -35,7 +35,8 @@ Build and test (PRESET=debug by default, PRESET=release)
   make lint | clang-syntax    clang-tidy | Clang's warnings (BASE=origin/main: only what the change reaches)
   make agents-check           the repository's structure, tags and skills
   make libm-check | dead-code | odr-check | test-coverage | shaders-check | se-games-check | mapsdk-check | release-check
-  make clean                  delete build/
+  make clean                  remove old build files, keep settings, saves and recordings (DRY=1 only says what)
+  make clean-everything       delete all of build/, your files in it too (asks for CONFIRM=yes)
 
 Labs, bots and debugging
   make labs | lab LAB=<id> ARGS="..."   list the labs | run one
@@ -538,5 +539,17 @@ mapsdk-check:
 se-games-check:
 	cmake -P tools/check-se-games.cmake
 
+# OLD BUILD FILES REMOVED (tools/clean.mjs): every preset's build folder, leftovers of older versions
+# and downloads the build no longer uses; the settings, saves, recordings and a server's or a hub's
+# files that lie in a build folder stay, and are named. Run it after an update, then build as usual
+# (the compiler cache is never touched, so that is quick).
+#   make clean DRY=1         only says what it would remove
+#   make clean DOWNLOADS=1   the libraries in .cache/deps/ too; the next build downloads them again
+#   make clean-everything    all of build/, THE PLAYER'S FILES IN IT TOO: lists them and stops; with
+#                            CONFIRM=yes it removes them
+CLEAN = node tools/clean.mjs --install-dir="$(INSTALL_DIR)" $(if $(filter 1,$(DRY)),--dry)
 clean:
-	rm -rf build
+	@$(CLEAN) $(if $(filter 1,$(DOWNLOADS)),--downloads)
+
+clean-everything:
+	@$(CLEAN) --everything $(if $(filter yes,$(CONFIRM)),--yes)
