@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -70,6 +71,9 @@ struct StatusPlayer {
   uint8_t top = 0xff, bottom = 0xff;
 };
 inline constexpr uint8_t kNoColourRow = 0xff;
+// The key a TV node of a program with several games says which one it carries under (the word of
+// the recording's header, server/server.hpp's `variant`).
+inline constexpr std::string_view kVariantKey = "variant";
 
 struct StatusTeam {
   std::string name;

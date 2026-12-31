@@ -10,6 +10,7 @@
 
 #include <limits>
 #include <string>
+#include <utility>
 
 #include "check.hpp"
 #include "hub/pages.hpp"
@@ -173,4 +174,41 @@ TEST(hub_board_beside_a_picture_every_name_says_whose_it_is) {
   CHECK(marks == 2);                                              // "highest" is nobody
   const std::string plain = side_scores(spec, s, "q1", nullptr);  // no look: the table
   CHECK(has(plain, "Scoreboard") && has(plain, "<tr data-p=\"68696768\">"));
+}
+
+TEST(hub_board_the_followed_players_bar_goes_over_his_row_and_no_farther) {
+  // A backdrop, two teams' panels side by side, a box behind a name, and letters twice as high as
+  // wide: the bar is the panel's width, from its left edge.
+  HubSpec spec;
+  spec.stills.board = [](std::string_view, const Status&, BoardSheet& out) {
+    const auto fill = [&out](float x, float y, float w, float h) {
+      BoardItem i;
+      i.kind = BoardItem::Kind::fill;
+      i.x = x, i.y = y, i.w = w, i.h = h;
+      out.items.push_back(i);
+    };
+    fill(0, 0, 320, 200);
+    fill(20, 20, 130, 100);
+    fill(170, 20, 125, 100);
+    fill(40, 40, 60, 16);
+    for (const auto& [x, name] : {std::pair{40.f, "high"}, std::pair{180.f, "low"}}) {
+      BoardItem i;
+      i.x = x, i.y = 40, i.w = 8, i.h = 16;
+      i.text = name;
+      out.items.push_back(i);
+    }
+    return true;
+  };
+  std::string h = board_html(spec, match(), "q1", skin());
+  CHECK(has(h, "--x:40;--y:40;--w:8;--h:16;--rx:20;--rw:130"));
+  CHECK(has(h, "--x:180;--y:40;--w:8;--h:16;--rx:170;--rw:125"));
+  // A board with no panel: as far as what is on it goes. The plain one is in the middle.
+  const BoardSheet plain = plain_board(HubSpec{}, match());
+  h = board_html(HubSpec{}, match(), "q1", skin());
+  const BoardItem* name = item(plain, "high");
+  CHECK(name != nullptr && has(h, "--rx:") && has(h, "--rw:"));
+  const size_t at = h.find("--rx:");
+  const float from = std::stof(h.substr(at + 5)), wide = std::stof(h.substr(h.find("--rw:") + 5));
+  CHECK(name != nullptr && from >= 8 && from < name->x);
+  CHECK(from + wide <= static_cast<float>(plain.width) - 8);
 }
