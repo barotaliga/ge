@@ -1,4 +1,4 @@
-// How `ge build`, `ge test` and `ge check` read the tools' output back (engine/cli/build.hpp):
+// How `ge build`, `ge test` and `ge check` read the tools' output back (engine/cli/ge/build.hpp):
 // GCC/Clang, MSVC, CMake, linker and clang-format errors become findings with their file and
 // line, each next action names what to run, a repeated error is listed once and a flood is
 // capped; CTest's failed tests and the harness's FAIL lines become findings too. Running the
@@ -13,7 +13,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/build.hpp"
+#include "cli/ge/build.hpp"
 #include "temp_dir.hpp"
 
 using namespace ge::cli;

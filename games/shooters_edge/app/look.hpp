@@ -24,7 +24,7 @@ using namespace ge::classic::look;  // NOLINT(google-build-using-namespace): the
 
 // The picture's settings this build has over `picture` (it must outlive `con`): the look's own
 // (`add_cvars`) and, when the build has classic enhance (SE_CLASSIC_ENHANCE), its switches,
-// r_enhance and their levels (classicenhance/app/look_cvars.hpp). A build without it registers
+// r_enhance and their levels (enhance/app/look_cvars.hpp). A build without it registers
 // none of those and sets `Picture::enhance` 0: every switch reads off, the game as its packs have
 // it.
 void add_picture_cvars(ge::console::Console& con, Picture& picture);

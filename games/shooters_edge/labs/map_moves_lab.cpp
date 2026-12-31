@@ -1,6 +1,6 @@
 // LAB `map-moves`: HOW HIGH AND HOW FAR CAN A PLAYER GET, BY EACH WAY OF MOVING, IN QUAKE?
 // The numbers a map is laid out by (the `map-design` skill), measured on the move itself rather
-// than remembered: a course of test cells is compiled by the map compiler (kits/brush/compile),
+// than remembered: a course of test cells is compiled by the map compiler (kits/bsp/compile),
 // read back as the move's world, and every way up and across is flown on it by the nav's proofs
 // (kits/shooterbots/nav.hpp), which run the player's move command by command with the rules' own
 // push (games/shooters_edge/rules: `blow_push` gives damage x 8 units/s, the blast takes the
@@ -24,16 +24,16 @@
 // ge:keywords lab map-moves map-design jump-height gap rocket-jump grenade-jump head-jump boost
 // ge:keywords team-boost flip speed-jump ledge measurements level-design numbers
 // ge:skill map-design labs
-// ge:test tests/brush_compile_test.cpp
+// ge:test tests/bsp_compile_test.cpp
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -45,7 +45,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 
 constexpr double kCellW = 256, kStride = 384;  // a cell's width; cells this far apart
 constexpr double kLedgeAt = 768;               // a ledge cell's block starts this far along y
@@ -235,11 +235,11 @@ void run(gl::Lab& lab) {
     lab.fail("map-moves: the course does not compile: " + err, "next: fix course_plan");
     return;
   }
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
-  if (!ge::brush::read_bsp(bytes, &map, &err) || !sh::bsp_world(map, &bsp, &err)) {
-    lab.fail("map-moves: the course does not read back: " + err, "next: run brush_compile_test");
+  if (!ge::bsp::read_bsp(bytes, &map, &err) || !sh::bsp_world(map, &bsp, &err)) {
+    lab.fail("map-moves: the course does not read back: " + err, "next: run bsp_compile_test");
     return;
   }
   sb::map_world(bsp.models[0], world);

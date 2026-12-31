@@ -31,8 +31,8 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/file.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
+#include "quakec/file.hpp"
+#include "shooters_edge/enhance/source.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -43,8 +43,8 @@ namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace fb = shooters_edge::bots;
 namespace sv = shooters_edge::server;
-namespace ce = ge::classicenhance;
-namespace pg = ge::progs;
+namespace ce = ge::enhance;
+namespace pg = ge::quakec;
 using ge::core::num::to_fixed;
 using In = std::vector<std::pair<std::string, std::string>>;
 

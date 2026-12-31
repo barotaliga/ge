@@ -1,6 +1,6 @@
 // A floor made of boxes with the tester of Return to Castle Wolfenstein's campaign
-// (rtcw/server/rtcw_tester.hpp) in it, played by the steps a test gives: what the tests of him
-// share.
+// (games/rtcw/server/rtcw_tester.hpp) in it, played by the steps a test gives: what the tests of
+// him share.
 //
 // ge:summary A level of boxes and entities played by Return to Castle Wolfenstein's tester
 // ge:keywords rtcw tester rig level-of-boxes solo_player steps test
@@ -16,17 +16,17 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/server/rtcw_tester.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_tester.hpp"
 
 namespace rtcw_test {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
 using sv::sb::WayGait;

@@ -1,6 +1,6 @@
-// Classic remix's voice (games/shooters_edge/client/remix_voice.hpp): Quake III Arena's announcer
-// heard in a game that has none, by its own rules, from the scores any mode tells it; and the two
-// settings that ask for it (`cr_announcer`, `cr_awards`), told by the server.
+// Classic remix's voice (games/shooters_edge/client/remix/remix_voice.hpp): Quake III Arena's
+// announcer heard in a game that has none, by its own rules, from the scores any mode tells it; and
+// the two settings that ask for it (`cr_announcer`, `cr_awards`), told by the server.
 //
 // ge:summary Tests classic remix's voice: the count down, the lead, the limits, awards on and off
 // ge:keywords cr_announcer cr_awards remix-voice remix_voice_frame voice_game test
@@ -13,14 +13,14 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_hurt.hpp"
-#include "shooters_edge/client/remix_voice_q3.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_hurt.hpp"
+#include "shooters_edge/client/remix/remix_voice_q3.hpp"
 
 // Quake III Arena's voice, awards and medals: the test goes with that game's module.
-// needs-module: shooters_edge/q3
+// needs-module: shooters_edge/games/q3
 
 namespace {
 

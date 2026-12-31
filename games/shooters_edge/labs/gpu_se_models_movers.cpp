@@ -20,9 +20,9 @@
 #include "assets/iqm.hpp"
 #include "assets/test_model.hpp"
 #include "assets/tga.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -33,14 +33,14 @@
 #include "morph/write.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/effects.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "vfs/pak.hpp"
@@ -50,8 +50,8 @@ namespace {
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace ls = ge::lab::liquid_scene;
 namespace es = ge::lab::explosion_scene;
 namespace lm = ge::core::libm;
@@ -73,11 +73,11 @@ void shoot_movers(Scene& s) {
   // The map's own moving brush models: a lift where the mod lowered it at spawn and raised, a door
   // shut and open. The server's entity holding "*N" moves its faces (place_brushes).
   const auto vector_field = [&](int e, const char* name, sh::Vec3f& out_v) {
-    const ge::progs::Def* def = ge::progs::find_field(progs, name);
+    const ge::quakec::Def* def = ge::quakec::find_field(progs, name);
     if (def == nullptr) return false;
     float c[3];
     for (int q = 0; q < 3; q++)
-      c[q] = std::bit_cast<float>(*ge::progs::entity_field(
+      c[q] = std::bit_cast<float>(*ge::quakec::entity_field(
           shooters_edge::server::qc_of(*l.rules)->q.vm, e, def->offset + uint32_t(q)));
     out_v = {c[0], c[1], c[2]};
     return true;
@@ -111,7 +111,7 @@ void shoot_movers(Scene& s) {
     int ent = -1;
     sh::Vec3f c{};
     float e[3];
-    for (const ge::brush::Entity& me_ent : world.entities) {
+    for (const ge::bsp::Entity& me_ent : world.entities) {
       if (me_ent.get("classname") != mv.classname) continue;
       const std::string& model = me_ent.get("model");
       if (model.empty() || model[0] != '*') continue;
@@ -196,25 +196,25 @@ void shoot_movers(Scene& s) {
   // The map's liquids as the window draws them: each kind's largest pool from over its top, and
   // the water from under it (the window's own view under the surface).
   {
-    ge::brush::app::Pack mp;
+    ge::bsp::app::Pack mp;
     mp.bytes = l.map->file;
     mp.files.push_back({"maps/x.bsp", 0, static_cast<uint32_t>(l.map->file.size())});
-    ge::brush::app::Scene scene;
+    ge::bsp::app::Scene scene;
     const std::vector<uint8_t> grey(768, 128);  // the pools' shapes alone are read
     std::string err;
-    if (!ge::brush::app::load_scene(mp, mp.files[0].name, grey, &scene, &err))
+    if (!ge::bsp::app::load_scene(mp, mp.files[0].name, grey, &scene, &err))
       lab.note("the map's liquids not read: " + err);
     const struct {
-      ge::brush::app::Kind kind;
+      ge::bsp::app::Kind kind;
       const char* id;
       const char* title;
-    } kLiquids[] = {{ge::brush::app::kWater, "water", "THE WATER"},
-                    {ge::brush::app::kSlime, "slime", "THE SLIME"},
-                    {ge::brush::app::kLava, "lava", "THE LAVA"}};
+    } kLiquids[] = {{ge::bsp::app::kWater, "water", "THE WATER"},
+                    {ge::bsp::app::kSlime, "slime", "THE SLIME"},
+                    {ge::bsp::app::kLava, "lava", "THE LAVA"}};
     double pools = 0;
     for (const auto& lq : kLiquids) {
-      const ge::brush::app::LiquidPatch* best = nullptr;
-      for (const ge::brush::app::LiquidPatch& p : scene.liquids)
+      const ge::bsp::app::LiquidPatch* best = nullptr;
+      for (const ge::bsp::app::LiquidPatch& p : scene.liquids)
         if (p.kind == lq.kind && (best == nullptr || p.largest > best->largest)) best = &p;
       if (best == nullptr) {
         lab.note(std::string("no ") + lq.id + " on " + map_name);
@@ -261,7 +261,7 @@ void shoot_movers(Scene& s) {
             std::string("The map's largest pool of ") + lq.id +
                 " from a little way off and over its top, as the window draws it.",
             "the surface moving and lit by the room, the walls round it in it", look_at(e, to));
-      if (lq.kind != ge::brush::app::kWater) continue;
+      if (lq.kind != ge::bsp::app::kWater) continue;
       // Under it: halfway down to the pool's floor (at most a metre), looking across it.
       const sh::HullTrace down =
           sh::trace_move(l.server->sv, {mid.x, mid.y, top - 1}, {0, 0, 0}, {0, 0, 0},

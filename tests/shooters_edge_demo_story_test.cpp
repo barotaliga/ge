@@ -1,5 +1,6 @@
-// What happens in a recording, for DEMOS (games/shooters_edge/client/demo_story.hpp): the moments
-// and players of a written match, every game's own recording read, and the thread behind the menu.
+// What happens in a recording, for DEMOS (games/shooters_edge/client/demos/demo_story.hpp): the
+// moments and players of a written match, every game's own recording read, and the thread behind
+// the menu.
 //
 // ge:summary Tests: a recording's moments and players, and the stories read off-thread
 // ge:keywords test demo-story moments highlights players eyes read_demo_story demo_stories
@@ -11,10 +12,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_story.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_story.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace menu = shooters_edge::menu;

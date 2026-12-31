@@ -15,25 +15,25 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/defs/q2_hook.hpp"
-#include "shooters_edge/q2/defs/q2_tech_rules.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_hook.hpp"
+#include "shooters_edge/games/q2/defs/q2_tech_rules.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
@@ -82,8 +82,8 @@ struct Match {
     CHECK(cl::add_archive(remix.files, "pak0.pak", pack, error));
     std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
     CHECK_MSG(map != nullptr, error);
-    static const ge::progs::Progs progs = [] {
-      ge::progs::Progs out;
+    static const ge::quakec::Progs progs = [] {
+      ge::quakec::Progs out;
       std::string why;
       CHECK_MSG(cl::baseline_progs(out, why), why);
       return out;
@@ -99,15 +99,15 @@ struct Match {
     while (l.server->sv.time < until) cl::listen_frame(l, cmd);
   }
   int32_t at(const char* name) const {
-    const ge::progs::Def* d = ge::progs::find_field(*qc->q.vm.progs, name);
+    const ge::quakec::Def* d = ge::quakec::find_field(*qc->q.vm.progs, name);
     CHECK_MSG(d != nullptr, name);
     return d == nullptr ? 0 : d->offset;
   }
   float f(const char* name, int32_t e = 1, int axis = 0) const {
-    return std::bit_cast<float>(*ge::progs::entity_field(qc->q.vm, e, at(name) + axis));
+    return std::bit_cast<float>(*ge::quakec::entity_field(qc->q.vm, e, at(name) + axis));
   }
   void set(const char* name, float v, int32_t e = 1, int axis = 0) {
-    *ge::progs::entity_field(qc->q.vm, e, at(name) + axis) = std::bit_cast<int32_t>(v);
+    *ge::quakec::entity_field(qc->q.vm, e, at(name) + axis) = std::bit_cast<int32_t>(v);
   }
   void health(float v) { l.server->sv.edicts[1].health = v; }  // the server's own, told each frame
   void say(const char* line) { sv::client_command(*qc, 0, line); }

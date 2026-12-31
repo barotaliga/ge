@@ -1,7 +1,7 @@
 ---
 title: A real face bends the rule book through numbers beside the dealt rule, and every claim about it is a sweep over every face
 date: 2026-10-22
-scope: kits/mountain/mapgen/massif.cpp, kits/mountain/mapgen/real_lean.cpp
+scope: games/fall_line/kits/mountain/mapgen/massif.cpp, games/fall_line/kits/mountain/mapgen/real_lean.cpp
 concepts: [real-face, rule-bend, resort-rules, real-hints, lean, off-real, real-maps, sweep]
 ---
 

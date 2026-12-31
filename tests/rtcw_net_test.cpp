@@ -1,8 +1,8 @@
-// Return to Castle Wolfenstein's two ends (rtcw/net/rtcw_net.hpp) at one table, for each release:
-// a client's way in and its snapshots, whole and then deltas, each equal to what the server built;
-// the session's messages kept as a recording the game's reader takes; a stranger turned away by a
-// single player server and taken by a multiplayer one; a client of the other release refused by
-// its protocol; the game's own packs.
+// Return to Castle Wolfenstein's two ends (games/rtcw/net/rtcw_net.hpp) at one table, for each
+// release: a client's way in and its snapshots, whole and then deltas, each equal to what the
+// server built; the session's messages kept as a recording the game's reader takes; a stranger
+// turned away by a single player server and taken by a multiplayer one; a client of the other
+// release refused by its protocol; the game's own packs.
 //
 // ge:summary Test: Return to Castle Wolfenstein's client getting in over each release, its
 // ge:summary snapshots and recordings, strangers and the other release refused, stock packs
@@ -10,7 +10,7 @@
 // ge:keywords stock-pack single-player-local
 // ge:skill net shooter testing
 
-#include "shooters_edge/rtcw/net/rtcw_net.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_net.hpp"
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -19,7 +19,7 @@
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 
 namespace {
 

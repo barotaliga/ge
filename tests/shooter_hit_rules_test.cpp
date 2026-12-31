@@ -13,8 +13,8 @@
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/q2/defs/q2_arms.hpp"
-#include "shooters_edge/q3/defs/q3_body.hpp"
+#include "shooters_edge/games/q2/defs/q2_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_body.hpp"
 
 namespace {
 

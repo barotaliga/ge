@@ -20,11 +20,11 @@ void browse_for(menu::ServersPage& page, std::string_view game_id, const std::st
   const NetModule* m = net_module(game_id);
   if (m == nullptr) m = home;  // a game with no row of its own: the home game's servers
   if (m == nullptr || m->asks.query == nullptr) return;
-  ge::browser::BrowserGame& game = page.game;
+  ge::serverlist::BrowserGame& game = page.game;
   game.query = m->asks.query();
   game.routes = m->asks.routes != nullptr ? m->asks.routes() : ge::forward::RouteQuery{};
   game.filters =
-      m->asks.filters != nullptr ? m->asks.filters() : std::vector<ge::browser::GameFilter>{};
+      m->asks.filters != nullptr ? m->asks.filters() : std::vector<ge::serverlist::GameFilter>{};
   game.lan_first = m->asks.lan_first;
   game.lan_last = m->asks.lan_last;
   game.master_port = m->asks.master_port;

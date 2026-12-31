@@ -6,7 +6,7 @@
 // ge:summary A version 38 map's contents bits and the masks a player's box collides with
 // ge:keywords contents brush-contents solid window lava slime water playerclip current ladder
 // ge:keywords mask player-solid surf-slick monster-clip contents-bits
-// ge:skill shooter brush
+// ge:skill shooter bsp
 // ge:test tests/shooter_world_test.cpp
 #pragma once
 

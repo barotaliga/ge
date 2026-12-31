@@ -8,7 +8,7 @@
 // The numbers: the file's bytes, the vertices before and after the seam split, the triangles,
 // and that the copies of a position on the seam come out with one normal. Everything is made here,
 // so the pictures and the digest are the same everywhere; the player's own pack's models are drawn
-// only by the classicenhance tool, into their cache.
+// only by the enhance tool, into their cache.
 //
 // ge:summary Lab: a low-poly morph model drawn flat and smooth-shaded, two frames
 // ge:keywords lab morph model smooth normals seam frame flat wire

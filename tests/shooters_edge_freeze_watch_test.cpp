@@ -1,5 +1,6 @@
-// games/shooters_edge/client/freeze_watch.hpp: a long frame in a level leaves one line that says
-// what it waited for, what was drawn first in it and when fire was pressed; no other frame does.
+// games/shooters_edge/client/window/freeze_watch.hpp: a long frame in a level leaves one line that
+// says what it waited for, what was drawn first in it and when fire was pressed; no other frame
+// does.
 //
 // ge:summary Test for FreezeWatch: the line of a long frame, and the frames that leave none
 // ge:keywords test freeze stall long-frame freeze-watch
@@ -7,7 +8,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/freeze_watch.hpp"
+#include "shooters_edge/client/window/freeze_watch.hpp"
 
 namespace {
 

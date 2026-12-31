@@ -17,8 +17,8 @@
 
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/hub_board.hpp"
+#include "shooters_edge/client/hud/hub_board.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "vfs/palette.hpp"
 #include "vfs/wad.hpp"

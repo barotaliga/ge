@@ -1,6 +1,6 @@
 # gen3-bsp47-aas8-recordings: questions
 
-The third-generation kit (kits/gen3, with kits/brush for maps) reads version 46 maps, version 4
+The third-generation kit (kits/gen3, with kits/bsp for maps) reads version 46 maps, version 4
 and 5 bot maps and version 68 recordings. The next game on that technology ships version 47 maps,
 version 8 bot maps (two per map, ending `_b0` and `_b1`), a route cache file beside each bot map
 (ending `.rcd`), and records its games in files ending `.dm_49` (single player) and `.dm_60`

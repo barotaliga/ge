@@ -1,6 +1,6 @@
 # Weapon choice and the switch rules (clean-room note)
 
-WORKING AREA: deleted when porting ends. A reader's answers on the first game's modern client's weapon command, preselection, hiding and score keys, and the common deathmatch mod's w_switch and b_switch. Built from in `games/shooters_edge/client/weapon_choice.hpp` (round 2 of `client-gaps.md`).
+WORKING AREA: deleted when porting ends. A reader's answers on the first game's modern client's weapon command, preselection, hiding and score keys, and the common deathmatch mod's w_switch and b_switch. Built from in `games/shooters_edge/client/held/weapon_choice.hpp` (round 2 of `client-gaps.md`).
 
 
 Read: ezQuake at commit 5eb5920 (GPL-2.0) and KTX at its default branch, commit b1b23a9 (GPL-2.0).

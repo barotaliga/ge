@@ -1,7 +1,7 @@
 ---
 title: Sign the manifest alone and let its hashes name a tampered file; refuse a broken signature even where unsigned loads
 date: 2026-11-14
-scope: engine/mod/signature.hpp, engine/mod/loader.cpp, engine/cli/mod.cpp
+scope: engine/mod/signature.hpp, engine/mod/loader.cpp, engine/cli/ge/mod.cpp
 concepts: [signature, mod-sig, trusted-keys, tamper, loader]
 ---
 

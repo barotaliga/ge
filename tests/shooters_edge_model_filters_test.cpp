@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/figure_frames.hpp"
-#include "shooters_edge/client/model_filters.hpp"
+#include "shooters_edge/client/figures/model_filters.hpp"
 
 namespace cl = shooters_edge::client;
 

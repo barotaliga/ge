@@ -23,7 +23,7 @@
 #include "bot/squad/team.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace shooters_edge::net {
 

@@ -6,7 +6,7 @@
 // ge:summary A classic game's 2D pictures opened by name, enhanced copies in the packs' place
 // ge:keywords classic picture_opener openpicture hud-art menu-art cached_picture enhanced cache
 // ge:keywords named-pictures picture_upgrade menu-letters console-letters scr_upscale r_quality
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
 #pragma once
 

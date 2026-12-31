@@ -114,7 +114,7 @@ Steps 3 to 6 are `ge` commands now (`ge help <command>` for every flag):
 - `ge credits check [<content dir>]`: every sound, model, image and font has a CREDITS.md row,
   every row's file is there, every section's licence is one this repository can carry.
 - `ge content scan <pak|dir> [--assetmap=<file>] [--registry=<dir>]`: step 1 over a content set
-  (the `content-scan` lab over `brush::scan_content`): every sound and model it ships or its maps
+  (the `content-scan` lab over `bsp::scan_content`): every sound and model it ships or its maps
   name (`noise*`, `model`) with where, every numbered set its maps pick (`sounds`, the world's
   `worldtype`, which is mapped by the `worldtype` rows of the classes that pick by it), each held
   to the asset map and the registry, a picture of what is mapped, and `assetmap-draft.txt` with

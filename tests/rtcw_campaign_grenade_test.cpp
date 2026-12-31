@@ -5,13 +5,13 @@
 // ge:summary Test: a campaign character flushes out its enemy with a grenade and kicks one back
 // ge:keywords test rtcw cast grenade-flush grenade-kick throw-back campaign-frame
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_grenade.hpp"
 
 #include "check.hpp"
 #include "rtcw_campaign_rooms.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_missile_path.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

@@ -8,7 +8,7 @@
 // ge:summary Tests: the test mod's match with bots: spawning, rockets, frags, the timer, goldens
 // ge:keywords test mod-match test-mod bots frags rockets timelimit golden digest progs-path
 // ge:keywords sv_progs load_mod
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -18,8 +18,8 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace sv = shooters_edge::server;
 
@@ -177,7 +177,8 @@ TEST(the_mod_match_holds_its_golden_digests) {
     if (i % 100 == 99 || i + 1 == r.digests.size()) got.push_back({i, r.digests[i]});
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/q1/server/mod_match.hpp's own record: frame, the digest after it "
+    out << "# games/shooters_edge/games/q1/server/mod_match.hpp's own record: frame, the digest "
+           "after it "
            "(tests/shooters_edge_mod_match_test.cpp)\n";
     for (const auto& row : got) {
       char line[64];

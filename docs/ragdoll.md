@@ -168,13 +168,13 @@ two parts the mesh does not join cost three times more, so a hand resting on a h
 5. A later blow is another `strike`. The classic look keeps the original deaths: a game's ragdoll
    setting is off at `r_quality 0`.
 
-**In Shooter's Edge** (rows M139b to M139d): `client/fallen.hpp` is the bodies that lie about, one
+**In Shooter's Edge** (rows M139b to M139d): `client/figures/fallen.hpp` is the bodies that lie about, one
 place each (`kFallenPlaces`), the one way for every classic game; `fallen_makeup.hpp` works a
-model's bones out once, on a thread of its own, from its marks (`<id>/client/<id>_corpse_marks.cpp`),
+model's bones out once, on a thread of its own, from its marks (`games/<id>/client/<id>_corpse_marks.cpp`),
 the human draft or, for a figure of ours, the joints it was built with (`own_skeleton.hpp`);
 `fallen_blows.hpp` turns the effects of a frame into blows and `fallen_draw.hpp` lays the skin and
 the stumps for the drawer. `fallen_figures.hpp` finds who dies among the figures drawn; Quake III
-Arena's three-part figures go by `q3/client/q3_fallen.hpp`. A game that draws its figures as meshes
+Arena's three-part figures go by `games/q3/client/q3_fallen.hpp`. A game that draws its figures as meshes
 in its own materials (`WorldThings`) hands its bodies to `fallen_meshes.hpp`: a figure's surfaces and
 stumps where the body lies, kept while it lies still, lit again when the light changes, with a
 game's own numbers in `FallenMeshRules`, what leaves with a hat or lies over the whole body in

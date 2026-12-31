@@ -1,8 +1,8 @@
 // LAB `se-kills`: WHERE THE KILLS HAPPEN ON A MAP, compiled from one recorded game or hundreds.
 // Every demo in `--dir` (or `--file`; by default four scripted matches written in code on the
-// fixture halls) is scanned (client/demo_scan.hpp) for its kills (where the killer and the victim
-// stood, the weapon in hand, the rocket or grenade that did it) and for every rocket and grenade
-// flown, hit or miss, with its shooter. Demos of another map than the one read are skipped.
+// fixture halls) is scanned (client/demos/demo_scan.hpp) for its kills (where the killer and the
+// victim stood, the weapon in hand, the rocket or grenade that did it) and for every rocket and
+// grenade flown, hit or miss, with its shooter. Demos of another map than the one read are skipped.
 //
 // The NOISE FILTER: the map is cut into cubes of `--cell` units; a kill's SHOT is the pair of
 // cubes the killer and the victim stood in, a flight's the pair it went from and to. A pair seen
@@ -44,12 +44,12 @@
 #include "core/prng.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_inside.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -843,7 +843,7 @@ const gl::LabSpec kSpec{
     "se-kills",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/demo_scan.hpp (kills, flights) over many demos of one map "
+    "games/shooters_edge/client/demos/demo_scan.hpp (kills, flights) over many demos of one map "
     "(games/shooters_edge/labs/se_kills_lab.cpp, wire_view.hpp)",
     "shooter",
     "Where on a map do the kills happen, compiled over many recorded games: which spots are shot "

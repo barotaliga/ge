@@ -5,21 +5,21 @@
 //
 // ge:summary Tests: the rules runner's table over the QC server, owned and not, moved and empty
 // ge:keywords test rules-runner qc-runner runner-calls rules-common host server-hash
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "check.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

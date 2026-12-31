@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "core/libm/libm.hpp"
@@ -46,21 +46,21 @@
 #include "shooters_edge/app/monster_fx.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/attack_film.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
@@ -233,9 +233,9 @@ struct Staged {
   float yaw = 0, pitch = 0;
 };
 
-const ge::progs::Progs& progs() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs q;
+const ge::quakec::Progs& progs() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs q;
     std::string why;
     cl::baseline_progs(q, why);
     return q;
@@ -245,9 +245,9 @@ const ge::progs::Progs& progs() {
 
 // Nothing solid between two points (map units), neither of them inside a wall.
 bool clear_line(const cl::Listen& l, sh::Vec3f a, sh::Vec3f b) {
-  ge::brush::BrushTracer tracer(l.map->bsp.map);
+  ge::bsp::BrushTracer tracer(l.map->bsp.map);
   const float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z}, zero[3] = {0, 0, 0};
-  const ge::brush::Trace t = tracer.trace(from, to, zero, zero, sh::kSqSolid);
+  const ge::bsp::Trace t = tracer.trace(from, to, zero, zero, sh::kSqSolid);
   return t.fraction >= 1 && !t.start_solid && !t.all_solid;  // nor from inside a wall
 }
 
@@ -299,7 +299,7 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
   opt.console = {"deathmatch 0"};
   if (s.pack || s.gz) opt.files = s.files;  // the game folder: a mission pack's plays its rules
   if (map && k.instead != nullptr)
-    for (ge::brush::Entity& e : map->bsp.map.entities)
+    for (ge::bsp::Entity& e : map->bsp.map.entities)
       for (auto& [key, value] : e.pairs)
         if (key == "classname" && value == k.instead) value = k.classname;
   if (!map || !cl::listen_start(g.l, progs(), std::move(map), opt, error)) {
@@ -900,7 +900,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::picture,
     "game:shooters_edge",
     "Quake II's monsters' own attacks in the classic and the modern look (app/monster_fx.hpp's "
-    "cables and flashes, client/world_fx.cpp, the server's named line effects)",
+    "cables and flashes, client/effects/world_fx.cpp, the server's named line effects)",
     "shooter",
     "Do Quake II's monster-only attacks read as modern effects? A parasite's drain, a medic's "
     "cable and the monsters' gun flashes filmed from the side on real maps, classic beside modern.",

@@ -11,8 +11,8 @@
 #include <mutex>
 
 #include "gpu/device.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/map_still.hpp"
+#include "shooters_edge/client/content/map_still.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "stamps/still_code_stamp.hpp"

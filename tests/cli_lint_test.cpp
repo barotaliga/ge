@@ -1,4 +1,4 @@
-// `ge lint`'s parts that need no build (engine/cli/lint.hpp): clang-tidy's diagnostics read as
+// `ge lint`'s parts that need no build (engine/cli/ge/lint.hpp): clang-tidy's diagnostics read as
 // findings at their repository-relative file:line with the check named and its page as the next
 // step, a header's finding reported once though every includer repeats it, the cap, and the files
 // a build has no compile command for kept from clang-tidy.
@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/lint.hpp"
+#include "cli/ge/lint.hpp"
 
 using namespace ge::cli;
 

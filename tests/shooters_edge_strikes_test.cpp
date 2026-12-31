@@ -1,8 +1,8 @@
-// A ROUND'S HIT ON THE MAP AS A STRIKE (client/world_fx_strikes.cpp): the round each message says,
-// the way it came (its own line, the missile that flew there), the face and stuff it broke, a
-// shot's pellets each on the wall it reaches, a moving door's hit with no hole left in the air,
-// what r_hits and r_decals each take away, the crater a blast breaks out of a wall, and the globe
-// of gas one is under water.
+// A ROUND'S HIT ON THE MAP AS A STRIKE (client/effects/world_fx_strikes.cpp): the round each
+// message says, the way it came (its own line, the missile that flew there), the face and stuff it
+// broke, a shot's pellets each on the wall it reaches, a moving door's hit with no hole left in the
+// air, what r_hits and r_decals each take away, the crater a blast breaks out of a wall, and the
+// globe of gas one is under water.
 //
 // ge:summary Tests: a round's hit as an engine strike: its round, its way, its wall, its pellets
 // ge:keywords test strike strike_map strike_effect struck_round nail pellet hole r_hits r_decals
@@ -15,16 +15,16 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx_internal.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace in = shooters_edge::client::detail::world_fx;
 

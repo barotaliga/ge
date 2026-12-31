@@ -1,7 +1,7 @@
 ---
 title: Check the window plays what remote_step gathers; the live recording keeps voice, not own voice
 date: 2026-11-07
-scope: games/shooters_edge/net/remote.cpp, games/shooters_edge/client/main.cpp, games/shooters_edge/q1/net/qw_record.cpp
+scope: games/shooters_edge/net/remote.cpp, games/shooters_edge/client/window/main.cpp, games/shooters_edge/games/q1/net/qw_record.cpp
 concepts: [remote-client, demo-heard, voice, live-recording, push-to-talk, microphone]
 ---
 

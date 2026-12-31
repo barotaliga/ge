@@ -19,13 +19,13 @@
 #include <string>
 #include <vector>
 
-#include "cli/add.hpp"
-#include "cli/commands.hpp"
-#include "cli/doctor.hpp"
-#include "cli/finding.hpp"
-#include "cli/golden.hpp"
-#include "cli/index.hpp"
-#include "cli/scaffold.hpp"
+#include "cli/ge/add.hpp"
+#include "cli/ge/commands.hpp"
+#include "cli/ge/doctor.hpp"
+#include "cli/ge/finding.hpp"
+#include "cli/ge/golden.hpp"
+#include "cli/ge/index.hpp"
+#include "cli/ge/scaffold.hpp"
 #include "lab/lab.hpp"
 
 namespace {
@@ -155,7 +155,7 @@ const ge::lab::LabSpec kSpec{
     "cli-loop",
     ge::lab::LabKind::bench,
     "engine",
-    "engine/cli",
+    "engine/cli/ge",
     "agent-interface",
     "How much does each ge command of an agent's loop print, and how long does it take?",
     {},

@@ -10,8 +10,8 @@
 
 #include "bot/q2/arena_q2.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
 
 namespace {
 

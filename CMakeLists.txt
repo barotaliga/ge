@@ -4,7 +4,7 @@
 #                ge_console, ge_services, ge_snow, ge_input, ge_wind, ge_water, ge_grass, ge_camera, ge_charset, ge_viewmodel, ge_bake,
 #                ge_mod, ge_lab, ge_ai, ge_prof and ge_prof_alloc, ge_play (with engine/capture), ge_replay; and, when their layer is built,
 #                ge_platform (GE_PLATFORM), ge_gpu and ge_render (GE_GPU)
-#   ge_cli, ge   the ge command line (engine/cli, cmake/Cli.cmake)
+#   ge_cli, ge   the ge command line (engine/cli/ge, cmake/Cli.cmake)
 #   ge_<plugin>  one per genres/<plugin>/ or kits/<plugin>/ (cmake/Genres.cmake): ge_racing, ge_mountain, ...
 #   fall_line_sim  Fall Line's simulation (games/fall_line: create_game, step, the bot)
 #   labs         the lab executable: every labs/ directory's files (engine, plugins, games)
@@ -66,8 +66,7 @@ if((GE_MOBILE AND GE_MOBILE_GAME STREQUAL "fall_line") OR (GE_WEB AND GE_WEB_GAM
   set(GE_FALL_LINE ON)
 endif()
 # What GE_FALL_LINE leaves out: the directories, and the include prefixes that reach into them.
-set(GE_FALL_LINE_TREES games/fall_line kits/mountain kits/skier kits/snowmobile kits/helicopter
-  kits/paramotor)
+set(GE_FALL_LINE_TREES games/fall_line)
 set(GE_FALL_LINE_INCLUDES fall_line mountain skier snowmobile helicopter paramotor)
 
 # THE ODR CHECK (docs/goals/M97.md § M97j; `make odr-check`, the nightly odr workflow): GCC's link-time
@@ -166,7 +165,8 @@ elseif(MSVC)
   endif()
 endif()
 
-# The engine's modules: every engine/<module>/module.cmake, each defining its target and
+# The engine's modules: every engine/<module>/module.cmake (and engine/<group>/<module>/module.cmake:
+# cli/, the command lines, and hops/, forward and proxy), each defining its target and
 # registering it with one ge_module(...) call (cmake/Modules.cmake). A new module is a new
 # directory; nothing is listed here, in the package, the tests or the checks.
 include(cmake/Modules.cmake)
@@ -177,25 +177,28 @@ include(cmake/Wgsl.cmake)
 include(cmake/App.cmake)
 include(cmake/SourceStamp.cmake)
 include(cmake/BuildInfo.cmake)
-file(GLOB GE_MODULE_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/*/module.cmake)
+file(GLOB GE_MODULE_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/*/module.cmake
+  ${CMAKE_CURRENT_SOURCE_DIR}/engine/*/*/module.cmake)
 foreach(module_cmake ${GE_MODULE_FILES})
   include(${module_cmake})
 endforeach()
 ge_linked_modules(GE_MODULE_TARGETS)
 
 # The plugins: every genres/<name>/CMakeLists.txt (the genres) and kits/<name>/CMakeLists.txt
-# (the kits), each one ge_add_genre(...) call. A new plugin is a new directory; nothing is listed here (docs/architecture.md § Plugins).
+# (the kits), and games/<game>/kits/<name>/CMakeLists.txt (a kit one game owns), each one
+# ge_add_genre(...) call. A new plugin is a new directory; nothing is listed here
+# (docs/architecture.md § Plugins).
 include(cmake/Genres.cmake)
 # The vendors' closed upscalers (DLSS), fetched only when asked and only for MPL programs.
 include(cmake/VendorUpscalers.cmake)
 file(GLOB GE_PLUGIN_DIRS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/CMakeLists.txt
-  ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/CMakeLists.txt)
+  ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/CMakeLists.txt ${CMAKE_CURRENT_SOURCE_DIR}/games/*/kits/*/CMakeLists.txt)
 foreach(plugin_cmake ${GE_PLUGIN_DIRS})
   get_filename_component(plugin_dir ${plugin_cmake} DIRECTORY)
   add_subdirectory(${plugin_dir})
 endforeach()
 # The sources in the variable `var` less those of a game's module left out of the build (each
-# `<game>/<module>` in the global GE_MODULES_OFF, which a game's CMakeLists.txt fills: Shooter's
+# `<game>/<module>` or `<game>/games/<id>` in the global GE_MODULES_OFF, which a game's CMakeLists.txt fills: Shooter's
 # Edge's SE_MODULES): those under games/<game>/<module>/ and those that include one of its headers
 # ("<game>/<module>/...", its defs/ excepted: a game module's numbers are always built) or one of
 # its tests' rigs ("<game>_<module>_*.hpp"). Called after the games are added.
@@ -209,7 +212,8 @@ function(ge_without_off_modules var)
         set(drop TRUE)
       else()
         # its headers, or a test rig of its own (tests/<game>_<module>_*.hpp)
-        string(REPLACE "/" "_" rig ${off})
+        string(REPLACE "/games/" "/" rig ${off})
+        string(REPLACE "/" "_" rig ${rig})
         file(STRINGS ${src} hits REGEX "^#include \"(${off}/|${rig}_)")
         # and its own header beside it (a.cpp's a.hpp), which may be what includes the module
         get_filename_component(dir ${src} DIRECTORY)
@@ -299,7 +303,7 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   # The one `labs` executable every lab is linked into (docs/labs.md).
   # A lab registers itself from a static initializer, so labs are compiled into the executable,
   # never into a static library (whose unreferenced objects the linker would drop). Any file in
-  # a `labs/` directory under engine/lab, genres/<name>, kits/<name>, games/<name> or a bot
+  # a `labs/` directory under engine/lab, genres/<name>, kits/<name>, games/<name> (its modules' and its own kits' too) or a bot
   # module (bot/<id>) is part of it, and it links every plugin, so a plugin's labs need no wiring.
   # This tree's labs are never published; a game builds its own `labs` executable over ge::lab.
   file(GLOB GE_LAB_SOURCES CONFIGURE_DEPENDS
@@ -308,6 +312,8 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
     ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/games/*/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/games/*/labs/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/kits/*/labs/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/bot/*/labs/*.cpp)
   # GPU and window labs (gpu_*_lab.cpp, platform_*_lab.cpp, in any labs/ directory) build only
   # with the layer they measure; a game's GPU labs link its app library (<game>_app).
@@ -358,7 +364,8 @@ if(PROJECT_IS_TOP_LEVEL AND GE_HOST_TOOLS)
   file(GLOB_RECURSE GE_ASSET_DATA_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/genres/*/assets/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/kits/*/assets/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/assets/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/assets/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/games/*/kits/*/assets/*.cpp)
   add_executable(assets engine/assets/main.cpp ${GE_ASSET_DATA_SOURCES})
   target_link_libraries(assets PRIVATE ge_assets ge_core ${GE_PLUGIN_TARGETS} ${GE_GAME_TARGETS})
 

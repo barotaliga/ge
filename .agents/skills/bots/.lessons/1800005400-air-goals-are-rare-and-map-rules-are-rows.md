@@ -1,7 +1,7 @@
 ---
 title: A Quake III bot's air goal is rare on the stock maps; a map's own rules are rows
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain_place.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_place.cpp
 concepts: [q3-brain, air-goal, map-script, crusher-button, se-q3-brain]
 ---
 

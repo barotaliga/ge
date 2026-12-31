@@ -3,7 +3,7 @@
 // the bots play every map, shipped bot map or not.
 //
 // - **Which file fits**: a bot map names the checksum of the map file it was made from
-//   (`Aas::map_checksum`, `ge::brush::md4_word` of the whole file). One whose checksum is not the
+//   (`Aas::map_checksum`, `ge::bsp::md4_word` of the whole file). One whose checksum is not the
 //   map's is out of date (the map was rebuilt since), and is never taken.
 // - **Built**: the space, the areas, the ways and the clusters in turn (botmap_space.hpp,
 //   botmap_areas.hpp, botmap_ways.hpp), from the map file as the game reads it, with the
@@ -35,7 +35,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/side_work.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/bot_settings.hpp"
@@ -75,7 +75,7 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
 
 // The bot map of `map` (its file's checksum `checksum`) built into `out`, as its file's bytes in
 // `bytes`; false with why when no space or no areas can be made of it, or `job` was given up.
-bool botmap_build(const ge::brush::Map& map, int32_t checksum, const BotSettings& settings,
+bool botmap_build(const ge::bsp::Map& map, int32_t checksum, const BotSettings& settings,
                   const BlastGear& gear, Aas& out, std::string& bytes, std::string& error,
                   core::SideJob* job = nullptr);
 

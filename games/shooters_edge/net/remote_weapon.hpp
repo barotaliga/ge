@@ -1,6 +1,7 @@
 // THE HELD WEAPON PREDICTED IN THE JOINED WINDOW: the player's settings for it and the last pass's
 // state, on the window's join (net/remote.hpp) for every game. Each game's row runs the pass by its
-// own rules (Quake's: q1/net/qw_remote_weapon.hpp; Quake II's: q2/net/q2_weapon.hpp); `predict`
+// own rules (Quake's: games/q1/net/qw_remote_weapon.hpp; Quake II's: games/q2/net/q2_weapon.hpp);
+// `predict`
 // (`cl_predict_weapon`) is read by every game.
 //
 // ge:summary The held weapon predicted in the joined window: the settings and the last pass's state
@@ -14,7 +15,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/weapon_predict.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
 
 namespace shooters_edge::net {

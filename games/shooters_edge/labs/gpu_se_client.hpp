@@ -14,23 +14,23 @@
 #include <string>
 #include <utility>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "viewmodel/held.hpp"
 
 namespace shooters_edge::labs::client_lab {
 
 // One map entity from its key and value pairs.
-inline ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
-  ge::brush::Entity e;
+inline ge::bsp::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
+  ge::bsp::Entity e;
   for (const auto& p : pairs) e.pairs.push_back(p);
   return e;
 }

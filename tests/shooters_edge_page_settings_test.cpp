@@ -1,10 +1,10 @@
-// games/shooters_edge/client/page_settings.hpp: a player's whole config run on a hub's page sets
-// what the page heeds and passes over the rest, and a button's line reaches the match.
+// games/shooters_edge/client/window/page_settings.hpp: a player's whole config run on a hub's page
+// sets what the page heeds and passes over the rest, and a button's line reaches the match.
 //
 // ge:summary Test: a config run on a hub page's settings, and the buttons' words
 // ge:keywords test web page settings config sensitivity m_invert fov hud_style addbot
 // ge:skill console net testing
-#include "shooters_edge/client/page_settings.hpp"
+#include "shooters_edge/client/window/page_settings.hpp"
 
 #include <string>
 #include <vector>

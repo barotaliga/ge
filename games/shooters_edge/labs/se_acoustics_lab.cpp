@@ -1,7 +1,7 @@
 // LAB `se-acoustics`: the room round the ear (s_acoustics) on a classic map. The listener stands
-// at each of the map's spawn points in turn and games/shooters_edge/client/room_ear's probe answers
-// the room the synth is given there: the tail's RT60, its level, the outdoor echo's share and the
-// early reflections. With s_acoustics off every spot is the dry room (no tail, no taps).
+// at each of the map's spawn points in turn and games/shooters_edge/client/sound/room_ear's probe
+// answers the room the synth is given there: the tail's RT60, its level, the outdoor echo's share
+// and the early reflections. With s_acoustics off every spot is the dry room (no tail, no taps).
 //
 // What it shows: a chart of RT60 and the echo's share at each spawn, and a table of every answer.
 // Its checks: every spot answers a finite room, the rooms are not all alike (the probe reads the
@@ -17,18 +17,18 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/room_ear.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/sound/room_ear.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 
 std::string fmt(double v, int digits) {
@@ -52,7 +52,7 @@ bool load(gl::Lab& lab, br::Map& map, std::vector<Spot>& spots, std::string& fro
   if (basedir.empty()) {
     if (!br::write_bsp(br::yard_fixture(), br::Family::v38, &bytes, &err)) {
       lab.fail("se-acoustics: the yard fixture does not write: " + err,
-               "next: run brush_write_test. Skill: brush.");
+               "next: run bsp_write_test. Skill: bsp.");
       return false;
     }
     from = "the yard fixture";
@@ -150,13 +150,13 @@ void run(gl::Lab& lab) {
 
   if (!finite) {
     lab.fail("a spot's RT60 is not a finite time under a minute",
-             "next: bsp_room (games/shooters_edge/client/room_ear.cpp). Skill: audio.");
+             "next: bsp_room (games/shooters_edge/client/sound/room_ear.cpp). Skill: audio.");
   }
   if (spots.size() > 1 && hi - lo < 0.05) {
     lab.fail("every spot answers the same room (RT60 " + fmt(lo, 2) +
                  " s): the probe reads "
                  "nothing of the map",
-             "next: bsp_ray (games/shooters_edge/client/room_ear.cpp). Skill: audio.");
+             "next: bsp_ray (games/shooters_edge/client/sound/room_ear.cpp). Skill: audio.");
   }
   if (spots.size() > 1 && open_echo < closed_echo) {
     lab.fail("the shortest room keeps less outdoor echo than the longest",
@@ -168,7 +168,8 @@ const gl::LabSpec kSpec{
     "se-acoustics",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "Shooter's Edge's room acoustics (games/shooters_edge/client/room_ear, engine/audio/room)",
+    "Shooter's Edge's room acoustics (games/shooters_edge/client/sound/room_ear, "
+    "engine/audio/room)",
     "audio",
     "Does the room the synth is given follow the map round the listener: halls ringing, corridors "
     "short, open sky dying away?",

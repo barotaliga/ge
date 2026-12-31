@@ -1,12 +1,12 @@
-// games/shooters_edge/rtcw/client/rtcw_hub_board.hpp: Return to Castle Wolfenstein's scoreboard for
-// the hub, from a server's record: each side's players in its own panel, the sides' scores only
-// when they are told, the watchers shared under them, both panels for a server that tells no
-// sides, and no row left out.
+// games/shooters_edge/games/rtcw/client/rtcw_hub_board.hpp: Return to Castle Wolfenstein's
+// scoreboard for the hub, from a server's record: each side's players in its own panel, the sides'
+// scores only when they are told, the watchers shared under them, both panels for a server that
+// tells no sides, and no row left out.
 //
 // ge:summary Test: Return to Castle Wolfenstein's scoreboard for the hub, from a server's record
 // ge:keywords test rtcw hub scoreboard side-panel axis allies watchers hub_board
 // ge:skill net ui testing
-#include "shooters_edge/rtcw/client/rtcw_hub_board.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_hub_board.hpp"
 
 #include <string>
 

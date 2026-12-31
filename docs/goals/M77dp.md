@@ -16,7 +16,7 @@ Built through the clean room (`docs/clean-room/match-bot-tricks/`, answers 10 to
 - `kits/shooterbots/blast_spots.hpp`: `blast_step` leaves the reach of a blast to come, or stops short of it;
   `blast_on_route` tells a route over it; `blast_reaching` and `blast_refuge` for a game that takes leaving as a goal.
 - Quake III Arena's bots: `bot_grenades` 1 (off by default). The grenade launcher only, over
-  `games/shooters_edge/q3/server/q3_missile_ahead.hpp`, which flies a missile ahead by the rules'
+  `games/shooters_edge/games/q3/server/q3_missile_ahead.hpp`, which flies a missile ahead by the rules'
   own flight (the test holds it within 8 units and a frame of the real one).
 
 **What the lab found** (`se-q3-brain`, eight matches on each of six maps, off and on): no harm, and no gain

@@ -22,16 +22,16 @@
 
 #include "check.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
-#include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/server/q3_bot_hands.hpp"
-#include "shooters_edge/q3/server/q3_bot_move.hpp"
-#include "shooters_edge/q3/server/q3_brain.hpp"
-#include "shooters_edge/q3/server/q3_brain_mind.hpp"
-#include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
+#include "shooters_edge/client/listen/lobby_room.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_hands.hpp"
+#include "shooters_edge/games/q3/server/q3_bot_move.hpp"
+#include "shooters_edge/games/q3/server/q3_brain.hpp"
+#include "shooters_edge/games/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/games/q3/server/q3_game.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
@@ -410,7 +410,7 @@ sv::RulesRunner hall_rules(sv::MapSpec& spec) {
   CHECK_MSG(g_hall != nullptr, error);
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(g_hall, &g_hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(g_hall, &g_hall->map);
   sv::Q3ServerOptions opt;
   opt.read = [](std::string_view path, std::string& bytes) {
     if (path != "scripts/bots.txt") return false;

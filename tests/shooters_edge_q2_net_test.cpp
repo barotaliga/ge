@@ -1,4 +1,4 @@
-// games/shooters_edge/q2/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
+// games/shooters_edge/games/q2/net/q2_net*.hpp, q2_client.hpp, q2_net_server.hpp: Quake II's
 // live protocol, joining and refusing. A move and its checksum come back as written; the scripted
 // client joins Quake II's net server on the simulated network through the whole signon, its frames
 // are deltas; each later protocol joins; a map with no sky gets the default one and a download is
@@ -20,34 +20,34 @@
 #include <span>
 #include <string>
 #include <vector>
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "net/conditions.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/net/qw_wire.hpp"
+#include "shooters_edge/games/q2/client/q2_record.hpp"
+#include "shooters_edge/games/q2/net/q2_admin.hpp"
+#include "shooters_edge/games/q2/net/q2_browse.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/q2/client/q2_record.hpp"
-#include "shooters_edge/q2/net/q2_admin.hpp"
-#include "shooters_edge/q2/net/q2_browse.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "shooters_edge_q2_rig.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -231,8 +231,9 @@ TEST(a_client_is_told_the_server_info_its_protocol_lacks) {
   CHECK(cl::remix_told(d.state.serverinfo).items == "q1");
 }
 
-// Protocols 35 and 36 (q2/net/q2_proto_in.hpp): each joins, walks on deltas and keeps a recording
-// of protocol 34 that reads whole; 36 on either channel, its moves batched or one a packet.
+// Protocols 35 and 36 (games/q2/net/q2_proto_in.hpp): each joins, walks on deltas and keeps a
+// recording of protocol 34 that reads whole; 36 on either channel, its moves batched or one a
+// packet.
 TEST(a_client_of_each_later_protocol_joins_and_plays) {
   struct Case {
     int protocol, chantype;

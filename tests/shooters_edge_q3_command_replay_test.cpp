@@ -1,9 +1,9 @@
 // Tests: a Quake III Arena player's recorded commands run again through the move
-// (games/shooters_edge/q3/net/q3_command_replay.hpp). A run of commands moved through the move as
-// the server moves them, kept as the commands track keeps them (each command's length since the
-// one before, the view in degrees), comes back as the same commands, and run again from the first
-// state lands on every state of the run to the bit; a frame the rules moved the player is told
-// apart from one his commands moved him in.
+// (games/shooters_edge/games/q3/net/q3_command_replay.hpp). A run of commands moved through the
+// move as the server moves them, kept as the commands track keeps them (each command's length since
+// the one before, the view in degrees), comes back as the same commands, and run again from the
+// first state lands on every state of the run to the bit; a frame the rules moved the player is
+// told apart from one his commands moved him in.
 //
 // ge:summary Tests: Quake III Arena commands rebuilt off the track and replayed through the move
 // ge:keywords test q3 commands-track replay-inputs keyframe move bit-exact moved-by-rules
@@ -15,9 +15,9 @@
 
 #include "check.hpp"
 #include "replay/commands.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
-#include "shooters_edge/q3/net/q3_command_replay.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/games/q3/net/q3_command_replay.hpp"
 
 namespace gc = ge::classic;
 namespace rp = ge::replay;

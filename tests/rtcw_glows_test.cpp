@@ -1,5 +1,5 @@
-// The game's glows on the engine's (shooters_edge/rtcw/client/gpu_rtcw_glows.cpp): places and ways
-// turned from the map's axes, the game's sizes and fade, who hides a lamp, how many are lit.
+// The game's glows on the engine's (shooters_edge/games/rtcw/client/gpu_rtcw_glows.cpp): places and
+// ways turned from the map's axes, the game's sizes and fade, who hides a lamp, how many are lit.
 //
 // ge:summary Tests: lamps, searchlights and treasures as the engine's glows, in the game's numbers
 // ge:keywords rtcw rtcw_glows corona lamp glow fade body-box searchlight dazzle treasure budget
@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/gpu_rtcw_glows.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_glows.hpp"
 
 namespace {
 

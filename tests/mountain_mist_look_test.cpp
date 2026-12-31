@@ -1,9 +1,9 @@
-// kits/mountain/app/mist_look.hpp: a clear, still winter night fills the valley with a level sea
-// of fog that is gone by noon; a wind keeps it out; a fog sky lays it under its clear lid; the
-// summit stands in its own cloud under a damp overcast; the day's sunrise and sunset come off the
-// latitude and the day of the year; and the answer is the same every time it is asked. Over a
-// lake on a spring morning a still, clear dawn lays a bank on the water and a windy one nothing
-// that veils it; in the winter's cold the open lake steams in any wind.
+// games/fall_line/kits/mountain/app/mist_look.hpp: a clear, still winter night fills the valley
+// with a level sea of fog that is gone by noon; a wind keeps it out; a fog sky lays it under its
+// clear lid; the summit stands in its own cloud under a damp overcast; the day's sunrise and sunset
+// come off the latitude and the day of the year; and the answer is the same every time it is asked.
+// Over a lake on a spring morning a still, clear dawn lays a bank on the water and a windy one
+// nothing that veils it; in the winter's cold the open lake steams in any wind.
 //
 // ge:summary Test: the mountain's mists by its sky and hour: the valley's sea, the summit's cloud
 // ge:keywords test mist fog valley-fog sea-of-fog burn-off hill-fog climate_of mists_at

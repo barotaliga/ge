@@ -80,7 +80,7 @@ struct Collide {
   bool (*sees)(void* ctx, sh::Vec3f a, sh::Vec3f b) = nullptr;
   // The contents bit the map's ladders carry (0: none; Quake II's maps have them).
   int32_t ladder = 0;
-  // `sweep` with the box standing for its capsule (kits/brush's `trace_capsule`; turned with the
+  // `sweep` with the box standing for its capsule (kits/bsp's `trace_capsule`; turned with the
   // model). Left unset, a capsule is swept as its box.
   Trace (*sweep_capsule)(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
                          int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask) = nullptr;

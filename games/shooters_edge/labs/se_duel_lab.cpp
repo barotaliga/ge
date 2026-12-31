@@ -23,12 +23,12 @@
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "bot/squad/team.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace {
 
@@ -85,12 +85,11 @@ void run(gl::Lab& lab) {
       return;
     }
     bytes.assign(f.begin(), f.end());
-  } else if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                                   &error)) {
-    lab.fail("se-duel: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  } else if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+    lab.fail("se-duel: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-duel: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");

@@ -3,7 +3,7 @@
 // ge:summary Tests: the models a lending game's drawer is asked for cover all that is worn
 // ge:keywords rtcw classic-remix cr_items rtcwlender rtcw_lent_names lend_things test
 // ge:skill render classic
-#include "shooters_edge/rtcw/client/gpu_rtcw_lender.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_lender.hpp"
 
 #include <algorithm>
 #include <string>
@@ -11,10 +11,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/gpu_rtcw_lent_fx.hpp"
-#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_looks.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_lent_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_looks.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

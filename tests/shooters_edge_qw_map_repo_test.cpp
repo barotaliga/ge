@@ -17,15 +17,15 @@
 #include <thread>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
 #include "net/sim_network.hpp"
 #include "server/config.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -59,7 +59,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   // The repository: one map as its pack, the map and a sound inside.
   std::string error;
   std::vector<uint8_t> bsp, pack, own;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   CHECK_MSG(ge::vfs::write_pak(
                 {{"maps/halls.bsp", bsp}, {"sound/halls/hum.wav", std::vector<uint8_t>(900, 7)}},

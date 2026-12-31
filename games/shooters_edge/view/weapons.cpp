@@ -100,7 +100,7 @@ constexpr WeaponLook kLooks[kWeapons] = {
 }  // namespace
 
 // Quake II's held weapons, in its rules' weapon order: drawn at the eye (no mount), so only the
-// kick and the shot's light are read; the fire is the model's (classicenhance's classic_fire_of).
+// kick and the shot's light are read; the fire is the model's (enhance's classic_fire_of).
 // clang-format off
 constexpr WeaponLook kQ2Looks[] = {
     {"blaster",          0, {0, 0, 0}, 0.4, 0.5, 0.1, {1.0f, 0.78f, 0.3f}, 0.35f, 5.0f, Weapon(0), false, "", ""},

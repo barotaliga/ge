@@ -5,7 +5,7 @@ Labs: `se-q3-list` (`tests/gen3_server_list_test.cpp`, `tests/shooters_edge_q3_b
 
 **Built (2026-12-22).** `kits/gen3/server_list.hpp`: a `ListedGame` record and
 `listed_query<kGame>()`, which gives the engine's `ServerQuery` its four functions. The game keeps
-its LAN ports, its master's port and its ids at our own masters. `q3/net/q3_list` is the record and
+its LAN ports, its master's port and its ids at our own masters. `games/q3/net/q3_list` is the record and
 those.
 
 Next: RtCW's two programs hand in theirs.

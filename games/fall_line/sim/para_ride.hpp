@@ -1,6 +1,6 @@
 // THE FREE RIDE'S PARAMOTOR: a free ride begun on the summit with a powered speed wing
-// (`kits/paramotor`) ready over the skier, the player's way off the top of the mountain and
-// down it through the air.
+// (`games/fall_line/kits/paramotor`) ready over the skier, the player's way off the top of the
+// mountain and down it through the air.
 //
 // - WHERE IT BEGINS (`para_start`): the highest head of the free ride's runs, facing down it (the
 //   piste's own start on a map with no ski area). A pure function of the map.

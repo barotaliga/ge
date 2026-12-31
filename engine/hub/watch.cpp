@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "core/json_write.hpp"
-#include "forward/forward.hpp"
+#include "hops/forward/forward.hpp"
 #include "hub/archive.hpp"
 #include "hub/board.hpp"
 #include "hub/content.hpp"

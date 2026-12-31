@@ -21,7 +21,7 @@
 #include <span>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "lab/raster.hpp"
@@ -56,18 +56,18 @@ class InsideView {
   enum class Paint : uint8_t { shade, normal, floors };
 
   // The world model's faces into the picture and the depth buffer.
-  void faces(const ge::brush::Map& map, Paint paint = Paint::shade) { model_faces(map, 0, paint); }
+  void faces(const ge::bsp::Map& map, Paint paint = Paint::shade) { model_faces(map, 0, paint); }
 
   // Brush model `index`'s faces (a door, a plat, a button, a trigger as the map built it), every
   // one in `tint` when given, else painted as `paint` says.
-  void model_faces(const ge::brush::Map& map, size_t index, Paint paint = Paint::shade,
+  void model_faces(const ge::bsp::Map& map, size_t index, Paint paint = Paint::shade,
                    const gl::Rgba* tint = nullptr) {
     if (index >= map.models.size()) return;
-    const ge::brush::Model& w = map.models[index];
+    const ge::bsp::Model& w = map.models[index];
     for (uint32_t s = w.first_surface; s < w.first_surface + w.surface_count; s++) {
       if (s >= map.surfaces.size()) break;
-      const ge::brush::Surface& surf = map.surfaces[s];
-      const bool sky = surf.kind == ge::brush::SurfaceKind::sky ||
+      const ge::bsp::Surface& surf = map.surfaces[s];
+      const bool sky = surf.kind == ge::bsp::SurfaceKind::sky ||
                        (surf.texture < map.textures.size() && map.textures[surf.texture].sky);
       for (uint32_t t = 0; t + 2 < surf.count; t += 3) {
         const float* v[3];
@@ -97,7 +97,7 @@ class InsideView {
                              : gl::Rgba{205, 205, 208, 255};  // a wall
         }
         if (sky) col = {214, 226, 244, 255};
-        if (surf.kind == ge::brush::SurfaceKind::liquid) col = {150, 190, 230, 255};
+        if (surf.kind == ge::bsp::SurfaceKind::liquid) col = {150, 190, 230, 255};
         if (tint != nullptr) col = *tint;
         triangle(v, col);
       }

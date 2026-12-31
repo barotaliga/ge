@@ -1,5 +1,5 @@
-// The window's own in-process server (games/shooters_edge/client/host_local.hpp): a server ask
-// opened in the window with no program, record or log of its own, its cfg lines and name taken,
+// The window's own in-process server (games/shooters_edge/client/listen/host_local.hpp): a server
+// ask opened in the window with no program, record or log of its own, its cfg lines and name taken,
 // its lines said on the window's console, stepped by the window's frames, and stopped.
 //
 // ge:summary Tests the window's own in-process server: start from an ask, frames, lines, stop
@@ -12,7 +12,7 @@
 #include "console/console.hpp"
 #include "server/sample.hpp"
 #include "server/spawn.hpp"
-#include "shooters_edge/client/host_local.hpp"
+#include "shooters_edge/client/listen/host_local.hpp"
 
 namespace fs = std::filesystem;
 namespace cl = shooters_edge::client;

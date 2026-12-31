@@ -8,7 +8,7 @@
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/q1/runs/q1_coop_run.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -16,8 +16,8 @@
 #include <memory>
 
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
@@ -27,7 +27,7 @@ namespace shooters_edge::bots {
 
 namespace {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 
 constexpr float kPlatRise = 96, kPlatSpeed = 64;  // the arena's plat

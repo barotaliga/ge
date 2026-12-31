@@ -1,5 +1,5 @@
 // Tests: Return to Castle Wolfenstein's weapon in the hands
-// (games/shooters_edge/rtcw/defs/rtcw_hands.hpp). Every scenario of the weapon step
+// (games/shooters_edge/games/rtcw/defs/rtcw_hands.hpp). Every scenario of the weapon step
 // (rtcw_hands_scenarios.hpp) stepped through ours writes the same lines, hashes included, as
 // tests/golden/rtcw_hands_sp.txt (single player) and rtcw_hands_mp.txt (multiplayer), recorded
 // from the game's own weapon step (porting/parity/rtcw-move); and a few facts read off it
@@ -16,10 +16,10 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 using namespace ge::classic;
 

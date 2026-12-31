@@ -19,7 +19,7 @@
 // the start, so a test steps it over the simulated network and a lab over the wall's.
 //
 // WHAT A GAME HANDS IN, a struct of static functions (`Q3PlayGame`,
-// q3/labs/q3_play_game.hpp, is one):
+// games/q3/labs/q3_play_game.hpp, is one):
 //   End                      the game on the kit's client end
 //   info()                   the user info a player joins with, his name left out
 //   hands(h, now_s, stream, cmd)   the buttons, the up move and the weapon of what is held

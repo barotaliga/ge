@@ -1,5 +1,5 @@
 // THE LOAD RUN: how well a game's run uses the machine, measured on a run its own pilot played.
-// `ge load` reads it (engine/cli/perf.hpp). The input log is replayed once with every thread's
+// `ge load` reads it (engine/cli/ge/perf.hpp). The input log is replayed once with every thread's
 // timeline recording (prof/timeline.hpp) and the OS sampler beside it (prof/cpu_sampler.hpp):
 //
 //   the open    spec.open: building the run (a map, its bakes on the worker pool), as `open`

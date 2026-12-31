@@ -470,7 +470,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   if (!out->base)
     out->notes.push_back(std::string(game->what) + " itself was not in " + from +
                          "; its mission packs play only over it, so take it in too");
-  // A release that prints its words by key (progs/localized.hpp) keeps their table in its own
+  // A release that prints its words by key (quakec/localized.hpp) keeps their table in its own
   // archives beside the base folder (`*.kpf`): that one file is taken out of the first that has
   // it and kept loose in the base folder, where the game reads it.
   for (const TreeFile& f : tree.files) {

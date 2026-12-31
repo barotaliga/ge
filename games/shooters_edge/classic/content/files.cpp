@@ -748,13 +748,13 @@ std::string save_label(const SearchPath& path, const std::string& name) {
   return line;
 }
 
-std::shared_ptr<const ge::progs::LocalizedText> localized_text(const SearchPath& path) {
+std::shared_ptr<const ge::quakec::LocalizedText> localized_text(const SearchPath& path) {
   constexpr std::string_view kFile = "localization/loc_english.txt";
   std::vector<uint8_t> store;
   const std::span<const uint8_t> loose = find_file(path, kFile, store);
-  auto table = std::make_shared<ge::progs::LocalizedText>();
+  auto table = std::make_shared<ge::quakec::LocalizedText>();
   if (!loose.empty()) {
-    ge::progs::read_localized(
+    ge::quakec::read_localized(
         std::string_view(reinterpret_cast<const char*>(loose.data()), loose.size()), *table);
     return table;
   }
@@ -763,7 +763,7 @@ std::shared_ptr<const ge::progs::LocalizedText> localized_text(const SearchPath&
   // running game, so read once, kept by the folder.
   const fs::path beside = fs::path(path.folder).parent_path();
   static std::string cached_folder;
-  static std::shared_ptr<const ge::progs::LocalizedText> cached;
+  static std::shared_ptr<const ge::quakec::LocalizedText> cached;
   if (cached_folder == beside.string()) return cached;
   cached_folder = beside.string();
   cached = nullptr;
@@ -784,7 +784,7 @@ std::shared_ptr<const ge::progs::LocalizedText> localized_text(const SearchPath&
     const ge::vfs::ZipEntry* e = ge::vfs::zip_find(zip, kFile);
     std::vector<uint8_t> text;
     if (e == nullptr || !ge::vfs::zip_unpack(bytes, *e, &text, &error)) continue;
-    ge::progs::read_localized(
+    ge::quakec::read_localized(
         std::string_view(reinterpret_cast<const char*>(text.data()), text.size()), *table);
     break;
   }

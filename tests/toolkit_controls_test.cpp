@@ -1,4 +1,4 @@
-// The controls rows (engine/toolkit/controls.hpp): a recording shown, and cut to a stretch.
+// The controls rows (engine/cli/toolkit/controls.hpp): a recording shown, and cut to a stretch.
 //
 // ge:summary Tests: controls show names the presses and the longest picture; tidy keeps a stretch
 // ge:keywords test toolkit controls show tidy trim longest-picture
@@ -7,8 +7,8 @@
 #include <fstream>
 
 #include "check.hpp"
+#include "cli/toolkit/call.hpp"
 #include "input/controls_file.hpp"
-#include "toolkit/call.hpp"
 
 using namespace ge::toolkit;
 

@@ -95,8 +95,8 @@ constexpr OwnItemRow kOwnItemRows[] = {
     {"models/items/hunter/tris.md2", "call_hawk", 0, {0, 0, kHover}, kSpoils},
     {"models/items/defender/tris.md2", "call_horn", 0, {0, 0, kHover}, kSpoils},
 
-    // Quake III Arena's window draws ours by name (q3/client/q3_own_items.hpp); these pair each
-    // with the game's own for the judge's sheets (labs/se_item_judge_lab.cpp).
+    // Quake III Arena's window draws ours by name (games/q3/client/q3_own_items.hpp); these pair
+    // each with the game's own for the judge's sheets (labs/se_item_judge_lab.cpp).
     {"models/powerups/health/small_cross.md3", "health_shard", 0, {0, 0, kFloor}},
     {"models/powerups/health/medium_cross.md3", "health_medium", 0, {0, 0, kFloor}},
     {"models/powerups/health/large_cross.md3", "health_large", 0, {0, 0, kFloor}},

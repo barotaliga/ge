@@ -1,7 +1,7 @@
 ---
 title: A worn weapon is chosen as the folder weapon whose shot is nearest, with lent slots
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain_worn.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_worn.cpp
 concepts: [q3-brain, sv-wear, cr-bots, fights-like, weapon-weights, lent-inventory, se-q3-brain]
 ---
 

@@ -10,18 +10,18 @@
 #include <memory>
 #include <string>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/app/look.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/hook_cable.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q3/client/q3_demo_fx.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/effects/hook_cable.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace {
 
@@ -469,27 +469,26 @@ TEST(a_shotgun_blast_leaves_one_hole_a_pellet) {
   // leave under water are no rounds, and mark nothing.
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(
-      ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v46, &bytes, &error),
-      error);
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v46, &bytes, &error),
+            error);
   const std::unique_ptr<cl::LoadedMap> map = cl::map_from_bytes(bytes, "halls", error);
   CHECK_MSG(map != nullptr, error);
   if (map == nullptr) return;
   // The fixture draws its floor but has no brushes: one under the hall (its top at 0), in every
   // leaf.
-  ge::brush::Map& m = map->bsp.map;
+  ge::bsp::Map& m = map->bsp.map;
   m.brushes = {{uint32_t(m.brush_sides.size()), 6, 1}};
   const float slab_lo[3] = {0, 0, -16}, slab_hi[3] = {512, 384, 0};
   for (int axis = 0; axis < 3; ++axis)
     for (const float out_way : {-1.0f, 1.0f}) {
-      ge::brush::Plane plane{};
+      ge::bsp::Plane plane{};
       plane.n[axis] = out_way;
       plane.d = out_way > 0 ? slab_hi[axis] : -slab_lo[axis];
       m.brush_sides.push_back({uint32_t(m.planes.size())});
       m.planes.push_back(plane);
     }
   m.leaf_brushes = {0};
-  for (ge::brush::Leaf& leaf : m.leaves) leaf.first_brush = 0, leaf.brushes = 1;
+  for (ge::bsp::Leaf& leaf : m.leaves) leaf.first_brush = 0, leaf.brushes = 1;
   cl::Q3SceneEffect spread;
   spread.kind = cl::Q3EffectKind::spread;
   spread.weapon = gc::kQ3Shotgun;

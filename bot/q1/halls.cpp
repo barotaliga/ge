@@ -8,21 +8,21 @@
 #include <fstream>
 
 #include "bot/q1/match.hpp"
-#include "brush/write.hpp"
-#include "progs/entity_text.hpp"
+#include "bsp/write.hpp"
+#include "quakec/entity_text.hpp"
 
 namespace shooters_edge::net {
 
 bool team_halls_bsp(std::vector<uint8_t>& bsp, std::string& error) {
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
-  std::vector<ge::progs::EntityBlock> blocks;
-  if (!ge::progs::parse_entity_text(kTeamHallsEntities, blocks, error)) return false;
-  for (const ge::progs::EntityBlock& b : blocks) {
-    ge::brush::Entity e;
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
+  std::vector<ge::quakec::EntityBlock> blocks;
+  if (!ge::quakec::parse_entity_text(kTeamHallsEntities, blocks, error)) return false;
+  for (const ge::quakec::EntityBlock& b : blocks) {
+    ge::bsp::Entity e;
     e.pairs = b.pairs;
     if (e.get("classname") != "worldspawn") fx.entities.push_back(e);
   }
-  return ge::brush::write_bsp(fx, ge::brush::Family::v29, &bsp, &error);
+  return ge::bsp::write_bsp(fx, ge::bsp::Family::v29, &bsp, &error);
 }
 
 bool team_halls_folder(const std::string& root, std::string& error) {

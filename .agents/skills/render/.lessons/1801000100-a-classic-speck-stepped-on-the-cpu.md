@@ -1,7 +1,7 @@
 ---
 title: A game whose specks step through palette entries feeds the pool one-frame specks it steps itself
 date: 2026-12-14
-scope: games/shooters_edge/app/classic_particles.cpp, games/shooters_edge/client/world_draw.cpp, engine/render/particles.wgsl
+scope: games/shooters_edge/app/classic_particles.cpp, games/shooters_edge/client/world/world_draw.cpp, engine/render/particles.wgsl
 concepts: [particles, classic-look, ramp, palette, square, fade, one-frame-speck, vid-classic]
 ---
 

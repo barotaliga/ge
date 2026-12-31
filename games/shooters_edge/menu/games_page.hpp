@@ -1,6 +1,6 @@
 // SHOOTER'S EDGE'S SELECT GAME PAGE (the main menu's first row, `menu_games`): two lists of plain
 // rows in the menu's own small letters. The first names the games added on this computer
-// (client/installs.hpp: each `fs_basedir_<id>` set by ADD GAME, any folder loaded, or the
+// (client/content/installs.hpp: each `fs_basedir_<id>` set by ADD GAME, any folder loaded, or the
 // console), each with its edition after it ("Quake (full game)"), then ADD GAME. A game never
 // added is not listed. The second, one game's own, is what that install can play: the original
 // game, its mission packs (a mod is played by the console's `gamedir`).

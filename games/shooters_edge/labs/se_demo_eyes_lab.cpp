@@ -1,6 +1,6 @@
 // LAB `se-demo-eyes`: DOES A PLAYED DEMO BOB, ROLL AND KICK AS QUAKE'S VIEW DOES? A
 // recording keeps the player's place and look, never the view he saw, so the window rebuilds the
-// classic view on the recorded eye (client/demo_eyes.hpp over engine/camera's
+// classic view on the recorded eye (client/demos/demo_eyes.hpp over engine/camera's
 // `classic_first_person`, the camera cvars at the classic defaults). The demo is played the
 // window's way (timedemo.hpp's paced `playdemo_step`, drawn between frames) at `--fps` pictures a
 // second, and every picture's view is worked out twice: as recorded (`demo_view`, what the window
@@ -37,16 +37,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_eyes.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_eyes.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -101,7 +101,7 @@ bool play(std::vector<uint8_t> bytes, bool scripted, int track, double fps, doub
   t.paced = true;
   t.smooth = true;
   t.demo.track = track;
-  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::brush::kUnitM);
+  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::bsp::kUnitM);
   const double fov = ge::camera::FirstPersonRow{}.fov_y;
   cl::DemoEyes eyes;
   std::unique_ptr<cl::LoadedMap> map;
@@ -138,7 +138,7 @@ bool play(std::vector<uint8_t> bytes, bool scripted, int track, double fps, doub
     const double over = static_cast<double>(d.view_height);
     out.t.push_back(clock);
     out.height_read.push_back(over);
-    out.height_rig.push_back(over + (rig.eye[1] - as_read.eye[1]) / ge::brush::kUnitM);
+    out.height_rig.push_back(over + (rig.eye[1] - as_read.eye[1]) / ge::bsp::kUnitM);
     out.roll_read.push_back(as_read.roll / kDeg);
     out.roll_rig.push_back(rig.roll / kDeg);
     out.pitch_read.push_back(as_read.pitch / kDeg);
@@ -273,17 +273,17 @@ void run(gl::Lab& lab) {
   if (!near(bob_hi - bob_lo, want, 0.35))
     lab.fail("se-demo-eyes: the run's bob spans " + to_fixed(bob_hi - bob_lo, 2) +
                  " units, not the formula's " + to_fixed(want, 2),
-             "next: read client/demo_eyes.cpp's velocity estimate; skill: camera");
+             "next: read client/demos/demo_eyes.cpp's velocity estimate; skill: camera");
   if (!near(left_lo, -2, 0.05) || !near(right_hi, 2, 0.05))
     lab.fail("se-demo-eyes: the strafes roll " + to_fixed(left_lo, 2) + " and " +
                  to_fixed(right_hi, 2) + " degrees, not -2 and +2",
-             "next: read client/demo_eyes.cpp; skill: camera");
+             "next: read client/demos/demo_eyes.cpp; skill: camera");
   if (!(kick > 0.5))
     lab.fail("se-demo-eyes: the blows kicked the pitch " + to_fixed(kick, 2) + " degrees",
-             "next: read client/demo_eyes.cpp's blows; skill: camera");
+             "next: read client/demos/demo_eyes.cpp's blows; skill: camera");
   if (!near(dead, 80, 1e-6))
     lab.fail("se-demo-eyes: dead, the view rolls " + to_fixed(dead, 2) + " degrees, not 80",
-             "next: read client/demo_eyes.cpp; skill: camera");
+             "next: read client/demos/demo_eyes.cpp; skill: camera");
 }
 
 const gl::LabSpec kSpec{
@@ -291,7 +291,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "the classic first-person view rebuilt on a played demo's and a joined server's eye "
-    "(client/demo_eyes.hpp over engine/camera classic_first_person)",
+    "(client/demos/demo_eyes.hpp over engine/camera classic_first_person)",
     "camera",
     "Does a played demo bob, roll and kick as Quake's view does, and by how much does "
     "it differ from the eye as recorded?",

@@ -2,8 +2,8 @@
 // game's OWN mind (bot_module.hpp's `brain`: Quake III Arena's bots on its rules) or, under classic
 // remix's `cr_bots`, by another game's own mind as a guest (`guest`). The shared bots are no seats'
 // any more: they are `sebot`, a program that joins as a player (docs/sebot.md). A listen server's
-// lobby (client/lobby_room.hpp) and a dedicated server (Quake III's q3/net/q3_serve_bots.hpp)
-// seat them:
+// lobby (client/listen/lobby_room.hpp) and a dedicated server (Quake III's
+// games/q3/net/q3_serve_bots.hpp) seat them:
 //
 // - `bot_seats_add` seats one in the lowest slot free on the rules, under their player limit and
 //   outside the slots held elsewhere (a dedicated server's clients), its mind made by its game; a

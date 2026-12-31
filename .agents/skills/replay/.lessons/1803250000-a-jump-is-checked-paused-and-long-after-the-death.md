@@ -1,7 +1,7 @@
 ---
 title: A jump in a recording is checked standing still, just after a death and long after it
 date: 2026-12-30
-scope: games/shooters_edge/rtcw/client/gpu_rtcw_things.cpp, games/shooters_edge/rtcw/labs/gpu_se_rtcw_deaths_lab.cpp
+scope: games/shooters_edge/games/rtcw/client/gpu_rtcw_things.cpp, games/shooters_edge/games/rtcw/labs/gpu_se_rtcw_deaths_lab.cpp
 concepts: [seek, jump, frozen, corpse, death, paused, forget, demo]
 ---
 

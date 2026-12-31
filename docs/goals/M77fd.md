@@ -17,7 +17,7 @@ What was wrong, all of it fixed here:
   now, at 1. The same 2.5 was the default of the struct Return to Castle Wolfenstein reads, whose
   flames ran as fast with no setting for it; they now play as scripted (crypt1-6: 97.4% to 100%).
 - **The flags and banners** (`deformVertexes normal`), whose shine crawled over a noise of our own.
-  It is the original's field now (`kits/brush/app/lattice_noise.hpp`), on the CPU and in the shader.
+  It is the original's field now (`kits/bsp/app/lattice_noise.hpp`), on the CPU and in the shader.
 - **Flickering lights** (`rgbGen wave noise`) stood still at their base. They read the same field.
 - **The comparison**: ours drew doors, lifts and buttons, which the original leaves out
   (`se-q3-world --movers=0`).

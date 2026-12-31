@@ -4,7 +4,7 @@
 // ge:summary Test: a campaign monster's swings land when they should, and a warrior holds its guard
 // ge:keywords test rtcw cast monster melee swing kick guard shield charge campaign-frame
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_blows.hpp"
 
 #include <string>
 #include <vector>

@@ -1,4 +1,4 @@
-// Quake III Arena's recording through the shared demo reader (q3/client/q3_demo_play.hpp):
+// Quake III Arena's recording through the shared demo reader (games/q3/client/q3_demo_play.hpp):
 // opened by its bytes, each usable snapshot a frame of the shared state, a copy playing on alone;
 // lost messages and a cut file; warm-up, the level's picture, sounds and voices, low ammunition,
 // the eye's glide, votes, forced figures, team lines and places.
@@ -18,26 +18,26 @@
 #include <vector>
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_heard.hpp"
-#include "shooters_edge/client/demo_hotspots.hpp"
-#include "shooters_edge/client/demo_lerp.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view_jolt.hpp"
-#include "shooters_edge/q3/client/q3_announcer.hpp"
-#include "shooters_edge/q3/client/q3_cvars.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/client/q3_demo_script.hpp"
-#include "shooters_edge/q3/client/q3_event_sounds.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/net/q3_server_message.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_heard.hpp"
+#include "shooters_edge/client/demos/demo_hotspots.hpp"
+#include "shooters_edge/client/demos/demo_lerp.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/view/view_jolt.hpp"
+#include "shooters_edge/games/q3/client/q3_announcer.hpp"
+#include "shooters_edge/games/q3/client/q3_cvars.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/games/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/net/q3_server_message.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

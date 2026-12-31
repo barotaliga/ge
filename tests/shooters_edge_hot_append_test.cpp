@@ -1,7 +1,7 @@
 // A server's finished recording appended to its map's hot spots
-// (games/shooters_edge/client/hot_append.hpp): the first match makes `hotspots/<map>.hot`, a second
-// match grows it, the same recording handed over again adds nothing, a file that does not read is
-// refused by name, and the server's hook does nothing until `sv_hotspots` is on.
+// (games/shooters_edge/client/demos/hot_append.hpp): the first match makes `hotspots/<map>.hot`, a
+// second match grows it, the same recording handed over again adds nothing, a file that does not
+// read is refused by name, and the server's hook does nothing until `sv_hotspots` is on.
 //
 // ge:summary Tests: sv_hotspots: recordings appended to a map's hot file once each; the rule
 // ge:keywords test hotspots sv_hotspots append_hotspots hot_recorded is_hot_rule append twice
@@ -14,8 +14,8 @@
 
 #include "check.hpp"
 #include "shooterbots/hotspots.hpp"
-#include "shooters_edge/client/hot_append.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/hot_append.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;

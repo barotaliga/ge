@@ -1,8 +1,9 @@
 // THE GAMES THIS BUILD PLAYS: SE_GAMES at configure time ("q1,q2,q3" when it is not set), handed to
-// every target as SE_BUILT_GAMES by shooters_edge_enhance. A build of one game is that game's own
+// every target as SE_BUILT_GAMES by shooters_edge_switches. A build of one game is that game's own
 // client: SELECT GAME is gone from the menu (menu/main_menu.cpp's build_menu) and the window
 // starts it at once, taking in the install of it found where it was started or placed
-// (client/main.cpp, client/install_search.hpp), so it can be dropped into the game's folder.
+// (client/window/main.cpp, client/content/install_search.hpp), so it can be dropped into the game's
+// folder.
 //
 // ge:summary The games this build plays (SE_GAMES), and whether it is one game's own client
 // ge:keywords se_games se_built built-games one-game single-game select-game dropped-in game-folder

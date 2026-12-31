@@ -1,7 +1,7 @@
-// games/shooters_edge/q3/client/q3_worn_effects.hpp and client/speck_size.hpp: another game's
-// specks in Quake III Arena's classic picture: each a dot facing the eye where it flies, in its
-// colour, Quake II's fainter the older it is, no more than a frame has room for; and a far speck
-// thrown larger than a near one, a puff of smoke kept as it is.
+// games/shooters_edge/games/q3/client/q3_worn_effects.hpp and client/effects/speck_size.hpp:
+// another game's specks in Quake III Arena's classic picture: each a dot facing the eye where it
+// flies, in its colour, Quake II's fainter the older it is, no more than a frame has room for; and
+// a far speck thrown larger than a near one, a puff of smoke kept as it is.
 //
 // ge:summary Tests for worn weapons' specks as the classic picture's meshes and their size by depth
 // ge:keywords test q3 q3-worn-effects specks add_q3_specks size_classic_specks
@@ -9,10 +9,10 @@
 #include <cmath>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/speck_size.hpp"
-#include "shooters_edge/q3/client/q3_worn_effects.hpp"
+#include "shooters_edge/client/effects/speck_size.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_effects.hpp"
 
 namespace {
 
@@ -21,7 +21,7 @@ namespace gr = ge::render;
 
 gr::Particle speck(float x, float y, float z) {  // map units
   gr::Particle q{};
-  constexpr auto kUnit = float(ge::brush::kUnitM);
+  constexpr auto kUnit = float(ge::bsp::kUnitM);
   q.p[0] = x * kUnit, q.p[1] = z * kUnit, q.p[2] = y * kUnit;
   q.life = 1;
   q.size = 2 * kUnit;
@@ -33,7 +33,7 @@ gr::Particle speck(float x, float y, float z) {  // map units
 
 TEST(a_speck_is_a_dot_facing_the_eye_where_it_flies) {
   ge::classic::app::Q3MeshList list;
-  const ge::brush::app::SceneEye eye;  // along x, its left y, its up z
+  const ge::bsp::app::SceneEye eye;  // along x, its left y, its up z
   const std::vector<gr::Particle> specks = {speck(100, 20, 30)};
   cl::add_q3_specks(list, eye, specks, 7, false);
   const auto meshes = list.placed();
@@ -41,7 +41,7 @@ TEST(a_speck_is_a_dot_facing_the_eye_where_it_flies) {
   CHECK(meshes[0].material == 7u);
   CHECK(meshes[0].vertices.size() == size_t{4});
   CHECK(meshes[0].indices.size() == size_t{6});
-  const ge::brush::app::SceneVertex& corner = meshes[0].vertices[0];
+  const ge::bsp::app::SceneVertex& corner = meshes[0].vertices[0];
   CHECK(std::abs(corner.pos[0] - 100) < 0.01f);
   CHECK(std::abs(corner.pos[1] - 21) < 0.01f);  // half its size to the eye's left
   CHECK(std::abs(corner.pos[2] - 31) < 0.01f);  // and up

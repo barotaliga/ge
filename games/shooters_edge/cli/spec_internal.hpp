@@ -21,39 +21,39 @@
 #include <iterator>
 #include <memory>
 
-#include "brush/cli/commands.hpp"
+#include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/cli/commands.hpp"
+#include "shooters_edge/enhance/cli/commands.hpp"
 #endif
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
-#include "progs/cli/commands.hpp"
+#include "quakec/cli/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/demo_radar.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/take_in.hpp"
-#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -78,14 +78,15 @@ namespace detail::spec {
 // fs_basedir_<id>.
 std::vector<std::string> setting_flags();
 
-// The window's data folder (client/take_in.hpp).
+// The window's data folder (client/content/take_in.hpp).
 std::string data_folder(const gc::Ctx& ctx);
 
-// The series config's files the window reads, the program's own last (client/settings.hpp).
+// The series config's files the window reads, the program's own last (client/window/settings.hpp).
 std::vector<fs::path> series_files(const gc::Ctx& ctx);
 
-// The window's game and install (client/installs.hpp): its settings as the series config keeps
-// them, each flag named for a setting (`--fs_basegame=q2`, `--fs_basedir_q2=<dir>`) over them.
+// The window's game and install (client/content/installs.hpp): its settings as the series config
+// keeps them, each flag named for a setting (`--fs_basegame=q2`, `--fs_basedir_q2=<dir>`) over
+// them.
 cl::BaseGame base_game(const gc::Ctx& ctx);
 
 // The window's choice of install and game folder, as it chooses them (`--game` its `-game`). Where
@@ -97,7 +98,7 @@ cl::Args folders(const gc::Ctx& ctx);
 std::vector<std::string> game_words(const gc::Ctx& ctx);
 
 // The recordings in the game folder, its demos/ folder and the player's own folder
-// (client/installs.hpp's `own_files`: the install's with fs_artifacts_basedir 1), by name.
+// (client/content/installs.hpp's `own_files`: the install's with fs_artifacts_basedir 1), by name.
 std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a);
 
 int cmd_demos(gc::Ctx& ctx);
@@ -125,12 +126,12 @@ int cmd_demos_pack(gc::Ctx& ctx);
 int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out);
 
 // `demos timeline <name>`: one player's recording as the marks several views of a match are
-// lined up by (client/demo_timeline.hpp): a level a row, with its server clock marks, its
+// lined up by (client/demos/demo_timeline.hpp): a level a row, with its server clock marks, its
 // printed lines' keys and each player's path. `--json` gives every mark.
 int cmd_demos_timeline(gc::Ctx& ctx);
 
 // `demos convert <name> <file>`: the recording converted to the format `<file>`'s name asks for
-// (client/demo_convert.hpp), written there (beside the recording when it names no folder); a
+// (client/demos/demo_convert.hpp), written there (beside the recording when it names no folder); a
 // packed name (`.mvdz`) is packed as the recorders pack. What the target could not hold is listed.
 int cmd_demos_convert(gc::Ctx& ctx);
 

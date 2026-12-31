@@ -1,5 +1,5 @@
-// games/shooters_edge/q3/client/q3_strikes.hpp: Quake III Arena's rails, bullets, pellets, bolts
-// and hard bursts are strikes on a slime, one key each for as long as they are told; a bullet
+// games/shooters_edge/games/q3/client/q3_strikes.hpp: Quake III Arena's rails, bullets, pellets,
+// bolts and hard bursts are strikes on a slime, one key each for as long as they are told; a bullet
 // comes from its muzzle; a plasma's burst, blood with no muzzle and an old rail are none.
 //
 // ge:summary Tests for Quake III's shots read as strikes on a slime
@@ -8,9 +8,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/client/q3_strikes.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/client/q3_strikes.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace {
 

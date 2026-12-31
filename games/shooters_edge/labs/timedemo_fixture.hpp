@@ -1,8 +1,8 @@
-// THE TIMED DEMO'S FIXTURE: the halls (kits/brush) and a recording of a walk round them, in a pack,
+// THE TIMED DEMO'S FIXTURE: the halls (kits/bsp) and a recording of a walk round them, in a pack,
 // for the `se-timedemo` lab when no game folder is named. The recording is Quake's, so the pack is
-// written by the Quake module's labs (q1/labs/timedemo_fixture.cpp) and exists only in a build
-// with Quake (`#if SE_BUILT_Q1` at the call). This header names no header of the module, so the
-// lab that includes it stays in a build without Quake and times a built game's own demo there.
+// written by the Quake module's labs (games/q1/labs/timedemo_fixture.cpp) and exists only in a
+// build with Quake (`#if SE_BUILT_Q1` at the call). This header names no header of the module, so
+// the lab that includes it stays in a build without Quake and times a built game's own demo there.
 //
 // ge:summary The se-timedemo lab's fixture pack (halls + a demo), built only with Quake
 // ge:keywords lab se-timedemo fixture timedemo-fixture halls demo-pack

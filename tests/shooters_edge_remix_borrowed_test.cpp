@@ -1,12 +1,12 @@
 // The games classic remix borrows from, as the enhancing is told of them
-// (client/remix_borrowed.hpp): each once, on the screen first, `things` where models or sounds are
-// lent, none while it is off.
+// (client/remix/remix_borrowed.hpp): each once, on the screen first, `things` where models or
+// sounds are lent, none while it is off.
 //
 // ge:summary Tests borrowed_games: a borrowed menu alone, monsters too, the remix off
 // ge:keywords test remix remix_there missing_games_line borrowed_games enhance cr_menu cr_monsters
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include "check.hpp"
-#include "shooters_edge/client/remix_borrowed.hpp"
+#include "shooters_edge/client/remix/remix_borrowed.hpp"
 
 namespace sc = shooters_edge::client;
 

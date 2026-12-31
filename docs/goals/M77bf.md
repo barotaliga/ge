@@ -4,7 +4,7 @@ Exit: `botmap_for` and `botmap_build` take a `BotMapWatch` (`stop` set from any 
 Labs: `se-q3-botmap` (`tests/shooters_edge_q3_botmap_test.cpp`)
 
 **Built (2026-12-22).** The stages (`botmap_space`, `botmap_areas`, `botmap_ways` and its blast
-jumps and clusters) and the brush kit's `build_tree` and `make_portals` take an `Onward`: long
+jumps and clusters) and the bsp kit's `build_tree` and `make_portals` take an `Onward`: long
 work asked now and then, with its share done, whether to go on. The shares follow where a large
 multiplayer map spends its time: the tree half of it, the ways a third.
 

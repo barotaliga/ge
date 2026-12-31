@@ -1,21 +1,21 @@
-// Quake II's session settings (q2/client/q2_session.hpp): the map commands run on a change, the
-// game's clock and the read-only state cvars.
+// Quake II's session settings (games/q2/client/q2_session.hpp): the map commands run on a change,
+// the game's clock and the read-only state cvars.
 //
 // ge:summary Tests Quake II's map commands, timescale, the state cvars and cam_chase
 // ge:keywords q2 cl_beginmapcmd cl_changemapcmd cl_disconnectcmd timescale fixedtime cl_paused
 // ge:skill console shooter
-#include "shooters_edge/q2/client/q2_session.hpp"
+#include "shooters_edge/games/q2/client/q2_session.hpp"
 
 #include <cmath>
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 
 namespace cl = shooters_edge::client;
 namespace con = ge::console;
@@ -147,14 +147,14 @@ TEST(cl_thirdperson_is_a_cheat_and_moves_the_view_back) {
   CHECK(cl::third_person_view(r.s, view, nullptr) == 0 && view.eye[2] == 0);
   r.s.third_person = true;
   CHECK(cl::third_person_view(r.s, view, nullptr) == 60);  // no world: the whole range
-  CHECK(std::abs(view.eye[2] + 60 * ge::brush::kUnitM) < 1e-9 && view.eye[0] == 1);
+  CHECK(std::abs(view.eye[2] + 60 * ge::bsp::kUnitM) < 1e-9 && view.eye[0] == 1);
   ge::render::FrameView front;
   CHECK(cl::view_behind(front, 40, 180, nullptr) == 40);  // in front, looking back
-  CHECK(std::abs(front.eye[2] - 40 * ge::brush::kUnitM) < 1e-9);
+  CHECK(std::abs(front.eye[2] - 40 * ge::bsp::kUnitM) < 1e-9);
   CHECK(std::abs(std::abs(front.heading) - 3.14159265358979) < 1e-9);
   ge::render::FrameView high;  // cam_up (Quake's chase_up): raised first, then back
   CHECK(cl::view_behind(high, 40, 0, nullptr, {}, 16) == 40);
-  CHECK(std::abs(high.eye[1] - 16 * ge::brush::kUnitM) < 1e-9);
+  CHECK(std::abs(high.eye[1] - 16 * ge::bsp::kUnitM) < 1e-9);
 }
 
 // cam_thirdperson, the view from behind the player watched, is your own view from behind too, a

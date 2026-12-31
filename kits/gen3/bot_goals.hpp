@@ -40,7 +40,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gen3/bot_move.hpp"
 #include "gen3/bot_weights.hpp"
 #include "gen3/script_reader.hpp"
@@ -103,8 +103,7 @@ bool bot_read_item_kinds(const ScriptOpen& open, const std::string& file,
                          int32_t most = 256);
 
 // The level's items, places and camp spots from the map's entities (the kinds already set).
-void bot_items_for_level(BotItems& items, const BotLib& lib,
-                         std::span<const ge::brush::Entity> map);
+void bot_items_for_level(BotItems& items, const BotLib& lib, std::span<const ge::bsp::Entity> map);
 // Ties the items the game handed over this frame to level items; times out dropped items.
 void bot_update_items(BotItems& items, const BotLib& lib);
 // The name of level item `number`, "" when there is none.

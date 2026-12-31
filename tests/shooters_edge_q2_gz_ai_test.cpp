@@ -1,7 +1,7 @@
-// Tests: Ground Zero's shared monster AI (games/shooters_edge/q2/server/q2_gz_ai.cpp): the dodge
-// that ducks a high shot and side-steps a low one, walkers strafing, blind fire at where the player
-// was last seen, the jump down a ledge, the medic's raised dead out of the count, and the monsters
-// whose shots start no fight; the base game's rules kept outside the pack.
+// Tests: Ground Zero's shared monster AI (games/shooters_edge/games/q2/server/q2_gz_ai.cpp): the
+// dodge that ducks a high shot and side-steps a low one, walkers strafing, blind fire at where the
+// player was last seen, the jump down a ledge, the medic's raised dead out of the count, and the
+// monsters whose shots start no fight; the base game's rules kept outside the pack.
 //
 // ge:summary Tests: Ground Zero's shared monster AI: dodge, strafing, blind fire, jumps, medics
 // ge:keywords test q2 ground-zero rogue monsters dodge duck side-step strafe blind-fire
@@ -12,20 +12,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_ai.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monster_ai.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace ai = shooters_edge::server::monster_ai;

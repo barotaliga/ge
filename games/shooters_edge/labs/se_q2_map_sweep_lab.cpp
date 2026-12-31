@@ -28,32 +28,32 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "lab/lab.hpp"
-#include "progs/vm.hpp"
+#include "quakec/vm.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 
-const ge::progs::Progs& progs() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs q;
+const ge::quakec::Progs& progs() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs q;
     std::string why;
     cl::baseline_progs(q, why);
     return q;
@@ -184,7 +184,7 @@ void run(gl::Lab& lab) {
     std::vector<uint8_t> a, pak;
     if (!hall(a, error) || !ge::vfs::write_pak({{"maps/hall.bsp", a}}, &pak, &error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "The fixture hall should write and mount. Skill: brush.");
+      lab.fail(error, "The fixture hall should write and mount. Skill: bsp.");
       return;
     }
     maps = {"hall"};

@@ -1,5 +1,5 @@
-// Quake III Arena's announcer (games/shooters_edge/q3/client/q3_announcer.hpp): what the watched
-// player's own numbers say from one frame to the next, as cues at the listener's head.
+// Quake III Arena's announcer (games/shooters_edge/games/q3/client/q3_announcer.hpp): what the
+// watched player's own numbers say from one frame to the next, as cues at the listener's head.
 //
 // ge:summary Tests the announcer: hits, awards, the lead, time and frags left, team calls
 // ge:keywords q3 announcer q3_announce test hit award lead frag-limit time-limit team-call
@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_announcer.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/client/q3_announcer.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace {
 

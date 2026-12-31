@@ -13,16 +13,16 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/app/look.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/rtcw/client/rtcw_own_things.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/client/rtcw_shared_fx.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_things.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_built.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_hook.hpp"
+#include "shooters_edge/games/q2/defs/q2_hook.hpp"
 #endif
 
 namespace {

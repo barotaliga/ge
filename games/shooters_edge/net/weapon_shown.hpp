@@ -1,7 +1,8 @@
 // THE HELD WEAPON PREDICTED, WHAT EVERY GAME'S JOIN SHARES: a game's weapon rules run forward on
 // the client over the commands the server has not yet answered (QuakeWorld's in
-// net/remote_weapon.hpp, Quake II's in q2/net/q2_weapon.hpp), so a shot is drawn and heard when the
-// button goes down. The rules are the game's; what is decided here is the same in every game:
+// net/remote_weapon.hpp, Quake II's in games/q2/net/q2_weapon.hpp), so a shot is drawn and heard
+// when the button goes down. The rules are the game's; what is decided here is the same in every
+// game:
 //
 // - THE SHOWN COMMAND (`weapon_shown_command`): the one `cl_predict_weapon_buffer` + 1 before the
 // next to
@@ -25,7 +26,7 @@
 //   matched is that one, dropped; any other plays as it comes, late, so a shot the prediction
 //   missed is never lost.
 // - THE HAND FIRED (`weapon_shot_fired`): each predicted shot counts in `DemoState::own_shots`,
-//   which the window's hand fires on (client/held.cpp).
+//   which the window's hand fires on (client/held/held.cpp).
 // - THE FRAME DRAWN only once the server has sent a weapon frame other than 0 (`frames_live`):
 //   rules that never animate it leave the hand to play its own shot.
 //
@@ -40,7 +41,7 @@
 
 #include <cstdint>
 
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace shooters_edge::net {
 

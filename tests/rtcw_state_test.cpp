@@ -1,6 +1,7 @@
-// Tests: Return to Castle Wolfenstein's records (games/shooters_edge/rtcw/defs/rtcw_state.hpp).
-// Every field is a whole 32-bit word, so a field table can name it; the entity number's width
-// gives the numbers that end a list and name the world; a fresh record is all zeros.
+// Tests: Return to Castle Wolfenstein's records
+// (games/shooters_edge/games/rtcw/defs/rtcw_state.hpp). Every field is a whole 32-bit word, so a
+// field table can name it; the entity number's width gives the numbers that end a list and name the
+// world; a fresh record is all zeros.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's records: words, entity numbers, zeros
 // ge:keywords rtcw rtcw-state entity-state player-state command words entity-numbers
@@ -11,7 +12,7 @@
 #include <cstring>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_state.hpp"
 
 using namespace ge::classic;
 

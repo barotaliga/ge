@@ -21,13 +21,13 @@
 #include "shooter/pmove.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q3/bots/q3_arsenal.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_config_strings.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_hand.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/net/q3_packs.hpp"
+#include "shooters_edge/games/q3/bots/q3_arsenal.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_config_strings.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_hand.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/net/q3_packs.hpp"
 
 namespace shooters_edge::net {
 

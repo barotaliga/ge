@@ -1,4 +1,4 @@
-// Quake III Arena's server answers a browser (q3/net/q3_browse.hpp over gen3/browse.hpp): its
+// Quake III Arena's server answers a browser (games/q3/net/q3_browse.hpp over gen3/browse.hpp): its
 // heartbeat word, the dedicated server answering asks on its port and beating to a master, and
 // the server lists that read its answers.
 //
@@ -8,18 +8,18 @@
 #include <filesystem>
 #include <fstream>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/server_list.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/q3/net/q3_browse.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_list.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_browse.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_list.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -45,7 +45,7 @@ TEST(the_heartbeat_names_the_game_by_its_word) {
 }
 
 TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const fs::path root = fs::temp_directory_path() / "ge_q3_browse";
   ge::test::clear_dir(root);
   br::Fixture halls = br::sample_fixture();
@@ -238,7 +238,7 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
 }
 
 TEST(the_engines_server_list_finds_the_dedicated_server_through_a_master) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const fs::path root = fs::temp_directory_path() / "ge_q3_list";
   ge::test::clear_dir(root);
   br::Fixture halls = br::sample_fixture();

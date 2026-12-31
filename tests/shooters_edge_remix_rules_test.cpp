@@ -15,31 +15,31 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "progs/entity_text.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/entity_text.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_pictures.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_pictures.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/profiles/remix_sounds.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -48,7 +48,7 @@ namespace cl = shooters_edge::client;
 
 namespace pf = shooters_edge::profiles;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace sh = ge::shooter;
 
@@ -317,8 +317,8 @@ TEST(q2_map_plays_on_the_classic_rules_with_the_classic_items) {
   CHECK(map->spec.entities.find("item_armor_shard") == std::string::npos);
   CHECK_MSG(said.find("the map's 2 items") != std::string::npos, said);
 
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -343,7 +343,7 @@ TEST(q2_map_plays_on_the_classic_rules_with_the_classic_items) {
   CHECK_MSG(at.y > 200 && at.y < 300 - 16 + 1, "walked to y " + std::to_string(at.y));
   CHECK(std::fabs(at.z - stood.z) < 1.0f);
   const float items =
-      std::bit_cast<float>(*ge::progs::entity_field(qc->q.vm, 1, ge::progs::kFItems));
+      std::bit_cast<float>(*ge::quakec::entity_field(qc->q.vm, 1, ge::quakec::kFItems));
   CHECK_MSG((static_cast<int>(items) & 64) != 0, "items " + std::to_string(items));
 }
 
@@ -362,8 +362,8 @@ TEST(the_classic_rules_take_another_games_collision_on_a_map_of_brushes) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;
@@ -458,8 +458,8 @@ TEST(the_classic_rules_wear_q2_weapons_and_armour_with_cr_items) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_remixed_map(mine, "hall", &remix, error);
   CHECK_MSG(map != nullptr, error);
   if (!map) return;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs out;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs out;
     std::string why;
     CHECK_MSG(cl::baseline_progs(out, why), why);
     return out;

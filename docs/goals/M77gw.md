@@ -13,12 +13,12 @@ of `cr_items` (M77gg).
   `Body` (how it moves, sees and strikes there). A row with no mind of its own takes the default.
 - **Who plays which part** (done): `kRtcwMonsterParts` in `profiles/remix_monsters.hpp`.
 - **The other way** (done here, built by M77gx): its own campaign is told `sv_monsters` and dresses its people itself.
-- **Quake's campaign** (done): `monster_lent` in our campaign mod (`q1/server/rules_campaign_lent*.cpp`): its senses,
+- **Quake's campaign** (done): `monster_lent` in our campaign mod (`games/q1/server/rules_campaign_lent*.cpp`): its senses,
   steps, hiding places and every strike; the packs' own program is set aside for the mod, as for Quake II's.
-- **Quake II's campaign** (done): a lent row is a kind of its own (`q2/server/q2_lent_monster*.cpp`), so what the game
+- **Quake II's campaign** (done): a lent row is a kind of its own (`games/q2/server/q2_lent_monster*.cpp`), so what the game
   does to any monster (medics, triggers, combat points, a save) works on it too. A death by one reads as its row says.
 - **Sides** (done): `LentMonster::side`; two of one side never turn on each other.
-- **The figures** (done): `client/lent_figures.cpp` bakes a row's runs and weapon to ten frames a second, once.
+- **The figures** (done): `client/remix/lent_figures.cpp` bakes a row's runs and weapon to ten frames a second, once.
 - **The setting** (done): `cr_monsters rtcw` and the MONSTERS row of both menus.
 - **Drawn**: heads, hats and belts by the campaign's skin files, checked on Quake's e1m1 (`se-client`) and Quake II's
   demo1 (`se-q2-deaths --remix=<folder> --kinds=ai_soldier`: he hunts, fires, dies). Mended on the way: a joined

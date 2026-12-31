@@ -113,7 +113,7 @@ bool ws_take(int socket, std::vector<uint8_t>& msg);
 std::string ws_why(int socket);
 void ws_close(int socket);
 // The socket as a transport's pipe (net::open_pipe_transport), each message one datagram: the
-// forwarder's WebSocket face (forward/websocket.hpp), for a browser without WebTransport.
+// forwarder's WebSocket face (hops/forward/websocket.hpp), for a browser without WebTransport.
 net::DatagramPipe ws_pipe(int socket, const net::Address& peer);
 
 enum class WtState : uint8_t { connecting, open, closed };

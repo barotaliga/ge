@@ -1,7 +1,7 @@
 ---
 title: ge holds no game's code, so the game's own CLI plays a mod's scenario and ge reads its JSON
 date: 2026-11-14
-scope: engine/cli/mod.cpp, games/shooters_edge/cli/mod_run.cpp
+scope: engine/cli/ge/mod.cpp, games/shooters_edge/cli/mod_run.cpp
 concepts: [check-run, mod-run, runner, secli, replay, hook-cost]
 ---
 

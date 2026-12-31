@@ -15,8 +15,8 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
-#include "shooters_edge/rtcw/client/rtcw_debris.hpp"
-#include "shooters_edge/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_debris.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_hits.hpp"
 
 namespace {
 

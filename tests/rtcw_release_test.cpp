@@ -1,14 +1,15 @@
-// Tests: Return to Castle Wolfenstein's releases (games/shooters_edge/rtcw/defs/rtcw_release.hpp).
-// The two programs speak different protocols and record demos named by them; the maps carry
-// version 47; each program loads the base pack and its own packs and never the other's; a
-// multiplayer server plays the four team games as asked and the objective game for anything else.
+// Tests: Return to Castle Wolfenstein's releases
+// (games/shooters_edge/games/rtcw/defs/rtcw_release.hpp). The two programs speak different
+// protocols and record demos named by them; the maps carry version 47; each program loads the base
+// pack and its own packs and never the other's; a multiplayer server plays the four team games as
+// asked and the objective game for anything else.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's releases: protocols, demos, map version,
 // ge:summary packs, game types
 // ge:keywords rtcw wolfenstein release protocol demo-extension map-version packs game-types
 // ge:skill classic testing
 // test-links: ge_classic
-#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_release.hpp"
 #include "check.hpp"
 
 using namespace ge::classic;

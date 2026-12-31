@@ -8,12 +8,12 @@
 
 #include <cmath>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_things.hpp"
-#include "shooters_edge/q3/client/q3_demo_fx.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_fx.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 
 namespace {
 
@@ -66,7 +66,7 @@ TEST(a_shot_burns_once_on_the_muzzle_and_rides_the_gun_as_the_eye_moves) {
   if (one.flames.size() != 1) return;
   double at[3];
   const float muzzle[3] = {20, 0, 0};
-  ge::brush::to_engine(muzzle, at);
+  ge::bsp::to_engine(muzzle, at);
   CHECK(std::abs(one.flames[0].pose.at[0] - at[0]) < 1e-4);
   // The next frame: the eye a metre on and the gun with it; the things drew the muzzle a frame
   // ago, so it is carried to this eye. The same shot starts no second fire.

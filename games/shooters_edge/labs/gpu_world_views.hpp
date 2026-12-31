@@ -22,8 +22,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/app/material_draw.hpp"
-#include "brush/map.hpp"
+#include "bsp/app/material_draw.hpp"
+#include "bsp/map.hpp"
 #include "camera/pose.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -34,14 +34,14 @@ namespace ge::classic::labs {
 struct View {
   std::string id;  // the shot's name
   std::string map;
-  brush::app::MaterialView eye;
-  brush::app::MaterialView figure_eye;  // with a figure: the eye behind it
-  std::array<float, 3> origin{};        // where the player stands whose eye it is
-  std::array<float, 3> velocity{};      // how fast the player moves, units a second
-  float eye_height = 0;                 // the eye over the origin (less crouched, under it dead)
-  bool dead = false;                    // the player's health is gone
-  double program_clock = -1;            // the game program's own clock then, s (below 0: not told)
-  lab::Picture original;                // the game's own frame from this eye; width 0: none
+  bsp::app::MaterialView eye;
+  bsp::app::MaterialView figure_eye;  // with a figure: the eye behind it
+  std::array<float, 3> origin{};      // where the player stands whose eye it is
+  std::array<float, 3> velocity{};    // how fast the player moves, units a second
+  float eye_height = 0;               // the eye over the origin (less crouched, under it dead)
+  bool dead = false;                  // the player's health is gone
+  double program_clock = -1;          // the game program's own clock then, s (below 0: not told)
+  lab::Picture original;              // the game's own frame from this eye; width 0: none
 };
 
 // The views of `folder`: every <name>.json with its <name>.png, in name order; with `only_map`
@@ -51,13 +51,13 @@ std::vector<View> views_of(lab::Lab& lab, const std::string& folder, const std::
                            float standing_eye);
 // The first `most` places a player starts at in `map`, as views from an eye `standing_eye` over
 // the start (the game's standing eye height); a map with none: one from the middle of it.
-std::vector<View> starts_of(const brush::Map& map, const std::string& name, int most,
+std::vector<View> starts_of(const bsp::Map& map, const std::string& name, int most,
                             float standing_eye);
 
 // A map's eye (map units, degrees, pitch down) as a camera's pose at the frame's own near plane,
 // and as the world's frame takes it at `seconds`.
-ge::camera::Pose eye_pose(const brush::app::MaterialView& eye);
-ge::render::FrameView frame_view(const brush::app::MaterialView& eye, double seconds);
+ge::camera::Pose eye_pose(const bsp::app::MaterialView& eye);
+ge::render::FrameView frame_view(const bsp::app::MaterialView& eye, double seconds);
 
 // How far two frames part at each pixel: black within 4 levels, amber within 16, red beyond;
 // the shares within each (%) and the mean difference of a colour (levels).

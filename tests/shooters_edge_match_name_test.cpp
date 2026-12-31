@@ -1,6 +1,6 @@
-// games/shooters_edge/client/match_name: the match's kind from its players, teams and settings;
-// the engine's template (`demo_name_pov`) filled for a duel, a 2on2, a 4on4, a free for all and a
-// solo game, watching and with a nick; a kind's own pattern when the player sets one; the
+// games/shooters_edge/client/demos/match_name: the match's kind from its players, teams and
+// settings; the engine's template (`demo_name_pov`) filled for a duel, a 2on2, a 4on4, a free for
+// all and a solo game, watching and with a nick; a kind's own pattern when the player sets one; the
 // cleaning of names (unfit characters one `_`, folders kept in the pattern, never from a name);
 // the free `_2`, `_3` number over several extensions; the settings and their words.
 //
@@ -14,7 +14,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/client/demos/match_name.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

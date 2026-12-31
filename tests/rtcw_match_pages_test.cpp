@@ -4,7 +4,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's side, class and weapon page and its messages
 // ge:keywords test rtcw multiplayer match-pages limbo class-setup spawn-list voice-menu limbo-chat
 // ge:skill testing ui
-#include "shooters_edge/rtcw/menu/rtcw_match_pages.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_match_pages.hpp"
 
 #include <memory>
 #include <string>
@@ -12,8 +12,8 @@
 
 #include "check.hpp"
 #include "gen3/keys.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_match_window.hpp"
 
 namespace {
 

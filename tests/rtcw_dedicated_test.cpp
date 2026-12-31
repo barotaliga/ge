@@ -1,6 +1,6 @@
-// The campaign's server game (rtcw/net/rtcw_dedicated.hpp): the server core opens it on a level by
-// name, the player on this machine joins; the level's own saves and a named one become files, a
-// load plays on from one, a level left leads to the next, and the campaign's end is told.
+// The campaign's server game (games/rtcw/net/rtcw_dedicated.hpp): the server core opens it on a
+// level by name, the player on this machine joins; the level's own saves and a named one become
+// files, a load plays on from one, a level left leads to the next, and the campaign's end is told.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's campaign as the server core's game
 // ge:keywords rtcw campaign server-game levels saves loadgame next-level test
@@ -13,19 +13,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;
 namespace g3 = ge::gen3;

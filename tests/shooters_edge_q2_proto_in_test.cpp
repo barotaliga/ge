@@ -1,8 +1,8 @@
-// games/shooters_edge/q2/net/q2_proto_in.cpp: Quake II's protocols 35 and 36 read as protocol 34. A
-// long solid packs back to the short box it came from; the server data loses its tail and keeps
-// its hacks; a gamestate, a compressed packet and the streams come out as plain configstrings and
-// baselines the recording's reader takes; a frame's split fields come back whole, its 16-bit
-// angles as bytes; a compressed download is whole once its last piece is in.
+// games/shooters_edge/games/q2/net/q2_proto_in.cpp: Quake II's protocols 35 and 36 read as
+// protocol 34. A long solid packs back to the short box it came from; the server data loses its
+// tail and keeps its hacks; a gamestate, a compressed packet and the streams come out as plain
+// configstrings and baselines the recording's reader takes; a frame's split fields come back whole,
+// its 16-bit angles as bytes; a compressed download is whole once its last piece is in.
 //
 // ge:summary Test: Quake II's protocols 35 and 36 rewritten as protocol 34
 // ge:keywords test q2 protocol-35 protocol-36 zpacket zdownload gamestate long-solid angle16
@@ -13,10 +13,10 @@
 
 #include "check.hpp"
 #include "core/deflate.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q2/client/q2_demo_dm2.hpp"
-#include "shooters_edge/q2/net/q2_proto_in.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
+#include "shooters_edge/games/q2/net/q2_proto_in.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 
 namespace {
 

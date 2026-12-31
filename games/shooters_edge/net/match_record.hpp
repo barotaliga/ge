@@ -1,16 +1,18 @@
 // RECORDING A SERVER JOINED: `record`, `stop` and `easyrecord` on the window's join
-// (client/listen_record.hpp's `JoinedRecord`), and each match recorded on its own.
+// (client/listen/listen_record.hpp's `JoinedRecord`), and each match recorded on its own.
 //
 // - **The level kept**: from each level's server data on, the client feeds a plain recording of
-//   its own (`QwClientEnd::level_recorder`, q1/net/qw_record.hpp: the packets and the moves sent),
-//   trimmed to the newest level every frame. `record <name>` writes the level so far to
+//   its own (`QwClientEnd::level_recorder`, games/q1/net/qw_record.hpp: the packets and the moves
+//   sent), trimmed to the newest level every frame. `record <name>` writes the level so far to
 //   `<game folder>/<name>.qwd` and then each frame's new bytes, across later levels too, until
 //   `stop`, a disconnect or another recording.
-// - **The match on its own** (`match_auto_record`; the lifecycle is client/match_auto.hpp's, shared
+// - **The match on its own** (`match_auto_record`; the lifecycle is client/demos/match_auto.hpp's,
+// shared
 //   with a match hosted here): a match starts when the server info's
 //   `status` leaves `standby` (in any case) outside an intermission, or at `match_forcestart`; the
-//   match's name is taken then (client/match_name.hpp). Watching (`spectator 1`) records nothing
-//   unless `match_auto_spectating` is 1, and a recording begun by hand is left alone. It goes to
+//   match's name is taken then (client/demos/match_name.hpp). Watching (`spectator 1`) records
+//   nothing unless `match_auto_spectating` is 1, and a recording begun by hand is left alone. It
+//   goes to
 //   `<game folder>/temp/_match_.qwd` and ends 4 s into the intermission, so the scores are in it.
 //   With 2 it is then moved to `<game folder>/<name>_NNN.qwd` (the first number free); with 1 it
 //   waits for `match_save`. A match cut short (`status` back to `standby`, a new level, leaving the
@@ -18,11 +20,12 @@
 //   when it ran longer than `match_auto_minlength` seconds. `stop` ends it as a match's end does.
 //   A recording waiting is written over by the next match.
 // - **The player's input beside it** (QuakeWorld's own servers): `stop` of a recording begun by
-//   hand also writes `<name>.ged` beside the `.qwd`: the same recording packed (client/demo_v2.hpp)
-//   with its commands track (client/demo_commands.hpp), each command with the pointer's raw counts
-//   right and down while it was made (`Remote::sent`), which the classic file has no room for.
-//   `secli replay inputs <name>.ged` lists them. Commands are matched to the counts by their view,
-//   axes and buttons in order; one sent before the join's log began gets none.
+//   hand also writes `<name>.ged` beside the `.qwd`: the same recording packed
+//   (client/demos/demo_v2.hpp) with its commands track (client/demos/demo_commands.hpp), each
+//   command with the pointer's raw counts right and down while it was made (`Remote::sent`), which
+//   the classic file has no room for. `secli replay inputs <name>.ged` lists them. Commands are
+//   matched to the counts by their view, axes and buttons in order; one sent before the join's log
+//   began gets none.
 // - Quake II's servers the same way, as Quake II's own recording (`.dm2`: each payload a block);
 //   the match on its own too where the server tells its phase (ours, `*ge_ext` bit 65536, svc 114:
 //   Demo::match_status); a stock Quake II server says none, so there it never starts.
@@ -44,9 +47,9 @@
 #include "console/console.hpp"
 #include "core/deflate.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/match_auto.hpp"
-#include "shooters_edge/client/match_name.hpp"
+#include "shooters_edge/client/demos/match_auto.hpp"
+#include "shooters_edge/client/demos/match_name.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
 namespace shooters_edge::net {

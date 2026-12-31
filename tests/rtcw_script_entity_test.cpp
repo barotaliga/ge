@@ -1,8 +1,8 @@
 // Tests: Return to Castle Wolfenstein's entity script commands
-// (games/shooters_edge/rtcw/server/rtcw_script_entity.hpp). Commands read with their names found
-// among the spawned entities (a marker by targetname in any case, a cast by its exact name before
-// a scripted thing, the whole text for alertentity), refused when a name is missing or unknown;
-// playanim's frames, its loop and how long it holds; faceangles' turn the short way round.
+// (games/shooters_edge/games/rtcw/server/rtcw_script_entity.hpp). Commands read with their names
+// found among the spawned entities (a marker by targetname in any case, a cast by its exact name
+// before a scripted thing, the whole text for alertentity), refused when a name is missing or
+// unknown; playanim's frames, its loop and how long it holds; faceangles' turn the short way round.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's entity script commands:
 // ge:summary reading, names, anim frames, turns
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_entity.hpp"
 
 namespace {
 

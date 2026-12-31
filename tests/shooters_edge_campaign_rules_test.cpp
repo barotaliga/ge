@@ -1,16 +1,16 @@
-// Tests: the campaign in C++ (games/shooters_edge/q1/server/rules_campaign*.cpp) plays the co-op
-// runs the compiled QC campaign played before it was deleted: the coop hall (its door, button,
-// items and monsters) with companions fighting beside a scripted leader. The numbers were the QC's,
-// taken while the two ran side by side and agreed frame by frame (every frame's digest of the
-// loop's state, every player's origin, view and health; the kills and who made them, the door, the
-// button, the exit). They were taken again since for changed companions (their habits, not the
+// Tests: the campaign in C++ (games/shooters_edge/games/q1/server/rules_campaign*.cpp) plays the
+// co-op runs the compiled QC campaign played before it was deleted: the coop hall (its door,
+// button, items and monsters) with companions fighting beside a scripted leader. The numbers were
+// the QC's, taken while the two ran side by side and agreed frame by frame (every frame's digest of
+// the loop's state, every player's origin, view and health; the kills and who made them, the door,
+// the button, the exit). They were taken again since for changed companions (their habits, not the
 // rules) and for the monsters' shots leaving their weapons instead of their eyes (M136); a change
 // that moves one without touching the bots is a change to the rules.
 //
 // ge:summary Tests: the campaign's rules in C++ play the QC campaign's co-op runs to the bit,
 // ge:summary pinned
 // ge:keywords test campaign native-campaign parity coop-run campaign_mod loop-digest pinned
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -19,15 +19,15 @@
 
 #include "bot/q1/runs/q1_coop_run.hpp"
 #include "check.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
 namespace sb = shooters_edge::bots;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

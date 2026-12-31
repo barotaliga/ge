@@ -1,5 +1,5 @@
 // WHAT EVERY HOSTED MODULE OF THIS GENERATION SHARES: a mod's compiled rules, its client game and
-// its menus each run on the compiled-module VM (progs/qvm.hpp), and each asks its host for the
+// its menus each run on the compiled-module VM (quakec/qvm.hpp), and each asks its host for the
 // same few things by different call numbers. The answers live here once; each game's host keeps a
 // table of calls that points its own numbers at them.
 //
@@ -20,7 +20,7 @@
 // ge:keywords module-core modulecore modhost module-settings module-files entity-token
 // ge:keywords tell-date shared-calls hosted-module cgame qagame ui script-source load_source
 // ge:keywords read_source_token pc-token global-define menu-files team-arena
-// ge:skill gen3 progs
+// ge:skill gen3 quakec
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 #pragma once
 
@@ -34,7 +34,7 @@
 #include <vector>
 
 #include "gen3/script_reader.hpp"
-#include "progs/qvm.hpp"
+#include "quakec/qvm.hpp"
 #include "shooter/vec.hpp"
 
 namespace ge::console {
@@ -82,7 +82,7 @@ struct OpenFile {
 // One hosted module: its machine, its file's bytes (to load it again), what the host lends it,
 // and what it holds through the host.
 struct ModuleCore {
-  ge::progs::Qvm vm;
+  ge::quakec::Qvm vm;
   std::vector<uint8_t> image;
   ModHost host;
   std::vector<hosted::Setting> settings;
@@ -108,9 +108,9 @@ T take(const uint8_t* p) {
   std::memcpy(&value, p, sizeof value);
   return value;
 }
-sh::Vec3f vec_at(ge::progs::Qvm& vm, int32_t addr);  // zero for address 0
+sh::Vec3f vec_at(ge::quakec::Qvm& vm, int32_t addr);  // zero for address 0
 void put_vec(uint8_t* p, sh::Vec3f v);
-std::string text_at(ge::progs::Qvm& vm, int32_t addr);
+std::string text_at(ge::quakec::Qvm& vm, int32_t addr);
 // `what` into the module's buffer of `size` bytes at `to`, cut to fit; answers 0.
 int32_t hand_text(ModuleCore& m, int32_t to, int32_t size, std::string_view what);
 float as_float(int32_t bits);

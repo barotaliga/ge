@@ -1,7 +1,7 @@
-// games/shooters_edge/client/world_draw_warm.cpp (with an adapter): a map's world warmed up before
-// it is shown has drawn what a shot draws (its specks' step and the pass they are laid in), so the
-// player's first shot finds it ready; and nothing of that shot is left: the first frame shown is
-// the one a world never warmed shows, byte for byte in the classic look.
+// games/shooters_edge/client/world/world_draw_warm.cpp (with an adapter): a map's world warmed up
+// before it is shown has drawn what a shot draws (its specks' step and the pass they are laid in),
+// so the player's first shot finds it ready; and nothing of that shot is left: the first frame
+// shown is the one a world never warmed shows, byte for byte in the classic look.
 //
 // ge:summary Test for warm_world: a shot's passes drawn before the first frame, no trace left
 // ge:keywords test warm_world warm-up first-shot stall freeze particles first-frame
@@ -12,18 +12,18 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "render/particles.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sc = shooters_edge::client;
 
 constexpr uint32_t kW = 96, kH = 64;

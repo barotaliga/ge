@@ -1,7 +1,7 @@
 ---
 title: A blended pass that writes no depth goes after everything that can stand behind it
 date: 2026-12-10
-scope: kits/brush/app/bsp_draw.hpp, games/shooters_edge/client/world_draw.cpp, games/shooters_edge/client/world_extras.cpp
+scope: kits/bsp/app/bsp_draw.hpp, games/shooters_edge/client/world/world_draw.cpp, games/shooters_edge/client/world/world_extras.cpp
 concepts: [see-through, bsp-liquids, pass-order, depth-write, teleporter, flames, models, telealpha]
 ---
 

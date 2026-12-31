@@ -54,16 +54,16 @@ ModelBox model_box(const ge::shooter::MapSpec& spec, int m) {
   if (m < 0 || static_cast<size_t>(m) >= count) return b;
   b.ok = true;
   if (spec.brushes) {
-    const ge::brush::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
+    const ge::bsp::Model& bm = spec.brushes->models[static_cast<size_t>(m)];
     b.mins = {bm.mins[0], bm.mins[1], bm.mins[2]};
     b.maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
     // The world's box as the map's faces reach, a little out: a map may give its world a box far
     // past its walls (fact3's is 99999 every way), which would grow the walk and swim grids past
     // memory.
-    const std::vector<ge::brush::Vertex>& vs = spec.brushes->vertices;
+    const std::vector<ge::bsp::Vertex>& vs = spec.brushes->vertices;
     if (m == 0 && !vs.empty()) {
       sh::Vec3f lo = {vs[0].pos[0], vs[0].pos[1], vs[0].pos[2]}, hi = lo;
-      for (const ge::brush::Vertex& v : vs)
+      for (const ge::bsp::Vertex& v : vs)
         for (int i = 0; i < 3; i++) {
           lo[i] = std::min(lo[i], v.pos[i]);
           hi[i] = std::max(hi[i], v.pos[i]);
@@ -80,7 +80,7 @@ ModelBox model_box(const ge::shooter::MapSpec& spec, int m) {
   return b;
 }
 
-sh::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer, int m,
+sh::Solid model_solid(const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer, int m,
                       sh::Vec3f origin) {
   const ModelBox box = model_box(spec, m);
   if (spec.brushes && tracer != nullptr)
@@ -156,8 +156,8 @@ using map_nav_parts::teleport_links;
 // it down, which read as not down yet: he watched it wait for him and go up again. (Not on one of
 // Quake's maps.)
 float mover_skin(const sh::MapSpec& spec) {
-  return spec.brushes && spec.brushes->family != ge::brush::Family::v29 &&
-                 spec.brushes->family != ge::brush::Family::bsp2
+  return spec.brushes && spec.brushes->family != ge::bsp::Family::v29 &&
+                 spec.brushes->family != ge::bsp::Family::bsp2
              ? 2.f
              : 0.f;
 }
@@ -225,9 +225,9 @@ bool big_block(const ModelBox& bm) {
 // him into one for minutes). A wall with a name is the way's to bar until it is gone (way_through's
 // gates). Big buttons stand in it too, and the discs that turn slowly (`slow_disc`).
 void add_walls(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
-               ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
+               ge::bsp::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
                sh::MoveWorld& world) {
-  const bool v46 = spec.brushes && spec.brushes->family == ge::brush::Family::v46;
+  const bool v46 = spec.brushes && spec.brushes->family == ge::bsp::Family::v46;
   for (const sb::EntityBlock& b : blocks) {
     const char* cn = sb::block_value(b, "classname");
     const char* model = sb::block_value(b, "model");
@@ -472,7 +472,7 @@ bool room_on_top(const sh::MoveWorld& world, const ModelBox& bm) {
 }
 
 void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec& spec,
-                         ge::brush::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
+                         ge::bsp::BrushTracer* tracer, const std::vector<sb::EntityBlock>& blocks,
                          sh::MoveWorld& world, std::vector<NavBridge>& bridges,
                          std::vector<int>& sunk, std::vector<int>& covers,
                          std::vector<MapNav::FoundShut>& found_shut) {
@@ -702,8 +702,7 @@ void open_doors_as_floor(const ge::shooterbots::BotView& s, const ge::shooter::M
 }
 
 std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
-                                    const ge::shooter::MapSpec& spec,
-                                    ge::brush::BrushTracer* tracer,
+                                    const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer,
                                     const std::vector<sb::EntityBlock>& blocks,
                                     const std::vector<int>& sunk = {},
                                     const std::vector<int>& covers = {}) {
@@ -929,7 +928,7 @@ std::vector<sb::EntityBlock> entity_blocks(const ge::shooter::MapSpec& spec) {
     return blocks;
   }
   blocks.reserve(spec.brushes->entities.size());
-  for (const ge::brush::Entity& e : spec.brushes->entities) {
+  for (const ge::bsp::Entity& e : spec.brushes->entities) {
     sb::EntityBlock b;
     b.pairs = e.pairs;
     blocks.push_back(std::move(b));
@@ -950,7 +949,7 @@ bool sunk_step(const EntityBlock& b, sh::Vec3f mins, sh::Vec3f maxs, const MoveW
 
 std::vector<sb::NavMover> map_movers(const ge::shooterbots::BotView& s,
                                      const ge::shooter::MapSpec& spec,
-                                     ge::brush::BrushTracer* tracer) {
+                                     ge::bsp::BrushTracer* tracer) {
   return movers_of(s, spec, tracer, entity_blocks(spec));
 }
 
@@ -1007,8 +1006,7 @@ bool removed_with(const std::vector<sb::EntityBlock>& blocks, const char* name,
 // The killing triggers' boxes (`HurtBox`): a `trigger_hurt` brush whose `dmg` reaches
 // `kHurtKills`, not one that starts off (flag 1) waiting for its name.
 // Those something takes away (`hurt_gate`) go into `gates` instead.
-std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec,
-                                    ge::brush::BrushTracer* tracer,
+std::vector<sb::HurtBox> hurt_boxes(const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer,
                                     const std::vector<sb::EntityBlock>& blocks,
                                     std::vector<sb::HurtBox>& gates) {
   std::vector<sb::HurtBox> out;
@@ -1139,7 +1137,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   // A door in a version 46 map stands anywhere, not on the grid: one with less room than the grid's
   // spacing fell between two columns, and the way in led over the jump through a window that the
   // bots missed for a whole match. Measured on both games of that family.
-  if (spec.brushes && spec.brushes->family == ge::brush::Family::v46) set.squeeze = true;
+  if (spec.brushes && spec.brushes->family == ge::bsp::Family::v46) set.squeeze = true;
   const char* own = blocks.empty() ? nullptr : sb::block_value(blocks[0], "gravity");
   const float gravity = own != nullptr ? static_cast<float>(std::atof(own)) : 0.f;
   if (gravity > 0 && out.move.gravity > 0) {
@@ -1151,7 +1149,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.tracer.reset();
   out.brushes = spec.brushes;
   if (spec.brushes) {
-    out.tracer = std::make_unique<ge::brush::BrushTracer>(*spec.brushes);
+    out.tracer = std::make_unique<ge::bsp::BrushTracer>(*spec.brushes);
     const ModelBox world = model_box(spec, 0);
     out.world.count = 1;
     out.world.solids[0] = sh::brushes_solid(*out.tracer, 0, {}, world.mins, world.maxs);

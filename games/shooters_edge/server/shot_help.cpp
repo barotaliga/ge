@@ -2,7 +2,7 @@
 //
 // ge:summary The aim help on a Quake mod's server defined
 // ge:keywords aim-help shot_help help_traced_shot team_friends
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooters_edge_shot_help_test.cpp
 #include "shooters_edge/server/shot_help.hpp"
 

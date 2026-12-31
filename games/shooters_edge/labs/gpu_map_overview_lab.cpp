@@ -23,7 +23,7 @@
 // ge:keywords lab map-overview overview intended-gameplay top-down plan-view floor-plan areas
 // ge:keywords tricks item-icons model-icons camp hold fight route power perch spawn legend
 // ge:keywords photo-pass views map-design intent
-// ge:skill map-design brush labs
+// ge:skill map-design bsp labs
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,12 +38,12 @@
 
 #include "assets/pcx.hpp"
 #include "bot/brain/jump_finder.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/app/overview_floors.hpp"
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/app/overview_floors.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "lab/lab.hpp"
@@ -54,7 +54,7 @@
 #include "shooter/bsp_world.hpp"
 #include "shooter/intent_draft.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/labs/gpu_map_overview.hpp"
 #include "shooters_edge/livemap/icons.hpp"
 #include "ui/draw.hpp"
@@ -64,9 +64,9 @@
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
-namespace mc = ge::brush::mapc;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
+namespace mc = ge::bsp::mapc;
 namespace cl = shooters_edge::client;
 namespace ui = ge::ui;
 using shooters_edge::livemap::icon_size;
@@ -188,7 +188,7 @@ void run(gl::Lab& lab) {
     }
     mc::CompileReport rep;
     if (!mc::compile_map(src, {}, &map_bytes, &rep, &error)) {
-      lab.fail("map-overview: the sample: " + error, "Fix the lab's sample. Skill: brush.");
+      lab.fail("map-overview: the sample: " + error, "Fix the lab's sample. Skill: bsp.");
       return;
     }
     palette_store.resize(768);
@@ -219,7 +219,7 @@ void run(gl::Lab& lab) {
   pack.files.push_back({"maps/" + map_name + ".bsp", 0, uint32_t(map_bytes.size())});
   ba::Scene scene;
   if (!ba::load_scene(pack, pack.files[0].name, palette, &scene, &error)) {
-    lab.fail("map-overview: " + error, "Pass a version 29 map. Skill: brush.");
+    lab.fail("map-overview: " + error, "Pass a version 29 map. Skill: bsp.");
     return;
   }
   if (lab.arg("intent") == "auto") {

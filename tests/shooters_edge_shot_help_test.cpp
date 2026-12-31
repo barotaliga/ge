@@ -6,7 +6,7 @@
 //
 // ge:summary Tests: the aim help on a classic mod's server: grant, shot, teammates, leeway, count
 // ge:keywords test aim-help shot_help help_traced_shot note_aim_help_info team_friends
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 #include <cmath>
 #include <memory>
 #include <string>
@@ -14,14 +14,14 @@
 #include "check.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

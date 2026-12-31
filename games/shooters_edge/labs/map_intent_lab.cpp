@@ -1,11 +1,11 @@
 // LAB `map-intent`: DOES A MAP PLAY AS ITS PLAN SAYS IT IS MEANT TO?
-// A map plan (kits/brush/compile/plan.hpp) says what each place is for (`area ... intent=`) and
+// A map plan (kits/bsp/compile/plan.hpp) says what each place is for (`area ... intent=`) and
 // which ways a skilled player is meant to take (`trick ... kind=`). This lab compiles the plan,
 // proves every trick on the move (kits/shooterbots/nav.hpp: the jump, the rocket and grenade
 // jumps with the rules' push, a teammate's boost), plays a match of bots on it for each mode the
 // plan is made for (bot/q1/match.hpp: the baseline mod's rules, the
-// fighters), reads the match's recording back (client/demo_scan.hpp: every player's track, every
-// kill and where the killer and the victim stood) and holds each area to its intent:
+// fighters), reads the match's recording back (client/demos/demo_scan.hpp: every player's track,
+// every kill and where the killer and the victim stood) and holds each area to its intent:
 //
 //   camp    a spot one player holds: the stays long (a visit 5 s or more on the mean), one side
 //           holds it (60 % of its time or more, in a team mode), and it kills at least as many as
@@ -30,7 +30,7 @@
 // ge:keywords lab map-intent map-design area intent camp hold fight route perch power trick
 // ge:keywords analytics occupancy dwell kills deaths bots match duel 2on2 4on4 ffa
 // ge:skill map-design labs
-// ge:test tests/brush_compile_test.cpp
+// ge:test tests/bsp_compile_test.cpp
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -44,19 +44,19 @@
 
 #include "bot/brain/jump_finder.hpp"
 #include "bot/q1/match.hpp"
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooter/intent_draft.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
 
 namespace {
@@ -64,7 +64,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace mc = ge::brush::mapc;
+namespace mc = ge::bsp::mapc;
 namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;
 using ge::core::num::to_fixed;
@@ -328,7 +328,7 @@ gl::Rgba kIntentColour(const std::string& intent) {
   return {120, 120, 120, 255};
 }
 
-gl::Picture picture(const ge::brush::Map& map, const mc::PlanIntent& in, const Played& pl,
+gl::Picture picture(const ge::bsp::Map& map, const mc::PlanIntent& in, const Played& pl,
                     const std::vector<Proof>& proofs) {
   const std::vector<shooters_edge::labs::WireEdge> edges = shooters_edge::labs::wire_edges(map);
   shooters_edge::labs::WireView v;
@@ -421,8 +421,8 @@ void run(gl::Lab& lab) {
     const std::string ip = lab.arg("intent");
     if (ip == "auto") {
       // A draft from the map's items (shooter/intent_draft.hpp), attached for the agent to edit.
-      ge::brush::Map read;
-      if (!ge::brush::read_bsp(bytes, &read, &err)) {
+      ge::bsp::Map read;
+      if (!ge::bsp::read_bsp(bytes, &read, &err)) {
         lab.fail("map-intent: " + name + " does not read: " + err, "next: pass a version 29 map");
         return;
       }
@@ -450,11 +450,11 @@ void run(gl::Lab& lab) {
       return;
     }
   }
-  ge::brush::Map map;
+  ge::bsp::Map map;
   sh::BspWorld bsp;
   sh::MoveWorld world;
-  if (!ge::brush::read_bsp(bytes, &map, &err) || !sh::bsp_world(map, &bsp, &err)) {
-    lab.fail("map-intent: the map does not read back: " + err, "next: run brush_compile_test");
+  if (!ge::bsp::read_bsp(bytes, &map, &err) || !sh::bsp_world(map, &bsp, &err)) {
+    lab.fail("map-intent: the map does not read back: " + err, "next: run bsp_compile_test");
     return;
   }
   sb::map_world(bsp.models[0], world);
@@ -491,7 +491,7 @@ void run(gl::Lab& lab) {
     if (c == std::string::npos) break;
     at = c + 1;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, err)) {
     lab.fail("map-intent: the baseline mod: " + err,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -650,8 +650,8 @@ const gl::LabSpec kSpec{
     "map-intent",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "a map plan's areas and tricks (kits/brush/compile/plan.hpp) against the move's proofs "
-    "and bots' matches (bot/q1/match.hpp, client/demo_scan.hpp)",
+    "a map plan's areas and tricks (kits/bsp/compile/plan.hpp) against the move's proofs "
+    "and bots' matches (bot/q1/match.hpp, client/demos/demo_scan.hpp)",
     "map-design",
     "Does a map play as its plan says it is meant to: is every trick possible, are its camps "
     "camped, its fights fought and its routes run through?",

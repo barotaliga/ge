@@ -1,7 +1,7 @@
 ---
 title: The game's screenshot reads the frame before it is shown; grab the virtual screen to see what the window showed
 date: 2026-12-20
-scope: games/shooters_edge/client/window_cvars.cpp, engine/gpu/surface_side.cpp
+scope: games/shooters_edge/client/window/window_cvars.cpp, engine/gpu/surface_side.cpp
 concepts: [recipe, xvfb, screenshot, import, native-presenter, vid-sidepresent, swap-chain]
 ---
 

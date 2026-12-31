@@ -14,7 +14,7 @@
 // ge:summary The campaign lab's free episode: our program through three fixture maps, no pack
 // ge:keywords lab free-map free-episode campaign-variant monsters-to-exit scripted-player
 // ge:keywords exit-trigger campaign-lab arena-campaign episode-end rune finale key-door
-// ge:skill progs shooter labs
+// ge:skill quakec shooter labs
 #pragma once
 
 #include <cstdint>
@@ -26,18 +26,18 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace shooters_edge::labs {
 
 namespace fr {
 namespace gl = ge::lab;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 namespace sh = ge::shooter;
 
@@ -241,7 +241,7 @@ inline void free_campaign(ge::lab::Lab& lab, double seconds) {
   std::string error;
   if (!sv::campaign_new_game(c, progs, o, "start", error)) {
     lab.fail("se-campaign --free: the free episode did not start: " + error,
-             "next: read the error; skill: progs");
+             "next: read the error; skill: quakec");
     return;
   }
   sv::campaign_join(c, 0, "player");

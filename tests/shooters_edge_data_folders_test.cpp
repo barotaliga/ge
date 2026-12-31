@@ -1,9 +1,9 @@
-// The data folders of the player's choosing (client/data_folders.hpp), the move of what the old
-// one held (client/data_move.hpp) and the question asked first (menu/question_page.hpp), over
-// fixtures in temporary folders: the choice is remembered beside the data folder and per game; a
-// game's own install opens in place with no second copy; a folder that is not there is said and
-// never replaced; a move compares, writes over nothing, says what it left and takes nothing from
-// the old folder before the end.
+// The data folders of the player's choosing (client/content/data_folders.hpp), the move of what the
+// old one held (client/content/data_move.hpp) and the question asked first
+// (menu/question_page.hpp), over fixtures in temporary folders: the choice is remembered beside the
+// data folder and per game; a game's own install opens in place with no second copy; a folder that
+// is not there is said and never replaced; a move compares, writes over nothing, says what it left
+// and takes nothing from the old folder before the end.
 //
 // ge:summary Tests fs_data and fs_data_game: remembered, settled, moved safely, asked about
 // ge:keywords test fs_data fs_data_game folders-cfg data-move move_copy move_remove question-page
@@ -19,11 +19,11 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/data_folders.hpp"
-#include "shooters_edge/client/data_move.hpp"
-#include "shooters_edge/client/data_switch.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/data_move.hpp"
+#include "shooters_edge/client/content/data_switch.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"

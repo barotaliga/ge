@@ -18,18 +18,18 @@
 
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/map_nav_parts.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/hull_world.hpp"
 #include "shooter/world.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace lb = ge::test::loop;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

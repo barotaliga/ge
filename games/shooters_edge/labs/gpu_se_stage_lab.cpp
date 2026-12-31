@@ -55,10 +55,10 @@
 #include "shooter/pmove.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/labs/stage_hooks.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -593,7 +593,7 @@ void smoke(gl::Lab& lab, const fs::path& scratch) {
     s.fixture = true;
     s.map = hooks.fixture(root, error);
     if (s.map.empty()) {
-      lab.fail(who + error, "Read the reason above. Skill: brush.");
+      lab.fail(who + error, "Read the reason above. Skill: bsp.");
       return;
     }
     cl::SearchPath files;

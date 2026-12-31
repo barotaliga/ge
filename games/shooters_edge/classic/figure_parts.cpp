@@ -13,9 +13,9 @@
 #include "morph/tags.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_figure.hpp"
-#include "shooters_edge/q3/defs/q3_figure_files.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_figure.hpp"
+#include "shooters_edge/games/q3/defs/q3_figure_files.hpp"
 #endif
 
 namespace ge::classic {
@@ -51,7 +51,7 @@ int clip_frame(const Q3Clip& clip, int k) {
 }  // namespace
 
 bool figure_parts(const content::SearchPath& files, std::string_view model,
-                  content::OpenedModel& out, std::string& error, const brush::MaterialBook* book) {
+                  content::OpenedModel& out, std::string& error, const bsp::MaterialBook* book) {
   out = {};
   error.clear();
   content::Q3FigureAsk ask;
@@ -106,7 +106,7 @@ bool figure_parts(const content::SearchPath& files, std::string_view model,
 
 // A build without Quake III Arena holds no third-family figure to bake.
 bool figure_parts(const content::SearchPath&, std::string_view, content::OpenedModel& out,
-                  std::string& error, const brush::MaterialBook*) {
+                  std::string& error, const bsp::MaterialBook*) {
   out = {};
   error.clear();
   return false;

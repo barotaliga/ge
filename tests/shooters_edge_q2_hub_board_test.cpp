@@ -1,14 +1,14 @@
-// games/shooters_edge/q2/client/q2_hub_board.hpp: Quake II's score blocks and its
+// games/shooters_edge/games/q2/client/q2_hub_board.hpp: Quake II's score blocks and its
 // capture-the-flag board for the hub, from a server's record, and the programs they are written in
-// (q2/hud/q2_score_blocks.hpp): the letter limit a server's packet has.
+// (games/q2/hud/q2_score_blocks.hpp): the letter limit a server's packet has.
 //
 // ge:summary Test: Quake II's scoreboards for the hub, and their layout programs
 // ge:keywords test q2 hub scoreboard score-blocks ctf-board layout-program hub_board
 // ge:skill net ui testing
-#include "shooters_edge/q2/client/q2_hub_board.hpp"
+#include "shooters_edge/games/q2/client/q2_hub_board.hpp"
 
 #include "check.hpp"
-#include "shooters_edge/q2/hud/q2_score_blocks.hpp"
+#include "shooters_edge/games/q2/hud/q2_score_blocks.hpp"
 
 namespace cl = shooters_edge::client;
 namespace hud = shooters_edge::hud;

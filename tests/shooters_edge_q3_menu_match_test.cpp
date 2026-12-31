@@ -1,4 +1,4 @@
-// A match a mod's own menus start, on the game's server (games/shooters_edge/q3/client/
+// A match a mod's own menus start, on the game's server (games/shooters_edge/games/q3/client/
 // q3_menu_match.hpp): the map line turned into the server started with the rules, the bots sent to
 // its console, `wait` dropped, other text left alone; which settings count as the server's.
 //
@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_menu_match.hpp"
+#include "shooters_edge/games/q3/client/q3_menu_match.hpp"
 
 namespace cl = shooters_edge::client;
 

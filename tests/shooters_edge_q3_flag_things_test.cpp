@@ -1,6 +1,6 @@
-// Quake II's grapple and techs in Quake III Arena's rules (q3/server/q3_flag_things.hpp): the hook
-// thrown on a key at its own speed draws its owner to the wall and lets go of flesh; one tech of
-// each lies in the match and one goes to a player; what each does to the harm, the pace and the
+// Quake II's grapple and techs in Quake III Arena's rules (games/q3/server/q3_flag_things.hpp): the
+// hook thrown on a key at its own speed draws its owner to the wall and lets go of flesh; one tech
+// of each lies in the match and one goes to a player; what each does to the harm, the pace and the
 // health; flung when he dies, thrown when he says so; and a match without them has neither.
 //
 // ge:summary Test: Quake II's grapple on a key and its techs in Quake III Arena's rules
@@ -13,21 +13,21 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/games/q3/server/q3_flag_things.hpp"
+#include "shooters_edge/games/q3/server/q3_rules.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/net/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_flag_things.hpp"
-#include "shooters_edge/q3/server/q3_rules.hpp"
 
 namespace {
 
 #if SE_REMIX_Q2_Q3
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

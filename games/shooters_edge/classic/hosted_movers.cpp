@@ -10,14 +10,14 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 
 namespace ge::classic {
 
 namespace {
 
-using ge::brush::Entity;
+using ge::bsp::Entity;
 
 constexpr int kNoTouch = 1;                           // a trigger's
 constexpr int kApart = 4;                             // a door's: joined to no other
@@ -44,18 +44,18 @@ bool unset(const Entity& e, const char* key) { return std::atof(e.get(key).c_str
 // One of the map's doors that may join a group.
 struct Door {
   size_t entity = 0;
-  const ge::brush::Model* box = nullptr;
+  const ge::bsp::Model* box = nullptr;
   int group = -1;
 };
 
-bool touch(const ge::brush::Model& a, const ge::brush::Model& b) {
+bool touch(const ge::bsp::Model& a, const ge::bsp::Model& b) {
   for (int k = 0; k < 3; k++)
     if (a.mins[k] > b.maxs[k] + kLinkReach || b.mins[k] > a.maxs[k] + kLinkReach) return false;
   return true;
 }
 
 // The doors that touch, each group given a team, one name and one health.
-void join_doors(std::vector<Entity>& entities, const ge::brush::Map& map) {
+void join_doors(std::vector<Entity>& entities, const ge::bsp::Map& map) {
   std::vector<Door> doors;
   for (size_t i = 0; i < entities.size(); i++) {
     const Entity& e = entities[i];
@@ -107,14 +107,14 @@ std::string text_of(const std::vector<Entity>& entities) {
 
 }  // namespace
 
-bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string_view from,
+bool hosted_movers(std::string_view text, const ge::bsp::Map& map, std::string_view from,
                    std::string_view host, std::string& out, std::string& error) {
   if (from != "q1" || (host != "q2" && host != "q3")) {
     out = std::string(text);
     return true;
   }
   std::vector<Entity> entities;
-  if (!ge::brush::parse_entities(std::string(text), &entities, &error)) return false;
+  if (!ge::bsp::parse_entities(std::string(text), &entities, &error)) return false;
   join_doors(entities, map);
   for (Entity& e : entities) {
     const std::string kind = e.get("classname");
@@ -133,7 +133,7 @@ bool hosted_movers(std::string_view text, const ge::brush::Map& map, std::string
     } else if (kind == "func_plat") {
       if (unset(e, "speed")) set(e, "speed", "150");
     } else if (kind == "func_wall" || kind == "func_illusionary") {
-      // The second is walked through: its model has no brushes (brush/cells.hpp).
+      // The second is walked through: its model has no brushes (bsp/cells.hpp).
       set(e, "classname", "func_wall");
       set(e, "spawnflags", std::to_string(flags & kWhen));
       set(e, "angle", "0");

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `ge goals free` and `ge goals claim` without a build (engine/cli/goals.hpp is the built one):
+// `ge goals free` and `ge goals claim` without a build (engine/cli/ge/goals.hpp is the built one):
 // for a fresh session whose tree is not built yet. The same rules: the rows main holds (each
 // docs/goals/<row>.md, the table rows of docs/goals.md and docs/goals/reserved.md), every remote
 // branch's and the working tree's; the next free number, or the next letter (or digit) under a

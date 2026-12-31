@@ -193,7 +193,7 @@ same `Event` and the same once-a-frame `poll`.
 - **In a game (M23g).** Shooter's Edge is the worked example: what is played becomes an
   `Activity`, the application id is a setting that is "" until the game has one (nothing is looked
   for without it), and a join secret is one checked form read back whole, never run as a line
-  (`games/shooters_edge/client/discord_presence.hpp`, `docs/shooters-edge.md` § What you play, on
+  (`games/shooters_edge/client/window/discord_presence.hpp`, `docs/shooters-edge.md` § What you play, on
   Discord).
 - **The Social SDK (M23g, open).** Discord's friends list, lobbies, voice chat, direct messages
   and account linking come through its Social SDK, a closed library under Discord's terms. It

@@ -7,8 +7,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_danger.hpp"
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;

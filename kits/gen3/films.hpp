@@ -18,7 +18,7 @@
 // ge:summary A hosted Quake III Arena module's .roq films: opened by name, stepped by the clock
 // ge:keywords film cinematic roq play-cinematic run-cinematic draw-cinematic set-extents
 // ge:keywords menu-film team-arena mpintro hosted-module loop
-// ge:skill gen3 progs ui
+// ge:skill gen3 quakec ui
 // ge:test tests/gen3_films_test.cpp
 #pragma once
 

@@ -35,7 +35,7 @@
 
 namespace ge::classic {
 
-inline constexpr double kOwnItemUnitsAMetre = 40;  // a map unit is 2.5 cm (brush/map.hpp's kUnitM)
+inline constexpr double kOwnItemUnitsAMetre = 40;  // a map unit is 2.5 cm (bsp/map.hpp's kUnitM)
 
 struct OwnItem {
   std::string name;            // the file's node: health_small, armour_heavy

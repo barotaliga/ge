@@ -1,5 +1,5 @@
-// A Return to Castle Wolfenstein scene camera (rtcw/defs/rtcw_camera_path.hpp) and the client that
-// watches through it (rtcw_scene_watch.hpp), on small paths written here.
+// A Return to Castle Wolfenstein scene camera (games/rtcw/defs/rtcw_camera_path.hpp) and the client
+// that watches through it (rtcw_scene_watch.hpp), on small paths written here.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's camera files read, their views, a scene watched
 // ge:keywords rtcw camera cutscene spline path target feather wait fov fade client test
@@ -9,8 +9,8 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_camera_path.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_scene_watch.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_camera_path.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_scene_watch.hpp"
 
 namespace {
 

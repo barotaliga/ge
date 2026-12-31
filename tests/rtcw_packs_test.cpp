@@ -1,7 +1,7 @@
-// Return to Castle Wolfenstein's packs (rtcw/net/rtcw_packs.hpp): which are the game's own, and
-// what a match's server does about its players' packs: one with the server's own comes in, one with
-// other client modules is put out, one that lacks an added pack is sent it, and the game's own are
-// sent to nobody. The player is the window's own join. The shared ids, proofs and blocks are
+// Return to Castle Wolfenstein's packs (games/rtcw/net/rtcw_packs.hpp): which are the game's own,
+// and what a match's server does about its players' packs: one with the server's own comes in, one
+// with other client modules is put out, one that lacks an added pack is sent it, and the game's own
+// are sent to nobody. The player is the window's own join. The shared ids, proofs and blocks are
 // tests/gen3_packs_test.cpp's.
 //
 // ge:summary Tests of a Return to Castle Wolfenstein match's packs: checked, sent, never the game's
@@ -16,9 +16,9 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
@@ -26,18 +26,18 @@
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_packs.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_remote.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/rtcw/net/rtcw_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
-#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
-#include "shooters_edge/rtcw/net/rtcw_remote.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace content = ge::classic::content;
 namespace fs = std::filesystem;

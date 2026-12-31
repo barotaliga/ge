@@ -1,9 +1,9 @@
-// The window's place names (games/shooters_edge/client/place_names.hpp): places added where the
-// player stands, removed nearest first, saved under the game folder in the shared format and read
-// back by name and when the map starts; the same map again keeps unsaved edits; a name that would
-// leave the folder refused; no game, no adding; a place reaches loc_dist (500 units in
-// every classic game); Quake II's `$loc_here` and `$loc_there`; a file in any letter case; `%l`
-// in chat; the view watched answers where the player stands and looks, nothing played none.
+// The window's place names (games/shooters_edge/client/chat/place_names.hpp): places added where
+// the player stands, removed nearest first, saved under the game folder in the shared format and
+// read back by name and when the map starts; the same map again keeps unsaved edits; a name that
+// would leave the folder refused; no game, no adding; a place reaches loc_dist (500 units in every
+// classic game); Quake II's `$loc_here` and `$loc_there`; a file in any letter case; `%l` in chat;
+// the view watched answers where the player stands and looks, nothing played none.
 //
 // ge:summary Tests the window's place names: added, removed, saved, read at map start
 // ge:keywords test shooters-edge place-names addloc saveloc loadloc removeloc map_started loc_dist
@@ -14,17 +14,17 @@
 #include <fstream>
 #include <string>
 
-#include "brush/read.hpp"
-#include "brush/survey.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/survey.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/face_hit.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/place_names.hpp"
-#include "shooters_edge/client/place_seen.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
+#include "shooters_edge/client/chat/place_names.hpp"
+#include "shooters_edge/client/chat/place_seen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/world/face_hit.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
@@ -247,12 +247,12 @@ TEST(the_view_watched_answers_where_the_player_stands_and_looks) {
 }
 
 TEST(cl_surface_names_the_texture_straight_ahead) {
-  for (const ge::brush::Family fam : {ge::brush::Family::v29, ge::brush::Family::v38}) {
+  for (const ge::bsp::Family fam : {ge::bsp::Family::v29, ge::bsp::Family::v38}) {
     std::vector<uint8_t> bytes;
     std::string error;
-    CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), fam, &bytes, &error), error);
-    ge::brush::Map m;
-    CHECK_MSG(ge::brush::read_bsp(bytes, &m, &error), error);
+    CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), fam, &bytes, &error), error);
+    ge::bsp::Map m;
+    CHECK_MSG(ge::bsp::read_bsp(bytes, &m, &error), error);
     // In the hall (0..512, 0..384, 0..256): down to its floor, across to its east wall.
     const std::string floor = cl::surface_ahead(m, {256, 100, 100}, {256, 100, 0});
     CHECK_MSG(floor == "flagstone 0" || floor == "fixture/flagstone 0", floor);  // 38: a path
@@ -292,10 +292,10 @@ TEST(loc_draw_stands_a_marker_at_each_place_within_reach) {
 TEST(pruneloc_tidies_a_dense_place_file_on_a_real_map) {
   std::vector<uint8_t> bytes;
   std::string error;
-  const ge::brush::Fixture fixture = ge::brush::sample_fixture();
-  CHECK_MSG(ge::brush::write_bsp(fixture, ge::brush::Family::v29, &bytes, &error), error);
-  ge::brush::Map m;
-  CHECK_MSG(ge::brush::read_bsp(bytes, &m, &error), error);
+  const ge::bsp::Fixture fixture = ge::bsp::sample_fixture();
+  CHECK_MSG(ge::bsp::write_bsp(fixture, ge::bsp::Family::v29, &bytes, &error), error);
+  ge::bsp::Map m;
+  CHECK_MSG(ge::bsp::read_bsp(bytes, &m, &error), error);
   ge::console::Console con;
   cl::PlaceNames p;
   cl::SearchPath files;
@@ -304,12 +304,12 @@ TEST(pruneloc_tidies_a_dense_place_file_on_a_real_map) {
     return true;
   });
   // Every room marked every 32 units at waist height, each point by its room's name.
-  for (const ge::brush::FixtureRoom& r : fixture.rooms)
+  for (const ge::bsp::FixtureRoom& r : fixture.rooms)
     for (int y = r.min[1] + 16; y < r.max[1]; y += 32)
       for (int x = r.min[0] + 16; x < r.max[0]; x += 32)
         ge::classic::add_loc(p.locs, {float(x), float(y), float(r.min[2] + 40)}, r.name);
   con.execute("loc_dist 0");
-  const std::vector<std::array<float, 3>> open = ge::brush::open_spots(m, 32);
+  const std::vector<std::array<float, 3>> open = ge::bsp::open_spots(m, 32);
   std::vector<ge::shooter::Vec3f> spots;
   spots.reserve(open.size());
   for (const auto& o : open) spots.push_back({o[0], o[1], o[2]});
@@ -333,7 +333,7 @@ TEST(pruneloc_tidies_a_dense_place_file_on_a_real_map) {
 // The line on the screen: in an area the map marks, near a place of its file or its own, and
 // nothing where neither is or nobody plays; the map drawn is read as it starts.
 TEST(the_screen_says_which_place_the_player_stands_in) {
-  ge::brush::Map m;
+  ge::bsp::Map m;
   m.entities.push_back({{{"classname", "info_null"},
                          {"_place", "the vault"},
                          {"_place_mins", "0 0 0"},

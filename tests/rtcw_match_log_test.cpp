@@ -4,16 +4,16 @@
 // ge:summary Tests of Return to Castle Wolfenstein's match log, script steps and smooth movement
 // ge:keywords test rtcw match log kill-line score exit script-steps smooth-others
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_log.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_log.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 
 namespace {
 

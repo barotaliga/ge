@@ -1,6 +1,7 @@
-// Tests: Ground Zero's Doppleganger (games/shooters_edge/q2/server/q2_gz_decoy.cpp): the decoy set
-// down ahead of its player with his look, kept when there is no room, its end at 30 s, the sphere
-// it lets out at whoever brought it down, and the item left off the map outside deathmatch.
+// Tests: Ground Zero's Doppleganger (games/shooters_edge/games/q2/server/q2_gz_decoy.cpp): the
+// decoy set down ahead of its player with his look, kept when there is no room, its end at 30 s,
+// the sphere it lets out at whoever brought it down, and the item left off the map outside
+// deathmatch.
 //
 // ge:summary Tests: Ground Zero's Doppleganger decoy, its end and its spheres
 // ge:keywords test q2 ground-zero doppleganger decoy hunter-sphere vengeance-sphere
@@ -10,19 +11,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

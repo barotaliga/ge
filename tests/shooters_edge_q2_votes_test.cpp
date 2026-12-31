@@ -1,7 +1,7 @@
-// games/shooters_edge/q2/net/q2_votes: our Quake II server's votes (a player alone passes one, the
-// owner's settings refused, the next map puts a change back) and its settings sheet (offered as a
-// window that asked the bit enters, sent when it asks, sent again when a vote changes a setting;
-// a client without the bit is offered nothing).
+// games/shooters_edge/games/q2/net/q2_votes: our Quake II server's votes (a player alone passes
+// one, the owner's settings refused, the next map puts a change back) and its settings sheet
+// (offered as a window that asked the bit enters, sent when it asks, sent again when a vote changes
+// a setting; a client without the bit is offered nothing).
 //
 // ge:summary Test: our Quake II server's votes and settings sheet, end to end with the window
 // ge:keywords test q2-votes vote settings-sheet ge_sheet svc-120 serversheet
@@ -10,24 +10,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/sheet.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/net/q2_votes.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_sheet.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/net/q2_votes.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace gs = ge::server;

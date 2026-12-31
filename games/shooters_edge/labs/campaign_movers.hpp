@@ -10,7 +10,7 @@
 //
 // ge:summary The campaign lab's mover sounds: each door and plat set off, the sounds it plays
 // ge:keywords lab movers door-sounds plat-sounds sounds-key worldtype locked-sound campaign-lab
-// ge:skill progs shooter labs
+// ge:skill quakec shooter labs
 #pragma once
 
 #include <map>
@@ -19,17 +19,17 @@
 
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
 namespace shooters_edge::labs {
 
 namespace mv {
 namespace gl = ge::lab;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sv = shooters_edge::server;
 namespace se = shooters_edge::sim;
 
@@ -109,7 +109,7 @@ inline std::string joined(const std::vector<std::string>& v) {
 }  // namespace mv
 
 // Every mover of the map set off in turn, `seconds` each, its sounds tabled and folded.
-inline void movers_table(ge::lab::Lab& lab, server::Campaign& c, const ge::progs::Progs& progs,
+inline void movers_table(ge::lab::Lab& lab, server::Campaign& c, const ge::quakec::Progs& progs,
                          double seconds) {
   using namespace mv;
   if (!c.server) return;

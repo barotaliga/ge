@@ -1,7 +1,7 @@
 ---
 title: A bot that runs off an edge lands past a narrow floor; slow him by where the fall ends
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester_keys.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester_keys.cpp
 concepts: [fall, brake, ledge, ladder, feet]
 ---
 

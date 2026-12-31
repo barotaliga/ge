@@ -13,10 +13,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooterbots/hotspots.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

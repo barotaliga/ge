@@ -4,16 +4,16 @@
 // ge:summary Test: every guest deals a second what the character it stands for does
 // ge:keywords test rtcw rtcw_cast_harm rtcw_guest_matched monster-might cr_monsters_match
 // ge:skill classic shooter testing
-#include "shooters_edge/rtcw/server/rtcw_cast_might.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_might.hpp"
 
 #include <cmath>
 #include <string>
 
 #include "check.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_casts.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_guest.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;

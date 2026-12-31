@@ -20,8 +20,8 @@
 #include <utility>
 #include <vector>
 
-#include "brush/md4.hpp"
-#include "brush/read.hpp"
+#include "bsp/md4.hpp"
+#include "bsp/read.hpp"
 #include "core/busy.hpp"
 #include "gen3/bot_walls.hpp"
 #include "gen3/botmap_areas.hpp"
@@ -30,7 +30,7 @@
 
 namespace ge::gen3 {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace {
 
@@ -125,7 +125,7 @@ std::string botmap_key(std::string_view name, int32_t checksum, const BotSetting
   if (settings.body != nullptr) recipe += "body " + std::string(settings.body->id) + "\n";
   if (settings.walls != nullptr) recipe += "walls " + std::string(settings.walls->id) + "\n";
   return "botmaps/" + std::string(name) + "-" + hex(static_cast<uint32_t>(checksum)) + "-" +
-         hex(ge::brush::md4_word(bytes_of(recipe))) + ".aas";
+         hex(ge::bsp::md4_word(bytes_of(recipe))) + ".aas";
 }
 
 // Where the space and the areas end, of the build's whole time (as a large multiplayer map spends
@@ -171,7 +171,7 @@ BotMapFrom botmap_for(std::string_view name, const BotMapFiles& files, const Bot
                     : "there is no bot map " + aas_path + " and no map file to build one from";
     return BotMapFrom::none;
   }
-  const auto checksum = static_cast<int32_t>(ge::brush::md4_word(bytes_of(map_bytes)));
+  const auto checksum = static_cast<int32_t>(ge::bsp::md4_word(bytes_of(map_bytes)));
   // A shipped bot map is cut for the game's own body: another game's (`sv_body`) builds its own.
   if (has_aas && settings.body == nullptr) {
     if (fits(aas_bytes, checksum, out, why)) return BotMapFrom::shipped;

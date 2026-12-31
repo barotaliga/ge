@@ -1,7 +1,7 @@
 // Tests: Return to Castle Wolfenstein's move's course and recorded scenarios
-// (games/shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp). The course lands a spawned player on its
-// floor in either release's world (the capsule and the box), its ladder's faces say they are
-// rungs, and our move (games/shooters_edge/rtcw/defs/rtcw_move.hpp) writes every line of each
+// (games/shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp). The course lands a spawned player
+// on its floor in either release's world (the capsule and the box), its ladder's faces say they are
+// rungs, and our move (games/shooters_edge/games/rtcw/defs/rtcw_move.hpp) writes every line of each
 // release's golden table, recorded from the game's own move (porting/parity/rtcw-move).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's move against its golden tables
@@ -13,7 +13,7 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
 
 using namespace ge::classic;
 

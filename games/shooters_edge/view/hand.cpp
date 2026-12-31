@@ -56,7 +56,7 @@ void add_gun_commands(con::Console& con, ViewSettings& out,
 }
 
 void add_view_cvars(con::Cvars& c, ViewSettings& out) {
-  con::CvarLayer shell(c, "shell");  // the shell's own (client/cvar_layers.hpp's layers)
+  con::CvarLayer shell(c, "shell");  // the shell's own (client/window/cvar_layers.hpp's layers)
   c.bind({.name = "r_viewmodel",
           .fallback = "1",
           .flags = con::kArchive,
@@ -79,7 +79,7 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .related = "fov r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z"},
          &out.fov_deg);
   // The weapon's place in game units, every game's: Quake II's cl_gun_x/y/z and QuakeWorld's
-  // r_viewmodel_offset are their spellings of these (client/cvar_layers.cpp).
+  // r_viewmodel_offset are their spellings of these (client/window/cvar_layers.cpp).
   const std::string_view names[3] = {"r_viewmodel_x", "r_viewmodel_y", "r_viewmodel_z"};
   const std::string_view helps[3] = {"How far the held weapon is moved right, in game units.",
                                      "How far the held weapon is moved up, in game units.",

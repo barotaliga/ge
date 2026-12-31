@@ -1,4 +1,4 @@
-// Tests: the monster moves (games/shooters_edge/q1/server/bi_monster.cpp): the angle grid and
+// Tests: the monster moves (games/shooters_edge/games/q1/server/bi_monster.cpp): the angle grid and
 // changeyaw's short way round at its speed, walkmove on the floor, into a wall and off the ledge,
 // checkbottom on the floor and in the air, a flyer's height correction toward its enemy, and
 // movetogoal chasing a goal round the arena's dividing wall through the doorway, its path held to
@@ -7,7 +7,7 @@
 //
 // ge:summary Tests: walkmove, checkbottom, changeyaw and movetogoal, with movetogoal's golden path
 // ge:keywords test qc monster walkmove movetogoal checkbottom changeyaw wrap_angle golden
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -18,13 +18,13 @@
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/entity.hpp"
-#include "shooters_edge/q1/server/builtins.hpp"
+#include "shooters_edge/games/q1/server/builtins.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {
@@ -157,7 +157,8 @@ TEST(movetogoal_chases_round_the_wall_and_holds_its_golden_path) {
   CHECK(closest < 120);  // it found the doorway and came round to the goal
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/q1/server/bi_monster.cpp's own record: call, origin x y z and "
+    out << "# games/shooters_edge/games/q1/server/bi_monster.cpp's own record: call, origin x y z "
+           "and "
            "ideal_yaw as float bits after it (tests/shooters_edge_qc_monster_test.cpp)\n";
     for (const auto& r : got) {
       char line[96];

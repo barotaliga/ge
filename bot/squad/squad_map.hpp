@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooter/map_spec.hpp"
 
@@ -23,7 +23,7 @@ namespace shooters_edge::net {
 struct SquadMap {
   std::string name;           // "dm2"
   std::vector<uint8_t> file;  // the map file's bytes
-  ge::brush::Map map;
+  ge::bsp::Map map;
   ge::shooter::BspWorld world;  // the clip hulls (maps of clip hulls; empty for maps of brushes)
   ge::shooter::MapSpec spec;    // its models point into `world`, its brushes into `map`
 };

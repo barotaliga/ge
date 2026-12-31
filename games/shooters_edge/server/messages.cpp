@@ -2,7 +2,7 @@
 //
 // ge:summary The message sink's encodings and event texts
 // ge:keywords encode clear_frame event_text event_kind_name coord angle little-endian
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qc_messages_test.cpp
 #include "shooters_edge/server/messages.hpp"
 

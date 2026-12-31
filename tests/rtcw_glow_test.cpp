@@ -9,7 +9,7 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_glow.hpp"
 
 namespace cl = shooters_edge::client;
 

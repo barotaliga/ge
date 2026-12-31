@@ -25,9 +25,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -35,16 +35,16 @@
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace cl = shooters_edge::client;
 namespace nt = ge::core::num;
@@ -202,7 +202,7 @@ void run(gl::Lab& lab) {
   std::string where = "the made-up hall";
   if (q2.empty()) {
     if (!made_up_hall(&hall, &error))
-      return lab.fail(error, "next: the hall's brushes; skill: brush.");
+      return lab.fail(error, "next: the hall's brushes; skill: bsp.");
     map = &hall;
   } else {
     const ge::classic::content::Profile* content = ge::classic::content::find_profile("q2");

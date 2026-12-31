@@ -14,13 +14,13 @@
 
 #include "bot/squad/page_bots.hpp"
 #include "bot/squad/squad_games.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "vfs/pak.hpp"
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace se = shooters_edge::net;
 namespace sh = ge::shooter;
@@ -68,7 +68,7 @@ TEST(quake_iis_bots_join_a_pages_match_at_a_button) {
   CHECK_MSG(ge::vfs::write_pak({{"maps/hall.bsp", hall()}}, &pak, &error), error);
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "hall.pak", std::move(pak), error), error);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
 
   se::PageBots bots;  // before the match: a closing match still sends on the bots' network
@@ -104,7 +104,7 @@ TEST(a_quake_ii_match_on_a_page_waits_for_the_players_ready) {
   CHECK_MSG(ge::vfs::write_pak({{"maps/hall.bsp", hall()}}, &pak, &error), error);
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "hall.pak", std::move(pak), error), error);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
 
   se::PageBots bots;

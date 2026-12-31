@@ -10,12 +10,12 @@ module: everything a classic game needs that a shooter of our own would not. It 
 Edge's own lower layer, not a genre module (only this game links it; `docs/goals/M73.md`), and
 its headers are spelled `"shooters_edge/classic/<file>.hpp"`. A game's own numbers and pure
 functions (its move, weapons, bodies, items, monsters' tables) live in that game's
-`games/shooters_edge/<id>/defs/`, spelled `"shooters_edge/<id>/defs/<id>_<file>.hpp"`, built into
+`games/shooters_edge/games/<id>/defs/`, spelled `"shooters_edge/games/<id>/defs/<id>_<file>.hpp"`, built into
 the same library (`ge_classic`) whatever `SE_GAMES` names; the layer and the defs include nothing
 else of the game, and a module's `defs/` is the only part of it another module may include. Dependencies run
-one way: `classic` uses `shooter`, `brush`, `morph` and `progs`; `shooter` never includes
-`classic`, and `classicenhance` sits OVER `classic` (it reads the content row and the switches),
-so `classic` never includes `classicenhance`: a game links classic enhance only for the cache it
+one way: `classic` uses `shooter`, `bsp`, `morph` and `progs`; `shooter` never includes
+`classic`, and `enhance` sits OVER `classic` (it reads the content row and the switches),
+so `classic` never includes `enhance`: a game links classic enhance only for the cache it
 bakes and reads (`shooters_edge/classic/enhance/cached.hpp`'s `content_cache`). Shooter's Edge links all three;
 a new pure game links only `shooter`.
 
@@ -34,7 +34,7 @@ Each line there cost someone a round.
   its pictures by `open_picture`: TGA, the JPEG behind a `.tga` name, PNG, PCX). A kind a game
   has no files of has no ending and matches nothing; a named file it lacks is "". A row may land
   before its game row: the shell then finds and lists the install and opens nothing
-  (`games/shooters_edge/client/game_folder.hpp`'s `plays`). The `content-open` lab
+  (`games/shooters_edge/client/content/game_folder.hpp`'s `plays`). The `content-open` lab
   (`labs/content_open_lab.cpp`) mounts a game folder by its row and opens every map, model,
   picture, sound and script in it: run it on the player's own install after touching a row, a
   load order or an open call (`labs content-open --basedir=<install> --game=<id>`).
@@ -43,20 +43,20 @@ Each line there cost someone a round.
   (`shooter/map_pack_slot.hpp`) when a map's file is asked for and nothing mounted holds it, and reads the
   map's other files from it under everything mounted; `peek_file` for a look that must not swap
   the open pack; `content/map_pack_build.hpp` plans a pack from a map's needs
-  (`brush/map_needs.hpp`) for `secli map pack`.
+  (`bsp/map_needs.hpp`) for `secli map pack`.
   **A game's materials** (`content/materials.hpp`): `open_materials(files)` reads every
-  `scripts/*.shader` into one book (`brush/material.hpp`) in the order the game lists them
+  `scripts/*.shader` into one book (`bsp/material.hpp`) in the order the game lists them
   (`files_as_listed`: the zip searched first first, a zip's files in its own order; never
   `files_in`'s name order: which of two definitions of a name is found depends on where their
   scripts stand in the listing), a picture or a video
-  there by what the files hold. The `q3-shaders` lab (`q3/labs/q3_shaders_lab.cpp`) counts a
+  there by what the files hold. The `q3-shaders` lab (`games/q3/labs/q3_shaders_lab.cpp`) counts a
   folder's whole set (`labs q3-shaders --basedir=<install> [--name=<material>]`). The `q3-look`
-  lab (`q3/labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
-  (`brush/app/material_draw.hpp`) from the places players start at, or from the eyes of a folder
+  lab (`games/q3/labs/gpu_q3_look_lab.cpp`) draws one of the folder's maps by its materials
+  (`bsp/app/material_draw.hpp`) from the places players start at, or from the eyes of a folder
   of the game's own frames (`--orig=<folder>` of `<view>.png` and `<view>.json`), and scores each
   view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`. The `se-q3-world`
-  lab (`q3/labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
-  (`client/world_materials.hpp`) in both looks, with the same flags; the two labs share their
+  lab (`games/q3/labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
+  (`client/world/world_materials.hpp`) in both looks, with the same flags; the two labs share their
   views and scoring (`labs/gpu_world_views.hpp`), and with neither `--basedir` nor `--orig` both
   run on the set built in memory (`content/q3_set_fixture.hpp`: a 46 map with a scripted flame
   and a mirror). `app/q3_map_places.hpp` stands a 46 map's doors, lifts and portal cameras at
@@ -89,7 +89,7 @@ Each line there cost someone a round.
   `.cpp` may use the kit's namespace.
 - `protocol/` (`ge::classic::protocol`): the protocol family every classic game's own protocol
   shares. A game's own protocol (its version, ports, usercmd, move checksum) stays in its module
-  (`games/shooters_edge/q1/net/qw_wire.hpp`).
+  (`games/shooters_edge/games/q1/net/qw_wire.hpp`).
 
 ## Adding a content row
 

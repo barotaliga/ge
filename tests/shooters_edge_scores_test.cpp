@@ -15,16 +15,16 @@
 #include <vector>
 
 #include "check.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/scores.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/client/hud/scores.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 bool start(cl::Listen& l, const pg::Progs& progs) {
   cl::SearchPath files;

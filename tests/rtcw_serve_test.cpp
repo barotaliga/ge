@@ -1,10 +1,11 @@
-// Return to Castle Wolfenstein served (rtcw/net/rtcw_serve.hpp, rtcw/server/rtcw_game_rules.hpp):
-// a client of each release joins a server on a small hall, appears at the map's spot and walks
-// until a crate (a brush model the level linked) stops it; the snapshots it is sent hold the
-// server's player. In multiplayer it first watches from the intermission spot, then picks a side,
-// a crate set on a path stands where the path takes it and shoves the player out of its way, and a
-// seated character's command runs through the player move. A client that asks for the engine's
-// native link is carried on it; a server set to the native protocol alone turns a plain one away.
+// Return to Castle Wolfenstein served (games/rtcw/net/rtcw_serve.hpp,
+// games/rtcw/server/rtcw_game_rules.hpp): a client of each release joins a server on a small hall,
+// appears at the map's spot and walks until a crate (a brush model the level linked) stops it; the
+// snapshots it is sent hold the server's player. In multiplayer it first watches from the
+// intermission spot, then picks a side, a crate set on a path stands where the path takes it and
+// shoves the player out of its way, and a seated character's command runs through the player move.
+// A client that asks for the engine's native link is carried on it; a server set to the native
+// protocol alone turns a plain one away.
 //
 // ge:summary Test: Return to Castle Wolfenstein served: a client joins, appears, walks into a
 // ge:summary crate, picks a side in multiplayer
@@ -18,21 +19,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_serve.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace gc = ge::classic;
 namespace gn = ge::net;

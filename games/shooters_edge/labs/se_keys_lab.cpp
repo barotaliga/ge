@@ -30,7 +30,7 @@
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 
 namespace {

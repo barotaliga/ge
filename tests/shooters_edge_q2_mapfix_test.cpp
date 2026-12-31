@@ -1,8 +1,8 @@
-// shooters_edge/q2/server/q2_mapfix: the visibility patch by map checksum (rows only gain bits,
-// both sets, a map it does not know untouched) and the entity file's name by the CRC-16 of the
-// entities; a server of Quake II plays a map with the entities of its file under sv_entpath; the
-// dedicated server's terminal runs status, listmaps, gamemode and say on it; a movie between maps
-// is a level of its own until the client's `nextserver`, or skipped with sv_cinematics 0.
+// shooters_edge/games/q2/server/q2_mapfix: the visibility patch by map checksum (rows only gain
+// bits, both sets, a map it does not know untouched) and the entity file's name by the CRC-16 of
+// the entities; a server of Quake II plays a map with the entities of its file under sv_entpath;
+// the dedicated server's terminal runs status, listmaps, gamemode and say on it; a movie between
+// maps is a level of its own until the client's `nextserver`, or skipped with sv_cinematics 0.
 //
 // ge:summary Test: Quake II's maps mended at load: the visibility patch, the entity file's name
 // ge:keywords test q2 vis-patch q2_vis_patch q2_entity_file_name listmaps gamemode console-say
@@ -12,25 +12,25 @@
 #include <filesystem>
 #include <fstream>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/classic/protocol/wire.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
-#include "shooters_edge/q2/server/q2_mapfix.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/server/q2_mapfix.hpp"
 #include "temp_dir.hpp"
 
 namespace sv = shooters_edge::server;
 
 namespace {
 
-ge::brush::Map blank(int clusters) {
-  ge::brush::Map m;
+ge::bsp::Map blank(int clusters) {
+  ge::bsp::Map m;
   m.clusters = clusters;
   m.row_bytes = static_cast<uint32_t>((clusters + 7) / 8);
   m.pvs.assign(size_t(clusters) * m.row_bytes, 0);
@@ -38,7 +38,7 @@ ge::brush::Map blank(int clusters) {
   return m;
 }
 
-bool sees(const ge::brush::Map& m, const std::vector<uint8_t>& rows, int from, int to) {
+bool sees(const ge::bsp::Map& m, const std::vector<uint8_t>& rows, int from, int to) {
   return (rows[size_t(from) * m.row_bytes + size_t(to) / 8] >> (to % 8)) & 1;
 }
 
@@ -52,20 +52,20 @@ int count(const std::vector<uint8_t>& rows) {
 }  // namespace
 
 TEST(four_stock_maps_known_by_checksum_gain_the_clusters_their_spots_see) {
-  ge::brush::Map dm1 = blank(400);
+  ge::bsp::Map dm1 = blank(400);
   CHECK(sv::q2_vis_patch(dm1, 80717714));
   CHECK(sees(dm1, dm1.pvs, 395, 176) && sees(dm1, dm1.pvs, 395, 183));
   CHECK(sees(dm1, dm1.phs, 395, 176) && !sees(dm1, dm1.pvs, 176, 395));
   CHECK(count(dm1.pvs) == 2 && count(dm1.phs) == 2);
-  ge::brush::Map dm8 = blank(1000);
+  ge::bsp::Map dm8 = blank(1000);
   CHECK(sv::q2_vis_patch(dm8, 742046128) && count(dm8.pvs) == 44 && sees(dm8, dm8.pvs, 639, 947));
-  ge::brush::Map dm3 = blank(700);
+  ge::bsp::Map dm3 = blank(700);
   CHECK(sv::q2_vis_patch(dm3, 509300933) && count(dm3.pvs) == 6 && sees(dm3, dm3.pvs, 384, 692));
-  ge::brush::Map gu = blank(300);
+  ge::bsp::Map gu = blank(300);
   CHECK(sv::q2_vis_patch(gu, 515801089) && count(gu.pvs) == 900 && sees(gu, gu.pvs, 0, 217));
-  ge::brush::Map other = blank(400);
+  ge::bsp::Map other = blank(400);
   CHECK(!sv::q2_vis_patch(other, 80717715) && count(other.pvs) == 0);
-  ge::brush::Map small = blank(100);  // a map with fewer clusters than the patch names
+  ge::bsp::Map small = blank(100);  // a map with fewer clusters than the patch names
   CHECK(sv::q2_vis_patch(small, 80717714) && count(small.pvs) == 0);
 }
 
@@ -78,7 +78,7 @@ TEST(the_entity_file_is_named_by_the_crc_16_of_the_map_entities) {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace fs = std::filesystem;
 namespace cn = shooters_edge::net;
 
