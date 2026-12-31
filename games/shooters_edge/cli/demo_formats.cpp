@@ -21,7 +21,6 @@
 #include "shooters_edge/client/demos/demo_trim.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "vfs/unpack.hpp"
 
 namespace shooters_edge::cli {
 
@@ -232,12 +231,8 @@ bool classic_write(Bytes ged, int level, int32_t player, std::string_view extens
 // of one), read into its timeline, and packed as a replay file where it is not one yet.
 bool plain_of(Bytes file, std::vector<uint8_t>& out) {
   std::vector<uint8_t> bytes(file.begin(), file.end());
-  if (ge::vfs::wrapping_of(bytes) != ge::vfs::Wrapping::none) {
-    ge::vfs::Unpacked u;
-    std::string error;
-    if (!ge::vfs::unpack_one(std::move(bytes), u, error)) return false;
-    bytes = std::move(u.bytes);
-  }
+  std::string error;
+  if (!client::unwrap_recording(bytes, error)) return false;
   out = std::move(bytes);
   return true;
 }

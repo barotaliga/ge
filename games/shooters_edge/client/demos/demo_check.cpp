@@ -31,6 +31,7 @@ bool check_demo_bytes(std::vector<uint8_t> bytes, const GameAdapter& game, DemoF
     return false;
   }
   out.layers = d.layers;
+  out.archive = d.archive;
   out.inner_name = d.inner_name;
   out.truncated = d.truncated;
   for (int i = 0; i < kCheckFrames && d.state.map.empty(); i++) {
@@ -95,12 +96,13 @@ std::string facts_line(const DemoFacts& f) {
   s += std::string(kSep) + upper(f.map);
   if (f.players > 0)
     s += std::string(kSep) + std::to_string(f.players) + (f.players == 1 ? " PLAYER" : " PLAYERS");
-  if (!f.layers.empty()) {
+  if (!f.layers.empty() || f.archive != nullptr) {
     std::string packed;
     for (const ge::vfs::Wrapping w : f.layers) {  // outermost first: "GZIP + TAR"
       if (!packed.empty()) packed += " + ";
       packed += upper(std::string(ge::vfs::wrapping_name(w)));
     }
+    if (f.archive != nullptr) packed += (packed.empty() ? "" : " + ") + upper(f.archive);
     s += std::string(kSep) + packed;
   }
   if (f.truncated) s += std::string(kSep) + "CUT SHORT";

@@ -1,20 +1,31 @@
-// The packed formats' names and the archive pick (demo_pack.hpp).
+// A recording unwrapped, the plain names and the archive pick (demo_pack.hpp).
 //
-// ge:summary The packed extensions and the document names an archive's pick leaves out
-// ge:keywords packed_extension demo_name document readme nfo diz plain_extension
+// ge:summary A recording unwrapped, and the document names an archive's pick leaves out
+// ge:keywords unwrap_recording demo_name document readme nfo diz plain_extension
 // ge:skill shooter
 // ge:test tests/shooters_edge_demo_test.cpp
 #include "shooters_edge/client/demos/demo_pack.hpp"
 
 #include <algorithm>
+#include <utility>
+
+#include "shooters_edge/client/demos/demo_archive.hpp"
+#include "vfs/unpack.hpp"
 
 namespace shooters_edge::client {
 
-std::string packed_extension(DemoFormat base, bool voice) {
-  if (base == DemoFormat::single) return ".demz";
-  if (base == DemoFormat::q2) return ".dm2z";
-  if (voice) return voice_extension(base) + "z";
-  return base == DemoFormat::multiview ? ".mvdz" : ".qwdz";
+bool unwrap_recording(std::vector<uint8_t>& bytes, std::string& error) {
+  if (ge::vfs::wrapping_of(bytes) != ge::vfs::Wrapping::none) {
+    ge::vfs::Unpacked u;
+    if (!ge::vfs::unpack_one(std::move(bytes), u, error, demo_name)) return false;
+    bytes = std::move(u.bytes);
+  }
+  if (const DemoPacking* packing = demo_packing_of(bytes); packing != nullptr) {
+    std::vector<uint8_t> plain;
+    if (!packing->unpack(bytes, plain, error)) return false;
+    bytes = std::move(plain);
+  }
+  return true;
 }
 
 std::string plain_extension(DemoFormat base) {

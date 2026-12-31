@@ -1,13 +1,17 @@
 // The game's own `demos export` (cli/spec.cpp) is the engine's export over the game's formats:
 // a plain multiview recording and the replay file packed from it give the same recordings, one
-// a player, one player's by `--pov`, in another of the game's formats by `--as`.
+// a player, one player's by `--pov`, in another of the game's formats by `--as`. And `demos
+// convert` and `demos unpack` to QuakeWorld's own packing (`.mvdz`) and back, the same bytes each
+// way.
 //
 // ge:summary Test: secli demos export from a plain and a packed match, one player, another format
 // ge:keywords test secli demos-export replay-export pov as multiview replay-file
+// ge:keywords mvdz demos-convert demos-unpack
 // ge:skill agent-interface replay testing
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -98,5 +102,31 @@ TEST(demos_convert_says_what_makes_the_format_it_cannot) {
     CHECK(run({"demos", "convert", "old.dem", to}, out, root) != 0);
     CHECK_MSG(out.find("names no recording format") == std::string::npos, out);
   }
+  fs::remove_all(root, ec);
+}
+
+TEST(demos_go_to_the_games_own_packing_and_back) {
+  const fs::path root = fs::temp_directory_path() / "ge_secli_demos_packing";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "id1");
+  const auto rec = sc::write_multiview_match(sc::highlight_match());
+  std::ofstream(root / "id1" / "final.mvd", std::ios::binary)
+      .write(reinterpret_cast<const char*>(rec.data()), static_cast<std::streamsize>(rec.size()));
+  const auto same = [&](const char* name) {
+    std::ifstream in(root / "id1" / name, std::ios::binary);
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {}) == rec;
+  };
+  std::string out;
+  CHECK_MSG(run({"demos", "convert", "final.mvd", "small.mvdz"}, out, root) == 0, out);
+  CHECK(fs::file_size(root / "id1" / "small.mvdz") * 2 < rec.size());
+  CHECK_MSG(run({"demos", "convert", "small.mvdz", "again.mvd"}, out, root) == 0, out);
+  CHECK(same("again.mvd"));
+  CHECK_MSG(run({"demos", "unpack", "small.mvdz"}, out, root) == 0, out);
+  CHECK(same("small.mvd"));
+  CHECK_MSG(run({"demos", "pack", "final"}, out, root) == 0, out);
+  CHECK_MSG(run({"demos", "convert", "final.ged", "from-ged.mvdz"}, out, root) == 0, out);
+  CHECK(fs::file_size(root / "id1" / "from-ged.mvdz") ==
+        fs::file_size(root / "id1" / "small.mvdz"));
   fs::remove_all(root, ec);
 }
