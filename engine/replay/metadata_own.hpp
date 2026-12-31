@@ -2,11 +2,12 @@
 // list, a hub or a search has it with no file beside the demo and without playing it.
 //
 // WHERE. The final meta's word `metadata`, in the trailer at the file's end; the file's last 12
-// bytes say where the trailer begins, so one read of the last 64 KiB has it (a second read when
-// the trailer is longer). The value is the standard's JSON packed as one zstd frame; plain JSON is
-// read too. The JSON names the standard's version before
-// anything else, so a later reader knows how to read it (tests/golden/demo_metadata keeps a file of
-// every version). What the file cannot know of itself (its name, size, hash and time) is not in it.
+// bytes say where the trailer begins, so one read of the last 64 KiB has it (in a longer trailer
+// the word is picked out with the pictures before it stepped over, closing_words.hpp). The value is
+// the standard's JSON packed as one zstd frame; plain JSON is read too. The JSON names the
+// standard's version before anything else, so a later reader knows how to read it
+// (tests/golden/demo_metadata keeps a file of every version). What the file cannot know of itself
+// (its name, size, hash and time) is not in it.
 //
 // A recording CUT SHORT or still being written has no trailer and so none: its header still says
 // the map, the server and the start (`demo_of_stream`), and `write_own` closes such a file.
@@ -64,6 +65,7 @@ bool write_own(std::vector<uint8_t>& file, const Demo& demo, std::string& error)
 // The description of what is left when a demo is trimmed to [from_ms, to_ms): times counted from
 // the new start, matches outside gone, one the trim cuts marked so. Where a match loses its end,
 // its closing scores and statistics go too: nobody knows them at that moment without a new count.
-void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms);
+// `places`: where each match the demo had now stands in its list, -1 for one that is gone.
+void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms, std::vector<int>* places = nullptr);
 
 }  // namespace ge::replay::metadata

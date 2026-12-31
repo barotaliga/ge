@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "core/file_time.hpp"
+#include "replay/closing_words.hpp"
 #include "vfs/zstd.hpp"
 
 namespace ge::replay::metadata {
@@ -173,12 +174,18 @@ bool own_of_file(const fs::path& path, Demo& out) {
   else if (const std::optional<BlockPlace> p = find_block(bytes, size))
     begins = p->at;
   if (!begins || size - *begins > kMostTrailer) return false;
-  if (*begins < at) {
-    at = *begins;
-    if (!read_at(in, at, size - at, bytes)) return false;
-  }
   if (std::string why; !stream) {
+    if (*begins < at) {
+      at = *begins;
+      if (!read_at(in, at, size - at, bytes)) return false;
+    }
     if (!take_block(bytes, out, why, at)) return false;
+  } else if (*begins < at) {  // pictures, or a long index: the one word is picked out
+    std::string packed;
+    if (!closing_word(in, size, kMetadataWord, kMostTrailer, packed) ||
+        !unpack_own({reinterpret_cast<const uint8_t*>(packed.data()), packed.size()}, out, why) ||
+        says_too_little(out))
+      return false;
   } else {
     const std::optional<Trailer> end = read_trailer(bytes, at);
     if (!end || !take_own(end->meta, out)) return false;
@@ -193,48 +200,44 @@ bool own_of_file(const fs::path& path, Demo& out) {
 }
 
 bool write_own(std::vector<uint8_t>& file, const Demo& demo, std::string& error) {
-  StreamReader r;
-  if (!read_stream_header(file, r, error)) return false;
-  StreamWriter w;
-  w.header = r.header;
-  w.out = &file;
-  Meta final_meta;
-  size_t ends = r.at;
-  Demo d = demo;
-  if (std::optional<Trailer> t = read_trailer(file)) {
-    // One this program cannot read may be of a later version of the standard, and say more.
-    Demo had;
-    if (std::string why; !take_own(t->meta, had, why) && !why.empty()) {
-      error = "the metadata in it is left as it is: " + why;
-      return false;
-    }
-    ends = static_cast<size_t>(trailer_offset(file, static_cast<int64_t>(file.size())).value_or(0));
-    w.index = std::move(t->index);
-    final_meta = std::move(t->meta);
-  } else {
-    BlockPeek b;
-    std::string why;
-    while (ends < file.size() && peek_block(file, ends, b, why) > 0) {
-      w.index.push_back({static_cast<int64_t>(ends), b.time_ms, b.keyframe});
-      ends += b.size;
-    }
-    if (!d.recording) d.recording.emplace();
-    d.recording->complete = false;  // closed now, and still not all of it
-  }
-  put_own(final_meta, d);
-  file.resize(ends);
-  stream_finish(w, final_meta);
-  return true;
+  return reclose(
+      file,
+      [&](Meta& words, bool was_open, std::string& e) {
+        Demo d = demo;
+        if (was_open) {
+          if (!d.recording) d.recording.emplace();
+          d.recording->complete = false;  // closed now, and still not all of it
+        }
+        // One this program cannot read may be of a later version of the standard, and say more.
+        Demo had;
+        if (std::string why; !take_own(words, had, why) && !why.empty()) {
+          e = "the metadata in it is left as it is: " + why;
+          return false;
+        }
+        put_own(words, d);
+        return true;
+      },
+      error);
 }
 
-void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms) {
+void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms, std::vector<int>* places) {
   from_ms = std::max<int64_t>(from_ms, 0);
   if (demo.duration_ms) to_ms = std::min(to_ms, *demo.duration_ms);
   to_ms = std::max(to_ms, from_ms);
   const int64_t whole = demo.duration_ms.value_or(to_ms);
+  if (places) {
+    places->clear();
+    for (size_t i = 0; i < known(demo.matches).size(); i++) places->push_back(static_cast<int>(i));
+  }
   if (from_ms == 0 && demo.duration_ms && to_ms == whole) return;
   if (demo.matches) {
-    std::erase_if(*demo.matches, [&](Match& m) { return !cut_match(m, whole, from_ms, to_ms); });
+    int kept = 0;
+    size_t i = 0;
+    std::erase_if(*demo.matches, [&](Match& m) {
+      const bool stays = cut_match(m, whole, from_ms, to_ms);
+      if (places) (*places)[i++] = stays ? kept++ : -1;
+      return !stays;
+    });
     demo.maps.reset();
   }
   if (demo.players)

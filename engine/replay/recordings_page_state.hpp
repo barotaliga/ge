@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "replay/picture_shelf.hpp"
 #include "replay/recordings_page.hpp"
 
 namespace ge::replay {
@@ -91,6 +92,8 @@ struct RecordingsPage::State {
   };
   std::future<Copied> copying;
 
+  mutable PictureShelf shelf;  // `pictures()` reads on as it is asked
+
   ui::Vec2 pointer;
   bool been_over = false;  // it has been over the page
   std::string names_of;    // the recording whose names `boxes` has
@@ -139,6 +142,8 @@ struct RecordingsPage::State {
   int lit() const;
   const RecordingName* name_under(ui::Vec2 at) const;
   RecordingsResult play_name(const RecordingName& name);
+  int moment_under(ui::Vec2 at) const;
+  RecordingsResult play_moment(int moment);
   bool tell_recorders();
   Act own_view(const std::string& name, Act otherwise) const;
 

@@ -1,0 +1,26 @@
+{
+  "game": "demo",
+  "game_version": 1,
+  "opening": [
+    ["map", "e1"]
+  ],
+  "game_bytes": "",
+  "tracks": [
+    {"number": 1, "kind": 4, "packing": 0, "name": "raw"}
+  ],
+  "blocks": [
+    {"number": 0, "time": 0, "keyframe": true,
+      "pieces": [
+        {"track": 1, "time": 0, "bytes": "6869"},
+        {"track": 1, "time": 500, "bytes": "796f"}
+      ]
+    }
+  ],
+  "closing": [
+    ["duration_ms", "1000"]
+  ],
+  "index": [
+    {"place": 33, "time": 0, "keyframe": true}
+  ],
+  "complete": true
+}
