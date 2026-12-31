@@ -11,6 +11,7 @@
 
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_archive.hpp"
+#include "shooters_edge/client/demo_embed.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 
@@ -106,6 +107,8 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
     out.series_at = 0;
     return true;
   }
+  // What it says of itself inside is no part of it (demo_embed.hpp).
+  bytes.resize(demo_own_bytes(bytes).size());
   std::vector<std::pair<std::string, std::string>> q2_info;  // kQ2InfoMeta's keys
   if (ge::replay::is_stream(bytes)) {  // the replay file version 2 (.ged): back to the recording
     std::string no_keys;

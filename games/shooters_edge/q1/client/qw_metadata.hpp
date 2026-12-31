@@ -19,8 +19,11 @@
 // ge:test tests/shooters_edge_demo_metadata_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "replay/metadata_index.hpp"
 
@@ -32,5 +35,10 @@ class DemoWords;
 std::unique_ptr<DemoWords> qw_metadata_words(std::string_view name);
 
 extern const ge::replay::metadata::DemoReader kQwMetadataReader;
+
+// Puts `demo`'s description inside `file`, a .qwd, in a record after its closing message
+// (client/demo_embed.hpp). False with a line, and `file` as it was.
+bool qw_metadata_embed(std::vector<uint8_t>& file, std::string_view name,
+                       const ge::replay::metadata::Demo& demo, std::string& error);
 
 }  // namespace shooters_edge::client

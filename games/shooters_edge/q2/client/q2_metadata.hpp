@@ -18,8 +18,11 @@
 // ge:test tests/shooters_edge_demo_metadata_games_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "replay/metadata_index.hpp"
 
@@ -31,5 +34,10 @@ struct Demo;
 std::unique_ptr<DemoWords> q2_metadata_words(const Demo& d, std::string_view name);
 
 extern const ge::replay::metadata::DemoReader kQ2MetadataReader;
+
+// Puts `demo`'s description inside `file`, a .dm2, after its end mark
+// (client/demo_embed.hpp). False with a line, and `file` as it was.
+bool q2_metadata_embed(std::vector<uint8_t>& file, std::string_view name,
+                       const ge::replay::metadata::Demo& demo, std::string& error);
 
 }  // namespace shooters_edge::client

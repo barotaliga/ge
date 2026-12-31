@@ -17,6 +17,7 @@
 
 #include "replay/metadata_own.hpp"
 #include "server/record.hpp"
+#include "shooters_edge/client/demo_embed.hpp"
 #include "shooters_edge/client/demo_metadata.hpp"
 
 namespace shooters_edge::client {
@@ -349,6 +350,17 @@ void describe(std::span<const uint8_t> recording, const DemoPackOptions& options
 
 bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, std::string& error,
                const DemoPackOptions& options, DemoPackReport* report) {
+  // A description inside the demo is no part of it: the replay file tells its own, and takes from
+  // the demo's what no one can read off the game (a caller's own word stands before it).
+  if (const auto own = demo_own_bytes(recording); own.size() != recording.size()) {
+    DemoPackOptions told = options;
+    if (DemoSelf self = demo_self(recording); self.says) {
+      if (!told.told.start) told.told.start = std::move(self.told.start);
+      if (!told.told.title) told.told.title = std::move(self.told.title);
+      if (!told.told.tags) told.told.tags = std::move(self.told.tags);
+    }
+    return pack_demo(own, out, error, told, report);
+  }
   DemoPackReport rep;
   gr::StreamHeader h;
   h.game = kGame;
