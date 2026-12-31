@@ -31,6 +31,7 @@
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/page_letters.hpp"
+#include "shooters_edge/menu/page_room.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 
 namespace shooters_edge::menu {
@@ -224,13 +225,25 @@ inline bool column_page(const ui::Page& page, const Q3MenuArt& art) {
   return tall > 0 && tall <= kColumnFloor - kColumnTop + 2 * kColumnPitch;
 }
 
-// The 640 x 480 screen in a window: as tall as the window, centred.
+// `l` in the window for a page whose rows are `needs` screen px taller than the screen's own room
+// for them, at the player's size (page_room.hpp).
+inline void take_room(const OwnLookFrame& frame, Q3Layout& l, float needs) {
+  const auto width = static_cast<float>(frame.width), height = static_cast<float>(frame.height);
+  const float full = std::min(width / kScreenW, height / kScreenH);
+  l.scale = full * frame.size.clamped();
+  const PageRoom room =
+      page_room(frame.height, full, l.scale, kScreenW, kScreenH, needs, frame.size);
+  l.more_down = room.down;
+  l.more_across = room.down > 0 ? room.across : 0;  // a page that fits keeps its frame round it
+  l.x = (width - kScreenW * l.scale) / 2;
+  l.y = (height - kScreenH * l.scale) / 2 - room.lift * l.scale;
+}
+
+// The 640 x 480 screen in a window: as tall as the window or as the player wants it, centred.
 inline Q3Layout screen_of(const OwnLookFrame& frame) {
   Q3Layout l;
-  const auto width = static_cast<float>(frame.width), height = static_cast<float>(frame.height);
-  l.scale = std::min(width / kScreenW, height / kScreenH) * frame.size.clamped();
-  l.x = (width - kScreenW * l.scale) / 2;
-  l.y = (height - kScreenH * l.scale) / 2;
+  take_room(frame, l, 0);
+  l.more_across = 0;
   return l;
 }
 

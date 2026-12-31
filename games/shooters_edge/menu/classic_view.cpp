@@ -15,6 +15,7 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/menu/page_room.hpp"
 #include "shooters_edge/menu/question_page.hpp"
 
 namespace shooters_edge::menu {
@@ -166,24 +167,27 @@ ClassicLayout classic_screen(int width, int height) {
   return classic_screen(width, height, kScreenH, 0, 1);
 }
 
-ClassicLayout classic_screen(const ClassicArt& art, int width, int height) {
+ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height, float needs) {
   const float tall = art.screen_height(), share = art.size.clamped();
+  const float full = classic_screen(width, height, tall, 0, 1).scale;
   const float want =
-      art.scale > 0 || share >= 1
-          ? art.scale
-          : std::max(1.0f, std::round(classic_screen(width, height, tall, 0, 1).scale * share));
-  return classic_screen(width, height, tall, want, 1);
+      art.scale > 0 || share >= 1 ? art.scale : std::max(1.0f, std::round(full * share));
+  ClassicLayout l = classic_screen(width, height, tall, want, 1);
+  ui::MenuSize size = art.size;
+  size.fill = size.fill && art.modern;  // the game's own pages have their own places
+  // A smaller menu has the whole window, the edges a size in whole steps leaves over too.
+  const float fits =
+      std::min(static_cast<float>(width) / kScreenW, static_cast<float>(height) / tall);
+  const PageRoom room = page_room(height, share < 1 ? std::max(full, fits) : full, l.scale,
+                                  kScreenW, tall, std::ceil(std::max(needs, 0.0f)), size);
+  l.more_down = std::floor(room.down + 0.01f);
+  l.more_across = std::floor(room.across);
+  l.y -= std::floor(room.lift + 0.01f) * l.scale;
+  return l;
 }
 
-ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height) {
-  ClassicLayout l = classic_screen(art, width, height);
-  const float tall = art.screen_height();
-  const float freed = classic_screen(width, height, tall, 0, 1).scale / l.scale - 1;
-  if (!art.modern || !art.size.fill || freed <= 0) return l;
-  l.more_down = std::floor(freed * tall);
-  l.more_across = std::floor(freed * kScreenW);
-  l.y -= std::floor(l.more_down / 2) * l.scale;
-  return l;
+ClassicLayout classic_screen(const ClassicArt& art, int width, int height) {
+  return classic_page_screen(art, width, height, 0);
 }
 
 namespace {
@@ -220,8 +224,14 @@ void scroll_rows(const ui::Page& page, ClassicLayout& l, float bottom) {
 ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
   const ui::Page& page = menu.top();
   const bool asks = page.id == "quit" || page.id == "newgame";
-  ClassicLayout l =
-      asks ? classic_screen(art, width, height) : classic_page_screen(art, width, height);
+  const auto apart = [&art](const ui::Item& it, float row) {  // a heading stands apart
+    return art.modern && heading_row(it) && row > kRowTop ? 4.0f : 0.0f;
+  };
+  float foot = kRowTop;  // where the rows end, all of them drawn
+  if (!asks)
+    for (size_t i = 0; i < page.items.size(); i++)
+      if (drawn(page.items[i]) && menu.shown(page, i)) foot += 8 + apart(page.items[i], foot);
+  ClassicLayout l = classic_page_screen(art, width, height, asks ? 0 : foot - kModernFoot);
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
   l.pages = art.pages;
@@ -232,7 +242,7 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
     if (!drawn(it) || !menu.shown(page, i)) continue;
-    if (l.modern && heading_row(it) && row > kRowTop) row += 4;  // a heading stands apart
+    row += apart(it, row);
     l.items[i] = {l.x + 16 * l.scale, l.y + row * l.scale, (kScreenW - 32) * l.scale, 8 * l.scale};
     row += 8;
     // The game's quit question of several lines: its lines in the box, the answers `gap` under.

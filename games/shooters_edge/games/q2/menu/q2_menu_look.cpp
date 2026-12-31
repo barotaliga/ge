@@ -174,29 +174,42 @@ int focus_of(const ui::Page& page) {
   return focused;
 }
 
-// The rows of a modern page (`kModernPlace`): what the mode shows, a heading in the second set with
-// a little room over it, as many rows round the focus as the page holds.
-void draw_modern(const ClassicPen& pen, const ui::Menu& menu, double t,
-                 std::vector<ui::Rect>* hits) {
-  const ui::Page& page = menu.top();
-  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
-  const int focused = focus_of(page);
-  constexpr float kHeadingGap = 4;
+// A modern page's rows as the mode shows them, each `y` classic px under the first; a heading has a
+// little room over it.
+struct ModernRows {
   struct Row {
     size_t item;
     float y;
   };
   std::vector<Row> rows;
-  float down = 0;
-  size_t focus_row = 0;
+  size_t focus = 0;  // the focused one, in `rows`
+  float tall = 0;
+};
+ModernRows modern_rows(const ui::Menu& menu) {
+  constexpr float kHeadingGap = 4;
+  const ui::Page& page = menu.top();
+  const int focused = focus_of(page);
+  ModernRows out;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
     if (hidden(it) || !menu.shown(page, i)) continue;
-    if (heading_row(it) && !rows.empty()) down += kHeadingGap;
-    if (static_cast<int>(i) == focused) focus_row = rows.size();
-    rows.push_back({i, down});
-    down += kRowStep;
+    if (heading_row(it) && !out.rows.empty()) out.tall += kHeadingGap;
+    if (static_cast<int>(i) == focused) out.focus = out.rows.size();
+    out.rows.push_back({i, out.tall});
+    out.tall += kRowStep;
   }
+  return out;
+}
+
+// The rows of a modern page (`kModernPlace`): a heading in the second set, as many rows round the
+// focus as the page holds.
+void draw_modern(const ClassicPen& pen, const ui::Page& page, const ModernRows& all, double t,
+                 std::vector<ui::Rect>* hits) {
+  const std::vector<ModernRows::Row>& rows = all.rows;
+  const size_t focus_row = all.focus;
+  const float down = all.tall;
+  const bool blink = static_cast<int64_t>(t * 4) % 2 != 0;
+  const int focused = focus_of(page);
   if (rows.empty()) return;
   const float room = kModernFoot - kModernTop + pen.l.more_down;
   size_t first = 0;
@@ -579,12 +592,14 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
                       page.id != "newgame" &&
                       std::ranges::find(kOwnLayouts, page.id) == std::end(kOwnLayouts);
   if (modern && !art.glyphs.empty()) {
-    const ClassicLayout l = classic_page_screen(art, f.width, f.height);
+    const ModernRows rows = modern_rows(menu);
+    const ClassicLayout l =
+        classic_page_screen(art, f.width, f.height, rows.tall - (kModernFoot - kModernTop));
     const ClassicPen pen{dl, art, l};
     fade(dl, l, f.soft);
     if (hits != nullptr) hits->assign(page.items.size(), {});
     q2_classic_title(pen, {.page = page.id, .words = page.title});
-    draw_modern(pen, menu, f.t, hits);
+    draw_modern(pen, page, rows, f.t, hits);
     modern_hint(pen, page);
     return true;
   }

@@ -304,8 +304,10 @@ A picture of the held weapon follows these rows as they change.
 |---|---|---|---|
 | Menu | Modern, Original | `menu_modern` | S |
 | Menu Look | the game's own, Shooter's Edge | `cr_menu` | S |
-| Menu Size | 50 to 100 % | `menu_scale` (part d) | S |
-| Use Free Space | Off, On | `menu_fill` (part d) | A |
+| Menu Size | 50 to 100 % | `menu_scale` | S |
+| Use Free Space | Off, On | `menu_fill` | A |
+| Menu Padding | 0 to 25 % | `menu_padding` | S |
+| Menu Position | Centre, Top | `menu_align` | S |
 | Demo Behind Menu | Off, On | `menu_attract` | A |
 
 ### 3.6 HUD
@@ -425,6 +427,8 @@ Two questions, one setting each:
 - Stays each game's own: the scoreboard, loading screen, credits, end-of-level report, Quake III's single player tiers, and Wolfenstein's briefing, notebook and class screen.
 
 **`menu_scale`**: 1 = the menu fills the height of the window, as now. 0.5 = half as large, as a menu on a 640x480 screen in old Quake. **`menu_fill 1`** (default): the freed space is used, so more rows fit and long values get room. At size 1 it changes nothing.
+
+**A page takes only the room its rows need** (`menu/page_room.hpp`), so a short page stays one block: title, rows and the line about the row together. **`menu_align`** stands that block in the middle of the window (0) or at its top (1). **`menu_padding`** (0.05: 5 % of the window's height) is kept free at the edges, by a long page and by one at the top. Both do nothing at size 1. The server list and the demos pages follow `menu_scale` and use the whole window, so these two leave them alone.
 
 | Game | `menu_scale` | `menu_fill` | Why |
 |---|---|---|---|
