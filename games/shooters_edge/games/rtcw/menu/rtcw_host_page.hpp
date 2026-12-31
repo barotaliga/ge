@@ -17,6 +17,11 @@
 namespace shooters_edge::menu {
 
 inline constexpr std::string_view kRtcwHostPage = "match";
+// The same page in the modern menu (rtcw_modern.cpp): the same rows and values under its names.
+inline constexpr std::string_view kRtcwModernHostPage = "hostmatch";
+constexpr bool rtcw_host_page(std::string_view page) {
+  return page == kRtcwHostPage || page == kRtcwModernHostPage;
+}
 
 std::span<const Entry> rtcw_host_rows();
 // The page's maps: the multiplayer packs' own.

@@ -40,5 +40,9 @@ inline constexpr Choice kRtcwMatchTypes[] = {
     {"OBJECTIVE", "5"}, {"STOPWATCH", "6"}, {"CHECKPOINT", "7"}, {"CAPTURE & HOLD", "8"}};
 
 const MenuTable& rtcw_menu();
+// The keys its controls pages offer.
+std::span<const Control> rtcw_keys();
+// Its part of the modern menu (rtcw_modern.cpp).
+const ModernParts& rtcw_modern_parts();
 
 }  // namespace shooters_edge::menu

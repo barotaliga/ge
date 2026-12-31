@@ -54,14 +54,15 @@ constexpr Control kKeys[] = {
     {"weapprev", "Previous Weapon", "Shoot"},
     {"weapnextinbank", "Next In Bank", "Shoot"},
     {"weapprevinbank", "Previous In Bank", "Shoot"},
-    {"weaponbank 1", "Knife", "Shoot"},
-    {"weaponbank 2", "Pistols", "Shoot"},
-    {"weaponbank 3", "Light Machineguns", "Shoot"},
-    {"weaponbank 4", "Rifles", "Shoot"},
-    {"weaponbank 5", "Heavy Machineguns", "Shoot"},
-    {"weaponbank 6", "Grenades", "Shoot"},
-    {"weaponbank 7", "Rockets", "Shoot"},
-    {"weaponbank 8", "Venom", "Shoot"},
+    // 1 to 8 are the window's own keys in every game; here `weapon n` turns within its kind too.
+    {"weapon 1", "Knife", "Shoot"},
+    {"weapon 2", "Pistols", "Shoot"},
+    {"weapon 3", "Light Machineguns", "Shoot"},
+    {"weapon 4", "Rifles", "Shoot"},
+    {"weapon 5", "Heavy Machineguns", "Shoot"},
+    {"weapon 6", "Grenades", "Shoot"},
+    {"weapon 7", "Rockets", "Shoot"},
+    {"weapon 8", "Venom", "Shoot"},
     {"weaponbank 9", "Flamethrower", "Shoot"},
     {"weaponbank 10", "Tesla", "Shoot"},
     {"+activate", "Activate", "Misc"},
@@ -363,29 +364,41 @@ bool left_out(const Entry& e) {
          (e.page == "options" && e.id == "viewsize");
 }
 
-// The strip's first two words are a match's or the campaign's.
+// What the page ESCAPE opens has of a match's rows and of the campaign's: the first words of the
+// game's own strip, and under RESUME in the modern menu.
 constexpr std::string_view kMatchWords[] = {"sides", "vote"}, kCampaignWords[] = {"save", "load"};
 
 void fill_strip(const Host& host, ge::ui::Page& page) {
-  const auto listed = [](std::span<const std::string_view> words, const ge::ui::Item& it) {
-    return std::ranges::find(words, it.id) != words.end();
+  const auto listed = [](std::span<const std::string_view> words, std::string_view id) {
+    return std::ranges::find(words, id) != words.end();
   };
+  const auto is = [&page](int at, std::string_view id) {
+    return at >= 0 && size_t(at) < page.items.size() && page.items[size_t(at)].id == id;
+  };
+  const std::string was = page.focus >= 0 && size_t(page.focus) < page.items.size()
+                              ? page.items[size_t(page.focus)].id
+                              : std::string();
   std::erase_if(page.items, [&](const ge::ui::Item& it) {
-    return listed(kMatchWords, it) || listed(kCampaignWords, it);
+    return listed(kMatchWords, it.id) || listed(kCampaignWords, it.id);
   });
-  auto at = page.items.begin();
-  for (const Entry& e : kRows) {
+  const MenuTable& table = table_of(host);
+  auto at = page.items.begin() + (table.modern_tree && is(0, "back") ? 1 : 0);
+  for (const Entry& e : table.entries) {
+    if (e.page != page.id || !listed(rtcw_menu_now().match ? kMatchWords : kCampaignWords, e.id))
+      continue;
     ge::ui::Item it;
     it.id = e.id;
-    if (e.page != page.id || !listed(rtcw_menu_now().match ? kMatchWords : kCampaignWords, it))
-      continue;
     it.text = e.text;
     it.opens = e.opens;
+    if (table.modern_tree) it.hint = e.hint;
     it.disabled = (!e.needs.empty() && !host_knows(host, e.needs)) ||
                   (it.id == "vote" && (rtcw_menu_now().votable & hud::kRtcwVoteAll) == 0);
     at = std::next(page.items.insert(at, std::move(it)));
   }
   page.focus = -1;
+  if (table.modern_tree)  // read again while it is up: the row in focus stays in focus
+    for (size_t i = 0; i < page.items.size(); ++i)
+      if (page.items[i].id == was) page.focus = int(i);
 }
 
 void offer(ge::ui::Page& page, std::string_view row, std::vector<std::string> choices) {
@@ -431,7 +444,7 @@ void fill_vote(const Host& host, ge::ui::Page& page) {
 void fill(const Host& host, ge::ui::Page& page) {
   if (page.id == "game" && host.reading) fill_strip(host, page);
   if (page.id == "vote" && host.reading) fill_vote(host, page);
-  if (page.id == kRtcwHostPage && host.reading) rtcw_fill_host_page(host, page);
+  if (rtcw_host_page(page.id) && host.reading) rtcw_fill_host_page(host, page);
 }
 
 // What a vote's button asks for, "" when nothing is chosen. A player is voted out by his number, as
@@ -452,7 +465,7 @@ std::string vote_line(const ge::ui::Page& page, std::string_view button) {
 
 bool act(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
   const bool start =
-      e.kind == ge::ui::EventKind::activated && e.page == kRtcwHostPage && e.item == "start";
+      e.kind == ge::ui::EventKind::activated && rtcw_host_page(e.page) && e.item == "start";
   const bool vote = e.kind == ge::ui::EventKind::activated && e.page == "vote" &&
                     (e.item == "ask_kick" || e.item == "ask_type");
   const ge::ui::Page* page = menu.page(e.page);
@@ -491,6 +504,8 @@ RtcwMenuNow& rtcw_menu_now() {
   static RtcwMenuNow now;
   return now;
 }
+
+std::span<const Control> rtcw_keys() { return kKeys; }
 
 const MenuTable& rtcw_menu() {
   static const MenuTable& shared = classic_menu();
@@ -544,6 +559,7 @@ const MenuTable& rtcw_menu() {
     t.save_pictures = pictures_of;
     t.fill = fill;
     t.act = act;
+    t.modern = &rtcw_modern_parts();
     return t;
   }();
   return table;
