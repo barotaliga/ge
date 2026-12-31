@@ -156,6 +156,6 @@ std::unique_ptr<DemoWords> q1_metadata_words(std::string_view name) {
 }
 
 const md::DemoReader kQ1MetadataReader{
-    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata};
+    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata, .embed = &q1_metadata_embed};
 
 }  // namespace shooters_edge::client

@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q1/net/qw_game.hpp"
 
 #include "replay/metadata.hpp"
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/games/q1/net/qw_game_internal.hpp"
 #include "shooters_edge/games/q1/net/qw_stats.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -387,11 +388,15 @@ bool match_report(void* g, ge::net::MatchReport& out) {
 }
 
 // That match in the standard's words (docs/demo-metadata).
-void demo_match(const void* g, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
-                ge::replay::metadata::Match& match) {
+void demo_game(const void* g, ge::replay::metadata::Demo& demo) {
   const std::string& folder = static_cast<const Game*>(g)->cfg.gamedir;
   demo.game = "quakeworld";
   if (!folder.empty() && folder != "id1" && folder != "qw") demo.mod.emplace().id = folder;
+}
+
+void demo_match(const void* g, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
+                ge::replay::metadata::Match& match) {
+  demo_game(g, demo);
   sv::ReportNames names;
   names.weapons = {"axe", "sg", "ssg", "ng", "sng", "gl", "rl", "lg"};
   names.items = {"armor_green", "armor_yellow", "armor_red", "health_100", "quad", "pent", "ring"};
@@ -453,14 +458,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   if (!game.qw) return;
   status_players(*game.qw, st.players);
   if (number("teamplay") == 0) return;
-  // The teams, each with its players' frags, in the order they are met.
-  for (const ge::net::StatusPlayer& p : st.players) {
-    if ((p.flags & ge::net::kPlayerSpectator) != 0 || p.team.empty()) continue;
-    auto t = std::find_if(st.teams.begin(), st.teams.end(),
-                          [&](const ge::net::StatusTeam& x) { return x.name == p.team; });
-    if (t == st.teams.end()) t = st.teams.insert(t, {.name = p.team});
-    t->score += p.score;
-  }
+  status_teams(st);
 }
 
 // What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
@@ -643,6 +641,8 @@ gs::ServerGame make() {
   g.listing = listing_protocol("qw");
   g.match_report = match_report;
   g.demo_match = demo_match;
+  g.demo_game = demo_game;
+  g.plain_name = [](std::string_view raw) { return ge::classic::plain_text(raw); };
   g.phase = phase;
   g.sheet = [](const void* game, int, gs::SettingsSheet& out) {
     sheet_rows(*static_cast<const Game*>(game), out);

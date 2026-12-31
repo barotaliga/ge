@@ -111,6 +111,16 @@ struct Entry {                 // NOLINT(clang-analyzer-optin.performance.Paddin
   std::string_view starts = {};
   // action: a sound it plays when picked, by its name in the game's sound folder ("" none)
   std::string_view sound = {};
+  bool advanced = false;        // shown only in the Advanced menu (`menu_advanced`)
+  std::string_view words = {};  // more words a search finds it by, split by spaces
+  // A choice that stands for several settings at once: each choice's value is `<cvar> <value>`
+  // pairs split by ';', the row shows the first choice whose every pair holds, and picking one
+  // writes all of them. `needs` names the first, which holds and dims the row.
+  bool pairs = false;
+  // A choice whose setting may hold more than the choices offer (a number typed in the console):
+  // a value none of them has is shown as it is, after them, and picking it writes nothing.
+  bool open = false;
+  double shows = 1;  // slider: the row's number is the setting's times this (100: a percentage)
 };
 
 // A page of a menu: its id and its title ("" for the root, which shows the game's own picture).
@@ -186,6 +196,12 @@ struct MenuTable {
   // CUSTOMIZE CONTROLS' moves in the game's own order and words (controls_page.hpp); empty: the
   // moves every game shares (`controls()`).
   std::span<const Control> controls = {};
+  // THE MODERN MENU (modern/modern_menu.hpp, `menu_modern`): what this game adds to the pages
+  // every game shares; null: it has none, and its own pages always show.
+  const struct ModernParts* modern = nullptr;
+  // This is a modern menu's table: the controls are one page under headings (`Control::tab`), and
+  // the pages built here have their titles in the modern menu's letters.
+  bool modern_tree = false;
   // The game's own menu sounds, under its sounds folder; null: the shell's
   // (client/sound/menu_sound.hpp).
   const struct MenuSoundNames* sounds = nullptr;
@@ -206,7 +222,7 @@ struct MenuSoundNames {
 inline const MenuTable& game_table(const MenuTable& t) { return t.over != nullptr ? *t.over : t; }
 // The moves CUSTOMIZE CONTROLS shows for `t`: its game's own, else the shared ones.
 inline std::span<const Control> controls_of(const MenuTable& t) {
-  const std::span<const Control> own = game_table(t).controls;
+  const std::span<const Control> own = t.controls.empty() ? game_table(t).controls : t.controls;
   return own.empty() ? controls() : own;
 }
 // The shell's classic pages (an empty slot "--- UNUSED SLOT ---"): every game's fallback, and the
@@ -266,6 +282,8 @@ struct Host {
   // The mouse pointers the menu's game offers (pointers.hpp; null: none), named on the `m_pointer`
   // row.
   const PointerSet* pointers = nullptr;
+  // `r_quality auto` picks the level (quality.hpp), so the modern QUALITY row says so.
+  bool quality_auto = false;
   // The player's crosshair (null: none): what the `r_crosshair` row's preview shows
   // (crosshair_preview.hpp).
   const ge::hud::CrosshairSettings* crosshair = nullptr;
@@ -353,5 +371,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host);
 // Each client setting the menu shows put back to its default, and every key to the game's layout
 // where the console has `bind_defaults` (OPTIONS ▸ RESET TO DEFAULTS).
 void reset_defaults(Host& host);
+// Only `page`'s settings (the keys with the controls' page).
+void reset_page(Host& host, std::string_view page);
 
 }  // namespace shooters_edge::menu

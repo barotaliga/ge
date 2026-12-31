@@ -24,6 +24,8 @@ inline constexpr std::string_view kUnusedSlot = "--- UNUSED SLOT ---";
 inline constexpr size_t kSlotCharsQuake = 39;
 
 const MenuTable& q1_menu();
+// Its part of the modern menu (q1_modern.cpp).
+const ModernParts& q1_modern_parts();
 // Its eight quit boxes, four lines of 24 characters each.
 std::span<const QuitJoke> q1_quit_jokes();
 

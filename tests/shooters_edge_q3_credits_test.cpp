@@ -86,6 +86,7 @@ TEST(a_key_on_the_credits_in_the_window_quits) {
   });
   sm::GameMenu g;
   g.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &con, .table = &sm::q3_menu()};
   g.show(host, "quit");
@@ -132,6 +133,7 @@ TEST(a_game_left_for_a_reason_shows_it_on_the_main_page_until_a_key) {
   ge::console::Console con;
   sm::GameMenu g;
   g.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   con.cvars().add({.name = "com_errorMessage", .kind = ge::console::CvarKind::text});
   sm::Host host{.console = &con, .table = &sm::q3_menu()};

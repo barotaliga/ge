@@ -14,5 +14,7 @@ namespace shooters_edge::menu {
 
 // Quake II's pages over Quake's, with our own words for an empty slot.
 const MenuTable& q2_menu();
+// Its part of the modern menu (q2_modern.cpp).
+const ModernParts& q2_modern_parts();
 
 }  // namespace shooters_edge::menu

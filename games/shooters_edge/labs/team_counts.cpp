@@ -25,6 +25,9 @@
 #include "shooters_edge/labs/team_finger.hpp"
 #include "shooters_edge/labs/team_items.hpp"
 
+// The match it reports on is recorded by this module (se_team_lab.cpp).
+// needs-module: shooters_edge/games/q1
+
 namespace shooters_edge::labs::se_team {
 
 namespace gl = ge::lab;

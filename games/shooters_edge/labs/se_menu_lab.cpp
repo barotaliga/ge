@@ -176,6 +176,7 @@ struct Game {
     }
     shooters_edge::view::add_view_cvars(con.cvars(), view);
     menu.add_cvars(con);
+    con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
     // The window's picture, air and user-info cvars (app/look.cpp, bsp/app/bsp_air.cpp
     // and client/window/main.cpp register them on the GPU's side) as stand-ins at their defaults.
     for (const auto& [name, value] : kWindowCvars)
