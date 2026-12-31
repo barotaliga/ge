@@ -92,13 +92,13 @@ std::string RecordingsPage::label(size_t i) const {
 }
 
 bool RecordingsPage::favourite(size_t i) const {
-  const RecordingMark* m = st_->mark(row(i));
+  const auto m = st_->mark(st_->found[i]);
   return m != nullptr && m->favourite;
 }
 
 bool RecordingsPage::faded(size_t i) const {
   if (row(i).read == ReadState::refused) return true;
-  const RecordingMark* m = st_->mark(row(i));
+  const auto m = st_->mark(st_->found[i]);
   return m != nullptr && m->finished;
 }
 

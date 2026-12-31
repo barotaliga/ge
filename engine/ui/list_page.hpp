@@ -89,6 +89,7 @@ struct PageRow {
   bool rule = false;       // a thin line under it: its group ends here
   bool tied = false;       // with the next row: a line at their left edge
   std::string whole = {};  // one text across every column, in place of the cells
+  std::string aside = {};  // at the right of the column that rests, where its words leave room
 };
 
 // Draws words where they fit and remembers where, for a page and for a panel a game draws in it.

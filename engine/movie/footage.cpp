@@ -42,6 +42,13 @@ int Footage::player(std::string_view named) const {
   return -1;
 }
 
+bool leapt(const Taken& from, const Taken& to) {
+  constexpr double kElsewhere = 64;
+  const double far =
+      core::hypot3(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z);
+  return far > kLeap * (to.at_s - from.at_s) || (!from.there && to.there && far > kElsewhere);
+}
+
 Taken taken_at(const FootagePlayer& player, double at_s) {
   const std::vector<Taken>& f = player.frames;
   if (f.empty()) return {at_s, {}, 0, 0, false};
@@ -51,8 +58,7 @@ Taken taken_at(const FootagePlayer& player, double at_s) {
   if (next == f.end()) return a;
   const Taken& b = *next;
   const double gap = b.at_s - a.at_s;
-  const double far = core::hypot3(b.pos.x - a.pos.x, b.pos.y - a.pos.y, b.pos.z - a.pos.z);
-  if (gap <= 0 || far > kLeap * gap || a.there != b.there) return a;
+  if (gap <= 0 || leapt(a, b) || a.there != b.there) return a;
   const double t = (at_s - a.at_s) / gap;
   Taken out = a;
   out.at_s = at_s;

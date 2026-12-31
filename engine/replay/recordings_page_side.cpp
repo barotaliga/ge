@@ -136,6 +136,7 @@ void RecordingsPage::State::tell_moments() {
 
 void RecordingsPage::State::tell_players() {
   side_title = "WATCH THROUGH A PLAYER";
+  if (tell_recorders()) return;
   if (told == nullptr || told->state == RecordingStory::State::reading) {
     side_note = "Reading the demo ...";
     return;
@@ -151,7 +152,8 @@ void RecordingsPage::State::tell_players() {
   for (const RecordingEyes& e : told->players) {
     side_rows.push_back({e.score == kNoFigure ? "" : std::to_string(e.score),
                          plain ? plain(e.name) : e.name, plain ? plain(e.team) : e.team});
-    side_acts.push_back({.kind = Act::Kind::eyes, .eyes = e.number, .found = found[at]});
+    side_acts.push_back(
+        own_view(e.name, {.kind = Act::Kind::eyes, .eyes = e.number, .found = found[at]}));
   }
 }
 
@@ -300,7 +302,7 @@ RecordingsResult RecordingsPage::State::act(const Act& a) {
     case Act::Kind::from:
       return play(a.found, {.from_ms = a.from_ms});
     case Act::Kind::eyes:
-      return play(a.found, {.from_ms = 0, .eyes = a.eyes});
+      return play(a.found, {.from_ms = 0, .eyes = a.eyes, .who = a.who});
     case Act::Kind::play:
       return play(a.found, {.from_ms = goes_on_at(facts(a.found))});
     case Act::Kind::ask:
