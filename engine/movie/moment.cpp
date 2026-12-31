@@ -514,12 +514,14 @@ struct Filming {
     if (!plan.stage.clear || trails.empty()) return now.eye;
     constexpr int kHalf = static_cast<int>(kGive / (kTick * 0.999)), kAll = kHalf * 4 + 3;
     const int first = static_cast<int>(std::floor(t / kTick)) - kHalf * 2;
-    const Stretch* st = plan.stretch(t);  // never into the next scene: it may be another map
+    // Never into the next scene: it may be another map.
+    const Stretch* st = plan.stretch(std::min(t, plan.seconds - 1e-6));
+    const Footage* walls = st ? &plan.footage[size_t(st->footage)] : nullptr;
     std::array<double, kAll> clear;
     for (int i = 0; i < kAll; i++) {
       const double when = std::max(0.0, (first + i) * kTick);
       const Open o = open(st ? core::clamp(when, st->from_s, st->to_s - 1e-6) : when);
-      const double c1 = o.bound > 0 ? plan.stage.clear(o.head, o.eye) : 1;
+      const double c1 = o.bound > 0 ? plan.stage.clear(o.head, o.eye, walls) : 1;
       clear[size_t(i)] = c1 < 1 ? core::lerp(1, std::max(0.1, c1 * 0.92), o.bound) : 1;
     }
     double sum = 0;

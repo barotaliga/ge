@@ -42,6 +42,7 @@
 #include "capture/codecs.hpp"
 #include "capture/interleave.hpp"
 #include "capture/mux.hpp"
+#include "capture/platform_audio.hpp"
 #include "capture/video.hpp"
 #include "lab/raster.hpp"
 #include "play/game.hpp"
@@ -65,6 +66,10 @@ struct AvExportOptions {
   int audio_bitrate = 128000;     // av1: Opus's bits a second
   double key_seconds = 2;         // between two key pictures
   bool edit_list = true;          // matroska.hpp's
+  bool whole = false;             // matroska.hpp's: an MP4 with its index first
+  // The system's AAC beside H.264 or HEVC where it has an encoder, since phones that play those
+  // may not play Opus. Else Opus.
+  bool aac = false;
 };
 
 // The sample step `at`'s events sound at: (at - from) * rate / hz, rounded.
@@ -95,6 +100,10 @@ class AvExport {
   int64_t bytes() const { return mux_.written(); }
   const std::vector<uint8_t>& memory() const { return mux_.bytes(); }
   std::string_view doc_type() const { return doc_type_; }
+  // Whether what plays anywhere is in it: H.264 with AAC.
+  bool plays_anywhere() const {
+    return coded_ && video_.codec() == VideoCodec::kH264 && (aac_on_ || !synth_);
+  }
   // The video track's codec id as the container names it ("V_UNCOMPRESSED" when none).
   std::string_view video_codec() const {
     return coded_ ? video_.matroska_codec() : std::string_view("V_UNCOMPRESSED");
@@ -102,6 +111,9 @@ class AvExport {
 
  private:
   void render_to(int64_t sample);
+  int64_t next_sound() const;
+  // AAC's delay taken off: whole packets of it left out, since a player starts at the first.
+  void drop_early();
   bool emit_sound(int64_t to, std::string& error);
   // The packets held, in time order: all of them when `all`, else every one nothing still to be
   // encoded can come before.
@@ -122,7 +134,10 @@ class AvExport {
   bool coded_ = false;  // a codec named
   VideoEncoder video_;
   OpusEncoder opus_;
-  Interleave held_;  // encoded, not yet written
+  PlatformAac aac_;
+  bool aac_on_ = false;
+  size_t early_ = 0;  // AAC packets still to be left out: all before the first sample
+  Interleave held_;   // encoded, not yet written
 };
 
 }  // namespace ge::capture

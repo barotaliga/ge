@@ -3,6 +3,7 @@
 //
 // ge:summary The map's fires as flames: the preset by kind, the base, the light's level, bonfires
 // ge:keywords brush bsp torch flame fire bsp_fires bonfire sparks place_fires fire_air lantern
+// ge:keywords bend_fires fire_lean passing-wind
 // ge:skill bsp render
 // ge:test tests/bsp_bsp_flames_test.cpp
 #include "bsp/app/bsp_flames.hpp"
@@ -184,12 +185,55 @@ void fire_sway(const PointLight& l, double t_s, const FireLook& look, float out[
   }
 }
 
+void fire_middle(const PointLight& l, bool bonfires, double out[3]) {
+  base_of(l, out);
+  out[1] += kGasMiddle * fire_height(l, bonfires) * kUnitM;
+}
+
+bool bend_fires(const Scene& scene, const FireLook& look, FireAirFn air, const void* ctx,
+                double dt_s, std::vector<render::FlameBend>& bends) {
+  // Leaning less than this (m/s of wind, and of its change a second), a flame stands.
+  constexpr float kStands = 0.004f;
+  bool leans = false;
+  bends.resize(scene.lights.size());
+  for (size_t i = 0; i < bends.size(); ++i) {
+    const PointLight& l = scene.lights[i];
+    if (l.fire == Fire::none) continue;
+    double at[3], moves[3] = {0, 0, 0};
+    fire_middle(l, look.bonfires, at);
+    air(ctx, at, moves);
+    render::FlameBend& b = bends[i];
+    const bool still = moves[0] == 0 && moves[2] == 0;
+    if (still && b.wind[0] == 0 && b.wind[1] == 0 && b.rate[0] == 0 && b.rate[1] == 0) continue;
+    render::Flame f = fire_flame(l, look, at, 0);
+    render::bend_flame(f, b, moves, dt_s);
+    if (still && std::fabs(b.wind[0]) < kStands && std::fabs(b.wind[1]) < kStands &&
+        std::fabs(b.rate[0]) < 10 * kStands && std::fabs(b.rate[1]) < 10 * kStands)
+      b = {};
+    else
+      leans = true;
+  }
+  if (!leans) bends.clear();
+  return leans;
+}
+
+void fire_lean(const PointLight& l, const FireLook& look, const render::FlameBend& bend,
+               float out[3]) {
+  out[0] = out[1] = out[2] = 0;
+  if (l.fire == Fire::none) return;
+  const double base[3] = {0, 0, 0};
+  // The gas's axis bows: its lean at a height goes as the square of it (flame.wgsl's flame_lean).
+  const double up = kGasMiddle * kGasMiddle * fire_height(l, look.bonfires) * kUnitM;
+  const double rise = std::max(fire_flame(l, look, base, 0).rise_mps, 0.1f);
+  for (size_t k = 0; k < 2; ++k)
+    out[2 * k] = static_cast<float>(std::clamp(bend.wind[k] / rise, -1.5, 1.5) * up);
+}
+
 void fire_stand(const PointLight& l, const double lamp[3], bool bonfires, float out[3]) {
   out[0] = out[1] = out[2] = 0;
   if (l.fire == Fire::none) return;
   double at[3], d2 = 0;
-  base_of(l, at);
-  at[1] += kGasMiddle * fire_height(l, bonfires) * kUnitM;
+  fire_middle(l, bonfires, at);
   for (size_t k = 0; k < 3; ++k) d2 += (at[k] - lamp[k]) * (at[k] - lamp[k]);
   if (d2 > kFireStandM * kFireStandM) return;
   for (size_t k = 0; k < 3; ++k) out[k] = static_cast<float>(at[k] - lamp[k]);
@@ -206,8 +250,7 @@ std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
       const PointLight& l = lights[j];
       if (l.fire == Fire::none) continue;
       double gas[3];
-      base_of(l, gas);
-      gas[1] += kGasMiddle * fire_height(l) * kUnitM;
+      fire_middle(l, false, gas);
       double at_light = 0, at_gas = 0;
       for (int k = 0; k < 3; ++k) {
         at_light += (lamp.pos[k] - l.pos[k]) * (lamp.pos[k] - l.pos[k]);
@@ -232,17 +275,22 @@ void bsp_fires(const Scene& scene, double t_s, double brightness, std::vector<re
     if (l.fire == Fire::none) continue;
     double base[3];
     base_of(l, base);
+    const render::FlameBend bend = i < look.bends.size() ? look.bends[i] : render::FlameBend{};
     // The gas and the light it casts swell and dim with the main body's puffs as one.
     const double level = render::flame_puff_level(fire_flame(l, look, base, 0), t_s);
     if (!is_bonfire(l, look)) {
       render::Flame f = fire_flame(l, look, base, 0);
       f.level = static_cast<float>(level);
       f.relative = relative;
+      f.wind[0] = bend.wind[0];
+      f.wind[2] = bend.wind[1];
       out.push_back(f);
       continue;
     }
     double air[3];
     fire_air(l, look, t_s, air);
+    air[0] += double{bend.wind[0]};
+    air[2] += double{bend.wind[1]};
     for (int k = 0; k < 5; ++k) {
       render::Flame f = fire_flame(l, look, base, k);
       // Each tongue puffs on its own (its own seed), its body's glow the heap's light.

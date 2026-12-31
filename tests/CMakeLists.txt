@@ -227,11 +227,9 @@ foreach(src ${GE_TEST_SOURCES})
     # The generator's tests build whole maps and are the slowest cases: start them early.
     set_tests_properties(${name} PROPERTIES COST 50)
   endif()
-  if(cli)
-    # A machine that cannot make symlinks (Windows without Developer Mode) cannot hold a game
-    # repo's guidance; the scaffold's tests skip there.
-    set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77)
-  endif()
+  # Any test may find that it cannot run here (check.hpp's skip: no adapter, no loopback socket, a
+  # Windows without symlinks or priorities) and exits 77.
+  set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77)
   if(name MATCHES "^platform_")
     # The window tests share one display (a virtual X server on CI). A window opened by a test
     # running beside them can take the focus and the pointer, and the virtual mouse's motion
@@ -243,8 +241,7 @@ foreach(src ${GE_TEST_SOURCES})
     # does a test named for the GPU (`<module>_gpu_test`, a module's compute shaders). The
     # software driver's worker threads keep allocations past exit, which the leak check
     # would report as ours; every other test keeps it.
-    set_tests_properties(${name} PROPERTIES SKIP_RETURN_CODE 77
-      ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "ASAN_OPTIONS=detect_leaks=0")
   endif()
 endforeach()
 foreach(group IN LISTS GE_TEST_GROUPS)

@@ -81,6 +81,7 @@
 #include "gpu/device.hpp"
 #include "gpu/frame_gate.hpp"
 #include "gpu/pipeline.hpp"
+#include "render/flame.hpp"
 #include "render/frame.hpp"
 #include "render/trace.hpp"
 #include "render/virtual_texture.hpp"
@@ -1030,6 +1031,9 @@ struct BspDraw {
   // (bsp_liquids.hpp's level_lava_lamps, off the lake the last frame drew); empty: 1.
   std::vector<float> lava_levels;
   std::vector<int32_t> lava_bodies;  // and the liquid slot each stands over (-1: none)
+  // How the map's fires lean in the air of what goes by (bend_fires), a frame behind: the shadows
+  // they throw lean with them. Empty: they stand.
+  std::vector<render::FlameBend> fire_bends;
 };
 
 // `looks`: the sets of the world's pipelines this load makes (the header's A LOAD MAKES THE SETS

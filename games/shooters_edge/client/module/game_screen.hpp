@@ -174,6 +174,9 @@ class GameScreen {
         (void)centre, (void)crosshair;
     return false;
   }
+  // After `draw_recorded` drew this screen's HUD: it told whose eyes these are and how the match
+  // stands in the game's own words, so the HUD's `watching` and `teamscores` lines stay empty.
+  virtual bool says_watched() const { return false; }
   // After `draw_recorded` drew this screen's HUD: the bar of another game it left the room for;
   // null: its own is drawn whole.
   virtual const WornOver* worn_over() const { return nullptr; }

@@ -124,6 +124,9 @@ struct RunOptions {
   // The game's pictures read from the bottom row up (its profile's `tga_from_bottom`, set by the
   // pipeline), recorded in the textures' key: a set made before the game stated it is made again.
   bool tga_from_bottom = false;
+  // Which list of picture folders the game's profile names (`more_pictures_version`), set the same
+  // way: a longer list runs the stage again for the pictures it adds.
+  int more_pictures_version = 1;
   // The game's surfaces are materials whose own light the modern look plays over their pictures
   // (set by the pipeline for a full-colour game), so that light is not painted into them; recorded
   // in the textures' key: a set made with it painted in is made again.

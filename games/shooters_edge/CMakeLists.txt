@@ -509,6 +509,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
 # The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(reload_watch|hung_lamps|own_thing_maps)\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?passing_flames\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?tv_waiting_screen\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?map_still_draw\\.cpp$")
@@ -582,6 +583,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/window/window_frame_gen.cpp client/world/reload_watch.cpp
       client/window/window_stream.cpp client/window/stream_picture.cpp
       client/world/hung_lamps.cpp
+      client/world/passing_flames.cpp
       client/tv/tv_waiting_screen.cpp
       client/effects/world_fx.cpp client/effects/world_fx_flights.cpp client/effects/world_fx_effects.cpp
       client/effects/world_fx_fire.cpp

@@ -150,6 +150,7 @@ std::string stage_key(Stage s, const RunOptions& o) {
   } else if (s == Stage::pictures) {
     text +=
         " v" + std::to_string(kPictureStageVersion) + " scale " + std::to_string(o.textures.scale);
+    if (o.more_pictures_version > 1) text += " folders v" + std::to_string(o.more_pictures_version);
   } else {
     text += " v1";
   }
@@ -787,6 +788,20 @@ bool finish_move(const Source& src, const fs::path& dir, const RunOptions& o, st
   return classic::mark_settled(dir);
 }
 
+// The pictures `dir` holds, each by its item with its index line: what a longer list of picture
+// folders need not draw again. A line ends in the picture's two sizes, its item before them.
+std::map<std::string, std::string> drawn_pictures(const fs::path& dir) {
+  std::map<std::string, std::string> done;
+  std::ifstream in(dir / "pictures" / "index.txt");
+  for (std::string line; std::getline(in, line);) {
+    const size_t height = line.rfind(' ');
+    if (line.starts_with('#') || height == std::string::npos || height == 0) continue;
+    const size_t width = line.rfind(' ', height - 1);
+    if (width != std::string::npos) done[line.substr(0, width)] = line;
+  }
+  return done;
+}
+
 // What an earlier pipeline left in the cache and nothing reads any more: the walls' second set and
 // its record's journal, and the weights it fetched.
 void drop_unread(const fs::path& root, const fs::path& dir) {
@@ -840,6 +855,7 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
   if (source.profile != nullptr) {
     opts.textures.fullbright_first = source.profile->fullbright_first;
     opts.tga_from_bottom = source.profile->tga_from_bottom;
+    opts.more_pictures_version = source.profile->more_pictures_version;
   }
   opts.light_played = source.full_colour();
   const fs::path root = root_in.empty() ? classic::default_cache_root() : root_in;
@@ -871,12 +887,14 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     const bool asked = is_asked(s);
     if (asked) opts.leg = asked_for.leg.part(nth / stages, (nth + 1) / stages), nth += 1;
     const bool left = remade != nullptr && s == Stage::sounds;
-    const std::string key = left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id)
-                            : source.second_files != nullptr
-                                // a cache made before both programs' packs were read, or before the
-                                // second's own of a shared name was kept, is made again
-                                ? fnv_hex(stage_key(s, opts) + " second program v2")
-                                : stage_key(s, opts);
+    const auto key_under = [&](const RunOptions& o) {
+      // a cache made before both programs' packs were read, or before the second's own of a shared
+      // name was kept, is made again
+      return source.second_files != nullptr ? fnv_hex(stage_key(s, o) + " second program v2")
+                                            : stage_key(s, o);
+    };
+    const std::string key =
+        left ? fnv_hex(std::string(stage_name(s)) + " left as " + remade->id) : key_under(opts);
     auto skip = [&](const char* why) {
       r.note = why;
       if (asked) opts.leg.go_on(1);
@@ -897,6 +915,12 @@ bool run_pipeline(const Source& source, const fs::path& root_in, const RunOption
     // The pack's stage has no journal: it is one item.
     Journal journal;
     const bool journaled = s != Stage::pack && !left;
+    if (s == Stage::pictures && !opts.force) {
+      RunOptions shorter = opts;
+      while (--shorter.more_pictures_version > 0)
+        if (classic::recorded_key(report->dir, kept_as) == key_under(shorter))
+          journal.done = drawn_pictures(report->dir);
+    }
     if (journaled) journal.open(report->dir, kept_as.c_str(), key, opts.force);
     Reports rep{opts, s, journaled ? &journal : nullptr};
     const auto t0 = std::chrono::steady_clock::now();

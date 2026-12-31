@@ -182,6 +182,9 @@ replay opens before the shot, and the picture comes back to where it left
 
 ## The end of a match, and the pointer
 
+A line the game draws in a feed of its own is printed with `DemoPrint::quiet` set: it goes to the
+console and to no notify line or corner of a saved video.
+
 A recording that ends in an intermission shows its scores over the intermission's view with no key
 held, as a player there saw them: the shared board for the games without a screen of their own
 (`draw_watched_scores`), the game's own where it has one (`DemoState::module_view`, Quake II's

@@ -41,7 +41,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | --- | --- |
 | `id`, `what`, `base_dir`, `multiplayer_dir`, `full_game`, `start_map` | Which game it is, its folders, the file only the full game has |
 | `pack_stem`, `pack_ext`, `zip_ext`, `more_stems`, `loose_files`, `packs`, `releases` | Its packs by name and by SHA-256, its mission packs |
-| `maps`, `sounds`, `models`, `sprites`, `pictures`, `more_pictures`, `wad` | Each kind of file: folder and extension |
+| `maps`, `sounds`, `models`, `sprites`, `pictures`, `more_pictures`, `wad` | Each kind of file: folder and extension. A folder added to `more_pictures` raises `more_pictures_version`, so caches draw it |
 | `words` | What a texture's name says it is made of (steps, hits, marks) |
 | `palette`, `colormap`, `fullbright_first` | A palette game's colours |
 | `pack_things` | Its own weapons and items go past the first games', so what of ours stands for a mission pack's things (`cr_items se`) is read with no pack played |
@@ -185,6 +185,7 @@ and light for every game; the row says what this game's events mean to it.
 | Members | What for |
 | --- | --- |
 | `draw_recorded`, `draw_listen`, `view_size`, `chat_font`, `chat_scale` | Its HUD in a recording or on a server, and in a match hosted here |
+| `says_watched` | True when the HUD just drawn tells whose eyes these are itself: the shared "watching anna, 3 frags" and team score lines stay empty |
 | `worn_over`, `draw_over`, `worn_art` | Its bar on another game's player, and another's on its own (`cr_items`) |
 | `draw_loading`, `draw_joining` | Its loading and connecting screens |
 | `layout_up`, `page`, `page_input`, `draw_page`, `view_box`, `help_key`, `scores_key` | Its pages over the game, its scoreboard |

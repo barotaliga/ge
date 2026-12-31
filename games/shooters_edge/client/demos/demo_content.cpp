@@ -13,6 +13,7 @@
 #include "bsp/read.hpp"
 #include "bsp/wal.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/map_look.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/hud/page_files.hpp"
 #include "shooters_edge/client/module/adapter_parts.hpp"
@@ -86,15 +87,16 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
 
 namespace {
 
-// The pictures the materials a map names are drawn with, by the game's scripts (a name with no
-// script is the picture of that name), as the packs hold them.
+// The pictures the materials a map names are drawn with, by its own game's scripts read as that
+// game reads them, whichever games the program holds (a name with no script is the picture of that
+// name), as the packs hold them.
 void material_pictures(const ge::bsp::Map& map, std::string_view path,
                        const ge::vfs::SearchPath& packs, std::vector<std::string>& more) {
   namespace br = ge::bsp;
   SearchPath files;
   files.vfs = packs;
   br::MaterialOptions options;
-  parts::material_reading(home_adapter(), files, path, options);
+  parts::material_reading(adapter_of(ge::classic::map_look(map).game), files, path, options);
   const ge::classic::content::MaterialSet set =
       ge::classic::content::open_materials(files, options, path);
   const auto held = [&](std::string_view f) { return ge::vfs::find(files.vfs, f) != nullptr; };

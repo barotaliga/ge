@@ -15,6 +15,7 @@
 //
 // ge:summary A map's torches and large flames as render::Flame gas synced to their lights; bonfires
 // ge:keywords brush bsp torch flame fire wall-torch light-entity flicker-sync bsp_fires bonfire
+// ge:keywords bend_fires fire_lean passing-wind
 // ge:keywords brazier sparks bonfire_sparks place_fires fire_air draught wind r_bonfires lantern
 // ge:keywords fire-pace r_fire_speed fire_flicker flame-puffs
 // ge:skill bsp render
@@ -60,6 +61,9 @@ struct FireLook {
   double air[3] = {0, 0, 0};  // m/s: the wind over the open map now (bsp_air's wind_air)
   double draught = 0.15;      // m/s: the slow draught every fire wavers in, open sky or not
   double pace = kFirePace;    // the fires' pace: 1 a real fire's puffing (render/flame.hpp)
+  // How each light's fire hangs in the air of what goes by (bend_fires; index Scene::lights);
+  // empty: every fire stands as it does with nobody near.
+  std::span<const render::FlameBend> bends;
 };
 
 // The share of the map's light a fire's flicker averages (the candle flicker's 0.72, which the
@@ -91,6 +95,20 @@ inline constexpr double kFireWide = 0.07;
 inline constexpr double kFireLampM = 1.0;
 std::vector<int32_t> lamp_fires(std::span<const bake::Light> lamps,
                                 std::span<const PointLight> lights);
+
+// The middle of light `l`'s gas (engine metres), where the air that bends it is asked for.
+void fire_middle(const PointLight& l, bool bonfires, double out[3]);
+// THE FIRES IN PASSING AIR: each fire of `scene` moved `dt_s` on in the air `air` says stirs at the
+// middle of its gas (m/s), into `bends` (index Scene::lights, kept by the caller from frame to
+// frame): it leans, swings back and stands. False when none leans any more, `bends` emptied: such a
+// frame is the same as if nothing had ever gone by.
+using FireAirFn = void (*)(const void* ctx, const double at[3], double out[3]);
+bool bend_fires(const Scene& scene, const FireLook& look, FireAirFn air, const void* ctx,
+                double dt_s, std::vector<render::FlameBend>& bends);
+// How far the middle of `l`'s gas has leaned under `bend`, engine metres: its light, and the
+// shadows it throws, come from there.
+void fire_lean(const PointLight& l, const FireLook& look, const render::FlameBend& bend,
+               float out[3]);
 
 // Whether a light's fire burns as a bonfire under `look`.
 bool is_bonfire(const PointLight& light, const FireLook& look);

@@ -368,7 +368,8 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     attract_asked = play_ask = false;
   }
   // A benchmark: vsync off, the listen server waits until it is done (a demo at pace keeps it).
-  if (!bench_ask.empty()) {
+  // Asked for while a game is copied in (the first run's command line), it waits for its files.
+  if (!bench_ask.empty() && !copy_in.running()) {
     const bool quit_after = bench_ask == args.timedemo || bench_ask == args.playdemo;
     const bool for_attract = std::exchange(attract_asked, false);
     const bool started = cl::timedemo_start(files, bench_ask, bench, error, adapter);
