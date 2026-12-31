@@ -207,20 +207,13 @@ struct PanelRows {
 
 PanelRows panel_rows(const Sides& b, size_t which) {
   PanelRows out;
-  // The watchers share the two panels, by their place among the rows.
+  // The watchers share the two panels, by their place among the rows; one panel has them all.
   for (size_t n = 0; n < b.rows.size(); ++n)
-    if (n % 2 == which && b.player(b.rows[n].client).side == kRtcwWatchers)
+    if ((!b.sided || n % 2 == which) && b.player(b.rows[n].client).side == kRtcwWatchers)
       out.watchers.push_back(&b.rows[n]);
   for (const RtcwScoreRow& row : b.rows) {
     const int32_t side = b.player(row.client).side;
     if (b.sided ? side == int32_t(which) + 1 : side != kRtcwWatchers) out.players.push_back(&row);
-  }
-  if (!b.sided) {  // the better half stands in the first panel
-    const auto half = std::ptrdiff_t((out.players.size() + 1) / 2);
-    if (which == 0)
-      out.players.erase(out.players.begin() + half, out.players.end());
-    else
-      out.players.erase(out.players.begin(), out.players.begin() + half);
   }
   return out;
 }
@@ -311,9 +304,11 @@ void rtcw_match_board_afar(const RtcwBoardAfar& a, RtcwHudOps& out) {
                 .foot = std::numeric_limits<float>::max(),
                 .scored = a.scored,
                 .sided = a.sided};
-  const float tall =
-      std::max(panel_height(b, panel_rows(b, 0)), panel_height(b, panel_rows(b, 1))) + kUnder;
-  for (const size_t which : {0, 1}) draw_panel(b, which, 4, tall);
+  const size_t panels = a.sided ? 2 : 1;
+  float tall = 0;
+  for (size_t which = 0; which < panels; ++which)
+    tall = std::max(tall, panel_height(b, panel_rows(b, which)));
+  for (size_t which = 0; which < panels; ++which) draw_panel(b, which, 4, tall + kUnder);
 }
 
 }  // namespace shooters_edge::hud
