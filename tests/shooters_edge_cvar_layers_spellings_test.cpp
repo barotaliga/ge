@@ -388,12 +388,12 @@ TEST(the_competitive_settings_are_every_classic_games) {
   // plain sky, the liquids seen through, the team's and the enemy's skins, the flames, the
   // crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_fastsky",        "r_skyname",        "r_skyfog",          "r_wateralpha",
-      "r_fog_density",    "teamskin",         "enemyskin",         "r_fullbrightskins",
-      "r_drawflame",      "crosshair_image",  "v_contentblend",    "v_damagecshift",
-      "v_quadcshift",     "v_pentcshift",     "v_suitcshift",      "v_ringcshift",
-      "v_cshiftpercent",  "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head",
-      "r_water_clear",    "r_mirrors",        "r_shadows_live",    "r_fx_lights_reach",
+      "r_fastsky",         "r_skyname",        "r_skyfog",          "r_wateralpha",
+      "r_fog_density",     "teamskin",         "enemyskin",         "r_fullbrightskins",
+      "r_drawflame",       "crosshair_image",  "v_contentblend",    "v_damagecshift",
+      "v_quadcshift",      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",
+      "v_cshiftpercent",   "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head",
+      "r_water_clear",     "r_mirrors",        "r_shadows_live",    "r_fx_lights_reach",
       "r_explosions_bend", "r_water_under"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
