@@ -119,7 +119,7 @@ std::optional<gr::RecordingFacts> indexed(const fs::path& demo, const Same& same
       if (const auto it = entries->find(name); it != entries->end() && same(it->second))
         return it->second.facts;
     if (!folder.has_filename() || folder == folder.parent_path()) break;
-    name = folder.filename().generic_string() + "/" + name;
+    name.insert(0, folder.filename().generic_string() += "/");
     folder = folder.parent_path();
   }
   return {};
