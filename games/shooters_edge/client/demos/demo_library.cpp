@@ -17,6 +17,7 @@
 
 #include "shooter/match_timeline.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
+#include "shooters_edge/client/demos/demo_beside.hpp"
 #include "shooters_edge/client/demos/demo_facts.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_sites.hpp"
@@ -30,7 +31,7 @@ namespace gr = ge::replay;
 namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
-constexpr const char* kReader = "metadata 1";
+constexpr const char* kReader = "metadata 2";
 constexpr std::chrono::seconds kReadWait{10};  // for the window's next frame
 constexpr double kEndS = 10;                   // watched to this near its end: to its end
 
@@ -215,6 +216,7 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
                                        game.game->demo_extensions.end());
   settings_.own = {own};
   library_.set_extensions(kinds);
+  library_.set_beside(&beside_number);
   library_.set_reader(recording_reader(game), std::string(kReader) + " " + id);
   library_.set_index(index_, id);
   gr::apply_folders(settings_);

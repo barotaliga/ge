@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
 
 #include "replay/metadata.hpp"
+#include "shooters_edge/games/q3/client/q3_metadata.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/games/q3/server/q3_rules.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -335,11 +336,16 @@ bool match_report(void* game, ge::net::MatchReport& out) {
 
 // That match in the standard's words (docs/demo-metadata), asked in the frame of its report: the
 // medals and the captures the players' states count, for the players the report named.
-void demo_match(const void* game, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
-                ge::replay::metadata::Match& match) {
+void demo_game(const void* game, ge::replay::metadata::Demo& demo) {
   const Game& g = of(game);
   demo.game = "quake3";
   if (!g.mod.empty()) demo.mod.emplace().id = g.mod;
+}
+
+void demo_match(const void* game, const ge::net::MatchReport& r, ge::replay::metadata::Demo& demo,
+                ge::replay::metadata::Match& match) {
+  demo_game(game, demo);
+  const Game& g = of(game);
   if (!match.players || !g.serve.game) return;
   const sv::Q3Game& rules = *g.serve.game;
   size_t row = 0;
@@ -525,6 +531,8 @@ const gs::ServerGame& make() {
     s.phase = phase;
     s.match_report = match_report;
     s.demo_match = demo_match;
+    s.demo_game = demo_game;
+    s.plain_name = &shooters_edge::client::q3_plain_name;
     s.recorded = [](void*, const gs::ServerConfig& c, const std::string& path) {
       return shooters_edge::client::hot_recorded(c, "baseq3", path);  // sv_hotspots
     };

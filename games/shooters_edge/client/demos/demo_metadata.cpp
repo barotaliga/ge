@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "replay/demo_name.hpp"
+#include "replay/metadata_block.hpp"
 #include "replay/metadata_own.hpp"
 #include "replay/metadata_stream.hpp"
 #include "replay/series.hpp"
@@ -511,11 +512,15 @@ void began_at(md::Demo& demo, std::string_view date) {
 DemoSelf demo_self(std::span<const uint8_t> file) {
   DemoSelf self;
   self.ged = ge::replay::is_stream(file);
-  if (!self.ged) return self;
   md::Demo own;
   std::string why;
+  if (!self.ged) {  // a game's own demo tells it whole in its block, or not at all
+    self.whole = self.says = md::take_block(file, self.told, why);
+    return self;
+  }
   self.says = md::demo_of_stream(file, self.told, why);
-  self.whole = self.says && md::take_own(ge::replay::ged_meta(file), own);
+  self.whole = self.says && md::take_own(ge::replay::ged_meta(file), own, why) &&
+               !md::says_too_little(self.told);
   return self;
 }
 

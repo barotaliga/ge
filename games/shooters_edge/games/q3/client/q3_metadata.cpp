@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "shooters_edge/client/demos/demo_embed.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
@@ -56,18 +57,7 @@ class Q3Words final : public DemoWords {
   explicit Q3Words(std::string_view file_name) : file_name_(file_name) {}
 
   // A colour is `^` and the letter after it.
-  std::string plain(std::string_view raw) override {
-    std::string out;
-    for (size_t i = 0; i < raw.size(); i++) {
-      if (raw[i] == '^' && i + 1 < raw.size() && raw[i + 1] != '^') {
-        i++;
-        continue;
-      }
-      const auto c = static_cast<unsigned char>(raw[i]);
-      if (c >= ' ' && c < 127) out += raw[i];
-    }
-    return out;
-  }
+  std::string plain(std::string_view raw) override { return q3_plain_name(raw); }
 
   void roster(const DemoState& s, DemoRoster& r) override {
     if (s.levels != level_) {
@@ -185,13 +175,59 @@ constexpr std::string_view kEndings[] = {".dm_66", ".dm_67", ".dm_68", ".dm_48",
 
 bool mine(std::span<const uint8_t>, std::string_view name) { return demo_ending(name, kEndings); }
 
+// `.dm_66` to `.dm_68`: messages, each its number, its size and its bytes, then both -1.
+bool close_dm68(std::vector<uint8_t>& demo, std::string& error) {
+  constexpr uint32_t kEnd = 0xFFFFFFFFu;
+  size_t at = 0;
+  while (at + 8 <= demo.size()) {
+    const uint32_t n = demo_u32(demo, at + 4);
+    const bool mark = n == kEnd && demo_u32(demo, at) == kEnd;
+    at += 8;
+    if (mark && at == demo.size()) return true;
+    if (n > demo.size() - at) {
+      error = mark ? "something follows its end mark"
+                   : "it breaks off inside a message, so nothing can be put after it";
+      return false;
+    }
+    at += n;
+  }
+  if (at != demo.size() || at == 0) {
+    error = "it breaks off inside a message, so nothing can be put after it";
+    return false;
+  }
+  put_demo_u32(demo, kEnd);
+  put_demo_u32(demo, kEnd);
+  return true;
+}
+
 }  // namespace
+
+bool q3_metadata_embed(std::vector<uint8_t>& file, std::string_view name, const md::Demo& demo,
+                       std::string& error) {
+  static constexpr std::string_view kTakes[] = {".dm_66", ".dm_67", ".dm_68"};
+  if (demo_ending(name, kTakes)) return embed_bare(file, demo, &close_dm68, error);
+  error = "only a .dm_66, .dm_67 or .dm_68 has a place for it among Quake III Arena's demos";
+  return false;
+}
+
+std::string q3_plain_name(std::string_view raw) {
+  std::string out;
+  for (size_t i = 0; i < raw.size(); i++) {
+    if (raw[i] == '^' && i + 1 < raw.size() && raw[i + 1] != '^') {
+      i++;
+      continue;
+    }
+    const auto c = static_cast<unsigned char>(raw[i]);
+    if (c >= ' ' && c < 127) out += raw[i];
+  }
+  return out;
+}
 
 std::unique_ptr<DemoWords> q3_metadata_words(const Demo&, std::string_view name) {
   return std::make_unique<Q3Words>(name);
 }
 
 const md::DemoReader kQ3MetadataReader{
-    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata};
+    .endings = kEndings, .mine = &mine, .read = &read_demo_metadata, .embed = &q3_metadata_embed};
 
 }  // namespace shooters_edge::client
