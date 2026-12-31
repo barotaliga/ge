@@ -10,6 +10,7 @@
 // ge:skill ui testing
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <string>
 
 #include "check.hpp"
@@ -32,7 +33,7 @@ Menu long_menu(int rows) {
   return m;
 }
 
-long in_sight(const MenuLayout& l) {
+std::ptrdiff_t in_sight(const MenuLayout& l) {
   return std::count_if(l.items.begin(), l.items.end(), [](const Rect& r) { return r.h > 0; });
 }
 
