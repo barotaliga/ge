@@ -4,10 +4,11 @@
 // orange, then smoke rising, its sparks streaking out and reddening); a rocket's and a grenade's
 // blast through their lives side by side (one code, two looks); every preset at two moments; a
 // sweep of the knobs, each at its two ends; a blast against the wall's foot (the wall and the
-// ground clip the ball pixel by pixel); the flash lighting the yard and the wall round a blast by
-// day, at dusk and at night (its flash a local light every frame); the scorch two blasts leave on
-// the floor and the wall's face, its embers and its soot; blood bled before a blast, hidden by
-// its smoke behind it and seen in front of it; the eye inside a ball; the march's
+// ground clip the ball pixel by pixel); twenty rockets on one spot, no two alike; one blast on open
+// floor, at a wall's foot, under a low roof and beside a body; the flash lighting the yard and the
+// wall round a blast by day, at dusk and at night (its flash a local light every frame); the scorch
+// two blasts leave on the floor and the wall's face, its embers and its soot; blood bled before a
+// blast, hidden by its smoke behind it and seen in front of it; the eye inside a ball; the march's
 // steps 6, 10 and 16
 // beside each other; and with `--frames=N` N frames of the day sequence for an animation.
 // `--look=<id>` picks the preset the day, dusk and animation views draw and `--set=knob=value,...`
@@ -20,6 +21,7 @@
 // ge:summary Lab: explosions through their life, looks and knobs, clipping, steps, and their cost
 // ge:keywords lab gpu explosion fireball smoke sparks blast cost steps clip sequence animation
 // ge:keywords knobs preset rocket grenade flash local-light scorch decal marks embers night
+// ge:keywords unlike variation seed rooms corner roof body
 // ge:keywords picture software-adapter stain blood-under-smoke
 // ge:skill render labs
 // ge:test tests/render_explosion_test.cpp
@@ -197,7 +199,8 @@ void run(gl::Lab& lab) {
     }
     placeholders(lab,
                  {"day", "dusk", "rocket-grenade", "presets", "knobs", "smoke-speed", "wall",
-                  "flash", "scorch", "stain", "inside", "field", "steps"},
+                  "unlike-early", "unlike-fire", "unlike-smoke", "rooms", "flash", "scorch",
+                  "stain", "inside", "field", "steps"},
                  w, h);
     return;
   }
@@ -362,6 +365,84 @@ void run(gl::Lab& lab) {
               "no fire drawn inside the wall or under the floor",
               {}},
              sheet_of(pics, {"0.10 S", "0.60 S"}, 2), Det::measured);
+  }
+
+  // NO TWO ALIKE: twenty rockets on one spot (five at the smoke pass's size), only their seeds
+  // apart.
+  const int brief = std::min(settle, 4);
+  const uint32_t seeds = settle < 4 ? 5 : 20;
+  for (const auto& [id, m] : {std::pair{"unlike-early", 0.12}, std::pair{"unlike-fire", 0.35},
+                              std::pair{"unlike-smoke", 1.1}}) {
+    if (lab.wants(id)) {
+      std::vector<gl::Picture> pics;
+      std::vector<std::string> names;
+      for (uint32_t i = 0; i < seeds; ++i) {
+        const gr::Blast b = blast_at(kMid, 0, 108, i, gr::blast_look_by_id("explosion.rocket"));
+        pics.push_back(settled(*device, s, eye_at(kMid, 1.7, 100, -0.02, 0.6, m, 0), {b}, brief));
+        names.push_back(std::to_string(i + 1));
+      }
+      const std::string when = fixed(m, 2);
+      lab.shot({id,
+                "TWENTY ROCKETS ON ONE SPOT, " + when + " S",
+                "\"explosion.rocket\" twenty times on the same spot at " + when +
+                    " s, each with its own seed (render/blast_nature.hpp).",
+                "twenty blasts of one kind, no two alike: size, heat, shape, how much smoke, how "
+                "black it is and where it drifts",
+                {}},
+               sheet_of(pics, names, 5), Det::measured);
+    }
+  }
+
+  // WHAT IS AROUND IT: one blast (one seed) on open floor, at the wall's foot, under a roof 1.8 m
+  // up (felt, not drawn: the yard has none) and beside a body.
+  if (lab.wants("rooms")) {
+    const auto felt = [](gr::Blast b, double roof, std::span<const gr::BlastBody> bodies) {
+      const auto trace = [&](const double from[3], const double dir[3], double reach,
+                             gr::RoomHit& hit) {
+        bool any = false;
+        hit.dist = reach;
+        const auto meet = [&](double gap, double toward, double nx, double ny, double nz) {
+          if (toward <= 1e-9 || gap / toward >= hit.dist) return;
+          hit = {gap / toward, {nx, ny, nz}};
+          any = true;
+        };
+        meet(from[1], -dir[1], 0, 1, 0);
+        meet(kWallZ - 0.5 - from[2], dir[2], 0, 0, -1);
+        meet(roof - from[1], dir[1], 0, -1, 0);
+        return any;
+      };
+      b.room = gr::feel_room(b.at, b.normal, gr::look_of(b).radius_m * b.scale, trace, bodies);
+      return b;
+    };
+    const gr::BlastLook* rocket = gr::blast_look_by_id("explosion.rocket");
+    const gr::BlastBody body{{kMid, 0.9, 129.1}, 0.4, 0.5};
+    const gr::Blast open = blast_at(kMid, 0, 130, 5, rocket);
+    const gr::Blast foot = blast_at(kMid, 0, kWallZ - 0.9, 5, rocket);
+    const std::pair<const char*, gr::Blast> cases[] = {
+        {"OPEN FLOOR", felt(open, gr::kOpenM, {})},
+        {"WALL'S FOOT", felt(foot, gr::kOpenM, {})},
+        {"LOW ROOF", felt(open, 1.8, {})},
+        {"BESIDE A BODY", felt(open, gr::kOpenM, {&body, 1})}};
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> names;
+    for (const auto& [name, b] : cases) {
+      for (const double m : {0.06, 0.2, 0.5, 1.4}) {
+        // From the side, so what it does against the wall shows.
+        gr::FrameView v = eye_at(b.at[0] - 7, 1.7, b.at[2], -0.02, 0.6, m, 0);
+        v.heading = 1.5707963267948966;
+        pics.push_back(settled(*device, s, v, {b}, brief));
+        names.push_back(std::string(name) + " " + fixed(m, 2) + " S");
+      }
+    }
+    lab.shot({"rooms",
+              "ONE BLAST IN FOUR PLACES",
+              "The same rocket's blast (one seed) on open floor, at the wall's foot, under a roof "
+              "1.8 m up (felt but not drawn) and beside a body 0.9 m to its right, from 7 m to "
+              "the side (render/blast_room.hpp).",
+              "a dome on the open floor; thrown up and away from the wall; a wide pancake under "
+              "the roof, its smoke never higher; thinned where the body shelters what is behind",
+              {}},
+             sheet_of(pics, names, 4), Det::measured);
   }
 
   // THE FLASH IN THE WORLD: a blast 8 m short of the wall, by day and at night, its flash a local

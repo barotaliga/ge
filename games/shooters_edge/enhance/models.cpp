@@ -7,7 +7,9 @@
 #include "shooters_edge/enhance/models.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <mutex>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -148,19 +150,45 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
   for (const vfs::PakEntry* e : classic::content::assets_of(pak, profile.sprites))
     files.push_back(e);
   std::sort(files.begin(), files.end(), [](auto* a, auto* b) { return a->path < b->path; });
-  if (opts.each && !opts.each({}, 0, uint32_t(files.size()))) return false;
+  const auto is_model = [&](const vfs::PakEntry& e) {
+    return !classic::content::asset_name(profile.models, e.path).empty();
+  };
+  std::vector<size_t> order(files.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  if (opts.sooner) {
+    const auto rest = std::stable_partition(order.begin(), order.end(), [&](size_t i) {
+      return opts.sooner((is_model(*files[i]) ? "models/" : "sprites/") +
+                         classic::safe_name(classic::model_name(files[i]->path)));
+    });
+    if (opts.only_sooner) order.erase(rest, order.end());
+  }
+  if (opts.each && !opts.each({}, 0, uint32_t(order.size()))) return false;
   std::vector<std::string> lines(files.size());  // the index's, by the file's place
   std::mutex lock;                               // over everything below the workers share
   uint32_t done = 0;
   bool failed = false;
-  const auto one = [&](size_t i) {
+  const auto one = [&](size_t n) {
+    const size_t i = order[n];
     const vfs::PakEntry& e = *files[i];
-    const bool model = !classic::content::asset_name(profile.models, e.path).empty();
+    const bool model = is_model(e);
     ModelStats wrote;
     std::string why;
-    const bool ok =
-        model ? write_model(e, pak, pack, palette, dir, opts, textures, lines[i], &wrote, &why)
-              : write_sprite(e, pak, pack, palette, dir, lines[i], &wrote, &why);
+    bool ok = true, made = false;
+    {
+      const std::lock_guard<std::mutex> held(lock);
+      if (failed) return;
+      // "<files written> <its index line>"
+      if (const std::string* line = opts.kept ? opts.kept(e.path) : nullptr) {
+        const size_t space = line->find(' ');
+        wrote.files = uint32_t(std::strtoul(line->c_str(), nullptr, 10));
+        if (space != std::string::npos) lines[i] = line->substr(space + 1) + "\n";
+        (model ? wrote.models : wrote.sprites) = 1;
+        made = true;
+      }
+    }
+    if (!made)
+      ok = model ? write_model(e, pak, pack, palette, dir, opts, textures, lines[i], &wrote, &why)
+                 : write_sprite(e, pak, pack, palette, dir, lines[i], &wrote, &why);
     const std::lock_guard<std::mutex> held(lock);
     if (failed) return;
     if (!ok) {
@@ -171,16 +199,20 @@ bool enhance_models(std::span<const uint8_t> pack, const classic::Palette& palet
     stats->models += wrote.models;
     stats->sprites += wrote.sprites;
     stats->files += wrote.files;
+    if (!made && opts.keep)
+      opts.keep(e.path, std::to_string(wrote.files) + " " +
+                            lines[i].substr(0, lines[i].find_last_not_of('\n') + 1));
     const std::string_view kind_dir = model ? profile.models.dir : profile.sprites.dir;
     failed =
-        opts.each && !opts.each(e.path.substr(kind_dir.size()), ++done, uint32_t(files.size()));
+        opts.each && !opts.each(e.path.substr(kind_dir.size()), ++done, uint32_t(order.size()));
   };
-  if (core::run_pieces(files.size(), beside_a_game(textures), opts.leg, one) ==
+  if (core::run_pieces(order.size(), beside_a_game(textures), opts.leg, one) ==
       core::Ended::given_up) {
     *error = "cancelled";
     return false;
   }
   if (failed) return false;
+  if (opts.only_sooner) return true;
   std::string index = "# kind name path vertices triangles frames clips skins replaced-by\n";
   for (const std::string& line : lines) index += line;
   std::string replaced = "# path effect keeps-glowing why\n";

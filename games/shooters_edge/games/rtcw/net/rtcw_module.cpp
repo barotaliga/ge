@@ -22,8 +22,10 @@
 #include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv_eye.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv_node.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -77,6 +79,29 @@ constexpr void answer_nothing(NetModule& m) {
   unanswered(m.remote_spectator);
 }
 
+// The player of the window that hosts the game, in the rules the server runs (a recording of the
+// player's own controls begins and is played where he stands). Before the join has a place: -1.
+int own_slot(const Remote& r) {
+  return rtcw_joined(rtcw_remote(r), [](const auto& q) {
+    return q.join ? int(q.join->end.stream.newest.player.client) : -1;
+  });
+}
+
+bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
+  const server::RtcwGameRules& rules = rtcw_server_rules(served);
+  const int slot = own_slot(r);
+  if (!server::rtcw_stands(rules, slot)) return false;
+  const auto& ps = rules.game.clients[size_t(slot)];
+  out.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+  out.view = {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
+  out.velocity = {ps.velocity[0], ps.velocity[1], ps.velocity[2]};
+  return true;
+}
+
+bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
+  return server::rtcw_stand_player(rtcw_server_rules(served), own_slot(r), at);
+}
+
 // The player beside the server: how his end is made, stepped, drawn from and let go.
 constexpr void answer_joined(NetModule& m) {
   m.remote_new = &made;
@@ -113,6 +138,8 @@ constexpr NetModule campaign_row() {
   m.port = kPortRtcw;
   m.server_game = &rtcw_server_game;
   m.server_manual = &rtcw_match_manual;
+  m.served_player = &served_player;
+  m.serve_player_at = &serve_player_at;
   m.asks.query = &rtcw_query;
   m.asks.filters = &rtcw_list_filters;
   m.asks.lan_first = kRtcwPorts[0];

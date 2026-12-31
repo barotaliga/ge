@@ -7,6 +7,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "replay/metadata.hpp"
+#include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/games/q2/server/q2_stats.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -394,6 +395,16 @@ constexpr const char* kQ2CommandWeapons =
 
 namespace detail::q2_game {
 
+namespace {
+
+void demo_game(const void* game, ge::replay::metadata::Demo& demo) {
+  const std::string& folder = static_cast<const Game*>(game)->folder;
+  demo.game = "quake2";
+  if (!folder.empty() && folder != "baseq2") demo.mod.emplace().id = folder;
+}
+
+}  // namespace
+
 const gs::ServerGame& make() {
   static gs::ServerGame g = [] {
     gs::ServerGame s;
@@ -467,11 +478,11 @@ const gs::ServerGame& make() {
     s.match_report = [](void* game, ge::net::MatchReport& out) {
       return q2_match_report(static_cast<Game*>(game)->match, out);
     };
+    s.plain_name = [](std::string_view raw) { return ge::classic::plain_text(raw); };
+    s.demo_game = demo_game;
     s.demo_match = [](const void* game, const ge::net::MatchReport& r,
                       ge::replay::metadata::Demo& demo, ge::replay::metadata::Match& match) {
-      const std::string& folder = static_cast<const Game*>(game)->folder;
-      demo.game = "quake2";
-      if (!folder.empty() && folder != "baseq2") demo.mod.emplace().id = folder;
+      demo_game(game, demo);
       sv::ReportNames names;
       names.weapons = {"blaster", "sg", "ssg", "mg",  "cg",      "gl",
                        "rl",      "hb", "rg",  "bfg", "grenades"};

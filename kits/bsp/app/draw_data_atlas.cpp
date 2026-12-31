@@ -138,6 +138,25 @@ bool Loading::by_lightmap(const Surface& sf) const {
   return !paged || l == FaceLight::map || l == FaceLight::map_or_full;
 }
 
+namespace {
+
+// A cover (a byte a texel, pw x ph) at tw x th, each the mean of the four it stands for.
+std::vector<uint8_t> halved_cover(const std::vector<uint8_t>& from, uint32_t pw, uint32_t ph,
+                                  uint32_t tw, uint32_t th) {
+  std::vector<uint8_t> to(size_t(tw) * th, 0);
+  for (uint32_t y = 0; y < th; ++y)
+    for (uint32_t x = 0; x < tw; ++x) {
+      uint32_t sum = 0;
+      for (uint32_t dy = 0; dy < 2; ++dy)
+        for (uint32_t dx = 0; dx < 2; ++dx)
+          sum += from[size_t(std::min(y * 2 + dy, ph - 1)) * pw + std::min(x * 2 + dx, pw - 1)];
+      to[size_t(y) * tw + x] = uint8_t((sum + 2) / 4);
+    }
+  return to;
+}
+
+}  // namespace
+
 void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const uint8_t> palette) {
   Scene& s = L.s;
   const Map& m = L.m;
@@ -179,7 +198,10 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   std::vector<uint32_t>& scale_of = L.scale_of;
   scale_of.assign(entries, 1);
   std::vector<std::vector<uint8_t>> own(entries);
-  std::vector<std::vector<uint8_t>> own_surface(entries);  // TextureSource::surface's
+  std::vector<std::vector<uint8_t>> own_surface(entries);  // MapPicture::maps' relief
+  // The name a texture's relief is asked of the source by (TextureSource::surface), once it is
+  // laid: held with every other picture it is as much again as all the colours. Empty: none.
+  std::vector<std::string_view> relief_of(entries);
   for (size_t i = 0; i < m.textures.size(); ++i) {
     if (s.sky_texture == UINT32_MAX && m.textures[i].sky) s.sky_texture = uint32_t(i);
   }
@@ -244,10 +266,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     own_cover[i] = std::move(cover);
     scale_of[i] = k;
     // The enhanced copy's relief beside it, when it is the size the picture is laid at.
-    std::vector<uint8_t> relief;
-    if (uk != 0 && source.surface && source.surface(source.user, p.file, tw, th, &relief) &&
-        relief.size() == size_t(tw) * th * 4)
-      own_surface[i] = std::move(relief);
+    if (uk != 0 && source.surface) relief_of[i] = p.file;
   };
   const size_t owned = std::min(m.textures.size(), mips.size());
   s.both_sides.clear();
@@ -285,12 +304,16 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       }
     }
     // Its relief, at the picture's size.
+    if (!own[i].empty() && source.surface) relief_of[i] = m.textures[i].name;
+  };
+  // The source's relief of a texture laid w x h texels; empty when it has none of that size.
+  const auto read_relief = [&](size_t i, uint32_t w, uint32_t h) {
     std::vector<uint8_t> relief;
-    if (!own[i].empty() && source.surface &&
-        source.surface(source.user, m.textures[i].name, w * scale_of[i], h * scale_of[i],
-                       &relief) &&
-        relief.size() == own[i].size())
-      own_surface[i] = std::move(relief);
+    if (relief_of[i].empty() || !source.surface(source.user, relief_of[i], w, h, &relief) ||
+        relief.size() != size_t(w) * h * 4)
+      relief.clear();
+    relief_of[i] = {};
+    return relief;
   };
   // The maps the picture's maker gave with it (MapPicture::maps), over what it has by now; where it
   // is still the map file's own, that at the size they need. Not the sky's or a liquid's.
@@ -314,6 +337,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       }
       scale_of[i] = k;
     }
+    if (own_surface[i].empty()) own_surface[i] = read_relief(i, w * scale_of[i], h * scale_of[i]);
     lay_surface_maps(maps, w * scale_of[i], h * scale_of[i], own[i], own_surface[i]);
   };
   if (source.replace) core::run_pieces(owned, {}, {}, [&](size_t n) { replace_one(largest[n]); });
@@ -330,10 +354,44 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       for (size_t i : members) {
         own[i].clear();
         own_surface[i].clear();
+        relief_of[i] = {};
         shines_of[i] = false;
         own_cover[i].clear();
         scale_of[i] = 1;
       }
+    }
+  }
+  // ONLY AS MUCH AS THERE IS ROOM FOR: while the textures ask more than the atlas may hold
+  // (`TextureSource::most_texels`, and what a GPU takes), those the most times the map's size are
+  // halved, all of them, so a map's walls stay alike and none is left the pack's among finer ones.
+  std::vector<uint8_t> cuts(entries, 0);  // how often each was
+  {
+    constexpr uint64_t kMostTexels = uint64_t(kMostSide) * kMostSide / 8 * 7;  // some lies unused
+    const uint64_t most =
+        source.most_texels == 0 ? kMostTexels : std::min(kMostTexels, source.most_texels);
+    for (;;) {
+      uint64_t asked = 0;
+      uint32_t top = 1;
+      for (size_t i = 0; i < entries; ++i) {
+        const auto [w, h] = L.size_of(i);
+        asked += uint64_t(w) * h * scale_of[i] * scale_of[i];
+        top = std::max(top, scale_of[i]);
+      }
+      if (asked <= most || top == 1) break;
+      core::run_pieces(entries, {}, {}, [&](size_t i) {
+        if (scale_of[i] != top) return;
+        const auto [w, h] = L.size_of(i);
+        const uint32_t pw = w * top, ph = h * top, tw = pw / 2, th = ph / 2;
+        std::vector<uint8_t> here;
+        for (std::vector<uint8_t>* p : {&own[i], &own_surface[i]}) {
+          if (p->empty()) continue;
+          halve(*p, pw, ph, here, tw, th);
+          std::vector<uint8_t>(here).swap(*p);
+        }
+        if (!own_cover[i].empty()) own_cover[i] = halved_cover(own_cover[i], pw, ph, tw, th);
+        scale_of[i] = top / 2;
+        ++cuts[i];
+      });
     }
   }
   const bool scaled =
@@ -371,6 +429,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       if (s.textures.height <= kMostSide || width >= kMostSide) break;
     }
     s.textures.width = width;
+    for (const uint32_t k : scale_of)
+      s.textures.finer = std::max(s.textures.finer, uint32_t(std::bit_width(k)) - 1);
     // Each texture's levels as RGBA: the map's own through the palette (its own mips where the file
     // has them), or the source's; the levels past those halved from the one above.
     const uint32_t levels = s.textures.mips;
@@ -482,26 +542,22 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       s.box_stretched = stretch;
       s.textures.height *= 2;
     }
-    const bool relief = std::any_of(own_surface.begin(), own_surface.end(),
-                                    [](const std::vector<uint8_t>& v) { return !v.empty(); });
-    if (relief) {
-      s.surface.width = s.textures.width;
-      s.surface.height = s.textures.height;
-      s.surface.mips = levels;
-      s.surface.levels.resize(levels);
-    }
-    // The atlases' levels made, tens of megabytes each, then the textures laid in them, each its
-    // own rectangle: both side by side.
-    s.textures.levels.resize(levels);
-    std::vector<TexelFill> fills;
-    for (uint32_t k = 0; k < levels; ++k) {
-      const size_t bytes = size_t(s.textures.width >> k) * (s.textures.height >> k) * 4;
-      fills.push_back({&s.textures.levels[k], bytes});
-      if (!relief) continue;  // flat where a texture has no relief
-      fills.push_back({&s.surface.levels[k], bytes});
-      std::memcpy(fills.back().texel, kFlatSurface, 4);
-    }
-    fill_texels(fills);
+    // An atlas's levels made, tens of megabytes each, then the textures laid in them, each its own
+    // rectangle: both side by side. The colours first and their own pictures let go, then the
+    // relief, each read as it is laid: upscaled, one atlas is hundreds of megabytes.
+    const auto make_levels = [&](Atlas& atlas, const uint8_t* texel) {
+      atlas.width = s.textures.width;
+      atlas.height = s.textures.height;
+      atlas.mips = levels;
+      atlas.levels.resize(levels);
+      std::vector<TexelFill> fills;
+      for (uint32_t k = 0; k < levels; ++k) {
+        fills.push_back({&atlas.levels[k], size_t(atlas.width >> k) * (atlas.height >> k) * 4});
+        if (texel != nullptr) std::memcpy(fills.back().texel, texel, 4);
+      }
+      fill_texels(fills);
+    };
+    make_levels(s.textures, nullptr);
     // `texels` (tw x th) into level `k` of `atlas`, at `p` moved down `row` texels.
     const auto lay = [&](Atlas& atlas, uint32_t k, const Placed& p, uint32_t row, uint32_t tw,
                          uint32_t th, const std::vector<uint8_t>& texels) {
@@ -514,25 +570,50 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     ge::core::parallel_bands(placed.size(), placed.size(), [&](size_t begin, size_t end) {
       for (size_t i = begin; i < end; ++i) {
         const Placed& p = placed[i];
-        std::vector<uint8_t> above = std::move(own_surface[i]), here;
-        const bool has = !above.empty();
         for (uint32_t k = 0; k < levels; ++k) {
-          const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
-          lay(s.textures, k, p, 0, tw, th, rgba[i][k]);
-          if (boxed) {
-            const Placed held = card(p);
-            lay(s.textures, k, held, s.box_row, std::max(held.w >> k, 1u),
-                std::max(held.h >> k, 1u), box[i][k]);
-          }
-          if (!has) continue;
-          if (k > 0) {  // the relief's mips, each halved from the one above
-            halve(above, std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u), here, tw, th);
-            above.swap(here);
-          }
-          lay(s.surface, k, p, 0, tw, th, above);
+          lay(s.textures, k, p, 0, std::max(p.w >> k, 1u), std::max(p.h >> k, 1u), rgba[i][k]);
+          if (!boxed) continue;
+          const Placed held = card(p);
+          lay(s.textures, k, held, s.box_row, std::max(held.w >> k, 1u), std::max(held.h >> k, 1u),
+              box[i][k]);
         }
+        rgba[i] = {};
+        if (boxed) box[i] = {};
       }
     });
+    // The relief of texture `i`, its mips each halved from the one above; false when it has none.
+    // The atlas is made for the first that has: flat where a texture has no relief.
+    const auto relief_laid = [&](size_t i) {
+      const Placed& p = placed[i];
+      std::vector<uint8_t> above = std::move(own_surface[i]), here;
+      if (above.empty()) {
+        above = read_relief(i, p.w << cuts[i], p.h << cuts[i]);
+        for (uint32_t cut = cuts[i]; cut > 0 && !above.empty(); --cut) {
+          halve(above, p.w << cut, p.h << cut, here, p.w << (cut - 1), p.h << (cut - 1));
+          above.swap(here);
+        }
+      }
+      if (above.empty()) return false;
+      if (s.surface.levels.empty()) make_levels(s.surface, kFlatSurface);
+      for (uint32_t k = 0; k < levels; ++k) {
+        const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
+        if (k > 0) {
+          halve(above, std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u), here, tw, th);
+          above.swap(here);
+        }
+        lay(s.surface, k, p, 0, tw, th, above);
+      }
+      return true;
+    };
+    // One after another until the atlas stands, then side by side.
+    size_t after = 0;
+    while (after < placed.size() && !relief_laid(after)) ++after;
+    if (++after < placed.size()) {
+      const size_t left = placed.size() - after;
+      ge::core::parallel_bands(left, left, [&](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) relief_laid(after + i);
+      });
+    }
     if (indexed) {
       s.palette_indices.width = s.textures.width;
       s.palette_indices.height = s.textures.height;
@@ -563,22 +644,12 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       for (size_t i = 0; i < placed.size(); ++i) {
         if (cover0[i].empty()) continue;
         const Placed& p = placed[i];
-        std::vector<uint8_t> above = std::move(cover0[i]), here;
+        std::vector<uint8_t> above = std::move(cover0[i]);
         for (uint32_t k = 0; k < levels; ++k) {
           const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
           if (k > 0) {
             const uint32_t pw = std::max(p.w >> (k - 1), 1u), ph = std::max(p.h >> (k - 1), 1u);
-            here.assign(size_t(tw) * th, 0);
-            for (uint32_t y = 0; y < th; ++y)
-              for (uint32_t x = 0; x < tw; ++x) {
-                uint32_t sum = 0;
-                for (uint32_t dy = 0; dy < 2; ++dy)
-                  for (uint32_t dx = 0; dx < 2; ++dx)
-                    sum += above[size_t(std::min(y * 2 + dy, ph - 1)) * pw +
-                                 std::min(x * 2 + dx, pw - 1)];
-                here[size_t(y) * tw + x] = uint8_t((sum + 2) / 4);
-              }
-            above.swap(here);
+            above = halved_cover(above, pw, ph, tw, th);
           }
           Texels& level = s.cover.levels[k];
           const uint32_t w = s.cover.width >> k;

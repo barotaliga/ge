@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,6 +20,7 @@
 #include "shooters_edge/games/rtcw/menu/rtcw_menu.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
+#include "shooters_edge/menu/modern/modern_menu.hpp"
 
 namespace shooters_edge::menu {
 
@@ -59,27 +61,30 @@ constexpr float kSavesLeft = 112, kSavesWide = 262;
 constexpr ui::Rect kShot{385, 189, 148, 110};
 
 constexpr ui::Rect kBackPlace{30, 450, 64, 16};
+// How far down a longer page its window is, beside the rows (the modern menu's pages).
+constexpr float kScrollRight = 10, kScrollWide = 4;
+constexpr float kFootLeft = 30, kFootLine = 466;  // where a smaller menu's foot stays
 constexpr float kHintLeft = 110, kHintFoot = 462, kHintPitch = 14;
 
 MenuColour ink(const ui::Item& it, bool focus, const MenuColour& lit = kGold) {
   return it.disabled ? kDim : focus ? lit : kPale;
 }
 
-// `items` on one line from `left`, or ending at `right`, as far apart as the room allows.
-void root_words(Page& p, const ui::Page& page, size_t from, size_t to, float left, float right,
-                bool ends_right, std::vector<ui::Rect>& boxes) {
-  if (from >= to) return;
+// The rows `items` on one line from `left`, or ending at `right`, as far apart as the room allows.
+void root_words(Page& p, const ui::Page& page, std::span<const size_t> items, float left,
+                float right, bool ends_right, float size, std::vector<ui::Rect>& boxes) {
+  if (items.empty()) return;
   float wide = 0;
-  for (size_t i = from; i < to; ++i) wide += p.width(page.items[i].text, kWordScale, kShadowed);
-  const auto gaps = static_cast<float>(to - from - 1);
-  float scale = kWordScale, gap = kRootGap;
+  float scale = kWordScale * size, gap = kRootGap;
+  for (const size_t i : items) wide += p.width(page.items[i].text, scale, kShadowed);
+  const auto gaps = static_cast<float>(items.size() - 1);
   if (gaps > 0) gap = std::clamp((right - left - wide) / gaps, kRootLeastGap, kRootGap);
   if (const float all = wide + gap * gaps; all > right - left) {
     const float by = (right - left) / all;
     scale *= by, gap *= by, wide *= by;
   }
   float x = ends_right ? right - wide - gap * gaps : left;
-  for (size_t i = from; i < to; ++i) {
+  for (const size_t i : items) {
     const ui::Item& it = page.items[i];
     const float w = p.width(it.text, scale, kShadowed);
     const bool focus = static_cast<int>(i) == page.focus && it.stop();
@@ -89,7 +94,16 @@ void root_words(Page& p, const ui::Page& page, size_t from, size_t to, float lef
   }
 }
 
-void root_page(Page& p, const ui::Page& page, std::vector<ui::Rect>& boxes) {
+// The rows a page shows, but for its headings: the simple menu hides the advanced ones.
+std::vector<size_t> shown_words(const ui::Menu& menu, const ui::Page& page) {
+  std::vector<size_t> out;
+  for (size_t i = 0; i < page.items.size(); ++i)
+    if (page.items[i].kind != ui::ItemKind::label && menu.shown(page, i)) out.push_back(i);
+  return out;
+}
+
+void root_page(Page& p, const ui::Menu& menu, const ui::Page& page, float size,
+               std::vector<ui::Rect>& boxes) {
   p.fill({0, 0, kFieldWide, kFieldHigh}, {0, 0, 0, 1});
   p.picture("backimage2", {0, 0, kFieldWide, kFieldHigh});
   p.picture("video_over1", {230, 0, 410, kFieldHigh});
@@ -100,9 +114,11 @@ void root_page(Page& p, const ui::Page& page, std::vector<ui::Rect>& boxes) {
   p.picture("WOLFICON", {220, 380, 200, 100});
   p.picture("gold_line", {0, 410, 250, 10});
   p.picture("gold_line", {390, 410, 250, 10});
-  const size_t half = page.items.size() / 2;
-  root_words(p, page, 0, half, kRootEdge, kEmblemLeft, false, boxes);
-  root_words(p, page, half, page.items.size(), kEmblemRight, kFieldWide - kRootEdge, true, boxes);
+  const std::vector<size_t> items = shown_words(menu, page);
+  const std::span<const size_t> all = items;
+  const size_t half = all.size() / 2;
+  root_words(p, page, all.first(half), kRootEdge, kEmblemLeft, false, size, boxes);
+  root_words(p, page, all.subspan(half), kEmblemRight, kFieldWide - kRootEdge, true, size, boxes);
 }
 
 // `shown` on one line spread from `left` to `right`, each in a box `tall` high from `top`.
@@ -126,38 +142,40 @@ void spread_words(Page& p, const ui::Page& page, const std::vector<size_t>& show
     const ui::Rect box{x, line.y, wide[k] * squeeze, line.h};
     const float w = p.width(it.text, scale * squeeze, style);
     p.words(it.text, box.x + (box.w - w) / 2, foot, scale * squeeze, ink(it, focus), style);
-    boxes[shown[k]] = box;
+    boxes[shown[k]] = p.at(box);
     x += box.w + gap;
   }
 }
 
-void strip_page(Page& p, const ui::Page& page, std::vector<ui::Rect>& boxes) {
+void strip_page(Page& p, const ui::Menu& menu, const ui::Page& page, float size,
+                std::vector<ui::Rect>& boxes) {
   banner(p);
-  std::vector<size_t> shown;
-  for (size_t i = 0; i < page.items.size(); ++i)
-    if (page.items[i].kind != ui::ItemKind::label) shown.push_back(i);
-  spread_words(p, page, shown, {kStripLeft, kStripTop, kStripRight - kStripLeft, kStripTall},
-               kStripFoot, kWordScale, kShadowed, boxes);
+  spread_words(p, page, shown_words(menu, page),
+               {kStripLeft, kStripTop, kStripRight - kStripLeft, kStripTall}, kStripFoot,
+               kWordScale * size, kShadowed, boxes);
 }
 
 // A row of the window: its words up to the line the values start at and its value past it, or its
-// words alone in the middle.
-void row(Page& p, const ui::Item& it, const ui::Rect& box, bool focus, double seconds) {
+// words alone in the middle of its box. A row held at one value says why in its value's place.
+void row(Page& p, const ui::Item& it, const ui::Rect& box, float middle, bool focus, bool modern,
+         double seconds) {
   const bool heading = it.kind == ui::ItemKind::label;
   if (!heading) p.fill(box, focus ? kRowLit : kRowBack);
+  if (heading && modern && it.id.starts_with("head")) p.fill(box, kTabStrip);
   const MenuColour c = heading || (it.stop() && !focus) ? kPlain : ink(it, focus);
   const float foot = box.y + kRowFoot;
-  std::string value = ui::item_value(it, hud::rtcw_say("Yes"), hud::rtcw_say("No"));
+  std::string value = ui::item_value(it, hud::rtcw_say(modern ? "On" : "Yes"),
+                                     hud::rtcw_say(modern ? "Off" : "No"));
   const bool typed = it.kind == ui::ItemKind::text;
   if (value.empty() && !typed && it.kind != ui::ItemKind::slider) {
     const std::string text = p.cut(it.text, kRowScale, box.w);
     p.words(text, box.x + (box.w - p.width(text, kRowScale)) / 2, foot, kRowScale, c);
     return;
   }
-  const std::string text = p.cut(it.text + ":", kRowScale, kRowsMiddle - box.x);
-  p.words(text, kRowsMiddle - p.width(text, kRowScale), foot, kRowScale, c);
-  float x = kRowsMiddle + kValueGap;
-  if (it.kind == ui::ItemKind::slider) {
+  const std::string text = p.cut(it.text + ":", kRowScale, middle - box.x);
+  p.words(text, middle - p.width(text, kRowScale), foot, kRowScale, c);
+  float x = middle + kValueGap;
+  if (it.kind == ui::ItemKind::slider && !(it.disabled && !it.why.empty())) {
     const double span = it.max - it.min;
     const auto share =
         static_cast<float>(span > 0 ? std::clamp((it.value - it.min) / span, 0.0, 1.0) : 0.0);
@@ -172,7 +190,7 @@ void row(Page& p, const ui::Item& it, const ui::Rect& box, bool focus, double se
 
 // The focused row's hint at the foot: on one line, or broken between words onto two.
 void hint_words(Page& p, const std::string& hint) {
-  constexpr float kWide = kFieldWide - kHintLeft - kRootEdge;
+  const float kWide = (kFieldWide - kRootEdge - kFootLeft) / p.shrunk() + kFootLeft - kHintLeft;
   const std::string whole = p.cut(hint, kRowScale, kWide);
   const size_t gap = whole.size() < hint.size() ? hint.rfind(' ', whole.size()) : hint.npos;
   if (gap == hint.npos) {
@@ -184,7 +202,9 @@ void hint_words(Page& p, const std::string& hint) {
           kRowScale, kPale);
 }
 
-void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwLookPage& out) {
+void window_page(Page& p, const ui::Menu& menu, const ui::Page& page, const OwnLookFrame& frame,
+                 RtcwLookPage& out) {
+  const bool modern = menu.page(modern::kSearchPage) != nullptr;
   std::vector<ui::Rect>& boxes = out.items;
   if (!frame.in_level) {
     p.fill({0, 0, kFieldWide, kFieldHigh}, {0, 0, 0, 1});
@@ -197,6 +217,7 @@ void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwL
   size_t focus = 0, back = page.items.size();
   for (size_t i = 0; i < page.items.size(); ++i) {
     const ui::Item& it = page.items[i];
+    if (!menu.shown(page, i)) continue;
     if (it.kind == ui::ItemKind::back) {
       back = i;
     } else if (it.id.starts_with(kTabPrefix)) {
@@ -206,37 +227,60 @@ void window_page(Page& p, const ui::Page& page, const OwnLookFrame& frame, RtcwL
       rows.push_back(i);
     }
   }
-  const size_t count = std::min(rows.size(), kRowsShown);
+  // A smaller menu's window stands on the ground it has and so holds more and longer rows, or
+  // stands smaller in its middle (`menu_fill`): `spread` puts a box of the full size on that
+  // ground.
+  const float by = frame.size.clamped(), grow = frame.size.fill ? 1 / by : 1;
+  constexpr float kMidX = kWindow.x + kWindow.w / 2, kMidY = kWindow.y + kWindow.h / 2;
+  const auto spread = [grow](const ui::Rect& r) -> ui::Rect {
+    return {kMidX + (r.x - kMidX) * grow, kMidY + (r.y - kMidY) * grow, r.w * grow, r.h * grow};
+  };
+  const ui::Rect window = spread(kWindow), shot = spread(kShot);
+  const float rows_top = window.y + (kRowsTop - kWindow.y);
+  p.shrink(by, kMidX, kMidY);
+  const size_t fit = kRowsShown + static_cast<size_t>((window.h - kWindow.h) / kRowPitch);
+  const size_t count = std::min(rows.size(), fit);
   const size_t first =
       std::min(focus > count / 2 ? focus - count / 2 : size_t{0}, rows.size() - count);
 
-  p.fill(kWindow, frame.in_level ? kShadeInLevel : kShade);
-  p.frame(kWindow, kEdge);
-  p.words(page.title, kWindow.x + (kWindow.w - p.width(page.title, kRowScale, kShadowed)) / 2,
-          kTitleFoot, kRowScale, kPale, kShadowed);
-  if (!tabs.empty()) p.fill(kTabs, kTabStrip);
+  p.fill(window, frame.in_level ? kShadeInLevel : kShade);
+  p.frame(window, kEdge);
+  p.words(page.title, window.x + (window.w - p.width(page.title, kRowScale, kShadowed)) / 2,
+          window.y + (kTitleFoot - kWindow.y), kRowScale, kPale, kShadowed);
+  ui::Rect strip = spread(kTabs);
+  strip.y = window.y + (kTabs.y - kWindow.y), strip.h = kTabs.h;
+  if (!tabs.empty()) p.fill(strip, kTabStrip);
   const bool shots =
       std::ranges::any_of(page.items, [](const ui::Item& it) { return it.picture != nullptr; });
   if (shots) {
-    p.frame(kShot, kEdge);
-    out.shot_at = {kShot.x + 1, kShot.y + 1, kShot.w - 2, kShot.h - 2};
+    p.frame(shot, kEdge);
+    out.shot_at = p.at({shot.x + 1, shot.y + 1, shot.w - 2, shot.h - 2});
     if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size())
       out.shot = page.items[static_cast<size_t>(page.focus)].picture;
   }
-  spread_words(p, page, tabs, kTabs, kTabFoot, kRowScale, 0, boxes);
+  spread_words(p, page, tabs, strip, strip.y + (kTabFoot - kTabs.y), kRowScale, 0, boxes);
   for (size_t k = first; k < first + count; ++k) {
     const size_t i = rows[k];
-    const ui::Rect box{shots ? kSavesLeft : kRowsLeft,
-                       kRowsTop + static_cast<float>(k - first) * kRowPitch,
-                       shots ? kSavesWide : kRowsWide, kRowTall};
-    row(p, page.items[i], box, static_cast<int>(i) == page.focus && page.items[i].stop(), frame.t);
-    boxes[i] = box;
+    ui::Rect box = spread({shots ? kSavesLeft : kRowsLeft, 0, shots ? kSavesWide : kRowsWide, 0});
+    box.y = rows_top + static_cast<float>(k - first) * kRowPitch, box.h = kRowTall;
+    row(p, page.items[i], box, spread({kRowsMiddle, 0, 0, 0}).x,
+        static_cast<int>(i) == page.focus && page.items[i].stop(), modern, frame.t);
+    boxes[i] = p.at(box);
   }
+  if (modern && count < rows.size()) {
+    const float tall = static_cast<float>(fit) * kRowPitch - (kRowPitch - kRowTall);
+    const float all = static_cast<float>(rows.size()), x = window.x + window.w - kScrollRight;
+    p.fill({x, rows_top, kScrollWide, tall}, kRowBack);
+    p.fill({x, rows_top + tall * static_cast<float>(first) / all, kScrollWide,
+            tall * static_cast<float>(count) / all},
+           kEdge);
+  }
+  p.shrink(by, kFootLeft, kFootLine);
   if (back < page.items.size()) {
     const ui::Item& it = page.items[back];
     p.words(it.text, kBackPlace.x + 6, kBackPlace.y + 12, kWordScale,
             ink(it, static_cast<int>(back) == page.focus), kShadowed);
-    boxes[back] = kBackPlace;
+    boxes[back] = p.at(kBackPlace);
   }
   if (page.focus >= 0 && static_cast<size_t>(page.focus) < page.items.size()) {
     const std::string& hint = page.items[static_cast<size_t>(page.focus)].hint;
@@ -282,7 +326,8 @@ std::string keys_label(std::string_view shown) {
 ui::Page told(ui::Page page) {
   page.title = label(page.title);
   for (ui::Item& it : page.items) {
-    const bool key = control_of(it.id, rtcw_menu().controls) != nullptr;
+    const bool key = is_controls_page(page.id) && it.id.size() > 1 && it.id[0] == 'c' &&
+                     it.id[1] >= '0' && it.id[1] <= '9';
     it.text = label(it.text);
     it.hint = hud::rtcw_say(it.hint);
     for (std::string& choice : it.choices) choice = key ? keys_label(choice) : label(choice);
@@ -291,6 +336,13 @@ ui::Page told(ui::Page page) {
 }
 
 }  // namespace
+
+ui::Rect rtcw_window_box(const ui::Rect& box, const ui::MenuSize& size) {
+  if (size.fill) return box;
+  const float by = size.clamped();
+  const float x = kWindow.x + kWindow.w / 2, y = kWindow.y + kWindow.h / 2;
+  return {x + (box.x - x) * by, y + (box.y - y) * by, box.w * by, box.h * by};
+}
 
 RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,
                             const OwnLookFrame& frame) {
@@ -301,11 +353,11 @@ RtcwLookPage rtcw_look_page(const ui::Menu& menu, const MenuFonts& fonts,
   out.items.assign(page.items.size(), {});
   Page p(fonts, out.pieces);
   if (frame.level_page)
-    strip_page(p, page, out.items);
+    strip_page(p, menu, page, frame.size.clamped(), out.items);
   else if (page.title.empty())
-    root_page(p, page, out.items);
+    root_page(p, menu, page, frame.size.clamped(), out.items);
   else
-    window_page(p, page, frame, out);
+    window_page(p, menu, page, frame, out);
   return out;
 }
 

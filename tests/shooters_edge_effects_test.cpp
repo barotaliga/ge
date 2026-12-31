@@ -446,11 +446,13 @@ TEST(see_through_liquids_take_the_maps_alpha_else_the_players_water_alpha) {
   CHECK(a[0] == 0.6 && a[1] == 0.6 && a[2] == 1 && a[3] == 0.6);
   lk::liquid_alphas(p, map, false, a);  // the server keeps them solid
   CHECK(a[0] == 1 && a[1] == 1 && a[2] == 1 && a[3] == 1);
-  p.water_clear = false;  // r_water_clear 0: solid whatever the map asks, the clear ones not drawn
+  p.water_clear = 0;  // r_water_clear 0: solid whatever the map asks, the clear ones not drawn
   lk::liquid_alphas(p, map, true, a);
   CHECK(a[0] == 1 && a[1] == 1 && a[2] == 1 && a[3] == 1);
   p.ce.water = p.ce.slime = p.ce.lava = true;
-  CHECK(!lk::liquids_drawn(p).water && !lk::liquids_drawn(p).slime && !lk::liquids_drawn(p).lava);
+  // The water itself stays, with its waves and what it mirrors; the thin slime and lava go.
+  CHECK(lk::liquids_drawn(p).water && !lk::liquids_drawn(p).slime && !lk::liquids_drawn(p).lava);
+  CHECK(!lk::liquids_drawn(p, true).water);  // the eye under a solid water sees its plain face
 }
 
 TEST(r_mirrors_0_leaves_nothing_that_mirrors) {
@@ -460,9 +462,20 @@ TEST(r_mirrors_0_leaves_nothing_that_mirrors) {
   p.raytrace = 2;
   CHECK(lk::world_options(lk::Look::modern, {}, p).reflections > 0);
   CHECK(lk::liquids_drawn(p).water);
-  p.mirrors = false;
+  p.mirrors = 0;
   CHECK(lk::world_options(lk::Look::modern, {}, p).reflections == 0);
   CHECK(!lk::liquids_drawn(p).water && lk::liquids_drawn(p).lava);
+}
+
+TEST(r_mirrors_2_mirrors_the_level_alone) {
+  namespace lk = shooters_edge::look;
+  lk::Picture p;
+  p.ce.reflections = p.ce.water = true;
+  CHECK(!lk::world_options(lk::Look::modern, {}, p).mirror_level);
+  p.mirrors = 2;
+  const auto o = lk::world_options(lk::Look::modern, {}, p);
+  CHECK(o.reflections > 0 && o.mirror_level);
+  CHECK(lk::liquids_drawn(p).water);
 }
 
 TEST(a_maps_liquid_keys_and_a_servers_watervis) {

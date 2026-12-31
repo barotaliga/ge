@@ -38,6 +38,8 @@ ListedDemo list_demo_file(const std::string& path, const GameAdapter* game,
 ListedDemo list_demo_bytes(std::vector<uint8_t> bytes, std::string_view name,
                            const GameAdapter* game, ge::replay::RecordingFacts& out,
                            std::string& why);
+// Whether this build plays recordings of the game the metadata standard calls `game`.
+bool plays_recordings_of(std::string_view game);
 // The facts of a demo described: a clock without a zone is this machine's, so a day reads back as
 // it was written.
 ge::replay::RecordingFacts listed_facts(const ge::replay::metadata::Demo& demo);

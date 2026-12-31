@@ -2063,7 +2063,8 @@ every pass, and judged by captioned screenshots:
   fog has none at any density.
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a player who sets
-  `r_water_clear` 0 has every liquid solid and drawn with the game's own surface; a server
+  `r_water_clear` 0 has every liquid solid (2: all but those the map paints see-through), the
+  water still with its waves and what it mirrors; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world

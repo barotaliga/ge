@@ -45,7 +45,10 @@ void seat_guests(GuestSeats& seats, std::span<const ge::bsp::app::DynamicLight> 
 struct FiguresLiving {
   struct Kept {
     ge::relight::BodyLight now, shown;
-    ge::relight::BodyLight lifted;   // `shown` held to least_living_light, where it was asked for
+    // `shown` held to least_living_light, where it was asked for, and with the moment's lights
+    // where they throw no shadow on it (`shadows` off)
+    ge::relight::BodyLight lifted;
+    float radius = 0;                // how far it reaches as a carrier of lights, m; 0: no figure
     ge::relight::BodyMemory memory;  // what `now` is made of, read anew a part at a time
     double at[3] = {0, 0, 0};
     double asked_s = -1;  // the clock when it was last asked for; under 0: never
@@ -60,10 +63,17 @@ struct FiguresLiving {
   // This frame's, by begin_living_figures; null: the figures keep the old light.
   const ge::bsp::app::BspLiving* world = nullptr;
   double time_s = 0;
+  // The figures throw shadows and stand in them. Off, none throws one, and what a moving light
+  // gives a figure is given whole, whatever stands between them: a rocket behind a corner draws no
+  // edge across a player, nor an item one on the floor (r_shadows_live 0). The map's own lamps
+  // still leave them dark where a wall is in the way.
+  bool shadows = true;
 };
 
-// A frame's figures begun in `world`'s light (null: none are lit by it).
-void begin_living_figures(FiguresLiving& f, const ge::bsp::app::BspLiving* world, double time_s);
+// A frame's figures begun in `world`'s light (null: none are lit by it), with their shadows or
+// without (FiguresLiving::shadows).
+void begin_living_figures(FiguresLiving& f, const ge::bsp::app::BspLiving* world, double time_s,
+                          bool shadows = true);
 // The figure that stands in the box `lo`..`hi` (engine metres): the number its draws carry
 // (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
 // one figure. Its light is taken at `lit_at`, or in the middle of the box (null). `round_m`: how

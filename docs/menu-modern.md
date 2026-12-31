@@ -379,10 +379,13 @@ A large preview stands at the top, over a bright and a dark background.
 - **Reset**: this page, or everything. It asks first.
 - **Configs**: Load, Save As, Share. Keys and names are kept unless asked for.
 
-### 3.10 Still to try in Wolfenstein
+### 3.10 Tried in Wolfenstein
 
-Not yet seen to change anything there: HUD Size, Edge Distance, Screen Tint, Own Body, Hands, Weapon
-Position, Download From, Muffled Underwater. Each is tried in a window before its row stands (rule 3).
+Tried in a level of the campaign, a row at a time. These change nothing there, so Wolfenstein's menu
+leaves them out (`kUseless` in `rtcw_modern.cpp`): HUD Size, Edge Distance, Move Parts, Weapon Position,
+Hands, Own Body, Screen Tint (the red of a hurt player is the game's own), Muffled Underwater (nothing
+tells the sound that the eyes are under water), Download From (only Quake II's downloads read it), and
+the Use key (it has its own, Activate). Weapon Height and Speed work and stand.
 
 ## 4. Remix (from the main menu)
 
@@ -435,7 +438,7 @@ Two questions, one setting each:
 | Quake, QuakeWorld | yes, in whole pixels | yes | the letters are pixel art; other steps blur them |
 | Quake II | yes, in whole pixels | yes | its own `ui_scale` (1 to 10: that many pixels to one of the game's) wins while it is set |
 | Quake III | yes | yes, on every page of rows | the main menu, the player's page, the tiers and hosting are pictures laid out for one size |
-| Wolfenstein | yes | settings and lists only | its framed pages are drawn for one size |
+| Wolfenstein | yes | yes, on every page of rows | its backdrop and flaming name keep the whole screen; the words shrink on it |
 | Shooter's Edge look | yes | yes | |
 
 ### Where it lives

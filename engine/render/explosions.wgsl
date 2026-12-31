@@ -12,14 +12,19 @@
 struct Blast {
   centre: vec4f,  // camera-relative, m; the fireball's radius
   state: vec4f,   // the core's temperature, K; the fire share; the smoke; the age, s
-  look: vec4f,    // the noise's offset; the bound's radius, m
+  look: vec4f,    // the noise's offset; a flame's bound's radius, m
   more: vec4f,    // 1 when the eye is inside the bound; the prongs' depth; the glow;
                   // the fire's own colour, seven bits each (0: the heat's)
-  shape: vec4f,   // the look's billows; fray; the noise's tiles per radius; roll, radii/s
+  shape: vec4f,   // the look's billows; fray; the noise's tiles per radius; 0
   soot: vec4f,    // the smoke's single-scattering albedo times its tint; 1: a thin flame, no smoke
   axis: vec4f,    // the stretch's axis (unit); the stretch (1: a ball)
   side: vec4f,    // the first prong's way (unit, square to the axis); the prongs (0: none)
   light: vec4f,   // the local light on it, whites; the share of the sun and the sky reaching it
+  // A blast's rows from a step off its centre, m, into the unit ball its gas is made in (pressed
+  // among its walls, turned); each with a part of the way its fire burns hottest.
+  ball: array<vec4f, 3>,
+  body: vec4f,    // the way to a body in it (unit, in the ball); how far, radii
+  edge: vec4f,    // the body's size, radii; how much it holds the gas off; the quad's half sizes, m
 }
 
 struct ExplosionParams {
@@ -41,6 +46,8 @@ const kFine = 3.0;
 // How sharply the gas's edge rises from clear air to full density: the billows read as crisp
 // lobes rather than a soft blur.
 const kEdge = 4.0;
+// The volume's radius over the ball's (render/explosions.hpp's kBlastBound).
+const kBound = 1.3;
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -79,8 +86,7 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
     return out;
   }
   let centre = b.centre.xyz;
-  let d = length(centre);
-  let to_eye = -centre / d;
+  let to_eye = -normalize(centre);
   var side = cross(vec3f(0.0, 1.0, 0.0), to_eye);
   if (dot(side, side) < 1e-6) {
     side = cross(vec3f(1.0, 0.0, 0.0), to_eye);
@@ -88,9 +94,8 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   side = normalize(side);
   let up = cross(to_eye, side);
   // The cone from the eye that just holds the ball, cut at its centre.
-  let r = b.look.w;
-  let half = r * d / sqrt(max(d * d - r * r, 1e-6));
-  out.position = frame.view_proj * vec4f(centre + (side * c.x + up * c.y) * half, 1.0);
+  out.position =
+      frame.view_proj * vec4f(centre + side * (c.x * b.edge.z) + up * (c.y * b.edge.w), 1.0);
   return out;
 }
 
@@ -142,7 +147,46 @@ fn squeeze(v: vec3f, axis: vec3f, stretch: f32) -> vec3f {
   return v - along * axis + axis * (along / stretch);
 }
 
-// The gas at `q` (radii from the centre): the ball's edge carved into billows (the cells' tops
+// A step `v` off a blast's centre, m, in its unit ball.
+fn in_ball(b: Blast, v: vec3f) -> vec3f {
+  return vec3f(dot(b.ball[0].xyz, v), dot(b.ball[1].xyz, v), dot(b.ball[2].xyz, v));
+}
+
+// A BLAST'S GAS at `q` (in its unit ball): the ball's edge carved into billows (the cells' tops
+// bulge, the fbm frays them), thinned behind a body that stands in it. `fine` adds the fray's finer
+// read; a shadow's reads take the billows alone.
+struct Billow {
+  shape: f32,  // over 0 inside the gas
+  r: f32,      // the distance from the centre
+  n: f32,      // the billows' noise
+  m: f32,      // the fray's noise
+}
+fn billow_at(b: Blast, q: vec3f, fine: bool) -> Billow {
+  var g: Billow;
+  g.r = length(q);
+  let at = q * b.shape.z;
+  let n = textureSampleLevel(cloud_noise, linear_repeat, at + b.look.xyz, 0.0).rg;
+  g.n = n.r;
+  g.m = 0.5;
+  var ball = 1.0 - g.r + b.shape.x * (n.g - 0.5);
+  if (b.edge.y > 0.0) {
+    let past = dot(q, b.body.xyz);
+    let wide = b.edge.x * max(past / b.body.w, 0.5);
+    let off = length(q - b.body.xyz * past);
+    ball -= b.edge.y * smoothstep(b.body.w - 1.3 * b.edge.x, b.body.w, past) *
+            (1.0 - smoothstep(0.7 * wide, 1.5 * wide, off));
+  }
+  g.shape = ball + b.shape.y * (1.4 * (n.r - 0.5) + 0.5);
+  // The fray at its strongest leaves no gas here: its read is not worth making.
+  if (!fine || g.shape <= 0.0) {
+    return g;
+  }
+  g.m = textureSampleLevel(cloud_noise, linear_repeat, at.zxy * kFine - b.look.xyz * 1.7, 0.0).r;
+  g.shape = ball + b.shape.y * (1.4 * (n.r - 0.5) + (g.m - 0.5));
+  return g;
+}
+
+// A FLAME'S GAS at `q` (radii from the centre): the ball's edge carved into billows (the cells' tops
 // bulge, the fbm frays them), squeezed along the axis by the stretch (a flame's length over its
 // width; 1 for a ball) and cut into prongs round it. `fine` adds the fray's finer read; a shadow's
 // reads take the billows alone.
@@ -183,20 +227,19 @@ fn gas_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: ve
   return g;
 }
 
-// The gas's cover at `q` for a shadow's read, 0..1: `gas_at`'s shape without the fray, through
+// The gas's cover at `q` for a shadow's read, 0..1: `billow_at`'s shape without the fray, through
 // kEdge. Where the billows at their extremes could change nothing (well inside, or past them) the
 // noise is not read.
-fn cover_at(b: Blast, q: vec3f, axis: vec3f, stretch: f32, flow: vec3f, side_a: vec3f,
-            side_b: vec3f) -> f32 {
-  let deep = 1.0 - length(squeeze(q, axis, stretch));
+fn cover_at(b: Blast, q: vec3f) -> f32 {
+  let deep = 1.0 - length(q);
   let most = 0.5 * abs(b.shape.x) + 0.7 * abs(b.shape.y) + 1e-3;
   if (deep + most <= 0.0) {
     return 0.0;
   }
-  if (b.side.w <= 0.5 && (deep - most) * kEdge >= 1.0) {
+  if ((deep - most) * kEdge >= 1.0) {
     return 1.0;
   }
-  return clamp(gas_at(b, q, axis, stretch, flow, side_a, side_b, false).shape * kEdge, 0.0, 1.0);
+  return clamp(billow_at(b, q, false).shape * kEdge, 0.0, 1.0);
 }
 
 // How far from `q` (radii, inside or outside the ball) along the unit `dir` to the ball's edge.
@@ -262,14 +305,20 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let uv = px * frame.size.zw;
   let ray = view_ray(frame, uv);
   let centre = b.centre.xyz;
-  let bound = b.look.w;
-  // The ball along the ray, squeezed along its axis by the stretch (a flame's bound is the
-  // ellipsoid round it, so the march spends its steps on the flame, not the air beside it).
-  let axis = b.axis.xyz;
-  let stretch = max(b.axis.w, 1.0);
-  let o2 = squeeze(-centre, axis, stretch);
-  let d2 = squeeze(ray, axis, stretch);
-  let held = bound / stretch;
+  // The ray in the unit ball (a flame's is squeezed along the barrel by its stretch), so the march
+  // spends its steps on the gas, not the air beside it.
+  let thin = b.soot.w > 0.5;
+  var o2: vec3f;
+  var d2: vec3f;
+  if (thin) {
+    let stretch = max(b.axis.w, 1.0);
+    o2 = squeeze(-centre, b.axis.xyz, stretch) / b.centre.w;
+    d2 = squeeze(ray, b.axis.xyz, stretch) / b.centre.w;
+  } else {
+    o2 = in_ball(b, -centre);
+    d2 = in_ball(b, ray);
+  }
+  let held = kBound;
   let qa = dot(d2, d2);
   let qb = dot(o2, d2);
   let disc = qb * qb - qa * (dot(o2, o2) - held * held);
@@ -290,7 +339,7 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
     return vec4f(0.0);
   }
 
-  if (b.soot.w > 0.5) {
+  if (thin) {
     // The air in front of it dims it; the air's own light is in the picture already.
     let c = flame(b, ray, t0, t1, seed, in.white);
     return vec4f(max(haze(c, uv, length(centre)) - haze(vec3f(0.0), uv, length(centre)),
@@ -303,11 +352,8 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   let dye = dye_of(b);
   let fire = b.state.y;
   let smoke = b.state.z;
-  let age = b.state.w;
   let presence = fire + 0.7 * smoke;
-  let flow = b.look.xyz + vec3f(0.0, -age * b.shape.w * b.shape.z, 0.0);
-  let side_a = b.side.xyz;
-  let side_b = cross(axis, side_a);
+  let hot = vec3f(b.ball[0].w, b.ball[1].w, b.ball[2].w);
   // A burning ball a quarter more steps than smoke: its parcels differ far more in light.
   let steps = select(kSteps, kSteps + kSteps / 4u, fire > 0.02);
   let dt = (t1 - t0) / f32(steps);
@@ -321,6 +367,13 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   // cloud's underside and far side go dark and its lit tops stand out: a volume, not a disc.
   let key = normalize(vec3f(0.0, 1.0, 0.0) + sun * (2.0 * b.light.w));
 
+  // A radius toward the key light and one up, in the ball, and how much of the ball's own length a
+  // pressed one's is.
+  let to_light = in_ball(b, key) * radius;
+  let to_up = in_ball(b, vec3f(0.0, 1.0, 0.0)) * radius;
+  let light_len = length(to_light);
+  let up_len = length(to_up);
+
   // The farthest the billows and the fray push the gas's edge out past the ball (gas_at's shape
   // with every noise read at its extreme): a step beyond it finds no gas, so it skips the reads.
   // Squared, and a hair over, so the test needs no root and rounding never skips a step with gas.
@@ -333,22 +386,20 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
   var was = vec4f(0.0);
   var t = t0 + dt * jitter(seed);
   for (var i = 0u; i < steps; i++) {
-    let q = (ray * t - centre) * inv;
-    let qs = squeeze(q, axis, stretch);
-    if (dot(qs, qs) >= reach2) {
+    let q = o2 + d2 * t;
+    if (dot(q, q) >= reach2) {
       t += dt;
       continue;
     }
-    let g = gas_at(b, q, axis, stretch, flow, side_a, side_b, true);
+    let g = billow_at(b, q, true);
     let density = clamp(g.shape * kEdge, 0.0, 1.0) * presence;
     if (density > 0.0) {
       let sigma = density * kExtinction * inv;
       let a = 1.0 - exp(-sigma * dt);
       // Hot deep inside and while it burns, cooler toward the billows' tips; the noise cuts dark
-      // lanes of soot through it. (A flame is hotter at its base, by the muzzle.)
-      let base = 1.0 - 0.45 * clamp(g.along / stretch, 0.0, 1.0) * step(1.001, stretch);
-      let heat = clamp(g.shape * 2.0 + 1.4 * (g.n - 0.5) + 0.9 * (g.m - 0.5), 0.0, 1.0) * fire *
-                 base;
+      // lanes of soot through it; one side of it hotter than the other.
+      let heat = clamp(g.shape * 2.0 + 1.4 * (g.n - 0.5) + 0.9 * (g.m - 0.5) + dot(q, hot), 0.0,
+                       1.0) * fire;
       let kelvin = kBlackbodyLoK + (core_k - kBlackbodyLoK) * heat;
       let burning = fire / max(presence, 1e-4);
       let smoky = 1.0 - burning * heat;
@@ -362,14 +413,15 @@ fn march(in: VertexOut, px: vec2f, seed: vec2f, dz: f32) -> vec4f {
         let thick = presence * kExtinction;
         var to_key = 0.0;
         if (sunlit) {
-          let k1 = cover_at(b, q + key * 0.25, axis, stretch, flow, side_a, side_b);
-          let k2 = cover_at(b, q + key * 0.6, axis, stretch, flow, side_a, side_b);
-          to_key = thick * (0.3 * chord(q, key) + 0.2 * k1 + 0.25 * k2);
+          let k1 = cover_at(b, q + to_light * 0.25);
+          let k2 = cover_at(b, q + to_light * 0.6);
+          to_key = thick * (0.3 * chord(q, to_light / light_len) / light_len + 0.2 * k1 +
+                            0.25 * k2);
         }
-        let to_sky = thick * 0.3 * chord(q, vec3f(0.0, 1.0, 0.0));
+        let to_sky = thick * 0.3 * chord(q, to_up / up_len) / up_len;
         var to_core = 0.0;
         if (fire > 0.01) {
-          let c1 = cover_at(b, q * 0.5, axis, stretch, flow, side_a, side_b);
+          let c1 = cover_at(b, q * 0.5);
           to_core = c1 * thick * 0.5 * g.r;
         }
         // Beer's law for the first scattering, and a softer one for the light scattered on through

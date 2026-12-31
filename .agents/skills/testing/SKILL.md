@@ -83,6 +83,10 @@ ctest --preset debug -R core_math           # one topic
 Slow tests (a full level build, a simulated run) are fine, but keep each executable
 under about 30 s in debug so the CI matrix stays quick.
 
+A test and a lab's `--smoke` run keep the caches a game would put in the player's folder (compiled
+pipelines, living light) in `build/<preset>/test-cache` (`engine/lab/own_caches.hpp`); a new cache of a
+game's gets its variable in that file's list. A lab run by hand uses the player's own caches.
+
 ## Labs are tests too
 
 CTest's `labs_smoke` runs every lab at its smoke flags (twice in one process, a picture lab once) and checks each

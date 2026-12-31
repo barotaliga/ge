@@ -228,3 +228,21 @@ TEST(classic_report_a_bot_match_reports_once_at_its_time_limit) {
   CHECK(gn::report_write(r, a, error) && gn::report_write(again, b, error));
   CHECK(a == b);  // the same match, the same report (the clock is the server's own)
 }
+
+TEST(a_status_shows_the_sides_with_their_players_scores_together) {
+  ge::net::Status st;
+  const auto add = [&st](const char* team, int score, uint8_t flags = 0) {
+    ge::net::StatusPlayer& p = st.players.emplace_back();
+    p.team = team;
+    p.score = score;
+    p.flags = flags;
+  };
+  add("blue", 5);
+  add("red", -1);
+  add("", 9);
+  add("red", 0, ge::net::kPlayerSpectator);
+  add("blue", 7);
+  se::status_teams(st);
+  CHECK(st.teams.size() == 2 && st.teams[0].name == "blue" && st.teams[0].score == 12 &&
+        st.teams[1].name == "red" && st.teams[1].score == -1);
+}

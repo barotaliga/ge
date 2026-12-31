@@ -91,6 +91,7 @@ struct ControlsFrame {
   Queue q;            // its events' times on the same clock
   WindowMoment window;
   std::optional<ControlsPlace> place;
+  int line = 0;  // the file's line it came from, when it was read
 };
 
 struct ControlsFile {
@@ -121,8 +122,13 @@ std::string write_controls(const ControlsFile& file);
 // False with `error` (the line and what to do) when it is no recording or a line does not read.
 bool read_controls(std::string_view text, ControlsFile& file, std::string& error);
 
+// One line of the head (`map: dm3`, set, bind, alias, start) into `start`: false when it does not
+// read; `mine` false when it is none of the head's.
+bool read_controls_start(std::string_view line, ControlsStart& start, bool& mine);
+
 // THE NOISE TAKEN OUT, nothing played differently: the keys' binds and the aliases no key pressed
-// here reaches, and the console opened at the end to type the command that stopped it. A key
+// here reaches, the console opened at the end to type the command that stopped it, and the
+// keys bound to a `controls_` command (the one that started or stopped it). A key
 // pressed that was bound to nothing says so. `key_name` names a keyboard key as the binds do
 // (console::usage_key), empty for none.
 void tidy_controls(ControlsFile& file, std::string_view (*key_name)(uint16_t usage));

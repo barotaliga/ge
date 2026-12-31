@@ -10,10 +10,10 @@
 // How: a texture is sent at most `kLongestSide` along a side (a cache at four times has larger
 // ones; past that a page gains nothing it can show and waits twice as long), a picture of the bar
 // or the menus as large as it is (they are laid out by one whole scale), as a JPEG, its edges that
-// must stay sharp by zstd (shooters_edge/classic/enhance/sent.hpp). Packed once and kept in the
-// cache's own `packed/`, by the write time of what it was packed from.
-//
-//   dm2: about 8 MB with every model and the whole status bar; q3dm17's textures: 10 to 15 MB.
+// must stay sharp by zstd (shooters_edge/classic/enhance/sent.hpp). A wall's bumps, a full-colour
+// game's pictures and a whole screen's carry half the pixels, drawn back out as they are read: the
+// bumps alone were four fifths of a map. Packed once and kept in the cache's own `packed-2/`, by
+// the write time of what it was packed from.
 //
 // ge:summary The enhanced pictures of a content pack's files, packed small for a page to take over
 // ge:keywords hub finer_files finer upscaled pack-names candidates relief skins pictures jpeg
@@ -48,14 +48,20 @@ struct FinerNames {
 };
 FinerNames finer_names(const client::SearchPath& files, std::span<const std::string> names);
 
-// The files under the cache `dir` those lead to and that are there, by their paths below it, in
-// order.
-std::vector<std::string> finer_paths(const std::filesystem::path& dir, const FinerNames& of);
+// A file of a cache: the folder it is kept in and its path below that.
+struct FinerPath {
+  std::filesystem::path under;
+  std::string path;
+};
+
+// The files of the cache `dir` those lead to and that are there, in their paths' order. A game's
+// second program keeps in its folder only what differs from the first's: each picture, texture and
+// skin is taken whole from the first of `program_dirs(dir)` that has it, as the game's readers do.
+std::vector<FinerPath> finer_paths(const std::filesystem::path& dir, const FinerNames& of);
 
 // Those files packed, each under a short name of its own; `id`: the content row's
 // (`content_cache`'s folder in the browser). One that does not read is left out.
-FinerFiles finer_of(const std::filesystem::path& dir, std::string_view id,
-                    std::span<const std::string> paths);
+FinerFiles finer_of(std::string_view id, std::span<const FinerPath> paths);
 
 // The hook: what there is by now for `names` of `game` in the hub's content folder; the rest of it
 // is asked of the enhancer, first. False for a game with nothing to come.

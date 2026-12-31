@@ -161,7 +161,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   st.keys.emplace_back("*game", "q2");
   if (!game.net) return;
   const Q2NetServer& s = *game.net;
-  st.mode = match_mode(false, false, q2_public_slots(s));
+  st.mode = match_mode(game.match.teams_on, false, q2_public_slots(s));
   st.max_players = q2_public_slots(s);
   // Capture the flag: each player's side, and a side's captures as its score.
   const sv::Q2Server* own = sv::q2_of(game.rules);  // null: a mod's own rules, which tell neither
@@ -208,6 +208,7 @@ void fill_status(const void* g, ge::net::Status& st) {
     more(i, p);
     st.players.push_back(std::move(p));
   }
+  if (!ctf) status_teams(st);  // a team match's sides
 }
 
 bool serve(void* g, ge::net::Transport& port, std::string& error) {

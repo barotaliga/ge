@@ -11,12 +11,14 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 
 #include "assets/image.hpp"
 #include "bsp/read.hpp"
 #include "capture/jpeg.hpp"
 #include "core/side_work.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -36,7 +38,12 @@ using ge::classic::SentPart;
 
 namespace {
 
-constexpr int kColourQuality = 88, kReliefQuality = 90, kPictureQuality = 92;
+constexpr int kColourQuality = 80, kReliefQuality = 80, kPictureQuality = 88;
+// A picture of this many pixels is a screen's: it is stretched over the page, not read up close.
+constexpr int64_t kScreenPixels = int64_t{1024} * 768;
+// Where the packed copies are kept. Its number goes up with every change of how they are packed.
+constexpr const char* kPacked = "packed-2";
+constexpr const char* kPackedBefore = "packed";
 constexpr ge::vfs::ZstdLevel kEdges{15};
 constexpr uint8_t kGlows = 24;  // what `cached_texture` takes for a texel that glows
 
@@ -75,6 +82,15 @@ Image halved(const Image& p) {
   return out;
 }
 
+// `p` halved, or as it is when a side is odd (the reader draws a half back out by two).
+Image half_of(const Image& p) { return p.width % 2 == 0 && p.height % 2 == 0 ? halved(p) : p; }
+
+// See-through in sixteen steps, both ends kept: an outline's edge needs no more, and packs to a
+// quarter.
+void in_steps(std::vector<uint8_t>& one) {
+  for (uint8_t& v : one) v = uint8_t((v * 15 + 127) / 255 * 17);
+}
+
 std::vector<uint8_t> channel(const Image& p, size_t c) {
   std::vector<uint8_t> out(p.rgba.size() / 4);
   for (size_t i = 0; i < out.size(); ++i) out[i] = p.rgba[i * 4 + c];
@@ -90,6 +106,7 @@ std::vector<uint8_t> grey(std::span<const uint8_t> one) {
 
 // The cache's file `path` packed, by what it is (its name says).
 std::vector<uint8_t> packed(const fs::path& dir, std::string_view id, const std::string& path) {
+  const ge::classic::content::Profile* row = ge::classic::content::find_profile(id);
   std::optional<Image> p = ge::assets::decode_png(bytes_of(dir / path));
   if (!p || p->width <= 0 || p->height <= 0) return {};
   // A picture of the status bar's or the menus' is laid out by its whole scale: it keeps its size.
@@ -103,9 +120,9 @@ std::vector<uint8_t> packed(const fs::path& dir, std::string_view id, const std:
   out.width = uint16_t(p->width);
   out.height = uint16_t(p->height);
   const std::string file = fs::path(path).filename().string();
-  const auto jpeg = [&](int quality, bool subsample) {
+  const auto jpeg = [&](const Image& of, int quality, bool subsample) {
     out.colour = SentPart::jpeg;
-    out.colour_bytes = ge::capture::encode_jpeg(p->width, p->height, p->rgba, quality, subsample);
+    out.colour_bytes = ge::capture::encode_jpeg(of.width, of.height, of.rgba, quality, subsample);
   };
   const auto sharp = [&](std::span<const uint8_t> one) {
     out.fourth = SentPart::zstd;
@@ -120,26 +137,37 @@ std::vector<uint8_t> packed(const fs::path& dir, std::string_view id, const std:
   } else if (file.starts_with("alpha")) {
     sharp(channel(*p, 0));
   } else if (file == ge::classic::kReliefFile) {
-    jpeg(kReliefQuality, false);
+    // Bumps are soft, and light only bends over them: half the colours' size does.
+    const Image half = half_of(*p);
+    jpeg(half, kReliefQuality, false);
     out.fourth = SentPart::jpeg;
-    out.fourth_bytes =
-        ge::capture::encode_jpeg(p->width, p->height, grey(channel(*p, 3)), kReliefQuality, true);
+    out.fourth_bytes = ge::capture::encode_jpeg(half.width, half.height, grey(channel(half, 3)),
+                                                kReliefQuality, true);
   } else {
     // A wall's fourth channel is read by nobody; a skin's is its glow, a picture's is what is seen
     // through it.
     const bool wall = path.starts_with("textures/");
-    jpeg(path.starts_with("pictures/") ? kPictureQuality : kColourQuality,
-         !path.starts_with("pictures/"));
-    if (const std::vector<uint8_t> a = channel(*p, 3);
-        !wall && std::ranges::any_of(a, [](uint8_t v) { return v != 255; }))
+    if (laid_out) {
+      // A full-colour game's screen is 640 wide: four times that is past any page, so its colours
+      // go at half and its outlines, which make them sharp, whole. A palette game's is 320 wide.
+      const bool wide = row != nullptr && row->palette.empty();
+      const bool screen = int64_t{p->width} * p->height >= kScreenPixels;
+      jpeg(wide || screen ? half_of(*p) : *p, kPictureQuality, false);
+    } else {
+      jpeg(*p, kColourQuality, true);
+    }
+    if (std::vector<uint8_t> a = channel(*p, 3);
+        !wall && std::ranges::any_of(a, [](uint8_t v) { return v != 255; })) {
+      if (laid_out) in_steps(a);
       sharp(a);
+    }
   }
   return ge::classic::write_sent(out);
 }
 
 // The packed copy kept beside the cache, made when it is missing or older than what it is of.
 std::vector<uint8_t> kept(const fs::path& dir, std::string_view id, const std::string& path) {
-  const fs::path at = dir / "packed" / (path + ".gep");
+  const fs::path at = dir / kPacked / (path + ".gep");
   std::error_code ec, none;
   const auto made = fs::last_write_time(at, ec);
   const auto from = fs::last_write_time(dir / path, none);
@@ -176,12 +204,12 @@ void add_map(const client::SearchPath& files, const std::string& name, FinerName
     if (!t.sky && !t.name.empty()) texture(out, t.name);
 }
 
-// Every file of `at` that ends ".png", into `out` by its path below `dir`.
-void add_folder(const fs::path& dir, const fs::path& at, std::vector<std::string>& out) {
+// Every file of `at` that ends ".png", into `out` by its path below `dir`; one it has stays.
+void add_folder(const fs::path& dir, const fs::path& at, std::map<std::string, fs::path>& out) {
   std::error_code ec;
   for (fs::directory_iterator it(dir / at, ec), end; !ec && it != end; it.increment(ec))
     if (it->path().extension() == ".png")
-      out.push_back((at / it->path().filename()).generic_string());
+      out.try_emplace((at / it->path().filename()).generic_string(), dir);
 }
 
 }  // namespace
@@ -207,32 +235,50 @@ FinerNames finer_names(const client::SearchPath& files, std::span<const std::str
   return out;
 }
 
-std::vector<std::string> finer_paths(const fs::path& dir, const FinerNames& of) {
-  std::vector<std::string> out;
+std::vector<FinerPath> finer_paths(const fs::path& dir, const FinerNames& of) {
+  const std::vector<fs::path> dirs = ge::classic::program_dirs(dir);
+  std::map<std::string, fs::path> found;  // a path and the first folder that has it
   std::error_code ec;
+  // The first folder that holds `at`; null when none does.
+  const auto holds = [&](const fs::path& at) -> const fs::path* {
+    for (const fs::path& d : dirs)
+      if (fs::exists(d / at, ec)) return &d;
+    return nullptr;
+  };
   const fs::path pictures = fs::path("pictures") / "enhanced";
-  if (of.every_picture) add_folder(dir, pictures, out);
+  if (of.every_picture)
+    for (const fs::path& d : dirs) add_folder(d, pictures, found);
   for (const std::string& p : of.pictures)
-    if (const fs::path at = pictures / (p + ".png"); fs::is_regular_file(dir / at, ec))
-      out.push_back(at.generic_string());
+    if (const fs::path at = pictures / (p + ".png"); const fs::path* d = holds(at))
+      found.try_emplace(at.generic_string(), *d);
   for (const std::string& t : of.textures) {
     // The colours first: a relief or a glow without them is of no use.
     const fs::path at = fs::path("textures") / t;
-    if (!fs::is_regular_file(dir / at / "albedo.png", ec)) continue;
+    const fs::path* d = holds(at / "albedo.png");
+    if (d == nullptr) continue;
     for (const char* file : {"albedo.png", ge::classic::kReliefFile, "emissive.png"})
-      if (fs::is_regular_file(dir / at / file, ec)) out.push_back((at / file).generic_string());
+      if (fs::is_regular_file(*d / at / file, ec))
+        found.try_emplace((at / file).generic_string(), *d);
   }
-  for (const std::string& f : of.folders) add_folder(dir, f, out);
-  std::ranges::sort(out);
-  const auto twice = std::ranges::unique(out);
-  out.erase(twice.begin(), twice.end());
+  for (const std::string& f : of.folders)
+    if (const fs::path* d = holds(f)) add_folder(*d, f, found);
+  std::vector<FinerPath> out;
+  out.reserve(found.size());
+  for (auto& [path, under] : found) out.push_back({std::move(under), path});
   return out;
 }
 
-FinerFiles finer_of(const fs::path& dir, std::string_view id, std::span<const std::string> paths) {
+FinerFiles finer_of(std::string_view id, std::span<const FinerPath> paths) {
+  std::set<fs::path> folders;
+  for (const FinerPath& p : paths) folders.insert(p.under);
+  for (const fs::path& f : folders) {  // copies packed another way: nobody reads them any more
+    std::error_code ec;
+    fs::remove_all(f / kPackedBefore, ec);
+  }
   FinerFiles out(paths.size());
-  ge::core::run_pieces(paths.size(), {.beside_a_game = true}, {},
-                       [&](size_t i) { out[i] = {short_name(paths[i]), kept(dir, id, paths[i])}; });
+  ge::core::run_pieces(paths.size(), {.beside_a_game = true}, {}, [&](size_t i) {
+    out[i] = {short_name(paths[i].path), kept(paths[i].under, id, paths[i].path)};
+  });
   std::erase_if(out, [](const auto& f) { return f.second.empty(); });
   return out;
 }
@@ -247,11 +293,13 @@ bool hub_finer_files(std::string_view content, std::string_view game,
   if (!open_hub_content(content, g->id, files, why)) return false;
   const FinerNames of = finer_names(files, names);
   enhance_shown(content, g->id);
-  hub_enhancer().sooner(std::string(g->id), of.textures);
+  std::set<std::string> own = of.folders;
+  for (const std::string& t : of.textures) own.insert("textures/" + t);
+  hub_enhancer().sooner(std::string(g->id), own);
   // Asked before the cache is read, so what is made in between is asked for again.
   more = hub_enhancer().making(g->id);
   if (const fs::path dir = ge::classic::content_cache(files); !dir.empty())
-    out = finer_of(dir, pf::content_of(*g).id, finer_paths(dir, of));
+    out = finer_of(pf::content_of(*g).id, finer_paths(dir, of));
   return more || !out.empty();
 }
 
