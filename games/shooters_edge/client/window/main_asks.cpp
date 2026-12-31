@@ -359,7 +359,10 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     if (fresh && listen.map) cl::level_music(music, listen.map->spec.entities);
   }
   // A save asked for: the game it holds now playing (its world made behind the window, below).
-  if (!load_ask.empty()) console.print(cl::load_save_asked(listen, game_content, files, load_ask));
+  if (!load_ask.empty()) {
+    const std::vector<uint8_t> bytes = std::exchange(r.late.load_bytes, {});
+    console.print(cl::load_save_asked(listen, game_content, files, load_ask, bytes));
+  }
   if (attract_asked && remote.active) {  // a game joined first: no title demo over it
     bench_ask.clear();
     attract_asked = play_ask = false;

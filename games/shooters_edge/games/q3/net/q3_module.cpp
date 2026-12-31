@@ -31,6 +31,7 @@
 #include "shooters_edge/net/gen3_tv_node.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/server/game_module.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -140,6 +141,20 @@ int demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
   return 1;
 }
 
+// The slot the window's join was given in the match it hosts; -1 before it was.
+int own_slot(const Remote& r) {
+  const Q3Remote& q = q3_remote(r);
+  return q.join == nullptr ? -1 : q.join->end.stream.newest.player.client;
+}
+
+bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
+  return q3_served_player(served, own_slot(r), out);
+}
+
+bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
+  return q3_serve_player_at(served, own_slot(r), at);
+}
+
 }  // namespace
 
 extern const NetModule q3_net_module;
@@ -195,6 +210,8 @@ const NetModule q3_net_module{
     .demo_convert = &demo_convert,
     .demo_export = &demo_export,
     .release_defaults = [] { q3_ship_masters(true); },
+    .served_player = &served_player,
+    .serve_player_at = &serve_player_at,
 };
 
 }  // namespace shooters_edge::net

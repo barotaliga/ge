@@ -88,6 +88,12 @@ struct LibraryRules {
   std::span<const uint8_t> map_file;  // the map's file as read (empty: a map without one)
 };
 
+// Where a player stands, looks and how fast he goes: what a recording of his controls starts from
+// (client/window/main_controls.cpp). Map units and degrees (pitch down positive).
+struct PlayerPlace {
+  sh::Vec3f origin, view, velocity;
+};
+
 struct GameModule {
   const char* id;    // "q2": fs_basegame's word, the folder's name
   const char* name;  // "Quake II", as players read it
@@ -143,6 +149,10 @@ struct GameModule {
   // The monsters it lends the others' campaigns the same way (`cr_monsters`). Null: none, or by
   // the rows the other rules hold of it (profiles/remix_monsters.hpp).
   const ge::classic::LentMonsters* lends_monsters = nullptr;
+  // The player in `slot` of its `rules` stood at `at` as he stood there: no flash, no hold and
+  // nobody hurt. False when he is not alive in the game, or the rules (a mod's own library) cannot.
+  // Null: its rules never can.
+  bool (*place_player)(const RulesRunner& rules, int slot, const PlayerPlace& at) = nullptr;
 };
 
 // Every module this build holds, in SE_GAMES's order.

@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
 #include "shooters_edge/games/q2/server/q2_native.hpp"
 #include "shooters_edge/games/q2/server/q2_save.hpp"
 #include "shooters_edge/games/q2/server/q2_server.hpp"
@@ -82,6 +83,12 @@ bool keeps_campaign(const RulesRunner& rules) {
   return sq != nullptr && !sq->cvars.find("deathmatch")->on();
 }
 
+// Not a mod's game library's player: his body is the library's own.
+bool place_player(const RulesRunner& rules, int slot, const PlayerPlace& at) {
+  Q2Server* s = q2_of(rules);
+  return s != nullptr && map_stand_player(*s, slot, at.origin, at.view, at.velocity);
+}
+
 }  // namespace
 
 extern const GameModule q2_game_module;
@@ -95,6 +102,7 @@ const GameModule q2_game_module{.id = "q2",
                                 .library_rules = &library_rules,
                                 .runs = &runs,
                                 .ask_load = &ask_load,
-                                .keeps_campaign = &keeps_campaign};
+                                .keeps_campaign = &keeps_campaign,
+                                .place_player = &place_player};
 
 }  // namespace shooters_edge::server
