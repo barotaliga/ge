@@ -23,7 +23,8 @@
 //
 // ge:summary hub.cfg: a hub's settings in a cfg file, the games shown, local servers and demos
 // ge:keywords hub hub-cfg cfg config settings hub_games hub_servers hub_demos local load_hub_cfg
-// ge:keywords hub_send hub_free hub_lock free-content port-range local-server local-demos games-shown
+// ge:keywords hub_send hub_free hub_lock free-content port-range local-server local-demos
+// ge:keywords games-shown
 // ge:skill net console
 // ge:test tests/hub_config_test.cpp
 #pragma once

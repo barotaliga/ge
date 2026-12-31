@@ -13,7 +13,7 @@
 // browser kept on the old.
 //
 // ge:summary The page's keys: a visit opened, files unlocked in memory, kept locked in the browser
-// ge:keywords web unlock visit keys key-ring KeyAsk ask_keys for_store browser_store ge-locked
+// ge:keywords web unlock visit keys key-ring key-ask ask_keys for_store browser_store ge-locked
 // ge:skill net
 #pragma once
 

@@ -12,7 +12,7 @@
 // its directory and the files taken.
 //
 // ge:summary A visitor's own packs in the browser: what a page takes from them before the hub's
-// ge:keywords web own-files own-copy visitor packs opfs free-content take_own own_order OwnWalk
+// ge:keywords web own-files own-copy visitor packs opfs free-content take_own own_order own-walk
 // ge:keywords page_own_files own-first need-map
 // ge:skill net
 // ge:test tests/web_own_files_test.cpp
