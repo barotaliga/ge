@@ -1,7 +1,7 @@
 ---
 title: Look at a hub page with a stub viewer
 scope: engine/hub
-concepts: hub page screenshot stub-viewer playwright side-panel navigator-gpu
+concepts: [hub, screenshot, stub-viewer, playwright, side-panel]
 date: 2026-12-31
 ---
 
