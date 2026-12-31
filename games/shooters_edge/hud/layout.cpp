@@ -363,6 +363,7 @@ float status_lift(const Hud& hud, int height) {
 }
 
 float status_bar_unit(const Hud& hud) {
+  if (look_from(hud.look) != Look::classic) return -1;
   const gh::Element& bar = hud.layout[sbar];
   return hud.sbar > 0 && bar.shown ? bar.drawn_unit : 0;
 }

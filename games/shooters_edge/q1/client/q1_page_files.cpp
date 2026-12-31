@@ -14,10 +14,28 @@ namespace shooters_edge::client {
 namespace {
 
 constexpr std::string_view kBasics[] = {
-    "gfx/palette.lmp",   "gfx/colormap.lmp", "progs/player.mdl",  "progs/h_player.mdl",
-    "progs/gib1.mdl",    "progs/gib2.mdl",   "progs/gib3.mdl",    "progs/missile.mdl",
-    "progs/grenade.mdl", "progs/spike.mdl",  "progs/s_spike.mdl", "particles/",
+    "gfx/palette.lmp",
+    "gfx/colormap.lmp",
+    "progs/player.mdl",
+    "progs/h_player.mdl",
+    "progs/gib1.mdl",
+    "progs/gib2.mdl",
+    "progs/gib3.mdl",
+    "progs/missile.mdl",
+    "progs/grenade.mdl",
+    "progs/spike.mdl",
+    "progs/s_spike.mdl",
+    "particles/",
     "gfx.wad",  // the status bar's pictures and letters
+    // The scoreboard and the level's end, and the menu strips their letters are cut from.
+    "gfx/mainmenu.lmp",
+    "gfx/sp_menu.lmp",
+    "gfx/mp_menu.lmp",
+    "gfx/ranking.lmp",
+    "gfx/inter.lmp",
+    "gfx/complete.lmp",
+    "gfx/finale.lmp",
+    "gfx/pause.lmp",
 };
 
 // The map's coloured light, where a pack has one.

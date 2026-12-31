@@ -44,6 +44,7 @@ TEST(a_demo_names_its_map_models_sounds_and_the_basics) {
   CHECK(holds(names, "gfx/palette.lmp") && holds(names, "progs/player.mdl"));
   CHECK(holds(names, "particles/"));
   CHECK(holds(names, "gfx.wad") && holds(names, "progs/v_light.mdl"));  // his bar, his weapons
+  CHECK(holds(names, "gfx/ranking.lmp"));                               // and his scoreboard
   for (const std::string& n : names) {
     CHECK_MSG(n.find('*') == std::string::npos, n);  // no inline model
     CHECK_MSG(std::none_of(n.begin(), n.end(), [](char c) { return c >= 'A' && c <= 'Z'; }), n);

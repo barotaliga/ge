@@ -9,6 +9,7 @@
 #include <string>
 
 #include "shooters_edge/client/page_letters.hpp"
+#include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 
 namespace shooters_edge::client {
@@ -28,6 +29,7 @@ void WatchedPlayer::open(const SearchPath& files, const GameAdapter& game) {
   const ClassicPictures pictures =
       load_classic_pictures(files, page_letters(files, game), {}, &game);
   art_ = pictures.hud;
+  menu_art_ = pictures.menu;
   if (art_.bar.empty()) art_ = hud::free_art();
   art_.finish();
   screens_ = make_game_screens({.files = &files});
@@ -51,11 +53,19 @@ const view::HandFrame* WatchedPlayer::hand(const DemoState& s, const ge::render:
 float WatchedPlayer::bar(ge::ui::DrawList& overlay, const DemoState& read, const DemoState& s,
                          double t, int width, int height) {
   hud_.layout.view_rise = 0;
-  if (s.intermission || s.eye_unset) return 0;
+  if (s.eye_unset) return 0;
+  for (const auto& screen : screens_) screen->scores_key(scores);
+  // A game that draws its own: its bar and its boards, the match's end with them.
   if (draw_recorded_bar(screens_, overlay, read, nullptr, 0, t, width, height, {}) != nullptr)
     return 0;
-  return draw_status_2d(overlay, hud_, demo_status(s, t), art_, hud::hud_style(art_), screen_2d_,
-                        graph_, t, width, height);
+  const float bottom =
+      s.intermission ? 0
+                     : draw_status_2d(overlay, hud_, demo_status(s, t), art_, hud::hud_style(art_),
+                                      screen_2d_, graph_, t, width, height);
+  if (!draw_joined_level_end(overlay, s, menu_art_, width, height))
+    draw_watched_scores(overlay, s, menu_art_, width, height, scores, false, board_,
+                        hud::status_bar_unit(hud_));
+  return bottom;
 }
 
 }  // namespace shooters_edge::client

@@ -29,6 +29,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/net/rtcw_list.hpp"
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
+#include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 
 namespace shooters_edge::net {
@@ -47,6 +48,7 @@ struct RtcwTvNode {
   // Among the ports the game's own list looks through on a local network.
   static constexpr int kTvPort = kRtcwPorts[0] + 1, kGamePort = kRtcwPorts[0],
                        kMasterPort = kRtcwMasterPort;
+  static constexpr const ge::gen3::PackGame& kPacks = kRtcwPackGame;
   static constexpr int kAttackButton = ge::classic::kRtcwButtonAttack;
   static constexpr const char* kCarried[] = {"timescale", "sv_cheats", "g_synchronousClients",
                                              "pmove_fixed", "pmove_msec"};

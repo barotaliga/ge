@@ -51,7 +51,8 @@ target_sources(bot_brain PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/way_book.cpp)
 
 add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cpp squad/mount.cpp
                              squad/nav_job.cpp squad/squad_map.cpp squad/team.cpp
-                             squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp)
+                             squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp
+                             squad/team_words.cpp)
 target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
                                        ge_shooterbots ge_brush ge_lab ge_play)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_squad)
@@ -154,6 +155,12 @@ add_library(bot_company STATIC squad/company.cpp)
 target_link_libraries(bot_company PUBLIC bot_games shooters_edge_client)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_company)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_games)
+
+# `bot_page`: bots inside the match a browser's page hosts (squad/page_bots.hpp), linked by the
+# web player: a page cannot start `sebot` beside itself.
+add_library(bot_page STATIC squad/page_bots.cpp)
+target_link_libraries(bot_page PUBLIC bot_squad shooters_edge_client)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_page)
 
 # `sebot` on disk at the build's root (build/<preset>/sebot), beside `se` and `sesv`: `sebot
 # connect <host:port> --count N` (cli/main.cpp); `sebot --help` lists its flags. `make sebot`

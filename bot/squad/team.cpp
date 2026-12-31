@@ -626,44 +626,74 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
 
 }  // namespace
 
-void team_score(const SquadClient& c, int& ours, int& theirs) {
-  ours = theirs = 0;
-  const std::string team = c.team();
-  for (int i = 0; i < 32; i++) {
-    if (!c.present(i) || c.spectator(i)) continue;
-    (c.team_of(i) == team ? ours : theirs) += c.frags(i);
+namespace {
+
+// Bot `k` given its seat: its name, skill, traits and features as `t.cfg` cycles them, its socket
+// open and its client on the way to the server.
+bool open_seat(BotTeam& t, const std::shared_ptr<Mount>& mount, int k, std::string& error) {
+  const BotTeamConfig& cfg = t.cfg;
+  auto s = std::make_unique<BotSeat>();
+  s->index = k;
+  s->name = static_cast<size_t>(k) < cfg.names.size() ? cfg.names[static_cast<size_t>(k)]
+                                                      : cfg.name_prefix + std::to_string(k + 1);
+  const std::string& sk = cfg.skills.empty()
+                              ? std::string("average")
+                              : cfg.skills[static_cast<size_t>(k) % cfg.skills.size()];
+  if (!aim_skill_named(sk, s->skill)) {
+    error = "bots: unknown skill '" + sk + "' (expert, average, novice or perfect)";
+    return false;
   }
-}
-
-bool bot_team_locs_from(BotTeamConfig& cfg, const std::string& folder) {
-  auto files = std::make_shared<cl::SearchPath>();
-  std::string why;
-  const cl::Profile* row = cfg.game != nullptr ? cl::find_profile(cfg.game->content) : nullptr;
-  if (folder.empty() || cfg.basedir.empty() ||
-      !cl::open_game_dir(cfg.basedir, folder, *files, why,
-                         row != nullptr ? *row : cl::q1_profile()))
+  s->traits = sb::traits_of(s->skill, sb::Temper::balanced);
+  if (!cfg.traits.empty() &&
+      !sb::apply_traits(cfg.traits[static_cast<size_t>(k) % cfg.traits.size()], s->traits, error))
     return false;
-  cfg.locs = [files](const std::string& map) {
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> f = cl::find_file(*files, "locs/" + map + ".loc", store);
-    return std::string(f.begin(), f.end());
-  };
-  return true;
-}
-
-bool aim_skill_named(std::string_view name, sb::AimSkill& out) {
-  if (name == "expert" || name == "e")
-    out = sb::AimSkill::expert;
-  else if (name == "average" || name == "a")
-    out = sb::AimSkill::average;
-  else if (name == "novice" || name == "n")
-    out = sb::AimSkill::novice;
-  else if (name == "perfect" || name == "p")
-    out = sb::AimSkill::perfect;
+  s->features = sb::features_of(s->skill);
+  if (*t.game->features != '\0' && !sb::apply_features(t.game->features, s->features, error))
+    return false;
+  if (!cfg.features.empty() &&
+      !sb::apply_features(cfg.features[static_cast<size_t>(k) % cfg.features.size()], s->features,
+                          error)) {
+    error.insert(0, "bots: " + s->name + ": ");
+    return false;
+  }
+  if (cfg.open ? !cfg.open(s->transport, k, error)
+               : !gn::open_udp_transport(s->transport, gn::ipv4(0, 0, 0, 0, 0), &error)) {
+    std::string why = "bots: ";
+    why += s->name;
+    why += "'s socket did not open: ";
+    why += error;
+    error = std::move(why);
+    return false;
+  }
+  SeatJoin j;
+  j.transport = &s->transport;
+  j.server = t.server;
+  j.name = s->name;
+  j.team = cfg.strangers ? s->name : cfg.team;
+  j.colour = cfg.strangers ? (cfg.colour + 3 * k) % 14 : cfg.colour;
+  j.qport = static_cast<uint16_t>(cfg.first_qport + k);
+  j.seed = k + 1;
+  j.record = !cfg.out.empty();
+  if (cfg.read_file)
+    j.read_file = cfg.read_file;
   else
-    return false;
+    j.read_file = [mount](const std::string& gamedir, const std::string& path) {
+      return read_from(*mount, gamedir, path);
+    };
+  if (!cfg.read_file)
+    j.packs = [mount](const std::string& gamedir) -> const ge::vfs::SearchPath* {
+      const cl::SearchPath* files = mounted(*mount, gamedir);
+      return files != nullptr ? &files->vfs : nullptr;
+    };
+  BotSeat* sp = s.get();
+  BotTeam* tp = &t;
+  j.brain = [tp, sp] { return brain(*tp, *sp); };
+  s->c = t.game->join(j);
+  t.seats.push_back(std::move(s));
   return true;
 }
+
+}  // namespace
 
 bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
   t.cfg = cfg;
@@ -681,76 +711,32 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
             "' is not host:port (such as 127.0.0.1:" + std::to_string(t.game->port) + ")";
     return false;
   }
-  if (cfg.bots < 1 || cfg.bots > 16) {
-    error = "bots: " + std::to_string(cfg.bots) + " bots; there can be 1 to 16";
+  if (cfg.bots < 1 || cfg.bots > kMostSeats) {
+    error = "bots: " + std::to_string(cfg.bots) + " bots; there can be 1 to " +
+            std::to_string(kMostSeats);
     return false;
   }
   std::shared_ptr<Mount> mount = mount_of(t);
   *mount = Mount{};  // a team made where an earlier one stood starts with no packs mounted
   mount->basedir = cfg.basedir;
   mount->content = cl::find_profile(t.game->content);
-  for (int k = 0; k < cfg.bots; k++) {
-    auto s = std::make_unique<BotSeat>();
-    s->index = k;
-    s->name = static_cast<size_t>(k) < cfg.names.size() ? cfg.names[static_cast<size_t>(k)]
-                                                        : cfg.name_prefix + std::to_string(k + 1);
-    const std::string& sk = cfg.skills.empty()
-                                ? std::string("average")
-                                : cfg.skills[static_cast<size_t>(k) % cfg.skills.size()];
-    if (!aim_skill_named(sk, s->skill)) {
-      error = "bots: unknown skill '" + sk + "' (expert, average, novice or perfect)";
-      return false;
-    }
-    s->traits = sb::traits_of(s->skill, sb::Temper::balanced);
-    if (!cfg.traits.empty() &&
-        !sb::apply_traits(cfg.traits[static_cast<size_t>(k) % cfg.traits.size()], s->traits, error))
-      return false;
-    s->features = sb::features_of(s->skill);
-    if (*t.game->features != '\0' && !sb::apply_features(t.game->features, s->features, error))
-      return false;
-    if (!cfg.features.empty() &&
-        !sb::apply_features(cfg.features[static_cast<size_t>(k) % cfg.features.size()], s->features,
-                            error)) {
-      error.insert(0, "bots: " + s->name + ": ");
-      return false;
-    }
-    if (cfg.open ? !cfg.open(s->transport, k, error)
-                 : !gn::open_udp_transport(s->transport, gn::ipv4(0, 0, 0, 0, 0), &error)) {
-      std::string why = "bots: ";
-      why += s->name;
-      why += "'s socket did not open: ";
-      why += error;
-      error = std::move(why);
-      return false;
-    }
-    SeatJoin j;
-    j.transport = &s->transport;
-    j.server = t.server;
-    j.name = s->name;
-    j.team = cfg.team;
-    j.colour = cfg.colour;
-    j.qport = static_cast<uint16_t>(cfg.first_qport + k);
-    j.seed = k + 1;
-    j.record = !cfg.out.empty();
-    if (cfg.read_file)
-      j.read_file = cfg.read_file;
-    else
-      j.read_file = [mount](const std::string& gamedir, const std::string& path) {
-        return read_from(*mount, gamedir, path);
-      };
-    if (!cfg.read_file)
-      j.packs = [mount](const std::string& gamedir) -> const ge::vfs::SearchPath* {
-        const cl::SearchPath* files = mounted(*mount, gamedir);
-        return files != nullptr ? &files->vfs : nullptr;
-      };
-    BotSeat* sp = s.get();
-    BotTeam* tp = &t;
-    j.brain = [tp, sp] { return brain(*tp, *sp); };
-    s->c = t.game->join(j);
-    t.seats.push_back(std::move(s));
-  }
+  for (int k = 0; k < cfg.bots; k++)
+    if (!open_seat(t, mount, k, error)) return false;
   t.leader = bot_team_most_experienced(t);
   say(t, "bots: " + std::to_string(cfg.bots) + " joining " + text + " as team " + cfg.team);
+  return true;
+}
+
+bool bot_team_add(BotTeam& t, std::string& error) {
+  const int k = static_cast<int>(t.seats.size());
+  if (t.game == nullptr || k >= kMostSeats) {
+    error = t.game == nullptr ? "bots: no team is started to add to (bot_team_start)"
+                              : "bots: " + std::to_string(k) + " are here already, the most";
+    return false;
+  }
+  if (!open_seat(t, mount_of(t), k, error)) return false;
+  t.cfg.bots = k + 1;
+  say(t, "bots: " + t.seats.back()->name + " joining");
   return true;
 }
 
@@ -827,22 +813,6 @@ void bot_team_tick(BotTeam& t, int64_t now_us) {
       say(t, s.name + ": ready");
     }
   }
-}
-
-int bot_team_most_experienced(const BotTeam& t) {
-  int best = 0;
-  int best_score = -1;
-  for (size_t k = 0; k < t.seats.size(); k++) {
-    const BotSeat& s = *t.seats[k];
-    const int rank = s.skill == sb::AimSkill::perfect   ? 3
-                     : s.skill == sb::AimSkill::expert  ? 2
-                     : s.skill == sb::AimSkill::average ? 1
-                                                        : 0;
-    int score = rank * 1000;
-    for (const uint8_t v : s.traits.v) score += v;
-    if (score > best_score) best_score = score, best = static_cast<int>(k);
-  }
-  return best;
 }
 
 void bot_team_command(BotTeam& t, const std::string& line_in) {

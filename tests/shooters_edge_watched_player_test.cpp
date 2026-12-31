@@ -14,10 +14,13 @@
 
 #include "check.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_players.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -92,6 +95,40 @@ TEST(the_page_shows_the_followed_players_weapon_and_bar_and_the_next_ones_when_h
   over.intermission = true;
   CHECK(!held(over)->drawn);
   CHECK(bar_of(p, over, px).empty() && px == 0);
+}
+
+// TAB on a hub's page: the game's own board in its own pictures, as the window draws it.
+TEST(the_page_draws_the_games_own_scoreboard_while_tab_is_held) {
+  cl::SearchPath files;
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> art;
+  for (auto& [name, bytes] : shooters_edge::menu::q1_menu_fixture_files())
+    art.emplace_back(name, std::move(bytes));
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK_MSG(ge::vfs::write_pak(art, &pak, &error), error);
+  CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
+  const cl::ClassicPictures pictures =
+      cl::load_classic_pictures(files, false, {}, &cl::home_adapter());
+  CHECK(pictures.menu.pages != nullptr && pictures.menu.pages->board != nullptr);
+  cl::WatchedPlayer p;
+  p.open(files, cl::home_adapter());
+  cl::DemoState s = through(0);
+  s.map = "dm4";
+  s.serverinfo = {{"deathmatch", "1"}};
+  s.names[0] = "anna";
+  s.names[1] = "bo";
+  const auto drawn = [&] {
+    ge::ui::DrawList list;
+    list.begin(640, 480);
+    p.bar(list, s, s, 1, 640, 480);
+    return list.cmds().size();
+  };
+  const size_t bar = drawn();
+  p.scores = true;
+  const size_t with_board = drawn();
+  CHECK_MSG(with_board > bar, std::to_string(bar) + " " + std::to_string(with_board));
+  p.scores = false;
+  CHECK(drawn() == bar);
 }
 
 TEST(the_page_is_told_whose_eyes_the_picture_is_by_his_raw_name) {

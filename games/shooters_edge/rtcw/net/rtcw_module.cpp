@@ -106,6 +106,7 @@ constexpr NetModule campaign_row() {
   m.pitch_limit = ge::gen3::kSteepest * (360.0f / 65536);  // as far as its move lets a view go
   m.tv_port = RtcwTvNode::kTvPort;
   m.tv_open = &rtcw_tv_open;
+  m.tv_watch_web = true;
   m.tv_own_masters = true;  // it beats in the game's own words
   m.demo_convert = &rtcw_demo_convert;
   m.demo_export = &rtcw_demo_export;

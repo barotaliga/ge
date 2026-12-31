@@ -128,6 +128,7 @@ TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
   ds.time = 125.5;
   ds.stats[cl::kStatTotalMonsters] = 30;
   ds.stats[cl::kStatMonsters] = 7;
+  ds.stats[cl::kStatHealth] = 100;  // alive
   CHECK(!cl::watched_match(ds));
   dl.begin(640, 400);
   cl::draw_watched_scores(dl, ds, art, 640, 400, false, false, board);
@@ -176,4 +177,32 @@ TEST(the_scores_key_over_a_watched_demo_shows_its_strip_or_its_board) {
   CHECK(watched(true));
   ds.protocol = 34;  // Quake II's own layout stands there
   CHECK(!watched(true));
+}
+
+// Unasked, the board comes up for a player who dies and at a match's end; a watcher of a recording
+// of everyone sees none over the player he follows, and a game with its own board none of these.
+TEST(a_joined_match_shows_its_board_on_death_and_at_its_end) {
+  using Screen = cl::ScoresScreen;
+  cl::DemoState ds;
+  ds.format = cl::DemoFormat::client;
+  ds.map = "dm4";
+  ds.serverinfo = {{"deathmatch", "1"}};
+  ds.stats[cl::kStatHealth] = 100;
+  CHECK(cl::watched_scores_screen(ds, false) == Screen::none);
+  CHECK(cl::watched_scores_screen(ds, true) == Screen::players);
+  ds.stats[cl::kStatHealth] = 0;
+  CHECK(cl::watched_scores_screen(ds, false) == Screen::teams);
+  CHECK(cl::watched_scores_screen(ds, true) == Screen::players);
+  cl::DemoState followed = ds;
+  followed.format = cl::DemoFormat::multiview;
+  CHECK(cl::watched_scores_screen(followed, false) == Screen::none);
+  ds.spectator[0] = true;
+  CHECK(cl::watched_scores_screen(ds, false) == Screen::none);
+  ds.stats[cl::kStatHealth] = 100;
+  ds.intermission = true;
+  CHECK(cl::watched_scores_screen(ds, false) == Screen::teams);
+  ds.serverinfo = {{"deathmatch", "0"}};  // a level's end is the level's own screen
+  CHECK(cl::watched_scores_screen(ds, false) == Screen::none);
+  ds.protocol = 34;
+  CHECK(cl::watched_scores_screen(ds, true) == Screen::none);
 }

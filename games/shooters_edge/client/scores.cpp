@@ -100,6 +100,17 @@ ScoresScreen scores_screen(const Listen& l, bool held, bool teams_held) {
   return ScoresScreen::none;
 }
 
+// A campaign's figures: its strip in the status bar's place, the level card over it when asked.
+// The modern card already holds the strip's figures; where the strip would lie on the HUD's own
+// (`bar_unit` below 0) the card says them alone.
+static void draw_solo(ge::ui::DrawList& dl, const menu::ClassicArt& art, int w, int h,
+                      std::string_view title, const menu::LevelStats& st, float bar_unit,
+                      bool level_stats) {
+  const bool strip = bar_unit >= 0 && (!level_stats || !art.glyphs.empty());
+  if (level_stats || !strip) menu::draw_level_stats(dl, art, w, h, title, st);
+  if (strip) menu::draw_solo_scorebar(dl, art, w, h, title, st, bar_unit);
+}
+
 void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::menu::ClassicArt& art,
                  int w, int h, bool held, bool level_stats, shooters_edge::menu::BoardView& board,
                  bool teams_held, bool show_pause, double print_speed, float bar_unit) {
@@ -123,22 +134,19 @@ void draw_scores(ge::ui::DrawList& dl, const Listen& l, const shooters_edge::men
   switch (scores_screen(l, held, teams_held)) {
     case ScoresScreen::solo: {
       const menu::LevelStats st = level_stats_of(l);
-      if (level_stats) menu::draw_level_stats(dl, art, w, h, map_title(l), st);
-      // The modern look's level card already holds the strip's figures.
-      if (!level_stats || !art.glyphs.empty())
-        menu::draw_solo_scorebar(dl, art, w, h, map_title(l), st, bar_unit);
+      draw_solo(dl, art, w, h, map_title(l), st, bar_unit, level_stats);
       break;
     }
     case ScoresScreen::players: {
       const menu::Scoreboard b = scores_of(l);
       menu::draw_scoreboard(dl, art, w, h, b, board);
-      menu::draw_scorebar(dl, art, w, h, b, bar_unit);
+      if (bar_unit >= 0) menu::draw_scorebar(dl, art, w, h, b, bar_unit);
       break;
     }
     case ScoresScreen::teams: {
       const menu::Scoreboard b = scores_of(l);
       menu::draw_team_scoreboard(dl, art, w, h, b, board);
-      menu::draw_scorebar(dl, art, w, h, b, bar_unit);
+      if (bar_unit >= 0) menu::draw_scorebar(dl, art, w, h, b, bar_unit);
       break;
     }
     case ScoresScreen::none:
@@ -195,15 +203,27 @@ menu::Scoreboard scores_of(const DemoState& ds) {
   return b;
 }
 
+ScoresScreen watched_scores_screen(const DemoState& ds, bool held, bool teams_held) {
+  if (ds.protocol == 34 || ds.map.empty()) return ScoresScreen::none;
+  if (ds.module_view != nullptr) return ScoresScreen::none;  // it draws its own board
+  // His own death; a watcher's screen is not the dead player's.
+  const size_t me = static_cast<size_t>(std::clamp(ds.player, 0, 31));
+  const bool dead = ds.format != DemoFormat::multiview && !ds.spectator[me] && !ds.eye_unset &&
+                    ds.stats[kStatHealth] <= 0;
+  if (!watched_match(ds))
+    return (held || teams_held || dead) && !ds.intermission ? ScoresScreen::solo
+                                                            : ScoresScreen::none;
+  if (teams_held) return ScoresScreen::teams;
+  if (held) return ScoresScreen::players;
+  return dead || ds.intermission ? ScoresScreen::teams : ScoresScreen::none;
+}
+
 void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
                          int w, int h, bool held, bool teams_held, menu::BoardView& board,
                          float bar_unit, bool level_stats) {
-  // A match's end holds its board up by itself, over the intermission's view, as in a match played.
-  const bool over = ds.intermission && watched_match(ds);
-  if ((!held && !teams_held && !over) || (ds.intermission && !over)) return;
-  if (ds.protocol == 34 || ds.map.empty()) return;
-  if (ds.module_view != nullptr) return;  // a game with a screen of its own draws its own board
-  if (!watched_match(ds)) {
+  const ScoresScreen screen = watched_scores_screen(ds, held, teams_held);
+  if (screen == ScoresScreen::none) return;
+  if (screen == ScoresScreen::solo) {
     menu::LevelStats st;
     clock_of(ds.time, st.minutes, st.seconds);
     st.total_secrets = ds.stats[kStatTotalSecrets];
@@ -211,17 +231,15 @@ void draw_watched_scores(ge::ui::DrawList& dl, const DemoState& ds, const menu::
     st.secrets = ds.stats[kStatSecrets];
     st.kills = ds.stats[kStatMonsters];
     const std::string& title = ds.title.empty() ? ds.map : ds.title;
-    if (level_stats) menu::draw_level_stats(dl, art, w, h, title, st);  // as on a map played here
-    if (!level_stats || !art.glyphs.empty())
-      menu::draw_solo_scorebar(dl, art, w, h, title, st, bar_unit);
+    draw_solo(dl, art, w, h, title, st, bar_unit, level_stats);  // as on a map played here
     return;
   }
   const menu::Scoreboard b = scores_of(ds);
-  if (teams_held)
+  if (screen == ScoresScreen::teams)
     menu::draw_team_scoreboard(dl, art, w, h, b, board);
   else
     menu::draw_scoreboard(dl, art, w, h, b, board);
-  menu::draw_scorebar(dl, art, w, h, b, bar_unit);
+  if (bar_unit >= 0) menu::draw_scorebar(dl, art, w, h, b, bar_unit);
 }
 
 void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu::ClassicArt& art,
@@ -235,7 +253,7 @@ void draw_watched_screens(ge::ui::DrawList& dl, const DemoState& ds, const menu:
   // A spectator following nobody: his strip in the bar's place, over the scores' strip too.
   const size_t me = static_cast<size_t>(std::clamp(ds.player, 0, 31));
   if (ds.protocol != 34 && !ds.map.empty() && ds.spectator[me] && !ds.following)
-    menu::draw_spectator_bar(dl, art, w, h, bar_unit);
+    menu::draw_spectator_bar(dl, art, w, h, std::max(bar_unit, 0.0f));
 }
 
 }  // namespace shooters_edge::client
