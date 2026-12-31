@@ -836,6 +836,36 @@ after the console changed something, and passes each frame's menu events to `han
   nothing runs when a row is missing, dim, unpicked or empty. A `tab:<page>` row swaps the page on
   top. `reset` puts back the default keys, then every client row's setting, then reads again.
 
+- **Held** (`SettingsConsole::why_held`): a setting the player cannot change now (a classic look, a
+  ruleset, the server) dims its row, and the word it answers stands where the value was.
+- **Reset one page** with `reset_page`; its keys stay.
+
+## What every menu shares
+
+The parts of a menu that are the same in every game (`engine/ui/`, M169); each game draws them in its
+own look. A game that uses none of them keeps the menu it had.
+
+- **Simple and advanced.** A row marked `advanced` is shown only while `Menu::show_advanced` is on. A
+  heading goes with its rows. `Menu::shown` is the one answer, so a game that draws its own pages
+  skips every row it says no to. `Menu::hidden_changed` counts the rows a page hides that are not at
+  their defaults (`Item::changed`, filled from `SettingsConsole::changed`), for the page to say.
+- **Search** (`menu_search.hpp`). `search_menu(menu, text)` gives the rows on every page a player can
+  reach, best first, with the way there ("Video > Effects"). It looks at names, setting names, the
+  row's other `words`, values, help and page titles; every word typed must be found. It finds
+  advanced rows too. `Menu::show_row` opens a result with the focus on it, and keeps an advanced row
+  in sight until its page closes. The page that shows results sets `Page::searched` off.
+- **Size** (`menu_size.hpp`). The slab view takes it in `MenuStyle::size`; a game that draws its own
+  pages asks `menu_space` for the pixels in a unit and the units it has.
+- **The settings** (`MenuOptions::bind`, `menu_options.hpp`):
+
+| Name | Default | What it does |
+| --- | --- | --- |
+| `menu_scale` | 1 | how large the menu is, 0.25 to 1; 0.5 is half as large |
+| `menu_fill` | 1 | a smaller menu uses the room it frees: more rows, more width for words |
+| `menu_advanced` | 0 | the settings pages show their advanced rows |
+
+A game whose pages are drawn for one size binds with `sized` off and has only `menu_advanced`.
+
 ## The config and controls pages
 
 Two more menu pieces any game with a console uses (`engine/ui/menu_config_pages.hpp`,
