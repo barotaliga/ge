@@ -50,7 +50,7 @@ std::string item_text(const Entry& e, const ge::ui::Item& it) {
       return {};
     case ItemKind::slider:
       return ge::console::number_text(e.reversed ? e.max - it.value / 100 * (e.max - e.min)
-                                                 : it.value);
+                                                 : it.value / e.shows);
     default:
       return {};
   }
@@ -143,7 +143,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         fill_load_config(*files, config_files(con, host.files));
     if (config_event(e, menu, con)) return Outcome::none;
   }
-  if (is_controls_page(e.page)) {
+  // The modern keys page has settings of its own under the keys.
+  if (is_controls_page(e.page) &&
+      (!table_of(host).modern_tree || find_entry(e.page, e.item, table_of(host)) == nullptr)) {
     return e.kind == ge::ui::EventKind::changed &&
                    control_of(e.item, controls_of(table_of(host))) != nullptr
                ? Outcome::bind_key
@@ -222,13 +224,26 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
       return Outcome::none;
     }
     if (entry->target == Target::client) {
+      // The value the setting held already, shown after the choices (`open`, "Custom"): kept.
+      if (entry->kind == ItemKind::choice &&
+          static_cast<size_t>(std::max(it->choice, 0)) >= entry->choices.size() &&
+          entry->modes_from.empty() && (entry->open || entry->pairs))
+        return Outcome::none;
+      if (entry->pairs) {
+        const std::string value = item_text(*entry, *it);  // the pairs are views into it
+        for (const SettingPair& p : pairs_of(value))
+          if (host_knows(host, p.name))
+            con.execute(std::string(p.name) + " " + std::string(p.value));
+        return Outcome::none;
+      }
       const std::string v = item_text(*entry, *it);  // "" quoted: set to nothing, not shown
       if (entry->id == quality_table().name) {       // a level writes the settings: show them all
         if (!v.empty()) con.execute(std::string(entry->id) + " " + v);
         refresh(menu, host);
         return Outcome::none;
       }
-      con.execute(std::string(entry->id) + " " + (v.empty() ? std::string("\"\"") : v));
+      con.execute(std::string(entry->id) + " " +
+                  (v.empty() || v.find(' ') != v.npos ? "\"" + v + "\"" : v));
     } else if (entry->target == Target::server && !host_page(e.page))  // START sets the host's
       con.execute("sv " + std::string(entry->id) + " " + item_text(*entry, *it));
     return Outcome::none;
@@ -342,6 +357,34 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
   return entry->closes ? Outcome::close : Outcome::none;
 }
 
+namespace {
+
+// The client settings of the rows `which` picks back to their defaults.
+template <class Which>
+void reset_rows(Host& host, Which which) {
+  ge::console::Cvars& cv = host.console->cvars();
+  const auto reset = [&cv](std::string_view name) {
+    ge::console::Cvar* c = cv.find(name);
+    if (const ge::console::Synonym* s = c == nullptr ? cv.synonym(name) : nullptr)
+      c = s->target;  // the game's spelling with its own values: ours under it
+    if (c != nullptr) cv.reset(*c, ge::console::Source::local);
+  };
+  for (const Entry& e : table_of(host).entries) {
+    if (e.target != Target::client || !which(e)) continue;
+    if (table_of(host).modern_tree && e.id == quality_table().name) {
+      host.console->execute(std::string(e.id) + " " + std::to_string(kQualityShipped));
+      host.console->run();
+      continue;
+    }
+    reset(cvar_of(e));
+    if (e.pairs)
+      for (const Choice& c : e.choices)
+        for (const SettingPair& p : pairs_of(c.value)) reset(p.name);
+  }
+}
+
+}  // namespace
+
 void reset_defaults(Host& host) {
   if (host.console == nullptr) return;
   // The keys too, where the game has its layout (client/window/controls.hpp's `bind_defaults`).
@@ -349,14 +392,17 @@ void reset_defaults(Host& host) {
     host.console->execute("bind_defaults");
     host.console->run();
   }
-  for (const Entry& e : table_of(host).entries) {
-    if (e.target != Target::client) continue;
-    ge::console::Cvars& cv = host.console->cvars();
-    ge::console::Cvar* c = cv.find(cvar_of(e));
-    if (const ge::console::Synonym* s = c == nullptr ? cv.synonym(cvar_of(e)) : nullptr)
-      c = s->target;  // the game's spelling with its own values: ours under it
-    if (c != nullptr) cv.reset(*c, ge::console::Source::local);
+  reset_rows(host, [](const Entry&) { return true; });
+}
+
+void reset_page(Host& host, std::string_view page) {
+  if (host.console == nullptr) return;
+  if (is_controls_page(page) && host.console->has_command("bind_defaults")) {
+    host.console->execute("bind_defaults");
+    host.console->run();
   }
+  // How much the menu shows is every page's row and no setting of this one.
+  reset_rows(host, [page](const Entry& e) { return e.page == page && e.id != "menu_advanced"; });
 }
 
 }  // namespace shooters_edge::menu

@@ -17,6 +17,8 @@ namespace shooters_edge::menu {
 
 // Quake III Arena's pages over Quake's.
 const MenuTable& q3_menu();
+// Its part of the modern menu (q3_modern.cpp).
+const ModernParts& q3_modern_parts();
 
 // CINEMATICS' rows lit by the films seen (`videos`, `g_spVideos`): a tier's film once its tier is
 // won (`tier1` to `tier7`), the closing film once the final is won (`tier8`); the logo and the

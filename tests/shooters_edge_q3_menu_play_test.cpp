@@ -87,6 +87,7 @@ TEST(choose_level_walks_the_tiers_and_fights_the_arena_picked) {
   w.con.cvars().add({.name = "ui_spSelection", .kind = ge::console::CvarKind::text});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
   g.show(host, "single");
@@ -217,6 +218,7 @@ TEST(add_bots_adds_the_bot_picked_at_its_skill_and_side) {
   w.command("hostline");  // the bots join the server this machine started
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu(), .files = &sp};
   host.in_level = true;
@@ -278,6 +280,7 @@ TEST(remove_bots_and_team_orders_read_the_match_joined) {
   for (const char* c : {"kickbot", "teamorder"}) w.command(c);
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   host.in_level = true;
@@ -336,6 +339,7 @@ TEST(game_server_offers_the_limits_of_the_game_type_picked) {
   server.find("capturelimit")->value = "8";
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .server = &server, .maps = {"q3ctf1"}, .table = &sm::q3_menu()};
   g.show(host, "host");
@@ -389,6 +393,7 @@ TEST(game_server_keeps_each_game_types_own_limits) {
     server.add({.name = name, .fallback = "0"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .server = &server, .maps = {"q3dm1"}, .table = &sm::q3_menu()};
   g.show(host, "host");
@@ -443,6 +448,7 @@ TEST(select_bot_seats_a_places_bot_picked_by_its_head) {
     server.add({.name = name, .fallback = "0"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con,
                 .server = &server,
@@ -498,6 +504,7 @@ TEST(game_server_seats_bots_by_name_skill_and_side) {
     server.add({.name = name, .fallback = "0"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con,
                 .server = &server,
@@ -562,6 +569,7 @@ TEST(cinematics_lights_the_films_seen_and_plays_one_over_the_page) {
   w.con.cvars().set("g_spVideos", "\\tier1\\1\\tier3\\1", ge::console::Source::local);
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "cinematics");

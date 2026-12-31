@@ -29,6 +29,7 @@ TEST(a_command_opening_load_lets_the_window_read_the_slots_first) {
   ge::console::Console con;
   sm::GameMenu g;
   g.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q2_menu());
   sm::Host host{.console = &con, .table = &sm::q2_menu()};
   host.saves.assign(sm::slot_names(sm::q2_menu()).size(), {});
@@ -76,6 +77,7 @@ TEST(a_saves_row_carries_the_first_picture_its_game_names_that_the_files_hold) {
   ge::console::Console con;
   sm::GameMenu g;
   g.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::MenuTable table = sm::q2_menu();
   table.save_pictures = pictures_of;
   g.set_table(table, files);

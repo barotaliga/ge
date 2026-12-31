@@ -63,6 +63,7 @@ TEST(join_a_game_lists_a_server_and_connects_to_it) {
   });
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
   menu.servers().game.list_net = &browser;
@@ -131,6 +132,7 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
   con.cvars().add({.name = "cl_reach", .kind = ge::console::CvarKind::text});  // the connect's
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   con.execute("sb_lan 0");
   con.execute("sb_rendezvous " + gn::to_string(rv_at));
   sm::Host host{.console = &con};
@@ -188,6 +190,7 @@ TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as
   con.add_command("connect", "", [](ge::console::Console&, const ge::console::Args&) {});
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
   menu.servers().game.list_net = &browser;
@@ -332,6 +335,7 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   con.cvars().add({.name = "toy_list_mod", .fallback = "0"});
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
   menu.servers().game.list_net = &browser;
@@ -460,6 +464,7 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
                    &chain);
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   con.execute("sb_findroutes 1");
   sm::Host host{.console = &con};
   menu.servers().game.query = {toy_status, route_reply, nullptr, nullptr};
@@ -556,6 +561,7 @@ TEST(join_a_game_searches_keeps_a_search_and_looks_at_a_server) {
                   [&](ge::console::Console&, const ge::console::Args& a) { connected = a[1]; });
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   sm::ServersPage& page = menu.servers();
   page.game.query = {toy_status, toy_reply, nullptr, nullptr};
@@ -702,6 +708,7 @@ TEST(join_a_game_s_preview_opens_with_a_known_server_s_last_scores) {
   ge::console::Console con;
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   sm::ServersPage& page = menu.servers();
   page.game.query = {toy_status, toy_reply, nullptr, nullptr};
@@ -760,6 +767,7 @@ TEST(join_a_game_without_a_protocol_says_so) {
   con.add_command("connect", "", [](ge::console::Console&, const ge::console::Args&) {});
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   con.execute("menu_servers");
   menu.update({}, false, host, 0.016);
@@ -791,6 +799,7 @@ TEST(servers_page_reads_web_lists) {
   ge::console::Console con;
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &con};
   menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};
   menu.servers().game.list_net = &browser;
@@ -867,6 +876,7 @@ TEST(q2_browse_rows_open_the_browser_on_their_own_sources) {
                    .kind = ge::console::CvarKind::text});
   sm::GameMenu menu;
   menu.add_cvars(con);
+  con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   const sm::MenuTable& table = menu.set_table(sm::q2_menu(), &sp);
   sm::Host host{.console = &con, .table = &table};
   menu.servers().game.query = {toy_status, toy_reply, nullptr, nullptr};

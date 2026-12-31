@@ -57,6 +57,7 @@ const MenuTable& q1_menu() {
     t.load_slots = kSlots;
     t.save_slots = kSlots;
     t.slot_chars = kSlotCharsQuake;
+    t.modern = &q1_modern_parts();
     t.sounds = &kSounds;
     t.quit_jokes = kJokes;
     t.episodes = &q1_episodes;

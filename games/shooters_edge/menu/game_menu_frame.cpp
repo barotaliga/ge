@@ -69,6 +69,11 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   }
   dt_ = dt;
   waiting_fresh_ = false;
+  const bool picked = open_ && waiting_.empty() && pick_table();  // `menu_modern` changed
+  host.table = table_;
+  host.quality_auto = quality_auto_.on;
+  if (picked) refresh_main(host);
+  options_.apply(main_);
   if (std::exchange(own_asked_, false)) open_own_screen();
   if (own_screen_) {  // the game's own screen has every key while it is up
     if (!game_table(*table_).own_screen->update(own_screen_.get(), in, dt)) hide();
@@ -228,6 +233,10 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       if (e.kind == ui::EventKind::closed) refresh_main(host);
       continue;
     }
+    if (modern_.event(e, main_, host)) {
+      refresh_main(host);
+      continue;
+    }
     if (e.kind == ui::EventKind::activated)
       if (const Entry* row = find_entry(e.page, e.item, table_of(host));
           row != nullptr && !row->sound.empty())
@@ -271,6 +280,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       refresh_main(host);
     }
   }
+  modern_.refresh(main_);
   read_settings(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {
@@ -372,6 +382,7 @@ bool GameMenu::draws_pointer() const {
 }
 
 void GameMenu::draw(ui::DrawList& list, int width, int height, double t) {
+  art_.size = options_.size(/*whole_pixels=*/true);
   draw_page(list, width, height, t);
   if (open_ && !own_screen_ && !theirs_ && !in_gallery_ && !in_servers_ && !in_demos_ && !in_games_)
     draw_crosshair_preview(list, main_, hits_, crosshair_, width, height);
@@ -482,8 +493,10 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   if (own() && !help_pictures()) {
     problems_.clear();
     const MenuTable& own_table = game_table(*table_);
-    const OwnLookFrame frame{width, height, t, in_level_,
-                             in_level_ && main_.top().id == own_table.in_level};
+    OwnLookFrame frame{width, height, t, in_level_,
+                       in_level_ && main_.top().id == own_table.in_level};
+    frame.size = options_.size();
+    frame.size.fill = frame.size.fill && art_.modern;  // the game's own menu has its own places
     if (worn_)
       worn_.look->draw(worn_.art.get(), list, worn_page(main_), frame, &hits_);
     else
@@ -537,6 +550,7 @@ void GameMenu::draw_page(ui::DrawList& list, int width, int height, double t) {
   // A game's own words may be longer than ours: a page whose rows run out of their slabs is written
   // smaller, down to two thirds.
   ui::MenuStyle style = style_;
+  style.size = options_.size();
   ui::MenuLayout layout = ui::layout_menu(m, width, height, style);
   problems_ = ui::layout_problems(m, layout, style);
   while (!problems_.empty() && style.item_size > style_.item_size * 0.67f) {

@@ -703,6 +703,7 @@ const MenuTable& q2_menu() {
                                .lower_words = true,
                                .look = &q2_look(),
                                .fill = q2_fill,
+                               .modern = &q2_modern_parts(),
                                .sounds = &kQ2Sounds};
   return table;
 }

@@ -29,6 +29,8 @@ float letter_scale(const ClassicArt& art, int width, int height) {
   if (art.scale > 0) {
     const float menu = std::max(1.0f, std::floor(std::min(w / 320, h / art.screen_height())));
     scale = std::clamp(std::round(scale * art.scale / menu), 1.0f, std::max(1.0f, w / 320));
+  } else {
+    scale = std::max(1.0f, std::round(scale * art.size.clamped()));  // the player's `menu_scale`
   }
   return scale;
 }
