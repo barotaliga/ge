@@ -15,6 +15,7 @@
 #include "replay/metadata_facts.hpp"
 #include "replay/metadata_own.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo_beside.hpp"
 #include "shooters_edge/client/demo_board.hpp"
 #include "shooters_edge/client/demo_metadata.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -25,6 +26,9 @@ namespace shooters_edge::client {
 namespace gr = ge::replay;
 
 namespace {
+
+constexpr const char* kOtherGame =
+    "This recording is of another game. Choose that game to watch it.";
 
 // The module whose recordings are called `id` in the standard; null: none of this build's.
 const ClientModule* module_of(std::string_view id) {
@@ -39,7 +43,7 @@ std::optional<ListedDemo> list_own(const md::Demo& own, const GameAdapter* game,
   const ClientModule* m = module_of(own.game.value_or(""));
   if (m == nullptr) return {};
   if (game != nullptr && m->id != game->game->id) {
-    why = "This recording is of another game. Choose that game to watch it.";
+    why = kOtherGame;
     return ListedDemo::other_game;
   }
   out = listed_facts(own);
@@ -54,6 +58,17 @@ void put_facts(gr::RecordingFacts told, gr::RecordingFacts& out) {
   told.read = out.read;
   told.why = std::move(out.why);
   out = std::move(told);
+}
+
+// What was told beside the demo, listed.
+ListedDemo list_beside(gr::RecordingFacts told, const GameAdapter* game, gr::RecordingFacts& out,
+                       std::string& why) {
+  if (game != nullptr && told.game != game->game->id) {
+    why = kOtherGame;
+    return ListedDemo::other_game;
+  }
+  put_facts(std::move(told), out);
+  return ListedDemo::read;
 }
 
 // A game that has no words of its own yet: the board its recording ends with.
@@ -93,7 +108,41 @@ bool facts_of_board(const Demo& d, const DemoSelf& self, std::string_view name,
   return true;
 }
 
+ListedDemo list_bytes(std::vector<uint8_t> bytes, DemoSelf self, std::string_view name,
+                      const GameAdapter* game, gr::RecordingFacts& out, std::string& why) {
+  gr::RecordingFacts told;
+  if (self.whole)
+    if (const auto listed = list_own(self.told, game, told, why)) {
+      if (*listed == ListedDemo::read) put_facts(std::move(told), out);
+      return *listed;
+    }
+  Demo d;
+  if (game != nullptr) {  // its own reader, which says itself when the recording is another's
+    if (!game->open_demo(*game, std::move(bytes), d, why))
+      return d.other_game ? ListedDemo::other_game : ListedDemo::refused;
+  } else if (!open_demo(std::move(bytes), d, why)) {
+    why = "Not a recording this game plays: " + why;
+    return ListedDemo::refused;
+  }
+  if (const std::unique_ptr<DemoWords> words = words_for(d, name); words != nullptr) {
+    md::Demo demo;
+    std::string broke;  // what was read before it stands
+    read_opened_metadata(d, *words, std::move(self), demo, broke);
+    told = listed_facts(demo);
+  } else if (!facts_of_board(d, self, name, told)) {
+    told.map.clear();
+  }
+  if (told.map.empty()) {
+    why = "The recording names no level, so there is nothing to show.";
+    return ListedDemo::refused;
+  }
+  put_facts(std::move(told), out);
+  return ListedDemo::read;
+}
+
 }  // namespace
+
+bool plays_recordings_of(std::string_view game) { return module_of(game) != nullptr; }
 
 gr::RecordingFacts listed_facts(const md::Demo& demo) {
   gr::RecordingFacts f = md::facts_of(demo);
@@ -127,6 +176,11 @@ ListedDemo list_demo_file(const std::string& path, const GameAdapter* game, gr::
       return *listed;
     }
   }
+  // A `.ged` is opened to see whether it says something of itself; any other demo has said it
+  // above.
+  constexpr std::string_view kOurs[] = {".ged", ".geds"};
+  if (!demo_ending(path, kOurs))
+    if (auto told = facts_beside(path)) return list_beside(std::move(*told), game, out, why);
   std::error_code ec;
   if (std::filesystem::file_size(path, ec) > ge::vfs::kUnpackLimit || ec) {
     why = ec ? "Can't read it: " + ec.message() : "It is too large for a recording.";
@@ -137,41 +191,17 @@ ListedDemo list_demo_file(const std::string& path, const GameAdapter* game, gr::
     why = "Can't open it. Check that the game may read it.";
     return ListedDemo::refused;
   }
-  return list_demo_bytes(std::move(bytes), std::filesystem::path(path).filename().generic_string(),
-                         game, out, why);
+  DemoSelf self = demo_self(bytes);
+  if (!self.says)
+    if (auto told = facts_beside(path, bytes)) return list_beside(std::move(*told), game, out, why);
+  return list_bytes(std::move(bytes), std::move(self),
+                    std::filesystem::path(path).filename().generic_string(), game, out, why);
 }
 
 ListedDemo list_demo_bytes(std::vector<uint8_t> bytes, std::string_view name,
                            const GameAdapter* game, gr::RecordingFacts& out, std::string& why) {
   DemoSelf self = demo_self(bytes);
-  gr::RecordingFacts told;
-  if (self.whole)
-    if (const auto listed = list_own(self.told, game, told, why)) {
-      if (*listed == ListedDemo::read) put_facts(std::move(told), out);
-      return *listed;
-    }
-  Demo d;
-  if (game != nullptr) {  // its own reader, which says itself when the recording is another's
-    if (!game->open_demo(*game, std::move(bytes), d, why))
-      return d.other_game ? ListedDemo::other_game : ListedDemo::refused;
-  } else if (!open_demo(std::move(bytes), d, why)) {
-    why = "Not a recording this game plays: " + why;
-    return ListedDemo::refused;
-  }
-  if (const std::unique_ptr<DemoWords> words = words_for(d, name); words != nullptr) {
-    md::Demo demo;
-    std::string broke;  // what was read before it stands
-    read_opened_metadata(d, *words, std::move(self), demo, broke);
-    told = listed_facts(demo);
-  } else if (!facts_of_board(d, self, name, told)) {
-    told.map.clear();
-  }
-  if (told.map.empty()) {
-    why = "The recording names no level, so there is nothing to show.";
-    return ListedDemo::refused;
-  }
-  put_facts(std::move(told), out);
-  return ListedDemo::read;
+  return list_bytes(std::move(bytes), std::move(self), name, game, out, why);
 }
 
 }  // namespace shooters_edge::client

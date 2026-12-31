@@ -12,10 +12,13 @@
 #include <string>
 #include <vector>
 
+#include "assets/sha256.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "core/file_time.hpp"
 #include "replay/demo_name.hpp"
 #include "replay/library_search.hpp"
+#include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_facts.hpp"
@@ -195,4 +198,74 @@ TEST(demo_library_lists_a_recording_by_its_own_description) {
   }
   std::error_code ec;
   fs::remove_all(file.parent_path(), ec);
+}
+
+// What lies beside a demo tells of it only when it is about these very bytes: its own metadata file
+// first, then an index of its folder or of one above it.
+TEST(demo_library_lists_a_demo_by_the_metadata_beside_it) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_demo_beside";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  for (const cl::ClientModule* m : cl::client_modules()) {
+    if (m->sample_recording == nullptr || m->metadata_games.empty()) continue;
+    const std::string id(m->id);
+    const std::vector<uint8_t> bytes = m->sample_recording();
+    // No ending of the game's own needed: the bytes tell whose it is.
+    const fs::path file = root / id / "old" / "duel.demo";
+    const fs::path index = root / id / md::kIndexName;
+    put(file, bytes);
+    const auto put_text = [](const fs::path& p, const std::string& text) {
+      put(p, std::vector<uint8_t>(text.begin(), text.end()));
+    };
+    const auto told = [&](const char* map) {
+      md::Demo d;
+      d.filename = "old/duel.demo";
+      d.game = std::string(m->metadata_games.front());
+      d.size = static_cast<int64_t>(bytes.size());
+      d.maps = std::vector<std::string>{map};
+      return d;
+    };
+    const auto put_index = [&](const md::Demo& d) {
+      md::Metadata all;
+      all.index = true;
+      all.demos = {d};
+      put_text(index, md::write_index(all));
+    };
+    const auto listed = [&](const cl::ClientModule* game = nullptr) {
+      gr::RecordingFacts f;
+      std::string why;
+      const cl::ListedDemo read =
+          cl::list_demo_file(file.string(), &cl::adapter_of((game ? game : m)->id), f, why);
+      return read == cl::ListedDemo::read ? f.map : read == cl::ListedDemo::refused ? "-" : "other";
+    };
+    const std::string played = listed();
+    const std::string sha = ge::assets::sha256_hex(bytes);
+
+    md::Demo d = told("by_time");
+    d.modified = md::date_text(ge::core::unix_seconds(fs::last_write_time(file)));
+    put_index(d);
+    CHECK_MSG(listed() == "by_time", id + " " + listed());
+    for (const cl::ClientModule* other : cl::client_modules())
+      if (other != m) CHECK_MSG(listed(other) == "other", id + " as " + std::string(other->id));
+
+    d = told("by_hash_"), d.modified = "2001-01-01T00:00:00Z", d.sha256 = sha;
+    put_index(d);
+    CHECK_MSG(listed() == "by_hash_", id + " " + listed());
+
+    d = told("another_file"), d.sha256 = std::string(64, '0');
+    put_index(d);
+    CHECK_MSG(listed() == played, id + " " + listed());
+    d = told("told_in_part"), d.sha256 = sha, d.problems = std::vector<std::string>{"cut short"};
+    put_index(d);
+    CHECK_MSG(listed() == played, id + " " + listed());
+
+    d = told("indexed"), d.sha256 = sha;
+    put_index(d);
+    d.filename = "duel.demo", d.maps = std::vector<std::string>{"corrected"};
+    put_text(md::metadata_beside(file), md::write_metadata(d));
+    CHECK_MSG(listed() == "corrected", id + " " + listed());
+    put_text(md::metadata_beside(file), "{ not json");
+    CHECK_MSG(listed() == "indexed", id + " " + listed());
+  }
+  fs::remove_all(root, ec);
 }
