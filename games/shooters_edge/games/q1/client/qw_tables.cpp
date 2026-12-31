@@ -8,6 +8,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
@@ -23,11 +24,13 @@ std::string_view trimmed(std::string_view t) {
   return t;
 }
 
-// The whole of `t` as a number.
+// The whole of `t` as a number (strtod: not every library reads a double by from_chars).
 std::optional<double> number(std::string_view t) {
-  double v = 0;
-  const auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
-  if (t.empty() || ec != std::errc() || end != t.data() + t.size()) return {};
+  if (t.empty() || t.find_first_not_of("0123456789.-") != std::string_view::npos) return {};
+  const std::string text(t);  // ended by a zero, as strtod reads
+  char* end = nullptr;
+  const double v = std::strtod(text.c_str(), &end);
+  if (end != text.c_str() + text.size()) return {};
   return v;
 }
 md::Whole whole(std::string_view t) {
