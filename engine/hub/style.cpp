@@ -365,8 +365,11 @@ min-height:calc(100cqw*var(--least,0))}
 .sheet img{image-rendering:var(--px)}
 .sheet .t{white-space:nowrap;line-height:0;--gl:calc(var(--u)*var(--h));transform-origin:0 0;
 transform:scaleX(calc(var(--w)/var(--h)))}
-/* the player the picture beside the scores follows (watch.cpp follow_script) */
-.sheet .t.on::before{content:"";position:absolute;z-index:-1;left:-100cqw;right:-100cqw;top:-12%;bottom:-12%;
+/* the player the picture beside the scores follows (watch.cpp follow_script): the whole of his row,
+--rx and --rw in the sheet's units, with the letters' own stretch taken out again */
+.sheet .t.on::before{content:"";position:absolute;z-index:-1;
+left:calc(var(--u)*(var(--rx) - var(--x))*var(--h)/var(--w));width:calc(var(--u)*var(--rw)*var(--h)/var(--w));
+box-sizing:border-box;top:-12%;bottom:-12%;
 background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 .sheet .sh{filter:drop-shadow(calc(var(--gl)/8) calc(var(--gl)/8) 0 #000)}
 .sheet .gl,.sheet .gl b{display:inline-flex;flex-wrap:nowrap;max-width:none;line-height:1}

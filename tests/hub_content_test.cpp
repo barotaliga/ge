@@ -103,7 +103,7 @@ struct Fixture {
     site.archive = &archive;
     site.viewer_dir = viewer.string();
   }
-  ~Fixture() { fs::remove_all(dir); }
+  ~Fixture() { ge::test::clear_dir(dir); }
 };
 
 // The files inside a pack's packed bytes.
@@ -205,9 +205,11 @@ TEST(a_file_found_names_more_and_each_is_taken_once) {
   CHECK(pack.files == 4);    // the tower, both sounds, and the model it named
   CHECK(pack.missing == 2);  // gfx/missing.lmp and the one the tower named
   CHECK(asked == 4);         // once for each file found
-  std::ifstream in(fs::path(f.archive.dir) / content_path(pack.sha), std::ios::binary);
-  const std::vector<uint8_t> packed((std::istreambuf_iterator<char>(in)),
-                                    std::istreambuf_iterator<char>());
+  std::vector<uint8_t> packed;
+  {  // closed before the next Fixture clears the folder: Windows keeps an open file
+    std::ifstream in(fs::path(f.archive.dir) / content_path(pack.sha), std::ios::binary);
+    packed.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
   std::vector<uint8_t> raw;
   bool big = false;
   for (const auto& e : entries(packed, raw)) big = big || e.path == "progs/big.mdl";

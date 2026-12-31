@@ -29,6 +29,9 @@
 
 #include "gpu/dawn_platform.hpp"
 #endif
+#ifdef __EMSCRIPTEN__
+#include "gpu/web_release.hpp"
+#endif
 
 namespace ge::gpu {
 
@@ -361,7 +364,9 @@ std::unique_ptr<Device> create_device(const DeviceOptions& options) {
           }),
       UINT64_MAX);
   if (!dev->device) return nullptr;
-#if !defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__)
+  web_release_install();  // before anything is made: a page frees nothing by itself
+#else
   dev->device.SetLoggingCallback([](wgpu::LoggingType type, wgpu::StringView message) {
     if (type == wgpu::LoggingType::Warning || type == wgpu::LoggingType::Error) {
       out::warn("gpu: dawn: " + to_string(message) + " (skill: gpu)");

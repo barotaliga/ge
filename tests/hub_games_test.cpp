@@ -20,6 +20,7 @@
 
 #include "check.hpp"
 #include "hub/archive.hpp"
+#include "hub/config.hpp"
 #include "hub/content.hpp"
 #include "hub/http.hpp"
 #include "hub/pages.hpp"
@@ -185,6 +186,19 @@ TEST(two_games_with_a_map_of_one_name_get_a_pack_each) {
   CHECK(content_answer("/content/map/yard.files", f.site, out, &f.s) && out.code == 404);
   CHECK(!map_content(f.site, f.s, "tower", b, error, "beta") && b.missing_maps.size() == 1);
   CHECK(!map_content(f.site, f.s, "yard", b, error, "gamma") && has(error, "no Gamma"));
+}
+
+TEST(a_hub_of_one_game_shows_its_records_and_a_tv_node_that_names_none) {
+  const HubSpec s = spec();
+  gn::Status server, tv;
+  server.name = "beta server";
+  tv.name = "far away";
+  tv.kind = gn::NodeKind::tv;
+  CHECK(hub_shows(s, {}, server) && hub_shows(s, {"beta"}, server));
+  CHECK(!hub_shows(s, {"alpha"}, server));
+  CHECK(hub_shows(s, {"alpha"}, tv));  // it does not say its game
+  tv.keys = {{std::string(gn::kVariantKey), "beta"}};
+  CHECK(!hub_shows(s, {"alpha"}, tv) && hub_shows(s, {"beta"}, tv));
 }
 
 TEST(a_watch_page_hands_on_its_matchs_map_alone) {

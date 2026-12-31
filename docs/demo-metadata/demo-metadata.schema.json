@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Demo metadata 1.0",
+  "title": "Demo metadata 1.1",
   "description": "What a recording of a game says about itself: one demo, or an index of many. The text beside this file (README.md) explains every member.",
   "type": "object",
   "required": ["format", "version"],
@@ -370,6 +370,7 @@
       "properties": {
         "player": {"type": "integer", "minimum": 1},
         "team": {"type": ["string", "null"]},
+        "class": {"type": ["string", "null"]},
         "score": {"type": ["integer", "null"]},
         "deaths": {"type": ["integer", "null"], "minimum": 0},
         "ping_ms": {
@@ -495,11 +496,41 @@
             {"type": "null"}
           ]
         },
+        "round": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "number": {"type": ["integer", "null"], "minimum": 1},
+                "of": {"type": ["integer", "null"], "minimum": 1},
+                "beat_ms": {"type": ["integer", "null"], "minimum": 0}
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "objectives": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "team": {"type": ["string", "null"]},
+              "done": {"type": ["boolean", "null"]},
+              "done_ms": {"type": ["integer", "null"], "minimum": 0}
+            },
+            "required": ["name"]
+          }
+        },
         "level": {
           "anyOf": [
             {
               "type": "object",
               "properties": {
+                "objectives": {"type": ["integer", "null"], "minimum": 0},
+                "objectives_total": {"type": ["integer", "null"], "minimum": 0},
+                "treasure": {"type": ["integer", "null"], "minimum": 0},
+                "treasure_total": {"type": ["integer", "null"], "minimum": 0},
                 "skill": {
                   "type": [
                     "integer",

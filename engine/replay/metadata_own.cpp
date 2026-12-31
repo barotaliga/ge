@@ -75,6 +75,16 @@ bool cut_match(Match& m, int64_t whole, int64_t from, int64_t to) {
   m.end_ms = b;
   if (starts_before) m.cut_start = true;
   if (m.intermission_ms) *m.intermission_ms -= from;
+  if (m.objectives)
+    for (Objective& o : *m.objectives) {
+      if (ends_after && !o.done_ms) o.done.reset();  // it may have come after the cut
+      if (!o.done_ms) continue;
+      if (*o.done_ms > to) o.done = false;
+      if (*o.done_ms < from || *o.done_ms > to)
+        o.done_ms.reset();
+      else
+        *o.done_ms -= from;
+    }
   if (ends_after) {
     m.cut_end = true;
     forget_end(m);
@@ -139,6 +149,14 @@ bool unpack_own(std::span<const uint8_t> packed, Demo& out, std::string& why) {
   return true;
 }
 
+bool says_too_little(const Demo& demo) {
+  if (demo.generator || !demo.recording || demo.recording->complete != true) return false;
+  const std::vector<Match>& all = known(demo.matches);
+  return std::all_of(all.begin(), all.end(), [](const Match& m) {
+    return known(m.players).empty() && known(m.teams).empty();
+  });
+}
+
 bool own_of_file(const fs::path& path, Demo& out) {
   std::ifstream in(path, std::ios::binary | std::ios::ate);
   if (!in) return false;
@@ -164,6 +182,7 @@ bool own_of_file(const fs::path& path, Demo& out) {
   } else {
     const std::optional<Trailer> end = read_trailer(bytes, at);
     if (!end || !take_own(end->meta, out)) return false;
+    if (says_too_little(out)) return false;
   }
   out.filename = path.filename().generic_string();
   out.size = size;

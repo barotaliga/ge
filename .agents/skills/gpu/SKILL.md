@@ -136,6 +136,18 @@ compiler's fault in it still fails the pipeline.
   `shaders-check` while the whole text compiles, the reader split a declaration wrongly: fix
   `engine/shader/reach.cpp`, and make the module without `entries` until then.
 
+## Memory let go
+
+- **Drop the handles; never call `Destroy()` in a pass or a game.** A texture or buffer goes when
+  its last handle, view and bind group do, after the frames that still draw it. Dawn counts them;
+  on a page `engine/gpu/web_release.cpp` counts the same way over the browser's objects and
+  destroys at once, since the browser alone waits for its garbage collector and a server changing
+  maps filled the GPU process (3.8 GB after 60 maps of 64 MB, 0.3 GB with it).
+- A new kind of object that holds a texture or buffer (a render bundle, an external texture) has to
+  be counted there too, or what it holds is destroyed under it.
+- To see it on a page: link `tests/gpu_release_test.cpp` with `em++` and read the browser's
+  `--type=gpu-process` VmRSS while it runs; leave out `-Wl,--wrap=emwgpuDelete` for the "before".
+
 ## Uploads and readback
 
 - One `queue.WriteBuffer` per changed buffer per frame, from a staging array that a
