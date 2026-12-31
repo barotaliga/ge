@@ -32,7 +32,7 @@ struct RtcwBoardAfar {
   std::span<const RtcwMatchPlayerText> players;
   std::array<int32_t, 2> side_scores{};
   bool scored = true;  // the sides' scores are known
-  bool sided = true;   // false: nobody's side is, and the rows fill both panels, unnamed
+  bool sided = true;   // false: nobody's side is, and one panel lists them all, unnamed
 };
 void rtcw_match_board_afar(const RtcwBoardAfar& a, RtcwHudOps& out);
 

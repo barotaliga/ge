@@ -1,7 +1,7 @@
 // games/shooters_edge/games/rtcw/client/rtcw_hub_board.hpp: Return to Castle Wolfenstein's
 // scoreboard for the hub, from a server's record: each side's players in its own panel, the sides'
-// scores only when they are told, the watchers shared under them, both panels for a server that
-// tells no sides, and no row left out.
+// scores only when they are told, the watchers shared under them, one list for a server that tells
+// no sides, and no row left out.
 //
 // ge:summary Test: Return to Castle Wolfenstein's scoreboard for the hub, from a server's record
 // ge:keywords test rtcw hub scoreboard side-panel axis allies watchers hub_board
@@ -82,16 +82,23 @@ TEST(a_side_whose_score_is_not_told_is_named_without_it) {
   CHECK(find(out, "Axis (0 players)") != nullptr && find(out, "Allies (1 players)") != nullptr);
 }
 
-TEST(a_server_that_tells_no_sides_fills_both_panels_and_leaves_nobody_out) {
+TEST(a_server_that_tells_no_sides_has_one_list_and_leaves_nobody_out) {
   gn::Status s;
   for (int i = 0; i < 63; ++i) s.players.push_back(player("n" + std::to_string(100 + i), i, ""));
+  s.players.push_back(player("eyes", 0, "", gn::kPlayerSpectator));
+  s.players.push_back(player("ears", 0, "", gn::kPlayerSpectator));
   BoardSheet out;
   CHECK(cl::kRtcwHubBoard.layout(s, {}, out));
-  CHECK(find(out, "Axis") == nullptr && count(out, "Name") == 2);
+  CHECK(find(out, "Axis") == nullptr && count(out, "Name") == 1 && count(out, "panel") == 1);
   for (const gn::StatusPlayer& p : s.players) CHECK(count(out, p.name) == 1);
-  const BoardItem *best = find(out, "n162"), *half = find(out, "n130");
-  CHECK(best != nullptr && half != nullptr);
-  if (best && half) CHECK(best->y == half->y && best->x < half->x);
+  const BoardItem *best = find(out, "n162"), *last = find(out, "n100"), *eyes = find(out, "eyes");
+  const BoardItem *ears = find(out, "ears"), *panel = find(out, "panel");
+  CHECK(best != nullptr && last != nullptr && eyes != nullptr && ears != nullptr);
+  CHECK(panel != nullptr);
+  if (!best || !last || !eyes || !ears || !panel) return;
+  CHECK(last->x == best->x && last->y == best->y + 62 * 16);
+  CHECK(eyes->x == best->x && eyes->y == last->y + 32 && ears->y == eyes->y + 16);
+  CHECK(panel->x + panel->w / 2 == float(out.width) / 2);  // in the middle, as nobody's side
   check_inside(out);
 }
 
