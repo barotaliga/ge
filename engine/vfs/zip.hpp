@@ -14,11 +14,12 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "vfs/bytes_at.hpp"
 
 namespace ge::vfs {
 
@@ -26,7 +27,8 @@ struct ZipEntry {
   std::string name;     // as stored ('/' or '\\' separators, case kept)
   uint16_t method = 0;  // 0 stored, 8 deflated, 12 bzip2, 14 LZMA, 93 zstd
   uint32_t crc = 0, packed = 0, size = 0;
-  uint32_t data = 0;  // offset of the entry's packed bytes in the archive
+  uint32_t data = 0;       // offset of the entry's packed bytes in the archive
+  bool encrypted = false;  // refused as it is read, naming it
 };
 
 struct Zip {
@@ -41,21 +43,23 @@ bool read_zip(std::span<const uint8_t> bytes, Zip* out, std::string* error);
 size_t appended_zip_at(std::span<const uint8_t> bytes);
 // The names and sizes of the zip at `path`, read from its end record and central directory alone
 // (a few seeks, never the whole file): enough to tell what a large archive holds before reading
-// it. `data` stays 0 and nothing is checked past the directory; false with the reason.
+// it. `data` is where the entry's local header is (`read_zip_entry_in` takes it so) and nothing is
+// checked past the directory; false with the reason.
 bool list_zip_file(const std::string& path, std::vector<ZipEntry>* out, std::string* error);
 // The file `name` (compared as `zip_find` does) out of the zip on disk at `path`, reading its
 // directory and that entry only, unpacked and checked against its CRC-32; false with the reason.
 // With `out` null only the directory is read: whether the zip holds the file.
 bool read_zip_file(const std::string& path, std::string_view name, std::vector<uint8_t>* out,
                    std::string* error);
-// The bytes of a file from `at` on, as many as `out` holds; false when they are not there.
-using BytesAt = std::function<bool(uint64_t at, std::span<uint8_t> out)>;
 // The same two of a zip of `size` bytes that is anywhere else (a site's, read in pieces); `named`
 // in a refusal.
 bool list_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
                  std::vector<ZipEntry>* out, std::string* error);
 bool read_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
                  std::string_view name, std::vector<uint8_t>* out, std::string* error);
+// An entry one of the list calls gave, unpacked and checked, without the directory read again.
+bool read_zip_entry_in(const BytesAt& from, uint64_t size, const std::string& named,
+                       const ZipEntry& entry, std::vector<uint8_t>* out, std::string* error);
 // The entry whose name equals `name` ignoring ASCII case and treating '\\' as '/', or nullptr.
 const ZipEntry* zip_find(const Zip& zip, std::string_view name);
 // An entry's bytes, unpacked and checked against its CRC-32; false with the reason.

@@ -18,10 +18,11 @@
 // says `failed`; the game goes on with what it has.
 //
 // EVERY FILE IS CHECKED against its hash before it is given or kept in the browser's store
-// (`ge-content`, the plain files' own); at most one file that came packed is unpacked a poll.
+// (web/unlock.hpp says how); a poll stops at the file that takes it past kPollBytes of unchecked
+// bytes, so a frame is never held long.
 //
 // ge:summary A pack's finer files fetched in the background while the game runs, given as packs
-// ge:keywords web finer background fetch poll progress second-visit cache-storage ge-content
+// ge:keywords web finer background fetch poll progress second-visit cache-storage
 // ge:keywords page_finer_io better-textures upscaled swap
 // ge:skill net
 // ge:test tests/web_finer_test.cpp
@@ -39,8 +40,9 @@
 
 namespace ge::web {
 
-inline constexpr double kFinerAskS = 30;  // between two asks for a list that is not whole
-inline constexpr int kFinerTries = 5;     // a fetch that failed: tried again this often in a row
+inline constexpr double kFinerAskS = 30;         // between two asks for a list that is not whole
+inline constexpr uint64_t kPollBytes = 1 << 20;  // unpacked and checked a poll, about
+inline constexpr int kFinerTries = 5;  // a fetch that failed: tried again this often in a row
 
 enum class FinerState : uint8_t {
   none,      // not started, or the hub has none for this pack

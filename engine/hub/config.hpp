@@ -23,7 +23,8 @@
 //
 // ge:summary hub.cfg: a hub's settings in a cfg file, the games shown, local servers and demos
 // ge:keywords hub hub-cfg cfg config settings hub_games hub_servers hub_demos local load_hub_cfg
-// ge:keywords port-range local-server local-demos games-shown
+// ge:keywords hub_download hub_free hub_lock free-content port-range local-server local-demos
+// ge:keywords games-shown
 // ge:skill net console
 // ge:test tests/hub_config_test.cpp
 #pragma once
@@ -70,6 +71,15 @@ std::vector<std::string> hub_demo_folders(const HubSpec& spec, const std::string
 // word and the names it knows.
 bool hub_game_list(const HubSpec& spec, const std::string& words, std::vector<std::string>& out,
                    std::string& error);
+
+// `hub_download` acted on: with 2 everything the hub draws and sends comes from `hub_free`
+// (`o.content`), with 0 from an empty folder it makes in the archive; its stills are kept apart, no
+// maps are fetched, and the packs' indexes of the run before are dropped, since the folder may have
+// changed. False with what is wrong and the next action.
+bool hub_download_ready(HubOptions& o, std::string& error);
+// The line an operator reads when anybody can reach a hub that sends the game's own files; ""
+// otherwise.
+std::string hub_download_warning(const HubOptions& o);
 
 // Whether a node with `record` is of one of `games` (none: every game). A TV node's own record
 // says its game only by the recording it carries (`net::kVariantKey`); one that does not say is

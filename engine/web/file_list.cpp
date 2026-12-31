@@ -26,6 +26,9 @@ std::string write_file_list(const FileList& list) {
   out += '\n';
   if (!list.pack.empty()) out += "pack " + list.pack + "\n";
   if (list.more) out += "more\n";
+  if (list.free) out += "free\n";
+  for (const std::string& n : list.need) out += "need " + n + "\n";
+  for (const std::string& n : list.own) out += "own " + n + "\n";
   for (const ListedFile& f : list.files)
     out += f.sha + " " + std::to_string(f.bytes) + " " + f.name + "\n";
   return out;
@@ -62,6 +65,18 @@ bool read_file_list(std::string_view text, FileList& out, std::string& error) {
     }
     if (line == "more") {
       out.more = true;
+      continue;
+    }
+    if (line == "free") {
+      out.free = true;
+      continue;
+    }
+    if (line.substr(0, 4) == "own " && line.size() > 4) {
+      out.own.emplace_back(line.substr(4));
+      continue;
+    }
+    if (line.substr(0, 5) == "need " && line.size() > 5) {
+      out.need.emplace_back(line.substr(5));
       continue;
     }
     const size_t a = line.find(' ');

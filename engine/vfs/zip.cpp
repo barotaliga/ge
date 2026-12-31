@@ -164,15 +164,9 @@ bool read_zip(std::span<const uint8_t> bytes, Zip* out, std::string* error) {
 
 namespace {
 
-// What a file's central directory says of an entry that `ZipEntry` does not keep.
-struct OnDisk {
-  uint16_t flags = 0;
-  uint32_t local = 0;  // the offset of its local header
-};
-
 // The end record and the central directory of the zip `from` reads (`path` names it in a refusal).
 bool list_open_zip(const BytesAt& from, uint64_t size, const std::string& path,
-                   std::vector<ZipEntry>* out, std::vector<OnDisk>* where, std::string* error) {
+                   std::vector<ZipEntry>* out, std::string* error) {
   out->clear();
   const uint64_t tail_at = size > 22 + 65535 ? size - 22 - 65535 : 0;
   std::vector<uint8_t> tail(size_t(size - tail_at));
@@ -215,6 +209,7 @@ bool list_open_zip(const BytesAt& from, uint64_t size, const std::string& path,
       return false;
     }
     ZipEntry e;
+    e.encrypted = (u16(dir, at + 8) & 1) != 0;
     e.method = u16(dir, at + 10);
     e.crc = u32(dir, at + 16);
     e.packed = u32(dir, at + 20);
@@ -226,8 +221,8 @@ bool list_open_zip(const BytesAt& from, uint64_t size, const std::string& path,
       return false;
     }
     e.name.assign(reinterpret_cast<const char*>(dir.data() + at + 46), name_len);
+    e.data = u32(dir, at + 42);  // its local header, which says where its bytes start
     out->push_back(std::move(e));
-    if (where) where->push_back({u16(dir, at + 8), u32(dir, at + 42)});
     at += 46 + rest;
   }
   return true;
@@ -256,7 +251,7 @@ BytesAt from_file(std::ifstream& f) {
 
 bool list_zip_in(const BytesAt& from, uint64_t size, const std::string& named,
                  std::vector<ZipEntry>* out, std::string* error) {
-  return list_open_zip(from, size, named, out, nullptr, error);
+  return list_open_zip(from, size, named, out, error);
 }
 
 bool list_zip_file(const std::string& path, std::vector<ZipEntry>* out, std::string* error) {
@@ -275,8 +270,7 @@ bool read_zip_file(const std::string& path, std::string_view name, std::vector<u
 bool read_zip_in(const BytesAt& from, uint64_t file_size, const std::string& path,
                  std::string_view name, std::vector<uint8_t>* out, std::string* error) {
   std::vector<ZipEntry> entries;
-  std::vector<OnDisk> where;
-  if (!list_open_zip(from, file_size, path, &entries, &where, error)) return false;
+  if (!list_open_zip(from, file_size, path, &entries, error)) return false;
   size_t i = 0;
   while (i < entries.size() && !same_name(entries[i].name, name)) ++i;
   if (i == entries.size()) {
@@ -284,23 +278,28 @@ bool read_zip_in(const BytesAt& from, uint64_t file_size, const std::string& pat
     return false;
   }
   if (out == nullptr) return true;  // only asked whether it holds the file
-  ZipEntry& e = entries[i];
+  return read_zip_entry_in(from, file_size, path, entries[i], out, error);
+}
+
+bool read_zip_entry_in(const BytesAt& from, uint64_t file_size, const std::string& path,
+                       const ZipEntry& listed, std::vector<uint8_t>* out, std::string* error) {
+  ZipEntry e = listed;
   const std::string entry = "zip: entry '" + e.name + "' of " + path;
-  if ((where[i].flags & 1) != 0) {
-    *error = entry + " is encrypted";
-    return false;
-  }
   if (!reads_method(e.method)) {
     *error = entry + " uses method " + std::to_string(e.method) + kMethodsRead;
     return false;
   }
   std::vector<uint8_t> head(30);
-  if (!from(where[i].local, head) || u32(head, 0) != 0x04034b50) {
-    *error = entry + " points at byte " + std::to_string(where[i].local) +
+  if (!from(e.data, head) || u32(head, 0) != 0x04034b50) {
+    *error = entry + " points at byte " + std::to_string(e.data) +
              ", which is not a local header; the archive is damaged: fetch it again";
     return false;
   }
-  const uint64_t data = uint64_t(where[i].local) + 30 + u16(head, 26) + u16(head, 28);
+  if (e.encrypted || (u16(head, 6) & 1) != 0) {
+    *error = entry + " is encrypted";
+    return false;
+  }
+  const uint64_t data = uint64_t(e.data) + 30 + u16(head, 26) + u16(head, 28);
   if (data + e.packed > file_size) {
     *error = entry + " runs past the end of the file; the archive is damaged: fetch it again";
     return false;

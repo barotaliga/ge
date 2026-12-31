@@ -124,13 +124,13 @@ void Finer::read_list(const std::string& text, int status, const FileStore& stor
 
 void Finer::read_files(FileStore& store) {
   FinerGot got;
-  for (bool heavy = false; !heavy && left_ > 0 && io_.file_come(got); got = {}) {
+  for (uint64_t worked = 0; worked < kPollBytes && left_ > 0 && io_.file_come(got); got = {}) {
     const size_t i = got.index;
     if (i >= want_.size()) continue;
     const ListedFile& f = want_[i];
     if (got.status != 200) return fail();
-    heavy = !got.checked;
     const uint64_t sent = got.bytes.size();
+    if (!got.checked) worked += std::max(sent, f.bytes);
     if (got.checked && got.bytes.size() == f.bytes) {
       come_[i] = std::move(got.bytes);
     } else if (!plain_file(f, std::move(got.bytes), come_[i])) {

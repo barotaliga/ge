@@ -2,7 +2,8 @@
 // viewer makes on the page that holds it (engine/hub/watch.hpp writes that page).
 //
 // - `fetch_bytes`: a file from the hub (a demo by its `/d/...` path, a content pack) read whole,
-//   the status line and the page's bar following the download when it is named.
+//   the status line and the page's bar following the download when it is named; a file the hub
+//   locked (web/unlock.hpp) comes back opened.
 // - `next_frame`: waits for the page's next paint and answers its time, ms; the viewer's loop
 //   draws one frame a paint, so a hidden tab costs nothing.
 // - `canvas_size`: the canvas's pixel size (the page sets it; 1280 x 720 by default).

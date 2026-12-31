@@ -154,7 +154,7 @@ border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
 .plays{display:flex;gap:8px}.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
-.sizes[hidden],.glyph[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
+.sizes[hidden],.btn[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
 .glyph svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .glyph[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 /* the match waits for him: ready stands out until it is pressed */

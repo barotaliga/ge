@@ -78,6 +78,11 @@ bool several_games(const Site& site) {
   return site.games != nullptr && !site.games->list().empty();
 }
 
+std::string content_dir(const Site& site) {
+  if (site.archive == nullptr || site.archive->dir.empty()) return "";
+  return site.free() ? (fs::path(site.archive->dir) / "free").string() : site.archive->dir;
+}
+
 std::string content_path(std::string_view sha) {
   return "content/" + std::string(sha) + ".pak.zst";
 }
@@ -100,11 +105,11 @@ bool read_index(const Site& site, const fs::path& index, ContentPack& out) {
   size_t files = 0, missing = 0;
   std::error_code ec;
   if (!(f >> sha >> raw >> files >> missing) || !is_hex64(sha) ||
-      !fs::is_regular_file(fs::path(site.archive->dir) / content_path(sha), ec) ||
-      !fs::is_regular_file(fs::path(site.archive->dir) / content_list_path(sha), ec))
+      !fs::is_regular_file(fs::path(content_dir(site)) / content_path(sha), ec) ||
+      !fs::is_regular_file(fs::path(content_dir(site)) / content_list_path(sha), ec))
     return false;  // a pack made before its files were kept by hash is made again
   out.sha = sha;
-  out.bytes = fs::file_size(fs::path(site.archive->dir) / content_path(sha), ec);
+  out.bytes = fs::file_size(fs::path(content_dir(site)) / content_path(sha), ec);
   out.raw = raw;
   out.files = files;
   out.missing = missing;
@@ -130,6 +135,7 @@ std::vector<fs::path> viewer_folders(const Site& site) {
 // The viewer folder's packs mounted in the order the viewer mounts them, then the folders beside
 // them, each a loose game folder with its maps' own packs over it.
 bool mount_viewer_packs(const Site& site, vfs::SearchPath& sp, std::string& error) {
+  if (site.free()) return mount_game_folder(sp, site.free_dir, error);
   std::vector<fs::path> packs;
   std::error_code ec;
   if (!site.viewer_dir.empty()) {
@@ -176,7 +182,7 @@ std::shared_ptr<const vfs::SearchPath> pack_files(const Site& site, std::string_
 // Where a demo's pack is pointed at from: with several games by the game too, so a demo filed
 // under another one is made again.
 fs::path demo_index(const Site& site, std::string_view sha, std::string_view game) {
-  return fs::path(site.archive->dir) / "content" /
+  return fs::path(content_dir(site)) / "content" /
          (std::string(sha) + (several_games(site) ? "-" + std::string(game) : "") + ".txt");
 }
 
@@ -190,6 +196,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
                const std::vector<std::string>& names, const fs::path& index, ContentPack& out,
                std::string& error) {
   // The names asked for, the folders' files too.
+  std::vector<std::string> lacking;  // on a hub that sends only free content, for the list
   std::set<std::string> want;
   std::vector<std::string> folders;
   for (const std::string& n : names) {
@@ -205,6 +212,8 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
         if (l.name.rfind(f, 0) == 0) want.insert(std::string(l.name));
     }
   }
+  // A folder goes to the page by its own name: the visitor's copy may hold more of it.
+  if (site.free()) lacking = folders;
   // Each name read once; what a file found names in turn (`file_needs_in`) joins the walk.
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   std::vector<std::string> todo(want.rbegin(), want.rend());
@@ -217,6 +226,10 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
     std::string why;
     if (ref == nullptr || !vfs::read(sp, *ref, &bytes, &why)) {
       out.missing++;
+      if (site.free()) {
+        lacking.push_back(n);
+        continue;
+      }
       const std::string map = map_of_path(spec, n);
       if (!map.empty() && std::find(out.missing_maps.begin(), out.missing_maps.end(), map) ==
                               out.missing_maps.end())
@@ -235,6 +248,13 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
   }
   std::sort(files.begin(), files.end(),  // by name, as the names asked for were walked
             [](const auto& a, const auto& b) { return lower(a.first) < lower(b.first); });
+  // What the free content lacks is part of what the pack is, so of its name: two matches that find
+  // the same free files and lack different ones are two packs.
+  if (site.free()) {
+    std::string text;
+    for (const std::string& n : lacking) text += n + "\n";
+    files.emplace_back("ge-own.txt", std::vector<uint8_t>(text.begin(), text.end()));
+  }
   std::vector<uint8_t> pak;
   if (!vfs::write_archive(files, &pak, &error)) return false;
   const std::vector<uint8_t> packed = vfs::zstd_pack(pak, kPackLevel);
@@ -243,7 +263,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
   out.raw = pak.size();
   out.files = files.size();
   std::error_code ec;
-  const fs::path file = fs::path(site.archive->dir) / content_path(out.sha);
+  const fs::path file = fs::path(content_dir(site)) / content_path(out.sha);
   if (!fs::is_regular_file(file, ec) && !write_file(file, packed)) {
     error = "the content pack could not be written under " + file.parent_path().string();
     return false;
@@ -251,12 +271,15 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
   // Each file on its own by the hash of its plain bytes, and their list (web/file_list.hpp).
   web::FileList listed;
   listed.pack = out.sha;
+  listed.free = site.free();
+  for (const std::string& n : lacking)
+    (map_of_path(spec, n).empty() ? listed.own : listed.need).push_back(n);
   for (const auto& [name, bytes] : files) {
     web::ListedFile l;
     l.sha = mod::sha256_hex(bytes.data(), bytes.size());
     l.bytes = bytes.size();
     l.name = name;
-    const fs::path one = fs::path(site.archive->dir) / content_file_path(l.sha);
+    const fs::path one = fs::path(content_dir(site)) / content_file_path(l.sha);
     if (!fs::is_regular_file(one, ec) && !write_file(one, vfs::zstd_pack(bytes, kPackLevel))) {
       error = "a content file could not be written under " + one.parent_path().string();
       return false;
@@ -264,7 +287,7 @@ bool make_pack(const Site& site, const HubSpec& spec, const vfs::SearchPath& sp,
     listed.files.push_back(std::move(l));
   }
   const std::string list = web::write_file_list(listed);
-  if (!write_file(fs::path(site.archive->dir) / content_list_path(out.sha),
+  if (!write_file(fs::path(content_dir(site)) / content_list_path(out.sha),
                   {reinterpret_cast<const uint8_t*>(list.data()), list.size()})) {
     error = "the content pack's file list could not be written";
     return false;
@@ -296,7 +319,7 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
       game = spec.demo_game(*row);
   const fs::path index = demo_index(site, demo_sha, game);
   if (read_index(site, index, out)) {
-    note_pack_game(site.archive->dir, out.sha, game);
+    note_pack_game(content_dir(site), out.sha, game);
     return true;
   }
   std::vector<uint8_t> demo;
@@ -308,7 +331,7 @@ bool demo_content(const Site& site, const HubSpec& spec, std::string_view demo_s
   if (!spec.demo_files(demo, names, error)) return false;
   const auto files = pack_files(site, game, error);
   if (files == nullptr || !make_pack(site, spec, *files, names, index, out, error)) return false;
-  note_pack_game(site.archive->dir, out.sha, game);
+  note_pack_game(content_dir(site), out.sha, game);
   return true;
 }
 
@@ -330,6 +353,17 @@ bool map_name_ok(std::string_view map) {
 }
 
 namespace {
+
+// Any map's name may be asked of a hub that sends only free content, and each one keeps a few small
+// files: this many a run, then no more.
+constexpr size_t kMostLackingMaps = 1024;
+bool lacking_map_taken(const fs::path& index) {
+  static std::mutex lock;
+  static std::set<std::string> made;
+  const std::lock_guard<std::mutex> hold(lock);
+  if (made.count(index.string()) != 0) return true;
+  return made.size() < kMostLackingMaps && made.insert(index.string()).second;
+}
 
 // A line in the hub's log, once: a page asks again at every load.
 void say_once(const HubSpec& spec, const std::string& line) {
@@ -358,16 +392,27 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
     error = "this hub keeps no archive to keep the map's pack in (--archive=<dir>)";
     return false;
   }
-  const fs::path index = fs::path(site.archive->dir) / "content" /
+  const fs::path index = fs::path(content_dir(site)) / "content" /
                          ("map-" + (of != nullptr ? of->id + "-" : "") + std::string(map) + ".txt");
   const std::string of_game = of != nullptr ? of->id : "";
   if (read_index(site, index, out)) {
-    note_pack_game(site.archive->dir, out.sha, of_game);
+    note_pack_game(content_dir(site), out.sha, of_game);
     return true;
   }
   const auto files = pack_files(site, game, error);
   if (files == nullptr) return false;
-  if (vfs::find(*files, "maps/" + std::string(map) + ".bsp") == nullptr) {
+  const std::string bsp = "maps/" + std::string(map) + ".bsp";
+  if (site.free() && vfs::find(*files, bsp) == nullptr) {
+    // The visitor's own to bring; its page walks what it draws from there (web/own_files.hpp).
+    if (!lacking_map_taken(index)) {
+      error = "this hub has made ready as many maps it lacks as it keeps";
+      return false;
+    }
+    if (!make_pack(site, spec, *files, {bsp}, index, out, error)) return false;
+    note_pack_game(content_dir(site), out.sha, of_game);
+    return true;
+  }
+  if (vfs::find(*files, bsp) == nullptr) {
     error = (of != nullptr ? "the hub's files of " + of->name + " do not hold the map "
                            : "no pack beside the viewer holds the map ") +
             std::string(map);
@@ -381,14 +426,14 @@ bool map_content(const Site& site, const HubSpec& spec, std::string_view map, Co
                        std::string(map) + ": " + error);
     return false;
   }
-  note_pack_game(site.archive->dir, out.sha, of_game);
+  note_pack_game(content_dir(site), out.sha, of_game);
   return true;
 }
 
 std::vector<std::string> viewer_maps(const Site& site) {
   // The packs are read again only when they change (they are tens of megabytes): the folder, each
   // pack's name, size and time.
-  std::string key = site.viewer_dir;
+  std::string key = site.viewer_dir + "|" + site.free_dir;
   std::error_code ec;
   if (!site.viewer_dir.empty()) {
     std::vector<std::string> parts;
@@ -447,7 +492,7 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
   const bool kept = site.archive != nullptr && !site.archive->dir.empty();
   const auto serve = [&](const std::string& rel, bool text, std::string_view missing) {
     std::vector<uint8_t> bytes;
-    if (rel.empty() || !kept || !read_file(fs::path(site.archive->dir) / rel, bytes)) {
+    if (rel.empty() || !kept || !read_file(fs::path(content_dir(site)) / rel, bytes)) {
       out.code = 404;
       out.body = std::string(missing) + "\n";
       return true;
@@ -462,8 +507,10 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
     const std::string_view f = name.substr(kFile.size());
     const bool ok =
         f.size() == 64 + kFileExt.size() && f.substr(64) == kFileExt && is_hex64(f.substr(0, 64));
-    return serve(ok ? content_file_path(f.substr(0, 64)) : "", false,
-                 "no such content file: a file is /content/f/<64 hex>.zst, kept for a pack");
+    serve(ok ? content_file_path(f.substr(0, 64)) : "", false,
+          "no such content file: a file is /content/f/<64 hex>.zst, kept for a pack");
+    if (out.code == 200) out.lock = std::string(f.substr(0, 64));
+    return true;
   }
   if (name.size() == 64 + kList.size() && name.substr(64) == kList && is_hex64(name.substr(0, 64)))
     return serve(content_list_path(name.substr(0, 64)), true,
@@ -513,7 +560,7 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
       name.size() == 64 + kExt.size() && name.substr(64) == kExt && is_hex64(name.substr(0, 64));
   std::vector<uint8_t> bytes;
   if (!shaped || site.archive == nullptr || site.archive->dir.empty() ||
-      !read_file(fs::path(site.archive->dir) / content_path(name.substr(0, 64)), bytes)) {
+      !read_file(fs::path(content_dir(site)) / content_path(name.substr(0, 64)), bytes)) {
     out.code = 404;
     out.body = "no such content pack: a pack is /content/<64 hex>.pak.zst, made for a demo\n";
     return true;
@@ -521,6 +568,7 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
   out.type = "application/octet-stream";
   out.body.assign(bytes.begin(), bytes.end());
   out.max_age_s = kContentMaxAgeS;
+  out.lock = std::string(name.substr(0, 64));
   return true;
 }
 

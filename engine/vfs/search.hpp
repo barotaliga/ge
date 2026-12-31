@@ -49,6 +49,7 @@
 // ge:keywords pack-priority top-prefixes off-prefixes prefix-order
 // ge:keywords add_archive_file shared-archive mapped-archive one-copy
 // ge:keywords shut_sources shut-archive hide-source
+// ge:keywords add_archive_from read-by-place remote-archive
 // ge:keywords nested-archive pak-in-pak archive-inside-archive inner-archive
 // ge:skill vfs
 // ge:test tests/vfs_search_test.cpp
@@ -62,6 +63,7 @@
 #include <vector>
 
 #include "core/shared_file.hpp"
+#include "vfs/bytes_at.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -79,7 +81,9 @@ struct Source {
   Zip zip;                           // a zip's directory
   std::vector<std::string> files;    // a directory's files, '/' separated, in name order
   std::vector<uint64_t> file_sizes;  // a directory's files' sizes
-  bool shut = false;                 // mounted, and passed over by every lookup (`shut_sources`)
+  BytesAt from;                      // an archive read by place (`add_archive_from`), no `bytes`
+  uint64_t from_size = 0;
+  bool shut = false;  // mounted, and passed over by every lookup (`shut_sources`)
 };
 
 // A file as the search path found it: which source and which of its entries.
@@ -153,6 +157,11 @@ bool add_archive(SearchPath* sp, const std::string& name, core::FileBytes bytes,
 // handing the bytes over: every search path that mounts the file this way shares one copy.
 bool add_archive_file(SearchPath* sp, const std::string& at, const std::string& game,
                       std::string* error);
+// The same for an archive of `size` bytes that is not in memory (vfs/bytes_at.hpp): its directory
+// is read now and each file when it is `read`; `view` has nothing for them, and archives inside it
+// stay plain files.
+bool add_archive_from(SearchPath* sp, const std::string& name, BytesAt from, uint64_t size,
+                      const std::string& game, std::string* error);
 // Mounts the files of a directory on disk (every file under it) as one source.
 bool add_directory(SearchPath* sp, const std::string& dir, const std::string& game,
                    std::string* error);
