@@ -315,4 +315,26 @@ bool hub_game_list(const HubSpec& spec, const std::string& words, std::vector<st
   return true;
 }
 
+bool hub_shows(const HubSpec& spec, const std::vector<std::string>& games,
+               const net::Status& record) {
+  if (games.empty() || !spec.game_of) return true;
+  std::string game;
+  if (record.kind == net::NodeKind::tv) {
+    // A TV node names its game only by the recording it carries, where that says which.
+    const auto said = [&record](std::string_view key) -> std::string {
+      for (const auto& [k, v] : record.keys)
+        if (k == key) return v;
+      return {};
+    };
+    game = said(net::kVariantKey);
+    if (std::find(spec.games.begin(), spec.games.end(), game) == spec.games.end()) {
+      if (said("*game").empty()) return true;  // it does not say: better shown than lost
+      game = spec.game_of(record);
+    }
+  } else {
+    game = spec.game_of(record);
+  }
+  return std::find(games.begin(), games.end(), game) != games.end();
+}
+
 }  // namespace ge::hub

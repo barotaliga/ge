@@ -130,6 +130,7 @@ template <class F>
 void describe(F& f, MatchPlayer& v) {
   f.must("player", v.player);
   f("team", v.team);
+  f("class", v.role);
   f("score", v.score);
   f("deaths", v.deaths);
   f("ping_ms", v.ping_ms);
@@ -162,6 +163,23 @@ void describe(F& f, Level& v) {
   f("monsters_total", v.monsters_total);
   f("secrets", v.secrets);
   f("secrets_total", v.secrets_total);
+  f("objectives", v.objectives);
+  f("objectives_total", v.objectives_total);
+  f("treasure", v.treasure);
+  f("treasure_total", v.treasure_total);
+}
+template <class F>
+void describe(F& f, Round& v) {
+  f("number", v.number);
+  f("of", v.of);
+  f("beat_ms", v.beat_ms);
+}
+template <class F>
+void describe(F& f, Objective& v) {
+  f.must("name", v.name);
+  f("team", v.team);
+  f("done", v.done);
+  f("done_ms", v.done_ms);
 }
 template <class F>
 void describe(F& f, Match& v) {
@@ -179,6 +197,8 @@ void describe(F& f, Match& v) {
   f("end", v.end);
   f("limits", v.limits);
   f("overtimes", v.overtimes);
+  f("round", v.round);
+  f("objectives", v.objectives);
   f("pauses", v.pauses);
   f("teams", v.teams);
   f("players", v.players);

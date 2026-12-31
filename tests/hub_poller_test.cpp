@@ -133,9 +133,14 @@ TEST(a_hub_of_some_games_keeps_its_forwards) {
   w.add(11, NodeKind::game, 0, 2).status.map = "elsewhere";
   w.add(20, NodeKind::tv, 0, 0).status.map = "elsewhere";
   w.add(21, NodeKind::forward, 0, 0).status.map.clear();
+  // One the hub started itself is shown whatever its record says.
+  w.add(22, NodeKind::tv, 0, 0).status.map = "elsewhere";
+  CHECK(poller_pin(w.poller, sim_address(22, 27500), 0));
   w.run_s(4);
   CHECK(poller_count(w.poller, kind_bit(NodeKind::game)) == 1);
-  CHECK(poller_count(w.poller, kind_bit(NodeKind::tv)) == 0);
+  CHECK(poller_count(w.poller, kind_bit(NodeKind::tv)) == 1);
+  const HubNode* own = poller_find(w.poller, sim_address(22, 27500));
+  CHECK(own && own->started && own->have && !own->hidden);
   CHECK(poller_count(w.poller, kind_bit(NodeKind::forward)) == 1);
   const HubNode* n = poller_find(w.poller, sim_address(21, 27500));
   CHECK(n && n->have && !n->hidden);

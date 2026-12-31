@@ -42,6 +42,8 @@ namespace {
 int64_t period(const Poller& p, const HubNode& n) {
   // A server named by hand that has not answered yet (a match not hosted yet) is looked for often.
   if (n.pinned && n.heard_us < 0) return p.config.busy_us;
+  // A browsed server that never gave the engine's record is not one of ours: asked now and then.
+  if (n.browsed && n.own_us < 0) return 10 * p.config.status_us;
   return n.have && humans(n.status) > 0 ? p.config.busy_us : p.config.status_us;
 }
 
@@ -133,6 +135,7 @@ bool poller_pin(Poller& p, const gn::Address& address, int64_t now_us) {
   for (HubNode& n : p.nodes) {
     if (!(n.address == address)) continue;
     n.pinned = true;
+    n.started = true;
     n.listed = true;
     return true;
   }
@@ -143,6 +146,7 @@ bool poller_pin(Poller& p, const gn::Address& address, int64_t now_us) {
   n.due_us = now_us;
   n.nonce = draw64(p.rng);
   n.pinned = true;
+  n.started = true;
   n.listed = true;
   p.nodes.push_back(std::move(n));
   p.serial++;
@@ -242,7 +246,7 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
   }
 
   for (HubNode& n : p.nodes) {
-    if (n.browsed) continue;
+    if (n.browsed && !n.both) continue;
     if (n.asked_us >= 0) {
       if (now_us - n.asked_us < p.config.retry_us) continue;
       if (n.tries >= p.config.tries) {  // no answer: its next turn
@@ -255,6 +259,7 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
       n.tries++;
       send_ask(p, t, n, now_us);
     } else if (now_us >= n.due_us) {
+      if (n.nonce == 0) n.nonce = draw64(p.rng);  // a browsed node's first
       n.tries = 1;
       send_ask(p, t, n, now_us);
     }
@@ -292,6 +297,16 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
       break;
   }
   p.stats.records++;
+  if (n->browsed) {  // the browse's node: laid over its record at the next `browse_update`
+    n->own = std::move(s);
+    n->own_us = now_us;
+    n->own_new = true;
+    n->asked_us = -1;
+    n->tries = 0;
+    n->nonce = draw64(p.rng);
+    n->due_us = now_us + period(p, *n);
+    return true;
+  }
   const uint64_t h = record_hash(s);
   if (!n->have || h != n->record_hash) {
     n->changes++;
@@ -306,7 +321,7 @@ bool poller_read(Poller& p, gn::Transport& t, const uint8_t* data, size_t size,
   n->status = std::move(s);
   // A node pinned by hand has no master's list to say its kind: its record says it.
   if (n->pinned) n->kind = n->status.kind;
-  n->hidden = !record_shown(p, n->status);
+  n->hidden = !n->started && !record_shown(p, n->status);
   n->have = !n->hidden;
   poller_attach_broadcasts(p);
   n->heard_us = now_us;
