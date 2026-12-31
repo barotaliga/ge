@@ -534,8 +534,7 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
   l.fires = lamp_fires(l.light->world.scene.lights, d.scene->lights);
   for (size_t i = 0; i < std::min(l.fires.size(), l.relight.still.size()); ++i)
-    if (l.fires[i] >= 0)
-      l.relight.still[i].radius = std::min(l.relight.still[i].radius, kFireWide);
+    if (l.fires[i] >= 0) l.relight.still[i].radius = std::min(l.relight.still[i].radius, kFireWide);
   std::vector<Place> places = face_places(*d.scene, *l.light);
   mark_painted(*d.scene, places);
   mark_lamp_models(*d.scene, places);
