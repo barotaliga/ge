@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/libm/libm.hpp"
 #include "render/blackbody.hpp"
 #include "render/explosions.wgsl.hpp"
 #include "render/explosions_up.wgsl.hpp"
@@ -23,6 +24,7 @@ namespace {
 // Where a coarse ray stopped: the nearest depth of its block.
 constexpr wgpu::TextureFormat kStopFormat = wgpu::TextureFormat::R32Float;
 
+namespace lm = ge::core::libm;
 using BU = wgpu::BufferUsage;
 
 // explosions.wgsl's ExplosionParams.
@@ -37,6 +39,9 @@ constexpr double kNoiseTiles = 0.3;
 
 // The most one blast throws (a large one at a big scale stops here).
 constexpr size_t kMostBirths = 512;
+
+// The most balls a frame's staging weighs before the nearest are kept.
+constexpr size_t kStageMost = 128;
 
 }  // namespace
 
@@ -166,17 +171,57 @@ struct Ball {
   double prong_depth = 0;
   double glow = 1;                // the emission's share of a blackbody's
   float fire_rgb[3] = {0, 0, 0};  // its own colour in place of the heat's; all 0: none
-  double billows, fray, billow_size, roll;
+  double billows, fray, billow_size;
+  double flow[3] = {0, 0, 0};  // how far its billows have rolled, the noise's tiles
+  // A blast's: its half sizes along its axes, how its gas is turned in it, its hot side, a body.
+  double axes[3][3], half[3], turn[3][3], hot[3];
+  double body[3] = {0, 0, 0}, body_r = 0, body_holds = 0;
   double soot[3] = {0, 0, 0};
   bool thin = false;  // a flame that hides nothing: it only adds its light
   BlastLight light;
 };
 
-Ball ball_of(std::span<const Blast> blasts, size_t which, double now_s) {
+// A unit quaternion's rotation, by rows.
+void rotation(const double q[4], double m[3][3]) {
+  const double x = q[0], y = q[1], z = q[2], w = q[3];
+  const double r[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+                          {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+                          {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
+  std::memcpy(m, r, sizeof r);
+}
+
+// How long a body goes on holding the gas off where it stood: it does not stay to be looked at.
+constexpr double kBodyHoldsS = 0.9;
+
+Ball ball_of(std::span<const Blast> blasts, size_t which, const BlastNature& nature,
+             const BlastLook& k, double now_s) {
   const Blast& b = blasts[which];
-  const Fireball f = fireball_among(blasts, which, now_s);
-  const BlastLook& k = look_of(b);
+  const Fireball f = fireball_among(blasts, which, fireball_at(b, nature, k, now_s), now_s);
   Ball o{};
+  double lies[3][3], spun[3][3];
+  rotation(nature.turn, lies);
+  // It turns ever slower as it spends itself.
+  const double angle = nature.spin * 1.5 * (1 - lm::exp(-std::max(f.age_s, 0.0) / 1.5));
+  const double s = lm::sin(0.5 * angle);
+  const double q[4] = {nature.spin_axis[0] * s, nature.spin_axis[1] * s, nature.spin_axis[2] * s,
+                       lm::cos(0.5 * angle)};
+  rotation(q, spun);
+  for (int i = 0; i < 3; ++i) {
+    o.half[i] = f.half[i];
+    o.hot[i] = nature.hot[i];
+    for (int j = 0; j < 3; ++j) {
+      o.axes[i][j] = f.axis[i][j];
+      for (int n = 0; n < 3; ++n) o.turn[i][j] += lies[i][n] * spun[n][j];
+      // Rolling up past where it was as it went off, however it has turned since.
+      o.flow[i] -=
+          std::max(f.age_s, 0.0) * k.roll * kNoiseTiles / k.billow_size * lies[i][j] * f.axis[j][1];
+    }
+  }
+  if (b.room.felt && b.room.body_r > 0) {
+    for (int i = 0; i < 3; ++i) o.body[i] = b.room.body[i];
+    o.body_r = b.room.body_r;
+    o.body_holds = std::max(1 - f.age_s / kBodyHoldsS, 0.0);
+  }
   for (int i = 0; i < 3; ++i) o.centre[i] = f.centre[i];
   o.radius_m = f.radius_m;
   o.core_k = f.core_k;
@@ -187,7 +232,6 @@ Ball ball_of(std::span<const Blast> blasts, size_t which, double now_s) {
   o.billows = k.billows;
   o.fray = k.fray;
   o.billow_size = k.billow_size;
-  o.roll = k.roll;
   for (int c = 0; c < 3; ++c) {
     o.soot[c] = k.smoke_albedo * k.smoke_tint[c];
     o.fire_rgb[c] = k.fire_rgb[c];
@@ -218,15 +262,9 @@ Ball ball_of(const MuzzleFire& m, double now_s) {
   o.billows = k.billows;
   o.fray = k.fray;
   o.billow_size = k.billow_size;
-  o.roll = 0;
   o.thin = true;
   o.light = m.light;
   return o;
-}
-
-bool alive_at(const Blast& b, double now_s) {
-  const double t = now_s - b.born_s;
-  return t >= 0 && t < blast_life(b);
 }
 
 bool alive_at(const MuzzleFire& m, double now_s) {
@@ -234,9 +272,52 @@ bool alive_at(const MuzzleFire& m, double now_s) {
   return t >= 0 && t < look_of(m.shot).life_s;
 }
 
+// The screen's two ways at staged blast `g`'s centre, as explosions.wgsl's vs_main has them: `side`
+// level, `up` square to it and to the way to the eye. False when the eye is at the centre.
+bool screen_ways(const GpuBlast& g, double side[3], double up[3], double& d) {
+  const double c[3] = {g.centre[0], g.centre[1], g.centre[2]};
+  d = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+  if (!(d > 0)) return false;
+  const double e[3] = {-c[0] / d, -c[1] / d, -c[2] / d};  // toward the eye
+  side[0] = e[2];                                         // (0, 1, 0) x e
+  side[1] = 0;
+  side[2] = -e[0];
+  if (side[0] * side[0] + side[2] * side[2] < 1e-6) {
+    side[0] = 0;  // (1, 0, 0) x e
+    side[1] = -e[2];
+    side[2] = e[1];
+  }
+  const double sl = std::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
+  for (int k = 0; k < 3; ++k) side[k] /= sl;
+  up[0] = e[1] * side[2] - e[2] * side[1];
+  up[1] = e[2] * side[0] - e[0] * side[2];
+  up[2] = e[0] * side[1] - e[1] * side[0];
+  return true;
+}
+
+// The half size of the quad along the screen's way `s` that just holds the ellipsoid of `half`
+// sizes along `axes`, cut at its centre, `d` from the eye along `to_eye`: the slopes k of the lines
+// from the eye that touch it, k^2 (d^2 - C_dd) - 2 k C_sd - C_ss = 0.
+double quad_half(const double axes[3][3], const double half[3], const double s[3],
+                 const double to_eye[3], double d) {
+  double ss = 0, sd = 0, dd = 0;
+  for (int i = 0; i < 3; ++i) {
+    double as = 0, ad = 0;
+    for (int k = 0; k < 3; ++k) {
+      as += axes[i][k] * s[k];
+      ad += axes[i][k] * to_eye[k];
+    }
+    ss += half[i] * half[i] * as * as;
+    sd += half[i] * half[i] * as * ad;
+    dd += half[i] * half[i] * ad * ad;
+  }
+  const double room = std::max(d * d - dd, 1e-6);
+  return d * (std::abs(sd) + std::sqrt(sd * sd + ss * room)) / room;
+}
+
 // Grows `lo`..`hi` (render pixels, y down) by staged blast `g`'s quad as explosions.wgsl's
 // vs_main draws it: the whole screen when the eye is inside its bound or a corner is behind the
-// eye, else the square round its outline.
+// eye.
 void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_t height,
            double lo[2], double hi[2]) {
   const double w = width, h = height;
@@ -245,27 +326,12 @@ void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_
     hi[0] = w;
     hi[1] = h;
   };
-  if (g.more[0] > 0.5f) return all();
-  const double c[3] = {g.centre[0], g.centre[1], g.centre[2]};
-  const double d = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
-  const double e[3] = {-c[0] / d, -c[1] / d, -c[2] / d};  // toward the eye
-  double side[3] = {e[2], 0, -e[0]};                      // (0, 1, 0) x e
-  if (side[0] * side[0] + side[2] * side[2] < 1e-6) {
-    side[0] = 0;  // (1, 0, 0) x e
-    side[1] = -e[2];
-    side[2] = e[1];
-  }
-  const double sl = std::sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
-  for (double& v : side) v /= sl;
-  const double up[3] = {e[1] * side[2] - e[2] * side[1], e[2] * side[0] - e[0] * side[2],
-                        e[0] * side[1] - e[1] * side[0]};
-  const double r = g.look[3];
-  const double half = r * d / std::sqrt(std::max(d * d - r * r, 1e-6));
+  double side[3], up[3], d = 0;
+  if (g.more[0] > 0.5f || !screen_ways(g, side, up, d)) return all();
   for (int k = 0; k < 4; ++k) {
-    const double sx = (k & 1) ? 1 : -1, sy = (k & 2) ? 1 : -1;
+    const double sx = (k & 1) ? g.edge[2] : -g.edge[2], sy = (k & 2) ? g.edge[3] : -g.edge[3];
     float p[4], q[4];
-    for (int i = 0; i < 3; ++i)
-      p[i] = static_cast<float>(c[i] + (side[i] * sx + up[i] * sy) * half);
+    for (int i = 0; i < 3; ++i) p[i] = static_cast<float>(g.centre[i] + side[i] * sx + up[i] * sy);
     p[3] = 1;
     transform(cam.view_proj, p, q);
     if (q[3] <= 1e-6f) return all();
@@ -276,6 +342,41 @@ void cover(const GpuBlast& g, const CameraMatrices& cam, uint32_t width, uint32_
     hi[0] = std::max(hi[0], x);
     hi[1] = std::max(hi[1], y);
   }
+}
+
+// The farthest the ball's bound reaches from its centre, m.
+double bound_of(const Ball& o) {
+  if (o.thin) return kBlastBound * o.radius_m * o.stretch;
+  return kBlastBound * std::max({o.half[0], o.half[1], o.half[2]});
+}
+
+// The ball's own half of the staged blast: the way into it, its hot side, the body in it.
+void stage_ball(const Ball& o, GpuBlast& g) {
+  for (auto& row : g.ball) std::fill(row, row + 4, 0.0f);
+  std::fill(g.body, g.body + 4, 0.0f);
+  g.edge[0] = g.edge[1] = 0;
+  if (o.thin) return;
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) {
+      double m = 0;
+      for (int n = 0; n < 3; ++n) m += o.turn[i][n] * o.axes[n][j] / o.half[n];
+      g.ball[i][j] = static_cast<float>(m);
+    }
+    g.ball[i][3] = static_cast<float>(o.hot[i]);
+  }
+  if (!(o.body_holds > 0)) return;
+  double q[3] = {0, 0, 0}, far = 0;
+  for (int i = 0; i < 3; ++i) {
+    for (int j = 0; j < 3; ++j) q[i] += g.ball[i][j] * (o.body[j] - o.centre[j]);
+    far += q[i] * q[i];
+  }
+  far = std::sqrt(far);
+  if (!(far > 0.05)) return;
+  for (int i = 0; i < 3; ++i) g.body[i] = static_cast<float>(q[i] / far);
+  g.body[3] = static_cast<float>(far);
+  g.edge[0] = static_cast<float>(o.body_r / o.radius_m);
+  // A blast on the body itself is all round it: there is no far side to shelter.
+  g.edge[1] = static_cast<float>(1.6 * o.body_holds * std::clamp((far - 0.1) / 0.4, 0.0, 1.0));
 }
 
 }  // namespace
@@ -301,15 +402,28 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
       camera_matrices(view, static_cast<double>(width) / std::max(height, 1u));
   ex.order.clear();
   ex.culled = 0;
+  std::array<Ball, kStageMost> balls;
   const auto nb = static_cast<uint32_t>(blasts.size());
   const auto total = static_cast<uint32_t>(blasts.size() + fires.size());
   for (uint32_t i = 0; i < total; ++i) {
-    const bool blast = i < nb;
-    if (blast ? !alive_at(blasts[i], view.time_s) : !alive_at(fires[i - nb], view.time_s)) {
+    const size_t slot = ex.order.size();
+    if (slot == kStageMost) {
+      ++ex.culled;
       continue;
     }
-    const Ball o = blast ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
-    const double bound = kBlastBound * o.radius_m * o.stretch;
+    Ball& o = balls[slot];
+    if (i < nb) {
+      const Blast& b = blasts[i];
+      if (view.time_s < b.born_s) continue;
+      const BlastNature nature = nature_among(blasts, i);
+      const BlastLook made = apply_nature(look_of(b), nature);
+      if (view.time_s - b.born_s >= blast_life(b, made)) continue;
+      o = ball_of(blasts, i, nature, made, view.time_s);
+    } else {
+      if (!alive_at(fires[i - nb], view.time_s)) continue;
+      o = ball_of(fires[i - nb], view.time_s);
+    }
+    const double bound = bound_of(o);
     double rel[3];
     for (int k = 0; k < 3; ++k) rel[k] = o.centre[k] - view.eye[k];
     bool seen = true;
@@ -320,13 +434,9 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
       ++ex.culled;
       continue;
     }
-    if (ex.order.size() == ex.order.capacity()) {
-      ++ex.culled;
-      continue;
-    }
     const auto d =
         static_cast<float>(std::sqrt(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]));
-    ex.order.emplace_back(d, i);
+    ex.order.emplace_back(d, static_cast<uint32_t>(slot));
   }
   // The nearest kMaxExplosions, drawn far to near.
   std::sort(ex.order.begin(), ex.order.end());
@@ -339,7 +449,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
   ex.rect_count = 0;
   for (uint32_t n = 0; n < ex.drawn; ++n) {
     const auto [dist, i] = ex.order[ex.drawn - 1 - n];
-    const Ball o = i < nb ? ball_of(blasts, i, view.time_s) : ball_of(fires[i - nb], view.time_s);
+    const Ball& o = balls[i];
     GpuBlast& g = ex.staged[n];
     for (int k = 0; k < 3; ++k) g.centre[k] = static_cast<float>(o.centre[k] - view.eye[k]);
     g.centre[3] = static_cast<float>(o.radius_m);
@@ -353,9 +463,9 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
       h ^= h >> 15;
       h *= 0x2c1b3c6du;
       h ^= h >> 12;
-      g.look[k] = static_cast<float>(h & 0xffffu) / 65536.0f;
+      g.look[k] = static_cast<float>((h & 0xffffu) / 65536.0 + o.flow[k]);
     }
-    const double bound = kBlastBound * o.radius_m * o.stretch;
+    const double bound = bound_of(o);
     g.look[3] = static_cast<float>(bound);
     g.more[0] = dist < bound * 1.02 + 2 * view.near_m ? 1.0f : 0.0f;
     g.more[1] = static_cast<float>(o.prong_depth);
@@ -367,7 +477,7 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.shape[0] = static_cast<float>(o.billows);
     g.shape[1] = static_cast<float>(o.fray);
     g.shape[2] = static_cast<float>(kNoiseTiles / o.billow_size);
-    g.shape[3] = static_cast<float>(o.roll);
+    g.shape[3] = 0;
     for (int c = 0; c < 3; ++c) g.soot[c] = static_cast<float>(o.soot[c]);
     g.soot[3] = o.thin ? 1.0f : 0.0f;
     for (int k = 0; k < 3; ++k) {
@@ -378,6 +488,22 @@ void stage_explosions(Explosions& ex, std::span<const Blast> blasts, const Frame
     g.side[3] = static_cast<float>(o.prongs);
     for (int c = 0; c < 3; ++c) g.light[c] = o.light.lit[c];
     g.light[3] = static_cast<float>(o.light.sky);
+    stage_ball(o, g);
+    double side[3], up[3], away = 0;
+    if (screen_ways(g, side, up, away)) {
+      double to_eye[3], half[3], axes[3][3];
+      for (int k = 0; k < 3; ++k) to_eye[k] = -g.centre[k] / away;
+      if (o.thin) {
+        room_frame(o.axis, o.side, axes);
+        half[0] = bound;
+        half[1] = half[2] = kBlastBound * o.radius_m;
+      } else {
+        std::memcpy(axes, o.axes, sizeof axes);
+        for (int k = 0; k < 3; ++k) half[k] = kBlastBound * o.half[k];
+      }
+      g.edge[2] = static_cast<float>(quad_half(axes, half, side, to_eye, away));
+      g.edge[3] = static_cast<float>(quad_half(axes, half, up, to_eye, away));
+    }
     double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
     cover(g, cam, width, height, lo, hi);
     // Two pixels more each way: the laying over reads the half-size texels round a pixel.

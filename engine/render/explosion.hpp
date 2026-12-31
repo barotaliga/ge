@@ -37,6 +37,10 @@
 //   times its scale, turned and picked off the seed, for a game to press with its decals
 //   (engine/detail's DecalKind::scorch, `now_s` the blast's time). A blast in the open air
 //   leaves none; a game that wants one under an air burst passes the ground it traced.
+// - NO TWO ALIKE: each blast has its look with its own small differences, dealt off its seed
+//   (render/blast_nature.hpp, `Blast::vary` of them; `made_look` is what it came to), and its ball
+//   is pressed flat by what is around it and swells where there is room (render/blast_room.hpp,
+//   `Blast::room`, felt once by the game as it goes off).
 //
 // Pure: the same blast and age give the same bits (ge::core::libm, ge::core::Rng).
 //
@@ -44,7 +48,7 @@
 // ge:keywords render explosion blast fireball smoke flash sparks debris scorch grenade
 // ge:keywords rocket effect sprite-replacement blast_looks blast_look_by_id blast_knobs set_knob
 // ge:keywords knobs preset fireball_at flash_at blast_births scorch_of blast_life blast-light
-// ge:keywords indoor-smoke lit-smoke burn_time smoke_speed fireball_among puff
+// ge:keywords made_look vary room indoor-smoke lit-smoke burn_time smoke_speed fireball_among puff
 // ge:skill render
 // ge:test tests/render_explosion_test.cpp
 #pragma once
@@ -53,6 +57,9 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+
+#include "render/blast_nature.hpp"
+#include "render/blast_room.hpp"
 
 namespace ge::render {
 
@@ -128,10 +135,14 @@ struct Blast {
   bool on_surface = false;          // went off against a surface (a wall, the floor)
   const BlastLook* look = nullptr;  // null: the default; must outlive the blast
   double scale = 1;                 // lengths by it, counts by its square, times by its square root
-  uint32_t seed = 0;                // its own sparks, scorch and the turn of its noise
-  double born_s = 0;                // the clock it went off at
-  double v[3] = {0, 0, 0};          // m/s it is thrown at (a muzzle's puff), slowed by the air
-  BlastLight light{};               // what lights its smoke (the open air's by default)
+  // What it is made of and what it throws (render/blast_nature.hpp's `blast_seed`: the same for
+  // every viewer of the same shot).
+  uint32_t seed = 0;
+  double vary = 1;          // how much of its own nature it shows: 0, every blast of a look alike
+  BlastRoom room{};         // what is around it (`feel_room`); as made, only the surface it is on
+  double born_s = 0;        // the clock it went off at
+  double v[3] = {0, 0, 0};  // m/s it is thrown at (a muzzle's puff), slowed by the air
+  BlastLight light{};       // what lights its smoke (the open air's by default)
   // How fast its smoke clears: 1 as its look says, 2 in half the time, 0.5 in twice it. A player's
   // setting (render/explosion_cvars.hpp); the fire burns as long whatever it is.
   double smoke_speed = 1;
@@ -141,14 +152,19 @@ inline constexpr double kBurnOver = 3;      // the last of the fire is out at th
 inline constexpr double kBlastDragS = 0.3;  // the air's e-folding time on a thrown blast, s
 inline const BlastLook& look_of(const Blast& b) { return b.look ? *b.look : default_look(); }
 
+// Its look with its own nature in it.
+BlastLook made_look(const Blast& b);
 // How long the blast is seen, s: until its smoke has cleared, never before its fire is out.
 double blast_life(const Blast& b);
+double blast_life(const Blast& b, const BlastLook& made);  // its `made_look` already worked out
 // How long it burns, s (0: a look with no fire).
 double burn_time(const Blast& b);
 
 struct Fireball {
-  double centre[3];  // world, m
-  double radius_m;
+  double centre[3];   // world, m
+  double radius_m;    // the free ball's
+  double axis[3][3];  // the pressed ball's directions (unit) and its half sizes along them, m
+  double half[3];
   double core_k;  // the core's temperature, K
   double fire;    // the share still burning, 0..1
   double smoke;   // the smoke's density, 0..2
@@ -156,10 +172,19 @@ struct Fireball {
   bool alive;  // false before it goes off and once its life is over
 };
 Fireball fireball_at(const Blast& b, double now_s);
+// The same with the blast's nature and its look with that in it (`apply_nature`) already dealt.
+Fireball fireball_at(const Blast& b, const BlastNature& nature, const BlastLook& made,
+                     double now_s);
 // Blast `which` as it is drawn among the others. A smaller blast that goes off inside a bigger one
 // in the same moment (a puff a game lays round it) is a part of that fire: it comes in softly, as
 // hot as the big one is by then, and cools with it, instead of flashing white in front of it.
 Fireball fireball_among(std::span<const Blast> blasts, size_t which, double now_s);
+// The bigger blast `which` is a part of (went off inside, a moment after), or null.
+const Blast* whole_of(std::span<const Blast> blasts, size_t which);
+// The nature of `which` among the others: a part burns and smokes as what it is a part of.
+BlastNature nature_among(std::span<const Blast> blasts, size_t which);
+// The same for a ball already worked out (`alone`: its `fireball_at`).
+Fireball fireball_among(std::span<const Blast> blasts, size_t which, Fireball alone, double now_s);
 
 struct Flash {
   double at[3];     // world, m
@@ -184,7 +209,7 @@ struct Spark {
   double cool_s;       // its heat's e-folding time
   double albedo = -1;  // its whiteness, 0..1 (below 0: its kind's)
 };
-// Upper bound on what one blast of `look` at `scale` throws.
+// Upper bound on what one blast of `look` at `scale` throws, whatever its nature.
 size_t blast_births_max(const BlastLook& look, double scale);
 // What the blast throws, written into `out` (at most its size): the count written.
 size_t blast_births(const Blast& b, std::span<Spark> out);
