@@ -7,6 +7,7 @@
 #include "render/blast_room.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
 #include "core/libm/libm.hpp"
 
@@ -69,7 +70,7 @@ BallFit fit_ball(const BlastRoom& room, const double centre[3], double radius_m,
   double side[6], at[3];
   bool held[6] = {};
   double full = 1, got = 1;
-  for (int i = 0; i < 3; ++i) {
+  for (size_t i = 0; i < 3; ++i) {
     double c = 0;
     for (int k = 0; k < 3; ++k) c += (centre[k] - room.from[k]) * room.axis[i][k];
     // Off the walls; midway where there is no room for that.
@@ -77,8 +78,8 @@ BallFit fit_ball(const BlastRoom& room, const double centre[3], double radius_m,
     const double lo = -room.wall[2 * i + 1] + kKeepOff * radius_m;
     c = lo > hi ? 0.5 * (lo + hi) : std::clamp(c, lo, hi);
     at[i] = c;
-    for (int s = 0; s < 2; ++s) {
-      const int j = 2 * i + s;
+    for (size_t s = 0; s < 2; ++s) {
+      const size_t j = 2 * i + s;
       const double room_there = (s ? c + room.wall[j] : room.wall[j] - c) / (kPress * radius_m);
       side[j] = lean[j];
       if (room_there < lean[j]) {
@@ -93,15 +94,15 @@ BallFit fit_ball(const BlastRoom& room, const double centre[3], double radius_m,
   // surface of its own stops there.
   for (int step = 0; step < 4 && got < 0.995 * full; ++step) {
     int free = 0;
-    for (int i = 0; i < 3; ++i) free += !held[2 * i] || !held[2 * i + 1] ? 1 : 0;
+    for (size_t i = 0; i < 3; ++i) free += !held[2 * i] || !held[2 * i + 1] ? 1 : 0;
     if (free == 0) break;
     const double more = free == 1   ? full / got
                         : free == 2 ? std::sqrt(full / got)
                                     : core::libm::pow(full / got, 1.0 / 3);
     got = 1;
-    for (int i = 0; i < 3; ++i) {
-      for (int s = 0; s < 2; ++s) {
-        const int j = 2 * i + s;
+    for (size_t i = 0; i < 3; ++i) {
+      for (size_t s = 0; s < 2; ++s) {
+        const size_t j = 2 * i + s;
         if (held[j]) continue;
         const double there =
             (s ? at[i] + room.wall[j] : room.wall[j] - at[i]) / (kPress * radius_m);
@@ -117,7 +118,7 @@ BallFit fit_ball(const BlastRoom& room, const double centre[3], double radius_m,
   }
   BallFit out{};
   for (int k = 0; k < 3; ++k) out.centre[k] = room.from[k];
-  for (int i = 0; i < 3; ++i) {
+  for (size_t i = 0; i < 3; ++i) {
     out.half[i] = 0.5 * (side[2 * i] + side[2 * i + 1]) * radius_m;
     const double mid = at[i] + 0.5 * (side[2 * i] - side[2 * i + 1]) * radius_m;
     for (int k = 0; k < 3; ++k) out.centre[k] += mid * room.axis[i][k];
