@@ -657,7 +657,7 @@ Take take_of(const Plan& plan, int camera, double t) {
 
 }  // namespace
 
-camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens) {
+camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens, camera::Pose* steady) {
   const Filming f(plan, plan.cameras[size_t(camera)], t, take_of(plan, camera, t));
   camera::Pose p;
   double tan_half = 0.5;
@@ -665,6 +665,7 @@ camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens) {
   p.fov_y = 2 * libm::atan(core::clamp(tan_half, 0.005, 6));
   f.aimed(p.eye, f.c.moves.size(), p.yaw, p.pitch, p.roll);
   if (lens) f.glass(p, *lens);
+  if (steady) *steady = p;
   f.unsteady(p);
   return p;
 }
@@ -678,8 +679,9 @@ double lens_blur(const Lens& lens, double unit_m, double sensor_mm) {
 
 namespace {
 
-camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens) {
-  if (shot.eyes < 0) return camera_pose(plan, shot.camera, t, &lens);
+camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens,
+                       camera::Pose& steady) {
+  if (shot.eyes < 0) return camera_pose(plan, shot.camera, t, &lens, &steady);
   const ActorTrack& a = plan.actors[size_t(shot.eyes)];
   const Figured f{plan, a};
   camera::Pose p;
@@ -692,6 +694,7 @@ camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens)
   }
   p.fov_y = camera::fov_y_of(std::min(plan.script.fov, 170.0) * core::kPi / 180);
   lens.mm = plan.script.sensor / 2 / libm::tan(p.fov_y / 2);
+  steady = p;
   return p;
 }
 
@@ -734,12 +737,14 @@ Moment moment_at(const Plan& plan, double t) {
   const Shot& shot = plan.shots[size_t(m.shot)];
   m.camera = shot.camera;
   m.eyes = shot.eyes;
-  m.pose = shot_pose(plan, shot, t, m.lens);
+  m.pose = shot_pose(plan, shot, t, m.lens, m.steady);
   m.blur = lens_blur(m.lens, plan.stage.unit_m, plan.script.sensor);
   if (m.shot > 0 && t < shot.from_s + shot.blend_s) {
     const double w = share(shot.from_s, shot.from_s + shot.blend_s, t);
     Lens before;
-    const camera::Pose p = shot_pose(plan, plan.shots[size_t(m.shot - 1)], t, before);
+    camera::Pose steady;
+    const camera::Pose p = shot_pose(plan, plan.shots[size_t(m.shot - 1)], t, before, steady);
+    m.steady = camera::blend_pose(steady, m.steady, w);
     m.pose = camera::blend_pose(p, m.pose, w);
     m.blur = core::lerp(lens_blur(before, plan.stage.unit_m, plan.script.sensor), m.blur, w);
     m.lens.focus = core::lerp(before.focus, m.lens.focus, w);

@@ -196,3 +196,18 @@ TEST(its_configs_a_scene_at_a_time_and_the_players_own_after) {
   CHECK(bright() == 3);
   CHECK(g.said.find("left out") != g.said.npos && g.said.find("bind") != g.said.npos);
 }
+
+TEST(a_film_in_numbers) {
+  Game g;
+  g.film(kFilm);
+  g.type("movie_trace night 1 2");
+  g.type("movie_then echo after");
+  for (int i = 0; i < 40; i++) g.deck->frame(1.0 / 60);
+  CHECK(g.said.find("61 pictures, 1 models: nothing looks wrong.") != std::string::npos);
+  CHECK(g.said.find("after") != std::string::npos && !g.deck->playing());
+  std::ifstream in(g.at / "movies/traces/night.tsv");
+  std::string line;
+  int rows = 0;
+  while (std::getline(in, line)) rows += !line.starts_with('#');
+  CHECK(rows == 1 + 61 * 2);
+}
