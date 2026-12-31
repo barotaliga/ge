@@ -530,15 +530,16 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
-  if (const float freed = 1 / frame.size.clamped() - 1; frame.size.fill && freed > 0) {
-    l.more_down = kScreenH * freed;
-    l.more_across = kScreenW * freed;
-    l.y -= l.more_down / 2 * l.scale;
-  }
-  const float tall = kScreenH + l.more_down;
   std::vector<size_t> rows;
   size_t focus = 0;
   std::vector<size_t> tabs;
+  size_t lines = 0;  // the rows but the way back's picture
+  for (size_t i = 0; i < page.items.size(); ++i)
+    if (!page.items[i].id.starts_with(kTabPrefix) && menu.shown(page, i) &&
+        static_cast<int>(i) != l.back)
+      ++lines;
+  take_room(frame, l, static_cast<float>(lines) * kRowPitch - (kRowsFloor - kRowsTop));
+  const float tall = kScreenH + l.more_down;
   for (size_t i = 0; i < page.items.size(); ++i)
     if (page.items[i].id.starts_with(kTabPrefix)) tabs.push_back(i);
   const bool controls = is_controls_page(page.id) && !tabs.empty();

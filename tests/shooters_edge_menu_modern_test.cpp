@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -153,6 +154,40 @@ TEST(a_smaller_menu_shows_more_rows_and_stays_in_the_window) {
   CHECK(rows(1, false) == whole);
   CHECK(rows(0.5f, false) == whole);  // a smaller copy of the same page
   CHECK(rows(0.5f, true) > whole);    // the room it frees holds more of them
+}
+
+// A short page of a smaller menu is one block, in the middle or at the top; `padding` keeps a strip
+// free over one at the top and round a page long enough to fill.
+TEST(a_smaller_menu_stands_where_the_player_wants_it) {
+  Window w(sm::q1_menu());
+  const auto span = [&w](const ge::ui::MenuSize& size, int height = 800) {
+    sm::ClassicArt art;
+    art.modern = true;
+    art.size = size;
+    const sm::ClassicLayout l = sm::layout_classic(w.menu.main(), art, 1280, height);
+    float bottom = 0;
+    for (const ge::ui::Rect& r : l.items) bottom = std::max(bottom, r.bottom());
+    return std::pair{l.y, bottom};
+  };
+  w.row("controls", "back");
+  w.row("mouse", "back");
+  const auto [middle, middle_end] = span({.scale = 0.5f, .whole_pixels = true, .padding = 0.1f});
+  CHECK(middle == 200);  // the screen's 400 px in the window's 800
+  const auto [top, top_end] =
+      span({.scale = 0.5f, .whole_pixels = true, .padding = 0.1f, .top = true});
+  CHECK(top == 80 && middle_end - middle == top_end - top);
+  CHECK(
+      span({.scale = 0.5f, .fill = false, .whole_pixels = true, .padding = 0, .top = true}).first ==
+      0);
+  // 720 px high the menu's whole steps leave 60 px over at both ends: a smaller one has those too.
+  CHECK(span({.scale = 0.5f, .whole_pixels = true, .padding = 0, .top = true}, 720).first == 0);
+  CHECK(span({.scale = 1, .whole_pixels = true, .padding = 0.25f, .top = true}).first == 0);
+  // A page of more rows takes room both ways, never the strips.
+  w.con.execute("menu_advanced 1");
+  w.row("graphics", "back");
+  const auto [full, full_end] = span({.scale = 0.5f, .whole_pixels = true, .padding = 0.1f});
+  CHECK(full >= 80 && full < middle);
+  CHECK(full_end <= 720);
 }
 
 // A game leaves a shared key out by "keys/<command>"; its save keys stand under Saves; one game's
