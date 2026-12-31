@@ -58,8 +58,7 @@ bool place_player(const RulesRunner& rules, int slot, const PlayerPlace& at) {
   if (ed.free || ed.health <= 0) return false;
   ed.origin = at.origin;
   ed.velocity = at.velocity;
-  ed.angles = at.view;
-  ed.fixangle = true;  // the window takes the view with the next frame
+  ed.angles = ed.v_angle = at.view;  // the view itself is the client's to name
   sh::link_edict(sv, e, false);
   return true;
 }

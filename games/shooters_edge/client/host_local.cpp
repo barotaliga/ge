@@ -78,11 +78,15 @@ bool local_start(LocalServer& s, const gs::SpawnAsk& ask, const gs::ServerGame& 
   };
   if (!s.run.open(args, game, lines, error)) return false;
   s.port = ask.port;
+  s.starts++;
   return true;
 }
 
-void local_frame(LocalServer& s, ge::console::Console& con) {
-  if (s.run.running() && !s.run.step(std::chrono::steady_clock::now())) {
+void local_frame(LocalServer& s, ge::console::Console& con, int64_t ahead_ns) {
+  const auto now = std::chrono::steady_clock::now() +
+                   std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                       std::chrono::nanoseconds(ahead_ns));
+  if (s.run.running() && !s.run.step(now)) {
     const int code = s.run.close();
     s.lines.emplace_back(code == 0 ? "Your game's server has ended."
                                    : "Your game's server stopped on an error (above).",

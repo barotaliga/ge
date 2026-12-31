@@ -22,6 +22,7 @@
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/server/game_module.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
@@ -1179,6 +1180,38 @@ TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
   t.connect();
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active);
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
+// The window's own match (recorded controls, client/main_controls.cpp): where its player stands is
+// read off the served game, and he is stood there again.
+TEST(a_served_player_is_read_and_stood_where_a_recording_began) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_place";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  server::PlayerPlace was;
+  CHECK(!q3_served_player(t.server.state, 0, was));  // nobody has joined
+  t.connect();
+  t.run(3);
+  CHECK(q3_served_player(t.server.state, 0, was));
+  server::PlayerPlace to = was;
+  to.origin.x += 16;
+  to.view = {10, 45, 0};
+  to.velocity = {};
+  CHECK(q3_serve_player_at(t.server.state, 0, to));
+  server::PlayerPlace now;
+  CHECK(q3_served_player(t.server.state, 0, now));
+  CHECK(now.origin.x == to.origin.x && now.velocity.x == 0);
+  CHECK(std::abs(now.view.y - 45) < 0.02f && std::abs(now.view.x - 10) < 0.02f);
+  CHECK(!q3_serve_player_at(t.server.state, 3, to));
+  CHECK(!q3_serve_player_at(t.server.state, -1, to));
   gs::server_close(t.server);
   fs::remove_all(root);
 }

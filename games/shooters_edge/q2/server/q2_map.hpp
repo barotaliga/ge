@@ -74,7 +74,8 @@ void map_spawn(Q2Server& s);
 void map_place_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles);
 // A living player stood at `origin` as he stood there before, looking and going the same way:
 // no lift, no hold and nobody hurt. False when he is not alive.
-bool map_stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles, sh::Vec3f velocity);
+bool map_stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles,
+                      sh::Vec3f velocity);
 
 // One rules frame of the map: the delayed uses, the timers, every mover's push and step.
 void map_frame(Q2Server& s);

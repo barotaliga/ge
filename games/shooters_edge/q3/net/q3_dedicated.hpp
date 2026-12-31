@@ -34,6 +34,10 @@
 #include "console/manual.hpp"
 #include "server/server.hpp"
 
+namespace shooters_edge::server {
+struct PlayerPlace;  // server/game_module.hpp
+}
+
 namespace shooters_edge::net {
 
 struct Q3Serve;
@@ -50,5 +54,9 @@ void q3_ship_masters(bool on);
 extern const char* const kQ3CommunityMasters[3];
 // The served match behind a game `q3_dedicated_game().create` made (a test's and a lab's look).
 Q3Serve& q3_dedicated_serve(void* game);
+// Where the player in `slot` of that game stands, and the same player stood somewhere: false when
+// nobody alive plays there (NetModule::served_player and serve_player_at).
+bool q3_served_player(void* game, int slot, server::PlayerPlace& out);
+bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at);
 
 }  // namespace shooters_edge::net

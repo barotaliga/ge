@@ -89,7 +89,7 @@ struct LibraryRules {
 };
 
 // Where a player stands, looks and how fast he goes: what a recording of his controls starts from
-// (client/controls_here.hpp). Map units and degrees (pitch down positive).
+// (client/main_controls.cpp). Map units and degrees (pitch down positive).
 struct PlayerPlace {
   sh::Vec3f origin, view, velocity;
 };

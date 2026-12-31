@@ -433,6 +433,8 @@ int run_main(int argc, char** argv) {
   // Settings whose commands come later, registered now so the config's saved values are kept.
   cl::add_team_chat_cvars(console.cvars());
   cl::add_place_cvars(console.cvars(), sp::game_or_home(args.profile).place_range);
+  // controls_record, controls_play and the rest: before the + lines, which may play one.
+  ge::platform::ControlsDeck deck(console, main_window::controls_host(early, stages));
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
   cl::settle_settings(console.cvars(), chosen, data.folders);
@@ -895,6 +897,7 @@ int run_main(int argc, char** argv) {
                     .commands = commands,
                     .router = router,
                     .devices = devices,
+                    .deck = deck,
                     .frame_start_ns = frame_start_ns,
                     .game_t = game_t,
                     .gate = gate,
@@ -974,7 +977,8 @@ int run_main(int argc, char** argv) {
     if (end.kind == FrameEnd::stop) break;
   }
   main_window::note_watched(*stages);  // a demo still up
-  if (quit) {  // the player's exit hook first (f_exit, console/cfg.hpp), then the save
+  deck.close();  // a recording under way ends well; one played gives the settings back, then saved
+  if (quit) {    // the player's exit hook first (f_exit, console/cfg.hpp), then the save
     ge::console::run_exit_hook(console);
     save_settings();
   }

@@ -505,3 +505,25 @@ TEST(the_team_overlay_reads_q2_s_hosted_rules) {
   CHECK_MSG(hud.team_rows.size() == 1, std::to_string(hud.team_rows.size()));
   if (hud.team_rows.size() == 1) CHECK(hud.team_rows[0].health == 100);
 }
+
+// Recorded controls start where he stood (client/main_controls.cpp): on Quake II's rules, whose
+// player turns by an offset, the view the window sends is still his own on the frames after.
+TEST(quake_iis_player_is_stood_where_a_recording_began) {
+  cl::Listen l;
+  if (!open_lift_hall(l, "300 300 24")) return;
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const shooters_edge::server::GameModule* m = shooters_edge::server::rules_module(*l.rules);
+  CHECK(m != nullptr && m->place_player != nullptr);
+  if (m == nullptr || m->place_player == nullptr) return;
+  CHECK(m->place_player(*l.rules, 0, {{200, -200, 24.125f}, {10, 45, 0}, {}}));
+  l.view = {10, 45, 0};
+  for (int i = 0; i < 20; i++) {
+    sh::MoveCmd cmd;
+    cmd.angles = l.view;
+    cl::listen_frame(l, cmd);
+  }
+  const cl::PlayerState now = cl::player_state(l);
+  CHECK(std::abs(now.origin.x - 200) < 0.2f && std::abs(now.origin.y + 200) < 0.2f);
+  CHECK_MSG(std::abs(l.view.x - 10) < 0.02f && std::abs(l.view.y - 45) < 0.02f,
+            std::to_string(l.view.x) + " " + std::to_string(l.view.y));
+}
