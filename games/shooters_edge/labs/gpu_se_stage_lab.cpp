@@ -31,7 +31,8 @@
 //
 // ge:summary Lab: a served level with bodies placed, burning, firing, things used or broken
 // ge:keywords lab se-stage staging stage-hooks screenshot set-on-fire fire-weapon use break sign
-// ge:keywords ruleset smackdown competition film-from-the-eyes v_jolt knocked fall served-level noclip camera one-moment any-game
+// ge:keywords ruleset smackdown competition film-from-the-eyes v_jolt knocked fall
+// ge:keywords served-level noclip camera one-moment any-game
 // ge:keywords walk walk-through film flashlight view-bob
 // ge:skill game-pictures shooter labs
 #include <algorithm>
