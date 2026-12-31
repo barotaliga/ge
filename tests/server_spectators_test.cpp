@@ -171,6 +171,36 @@ TEST(spectators_on_the_servers_own_tv_see_the_match_behind_its_delay) {
   sv::server_close(s);
 }
 
+TEST(the_servers_tv_shows_a_match_that_names_its_game_itself) {
+  gn::SimNetwork net = gn::make_sim_network(5, gn::LinkConditions{});
+  gn::Transport tv_port;
+  gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27600));
+  sv::ServerGame g = sv::sample_game();
+  g.recorded_game = [](const void*) { return std::string("ring-game"); };
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.bots = 2;
+  c.seed = 7;
+  const auto fed = [&](const sv::ServerGame& game, std::string& said) {
+    sv::Server s;
+    std::string error;
+    CHECK_MSG(sv::server_open(s, game, c, nullptr, nullptr, error), error);
+    sv::Recording rec;
+    CHECK_MSG(sv::record_begin(rec, s, error), error);
+    sv::ServerTv t;
+    sv::server_tv_open(t, s, tv_port);
+    const bool taken = sv::server_tv_frame(t, sv::record_fresh(rec), s.now_us);
+    said = t.error;
+    sv::server_close(s);
+    return taken;
+  };
+  std::string said;
+  CHECK(!fed(g, said));  // a game that never says it plays "ring-game"
+  CHECK_MSG(said.find("ring-game") != std::string::npos, said);
+  g.plays_recording_of = [](std::string_view game) { return game == "ring-game"; };
+  CHECK_MSG(fed(g, said), said);
+}
+
 TEST(the_servers_tv_is_set_by_its_cvars) {
   ge::console::Cvars cvars;
   sv::ServerConfig c;

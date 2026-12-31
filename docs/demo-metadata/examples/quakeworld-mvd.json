@@ -1,6 +1,6 @@
 {
   "format": "demo-metadata",
-  "version": "1.1",
+  "version": "1.2",
   "generator": {"name": "example", "version": "1"},
   "generated": "2026-12-30T12:00:00Z",
   "filename": "2on2_red_vs_blue_dm2.mvd",
@@ -45,7 +45,7 @@
       "colors": [13, 13],
       "present": [
         {"from_ms": 0, "to_ms": 702000, "as": "player", "team": "blue"},
-        {"from_ms": 702000, "to_ms": 1470000, "as": "spectator"}
+        {"from_ms": 702000, "to_ms": 1470000, "as": "spectator", "ping_ms": 51}
       ]
     },
     {
@@ -53,7 +53,7 @@
       "name": "eve",
       "colors": [13, 13],
       "present": [
-        {"from_ms": 0, "to_ms": 715000, "as": "spectator"},
+        {"from_ms": 0, "to_ms": 715000, "as": "spectator", "ping_ms": 38},
         {"from_ms": 715000, "to_ms": 1470000, "as": "player", "team": "blue"}
       ]
     }
