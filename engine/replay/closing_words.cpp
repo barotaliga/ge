@@ -47,7 +47,7 @@ struct Walk {
   bool take(int64_t n, std::string& out) {
     out.resize(static_cast<size_t>(n));
     left -= n;
-    if (n > 0 && !in.read(out.data(), n)) bad = true;
+    if (n > 0 && !in.read(out.data(), static_cast<std::streamsize>(n))) bad = true;
     return !bad;
   }
   void skip(int64_t n) {

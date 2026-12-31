@@ -40,7 +40,8 @@ std::vector<Picture> pictures_in(const std::string& path) {
   const int64_t size = in.tellg();
   uint8_t head[16] = {};
   in.seekg(0);
-  in.read(reinterpret_cast<char*>(head), std::min<int64_t>(size, sizeof head));
+  in.read(reinterpret_cast<char*>(head),
+          static_cast<std::streamsize>(std::min<int64_t>(size, sizeof head)));
   if (!in || size < 20) return {};
   if (is_stream(head)) return pictures_of_file(path);
   if (size > kMostRead) return {};
