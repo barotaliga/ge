@@ -9,11 +9,16 @@
 // time and the first one heard is the one playing now, not a backlog. The page's first click
 // (which also locks the mouse to the canvas to play) starts it.
 //
+// HOW LOUD is the page's: its speaker button and slider (hub/picture_buttons.hpp) set a gain
+// between the synth and the output, so the sound follows a press at once and stays in step while it
+// is off. They show once `audio_open` has a context to play on.
+//
 //   audio_open();                         once, when the game starts
 //   every paint: audio_pump(synth, dt);   after the game's frame queued its sounds
 //
 // ge:summary The page's sound: the engine's synth rendered each paint and queued on Web Audio
 // ge:keywords web audio web-audio audio-context sound synth audio_pump autoplay page-sound
+// ge:keywords sound-button volume gain
 // ge:skill net audio
 #pragma once
 
