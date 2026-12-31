@@ -37,8 +37,7 @@ int lit(const ge::lab::Picture& p, int y0, int y1) {
 
 TEST(bars_and_words_in_their_places) {
   mv::Moment m;
-  const mv::Subtitle said{0, 2, "rook", "Did you hear that? It came from the far end of the hall.",
-                          false};
+  const mv::Subtitle said{0, 2, "rook", "Did you hear that? It came from the far end of the hall."};
   m.picture = 2.39;
   m.words = {&said};
   ge::lab::Picture p = ge::lab::create_picture(640, 360, {90, 90, 90});
@@ -46,7 +45,7 @@ TEST(bars_and_words_in_their_places) {
   CHECK(p.rgba[0] == 0 && p.rgba[size_t(359 * 640) * 4] == 0);
   CHECK(lit(p, 46, 200) == 0 && lit(p, 220, 312) > 200 && lit(p, 316, 360) == 0);
   ge::lab::Picture bare = ge::lab::create_picture(640, 360, {90, 90, 90});
-  mv::draw_over(m, bare, false);
+  mv::draw_over(m, bare, {.words = false});
   CHECK(lit(bare, 0, 360) == 0);
 }
 

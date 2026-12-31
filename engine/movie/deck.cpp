@@ -14,6 +14,7 @@
 #include <fstream>
 #include <utility>
 
+#include "charset/charset.hpp"
 #include "core/math.hpp"
 #include "core/safe_path.hpp"
 #include "lab/png.hpp"
@@ -182,6 +183,9 @@ void MovieDeck::seek(const std::string& to) {
 void MovieDeck::where() {
   if (phase_ != Phase::playing) return console_.print("No film is playing.");
   const Vec3 eye = to_file(plan_->stage.axes, now_.pose.eye);
+  if (now_.camera < 0 && now_.eyes < 0)
+    return console_.print(
+        words("%s of %s, a page", clock(at_).c_str(), clock(plan_->seconds).c_str()));
   const std::string camera = now_.camera < 0
                                  ? "the eyes of " + plan_->actors[size_t(now_.eyes)].name
                                  : plan_->cameras[size_t(now_.camera)].name;
@@ -312,7 +316,7 @@ void MovieDeck::still_of(const console::Args& a) {
   std::string error;
   const std::string name = files_.name() + words("-%.2f", t);
   const std::string out = words_of(free_name("movies/stills", name, ".png"));
-  if (!still(moment_at(*plan_, t), hooks(), size.width, size.height, p, error))
+  if (!still(*plan_, t, hooks(), &art_, size.width, size.height, p, error))
     console_.print("No picture: " + error + ".");
   else if (!lab::write_png(out, p))
     console_.print("The picture cannot be written: " + out);
@@ -366,7 +370,8 @@ void MovieDeck::take_sheet() {
       console_.print("No scene called " + sheet_scene_ + ".");
       return;
     }
-    sheet_ = std::make_unique<Sheet>(*plan_, times_of(*plan_, span_of(*plan_, n), sheet_look_));
+    sheet_ =
+        std::make_unique<Sheet>(*plan_, &art_, times_of(*plan_, span_of(*plan_, n), sheet_look_));
   }
   look_.wear(size_t(scene_at(*plan_, sheet_->time())));
   if (!sheet_->next(hooks(), error)) {
@@ -452,6 +457,7 @@ void MovieDeck::has() const {
          [](const Clip& c) { return c.name + words("(%.1fs)", c.seconds); });
   line("effects", s.effects, [](const Effect& e) { return e.name; });
   line("things", s.things, [](const std::string& t) { return t; });
+  line("fonts", charset::fonts(), [](const charset::FontInfo& f) { return std::string(f.name); });
   for (const Footage& f : plan_->footage) {
     console_.print("demo " + f.name + ": " + f.map + ", " + clock(f.seconds));
     for (const FootagePlayer& p : f.players) {
@@ -546,7 +552,11 @@ void MovieDeck::stage() {
   at_ = std::min(at_, plan_->seconds);
   phase_ = Phase::playing;
   if (host_.to_game) host_.to_game();
+  held_ = {};
+  shown_ = false;
+  art_.load(plan_->script, read, host_.hooks.letters);
   if (!save_asked_) {
+    for (const std::string& m : art_.missing()) console_.print("Not shown: " + m + ".");
     track_ = std::make_unique<Soundtrack>(*plan_, read);
     for (const std::string& m : track_->missing()) console_.print("No sound, " + m + ".");
     return;
@@ -564,7 +574,7 @@ void MovieDeck::stage() {
   std::string error;
   if (!save->open(*plan_, save_as_, hooks(), error))
     return end("The film was not saved: " + error + ".");
-  for (const std::string& m : save->missing()) console_.print("No sound, " + m + ".");
+  for (const std::string& m : save->missing()) console_.print("Missing: " + m + ".");
   console_.print(words("Saving %lld pictures of %dx%d, about %.1f GB. movie_stop ends it.",
                        static_cast<long long>(save->frames()), save_as_.width, save_as_.height,
                        double(save->expected_bytes()) / 1e9));
@@ -638,7 +648,17 @@ const Moment* MovieDeck::frame(double dt) {
     }
   }
   if (!plan_) return nullptr;
-  now_ = moment_at(*plan_, at_);
+  Moment next_up = moment_at(*plan_, at_);
+  if (host_.ready && !host_.ready(next_up)) {
+    // What was up stays up: a page, most often, while the next map loads.
+    if (track_) track_->silence(stems());
+    return shown_ ? &now_ : nullptr;
+  }
+  const bool over = next_up.join.turn >= Turn::dissolve;
+  const bool take = over && held_.empty() && shown_ && now_.t < at_ && host_.keep;
+  if (!over || (take && !host_.keep(held_))) held_ = {};
+  now_ = std::move(next_up);
+  shown_ = true;
   look_.wear(size_t(scene_at(*plan_, at_)));
   if (paused_) {
     if (track_) track_->silence(stems());

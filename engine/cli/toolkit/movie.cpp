@@ -75,11 +75,12 @@ Outcome run_show(const Call& call) {
   line("game", s.game);
   line("map", s.map);
   for (const movie::DemoLine& d : s.demos) line("demo " + d.name, d.file);
+  for (const movie::FontLine& f : s.fonts) line("font " + f.name, f.file);
   for (const movie::CameraLine& c : s.cameras) line("camera", c.name);
   for (const movie::ActorLine& a : s.actors)
     line(a.prop ? "prop" : "actor", a.name + " (" + a.figure + a.model + a.player + ")");
   for (const movie::SceneLines& c : s.scenes)
-    line("scene, line " + std::to_string(c.line),
+    line(std::string(c.page ? "page" : "scene") + ", line " + std::to_string(c.line),
          c.name + (c.demo.empty() ? "" : " from " + c.demo) + ", " +
              std::to_string(c.directions.size()) + " directions");
   for (const std::string& f : movie::files_of(s))

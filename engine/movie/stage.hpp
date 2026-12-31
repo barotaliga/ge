@@ -99,6 +99,9 @@ struct Stage {
   // A recording read through: its map, its length and its players (footage.hpp). False with the
   // reason. A film with no `demo` needs none.
   std::function<bool(const std::string& file, Footage& footage, std::string& error)> footage;
+  // How tall a model of an actor's or a prop's stands, units, for a page; without it, a figure's by
+  // its eyes and a prop as a crate.
+  std::function<double(std::string_view figure, std::string_view model)> tall;
   const Figure* figure(std::string_view named) const;
   const Effect* effect(std::string_view named) const;
 };

@@ -91,24 +91,27 @@ std::string where_text(const Plan& plan, double t) {
 }
 
 std::string camera_text(const Plan& plan, const Moment& m) {
+  if (m.camera < 0 && m.eyes < 0) return "a page";
   if (m.camera < 0) return "the eyes of " + plan.actors[size_t(m.eyes)].name;
   return plan.cameras[size_t(m.camera)].name + ", " + std::to_string(std::lround(m.lens.mm)) +
          " mm";
 }
 
-bool still(const Moment& m, const FilmHooks& hooks, int width, int height, lab::Picture& out,
-           std::string& error) {
+bool still(const Plan& plan, double t, const FilmHooks& hooks, const Art* art, int width,
+           int height, lab::Picture& out, std::string& error) {
   out = lab::create_picture(width, height, {0, 0, 0});
-  if (!hooks.draw || !hooks.draw(m, out, error)) {
-    if (error.empty()) error = "the game drew no picture";
+  if (!hooks.draw) {
+    error = "the game drew no picture";
     return false;
   }
-  draw_over(m, out);
-  return true;
+  ui::Image held;
+  const Over over{true, art, &held};
+  return drawn_before(plan, t, hooks, over, width, height, held, error) &&
+         draw_moment(moment_at(plan, t), hooks, over, out, error);
 }
 
-Sheet::Sheet(const Plan& plan, std::vector<double> times, int columns, int width)
-    : plan_(plan), times_(std::move(times)), columns_(columns), width_(width) {
+Sheet::Sheet(const Plan& plan, const Art* art, std::vector<double> times, int columns, int width)
+    : plan_(plan), art_(art), times_(std::move(times)), columns_(columns), width_(width) {
   const double shape = plan.script.picture > 0 ? plan.script.picture : 16.0 / 9;
   height_ = std::max(2, static_cast<int>(std::lround(width / shape)));
   columns_ = std::max(1, std::min(columns, static_cast<int>(times_.size())));
@@ -123,7 +126,7 @@ bool Sheet::next(const FilmHooks& hooks, std::string& error) {
   const Moment m = moment_at(plan_, t);
   lab::Picture big;
   // Drawn at twice the size: thin things stay whole when it is shrunk.
-  if (!still(m, hooks, width_ * 2, height_ * 2, big, error)) return false;
+  if (!still(plan_, t, hooks, art_, width_ * 2, height_ * 2, big, error)) return false;
   const lab::Picture small = lab::resized(big, width_, height_);
   const int x = kGap + static_cast<int>(next_) % columns_ * (width_ + kGap);
   const int y = kGap + static_cast<int>(next_) / columns_ * (height_ + kStrip + kGap);

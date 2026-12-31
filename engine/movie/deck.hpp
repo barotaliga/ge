@@ -60,6 +60,11 @@ struct MovieHost {
   Allows allows;
   // The game's own view back; its settings already are.
   std::function<void()> left;
+  // Whether what this moment shows can be drawn now; while a recording's map is still loading (it
+  // was named in `Moment::next`) the film waits where it is. Null: always.
+  std::function<bool(const Moment&)> ready;
+  // The whole picture last shown, for a scene that dissolves or wipes in over it. Null: it cuts.
+  std::function<bool(ui::Image&)> keep;
   std::function<void()> to_game;                  // the console and the menus closed
   std::function<std::filesystem::path()> folder;  // the game's: films are in `movies` in it
   audio::Synth* synth = nullptr;                  // what is heard now; null: a silent film
@@ -80,6 +85,9 @@ class MovieDeck {
   // `dt` seconds on. Null: no film is up.
   const Moment* frame(double dt);
   void close();
+  // What lies over the picture, over the frame the game drew from the moment.
+  void draw(ui::DrawList& list) const { draw_over(now_, list, {true, &art_, &held_}); }
+  const Art& art() const { return art_; }  // a page's picture, behind those shown on it
 
   bool playing() const { return phase_ == Phase::playing; }
   bool saving() const { return save_ != nullptr; }
@@ -137,6 +145,9 @@ class MovieDeck {
   std::unique_ptr<Trace> trace_;
   std::string then_;
   Moment now_;
+  Art art_;
+  ui::Image held_;
+  bool shown_ = false;  // `now_` is this film's and was drawn
   double at_ = 0, speed_ = 1, since_look_ = 0;
   Look sheet_look_;
   Phase phase_ = Phase::off;

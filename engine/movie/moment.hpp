@@ -67,21 +67,44 @@ struct Source {
   double at_s = 0, speed = 1;
 };
 
+// Something flat on the picture as it is now (words.hpp draws it).
+struct Flat {
+  const Block* block = nullptr;
+  double alpha = 1, scale = 1;
+  double dx = 0, dy = 0;  // off its place, over the picture's width and height
+  double letters = 1;     // the share of its letters typed
+};
+
+// A scene coming in over the last picture of the one before.
+struct Joined {
+  Turn turn = Turn::cut;  // `cut`: none under way
+  double share = 0;       // of a dissolve or a wipe: how much of the new one shows
+};
+
 struct Moment {
   double t = 0;
   std::vector<ActorMoment> actors;  // those that are there
   int shot = 0;                     // Plan::shots
   int camera = 0;                   // -1: through the eyes of
-  int eyes = -1;                    // this actor
+  int eyes = -1;                    // this actor; -1 too: a page as it lies
   Source source;
+  // A page: no world is drawn, only `actors` over its colour or picture. With no actors on it the
+  // game draws nothing at all (words.hpp fills it).
+  const Page* page = nullptr;
+  // The next recording the film goes to, for a game to load behind what is up now; and in how long.
+  Source next;
+  double next_in_s = 0;
   camera::Pose pose;    // the eye in units
   camera::Pose steady;  // the same without the hand that holds it and its shakes
   Lens lens;
-  double blur = 0;                     // the widest circle, DofSettings::strength
-  double fade = 0;                     // 1: black
+  double blur = 0;   // the widest circle, DofSettings::strength
+  double fade = 0;   // 1: black
+  double white = 0;  // 1: white
+  Joined join;
   double picture = 0;                  // width over height; 0: the window's
   std::vector<Under> under;            // effects, shots and the map's own things
   std::vector<const Subtitle*> words;  // up now, the oldest first
+  std::vector<Flat> flats;             // the same
 };
 
 Moment moment_at(const Plan& plan, double t);

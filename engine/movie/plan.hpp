@@ -11,6 +11,8 @@
 //   - The CUES are what begins at a time and is not drawn from the timeline: voices, sounds,
 //     music, what the game shows of itself (an explosion, a rocket's flight, a shot), and the
 //     subtitles with when each is up.
+//   - The PAGES are the scenes with no world, and what lies flat on the picture (titles, credits,
+//     pictures) are blocks; the JOINS are the scenes that follow with a transition.
 //
 // A film whose file reads but asks for what is not there (an animation the figure lacks, a voice
 // file that is missing) still plays: the plan says so as warnings, by line.
@@ -86,6 +88,13 @@ struct Leap {
   bool reborn = false;
 };
 
+// On a page: standing in the picture itself.
+struct Posed {
+  double from_s = 0, to_s = 0;
+  double x = 0.5, y = 0.5, size = 0.8;  // the picture's shares: its middle, how tall
+  double turned = 0, turning = 0;       // from facing us, toward the right; radians, a second
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -102,6 +111,7 @@ struct ActorTrack {
   std::vector<Seen> seen;
   std::vector<Speech> speech;
   std::vector<Leap> leaps;  // in their order: no camera glides over one
+  std::vector<Posed> posed;
 };
 
 // A camera's move: `amount` reached at `to_s`, kept after it.
@@ -130,7 +140,7 @@ struct CameraTrack {
 
 struct Shot {
   double from_s = 0;
-  int camera = 0;  // -1: through an actor's eyes
+  int camera = 0;  // -1: through an actor's eyes, or a page as it lies (`eyes` -1 too)
   int eyes = -1;
   double blend_s = 0;  // from the shot before; 0: a cut
   int line = 0;
@@ -143,11 +153,29 @@ struct Fade {
 
 struct Subtitle {
   double from_s = 0, to_s = 0;
-  std::string who;   // the actor's name; "" for a title
+  std::string who;   // the actor's name
   std::string text;  // at most `kSubtitleLetters`
-  bool title = false;
 };
 inline constexpr size_t kSubtitleLetters = 84;
+
+// Flat on the picture, from when it begins to come until it is gone.
+struct Block {
+  double from_s = 0, to_s = 0;
+  double in_s = 0, out_s = 0;
+  const BlockLine* what = nullptr;
+};
+
+struct Page {
+  double from_s = 0, to_s = 0;
+  const PageLine* over = nullptr;
+};
+
+// The scene that begins at `at_s` follows with a transition of `seconds`.
+struct Join {
+  double at_s = 0;
+  Turn turn = Turn::cut;
+  double seconds = 0;
+};
 
 struct SoundCue {
   double from_s = 0, to_s = 0;  // music: until it has faded out
@@ -191,7 +219,11 @@ struct Plan {
   std::vector<Footage> footage;    // the script's demos, in their order
   std::vector<Stretch> stretches;  // the scenes that play one
   std::vector<SceneMark> scenes;
+  std::vector<Block> blocks;
+  std::vector<Page> pages;
+  std::vector<Join> joins;
 
+  const Page* page(double t) const;        // the one up; null: a scene
   const Stretch* stretch(double t) const;  // the one playing; null: none
 
   Plan() = default;

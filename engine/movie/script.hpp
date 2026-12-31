@@ -33,6 +33,21 @@
 //     effect rocket from hall to corner at speed 900
 //     trigger door1                      a thing of the map's own, by its name there
 //
+// A PAGE is a scene with no world: words, pictures and figures over a colour or a picture. A scene
+// or a page may follow the one before `with` a transition:
+//
+//   font big fonts/poster.ttf          a TrueType file, a game's sheet of 16 x 16 letters as a
+//   titles font big colour gold        picture, `game` for the game's own, or one of the engine's
+//   page "Opening" over 101820
+//     rook shown at 0.75 0.5 size 0.9 turned 40
+//     rook plays run for 5 meanwhile
+//     title "Agilator" "presents" at 0.3 0.45 size 0.1 comes sliding right 0.6 goes fading for 4
+//   scene "At home" from first 1:10 to 1:32 with dissolve 1
+//   page "The end" with black 1
+//     credits over 12
+//       "Directed by" "Someone"        a part and a name, or one row in the middle
+//     end
+//
 // WHEN THINGS HAPPEN: one line after another. A walk, a spoken line, an animation, a title, a fade
 // and `wait` hold up the next line until they are done; everything else (a cut, a camera move, a
 // look, a sound) does not. `meanwhile` at a line's end lets the next begin with it. `together` ...
@@ -51,6 +66,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -142,7 +158,7 @@ enum class Verb : uint8_t {
   cut,
   fade_out,
   fade_in,
-  title,
+  block,  // a title, a picture, credits
   music,
   music_stop,
   sound,
@@ -155,6 +171,7 @@ enum class Verb : uint8_t {
   move,  // a prop, or an actor carried: at a speed or over a time, not on its feet
   stand,
   appear,
+  shown,  // on a page: places[0] is across and down, amount its share of the height
   leave,
   look,
   turn,
@@ -183,6 +200,71 @@ enum class Verb : uint8_t {
   shake,
 };
 
+// 0 to 1 each.
+struct Tint {
+  float r = 1, g = 1, b = 1;
+};
+struct TextStyle {
+  std::string font;          // "": as the film's titles have it
+  std::optional<Tint> tint;  // the same
+  double size = -1;          // a share of the picture's height; negative: the same
+};
+struct TextRow {
+  std::string text, right;  // `right`: a second column's
+};
+// How something flat comes onto the picture, or goes.
+enum class Way : uint8_t {
+  fading,
+  sliding_left,
+  sliding_right,
+  sliding_up,
+  sliding_down,
+  growing,
+  typing,
+  at_once
+};
+enum class Align : uint8_t { middle, left, right };
+
+// What lies flat on the picture: a title's rows, a picture, credits that roll.
+struct BlockLine {
+  std::vector<TextRow> rows;
+  std::string picture;  // a file instead
+  TextStyle style;
+  double x = 0.5, y = 0.5;  // its middle, over the picture's width and height
+  Align align = Align::middle;
+  Way comes = Way::fading, goes = Way::fading;
+  double in_s = -1, out_s = -1;  // negative: the way's own
+  bool rolls = false;
+};
+
+// How a scene follows the one before.
+enum class Turn : uint8_t {
+  cut,
+  black,
+  white,
+  flash,
+  dissolve,
+  wipe_left,
+  wipe_right,
+  wipe_up,
+  wipe_down
+};
+struct Transition {
+  Turn turn = Turn::cut;
+  double seconds = 0;
+};
+
+// What a page is over.
+struct PageLine {
+  Tint tint{0, 0, 0};
+  std::string picture;  // a file, covering it
+};
+
+struct FontLine {
+  int line = 0;
+  std::string name, file;  // `game`: the game's own letters
+};
+
 // How a camera's move begins and ends.
 enum class Ease : uint8_t { gentle, even, sudden };
 
@@ -205,8 +287,10 @@ struct Direction {
   bool eyes = false;                    // `cut to eyes of`: `who` is an actor
   double behind = 0, up = 0, side = 0;  // `follows`
   Ease ease = Ease::gentle;
-  bool ahead = false;  // `looks ahead`
-  bool stays = false;  // an animation's last picture kept
+  BlockLine block;
+  bool turning = false;  // `shown`: at `speed` degrees a second
+  bool ahead = false;    // `looks ahead`
+  bool stays = false;    // an animation's last picture kept
   bool meanwhile = false;
   std::vector<Direction> inside;
 };
@@ -224,6 +308,8 @@ struct SceneLines {
   // A stretch of a recording: which, from when to when (negative: as long as the lines take).
   std::string demo;
   double from = 0, to = -1, speed = 1;
+  std::optional<PageLine> page;  // a page: no world
+  Transition with;
   std::vector<LookLine> looks;  // over the film's, while the scene lasts
   std::vector<Direction> directions;
 };
@@ -234,12 +320,15 @@ struct Script {
   double fov = 75;     // the film's own field of view, degrees across a 4:3 picture
   double sensor = 24;  // the camera's sensor, mm high (24: a full frame, 36 x 24)
   std::vector<LookLine> looks;
+  std::vector<FontLine> fonts;
+  TextStyle titles, subtitles;
   std::vector<MarkLine> marks;
   std::vector<DemoLine> demos;
   std::vector<ActorLine> actors;
   std::vector<CameraLine> cameras;
   std::vector<SceneLines> scenes;
 
+  const FontLine* font(std::string_view name) const;
   const MarkLine* mark(std::string_view name) const;
   int demo(std::string_view name) const;    // -1: none
   int actor(std::string_view name) const;   // -1: none

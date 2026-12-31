@@ -30,6 +30,9 @@ struct Game {
     fs::remove_all(at);
     fs::create_directories(at / "movies");
     console.set_sink([this](std::string_view line) { said += std::string(line) + "\n"; });
+    remake(host());
+  }
+  mv::MovieHost host() {
     mv::MovieHost h;
     h.refuses = [this] { return no; };
     h.stage = [this](const mv::Script&, const mv::FilmFiles&, mv::Stage& s, std::string&) {
@@ -43,6 +46,10 @@ struct Game {
       std::ranges::fill(p.rgba, uint8_t(90));
       return true;
     };
+    return h;
+  }
+  void remake(const mv::MovieHost& h) {
+    deck.reset();
     deck = std::make_unique<mv::MovieDeck>(console, h);
   }
   ~Game() { fs::remove_all(at); }
@@ -137,6 +144,27 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   g.type("movie_save night 64x36@10 scene s");
   for (int i = 0; i < 60; i++) g.deck->frame(0.1);
   CHECK(fs::exists(g.at / "movies/night.mp4"));
+}
+
+TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {
+  Game g;
+  g.film("page \"a\"\n  wait 0.5\npage \"b\" with dissolve 1\n  wait 2\n");
+  bool loaded = false;
+  int kept = 0;
+  mv::MovieHost h = g.host();
+  h.ready = [&](const mv::Moment& m) { return m.t < 0.45 || loaded; };
+  h.keep = [&](ge::ui::Image& i) {
+    kept++;
+    i = ge::ui::make_image(8, 8, {1, 1, 1, 1});
+    return true;
+  };
+  g.remake(h);
+  g.type("movie_play night");
+  for (int i = 0; i < 12; i++) g.deck->frame(0.1);
+  CHECK(g.deck->playing() && g.deck->at() < 0.55 && kept == 0);
+  loaded = true;
+  for (int i = 0; i < 6; i++) g.deck->frame(0.1);
+  CHECK(kept == 1 && g.deck->at() > 0.9);  // once for the whole dissolve
 }
 
 TEST(refused_where_it_may_not_play) {

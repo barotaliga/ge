@@ -103,6 +103,7 @@ void Trace::row(const Moment& m, const char* kind, const std::string& name, cons
 }
 
 void Trace::camera(const Moment& m) {
+  if (m.camera < 0 && m.eyes < 0) return void(lens_ = {});  // a page has none
   const std::string name = m.camera < 0 ? "eyes of " + plan_.actors[size_t(m.eyes)].name
                                         : plan_.cameras[size_t(m.camera)].name;
   const camera::Pose& p = m.steady;

@@ -36,8 +36,8 @@ TEST(one_thing_after_another) {
               p));
   // 300 units at a walk of 80, then the wait and the title.
   CHECK(p.seconds > 3.75 + 3 && p.seconds < 3.75 + 3 + 1);
-  CHECK(p.subtitles.size() == 1 && p.subtitles[0].title);
-  CHECK(std::abs(p.subtitles[0].from_s - (p.seconds - 2)) < 1e-6);
+  CHECK(p.subtitles.empty() && p.blocks.size() == 1);
+  CHECK(std::abs(p.blocks[0].from_s - (p.seconds - 2)) < 1e-6);
 }
 
 TEST(a_long_line_is_cut_into_readable_pieces) {
@@ -47,7 +47,7 @@ TEST(a_long_line_is_cut_into_readable_pieces) {
   for (const mv::Subtitle& s : p.subtitles) {
     CHECK(s.text.size() <= mv::kSubtitleLetters);
     CHECK(s.to_s > s.from_s);
-    spoken += !s.title;
+    spoken++;
   }
   CHECK(spoken >= 3);  // the second line is over one piece
   CHECK(p.sounds.size() == 1 && p.sounds[0].kind == mv::SoundCue::Kind::voice);

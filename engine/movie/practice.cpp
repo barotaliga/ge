@@ -107,6 +107,38 @@ scene "Again" from first 0:03 to 0:05 at speed 0.5
   high zooms to 2 over 3
 )";
 
+constexpr std::string_view kPages =
+    R"(# Pages, titles and transitions round the practice hall's recording.
+movie "At home"
+demo first round.demo
+player ada "Ada"
+actor rook figure guard at 0 0 0
+camera high at 40 40 90 looks at ada lens 20
+titles font square colour gold
+
+page "Opening" over 101c28
+  rook shown at 0.76 0.52 size 0.8 turned 60 turning -12
+  together
+    rook plays run for 4
+    title "The practice hall" at 0.32 0.42 size 0.085 comes sliding right goes fading for 4
+    at 1 title "presents" at 0.32 0.56 size 0.06 colour white font typewriter comes typing for 3
+  end
+page "Chapter one" over black with black 1
+  title "At home" size 0.16 font gothic colour e0d8c0 comes growing 0.8 for 2.5
+scene "The chase" from first 0:02 to 0:05 with dissolve 1
+  cut to high
+page "Card" over 7a1f18 with wipe left 0.8
+  title "Meanwhile," "in the same hall" for 2
+scene "The catch" from first 0:12 to 0:14 with flash
+page "The end" over black with dissolve 0.6
+  credits over 6 colour white
+    "Directed by" "Rook"
+    "Filmed by" "Knox"
+    ""
+    "Nobody was hurt."
+  end
+)";
+
 void practice_recording(Footage& f) {
   f.map = "hall";
   f.seconds = 20;
@@ -127,6 +159,7 @@ void practice_recording(Footage& f) {
 }  // namespace
 
 std::string_view practice_cuts() { return kCuts; }
+std::string_view practice_pages() { return kPages; }
 std::string_view practice_film() { return kFilm; }
 
 double practice_floor(double x, double z) {

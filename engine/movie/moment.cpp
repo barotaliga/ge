@@ -15,6 +15,7 @@
 #include "camera/transition.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/page.hpp"
 
 namespace ge::movie {
 namespace {
@@ -683,6 +684,11 @@ namespace {
 
 camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens,
                        camera::Pose& steady) {
+  if (shot.camera < 0 && shot.eyes < 0) {
+    const camera::Pose p = steady = page_pose();
+    lens = {plan.script.sensor / 2 / libm::tan(p.fov_y / 2), 0, 0};
+    return p;
+  }
   if (shot.eyes < 0) return camera_pose(plan, shot.camera, t, &lens, &steady);
   const ActorTrack& a = plan.actors[size_t(shot.eyes)];
   const Figured f{plan, a};
@@ -706,10 +712,17 @@ Moment moment_at(const Plan& plan, double t) {
   Moment m;
   m.t = t = core::clamp(t, 0, plan.seconds);
   m.picture = plan.script.picture;
+  m.page = plan.page(std::min(t, plan.seconds - 1e-6));
   for (size_t i = 0; i < plan.actors.size(); i++) {
     const ActorTrack& a = plan.actors[i];
     if (a.player) continue;  // the recording itself shows them
-    if (!a.seen[size_t(std::max(0, begun(a.seen, t)))].there) continue;
+    const Posed* posed = nullptr;
+    if (m.page) {
+      for (const Posed& p : a.posed)
+        if (t >= p.from_s && t < p.to_s) posed = &p;
+      if (!posed) continue;
+    }
+    if (!m.page && !a.seen[size_t(std::max(0, begun(a.seen, t)))].there) continue;
     const Figured f{plan, a};
     ActorMoment x;
     x.actor = static_cast<int>(i);
@@ -727,6 +740,13 @@ Moment moment_at(const Plan& plan, double t) {
       x.legs = f.playing(t, false);
       x.upper = a.figure->upper_free ? f.playing(t, true) : x.legs;
     }
+    if (posed) {
+      x.pos = page_place(plan, a, *posed);
+      x.vel = {0, 0, 0};
+      x.moving = false;
+      x.yaw = x.look_yaw = core::kPi - posed->turned - posed->turning * (t - posed->from_s);
+      x.look_pitch = 0;
+    }
     x.mouth = core::clamp(f.mouth(t, x.speaking), 0, 1);
     x.holds = &a.held[size_t(std::max(0, begun(a.held, t)))].thing;
     m.actors.push_back(x);
@@ -734,6 +754,13 @@ Moment moment_at(const Plan& plan, double t) {
 
   if (const Stretch* st = plan.stretch(std::min(t, plan.seconds - 1e-6)))
     m.source = {&plan.footage[size_t(st->footage)], st->footage, st->at(t), st->speed(t)};
+
+  for (const Stretch& s : plan.stretches)
+    if (s.from_s > t && s.footage != m.source.index) {
+      m.next = {&plan.footage[size_t(s.footage)], s.footage, s.start, s.speed(s.from_s)};
+      m.next_in_s = s.from_s - t;
+      break;
+    }
 
   m.shot = std::max(0, begun(plan.shots, t));
   const Shot& shot = plan.shots[size_t(m.shot)];
@@ -758,6 +785,12 @@ Moment moment_at(const Plan& plan, double t) {
     m.fade = f.out ? w : 1 - w;
   } else if (!plan.fades.empty() && !plan.fades[0].out) {
     m.fade = 1;  // a film that fades in first is black until it does
+  }
+
+  join_at(plan, t, m);
+  for (const Block& b : plan.blocks) {
+    if (b.from_s > t) break;
+    if (t < b.to_s) m.flats.push_back(flat_at(b, t));
   }
 
   for (const Happening& h : plan.happenings) {

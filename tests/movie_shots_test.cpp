@@ -34,7 +34,7 @@ TEST(times_and_a_sheet) {
     std::ranges::fill(p.rgba, uint8_t(200));
     return true;
   };
-  mv::Sheet sheet(plan, even, 3, 160);
+  mv::Sheet sheet(plan, nullptr, even, 3, 160);
   std::string error;
   while (!sheet.finished()) CHECK(sheet.next(hooks, error));
   CHECK(drawn == 5 && sheet.picture().width == 3 * 170 + 10);

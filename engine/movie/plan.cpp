@@ -19,11 +19,14 @@
 namespace ge::movie {
 namespace {
 
-constexpr double kStep = 8;               // between two points of a way, units
-constexpr double kCorner = 28;            // how early a corner is cut, units
-constexpr double kStart = 0.35;           // the longest start and stop of a move, s
-constexpr double kLensMove = 2;           // a camera's move without a time, s
-constexpr double kFade = 1;               // a fade without a time, s
+constexpr double kStep = 8;          // between two points of a way, units
+constexpr double kCorner = 28;       // how early a corner is cut, units
+constexpr double kStart = 0.35;      // the longest start and stop of a move, s
+constexpr double kLensMove = 2;      // a camera's move without a time, s
+constexpr double kFade = 1;          // a fade without a time, s
+constexpr double kTitleFade = 0.35;  // a title's coming and going without times, s
+constexpr double kTitleSlide = 0.6;
+constexpr double kTyped = 22;             // letters a second
 constexpr double kMusicFade = 1.5;        // music that stops without a time, s
 constexpr double kAfterWords = 0.25;      // a breath after a spoken line, s
 constexpr double kWalk = 90, kRun = 220;  // a figure with no speed of its own, units a second
@@ -212,11 +215,8 @@ struct Maker {
         plan.fades.push_back({t, done, d.verb == Verb::fade_out});
         return done;
       }
-      case Verb::title: {
-        const double done = t + (d.seconds >= 0 ? d.seconds : reading_time(d.text) + 1);
-        plan.subtitles.push_back({t, done, "", d.text, true});
-        return done;
-      }
+      case Verb::block:
+        return flat(d, t);
       case Verb::music:
       case Verb::music_stop:
       case Verb::sound:
@@ -231,6 +231,30 @@ struct Maker {
     }
     if (const int c = script().camera(d.who); c >= 0) return lens(plan.cameras[size_t(c)], d, t);
     return act(plan.actors[size_t(script().actor(d.who))], d, t);
+  }
+
+  // A title, a picture or credits.
+  double flat(const Direction& d, double t) {
+    const BlockLine& b = d.block;
+    size_t letters = 0;
+    for (const TextRow& r : b.rows) letters += r.text.size() + r.right.size() + 1;
+    double lasts = b.rolls             ? 4 + 0.9 * static_cast<double>(b.rows.size())
+                   : b.picture.empty() ? reading_time(std::string(letters, ' ')) + 1
+                                       : 3;
+    if (d.seconds >= 0) lasts = d.seconds;
+    const auto takes = [&](Way way, double asked) {
+      if (b.rolls || way == Way::at_once) return 0.0;
+      if (asked >= 0) return asked;
+      return way == Way::fading   ? kTitleFade
+             : way == Way::typing ? static_cast<double>(letters) / kTyped
+                                  : kTitleSlide;
+    };
+    Block out{t, t + lasts, takes(b.comes, b.in_s), takes(b.goes, b.out_s), &b};
+    // It is there for as long as it was said to be: what it takes to come and go is within that.
+    const double both = out.in_s + out.out_s;
+    if (both > lasts) out.in_s *= lasts / both, out.out_s *= lasts / both;
+    plan.blocks.push_back(out);
+    return out.to_s;
   }
 
   double length_of(const std::string& file, int line, Loudness* loudness = nullptr) {
@@ -374,6 +398,13 @@ struct Maker {
       case Verb::appear: {
         if (!d.places.empty()) put(a, d.places[0], d.facing, t);
         a.seen.push_back({t, true});
+        return t;
+      }
+      case Verb::shown: {
+        if (!a.posed.empty()) a.posed.back().to_s = std::min(a.posed.back().to_s, t);
+        constexpr double kDegree = core::kPi / 180;
+        a.posed.push_back({t, 1e9, d.places[0].at.x, d.places[0].at.y, d.amount,
+                           d.facing.degrees * kDegree, d.turning ? d.speed * kDegree : 0});
         return t;
       }
       case Verb::leave:
@@ -578,7 +609,7 @@ struct Maker {
     for (std::string& p : parts) {
       while (!p.empty() && p.back() == ' ') p.pop_back();
       const double end = &p == &parts.back() ? to : t + (to - from) * double(p.size()) / total;
-      plan.subtitles.push_back({t, end, who, p, false});
+      plan.subtitles.push_back({t, end, who, p});
       t = end;
     }
   }
@@ -609,10 +640,51 @@ struct Maker {
     plan.actors.push_back(std::move(a));
   }
 
+  // What a scene is filmed by until it cuts: a page as it lies; after one, what filmed the scene
+  // before it.
+  void first_shot(const SceneLines& s, double t) {
+    if (s.page) {
+      plan.shots.push_back({t, -1, -1, 0, s.line});
+      return;
+    }
+    if (plan.pages.empty() || plan.pages.back().to_s < t) return;
+    Shot shot;
+    bool found = false;
+    for (size_t i = plan.shots.size(); !found && i-- > 0;)
+      if (const Shot& x = plan.shots[i]; !plan.page(x.from_s) && (x.camera >= 0 || x.eyes >= 0))
+        shot = x, found = true;
+    if (!found) {
+      if (plan.cameras.empty() && plan.actors.empty())
+        return bad(s.line, "nothing films this: name a camera, or a player to see through");
+      shot.camera = plan.cameras.empty() ? -1 : 0;
+      shot.eyes = plan.cameras.empty() ? 0 : -1;
+    }
+    shot.from_s = t;
+    shot.blend_s = 0;
+    plan.shots.push_back(shot);
+  }
+
   // A scene that plays a recording lasts as its stretch does.
   void scene(const SceneLines& s, double& t) {
     scene_s = t;
+    first_shot(s, t);
     plan.scenes.push_back({t, s.name});
+    if (s.with.turn != Turn::cut) {
+      if (t > 0)
+        plan.joins.push_back({t, s.with.turn, s.with.seconds});
+      else
+        warn(s.line, "the film begins here: there is nothing to come from `with` a transition");
+    }
+    if (s.page) {
+      plan.pages.push_back({t, 1e9, &*s.page});
+      in_order(s.directions, t);
+      t = plan.pages.back().to_s = plan.seconds;
+      for (ActorTrack& a : plan.actors)
+        for (Posed& p : a.posed) p.to_s = std::min(p.to_s, t);
+      if (t - scene_s < 1e-3)
+        bad(s.line, "nothing on this page takes any time: give it a title, or `wait 3`");
+      return;
+    }
     if (s.demo.empty()) {
       in_order(s.directions, t);
       t = plan.seconds;  // whatever still runs is let finish
@@ -733,6 +805,7 @@ struct Maker {
     by_time(plan.shots);
     by_time(plan.fades);
     by_time(plan.subtitles);
+    by_time(plan.blocks);
     by_time(plan.sounds);
     by_time(plan.happenings);
     for (ActorTrack& a : plan.actors)
@@ -752,6 +825,12 @@ struct Maker {
 };
 
 }  // namespace
+
+const Page* Plan::page(double t) const {
+  for (const Page& p : pages)
+    if (t >= p.from_s && t < p.to_s) return &p;
+  return nullptr;
+}
 
 const Stretch* Plan::stretch(double t) const {
   for (const Stretch& s : stretches)
@@ -796,6 +875,9 @@ bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& pro
   plan.sounds.clear();
   plan.happenings.clear();
   plan.scenes.clear();
+  plan.blocks.clear();
+  plan.pages.clear();
+  plan.joins.clear();
   plan.footage.clear();
   plan.stretches.clear();
   Maker m{plan, problems};

@@ -20,6 +20,7 @@ Stage practice_stage();
 std::string_view practice_film();
 // The same hall's frag movie: three cuts from the recording, slow motion, a player's own eyes.
 std::string_view practice_cuts();
+std::string_view practice_pages();  // title pages, transitions and credits
 // The floor's height at a place of the engine's (x, height, z).
 double practice_floor(double x, double z);
 

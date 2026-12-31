@@ -1,6 +1,6 @@
 ---
 name: movie
-description: "Use for engine/movie in gameengine2 and any film (machinima, a frag movie) made in a game: the .ges film file and its reader, the plan and the moment as a pure function of time, scenes cut from recorded demos with slow motion, cameras (follow, travel, orbit, dolly zoom, focal length, focus, aperture, handheld), a film's config files per film and scene, voices, sounds and music, subtitles and .srt, the movie_ console commands, the .gesz pack, saving as an .mp4 to upload or a lossless .mov for a video editor, the movie lab, ge movie check, show and pack, and what a game hands in to play films; the M197 and M198 rows."
+description: "Use for engine/movie in gameengine2 and any film (machinima, a frag movie) made in a game: the .ges film file and its reader, the plan and the moment as a pure function of time, scenes cut from recorded demos with slow motion, cameras (follow, travel, orbit, dolly zoom, focal length, focus, aperture, handheld), a film's config files per film and scene, voices, sounds and music, subtitles and .srt, the movie_ console commands, the .gesz pack, saving as an .mp4 to upload or a lossless .mov for a video editor, the movie lab, title pages with figures, fonts and charsets, transitions (dissolve, wipe, flash), rolling credits, ge movie check, show and pack, and what a game hands in to play films; the M197 and M198 rows."
 ---
 
 # Films made in the game
@@ -10,12 +10,14 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 
 | File | What |
 | --- | --- |
-| `script` | The `.ges` read; every bad line named at once |
+| `script` (`script_blocks`, `script_words`) | The `.ges` read; every bad line named at once |
 | `stage` | What a game answers: figures, effects, ways, sounds, recordings |
 | `footage` | A recording's players, and a scene's clock over it (`Stretch`) |
 | `plan` | Every line put on the clock: tracks, shots, words, cues |
 | `moment` | The film at one time, from the plan alone |
 | `look` | Config files, sifted and lent for a while |
+| `page` | Pages, titles in and out, transitions, at a time |
+| `art` | The film's fonts and pictures, read once |
 | `soundtrack`, `words` | Cues on the synth; the fade, bars and text over the picture, `.srt` |
 | `film`, `pack`, `deck` | Saved as a video; the `.gesz`; the console commands |
 | `shots` | Which times to look at; stills and the labelled sheet |
@@ -35,7 +37,7 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 
 ## Look at it
 
-`make lab LAB=movie` (`--film=cuts` the one from a recording, `--file=` your own on the practice
+`make lab LAB=movie` (`--film=cuts` the one from a recording, `--film=pages` title pages and transitions, `--file=` your own on the practice
 stage): jumps, sliding feet, camera jolts, a storyboard. `--save=/tmp/x.mov --size=640x360@30` saves it
 as `movie_save` would; `ffprobe` and `ffmpeg -v warning -i x.mov -f null -` read it back.
 

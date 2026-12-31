@@ -9,93 +9,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 
-#include "input/text.hpp"
+#include "charset/charset.hpp"
+#include "movie/script_words.hpp"
 
 namespace ge::movie {
 namespace {
-
-using input::text::number;
-
-// One line's words, taken off the front. The first thing wrong with it is kept; the rest of the
-// line is then left alone.
-struct Words {
-  std::vector<std::string> w;
-  size_t i = 0;
-  std::string wrong;
-
-  bool done() const { return i >= w.size(); }
-  std::string peek() const { return done() ? std::string() : w[i]; }
-  void refuse(std::string why) {
-    if (wrong.empty()) wrong = std::move(why);
-    i = w.size();
-  }
-  std::string found() const { return done() ? "the line ends" : "\"" + w[i] + "\" stands"; }
-  bool take(std::string_view word) {
-    if (done() || w[i] != word) return false;
-    i++;
-    return true;
-  }
-  bool take2(std::string_view a, std::string_view b) {
-    if (i + 1 >= w.size() || w[i] != a || w[i + 1] != b) return false;
-    i += 2;
-    return true;
-  }
-  bool number_next() const { return !done() && number(w[i]).has_value(); }
-  double num(const char* what) {
-    const auto v = done() ? std::nullopt : number(w[i]);
-    if (!v || !std::isfinite(*v)) {
-      refuse(std::string(what) + " must be a number; " + found() + " there");
-      return 0;
-    }
-    i++;
-    return *v;
-  }
-  double positive(const char* what) {
-    const size_t at = i;
-    const double v = num(what);
-    if (wrong.empty() && !(v > 0)) {
-      i = at;
-      refuse(std::string(what) + " must be over 0");
-    }
-    return v;
-  }
-  double time(const char* what) {
-    const double t = done() ? -1 : read_time(w[i]);
-    if (t < 0) {
-      refuse(std::string(what) + " must be a time in seconds, or as 1:02.5; " + found() + " there");
-      return 0;
-    }
-    i++;
-    return t;
-  }
-  std::string word(const char* what) {
-    if (done()) {
-      refuse(std::string(what) + " is missing at the end of the line");
-      return {};
-    }
-    return w[i++];
-  }
-  Place place(const char* what) {
-    Place p;
-    p.given = true;
-    if (number_next()) {
-      p.at.x = num("x");
-      p.at.y = num("y");
-      p.at.z = num("z");
-    } else {
-      p.name = word(what);
-    }
-    return p;
-  }
-  // `rook`, `rook and knox`, `1 2 3`
-  std::vector<Place> places(const char* what) {
-    std::vector<Place> out{place(what)};
-    while (take("and")) out.push_back(place(what));
-    return out;
-  }
-};
 
 bool name_ok(const std::string& s) {
   return !s.empty() && !number(s) && std::ranges::none_of(s, [](char c) { return c == '"'; });
@@ -133,8 +52,9 @@ struct Reader {
     if (s.mark(name) || s.actor(name) >= 0 || s.camera(name) >= 0)
       w.refuse("the name \"" + name + "\" is taken; give each mark, actor and camera its own");
     static constexpr std::string_view kOwn[] = {
-        "cut",      "wait", "fade",   "title",   "music", "sound", "scene", "end",    "at",
-        "together", "in",   "effect", "trigger", "on",    "speed", "eyes",  "config", "set"};
+        "cut",    "wait",     "fade", "title",  "music",   "sound",   "scene",   "end",
+        "at",     "together", "in",   "effect", "trigger", "on",      "speed",   "eyes",
+        "config", "set",      "page", "font",   "titles",  "credits", "picture", "subtitles"};
     if (std::ranges::find(kOwn, name) != std::end(kOwn))
       w.refuse("\"" + name + "\" is a direction of its own; choose another name");
     return name;
@@ -160,10 +80,30 @@ struct Reader {
     if (w.wrong.empty() && w.done()) s.actors.push_back(a);
   }
 
+  void read_page(Words& w) {
+    SceneLines sc;
+    sc.line = line;
+    sc.page = PageLine{};
+    if (!w.done() && w.peek() != "over" && w.peek() != "with") sc.name = w.word("a name");
+    if (w.take("over")) read_page_over(w, *sc.page);
+    if (w.take("with")) sc.with = read_transition(w);
+    s.scenes.push_back(std::move(sc));
+  }
+
+  void read_font(Words& w) {
+    FontLine f;
+    f.line = line;
+    f.name = w.word("a name for the font");
+    f.file = w.word("the font's file, or game");
+    if (w.wrong.empty() && (s.font(f.name) || charset::find_font(f.name)))
+      w.refuse("the font \"" + f.name + "\" is there already; give each its own name");
+    if (w.wrong.empty()) s.fonts.push_back(f);
+  }
+
   void read_scene(Words& w) {
     SceneLines sc;
     sc.line = line;
-    if (!w.done() && w.peek() != "from") sc.name = w.word("a name");
+    if (!w.done() && w.peek() != "from" && w.peek() != "with") sc.name = w.word("a name");
     if (w.take("from")) {
       sc.demo = w.word("a demo's name");
       if (w.wrong.empty() && s.demo(sc.demo) < 0)
@@ -175,6 +115,7 @@ struct Reader {
       if (w.wrong.empty() && sc.to >= 0 && sc.to <= sc.from)
         w.refuse("the stretch ends before it begins");
     }
+    if (w.take("with")) sc.with = read_transition(w);
     s.scenes.push_back(std::move(sc));
   }
 
@@ -309,6 +250,26 @@ struct Reader {
   void actor_verb(Words& w, Direction& d) {
     if (const ActorLine& a = s.actors[static_cast<size_t>(s.actor(d.who))]; !a.player.empty())
       return w.refuse("\"" + d.who + "\" is a player in a recording, who does what was recorded");
+    if (w.take2("shown", "at")) {
+      d.verb = Verb::shown;
+      if (!s.scenes.back().page)
+        return w.refuse("only a page shows someone at a place in the picture; in a scene: " +
+                        d.who + " appears at <mark>");
+      d.places = {
+          {"", {w.num("how far across (0 to 1)"), w.num("how far down (0 to 1)"), 0}, true}};
+      d.amount = 0.8;
+      while (w.wrong.empty()) {
+        if (w.take("size"))
+          d.amount = w.positive("the share of the picture's height");
+        else if (w.take("turned"))
+          d.facing.degrees = w.num("degrees");
+        else if (w.take("turning"))
+          d.speed = w.num("degrees a second"), d.turning = true;
+        else
+          break;
+      }
+      return;
+    }
     const bool walks = w.take("walks");
     if (walks || w.take("runs")) {
       d.verb = walks ? Verb::walk : Verb::run;
@@ -346,9 +307,10 @@ struct Reader {
       d.verb = Verb::fire;
       if (w.take("at")) d.places = {w.place("who or what")};
     } else {
-      w.refuse(w.found() +
-               " where walks to, runs to, moves to, stands, appears, leaves, looks at, looks "
-               "ahead, turns to, says, plays, holds or fires may");
+      w.refuse(
+          w.found() +
+          " where walks to, runs to, moves to, stands, appears, shown at, leaves, looks at, looks "
+          "ahead, turns to, says, plays, holds or fires may");
     }
   }
 
@@ -463,6 +425,15 @@ struct Reader {
       open.push_back(d);
       return;
     }
+    if (w.take("credits")) {
+      d.verb = Verb::block;
+      d.block.rolls = true;
+      while (w.wrong.empty() && !w.done())
+        if (!block_word(w, d.block) && !tail(w, d))
+          w.refuse(w.found() + " where over, font, colour, size, at or meanwhile may");
+      if (w.wrong.empty()) open.push_back(d);
+      return;
+    }
     if (w.take("wait")) {
       d.verb = Verb::wait;
       d.seconds = w.time("how long");
@@ -478,9 +449,19 @@ struct Reader {
       d.verb = Verb::fade_out;
     } else if (w.take2("fade", "in")) {
       d.verb = Verb::fade_in;
-    } else if (w.take("title")) {
-      d.verb = Verb::title;
-      d.text = w.word("the words, in quotes");
+    } else if (w.take("title") || w.take("picture")) {
+      d.verb = Verb::block;
+      if (first == "picture") {
+        d.block.picture = w.word("a picture's file");
+      } else {
+        // Every quoted row; a word of its own ends them.
+        d.block.rows.push_back({w.word("the words, in quotes"), ""});
+        while (w.wrong.empty() && w.quoted()) d.block.rows.push_back({w.word("a row"), ""});
+      }
+      while (w.wrong.empty() && !w.done())
+        if (!block_word(w, d.block) && !tail(w, d))
+          w.refuse(w.found() +
+                   " where for, at, size, font, colour, aligned, comes, goes or meanwhile may");
     } else if (w.take2("music", "stops")) {
       d.verb = Verb::music_stop;
     } else if (w.take("music")) {
@@ -521,6 +502,7 @@ struct Reader {
     } else {
       w.refuse("\"" + first +
                "\" is no actor, camera or direction (cut to, wait, fade in, fade out, title, "
+               "picture, credits, "
                "music, sound, effect, trigger, speed to, together, in order)");
     }
     while (w.wrong.empty() && !w.done())
@@ -549,10 +531,28 @@ struct Reader {
 
   std::vector<LookLine>& looks() { return s.scenes.empty() ? s.looks : s.scenes.back().looks; }
 
+  // A row of the open credits: one to the middle, or a part and a name.
+  bool credits_row(Words& w) {
+    if (open.empty() || !open.back().block.rolls || w.w[0] == "end") return false;
+    Direction& d = open.back();
+    if (!w.quoted()) {
+      w.refuse(w.found() + " where a row of the credits, in quotes, or `end` may");
+      return true;
+    }
+    TextRow row{w.word("a row"), ""};
+    if (!w.done()) row.right = w.word("a name");
+    d.block.rows.push_back(std::move(row));
+    return true;
+  }
+
   void statement(Words& w) {
+    if (credits_row(w)) return;
     if (w.take("scene")) {
       close_blocks();
       read_scene(w);
+    } else if (w.take("page")) {
+      close_blocks();
+      read_page(w);
     } else if (w.w[0] == "end" && !s.scenes.empty()) {
       w.take("end");
       if (open.empty()) return w.refuse("nothing is open here for `end` to close");
@@ -585,6 +585,12 @@ struct Reader {
       s.fov = w.positive("fov");
     } else if (w.take("sensor")) {
       s.sensor = w.positive("the sensor's height in mm");
+    } else if (w.take("font")) {
+      read_font(w);
+    } else if (w.w[0] == "titles" || w.w[0] == "subtitles") {
+      TextStyle& style = w.word("") == "titles" ? s.titles : s.subtitles;
+      while (w.wrong.empty() && !w.done())
+        if (!style_word(w, style)) w.refuse(w.found() + " where font, colour or size may");
     } else if (w.take("demo")) {
       DemoLine d;
       d.line = line;
@@ -599,9 +605,11 @@ struct Reader {
     } else if (w.take("prop")) {
       read_actor(w, true);
     } else {
-      w.refuse("\"" + w.w[0] +
-               "\" may not stand before the first `scene`: there come movie, by, game, map, "
-               "picture, fov, sensor, set, demo, player, mark, actor, prop and camera");
+      w.refuse(
+          "\"" + w.w[0] +
+          "\" may not stand before the first `scene` or `page`: there come movie, by, game, map, "
+          "picture, fov, sensor, config, set, font, titles, subtitles, demo, player, mark, "
+          "actor, prop and camera");
     }
   }
 
@@ -613,8 +621,16 @@ struct Reader {
   void check(int at, const Facing& f) {
     if (f.kind == Facing::Kind::toward) check(at, f.toward);
   }
+  void check_font(int at, const std::string& name) {
+    if (name.empty() || s.font(name) || charset::find_font(name)) return;
+    std::string own;
+    for (const charset::FontInfo& f : charset::fonts()) own += std::string(" ") + f.name;
+    bad(at, "there is no font \"" + name + "\"; name a file above: font " + name +
+                " <file>, or use one of" + own);
+  }
   void check(const std::vector<Direction>& ds) {
     for (const Direction& d : ds) {
+      check_font(d.line, d.block.style.font);
       for (const Place& p : d.places) check(d.line, p);
       for (const Place& p : d.via) check(d.line, p);
       check(d.line, d.facing);
@@ -625,14 +641,17 @@ struct Reader {
   void read(std::string_view text) {
     for (const auto& [n, raw] : input::text::lines(text)) {
       line = n;
-      Words w{input::text::split_words(raw), 0, {}};
+      Words w = read_words(raw);
       if (w.w.empty()) continue;
       statement(w);
       if (w.wrong.empty() && !w.done()) w.refuse("nothing more may follow, but " + w.found());
       if (!w.wrong.empty()) bad(line, w.wrong);
     }
     close_blocks();
-    const bool staged = std::ranges::any_of(s.scenes, [](const auto& x) { return x.demo.empty(); });
+    const bool staged =
+        std::ranges::any_of(s.scenes, [](const auto& x) { return x.demo.empty() && !x.page; });
+    check_font(1, s.titles.font);
+    check_font(1, s.subtitles.font);
     if (s.map.empty() && staged) bad(1, "say which map it plays on: map <name>");
     if (s.cameras.empty() && staged) bad(1, "a film needs a camera: camera <name> at <x> <y> <z>");
     if (s.scenes.empty()) bad(1, "a film needs a scene: scene \"<name>\"");
@@ -660,6 +679,10 @@ int index_of(const std::vector<T>& list, std::string_view name) {
 
 }  // namespace
 
+const FontLine* Script::font(std::string_view name) const {
+  const int i = index_of(fonts, name);
+  return i < 0 ? nullptr : &fonts[static_cast<size_t>(i)];
+}
 const MarkLine* Script::mark(std::string_view name) const {
   const int i = index_of(marks, name);
   return i < 0 ? nullptr : &marks[static_cast<size_t>(i)];

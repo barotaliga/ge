@@ -44,6 +44,7 @@ void files_in(const std::vector<Direction>& lines, const auto& add) {
   for (const Direction& d : lines) {
     if (d.verb == Verb::music || d.verb == Verb::sound) add(d.text);
     add(d.voice);
+    add(d.block.picture);
     files_in(d.inside, add);
   }
 }
@@ -120,6 +121,10 @@ std::vector<std::string> files_of(const Script& script) {
   for (const LookLine& l : script.looks) add(l.config);
   for (const SceneLines& s : script.scenes)
     for (const LookLine& l : s.looks) add(l.config);
+  for (const FontLine& f : script.fonts)
+    if (f.file != "game") add(f.file);
+  for (const SceneLines& s : script.scenes)
+    if (s.page) add(s.page->picture);
   for (const DemoLine& d : script.demos) add(d.file);
   for (const ActorLine& a : script.actors) {
     add(a.model);
