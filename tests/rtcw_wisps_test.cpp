@@ -1,5 +1,5 @@
-// The wisps that rise from bodies (shooters_edge/rtcw/client/rtcw_wisps.cpp): by the clock at any
-// frame rate, thinner as a barrel cools, and breath every few seconds.
+// The wisps that rise from bodies (shooters_edge/games/rtcw/client/rtcw_wisps.cpp): by the clock at
+// any frame rate, thinner as a barrel cools, and breath every few seconds.
 //
 // ge:summary Barrel smoke, cigarettes and breath: how many wisps, how strong, at any frame rate
 // ge:keywords rtcw rtcw_wisps smoke barrel cigarette breath test
@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_wisps.hpp"
 
 namespace {
 

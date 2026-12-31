@@ -1,7 +1,7 @@
-// games/shooters_edge/rtcw/client/rtcw_page_files.cpp: what a hub's page fetches to play one of
-// Return to Castle Wolfenstein's recordings: a match's own gear, calls and status bar and none of
-// the campaign's, the campaign's and none of the match's, each character's folder and his voice's,
-// and the character the game falls back on.
+// games/shooters_edge/games/rtcw/client/rtcw_page_files.cpp: what a hub's page fetches to play one
+// of Return to Castle Wolfenstein's recordings: a match's own gear, calls and status bar and none
+// of the campaign's, the campaign's and none of the match's, each character's folder and his
+// voice's, and the character the game falls back on.
 //
 // ge:summary Test: the files a page needs for Return to Castle Wolfenstein, by program
 // ge:summary and character
@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_adapter.hpp"
 
 namespace cl = shooters_edge::client;
 

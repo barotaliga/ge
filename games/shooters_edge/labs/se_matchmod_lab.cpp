@@ -30,10 +30,10 @@
 #include "net/sim_network.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/labs/console_shot.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/console.hpp"
 #include "ui/raster.hpp"
 

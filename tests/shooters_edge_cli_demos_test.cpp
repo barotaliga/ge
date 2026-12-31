@@ -12,11 +12,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/game/gamecli.hpp"
 #include "core/json_read.hpp"
-#include "gamecli/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;

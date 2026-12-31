@@ -1,6 +1,7 @@
-// The loaded game's recordings kept known for DEMOS (games/shooters_edge/client/demo_library.hpp):
-// a real recording of each game this build plays read off a folder into the library's facts,
-// another game's left out of the list, and the packs' own handed to the page.
+// The loaded game's recordings kept known for DEMOS
+// (games/shooters_edge/client/demos/demo_library.hpp): a real recording of each game this build
+// plays read off a folder into the library's facts, another game's left out of the list, and the
+// packs' own handed to the page.
 //
 // ge:summary Tests: each game's sample recording found, read to its scores and searched
 // ge:keywords test demo-library recording_reader show_game packed finish_packed demo_folders
@@ -20,13 +21,13 @@
 #include "replay/library_search.hpp"
 #include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_beside.hpp"
-#include "shooters_edge/client/demo_facts.hpp"
-#include "shooters_edge/client/demo_library.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_beside.hpp"
+#include "shooters_edge/client/demos/demo_facts.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "vfs/pak.hpp"
 

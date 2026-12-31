@@ -3,7 +3,7 @@ Milestone: **Music a game directs itself**: its module says frame by frame which
 Exit: a game's screen answers `GameScreen::direct_music` with a packed file, whether it goes round, a restart count and the loudness of the music and of every other sound; the window plays it on the music's bus, tells its end once, and keeps the player's volumes, `music`, `cd` and the off switch in force
 Labs: none (`tests/shooters_edge_directed_music_test.cpp`)
 
-**Built (2026-12-22).** `client/directed_music.hpp` plays the file a game's screen names, read out of
+**Built (2026-12-22).** `client/sound/directed_music.hpp` plays the file a game's screen names, read out of
 its packs and decoded on a worker (WAV, FLAC or Ogg Vorbis). The same file begins again when the
 count changes; one that does not go round tells its end in one frame, and one the packs lack is over
 at once. The two loudnesses multiply the player's faders and are gone when nobody asks: a game left

@@ -7,7 +7,7 @@
 // ge:test tests/classic_locs_test.cpp
 #include "shooters_edge/classic/locs.hpp"
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 
 #include <algorithm>
 #include <array>
@@ -142,12 +142,12 @@ bool read_recorded_loc(std::string_view line, Locs& out) {
   return parse_locs(line.substr(kRecordedLoc.size()), out) > 0;
 }
 
-int map_places(const brush::Map& map, Locs& out) {
+int map_places(const bsp::Map& map, Locs& out) {
   const auto vec = [](const std::string& text, std::array<float, 3>& v) {
     return std::sscanf(text.c_str(), "%f %f %f", &v[0], &v[1], &v[2]) == 3;
   };
   int found = 0;
-  for (const brush::Entity& e : map.entities) {
+  for (const bsp::Entity& e : map.entities) {
     const std::string& name = e.get("_place");
     if (name.empty()) continue;
     std::array<float, 3> lo{}, hi{}, at{};

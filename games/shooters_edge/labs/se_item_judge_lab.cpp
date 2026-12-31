@@ -43,13 +43,13 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/own_items.hpp"
 #include "shooters_edge/classic/own_weapons.hpp"
-#include "shooters_edge/client/files.hpp"
+#include "shooters_edge/client/content/files.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace as = ge::assets;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cc = ge::classic::content;
 namespace cl = ge::classic;
 namespace mo = ge::morph;

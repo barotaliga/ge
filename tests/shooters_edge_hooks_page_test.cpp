@@ -21,11 +21,11 @@
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/game_screen.hpp"
-#include "shooters_edge/client/hub_board.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/hud/hub_board.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/module/game_screen.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/labs/stage_hooks.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
@@ -181,22 +181,23 @@ struct Row {
 constexpr Row kRows[] = {
     {"classic/content/profile.hpp", "Profile", "## The game's data: `Profile`"},
     {"profiles/game_profile.hpp", "GameProfile", "## The game's facts: `GameProfile`"},
-    {"client/game_adapter.hpp", "GameAdapter", "## Its files opened: `GameAdapter`"},
+    {"client/module/game_adapter.hpp", "GameAdapter", "## Its files opened: `GameAdapter`"},
     {"server/game_module.hpp", "GameModule", "## Its rules: `GameModule`"},
     {"net/net_module.hpp", "NetModule", "## Its network: `NetModule`"},
     {"net/server_asks.hpp", "ServerAsks", "`ServerAsks` (", true},
     {"net/module_listen.hpp", "ModuleListen", "`ModuleListen` (", true},
     {"net/module_forward.hpp", "ModuleForward", "`ModuleForward` (", true},
     {"net/join_quirks.hpp", "JoinQuirks", "`JoinQuirks` (", true},
-    {"client/client_module.hpp", "ClientModule", "## Its window: `ClientModule`"},
-    {"client/world_fx.hpp", "FxModule", "## Its effects: `FxModule`"},
-    {"client/game_screen.hpp", "GameScreen", "## Its 2D: `GameScreen`"},
+    {"client/module/client_module.hpp", "ClientModule", "## Its window: `ClientModule`"},
+    {"client/effects/world_fx.hpp", "FxModule", "## Its effects: `FxModule`"},
+    {"client/module/game_screen.hpp", "GameScreen", "## Its 2D: `GameScreen`"},
     {"menu/own_look.hpp", "OwnLook", "`games/shooters_edge/menu/own_look.hpp`", true},
     {"menu/classic_view.hpp", "ClassicPages", "`games/shooters_edge/menu/classic_view.hpp`", true},
     {"bots/bot_module.hpp", "BotModule", "`games/shooters_edge/bots/bot_module.hpp`", true},
     {"bots/bot_table.hpp", "BotTable", "`games/shooters_edge/bots/bot_table.hpp`", true},
     {"hub/looks.hpp", "HubLook", "`games/shooters_edge/hub/looks.hpp`", true},
-    {"client/hub_board.hpp", "HubBoard", "`games/shooters_edge/client/hub_board.hpp`", true},
+    {"client/hud/hub_board.hpp", "HubBoard", "`games/shooters_edge/client/hud/hub_board.hpp`",
+     true},
     {"labs/stage_hooks.hpp", "StageHooks", "`games/shooters_edge/labs/stage_hooks.hpp`", true},
 };
 

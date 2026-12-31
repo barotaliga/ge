@@ -43,7 +43,7 @@
 #include "gen3/packs.hpp"
 #include "shooter/map_repo.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/client/join_shown.hpp"
+#include "shooters_edge/client/join/join_shown.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "vfs/search.hpp"
@@ -343,9 +343,9 @@ std::string gen3_remote_foot(const Gen3Fetching& q, const Gen3Join<EG>* join, do
   return q.loading.empty() ? "Loading..." : "Loading " + q.loading + "...";
 }
 
-// The way in as the game's connecting screen shows it (client/join_shown.hpp), the server named
-// `server`, at the join's clock `now_us`: the step and its requests, the level once named, the
-// file coming; false once the level's own picture takes over (or nothing is joined).
+// The way in as the game's connecting screen shows it (client/join/join_shown.hpp), the server
+// named `server`, at the join's clock `now_us`: the step and its requests, the level once named,
+// the file coming; false once the level's own picture takes over (or nothing is joined).
 template <class EG>
 bool gen3_join_shown(Gen3Fetching& q, const Gen3Join<EG>* join, const std::string& server,
                      int64_t now_us, client::JoinShown& shown) {

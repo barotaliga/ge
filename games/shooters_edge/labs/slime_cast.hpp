@@ -1,8 +1,9 @@
 // THE SLIME AND WHAT IS THROWN IN IT, staged on a real map's pool and drawn by the window's own
-// frame (client/world_draw.hpp, the modern look), whatever game the map is of: an item dropped in,
-// a gib, a body, then a rail shot through the surface and a rocket's blast on it; pictures at the
-// moments each goes in and after, an animated film, how much of the picture each changed against
-// the same pool left alone, and what is heard of it (client/acid_ear.hpp) as a WAV and its meter.
+// frame (client/world/world_draw.hpp, the modern look), whatever game the map is of: an item
+// dropped in, a gib, a body, then a rail shot through the surface and a rocket's blast on it;
+// pictures at the moments each goes in and after, an animated film, how much of the picture each
+// changed against the same pool left alone, and what is heard of it (client/sound/acid_ear.hpp) as
+// a WAV and its meter.
 //
 //   SlimeStage s;                       // the game's own: its files, its adapter, its models
 //   s.place = [&](const SlimeCast& c, double t, cl::FxFrame& fx) { ... };  // c's things where
@@ -22,9 +23,9 @@
 
 #include "lab/lab.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 
 namespace shooters_edge::labs {
 

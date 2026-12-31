@@ -16,11 +16,11 @@
 #include "console/console.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/demo_caption.hpp"
-#include "shooters_edge/client/video_cfg.hpp"
+#include "shooters_edge/client/demos/demo_caption.hpp"
+#include "shooters_edge/client/demos/video_cfg.hpp"
+#include "shooters_edge/games/q1/client/q1_caption_glyphs.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
-#include "shooters_edge/q1/client/q1_caption_glyphs.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "temp_dir.hpp"
 
 namespace {

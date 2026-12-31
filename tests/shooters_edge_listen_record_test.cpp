@@ -1,4 +1,4 @@
-// Tests: the game being played recorded (client/listen_record.hpp). The listen server on the
+// Tests: the game being played recorded (client/listen/listen_record.hpp). The listen server on the
 // fixture halls, the player walking onto the rocket launcher and firing it, recorded packed and
 // plain from the same seed: the packed file unpacks to exactly the plain bytes, is far smaller,
 // and plays back as a multiview recording of the map with the player where the server had him,
@@ -19,27 +19,27 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "replay/series.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace fs = std::filesystem;
@@ -61,9 +61,9 @@ std::vector<uint8_t> halls() {
   return bytes;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(cl::baseline_progs(out, error), error);
     return out;
@@ -213,11 +213,11 @@ TEST(a_level_of_more_than_256_models_records_and_plays_back_whole) {
     ed.free = false;
     ed.modelindex = model;
     ed.origin = origin;
-    ge::progs::Vm& vm = *cl::program_vm(l);  // drawn when the program names a model for it too
-    *ge::progs::entity_field(vm, e, ge::progs::kFModelindex) =
+    ge::quakec::Vm& vm = *cl::program_vm(l);  // drawn when the program names a model for it too
+    *ge::quakec::entity_field(vm, e, ge::quakec::kFModelindex) =
         std::bit_cast<uint32_t>(static_cast<float>(model));
-    *ge::progs::entity_field(vm, e, ge::progs::kFModel) =
-        static_cast<uint32_t>(ge::progs::engine_string(vm, "progs/thing.mdl"));
+    *ge::quakec::entity_field(vm, e, ge::quakec::kFModel) =
+        static_cast<uint32_t>(ge::quakec::engine_string(vm, "progs/thing.mdl"));
   };
   put(kFar, kModel, {64, 32, 16});
   put(kFar + 1, 7, {80, 32, 16});

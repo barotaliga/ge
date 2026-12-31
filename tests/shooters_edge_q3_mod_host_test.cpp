@@ -1,16 +1,16 @@
-// Tests: a mod's own compiled rules run on Quake III Arena's server (q3/server/q3_mod_host.hpp),
-// with a small module written here instruction by instruction: at the map's start it tells the
-// server where its entities and clients live, prints, sets a numbered text and links an entity
-// it names; it lets the first player in and refuses the second with its own words; each frame it
-// writes the level time into its entity; the console's lines are its own; a player's typed line
-// asks the server for a call it does not have, which stops the match with the call named. A file
-// that is not a module is refused with the reason, and the game module table hands a mod
-// folder's rules over (or, when they do not load, says so and keeps ours), and only a mod
-// folder's own file is taken for them, never the base game's.
+// Tests: a mod's own compiled rules run on Quake III Arena's server
+// (games/q3/server/q3_mod_host.hpp), with a small module written here instruction by instruction:
+// at the map's start it tells the server where its entities and clients live, prints, sets a
+// numbered text and links an entity it names; it lets the first player in and refuses the second
+// with its own words; each frame it writes the level time into its entity; the console's lines are
+// its own; a player's typed line asks the server for a call it does not have, which stops the match
+// with the call named. A file that is not a module is refused with the reason, and the game module
+// table hands a mod folder's rules over (or, when they do not load, says so and keeps ours), and
+// only a mod folder's own file is taken for them, never the base game's.
 //
 // ge:summary Tests: a hand-assembled game module playing as the rules on Quake III Arena's server
 // ge:keywords test q3 q3-mod-host qagame module-host locate-game-data mirror refusal bad-call
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -19,19 +19,19 @@
 #include <vector>
 
 #include "check.hpp"
-#include "progs/qvm_asm.hpp"
+#include "quakec/qvm_asm.hpp"
 #include "shooters_edge/classic/content/files.hpp"
-#include "shooters_edge/q3/net/q3_packs.hpp"
-#include "shooters_edge/q3/server/q3_mod_host.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/net/q3_packs.hpp"
+#include "shooters_edge/games/q3/server/q3_mod_host.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 
@@ -173,7 +173,7 @@ sv::MapSpec hall_spec() {
   sv::MapSpec spec;
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(hall, &hall->map);
   return spec;
 }
 

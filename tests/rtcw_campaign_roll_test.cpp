@@ -5,7 +5,7 @@
 // ge:summary Test: a campaign character rolls out of its enemy's aim, and when it does not
 // ge:keywords test rtcw cast roll dodge campaign-frame
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_roll.hpp"
 
 #include <algorithm>
 #include <cmath>

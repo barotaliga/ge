@@ -1,7 +1,7 @@
 ---
 title: A blade that swings is seen from afar, a field that never stops only from close by
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/server/rtcw_tester_keys.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester_keys.cpp
 concepts: [trap, field, blade, look-ahead, brake, rtcw]
 ---
 

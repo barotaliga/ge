@@ -31,7 +31,7 @@
 #include <string>
 #include <string_view>
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 
@@ -48,7 +48,7 @@ struct RtcwMapText {
 
 // `text` as `host` ("q1", "q2", "q3") is to read it, the items still in the map's names. False with
 // `error` when the text does not parse.
-bool rtcw_map_entities(const RtcwMapText& text, const ge::brush::Map& map, std::string_view host,
+bool rtcw_map_entities(const RtcwMapText& text, const ge::bsp::Map& map, std::string_view host,
                        std::string& out, std::string& error);
 
 }  // namespace ge::classic

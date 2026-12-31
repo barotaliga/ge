@@ -1,7 +1,7 @@
 ---
 title: A sound both games name alike is hidden by the played game's copy; test through the hearing
 date: 2026-11-26
-scope: games/shooters_edge/client/demo_sound.cpp, games/shooters_edge/profiles/remix_sounds.hpp, engine/vfs/search.hpp, tests/shooters_edge_remix_heard_test.cpp
+scope: games/shooters_edge/client/demos/demo_sound.cpp, games/shooters_edge/profiles/remix_sounds.hpp, engine/vfs/search.hpp, tests/shooters_edge_remix_heard_test.cpp
 concepts: [remix, cr-sounds, heard-as, search-path, shared-names, find-below, footsteps, listen-hearing]
 ---
 

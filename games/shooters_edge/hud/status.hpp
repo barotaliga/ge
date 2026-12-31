@@ -14,8 +14,8 @@
 //
 // THE ITEMS WORD (`items`, `in_hand`): the 32 item bits and the weapon in hand as the program
 // keeps them, for what the eight weapons above cannot say. The game's own HUD reads them onto the
-// classic bar (items_bar.hpp; Quake and its mission packs: q1/hud/q1_hud_items.hpp), and every
-// gun's pickup flash is timed off a bit's rise (layout.hpp's `Hud::rose_at`). A program that
+// classic bar (items_bar.hpp; Quake and its mission packs: games/q1/hud/q1_hud_items.hpp), and
+// every gun's pickup flash is timed off a bit's rise (layout.hpp's `Hud::rose_at`). A program that
 // defines `items2` sends it above bit 23 in place of the runes (Scourge of Armagon's wetsuit,
 // Dissolution of Eternity's armour, ammunition and powerups).
 //
@@ -61,7 +61,7 @@ inline constexpr int kPowers = 4;
 // The ammunition a weapon fires (none for the melee weapon).
 Ammo ammo_of(Weapon w);
 
-// The weapon group shown (client/weapon_groups.hpp, with cl_weapongroups 1): open, the group's
+// The weapon group shown (client/held/weapon_groups.hpp, with cl_weapongroups 1): open, the group's
 // weapons carried, best first, the one asked for lit; folding (`open` falling to 0) into it;
 // folded, the weapon in hand alone, `more` marking that its group holds another carried.
 inline constexpr int kGroupShown = 4;
@@ -134,9 +134,9 @@ struct Status {
   // not known).
   int teamplay = 0;
   int shirt = -1, pants = -1;
-  // The player's body, for scripts' values (client/game_values.hpp): the speed along the ground in
-  // units a second and how deep he is in a liquid (0 out, 3 the eyes under); 0 where the client
-  // is not told.
+  // The player's body, for scripts' values (client/module/game_values.hpp): the speed along the
+  // ground in units a second and how deep he is in a liquid (0 out, 3 the eyes under); 0 where the
+  // client is not told.
   float speed = 0;
   int water_level = 0;
   std::array<int, kAmmoKinds> ammo{};

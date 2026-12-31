@@ -14,9 +14,9 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/q1/mirror.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -134,9 +134,9 @@ TEST(a_mods_bot_drawn_as_an_entity_is_a_player) {
 
 TEST(fighters_fed_only_their_clients_play_a_team_game) {
   std::vector<uint8_t> bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
   CHECK(cl::baseline_progs(progs, error));
   cn::TeamMatchOptions o;
   o.map = bsp;

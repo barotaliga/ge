@@ -1,10 +1,11 @@
-// Tests: recording a multiplayer game with its voices (games/shooters_edge/q1/net/qw_record.hpp)
-// over engine/net's simulated network: the voice messages round trip; four scripted clients on two
-// teams talk in turn on a server that relays voice by team; one client records in the voice format
+// Tests: recording a multiplayer game with its voices
+// (games/shooters_edge/games/q1/net/qw_record.hpp) over engine/net's simulated network: the voice
+// messages round trip; four scripted clients on two teams talk in turn on a server that relays
+// voice by team; one client records in the voice format
 // (`.qwdv`) and another plainly, the server records the multiview voice format (`.mvdv`); then
-// each recording is read back by the demo reader (client/demo.hpp) to its end: the client's holds
-// its own voice and its team-mate's and nobody else's, the plain one holds none, the server's holds
-// every talker's, and a second session records the same bytes. Packed as they go, the three
+// each recording is read back by the demo reader (client/demos/demo.hpp) to its end: the client's
+// holds its own voice and its team-mate's and nobody else's, the plain one holds none, the server's
+// holds every talker's, and a second session records the same bytes. Packed as they go, the three
 // recordings unpack to the plain ones' bytes and play the same; a recording plays out of every
 // archive (gzip, zstd, xz, tar.gz, zip, 7z), a readme beside it in the archive ignored.
 //
@@ -23,18 +24,18 @@
 #include "console/console.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_voice.hpp"
-#include "shooters_edge/client/record_cvars.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_mv_state.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_voice.hpp"
+#include "shooters_edge/client/demos/record_cvars.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_mv_state.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "vfs/lzma.hpp"
 #include "vfs/tar.hpp"
 #include "vfs/unpack.hpp"
@@ -57,7 +58,7 @@ bool talk(int tick, int seed) {
 }
 
 struct Session {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;  // over `qc`
   gn::SimNetwork net;
@@ -80,11 +81,11 @@ struct Session {
     ge::shooter::Edict& thing = qc->sv.edicts[700];
     thing.free = false;
     // Its fields set as a program sets them, inside a call.
-    ge::progs::Vm& vm = qc->q.vm;
+    ge::quakec::Vm& vm = qc->q.vm;
     shooters_edge::sim::enter_qc(qc->q, qc->sv);
-    *ge::progs::entity_field(vm, 700, ge::progs::kFModelindex) = std::bit_cast<uint32_t>(599.0f);
-    *ge::progs::entity_field(vm, 700, ge::progs::kFModel) =
-        static_cast<uint32_t>(ge::progs::engine_string(vm, "progs/thing599.mdl"));
+    *ge::quakec::entity_field(vm, 700, ge::quakec::kFModelindex) = std::bit_cast<uint32_t>(599.0f);
+    *ge::quakec::entity_field(vm, 700, ge::quakec::kFModel) =
+        static_cast<uint32_t>(ge::quakec::engine_string(vm, "progs/thing599.mdl"));
     shooters_edge::sim::leave_qc(qc->q);
     sv::StaticEntity torch;
     torch.modelindex = 400;

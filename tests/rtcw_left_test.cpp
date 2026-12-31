@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/gpu_rtcw_left.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_left.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::render;

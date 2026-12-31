@@ -6,7 +6,7 @@
 // ge:summary Lab map-overview's overlay: intent colours, areas, pills, trick arrows, photo views
 // ge:keywords lab map-overview overlay intent-colours hue wash hatch pill trick-arrow found-jump
 // ge:keywords photo-views legend
-// ge:skill map-design brush labs
+// ge:skill map-design bsp labs
 #pragma once
 
 #include <string>
@@ -14,8 +14,8 @@
 #include <vector>
 
 #include "bot/brain/jump_finder.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/map.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/map.hpp"
 #include "core/libm/libm.hpp"
 #include "overview/plate.hpp"
 #include "shooter/bsp_world.hpp"
@@ -26,8 +26,8 @@
 
 namespace shooters_edge::labs::overview_lab {
 
-namespace br = ge::brush;
-namespace mc = ge::brush::mapc;
+namespace br = ge::bsp;
+namespace mc = ge::bsp::mapc;
 namespace ui = ge::ui;
 namespace sb = ge::shooterbots;
 namespace lm = ge::core::libm;

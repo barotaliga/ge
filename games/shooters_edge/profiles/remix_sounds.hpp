@@ -13,7 +13,7 @@
 //   ways; the extra rows follow the first, so going back the first row's name is taken.
 // - **Names the games share** (`items/damage.wav`, `misc/talk.wav`, `player/gasp1.wav`) are not
 //   rows: the name is the same, and the chosen game's own copy of it is read, not the played
-//   game's over it (client/demo_sound.hpp's `hear_as`).
+//   game's over it (client/demos/demo_sound.hpp's `hear_as`).
 // - **A player's own sounds** (Quake II's `*jump1.wav`, kept per figure): their row names the
 //   base voice, `player/male/<file>`, which a `*` name is looked up as.
 //
@@ -23,11 +23,11 @@
 //   shared out, the jump is silent, and the two last keep the played game's.
 //
 // - **Heard as Quake III Arena's** (`kHeardAsArena`): one way too; its own sounds heard as the
-//   others' are its module's pairs (q3/client/q3_heard.hpp).
+//   others' are its module's pairs (games/q3/client/q3_heard.hpp).
 // - **A thing worn from another game** (`cr_items`) is taken and comes back with that game's
 //   sounds (`item_sound`), unless `cr_sounds` names a game for them.
 //
-// The client hears every sound by this table while classic remix is on (client/remix.hpp's
+// The client hears every sound by this table while classic remix is on (client/remix/remix.hpp's
 // `heard_game`), but a weapon's own sounds (`SoundMatch::weapon`: its shots, blasts, bounces and
 // hits) are never swapped: a weapon `cr_items` swaps in is its game's whole, its sounds too, and
 // a weapon of the played game keeps its own.
@@ -238,7 +238,7 @@ inline constexpr HeardAs kHeardAsRtcw[] = {
 };
 
 // Quake's and Quake II's sounds as Quake III Arena's (its own heard as theirs: its module's
-// q3/client/q3_heard.hpp). Its figures have fewer voices, the first figure's stand for all.
+// games/q3/client/q3_heard.hpp). Its figures have fewer voices, the first figure's stand for all.
 inline constexpr HeardAs kHeardAsArena[] = {
     // Quake's.
     {"weapons/pkup.wav", "misc/w_pkup.wav"},

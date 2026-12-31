@@ -1,6 +1,6 @@
-// The third generation's join settings (games/shooters_edge/client/gen3_join_cvars.hpp) as a game
-// other than the first on it registers them: its default handed in, the ranges, the spellings, and
-// what only the window writes.
+// The third generation's join settings (games/shooters_edge/client/join/gen3_join_cvars.hpp) as a
+// game other than the first on it registers them: its default handed in, the ranges, the spellings,
+// and what only the window writes.
 //
 // ge:summary Tests: the join settings a game of the third generation registers
 // ge:keywords test gen3 cvars join-settings add_gen3_join_cvars snaps handicap cl_maxpackets
@@ -9,7 +9,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/gen3_join_cvars.hpp"
+#include "shooters_edge/client/join/gen3_join_cvars.hpp"
 
 namespace con = ge::console;
 namespace client = shooters_edge::client;

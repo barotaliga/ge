@@ -1,7 +1,7 @@
 ---
 title: In the bpy module (pip install bpy) bmesh is importable only after bpy, and Blender ignores PYTHONPATH unless told
 date: 2026-10-22
-scope: engine/assets/blender/ge_asset.py, engine/cli/asset.cpp
+scope: engine/assets/blender/ge_asset.py, engine/cli/ge/asset.cpp
 concepts: [blender, bpy, builder, ge-asset, pythonpath]
 ---
 

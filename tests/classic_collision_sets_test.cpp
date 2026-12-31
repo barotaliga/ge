@@ -23,9 +23,9 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_hull.hpp"
@@ -33,13 +33,13 @@
 #include "shooter/pmove.hpp"
 #include "shooter/slide.hpp"
 #include "shooter/world.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 using sh::CollisionSet;

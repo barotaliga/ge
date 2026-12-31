@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_mover.hpp"
 
 namespace {
 

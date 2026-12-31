@@ -8,7 +8,7 @@
 #include <fstream>
 
 #include "check.hpp"
-#include "cli/cvar.hpp"
+#include "cli/ge/cvar.hpp"
 
 using namespace ge::cli;
 

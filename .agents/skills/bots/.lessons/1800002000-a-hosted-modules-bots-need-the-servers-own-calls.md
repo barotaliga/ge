@@ -1,7 +1,7 @@
 ---
 title: A hosted game module's bots lean on the server as much as on the library
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_mod_host.cpp
+scope: games/shooters_edge/games/q3/server/q3_mod_host.cpp
 concepts: [q3-mod-bots, hosted-module, mapname, aas-trimmed, bot-frame, bot-slots]
 ---
 

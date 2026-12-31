@@ -1,6 +1,6 @@
-// Quake III Arena's packs (q3/net/q3_packs.hpp): its own packs, the reads that make a pack used,
-// a map pack kept beside its map, and the dedicated server on packs: a client proved and let in,
-// one with other files dropped, one that lacks a pack sent it down the connection. The shared
+// Quake III Arena's packs (games/q3/net/q3_packs.hpp): its own packs, the reads that make a pack
+// used, a map pack kept beside its map, and the dedicated server on packs: a client proved and let
+// in, one with other files dropped, one that lacks a pack sent it down the connection. The shared
 // ids, proofs, claims and blocks are tests/gen3_packs_test.cpp's.
 //
 // ge:summary Tests of Quake III Arena's own packs, reads, map packs, the dedicated server's packs
@@ -9,21 +9,21 @@
 #include <filesystem>
 #include <fstream>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_packs.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_server_message.hpp"
 #include "shooters_edge/net/gen3_tv_packs.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_packs.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/net/q3_server_message.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 
@@ -107,7 +107,7 @@ TEST(a_read_makes_its_pack_used_unless_every_pack_is_read_alike) {
 }
 
 TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_pack) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const fs::path base = fs::temp_directory_path() / "ge_q3_packs";
   ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();
@@ -284,7 +284,7 @@ TEST(a_map_pack_is_kept_beside_its_map) {
 }
 
 TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const fs::path base = fs::temp_directory_path() / "ge_q3_map_pack";
   ge::test::clear_dir(base);
   br::Fixture halls = br::sample_fixture();

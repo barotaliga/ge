@@ -14,17 +14,17 @@
 #include <tuple>
 #include <utility>
 
-#include "brush/app/draw_data.hpp"
-#include "brush/app/overview_floors.hpp"
-#include "brush/map.hpp"
-#include "brush/pictures.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/app/overview_floors.hpp"
+#include "bsp/map.hpp"
+#include "bsp/pictures.hpp"
 #include "console/cvar.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_players.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/livemap/pawn.hpp"
 #include "ui/font.hpp"
 #include "ui/paint.hpp"
@@ -33,8 +33,8 @@ namespace shooters_edge::livemap {
 
 namespace {
 
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace cl = shooters_edge::client;
 namespace ui = ge::ui;
 namespace ov = ge::overview;

@@ -1,7 +1,7 @@
 ---
 title: Hold a game's page files to a traced film over real folders, then film again from the named files alone
 date: 2026-12-28
-scope: games/shooters_edge/client/page_files.hpp
+scope: games/shooters_edge/client/hud/page_files.hpp
 concepts: [hub, content-pack, page-files, verification]
 ---
 

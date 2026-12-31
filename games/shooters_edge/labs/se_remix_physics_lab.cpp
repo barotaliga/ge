@@ -44,9 +44,9 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
@@ -56,16 +56,16 @@
 #include "shooter/pmove.hpp"
 #include "shooter/settings.hpp"
 #include "shooter/world.hpp"
+#include "shooters_edge/games/q1/defs/q1_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move.hpp"
+#include "shooters_edge/games/q3/defs/q3_move_scenarios.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/defs/q1_move.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace lm = ge::core::libm;
@@ -543,7 +543,7 @@ void boxes_table(gl::Lab& lab, std::string& error) {
   if (!gap_floor.ok || !high_floor.ok || !low_floor.ok) {
     lab.fail("se-remix-physics: the gap or a roof did not build: " + gap_floor.error +
                  high_floor.error + low_floor.error,
-             "Read the brush writer's reason above. Skill: brush.");
+             "Read the brush writer's reason above. Skill: bsp.");
     return;
   }
   gl::LabTable table{"THE BOXES UNDER CR_PLAYER_COLLISION",
@@ -576,7 +576,7 @@ void run(gl::Lab& lab) {
   if (!floor.ok || !pool.ok || !near_ledge.ok || !far_ledge.ok) {
     lab.fail("se-remix-physics: the floor, the pool or a ledge did not build: " + floor.error +
                  pool.error + near_ledge.error + far_ledge.error,
-             "Read the brush writer's reason above. Skill: brush.");
+             "Read the brush writer's reason above. Skill: bsp.");
     return;
   }
   // The twelve pairings, by physics then body, so the three that should move alike are neighbours.
@@ -790,8 +790,8 @@ const gl::LabSpec kSpec{
     "se-remix-physics",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "genres/shooter/pmove.hpp, shooters_edge/q2/defs/q2_move.hpp and "
-    "shooters_edge/q3/defs/q3_move.hpp under classic remix's "
+    "genres/shooter/pmove.hpp, shooters_edge/games/q2/defs/q2_move.hpp and "
+    "shooters_edge/games/q3/defs/q3_move.hpp under classic remix's "
     "cr_physics (games/shooters_edge/profiles/remix_arsenal.hpp, shooter/collision_sets.hpp)",
     "shooter",
     "Does each game's body, wearing another game's physics by cr_physics, run, strafe-jump, swim, "

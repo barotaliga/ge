@@ -1,7 +1,7 @@
 ---
 title: A tool that moves the view needs a hold on joined servers, not only a cheat flag's word
 date: 2026-12-27
-scope: games/shooters_edge/client/view_from.cpp, games/shooters_edge/classic/rulesets.cpp
+scope: games/shooters_edge/client/view/view_from.cpp, games/shooters_edge/classic/rulesets.cpp
 concepts: [fair-play, ruleset, cheat, debug-view, joined-server]
 ---
 

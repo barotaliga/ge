@@ -1,10 +1,10 @@
 // What a match of Return to Castle Wolfenstein shows before it is played
-// (rtcw/client/rtcw_match_loading.hpp): the level's picture, and the steps of a join.
+// (games/rtcw/client/rtcw_match_loading.hpp): the level's picture, and the steps of a join.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's connecting screen and level pictures
 // ge:keywords test rtcw connecting-screen rtcw_joining_pieces levelshot
 // ge:skill testing ui
-#include "shooters_edge/rtcw/client/rtcw_match_loading.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_match_loading.hpp"
 
 #include "check.hpp"
 

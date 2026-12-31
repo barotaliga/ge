@@ -1,7 +1,7 @@
-// Tests: the main menu's clicks (client/menu_sound.hpp): each cue names its recording, the game's
-// own recordings (mounted under the classic names, as the built-in arena does) play for every cue,
-// a click cuts the last one, a folder without them is silent and counted once, and recordings let
-// go by `forget` are read again on the next click.
+// Tests: the main menu's clicks (client/sound/menu_sound.hpp): each cue names its recording, the
+// game's own recordings (mounted under the classic names, as the built-in arena does) play for
+// every cue, a click cuts the last one, a folder without them is silent and counted once, and
+// recordings let go by `forget` are read again on the next click.
 //
 // ge:summary Tests: the main menu's clicks played from the game's recordings
 // ge:keywords test menu-sound menu-cue click menu1 menu2 menu3 own-sounds
@@ -11,10 +11,10 @@
 
 #include "audio/synth.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/menu_sound.hpp"
-#include "shooters_edge/client/own_sounds.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/sound/menu_sound.hpp"
+#include "shooters_edge/client/sound/own_sounds.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 
 namespace {
 

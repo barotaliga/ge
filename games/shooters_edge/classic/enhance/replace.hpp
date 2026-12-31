@@ -3,9 +3,9 @@
 // stated once here. The models stage writes them as `replaced.txt` in the cache, one line a
 // row, so the renderer that reads the cache (row M41c) draws the engine's effect where the map
 // or the game asks for the pack's file, and an agent sees why. Shooter's Edge's window reads the
-// table itself (client/world_models.cpp's model kinds, client/world_fx.cpp's switches): the
-// explosion sprite, the flare and the bubbles drawn as the engine's under their classic-enhance
-// switch, a torch's painted flame left out where the engine's fire burns.
+// table itself (client/world/world_models.cpp's model kinds, client/effects/world_fx.cpp's
+// switches): the explosion sprite, the flare and the bubbles drawn as the engine's under their
+// classic-enhance switch, a torch's painted flame left out where the engine's fire burns.
 //
 // - `effect` is an id the renderer maps to its own effect: `explosion`, `flare` and `bubbles`
 //   are the particle effects; `fire.<kind>` is the brush renderer's fire of that kind
@@ -19,8 +19,8 @@
 // ge:summary The pack's effects the engine replaces with its own: file, effect id, why
 // ge:keywords replace effect explosion flare bubbles fire torch flame sprite model glow
 // ge:keywords missile monster-shot acid laser lava-ball monster-gun muzzle
-// ge:skill classic classicenhance
-// ge:test tests/shooters_edge_classicenhance_pipeline_test.cpp
+// ge:skill classic enhance
+// ge:test tests/shooters_edge_enhance_pipeline_test.cpp
 #pragma once
 
 #include <string_view>

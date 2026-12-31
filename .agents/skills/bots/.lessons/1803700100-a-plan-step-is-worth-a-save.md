@@ -1,7 +1,7 @@
 ---
 title: Each foe named in a plan is a save, so name the hard ones one by one
 date: 2026-12-24
-scope: games/shooters_edge/rtcw/server/rtcw_tester_plans.hpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester_plans.hpp
 concepts: [plan, save, slay, stand, deaths, boss, rtcw]
 ---
 

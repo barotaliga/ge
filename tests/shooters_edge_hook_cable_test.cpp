@@ -1,6 +1,6 @@
-// The grapple's cable every game draws (client/hook_cable.hpp): kept a fifth of a second after it
-// was last told, by its holder or, unnamed, by its hook; laid as links from the hand to the hook,
-// the player's own from the weapon he sees, or from him as he is drawn.
+// The grapple's cable every game draws (client/effects/hook_cable.hpp): kept a fifth of a second
+// after it was last told, by its holder or, unnamed, by its hook; laid as links from the hand to
+// the hook, the player's own from the weapon he sees, or from him as he is drawn.
 //
 // ge:summary Tests the grapple's cable: kept by holder or hook, laid as links, the player's own
 // ge:keywords test watch_hook held-hook grapple cable hook-cable take_hook_cable
@@ -10,13 +10,13 @@
 #include <cmath>
 #include <string>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/held_hook.hpp"
-#include "shooters_edge/client/hook_cable.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
-#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/client/effects/hook_cable.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx_internal.hpp"
+#include "shooters_edge/client/held/held_hook.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
 
 namespace cl = shooters_edge::client;
 using V = ge::shooter::Vec3f;
@@ -116,7 +116,7 @@ TEST(the_muzzle_a_frame_old_is_carried_with_the_eye) {
   cl::carry_own_muzzle(s, eye);
   const V ahead = {0, 30, -8};  // heading 0 looks along the map's y
   s.gun_end = {.drawn = true, .at = ahead};
-  eye.eye.x = 57 * ge::brush::kUnitM;
+  eye.eye.x = 57 * ge::bsp::kUnitM;
   cl::carry_own_muzzle(s, eye);
   CHECK(ge::shooter::length(s.gun_end.at - V{57, 30, -8}) < 0.01f);
   eye.yaw = 1.5707963267948966;  // clockwise from above: along the map's x

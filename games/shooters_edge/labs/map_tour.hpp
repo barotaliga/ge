@@ -38,8 +38,8 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 
@@ -61,7 +61,7 @@ struct TourPick {
 
 namespace tour_detail {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 inline constexpr int kPlaces = 40;                            // candidates looked from
 inline constexpr int kWide = 64, kHigh = 48;                  // the depth buffer, pixels
@@ -280,13 +280,13 @@ struct Lens {
 
 // Up to `most` spots of `map`, the eye `eye_height` over each origin; fewer where the map has
 // fewer places a view can be had from.
-inline TourPick tour_spots(const ge::brush::Map& map, int most, float eye_height) {
+inline TourPick tour_spots(const ge::bsp::Map& map, int most, float eye_height) {
   namespace td = tour_detail;
   TourPick out;
   if (map.models.empty()) return out;
   std::vector<td::Face> faces;
   td::add_faces(map, map.models[0], false, faces);
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     size_t model = 0;
     if (td::names_model(e, map, model) && !e.get("classname").starts_with("trigger_"))
       td::add_faces(map, map.models[model], true, faces);

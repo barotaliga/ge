@@ -1,14 +1,15 @@
-// Tests: the doors and plats of our programs (games/shooters_edge/q1/server/rules_common_map.cpp),
-// on the campaign host with the arena's door ("*1") and plat ("*2"). Doors whose boxes touch open
-// together unless spawnflag 4 keeps one apart; a key door's field opens it only for a player
-// holding its key; a door with health opens to a blow; a named plat waits at its top until used.
-// A door sounds as its `sounds` says, a key door its locked and unlocking sounds by the world's
-// type, and a door with spawnflag 32 stays open until it is used again.
+// Tests: the doors and plats of our programs
+// (games/shooters_edge/games/q1/server/rules_common_map.cpp), on the campaign host with the arena's
+// door ("*1") and plat ("*2"). Doors whose boxes touch open together unless spawnflag 4 keeps one
+// apart; a key door's field opens it only for a player holding its key; a door with health opens to
+// a blow; a named plat waits at its top until used. A door sounds as its `sounds` says, a key door
+// its locked and unlocking sounds by the world's type, and a door with spawnflag 32 stays open
+// until it is used again.
 //
 // ge:summary Tests: linked doors, key doors, shot doors and the named plat in our programs
 // ge:keywords test door-group linked-doors key-door door-link shot-door named-plat plat-waits
 // ge:keywords campaign-mod door-sounds locked-sound toggle-door
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 
 #include "check.hpp"

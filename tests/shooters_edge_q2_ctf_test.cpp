@@ -1,6 +1,6 @@
-// Capture the flag on our Quake II server (games/shooters_edge/q2/server/q2_ctf.hpp): the sides and
-// how a player comes to one, a flag taken, dropped, brought back, gone home by itself and captured,
-// what each pays, the screens that show it, and the same maps played without the flags.
+// Capture the flag on our Quake II server (games/shooters_edge/games/q2/server/q2_ctf.hpp): the
+// sides and how a player comes to one, a flag taken, dropped, brought back, gone home by itself and
+// captured, what each pays, the screens that show it, and the same maps played without the flags.
 //
 // ge:summary Tests Quake II's capture the flag: sides, flags, scoring, the bar, the menu, limits
 // ge:keywords q2-ctf ctf capture flag return assist team-menu scoreboard capturelimit test
@@ -10,20 +10,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_limits.hpp"
-#include "shooters_edge/q2/server/q2_ctf.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_limits.hpp"
+#include "shooters_edge/games/q2/server/q2_ctf.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_screens.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge_q2_ctf_rig.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

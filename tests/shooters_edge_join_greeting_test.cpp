@@ -1,11 +1,11 @@
-// What a joined server says of itself while its level loads (client/join_greeting.hpp): its name
-// and greeting read whatever the game's protocol calls them, in plain letters; a greeting broken
-// into rows; the page drawn when there is something to say.
+// What a joined server says of itself while its level loads (client/join/join_greeting.hpp): its
+// name and greeting read whatever the game's protocol calls them, in plain letters; a greeting
+// broken into rows; the page drawn when there is something to say.
 //
 // ge:summary Tests a joined server's name, greeting and level title on the loading page
 // ge:keywords test join-greeting motd hostname greeting_told greeting_of greeting_lines info_words
 // ge:skill ui net testing
-#include "shooters_edge/client/join_greeting.hpp"
+#include "shooters_edge/client/join/join_greeting.hpp"
 
 #include <string>
 #include <utility>
@@ -13,7 +13,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "ui/draw.hpp"
 
 namespace cl = shooters_edge::client;

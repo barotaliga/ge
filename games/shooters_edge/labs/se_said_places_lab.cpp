@@ -2,7 +2,7 @@
 // Every recording under `--demos` (multiview and client recordings) read for the team lines that
 // say where their speaker is ("water safe", "lost [0-1] water", a status bind's "[tele] 0/100
 // rl:5", "took ra", "help [mound]"), each kept with the spot the speaker stood on
-// (client/said_places.hpp). Then, a map:
+// (client/chat/said_places.hpp). Then, a map:
 //
 // 1. WHAT A NAME IS IN A KNOWN FILE: for each name players used that the map's known place-name
 //    file (`--locs`) lacks, the known places nearest where they stood when they said it, by lines.
@@ -34,10 +34,10 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/said_places.hpp"
+#include "shooters_edge/client/chat/said_places.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -233,7 +233,8 @@ const gl::LabSpec kSpec{
     "se-said-places",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/client/said_places.hpp (games/shooters_edge/labs/se_said_places_lab.cpp)",
+    "games/shooters_edge/client/chat/said_places.hpp "
+    "(games/shooters_edge/labs/se_said_places_lab.cpp)",
     "bots",
     "Where do players stand when their team lines say where they are, what is each name they use "
     "in a known place-name file, and what place-name file of our own do their lines make?",

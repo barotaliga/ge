@@ -22,10 +22,10 @@
 #include "console/words.hpp"
 #include "hud/layout.hpp"
 #include "lab/png.hpp"
+#include "shooters_edge/games/q1/hud/q1_hud_art.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
 #include "shooters_edge/hud/layout.hpp"
-#include "shooters_edge/q1/hud/q1_hud_art.hpp"
 #include "shooters_edge_hud_fixture.hpp"
 #include "temp_dir.hpp"
 #include "vfs/wad.hpp"
@@ -109,7 +109,7 @@ TEST(hud_style_picks_a_look_and_only_its_elements_show) {
 
 // Under Quake II's own bar the HUD keeps only the chat lines on screen.
 // A spectator following nobody shows no figures of his own (his strip takes the bar's place,
-// client/scores.hpp): only the crosshair and the words stay.
+// client/hud/scores.hpp): only the crosshair and the words stay.
 TEST(a_free_spectator_shows_no_figures_of_his_own) {
   se::Hud hud = classic_hud();
   se::Status s = armed();

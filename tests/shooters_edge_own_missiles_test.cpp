@@ -12,15 +12,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/own_missiles.hpp"
+#include "shooters_edge/client/held/own_missiles.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {
@@ -359,7 +359,7 @@ TEST(quake_ii_s_shots_leave_under_the_eye_by_the_gun_s_side_and_carry_their_bits
 
 TEST(quake_ii_s_grenade_bounces_off_the_brushes_and_comes_to_rest) {
   // A closed room of brushes, 224 by 224 by 128 from the origin (around the spot), as version 38.
-  namespace mc = ge::brush::mapc;
+  namespace mc = ge::bsp::mapc;
   mc::Source src;
   mc::Entity world;
   world.keys = {{"classname", "worldspawn"}};

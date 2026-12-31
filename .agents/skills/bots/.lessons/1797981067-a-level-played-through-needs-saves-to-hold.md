@@ -1,7 +1,7 @@
 ---
 title: A level played through is judged with saves on, on every skill, and never on one death
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/labs/rtcw_play_lab.cpp
+scope: games/shooters_edge/games/rtcw/labs/rtcw_play_lab.cpp
 concepts: [rtcw-play, campaign, saves, loads, golden, playthrough]
 ---
 

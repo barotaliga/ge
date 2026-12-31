@@ -4,8 +4,8 @@
 // so their test is shooters_edge_shells_test.cpp, built with the GPU: this one builds without.)
 //
 // ge:summary Test: the spent cases' landing sounds and their names
-// ge:keywords test classicenhance shells casing sound name
-// ge:skill classicenhance testing
+// ge:keywords test enhance shells casing sound name
+// ge:skill enhance testing
 #include <cmath>
 #include <cstdint>
 #include <string>

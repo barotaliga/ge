@@ -12,10 +12,10 @@
 #include "bot/q2/ctf_q2.hpp"
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/q2/defs/q2_item_table.hpp"
-#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
-#include "shooters_edge/q2/defs/q2_poses.hpp"
-#include "shooters_edge/q2/defs/q2_weapon_table.hpp"
+#include "shooters_edge/games/q2/defs/q2_item_table.hpp"
+#include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/games/q2/defs/q2_poses.hpp"
+#include "shooters_edge/games/q2/defs/q2_weapon_table.hpp"
 
 namespace shooters_edge::net {
 
@@ -91,7 +91,7 @@ void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
   } else if (!name.empty() && name[0] == '*') {
     const int k = std::atoi(name.c_str() + 1);
     if (m.map != nullptr && k > 0 && static_cast<size_t>(k) < m.map->models.size()) {
-      const ge::brush::Model& bm = m.map->models[static_cast<size_t>(k)];
+      const ge::bsp::Model& bm = m.map->models[static_cast<size_t>(k)];
       x.mins = {bm.mins[0], bm.mins[1], bm.mins[2]};
       x.maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
       // A solid mover (packed 31): traced at its place by the pool's trace.
@@ -206,8 +206,8 @@ bool Q2ClientMirror::start(const SquadMap& sm, std::string& error) {
   map = sm.spec.brushes.get();
   have_ctf_bases = ge::shooterbots::ctf_bases(*map, ctf_bases);
   ctf = {};
-  tracer = std::make_unique<ge::brush::BrushTracer>(*map);
-  const ge::brush::Model& w = map->models[0];
+  tracer = std::make_unique<ge::bsp::BrushTracer>(*map);
+  const ge::bsp::Model& w = map->models[0];
   world_solid = sh::brushes_solid(*tracer, 0, {}, {w.mins[0], w.mins[1], w.mins[2]},
                                   {w.maxs[0], w.maxs[1], w.maxs[2]});
   s.models = st.models;
@@ -230,7 +230,7 @@ bool Q2ClientMirror::start(const SquadMap& sm, std::string& error) {
       return false;
     }
     if (k >= 0) {
-      const ge::brush::Model& bm = map->models[static_cast<size_t>(k)];
+      const ge::bsp::Model& bm = map->models[static_cast<size_t>(k)];
       b.mins = {bm.mins[0], bm.mins[1], bm.mins[2]};
       b.maxs = {bm.maxs[0], bm.maxs[1], bm.maxs[2]};
     }

@@ -14,13 +14,13 @@
 // index is the trace's `ent` (-1 when nothing was hit). Pure and allocation-free.
 //
 // A third kind, `brushes`, is a model of a map of the version 38 or 46 family traced through its
-// brushes and curved patches (`ge::brush::BrushTracer`) rather than a clip hull: the same player
+// brushes and curved patches (`ge::bsp::BrushTracer`) rather than a clip hull: the same player
 // box, colliding with what a living player's box does (`kSqMaskPlayerSolid` but monsters' bodies,
 // which the list holds as boxes), and its contents bits read back as the hull family's numbers
 // (solid, lava, slime, water, empty). So the move, the nav and the bots ask one list whichever
 // family the map is (M18v2c). The tracer is the caller's and outlives the list; a trace through
 // it allocates nothing. WHOSE COLLISION RULES the trace follows (how far short of a wall the box
-// stops, how the box is held: `ge::brush::TraceRules`) is the tracer's, set by the game whose
+// stops, how the box is held: `ge::bsp::TraceRules`) is the tracer's, set by the game whose
 // physics is on (`BrushTracer::set_rules`), not the map's: a game's collision goes with its
 // physics onto another game's maps. The hit's contents bits and surface flags come back in
 // `HullTrace::brush_bits` and `HullTrace::surface_flags`.
@@ -37,9 +37,9 @@
 
 #include "shooter/hull.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 class BrushTracer;
-}  // namespace ge::brush
+}  // namespace ge::bsp
 
 namespace ge::shooter {
 
@@ -53,9 +53,9 @@ struct Solid {
   Vec3f mins, maxs;  // a box's extent about its origin; a brush model's bounds
   Hull point_hull;   // a brush model's hull 0
   Hull clip_hull;    // a brush model's hull 1 (the player's box)
-  ge::brush::BrushTracer* tracer = nullptr;  // `brushes`: the map's tracer
-  uint32_t model = 0;                        // `brushes`: the map's model (0 the world)
-  Vec3f angles;  // `brushes`: turned so (`mins`/`maxs` the turned box's)
+  ge::bsp::BrushTracer* tracer = nullptr;  // `brushes`: the map's tracer
+  uint32_t model = 0;                      // `brushes`: the map's model (0 the world)
+  Vec3f angles;                            // `brushes`: turned so (`mins`/`maxs` the turned box's)
 };
 
 struct MoveWorld {
@@ -89,11 +89,11 @@ HullTrace solid_box_trace(const Solid& s, Vec3f start, Vec3f mins, Vec3f maxs, V
 int solid_point_contents(const Solid& s, Vec3f p);
 // A solid of a brush map (38 or 46): its model `model` traced by `tracer`, bounds from
 // `mins`/`maxs`.
-Solid brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+Solid brushes_solid(ge::bsp::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                     Vec3f maxs);
 // The same turned by `angles` about its origin (a door that turns down into a ramp), its bounds
 // those of the turned box. The player's box stays upright, as in the move's own traces.
-Solid turned_brushes_solid(ge::brush::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
+Solid turned_brushes_solid(ge::bsp::BrushTracer& tracer, uint32_t model, Vec3f origin, Vec3f mins,
                            Vec3f maxs, Vec3f angles);
 
 }  // namespace ge::shooter

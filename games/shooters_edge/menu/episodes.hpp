@@ -1,7 +1,7 @@
 // THE HOST PAGE'S EPISODES AND LEVELS: the lists a game's own new-game page picks a map from, by
 // episode then level, each with its long name as the page shows it. A game hands its lists over in
-// its menu table (`MenuTable::episodes`, main_menu.hpp; Quake's are q1/menu/q1_episodes.hpp), for
-// the maps the packs hold.
+// its menu table (`MenuTable::episodes`, main_menu.hpp; Quake's are games/q1/menu/q1_episodes.hpp),
+// for the maps the packs hold.
 //
 // The host page (main_menu.cpp) shows EPISODE and LEVEL over its MAP row and keeps the three
 // together: a new episode starts at its first level, a level picked sets the map, a map typed or

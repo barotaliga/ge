@@ -1,5 +1,6 @@
-// games/shooters_edge/client/demo_sites.hpp: a game's own archive looked into through reads of its
-// pieces alone, a recording taken out whole, and one cut short or damaged refused with a reason.
+// games/shooters_edge/client/demos/demo_sites.hpp: a game's own archive looked into through reads
+// of its pieces alone, a recording taken out whole, and one cut short or damaged refused with a
+// reason.
 //
 // ge:summary Test: a game's archive of recordings read where it lies, one recording taken out
 // ge:keywords test demo-sites archive-kind site-reading ranged-reads net-demos
@@ -12,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_archive.hpp"
-#include "shooters_edge/client/demo_sites.hpp"
-#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
+#include "shooters_edge/client/demos/demo_sites.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;

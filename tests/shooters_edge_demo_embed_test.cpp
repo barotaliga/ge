@@ -1,11 +1,11 @@
-// A demo's description inside the demo itself (client/demo_embed.hpp): put into each game's own
-// format after its ending, read back without the frames, replaced, and left out of what is played,
-// packed or measured.
+// A demo's description inside the demo itself (client/demos/demo_embed.hpp): put into each game's
+// own format after its ending, read back without the frames, replaced, and left out of what is
+// played, packed or measured.
 //
 // ge:summary Tests: the metadata block in a .dem, .qwd, .dm2 and .dm_68, and none where it can't go
 // ge:keywords test demo-metadata embed metadata-block ending broken-off truncated repack
 // ge:skill replay shooter testing
-#include "shooters_edge/client/demo_embed.hpp"
+#include "shooters_edge/client/demos/demo_embed.hpp"
 
 #include <algorithm>
 #include <string>
@@ -14,16 +14,16 @@
 
 #include "check.hpp"
 #include "replay/metadata_block.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_metadata.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/client/q1_metadata.hpp"
-#include "shooters_edge/q1/client/qw_metadata.hpp"
-#include "shooters_edge/q2/client/q2_demo.hpp"
-#include "shooters_edge/q2/client/q2_metadata.hpp"
-#include "shooters_edge/q3/client/q3_demo_script.hpp"
-#include "shooters_edge/q3/client/q3_metadata.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/q1_metadata.hpp"
+#include "shooters_edge/games/q1/client/qw_metadata.hpp"
+#include "shooters_edge/games/q2/client/q2_demo.hpp"
+#include "shooters_edge/games/q2/client/q2_metadata.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/games/q3/client/q3_metadata.hpp"
 
 namespace cl = shooters_edge::client;
 namespace md = ge::replay::metadata;

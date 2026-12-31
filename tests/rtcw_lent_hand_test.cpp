@@ -4,11 +4,11 @@
 // ge:summary Tests: a lent weapon is raised, fires, comes to rest and swings as at home
 // ge:keywords rtcw classic-remix cr_items rtcwlenthand lent-hand hands-clips test
 // ge:skill render classic
-#include "shooters_edge/rtcw/client/rtcw_lent_hand.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_lent_hand.hpp"
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

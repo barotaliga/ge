@@ -1,6 +1,6 @@
 // Tests: Quake III Arena's first-person weapon as numbers
-// (games/shooters_edge/q3/defs/q3_held.hpp): the hands' frame follows the torso's clips, the sway
-// of a stride and the drift at rest, and the drop of a wide view.
+// (games/shooters_edge/games/q3/defs/q3_held.hpp): the hands' frame follows the torso's clips, the
+// sway of a stride and the drift at rest, and the drop of a wide view.
 //
 // ge:summary Test: Quake III Arena's held weapon: the hands' frame, the sway, the drop
 // ge:keywords test q3 held-weapon hands-frame sway drift fov-drop
@@ -8,7 +8,7 @@
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_held.hpp"
+#include "shooters_edge/games/q3/defs/q3_held.hpp"
 
 namespace gc = ge::classic;
 

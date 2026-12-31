@@ -4,15 +4,15 @@
 // ge:summary Test: Return to Castle Wolfenstein's place names, tinfo lines, following, match cheats
 // ge:keywords test rtcw match target_location tinfo follow follownext followprev god give noclip
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_where.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_where.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 

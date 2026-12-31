@@ -1,4 +1,4 @@
-// Blood and bodies blown apart (shooters_edge/rtcw/client/rtcw_blood.cpp): spurts, stains and
+// Blood and bodies blown apart (shooters_edge/games/rtcw/client/rtcw_blood.cpp): spurts, stains and
 // how often, the pieces' number, flight and rest, and the bone of the walking dead.
 //
 // ge:summary Blood spurts and stains and the pieces of bodies blown apart, over a flat floor
@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_hits.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
 
 namespace {
 

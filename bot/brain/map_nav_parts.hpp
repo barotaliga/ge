@@ -17,8 +17,8 @@
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/entities.hpp"
 #include "bot/brain/map_nav.hpp"
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/world.hpp"
@@ -42,7 +42,7 @@ bool plain_wall(const EntityBlock& b, bool v46);
 // The edict the mod made of inline model `model`, or -1.
 int edict_of(const BotView& s, const char* model);
 // Inline model `m` as a solid of the nav's world standing at `origin`.
-ge::shooter::Solid model_solid(const ge::shooter::MapSpec& spec, ge::brush::BrushTracer* tracer,
+ge::shooter::Solid model_solid(const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer,
                                int m, ge::shooter::Vec3f origin);
 // "x y z" as a point (an entity's `origin`).
 ge::shooter::Vec3f origin_of(const char* org);
@@ -62,7 +62,7 @@ bool start_open(const EntityBlock& b);
 // The doors of a brush map (Quake II's) shut where the map drew them that open straight up, by far
 // enough to be a lift (`cut_car_walls` tells which are).
 std::vector<LiftCar> rising_doors(const BotView& s, const ge::shooter::MapSpec& spec,
-                                  ge::brush::BrushTracer* tracer,
+                                  ge::bsp::BrushTracer* tracer,
                                   const std::vector<EntityBlock>& blocks);
 // Where such a door (drawn from `lo` to `hi`, its map text `b`) lies when it is open, of one found
 // at `at`: there, but for one that stands where the map drew it, shut since on a visit before
@@ -153,7 +153,7 @@ std::vector<NavExtraLink> leaf_drops(const BotView& s, const ge::shooter::MapSpe
 // `lids` the climbs under a turning leaf still shut over them, which are none of the climbs
 // returned. With `swimmers`, once the water is in the graph: the climbs up from the water alone,
 // for a ladder that begins in mid water, its foot out of reach of the pool's floor.
-std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::brush::Map& m,
+std::vector<NavExtraLink> ladder_links(const BotView& s, const NavGraph& g, const ge::bsp::Map& m,
                                        const std::vector<EntityBlock>& blocks,
                                        std::vector<int32_t>& doors,
                                        std::vector<MapNav::LidClimb>& lids, bool swimmers = false);
@@ -169,7 +169,7 @@ std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapS
                                        const std::vector<EntityBlock>& blocks, NavGraph& g);
 // The pools of lava or slime a mover lets down (`Flood::sinks`), with the nodes of their beds.
 std::vector<MapNav::Flood> sinking_pools(const BotView& s, const ge::shooter::MapSpec& spec,
-                                         ge::brush::BrushTracer* tracer,
+                                         ge::bsp::BrushTracer* tracer,
                                          const std::vector<EntityBlock>& blocks, const NavGraph& g);
 // Where the map's lasers start that only sting (`kMildBeam`, `NavGraph::mild_beams`).
 std::vector<ge::shooter::Vec3f> mild_beams(const std::vector<EntityBlock>& blocks);
@@ -206,21 +206,21 @@ bool stands_over(const ge::shooter::MoveWorld& world, ge::shooter::Vec3f at, flo
 // where it lies once turned, and a bridge of `bridges` (`NavBridge::ramp`). One that rests as a
 // ramp already is a solid where it rests, its entity in `rest_ramps`;
 // a trapdoor that falls when stepped on is held as it hangs, for the lip it leaves (`trap_lips`).
-void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec,
-                   ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
-                   ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges,
-                   std::vector<int32_t>& rest_ramps, std::vector<int32_t>& trap_lips);
+void turned_floors(const BotView& s, const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer,
+                   const std::vector<EntityBlock>& blocks, ge::shooter::MoveWorld& world,
+                   std::vector<NavBridge>& bridges, std::vector<int32_t>& rest_ramps,
+                   std::vector<int32_t>& trap_lips);
 // THE WALLS PUT UP AS A FLOOR (map_nav_ramps.cpp): a named `func_wall` that starts off and lies
 // flat with room on it, a floor of `world` where the map drew it and a bridge (`NavBridge::wall`).
-void walls_put_up(const BotView& s, const ge::shooter::MapSpec& spec,
-                  ge::brush::BrushTracer* tracer, const std::vector<EntityBlock>& blocks,
-                  ge::shooter::MoveWorld& world, std::vector<NavBridge>& bridges);
+void walls_put_up(const BotView& s, const ge::shooter::MapSpec& spec, ge::bsp::BrushTracer* tracer,
+                  const std::vector<EntityBlock>& blocks, ge::shooter::MoveWorld& world,
+                  std::vector<NavBridge>& bridges);
 // THE WAY OVER A RAMP WHILE IT IS SWUNG UP (`rest_ramps`, train's: at rest it slopes down to the
 // pools, and for the six seconds a shot button holds it up it lies across to the room with the red
 // key): a walk from the floor at its hinge to the floor past its free end, each pace proven with
 // the ramp turned, put in `links`; open only while the ramp is turned (`MapNav::Hatch::span`).
 std::vector<MapNav::Hatch> swung_spans(const BotView& s, const ge::shooter::MapSpec& spec,
-                                       ge::brush::BrushTracer* tracer,
+                                       ge::bsp::BrushTracer* tracer,
                                        const std::vector<EntityBlock>& blocks,
                                        const ge::shooter::MoveWorld& world,
                                        const std::vector<int32_t>& ramps, const NavGraph& g,

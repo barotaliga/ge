@@ -1,10 +1,10 @@
 // LAB `se-dedicated-lobby`: the engine's lobby on Shooter's Edge's dedicated server
-// (q1/net/qw_game.hpp, `sv_lobby 1`), with `--bots` sebot clients (bot/q1/server_beside.hpp) and
-// two classic clients joining over the simulated network. Every map opens in warmup with the limits
-// held; each client says `ready` a few seconds into each warmup, the countdown runs into the match
-// (the map restarted with every seat on it), the match plays to its `--match` seconds, the mod
-// changes the map and warmup comes back, round after round; with `--intermission` the scores stay
-// up that long after the mod's end of each match before the next map (`sv_intermission`). It
+// (games/q1/net/qw_game.hpp, `sv_lobby 1`), with `--bots` sebot clients (bot/q1/server_beside.hpp)
+// and two classic clients joining over the simulated network. Every map opens in warmup with the
+// limits held; each client says `ready` a few seconds into each warmup, the countdown runs into the
+// match (the map restarted with every seat on it), the match plays to its `--match` seconds, the
+// mod changes the map and warmup comes back, round after round; with `--intermission` the scores
+// stay up that long after the mod's end of each match before the next map (`sv_intermission`). It
 // answers how long each warmup and countdown take, whether the sebots play as players every client
 // sees (their teams and frags on a client's scoreboard), and whether a session replays to the bit.
 // The phases over time are drawn as a chart. The core reads each phase from the game
@@ -32,9 +32,9 @@
 #include "server/match.hpp"
 #include "server/playback.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -269,9 +269,10 @@ void run(gl::Lab& lab) {
   const Session a = run_session(seed, bots, seconds, match_s, countdown_s, intermission_s, modern);
   const Session b = run_session(seed, bots, seconds, match_s, countdown_s, intermission_s, modern);
   if (!a.error.empty()) {
-    lab.fail("the dedicated server did not open: " + a.error,
-             "Fix what the error names in games/shooters_edge/q1/net/qw_game.cpp's create, then "
-             "run the lab again; skill: net.");
+    lab.fail(
+        "the dedicated server did not open: " + a.error,
+        "Fix what the error names in games/shooters_edge/games/q1/net/qw_game.cpp's create, then "
+        "run the lab again; skill: net.");
     return;
   }
   gl::LabTable rounds{"each round: the warmup until the countdown, and the countdown (s)",
@@ -374,7 +375,7 @@ const gl::LabSpec kSpec{
     "se-dedicated-lobby",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_game (the lobby and bots on the dedicated server)",
+    "games/shooters_edge/games/q1/net/qw_game (the lobby and bots on the dedicated server)",
     "net",
     "Does the dedicated server's lobby take every round from warmup through the countdown into "
     "the match and back, with its sebots as players every client sees, and replay to the bit; does "

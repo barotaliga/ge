@@ -143,7 +143,7 @@ layer (Shooter's Edge: `docs/porting-games.md` § One config for the series).
 
 A series of games keeps one value per setting, and each game may keep its OWN value over it
 (`Cvars::set_scope`, `cvar.hpp` § SCOPES). The scope is the loaded game's name (Shooter's Edge:
-the game's folder, `client/cvar_layers.hpp` `game_scope`); `game` stands for the loaded one.
+the game's folder, `client/window/cvar_layers.hpp` `game_scope`); `game` stands for the loaded one.
 
 | Line | What it does |
 | --- | --- |
@@ -181,7 +181,7 @@ setting is registered with `kPerGame` and is never a value the games share:
 
 Which settings: `demo_folders`, `demo_sources`, and JOIN A GAME's favourites and filters by mode and
 mod (`sb_servers`, `sb_mode`, `sb_mod`), and in Shooter's Edge the player's `model` and `skin`
-(`client/settings.cpp`; Quake's weapon order, `w_rank`, is a setting of Quake's layer). One is made so when the same value cannot be right for two
+(`client/window/settings.cpp`; Quake's weapon order, `w_rank`, is a setting of Quake's layer). One is made so when the same value cannot be right for two
 games, not because a player might like it to differ: `<game>:<name>` already does that for any setting.
 
 **A named save is a pair.** Under a loaded game, `cfg_save <file>` writes the common values (and
@@ -402,10 +402,10 @@ a copy there would stand over the player's. A choice from the command line or a 
 for the session. `f_exit` runs at every value.
 
 **The classic games' configs** (`games/shooters_edge/classic/game_configs.hpp`,
-`client/settings.hpp`). Every classic game reads the series' one config (`<data
+`client/window/settings.hpp`). Every classic game reads the series' one config (`<data
 folder>/settings/config.cfg`) and then its own file of the meanings only it has (`<game
 folder>/settings/config.cfg`). Each game's folder is in neither, but in `<data folder>/games/<id>.cfg`,
-read first (`client/kept_games.hpp`). Over both, a game may have its OWN CONFIG, `config.<game>.cfg` in
+read first (`client/content/kept_games.hpp`). Over both, a game may have its OWN CONFIG, `config.<game>.cfg` in
 the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 
 | Command | File | Written |
@@ -539,7 +539,7 @@ by default.
 **A game's own keys and the player's.** Once a game's defaults have run, its binds are kept as
 its defaults (`Binds::keep_defaults`), and a config saved with `bind_changes` holds only what the
 player changed from them: each key bound anew or rebound (`bind`), each default key unbound
-(`unbind`), and no `unbindall`. Shooter's Edge's series config is saved so (client/settings.hpp):
+(`unbind`), and no `unbindall`. Shooter's Edge's series config is saved so (client/window/settings.hpp):
 each classic game keeps its own default keys (Quake's weapons on 1 to 8 and its scores on TAB,
 Quake II's `use` commands and inventory there) and the player's changes are laid over them, at the
 start and again when another game is loaded.
@@ -648,7 +648,7 @@ The language a config is written in grows here and stays a config language: a ca
 the frame it started. Variables, functions, conditions and blocks are built (`engine/console/
 funcs.cpp`, `tests/console_funcs_test.cpp`, the `functions-conditions-variables-blocks` fixture);
 conditional binds too (`engine/console/console_binds.cpp`), and the game values and functions
-marked built below (Shooter's Edge's: `games/shooters_edge/client/game_values.hpp`).
+marked built below (Shooter's Edge's: `games/shooters_edge/client/module/game_values.hpp`).
 
 - **Blocks** (`{ ... }`): a `{` written as a word of its own opens a block that runs to its
   matching `}`, over as many lines as it needs; the lines and `;`s inside stay one command, at most
@@ -755,7 +755,7 @@ of news and the keys.
 - **Where things stand** comes back in `PageBoxes`, for the pointer. With `check` it also names words
   outside the window or over other words; the tests hold both pages to none in windows from 300 to
   1920 pixels across.
-- **Pictures of maps** (`engine/browser/map_pictures.hpp`): `MapPictures` gives a map's picture or
+- **Pictures of maps** (`engine/serverlist/map_pictures.hpp`): `MapPictures` gives a map's picture or
   nothing, and never waits. A map wanted for a third of a second gets its picture made by a program
   the game starts at the lowest priority, one at a time and never during a match. The picture is
   kept on disk under the map's name, its file's size and a version of the drawing.
@@ -1073,7 +1073,7 @@ ruleset's wait limit (`add_recipe_commands`, `GameMenu::add_cvars(con, true)`).
 | `menu_select <item>` | Shooter's Edge's menu | The item with that id on the page up focused and pressed |
 | `menu_bind <key>` | Shooter's Edge's menu | The key a CUSTOMIZE CONTROLS row waiting for one is given the next frame, as if pressed (any key `bind` names; `escape` leaves the row, `backspace` or `del` clears it). Press the row with `menu_select` first, and a frame later |
 | `menu_list` | Shooter's Edge's menu (`engine/ui` `describe_page`) | The page up printed: its id and title, then a line an item: `>` the focus, `-` disabled, the id, the words, `= value`, `-> page` it opens |
-| `entlist [radius]`, `enthide <number\|model>...`, `entshow [...]` | Shooter's Edge's window (`client/entity_debug.hpp`) | The entities in view listed nearest first (model, origin, effects, alpha, scale); those named left out of the picture, or drawn again |
+| `entlist [radius]`, `enthide <number\|model>...`, `entshow [...]` | Shooter's Edge's window (`client/view/entity_debug.hpp`) | The entities in view listed nearest first (model, origin, effects, alpha, scale); those named left out of the picture, or drawn again |
 | `screenshot <name>`, `condump <name>` | engine | The next frame as a picture; the console's lines as a text file |
 
 A recipe takes its arguments as cvars set before it (`+set recipe_server 127.0.0.1:27500 +exec
@@ -1103,7 +1103,7 @@ programs' own registrations, never kept by hand, so it cannot fall behind the co
    own spelling of ours); every command with the layer it was added in; and the flags the program
    documented (`Console::set_manual`'s `FlagDoc`s, the same table its parser refuses unknown
    flags by). A program with games writes one PASS per game: Shooter's Edge's window loads each
-   game's own layer in turn as a game switch does (`se -manual <file>`, client/manual.hpp; the
+   game's own layer in turn as a game switch does (`se -manual <file>`, client/window/manual.hpp; the
    Quake pass is QuakeWorld's too), the dedicated server writes the game it serves
    (`sesv [+set fs_basegame q2] --manual=<file>`); any console writes its one pass with `writemanual`.
    A dedicated server's GAME words (its rules' `map`, its admin's `kick`, the relay's and the
@@ -1132,7 +1132,7 @@ programs' own registrations, never kept by hand, so it cannot fall behind the co
    row (`#setting-gamma`, `#function-has_weapon`).
 
 `make manual` runs all three into `build/manual/` (`tools/manual.sh`). The window needs one game to
-start: Quake's shareware release, fetched once and checked by the classicenhance tool
+start: Quake's shareware release, fetched once and checked by the enhance tool
 (`GE_MANUAL_GAME` names another source); every other game's own layer is loaded without its
 files. Each release carries the page as one of its files
 (`shooters-edge-<version>-user-manual.html`, the `release` workflow's `manual` job). A new setting, command or flag needs nothing

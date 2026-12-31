@@ -1,7 +1,7 @@
 ---
 title: A schuss reaches its terminal speed only after some 2.5 km, so the drag strip is 4 km long
 date: 2026-10-21
-scope: kits/skier/synthetic.cpp, kits/skier/scenarios.cpp
+scope: games/fall_line/kits/skier/synthetic.cpp, games/fall_line/kits/skier/scenarios.cpp
 concepts: [terminal-speed, schuss, drag-strip, top-speed, scenario-length]
 ---
 

@@ -3,16 +3,16 @@
 // ge:summary Test: Return to Castle Wolfenstein's round end by the clock and by lives, the scores
 // ge:keywords test rtcw match round timelimit intermission stopwatch scoreboard team-eliminated
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_script.hpp"
 
 namespace {
 

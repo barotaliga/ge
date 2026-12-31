@@ -1,4 +1,4 @@
-// Spent cases and tubes (shooters_edge/rtcw/client/rtcw_spent.hpp).
+// Spent cases and tubes (shooters_edge/games/rtcw/client/rtcw_spent.hpp).
 //
 // ge:summary Spent cases leave the shooter's right side once a shot and go; a tube smokes for long
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_spent brass shell-casing panzerfaust test
@@ -11,11 +11,11 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
-#include "shooters_edge/rtcw/client/rtcw_debris.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/client/rtcw_spent.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_debris.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_spent.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

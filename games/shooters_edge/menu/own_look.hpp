@@ -105,8 +105,8 @@ inline std::shared_ptr<const void> load_look(const OwnLook& look, const FindFile
 }
 
 // ANOTHER GAME'S LOOK WORN OVER THE PLAYED GAME'S PAGES (classic remix's `cr_menu`,
-// client/remix_pictures.hpp): the look and what its `load` read from its own game's files. A look
-// has places of its own for its own game's pages, which it knows by their ids; a worn look is
+// client/remix/remix_pictures.hpp): the look and what its `load` read from its own game's files. A
+// look has places of its own for its own game's pages, which it knows by their ids; a worn look is
 // handed each page past the root under the id `kWornPage`, so it lays them all out by their rows
 // alone.
 struct WornLook {

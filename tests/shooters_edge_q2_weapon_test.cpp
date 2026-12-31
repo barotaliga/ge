@@ -1,6 +1,6 @@
-// Quake II's held weapon predicted on the joined window (q2/net/q2_weapon.hpp), what every game's
-// prediction shares (net/weapon_shown.hpp): the hand a frame shows, the hand run over moves and
-// server frames (a stock server's press kept until a shot, ours stepped by any move with attack
+// Quake II's held weapon predicted on the joined window (games/q2/net/q2_weapon.hpp), what every
+// game's prediction shares (net/weapon_shown.hpp): the hand a frame shows, the hand run over moves
+// and server frames (a stock server's press kept until a shot, ours stepped by any move with attack
 // down), and the window joined to our server firing ahead of the round trip.
 //
 // ge:summary Tests: Quake II's weapon predicted on the joined window, and the shared helpers
@@ -10,24 +10,24 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q2/net/q2_weapon.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/weapon_shown.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
-#include "shooters_edge/q2/net/q2_weapon.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gn = ge::net;
 namespace sv = shooters_edge::server;

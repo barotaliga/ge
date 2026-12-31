@@ -6,7 +6,7 @@ Return to Castle Wolfenstein's module of the standalone bots (docs/sebot.md, doc
 Everything under `bot/rtcw/` is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software Foundation, either version
 3 of the License, or (at your option) any later version (`LICENSES/GPL-3.0.txt`), with the
-additional terms named in `games/shooters_edge/rtcw/LICENSE.md`, whose network client and tables it
+additional terms named in `games/shooters_edge/games/rtcw/LICENSE.md`, whose network client and tables it
 links. It is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
 or FITNESS FOR A PARTICULAR PURPOSE.
 

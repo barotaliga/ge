@@ -9,10 +9,10 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_worn_figure.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_worn_figure.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_anim_script.hpp"
 #if SE_BUILT_Q3
-#include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #endif
 
 namespace cl = shooters_edge::client;

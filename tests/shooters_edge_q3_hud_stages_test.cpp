@@ -1,4 +1,4 @@
-// A Quake III Arena 2D material's stages drawn as layers (games/shooters_edge/q3/client/
+// A Quake III Arena 2D material's stages drawn as layers (games/shooters_edge/games/q3/client/
 // q3_hud_draw.hpp; the pure parts are held by gen3_stages_test): the boxes a layered picture
 // draws through the game's art: their modes, light, slides and turns, inside
 // the picture's square.
@@ -11,11 +11,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_hud_draw.hpp"
+#include "shooters_edge/games/q3/client/q3_hud_draw.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ui = ge::ui;
 namespace cl = shooters_edge::client;
 

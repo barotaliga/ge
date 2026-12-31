@@ -286,7 +286,7 @@ for a game that asks for it (`ListedGame::asks_info`, `kits/gen3/server_list.hpp
 `resolve_ipv4` (`udp_socket.hpp`) turns a
 master's or a server's host name into an address when the player opens the page.
 
-Shooter's Edge's reader is `games/shooters_edge/q1/net/qw_browse.hpp`; its page is
+Shooter's Edge's reader is `games/shooters_edge/games/q1/net/qw_browse.hpp`; its page is
 MULTIPLAYER ▸ JOIN A GAME, the engine's (below) over the whole window in each game's letters
 (`menu/servers_page.hpp`, `menu/servers_letters.hpp`); the `se-browser` lab runs seven of the game's
 dedicated servers, a master and a silent address on the simulated network and walks the page.
@@ -360,7 +360,7 @@ masters of `sb_masters` first, then these.
 
 ## The server browser page
 
-`engine/browser/server_browser.hpp` (`ge::browser::ServerBrowser`, M106h1e) is JOIN A GAME for any
+`engine/serverlist/server_browser.hpp` (`ge::serverlist::ServerBrowser`, M106h1e) is JOIN A GAME for any
 multiplayer game. It is built over the server list, the rendezvous's directory, web fetches and the
 forwarders' route finder (above). The game passes in a `BrowserGame` with these fields:
 
@@ -425,9 +425,9 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     is taken to say the filter's `unsaid`. The player's choice is the game's own setting, which
     the page reads and writes; a click on its box (`BrowserInput::filter`) and the filters'
     view step it, and the choice in force is named beside the shared filters. The filters live in a `FilterSet`
-    (`engine/browser/game_filter.hpp`), which a page of a game's own takes as it is.
+    (`engine/serverlist/game_filter.hpp`), which a page of a game's own takes as it is.
   - The hidden count is the servers that answered but the filters hide.
-- **Kept between sessions** (`engine/browser/server_index.hpp`). Every server met, with its last
+- **Kept between sessions** (`engine/serverlist/server_index.hpp`). Every server met, with its last
   answer whole, its ping, when it was heard, when a master last named it, how often it stayed silent
   and when it was joined. An open lays them all in before a packet goes out: `stale(index)` says one
   has not answered yet, and one that stays silent goes as `sb_hidedead` says. At most 2048; one no
@@ -444,7 +444,7 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   The selected server is asked first, then those on the screen, then those with people on, then the
   rest. An open with `use_sources` asks all it names and shows them alone. The `server-browser` lab
   counts the packets of a first open, a reopen and ten minutes on the page.
-- **The search** (`engine/browser/server_search.hpp`). `set_search` narrows the list to a player's
+- **The search** (`engine/serverlist/server_search.hpp`). `set_search` narrows the list to a player's
   words, under the filters in force: every word must be found, in part, whatever its capitals and
   accents, and a `-` leaves out.
   - Bare words look in the name, map, map's title, mode, mod, players, teams and address; `player:`,
@@ -950,7 +950,7 @@ master keeps them (`docs/accounts.md` § Bans).
 **Built (M17l, sixth part): the classic server's speed check in the report.** Shooter's Edge's
 classic move already cuts a command that claims more time than passed (`speed_check`, a bank of
 500 ms for a stall's burst); the cut is now counted per player (`ClientSlot::speed_cut_ms`). The
-cheat watch (`games/shooters_edge/q1/net/qw_cheats.hpp`) reads it once a second and raises a
+cheat watch (`games/shooters_edge/games/q1/net/qw_cheats.hpp`) reads it once a second and raises a
 `flood` flag on the engine's guard (`guard_flag`, a game's own check scored like the guard's) for
 more than 50 ms cut; five such seconds put the player out, and the match report's `flagged` names
 it. The `se-cheats` lab: clocks 10% and 50% fast are out six seconds in; an honest player, a clock

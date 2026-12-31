@@ -1,9 +1,9 @@
-// Tests: Quake II's footsteps by surface (games/shooters_edge/q2/defs/q2_footsteps.hpp) and its
-// loops merged (q2_loop_merge.hpp), and Quake's static loops merged (q1_static_merge.hpp). The step
-// sets of a level read from its textures' `.mat` files (default, ladder, a material's own, a bad
-// name refused, case ignored, a set numbered to its first gap and at most 15); the surface under a
-// box found by the sweep, shallow water's over the floor under it; a variant never the one heard
-// last; the packed box unpacked; a loop's ear shares, the merge's gain and pan, and when
+// Tests: Quake II's footsteps by surface (games/shooters_edge/games/q2/defs/q2_footsteps.hpp) and
+// its loops merged (q2_loop_merge.hpp), and Quake's static loops merged (q1_static_merge.hpp). The
+// step sets of a level read from its textures' `.mat` files (default, ladder, a material's own, a
+// bad name refused, case ignored, a set numbered to its first gap and at most 15); the surface
+// under a box found by the sweep, shallow water's over the floor under it; a variant never the one
+// heard last; the packed box unpacked; a loop's ear shares, the merge's gain and pan, and when
 // `al_merge_looping` merges. And the music's file by name
 // (shooters_edge/classic/content/soundtrack.hpp's `music_file`): extension and case ignored, FLAC
 // only.
@@ -21,19 +21,19 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
-#include "shooters_edge/q1/defs/q1_static_merge.hpp"
-#include "shooters_edge/q2/defs/q2_footsteps.hpp"
-#include "shooters_edge/q2/defs/q2_loop_merge.hpp"
+#include "shooters_edge/games/q1/defs/q1_static_merge.hpp"
+#include "shooters_edge/games/q2/defs/q2_footsteps.hpp"
+#include "shooters_edge/games/q2/defs/q2_loop_merge.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = ge::classic;
 
 constexpr int32_t kSolid = 1, kWater = 0x20;

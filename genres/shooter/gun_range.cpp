@@ -14,8 +14,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 
 namespace ge::shooter {
@@ -169,35 +169,35 @@ std::vector<std::string> range_faults(const RangeGun& gun, const RangeRead& read
   return out;
 }
 
-std::shared_ptr<const brush::Map> box_map(std::span<const RangeBox> boxes,
-                                          std::span<const Vec3f> starts, std::string* error) {
-  brush::BrushWorld w;
+std::shared_ptr<const bsp::Map> box_map(std::span<const RangeBox> boxes,
+                                        std::span<const Vec3f> starts, std::string* error) {
+  bsp::BrushWorld w;
   w.models.resize(1);
   for (const RangeBox& b : boxes) {
     const float lo[3] = {b.lo.x, b.lo.y, b.lo.z}, hi[3] = {b.hi.x, b.hi.y, b.hi.z};
-    w.models[0].push_back(brush::box_brush(lo, hi));
+    w.models[0].push_back(bsp::box_brush(lo, hi));
   }
   // Each start in the names every game of the family reads.
   for (const Vec3f& s : starts) {
     const auto whole = [](float v) { return std::to_string(static_cast<int>(v)); };
     const std::string origin = whole(s.x) + " " + whole(s.y) + " " + whole(s.z);
     for (const char* name : {"info_player_start", "info_player_deathmatch"}) {
-      brush::Entity e;
+      bsp::Entity e;
       e.pairs = {{"classname", name}, {"origin", origin}, {"angle", "0"}};
       w.entities.push_back(e);
     }
   }
   std::vector<uint8_t> bytes;
   std::string why;
-  auto map = std::make_shared<brush::Map>();
-  if (!brush::write_brush_world(w, &bytes, &why) || !brush::read_bsp(bytes, map.get(), &why)) {
+  auto map = std::make_shared<bsp::Map>();
+  if (!bsp::write_brush_world(w, &bytes, &why) || !bsp::read_bsp(bytes, map.get(), &why)) {
     if (error != nullptr) *error = why;
     return nullptr;
   }
   return map;
 }
 
-std::shared_ptr<const brush::Map> range_map(std::string* error) {
+std::shared_ptr<const bsp::Map> range_map(std::string* error) {
   constexpr Vec3f kStarts[] = {{0, 0, 24}, {-200, 0, 24}};
   return box_map(kRangeBoxes, kStarts, error);
 }

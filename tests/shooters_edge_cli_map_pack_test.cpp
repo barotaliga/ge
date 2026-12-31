@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
@@ -23,7 +23,7 @@
 #include "vfs/pak.hpp"
 
 // It stages Quake's files: the test goes with Quake's module.
-// needs-module: shooters_edge/q1
+// needs-module: shooters_edge/games/q1
 
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
@@ -55,16 +55,16 @@ void write(const fs::path& p, const std::vector<uint8_t>& b) {
 }
 
 std::vector<uint8_t> map_naming(const std::string& sound) {
-  ge::brush::Fixture fx = ge::brush::sample_fixture();
-  ge::brush::Entity e;
+  ge::bsp::Fixture fx = ge::bsp::sample_fixture();
+  ge::bsp::Entity e;
   e.pairs = {{"classname", "ambient"}, {"noise", sound}};
   fx.entities.push_back(e);
-  ge::brush::Entity shared;
+  ge::bsp::Entity shared;
   shared.pairs = {{"classname", "ambient"}, {"noise", "shared/hum.wav"}};
   fx.entities.push_back(shared);
   std::vector<uint8_t> out;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(fx, ge::brush::Family::v29, &out, &error), error);
+  CHECK_MSG(ge::bsp::write_bsp(fx, ge::bsp::Family::v29, &out, &error), error);
   return out;
 }
 

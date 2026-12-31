@@ -1,4 +1,4 @@
-// games/shooters_edge/client/gpu_debug.hpp: with no level the notes say so; the look and the
+// games/shooters_edge/client/window/gpu_debug.hpp: with no level the notes say so; the look and the
 // window's size are named; the eye and the line that draws the same picture again come from the
 // view last drawn.
 //
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/gpu_debug.hpp"
+#include "shooters_edge/client/window/gpu_debug.hpp"
 
 namespace cl = shooters_edge::client;
 

@@ -1,7 +1,7 @@
-// What the tester of Return to Castle Wolfenstein's campaign (rtcw/server/rtcw_tester.hpp) does
-// about the harder places of a level, each on a floor made for it: a gap to leap, a flooded shaft
-// to dive and to rise through, a field that kills, a trigger on a ladder's way, a door whose switch
-// is elsewhere, and somebody to be killed.
+// What the tester of Return to Castle Wolfenstein's campaign (games/rtcw/server/rtcw_tester.hpp)
+// does about the harder places of a level, each on a floor made for it: a gap to leap, a flooded
+// shaft to dive and to rise through, a field that kills, a trigger on a ladder's way, a door whose
+// switch is elsewhere, and somebody to be killed.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's tester leaps, swims and gets round what kills
 // ge:keywords rtcw tester pathfinding leap swim dive water trigger_hurt ladder switch door test

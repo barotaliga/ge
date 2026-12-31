@@ -1,5 +1,5 @@
 // SEBOT CLIENTS BESIDE A HOSTED SERVER, FOR A TEST OR A LAB: our QuakeWorld server
-// (shooters_edge/q1/net/qw_game.hpp) hosted on a simulated network with sebot clients
+// (shooters_edge/games/q1/net/qw_game.hpp) hosted on a simulated network with sebot clients
 // (bot/squad/beside.hpp) as its players. On the built-in arena (or no map named) it hosts the
 // furnished halls written to a scratch game folder, since a sebot reads its map from a file; a map
 // of the server's root is read by the bots from that same root. `frame` advances the network to

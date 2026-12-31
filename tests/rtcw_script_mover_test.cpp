@@ -1,14 +1,14 @@
 // Tests: Return to Castle Wolfenstein's scripted moves
-// (games/shooters_edge/rtcw/server/rtcw_script_mover.hpp). A gotomarker's path for a mover and
-// for any other entity, the ramps, the turn to the target's angles, the rounding to the server's
-// frame without `wait`, and the arrival.
+// (games/shooters_edge/games/rtcw/server/rtcw_script_mover.hpp). A gotomarker's path for a mover
+// and for any other entity, the ramps, the turn to the target's angles, the rounding to the
+// server's frame without `wait`, and the arrival.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's scripted moves: paths, rounding, arrival
 // ge:keywords rtcw gotomarker mover-path turntotarget rounding arrival
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_mover.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script_entity.hpp"
 
 namespace {
 

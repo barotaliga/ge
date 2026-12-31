@@ -1,8 +1,8 @@
-// Quake III Arena's main menu (games/shooters_edge/q3/menu/q3_pages.hpp): the root in the game's
-// words, SETUP and its pages, the controls and their defaults, the player page, a game option read
-// from its setting and written back, rows dimmed until the console knows their name, the in-game
-// page ESCAPE opens in an arena, Quake's campaign pages left out, and the figure and skin read off
-// the packs' head pictures.
+// Quake III Arena's main menu (games/shooters_edge/games/q3/menu/q3_pages.hpp): the root in the
+// game's words, SETUP and its pages, the controls and their defaults, the player page, a game
+// option read from its setting and written back, rows dimmed until the console knows their name,
+// the in-game page ESCAPE opens in an arena, Quake's campaign pages left out, and the figure and
+// skin read off the packs' head pictures.
 //
 // ge:summary Tests Quake III Arena's menu table: its pages, game options, dimming, in-game page
 // ge:keywords test q3-menu menu setup game-options in-game-page controls player-page dimmed
@@ -18,15 +18,15 @@
 #include <vector>
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/q3/client/q3_adapter.hpp"
+#include "shooters_edge/games/q3/hud/q3_roster.hpp"
+#include "shooters_edge/games/q3/menu/q3_figures.hpp"
+#include "shooters_edge/games/q3/menu/q3_look.hpp"
+#include "shooters_edge/games/q3/menu/q3_pages.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/player_view.hpp"
-#include "shooters_edge/q3/client/q3_adapter.hpp"
-#include "shooters_edge/q3/hud/q3_roster.hpp"
-#include "shooters_edge/q3/menu/q3_figures.hpp"
-#include "shooters_edge/q3/menu/q3_look.hpp"
-#include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 

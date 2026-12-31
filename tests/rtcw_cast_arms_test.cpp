@@ -1,13 +1,13 @@
 // Tests: the weapon a Return to Castle Wolfenstein character fights with
-// (games/shooters_edge/rtcw/server/rtcw_cast_arms.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_cast_arms.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's character weapons: reach, choice, rounds
 // ge:keywords rtcw cast weapon-choice weapon-range ammo refill monster-attack
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_arms.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace {
 

@@ -1,10 +1,11 @@
 // LAB `se-installs`: THE CLASSIC INSTALLS A PLAYER DROPS THE GAME BESIDE. A parent folder holding
-// classic installs (client/install_search.hpp) searched as the window searches the folder it was
-// placed in: each install found by its folder's name or by what it holds, its release told by its
-// packs' sizes (listed for `games`, never played on their own); then, for each, its configs run in
-// the install's own order (client/install_configs.hpp) on a console of its own, the files listed in
-// the order they ran; its search path opened with the bundled client's folder in it; and its start
-// map drawn from the player's start, with its place names counted (client/place_names.hpp).
+// classic installs (client/content/install_search.hpp) searched as the window searches the folder
+// it was placed in: each install found by its folder's name or by what it holds, its release told
+// by its packs' sizes (listed for `games`, never played on their own); then, for each, its configs
+// run in the install's own order (client/content/install_configs.hpp) on a console of its own, the
+// files listed in the order they ran; its search path opened with the bundled client's folder in
+// it; and its start map drawn from the player's start, with its place names counted
+// (client/chat/place_names.hpp).
 //
 // Without `--parent` the installs are our own: a folder for each release known by its packs'
 // sizes (Quake's shareware and registered packs, Quake II's demo and full game, Quake III
@@ -27,7 +28,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "console/console.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -35,13 +36,13 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_configs.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace {
@@ -83,9 +84,9 @@ fs::path fixture_parent() {
 }
 
 // The player's start of `read`: the first single-player start, else the first deathmatch spot.
-bool player_start(const ge::brush::Map& read, sh::Vec3f& at, float& yaw) {
+bool player_start(const ge::bsp::Map& read, sh::Vec3f& at, float& yaw) {
   for (const char* kind : {"info_player_start", "info_player_deathmatch"})
-    for (const ge::brush::Entity& e : read.entities)
+    for (const ge::bsp::Entity& e : read.entities)
       if (e.get("classname") == kind) {
         std::sscanf(e.get("origin").c_str(), "%f %f %f", &at.x, &at.y, &at.z);
         yaw = std::strtof(e.get("angle").c_str(), nullptr);
@@ -110,7 +111,7 @@ void run(gl::Lab& lab) {
   lab.table(t, det);
   if (own && found.size() != std::size(cl::kKnownReleasePacks)) {
     lab.fail("the fixture's installs were not all found",
-             "Read installs_below in client/install_search.cpp. Skill: shooter.");
+             "Read installs_below in client/content/install_search.cpp. Skill: shooter.");
   }
 
   // The configs each runs, in order.
@@ -160,11 +161,11 @@ void run(gl::Lab& lab) {
     map->name = name;
     map->from_file = true;
     map->file.assign(bytes.begin(), bytes.end());
-    ge::brush::Map read;
-    if (map->file.empty() || !ge::brush::read_bsp(map->file, &read, &error)) {
+    ge::bsp::Map read;
+    if (map->file.empty() || !ge::bsp::read_bsp(map->file, &read, &error)) {
       lab.fail(
           std::string(folder).append(": ").append(name).append(" did not read: ").append(error),
-          "Check the install's packs. Skill: brush.");
+          "Check the install's packs. Skill: bsp.");
       continue;
     }
     ge::classic::Locs locs;

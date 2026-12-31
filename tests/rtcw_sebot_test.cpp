@@ -17,21 +17,21 @@
 #include "bot/rtcw/squad_rtcw.hpp"
 #include "bot/squad/squad_games.hpp"
 #include "bot/squad/team.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
-#include "shooters_edge/rtcw/server/rtcw_space.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_space.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cn = shooters_edge::net;
 namespace g3 = ge::gen3;
 namespace gc = ge::classic;

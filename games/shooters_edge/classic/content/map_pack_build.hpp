@@ -1,5 +1,5 @@
 // A MAP PACK BUILT FROM A GAME'S FILES, for every classic game: the map and every file it names
-// (kits/brush/map_needs.hpp: its entities' sounds, models and pictures, its sky box, its
+// (kits/bsp/map_needs.hpp: its entities' sounds, models and pictures, its sky box, its
 // outside wall textures, the files beside it) gathered off the search path into the files of one
 // map pack (engine/vfs/map_pack.hpp).
 //
@@ -20,7 +20,7 @@
 // ge:summary A map pack's files gathered off the search path: packed, installed or missing
 // ge:keywords map-pack map-pak plan_map_pack loose_maps repack map_needs installed missing loose
 // ge:keywords secli-map-pack dependencies
-// ge:skill classic vfs brush
+// ge:skill classic vfs bsp
 // ge:test tests/classic_content_map_pack_build_test.cpp
 #pragma once
 

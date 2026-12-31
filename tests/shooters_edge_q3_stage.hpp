@@ -15,26 +15,26 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_things.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/client/q3_things.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/client/q3_things.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace q3_stage {
 
 namespace cc = ge::classic::content;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace sc = shooters_edge::client;
 
 struct Stage {

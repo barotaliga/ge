@@ -62,7 +62,7 @@ later games), walls always vertical. That turns into 3D cleanly.
    The pegging flags decide where each texture starts.
 4. The convex pieces become brushes: a slab under each floor and above each ceiling, and the void
    outside the one-sided lines sealed. The converter writes them as **the map compiler's source**
-   (`kits/brush/compile/source.hpp`: brushes and entities, the same source a `.map`, a plan or
+   (`kits/bsp/compile/source.hpp`: brushes and entities, the same source a `.map`, a plan or
    an SVG floor plan gives), and the compiler builds a real brush map of it: the tree, the seal
    (a leak is refused with where it is), the faces, the clip hulls for the first classic game's
    move (version 29) or the brushes for Quake II's (version 38), and the light with shadows. From
@@ -166,7 +166,7 @@ lands as one more row of that table and touches no other game's module.
 | Classic (`games/shooters_edge/classic`) | The content row (`content/profile.hpp`) and load order for the family's archives; its items' roles in `item_roles` (the game's `Reads` and `Spawns` lists); its palettes and light maps (14 palettes, 34 light levels) beside Quake's one palette and 64 | GPL-2.0-or-later |
 | `kits/sector/` (new, GPL) | The map reader (binary, extended and text forms) with refusals by line, the converter to the compiler's source, the sector machine (specials and light effects), the 2D move and its blockmap | GPL-2.0-or-later (`LICENSE.md`); the source is read directly |
 | `kits/morph` | The column-post pictures, the sprite families with eight rotations and their mirrors, the textures built from patches | GPL-2.0-or-later |
-| `games/shooters_edge/classicenhance` | The upscaler, depth and glow on sprites and flats; its switches in `games/shooters_edge/classic/enhance_switches.hpp` | GPL-2.0-or-later |
+| `games/shooters_edge/enhance` | The upscaler, depth and glow on sprites and flats; its switches in `games/shooters_edge/classic/enhance_switches.hpp` | GPL-2.0-or-later |
 | Game module (`games/shooters_edge/doom/`, `shooters_edge_doom`, `SE_GAMES=doom`) | Its row of the module table; its rules, monsters and their thinking, weapons' numbers, the specials' table, animated textures and switch pairs by name, its menus and status bar, its settings in its own layer, its input demo format (`.lmp`) | GPL-2.0-or-later (`LICENSE.md`); the source is read directly. Includes plugins only, never another game's module |
 
 What the module table asks of it, by the entries the split names (`/mnt/project-files/m60/b2-map.md`
@@ -195,7 +195,7 @@ The plan was written on 2026-11-15. What the engine has gained since, and what e
 
 | Piece | The plan said | The engine now | The change |
 | --- | --- | --- | --- |
-| Map to 3D | Brushes fed to the trace's hulls and lit by the bake | The map compiler (`kits/brush/compile`): a plan or a `.map` to a version 29 or 38 map with hulls, light and brush entities, and the reader back to source | The converter writes compiler source; no hull or light code of its own |
+| Map to 3D | Brushes fed to the trace's hulls and lit by the bake | The map compiler (`kits/bsp/compile`): a plan or a `.map` to a version 29 or 38 map with hulls, light and brush entities, and the reader back to source | The converter writes compiler source; no hull or light code of its own |
 | Movers | Moving brush models | The movers kit (`mover_motion.hpp`), Quake II's movers on it bit for bit | Sector specials drive the kit's movers |
 | The archive | Lump directory "beside its wads" | `engine/vfs/wad.hpp` reads Quake's `WAD2` only (32-byte entries, typed lumps) | A second reader for the 16-byte `IWAD`/`PWAD` directory and its marker ranges; the ledger's "its archive read" was too strong |
 | Palette and light | Fits a post pass | `engine/vfs/palette.hpp`: one palette and a 64-level colour map (Quake's) | The family's 14 palettes and 34-level map are a second shape; the classic look's banded light (`games/shooters_edge/classic/app/look.hpp`) takes the level count as data |

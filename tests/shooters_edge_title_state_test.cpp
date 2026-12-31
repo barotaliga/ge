@@ -1,10 +1,10 @@
-// Tests: when the window leaves its title (games/shooters_edge/client/title_state.hpp).
+// Tests: when the window leaves its title (games/shooters_edge/client/window/title_state.hpp).
 //
 // ge:summary Tests: a map played with the menu shut leaves the title
 // ge:keywords test title on_title togglemenu newgame
 // ge:skill ui testing
 #include "check.hpp"
-#include "shooters_edge/client/title_state.hpp"
+#include "shooters_edge/client/window/title_state.hpp"
 
 namespace cl = shooters_edge::client;
 

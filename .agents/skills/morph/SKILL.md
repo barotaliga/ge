@@ -9,7 +9,7 @@ description: "Use for kits/morph in gameengine2: classic vertex-animated models 
 sprite files into one view a game or a pipeline can use. It depends on the engine's core only;
 its lab reaches `assets` and `lab` for the model view:
 `ge_add_genre(morph ENGINE core APP assets lab)`. It reads files; it never ships a classic
-asset. The player's own pack is read by `games/shooters_edge/classicenhance`, into their cache.
+asset. The player's own pack is read by `games/shooters_edge/enhance`, into their cache.
 
 | File | What |
 | --- | --- |
@@ -44,8 +44,8 @@ asset. The player's own pack is read by `games/shooters_edge/classicenhance`, in
 - **The second family names its pictures.** Its model lists skin picture files
   (`Model::skin_paths`, `skin_width`/`skin_height`) and its sprite a picture a frame
   (`SpriteFrame::picture`); the reader leaves `skins` and the frames' `indices` empty and the
-  game's adapter reads the pictures (Shooter's Edge's `client/adapter_parts.cpp` `open_model`, a
-  player's default skin in `q2/client/q2_adapter.cpp`). Its seam is a second texture coordinate:
+  game's adapter reads the pictures (Shooter's Edge's `client/module/adapter_parts.cpp` `open_model`, a
+  player's default skin in `games/q2/client/q2_adapter.cpp`). Its seam is a second texture coordinate:
   a view vertex is a (file vertex, coordinate) pair. Its frames have no groups or intervals.
 
 ## Testing

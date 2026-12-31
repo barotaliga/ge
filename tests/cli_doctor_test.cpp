@@ -1,4 +1,4 @@
-// `ge doctor` (engine/cli/doctor.hpp): each rule it holds, broken one at a time in a freshly
+// `ge doctor` (engine/cli/ge/doctor.hpp): each rule it holds, broken one at a time in a freshly
 // scaffolded repo, is reported with what, where and a next action that itself reads as a prompt;
 // and a repo that breaks none is clean.
 //
@@ -12,9 +12,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/diagnostic.hpp"
-#include "cli/doctor.hpp"
-#include "cli/scaffold.hpp"
+#include "cli/ge/diagnostic.hpp"
+#include "cli/ge/doctor.hpp"
+#include "cli/ge/scaffold.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

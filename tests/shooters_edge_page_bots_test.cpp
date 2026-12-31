@@ -13,7 +13,7 @@
 #include "bot/q1/match.hpp"
 #include "bot/q1/squad_q1.hpp"
 #include "check.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/server/lobby.hpp"
 #include "vfs/pak.hpp"
 
@@ -28,7 +28,7 @@ TEST(bots_join_a_pages_match_at_a_button_and_the_match_begins) {
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
   cl::SearchPath files;
   CHECK_MSG(cl::add_archive(files, "halls.pak", std::move(pak), error), error);
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
 
   se::PageBots bots;  // before the match: a closing match still sends on the bots' network

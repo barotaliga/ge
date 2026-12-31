@@ -27,7 +27,7 @@
 #include "bot/squad/mount.hpp"
 #include "bot/squad/nav_job.hpp"
 #include "core/num_text.hpp"
-#include "progs/text.hpp"
+#include "quakec/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/bots/talk.hpp"
@@ -52,7 +52,7 @@ std::string nav_hex(uint64_t h) {
 }
 
 namespace cl = ge::classic::content;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 constexpr double kHz = 1000.0 / bt::kPilotMsec;
 constexpr int64_t kReadyAfterUs = 2000000;  // set up this long before it says `ready`

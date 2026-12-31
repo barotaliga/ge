@@ -1,9 +1,10 @@
-// Shooter's Edge's face on the replay file version 2 (games/shooters_edge/client/demo_v2.hpp):
-// every recording comes back byte for byte (multiview walked and field-coded, client and
-// single-player kept as bytes); a multiview recording packs smaller than zstd alone; a recording
-// cut short keeps its last bytes; a file cut short gives back its whole blocks; another game's file
-// is refused; the demo player opens a replay file as the recording it holds; a packed match carries
-// the hub's words (map, mode, server, players, teams, scores).
+// Shooter's Edge's face on the replay file version 2
+// (games/shooters_edge/client/demos/demo_v2.hpp): every recording comes back byte for byte
+// (multiview walked and field-coded, client and single-player kept as bytes); a multiview recording
+// packs smaller than zstd alone; a recording cut short keeps its last bytes; a file cut short gives
+// back its whole blocks; another game's file is refused; the demo player opens a replay file as the
+// recording it holds; a packed match carries the hub's words (map, mode, server, players, teams,
+// scores).
 //
 // ge:summary Tests: classic recordings to replay v2 and back byte exact, smaller, cut, refused
 // ge:keywords test replay-v2 face multiview round-trip pack unpack cut truncated
@@ -16,9 +17,9 @@
 
 #include "check.hpp"
 #include "replay/stream.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "vfs/zstd.hpp"
 
 namespace se = shooters_edge::client;

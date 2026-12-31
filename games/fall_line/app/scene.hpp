@@ -1,9 +1,9 @@
 // FALL LINE'S THINGS ON THE MOUNTAIN, as instance families (render/instances.hpp): the FOREST,
 // every tree of the map placed once at load, and the FIGURES, every racer drawn as the skier
-// model (kits/skier/assets/skier, compiled into the game) placed every frame where the run puts
-// him. The trees are the mountain's own (mountain/app/trees.hpp: five forms, four variants a
-// form, three LODs, the snow on the boughs, every kind in its colours), unit shapes (1 m tall with
-// a crown 1 m in radius) scaled by each tree's height and crown.
+// model (games/fall_line/kits/skier/assets/skier, compiled into the game) placed every frame where
+// the run puts him. The trees are the mountain's own (mountain/app/trees.hpp: five forms, four
+// variants a form, three LODs, the snow on the boughs, every kind in its colours), unit shapes (1 m
+// tall with a crown 1 m in radius) scaled by each tree's height and crown.
 //
 // A FIGURE is a skinned mesh, and a skinned mesh is one pose (render/skinning.hpp): the family
 // holds one mesh a racer, each the model's mesh at bind packed into the poser's reach

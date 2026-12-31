@@ -1,7 +1,8 @@
-// LAB `se-q2-ctf`: QUAKE II'S CAPTURE THE FLAG ON OUR SERVER (q2/server/q2_ctf.hpp). One round is
-// staged and pictured as a player of the red side sees it: the menu a newcomer picks his side from,
-// his base with its flag and a mate, the blue player who has just taken it, the scoreboard once red
-// has brought blue's home, the four techs, and the grapple with its hook in a wall.
+// LAB `se-q2-ctf`: QUAKE II'S CAPTURE THE FLAG ON OUR SERVER (games/q2/server/q2_ctf.hpp). One
+// round is staged and pictured as a player of the red side sees it: the menu a newcomer picks his
+// side from, his base with its flag and a mate, the blue player who has just taken it, the
+// scoreboard once red has brought blue's home, the four techs, and the grapple with its hook in a
+// wall.
 //
 // Without `--game` the round is played on a hall built here and each moment is a plan of what the
 // bar's program draws, with the captures, points and stats as deterministic metrics, so CI needs no
@@ -19,8 +20,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
@@ -28,30 +29,30 @@
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q2/client/q2_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_ctf.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_screens.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/q2_bar_plan.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/client/q2_bar.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_ctf.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 #include "ui/draw.hpp"
 #include "ui/raster.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 namespace gl = ge::lab;
@@ -317,8 +318,8 @@ void run(gl::Lab& lab) {
     lab.note("No GPU adapter on this machine: no pictures.");
     return;
   }
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -412,7 +413,7 @@ const gl::LabSpec kSpec{
     "se-q2-ctf",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "Quake II's capture the flag on our server: q2/server/q2_ctf*.cpp",
+    "Quake II's capture the flag on our server: games/q2/server/q2_ctf*.cpp",
     "shooter",
     "Does a round of capture the flag look and score as a player of it expects: the menu, the "
     "flags, the carrier, the bar and the scoreboard?",

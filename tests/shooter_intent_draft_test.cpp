@@ -10,14 +10,14 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/compile.hpp"
-#include "brush/compile/plan.hpp"
-#include "brush/read.hpp"
+#include "bsp/compile/compile.hpp"
+#include "bsp/compile/plan.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
 #include "shooter/intent_draft.hpp"
 
-namespace br = ge::brush;
-namespace mc = ge::brush::mapc;
+namespace br = ge::bsp;
+namespace mc = ge::bsp::mapc;
 namespace sh = ge::shooter;
 
 namespace {

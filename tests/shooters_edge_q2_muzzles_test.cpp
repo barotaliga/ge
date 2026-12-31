@@ -1,6 +1,7 @@
-// Tests: where Quake II's monsters' shots leave from (games/shooters_edge/q2/defs/q2_muzzles.hpp,
-// q2/server/q2_monster_muzzle.cpp): the gun's own place for each kind and shot, every barrel of a
-// rack, a muzzle past a wall, and the berserker's two blows on their own frames.
+// Tests: where Quake II's monsters' shots leave from
+// (games/shooters_edge/games/q2/defs/q2_muzzles.hpp, games/q2/server/q2_monster_muzzle.cpp): the
+// gun's own place for each kind and shot, every barrel of a rack, a muzzle past a wall, and the
+// berserker's two blows on their own frames.
 //
 // ge:summary Tests: Quake II's monsters' muzzles, racks, blocked muzzles, the berserker's frames
 // ge:keywords test q2 monster muzzle gun-place flash-value barrel berserker
@@ -13,24 +14,24 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #if SE_BUILT_Q1
-#include "shooters_edge/q1/defs/q1_muzzles.hpp"
+#include "shooters_edge/games/q1/defs/q1_muzzles.hpp"
 #endif
-#include "shooters_edge/q2/defs/q2_muzzles.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_monster_ai.hpp"
-#include "shooters_edge/q2/server/q2_monsters.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_muzzles.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_monster_ai.hpp"
+#include "shooters_edge/games/q2/server/q2_monsters.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace ro = ge::classic::roster;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

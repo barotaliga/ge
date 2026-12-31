@@ -1,5 +1,5 @@
 // Tests: the campaign's characters' bodies played
-// (games/shooters_edge/rtcw/server/rtcw_campaign_anims.hpp).
+// (games/shooters_edge/games/rtcw/server/rtcw_campaign_anims.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's campaign pain, death and scripted clips
 // ge:keywords rtcw campaign animation pain death playanim clearanim anim_condition resetscript

@@ -1,9 +1,9 @@
-// kits/skier/app/tracks.hpp: the prints a skier's skis lay. The first frame lays nothing (the
-// pen goes down), the next two capsules a stance apart from where the skis were to where they
-// are; the outside ski of a turn the deeper, a carve narrower and a skid wider and shallower than
-// a flat ski running straight; a scuff on the piste and a furrow in loose snow; nothing in the
-// air, nothing for a move too short to see or too long to be a track, and one wide print for a
-// body sliding on the snow.
+// games/fall_line/kits/skier/app/tracks.hpp: the prints a skier's skis lay. The first frame lays
+// nothing (the pen goes down), the next two capsules a stance apart from where the skis were to
+// where they are; the outside ski of a turn the deeper, a carve narrower and a skid wider and
+// shallower than a flat ski running straight; a scuff on the piste and a furrow in loose snow;
+// nothing in the air, nothing for a move too short to see or too long to be a track, and one wide
+// print for a body sliding on the snow.
 //
 // ge:summary Tests for the skis' prints: stance, outside ski, carve, skid, snow, air, reset, body
 // ge:keywords test tracks ski_prints ski_load prints outside-ski carve skid furrow scuff

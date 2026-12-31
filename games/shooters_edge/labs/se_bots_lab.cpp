@@ -28,7 +28,7 @@
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 
 namespace {
 

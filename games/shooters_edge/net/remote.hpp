@@ -4,8 +4,8 @@
 //
 // HOW IT IS MADE: the protocol is the QuakeWorld client's (qw_client.hpp: the challenge, the
 // connect, the signon, the moves, the downloads), driven by the window's hands in place of a
-// script; and what the server sends is read as a client recording of it (client/demo.hpp), so the
-// window draws a game it plays exactly as it draws one it watches: the map, the entities, the
+// script; and what the server sends is read as a client recording of it (client/demos/demo.hpp), so
+// the window draws a game it plays exactly as it draws one it watches: the map, the entities, the
 // other players, the status, the sounds and the printed lines all come off the `DemoState` the
 // recording's reader keeps. The recording is the client's own (qw_record.hpp's
 // `ClientRecorder` on its `record`), fed to the reader as it grows and dropped as it is read.
@@ -30,9 +30,9 @@
 // THE EASY JUMP: with `cl_speedjump 1` when joining, the user info says so (the server, its admins
 // and the players see the help is on), and the client strafes for the player on every server
 // (shooter/speedjump_assist.hpp) off its newest prediction: at the share the server granted him
-// alone (his own `*speedjump`, q1/net/qw_admin.hpp), else at the server's `pm_speedjump` where
-// its server info states one (ours always do; 0 turns it off), else at `kStockShare` of the best
-// strafe's gain. The drawn view turns by `Remote::speedjump_view` of the swing
+// alone (his own `*speedjump`, games/q1/net/qw_admin.hpp), else at the server's `pm_speedjump`
+// where its server info states one (ours always do; 0 turns it off), else at `kStockShare` of the
+// best strafe's gain. The drawn view turns by `Remote::speedjump_view` of the swing
 // (`cl_speedjump_view`). It needs `cl_predict 1`. Changed later, `cl_speedjump` acts next join.
 //
 // THE OTHER PLAYERS are run forward from their newest record (genres/shooter/predict.hpp's
@@ -46,7 +46,7 @@
 // VOICE (`cl_voip 1` when joining): the client asks for voice; the voices the server routes to the
 // player are kept in the live recording (qw_record.hpp's `live`) and heard as a demo's are,
 // his own left out. While `+voip` is held he speaks the microphone the window hands to
-// `remote_mic`. Our server of Quake II alike (q2/net/q2_client.hpp's voice).
+// `remote_mic`. Our server of Quake II alike (games/q2/net/q2_client.hpp's voice).
 //
 // ge:summary The window joined to a server of any game, driven by hands and drawn as a demo
 // ge:keywords remote-client connect disconnect join-server qw-client live-demo network-play
@@ -89,11 +89,11 @@
 #include "shooters_edge/classic/predict_original.hpp"
 #include "shooters_edge/classic/protocol/stuff_filter.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/client/chat_ignore.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/join_shown.hpp"
-#include "shooters_edge/client/own_missiles.hpp"
+#include "shooters_edge/client/chat/chat_ignore.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/held/own_missiles.hpp"
+#include "shooters_edge/client/join/join_shown.hpp"
+#include "shooters_edge/client/window/controls.hpp"
 #include "shooters_edge/net/join_config.hpp"
 #include "shooters_edge/net/join_game.hpp"
 #include "shooters_edge/net/joined_end.hpp"
@@ -201,7 +201,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // `fullinfo`'s keys no window setting holds, sent in the user info at the next join.
   std::vector<std::pair<std::string, std::string>> extra_info;
   // Joined to a server: its game's module (net_module.hpp; null: none), whose state on this remote
-  // holds its client (Quake's: q1/net/q1_join.hpp).
+  // holds its client (Quake's: games/q1/net/q1_join.hpp).
   const NetModule* joined = nullptr;
   // The window's game's module (null: none built for it): `connect` speaks its protocol (its port
   // when none is given).
@@ -267,9 +267,10 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool console_held =
       false;  // the console held over the screen while joining (remote_console_foot)
   bool ahead_from_held = false;  // the acknowledged state's jump button was held
-  client::OwnMissiles missiles;  // cl_predict_projectiles (client/own_missiles.hpp), both games
-  int missiles_level = -1;       // the level they fly in (DemoState::levels)
-  bool predict_jump = true;      // cl_predict_jump: the jump's sound played as predicted
+  client::OwnMissiles
+      missiles;              // cl_predict_projectiles (client/held/own_missiles.hpp), both games
+  int missiles_level = -1;   // the level they fly in (DemoState::levels)
+  bool predict_jump = true;  // cl_predict_jump: the jump's sound played as predicted
   // cl_predict_teleport: the level's teleporters (shooters_edge/classic/teleporters.hpp,
   // `remote_teleporters`) taken in the prediction, so the window draws the far end and turns the
   // view the command the player walks in; the guess the server has not answered
@@ -350,9 +351,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   std::function<void(const std::string& server, const std::string& map, uint32_t sum)> keep_choice;
   // A Quake II download cut short, held in the game's folder to be resumed (Q2ClientConfig::held).
   ge::classic::content::HeldDownloads held;
-  // What a server stuffed that the client does not answer itself (q2/net/q2_client.hpp's and
-  // q1/net/qw_client.hpp's `to_run`), for the window's console to run as the server's; taken each
-  // frame.
+  // What a server stuffed that the client does not answer itself (games/q2/net/q2_client.hpp's and
+  // games/q1/net/qw_client.hpp's `to_run`), for the window's console to run as the server's; taken
+  // each frame.
   std::vector<std::string> stuffed_run;
   std::vector<std::string> own_run;  // lines the player set to run at a moment, as his own
   // A screenshot the server asked for (qw_client.hpp `ClientUpload`): the window's frame grabbed
@@ -363,7 +364,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool snap_grabbing = false;
   bool allow_snap = true;  // scr_allowsnap
   // The game's mounted files (null: not told), for a module whose servers check a client's
-  // packs (Quake III Arena's: q3/net/q3_remote.hpp).
+  // packs (Quake III Arena's: games/q3/net/q3_remote.hpp).
   const ge::vfs::SearchPath* packs_from = nullptr;
   // The window's packs changed to the single player or the multiplayer program's, true when they
   // were not mounted yet (NetModule::remote_multiplayer); null: the window holds what it opened.
@@ -405,11 +406,11 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;
   double tick_frac_us = 0;
-  // The way in as the game's own connecting screen shows it (client/join_shown.hpp), set by a
+  // The way in as the game's own connecting screen shows it (client/join/join_shown.hpp), set by a
   // game's join that draws one; false (or unset): nothing to show, the console tells the join.
   std::function<bool(client::JoinShown&)> join_shown;
   // The file coming while the console tells the join, since when and with what already here
-  // (`remote_console_foot` keeps it), for the words drawn over it (client/download_box.hpp).
+  // (`remote_console_foot` keeps it), for the words drawn over it (client/join/download_box.hpp).
   std::optional<client::JoinShown> coming;
   int64_t coming_since_us = 0;
   // Quake II's `net_clientport`: the port `own` is bound to (-1 any free one), opened again on
@@ -451,9 +452,9 @@ bool remote_connect(Remote& r, const std::string& address, const JoinConfig& cfg
 // own protocol when `r.game` names one.
 void remote_start(Remote& r, gn::Transport& t, const gn::Address& server, const JoinConfig& cfg);
 // THE FIRST FOLLOW, for a game whose server holds a spectator's camera (Quake II's, Quake III
-// Arena's; QuakeWorld's client holds its own, q1/net/qw_follow.hpp): true when a spectator who has
-// just joined should ask the server for a player to follow. `free` he flies free, `players` the
-// others in the game. Asked every two seconds, three times at most until their number changes;
+// Arena's; QuakeWorld's client holds its own, games/q1/net/qw_follow.hpp): true when a spectator
+// who has just joined should ask the server for a player to follow. `free` he flies free, `players`
+// the others in the game. Asked every two seconds, three times at most until their number changes;
 // over once he follows somebody, or presses or moves himself.
 bool follow_due(Remote& r, bool free, int players);
 // Logs in by the account file at `path` on every server whose master it names (the window's: the
@@ -485,10 +486,10 @@ void remote_login_from(Remote& r, const std::string& path, int64_t (*unix_us)(),
 // brushes, are what a server of Quake II's prediction traces; `level`, its BSP view, gives the
 // teleporters it foresees (`remote_teleporters`; nullptr: left as they are).
 void remote_world(Remote& r, const std::vector<sh::BrushModel>* models,
-                  const ge::brush::Map* brushes = nullptr, const ge::brush::Map* level = nullptr);
+                  const ge::bsp::Map* brushes = nullptr, const ge::bsp::Map* level = nullptr);
 // The level's teleporters the prediction foresees (shooters_edge/classic/teleporters.hpp), off its
 // BSP view (nullptr: none), for a server of either game.
-void remote_teleporters(Remote& r, const ge::brush::Map* level);
+void remote_teleporters(Remote& r, const ge::bsp::Map* level);
 // Leaves: the server told (a disconnect, three times), the socket closed, the state cleared.
 void remote_disconnect(Remote& r);
 // Another game loaded in the window: the server joined plays the game left, so the window leaves

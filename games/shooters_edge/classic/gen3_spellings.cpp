@@ -62,7 +62,7 @@ void spell_settings(con::Cvars& v) {
       {"s_initsound", "s_enable"},
       {"con_notifytime", "con_notify_time"},
       {"logfile", "con_logfile"},
-      // the graph along the bottom of the screen (client/screen_2d.hpp)
+      // the graph along the bottom of the screen (client/hud/screen_2d.hpp)
       {"timegraph", "scr_timegraph"},
       {"debuggraph", "scr_debuggraph"}};
   for (const auto& p : kSpellings)

@@ -1,7 +1,7 @@
-// Tests: the game's own sounds under the classic names (client/own_sounds.hpp): the asset map's
-// sound rows read (comments, model and set rows skipped, a broken row refused with its line), the
-// tree's map and recordings mounted, and three sebot clients fighting on the halls heard through
-// them: the fight's sounds played, no name on its sound list missing a recording.
+// Tests: the game's own sounds under the classic names (client/sound/own_sounds.hpp): the asset
+// map's sound rows read (comments, model and set rows skipped, a broken row refused with its line),
+// the tree's map and recordings mounted, and three sebot clients fighting on the halls heard
+// through them: the fight's sounds played, no name on its sound list missing a recording.
 //
 // ge:summary Tests: the game's own WAVs under the classic names, and a sebot fight heard
 // ge:keywords test own-sounds assetmap sound-map arena bots fight heard silent
@@ -14,10 +14,10 @@
 #include "audio/synth.hpp"
 #include "bot/q1/listen_beside.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_sound.hpp"
-#include "shooters_edge/client/own_sounds.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_sound.hpp"
+#include "shooters_edge/client/sound/own_sounds.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -62,7 +62,7 @@ TEST(the_tree_s_recordings_mount_under_the_classic_names) {
 }
 
 TEST(a_sebot_fight_on_the_halls_is_heard_through_the_game_s_own_recordings) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::SearchPath files;

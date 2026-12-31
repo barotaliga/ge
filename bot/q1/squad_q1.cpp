@@ -11,12 +11,12 @@
 
 #include "bot/brain/map_nav.hpp"
 #include "bot/q1/mirror.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/net/qw_record.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/net/qw_record.hpp"
 
 namespace shooters_edge::net {
 

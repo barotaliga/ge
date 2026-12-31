@@ -1,7 +1,7 @@
 // Quake II's server on the native protocol (net/native.hpp): sv_protocol's three modes, a sealed
 // node joined with a token, the entities as snapshots written back into each frame and the moves
-// as the replication's inputs (q2/net/q2_native_ents.hpp), our client beside a classic one on the
-// one port.
+// as the replication's inputs (games/q2/net/q2_native_ents.hpp), our client beside a classic one on
+// the one port.
 //
 // ge:summary Test: Quake II's server on the native protocol: sv_protocol, sealed joins, entities
 // ge:keywords test q2 sv_protocol native-protocol hybrid tunnel sealed-node native-entities
@@ -14,12 +14,12 @@
 #include "check.hpp"
 #include "net/token.hpp"
 #include "net/tunnel.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_net_server.hpp"
+#include "shooters_edge/games/q2/net/q2_remote.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_net_server.hpp"
-#include "shooters_edge/q2/net/q2_remote.hpp"
 #include "shooters_edge_q2_rig.hpp"
 
 namespace {
@@ -32,8 +32,8 @@ using q2_rig::rig;
 using q2_rig::run;
 
 // The rig's hall with sixteen places to start and a hundred things lying in it, all in sight.
-std::shared_ptr<const ge::brush::Map> full_hall() {
-  ge::brush::BrushWorld w;
+std::shared_ptr<const ge::bsp::Map> full_hall() {
+  ge::bsp::BrushWorld w;
   w.models.resize(1);
   auto& m = w.models[0];
   m.push_back(q2_rig::box(-1024, -1024, -16, 1024, 1024, 0));
@@ -50,9 +50,9 @@ std::shared_ptr<const ge::brush::Map> full_hall() {
     put("item_health_large", -900 + 180 * (i % 10), -600 + 150 * (i / 10));
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK_MSG(ge::brush::write_brush_world(w, &bytes, &error), error);
-  auto map = std::make_shared<ge::brush::Map>();
-  CHECK_MSG(ge::brush::read_bsp(bytes, map.get(), &error), error);
+  CHECK_MSG(ge::bsp::write_brush_world(w, &bytes, &error), error);
+  auto map = std::make_shared<ge::bsp::Map>();
+  CHECK_MSG(ge::bsp::read_bsp(bytes, map.get(), &error), error);
   return map;
 }
 
@@ -95,9 +95,10 @@ TEST(sv_protocol_serves_ours_through_the_node_and_classic_clients_as_it_says) {
   CHECK_MSG(error.find("sv_protocol") != std::string::npos, error);
 }
 
-// Through the node our client's entities come as snapshots (q2/net/q2_native_ents.hpp) and are
-// written back into each frame it reads: once the world is still, it holds every entity a classic
-// client beside it holds, each in the same place with the same model, and its frames carried none.
+// Through the node our client's entities come as snapshots (games/q2/net/q2_native_ents.hpp) and
+// are written back into each frame it reads: once the world is still, it holds every entity a
+// classic client beside it holds, each in the same place with the same model, and its frames
+// carried none.
 TEST(a_q2_client_through_the_node_reads_its_entities_off_the_snapshots) {
   for (const int protocol : {34, 36}) {
     cn::Q2NetConfig cfg;

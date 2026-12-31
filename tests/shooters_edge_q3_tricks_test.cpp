@@ -19,25 +19,25 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/bot_world.hpp"
 #include "gen3/botmap.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/server/q3_brain_mind.hpp"
-#include "shooters_edge/q3/server/q3_brain_tricks.hpp"
-#include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_missile_ahead.hpp"
-#include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/server/q3_brain_mind.hpp"
+#include "shooters_edge/games/q3/server/q3_brain_tricks.hpp"
+#include "shooters_edge/games/q3/server/q3_game.hpp"
+#include "shooters_edge/games/q3/server/q3_missile_ahead.hpp"
+#include "shooters_edge/games/q3/server/q3_rules.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace gn = ge::gen3;
 namespace sh = ge::shooter;

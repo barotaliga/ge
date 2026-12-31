@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "play/level_run.hpp"
 #include "shooterbots/solo_game.hpp"
@@ -21,7 +21,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
 namespace sl = shooters_edge::labs;

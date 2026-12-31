@@ -48,7 +48,7 @@
 #include <utility>
 #include <vector>
 
-#include "progs/localized.hpp"
+#include "quakec/localized.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooters_edge/classic/content/map_groups.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
@@ -81,7 +81,8 @@ struct SearchPath {
   // How many of them, from the first, are another game's, under the played game's (classic remix):
   // its scripts are read apart from the played game's and only add to them (materials.hpp).
   size_t guest_sources = 0;
-  bool loose_first = true;  // the game folder's loose files on disk win (client/load_order.hpp)
+  bool loose_first =
+      true;  // the game folder's loose files on disk win (client/content/load_order.hpp)
   // Joined to a server that checks packs: a file outside the packs is read only when it is of the
   // kinds such a server lets through (`pure_loose_kind`); every other name comes from a pack.
   bool pure = false;
@@ -103,7 +104,7 @@ struct SearchPath {
   // what is mounted is (the enhancer reads the game as its packs have it).
   std::shared_ptr<OwnShelf> own_shelf = std::make_shared<OwnShelf>();
   // The enhanced cache made for this path as it was opened, where none is kept on disk (a hub's
-  // page: classicenhance/letters_cache.hpp); "" none, and the kept one is found by the packs'
+  // page: enhance/letters_cache.hpp); "" none, and the kept one is found by the packs'
   // bytes (classic/enhance/cached.hpp's `content_cache`). Copies share it.
   std::shared_ptr<std::string> made_cache = std::make_shared<std::string>();
 };
@@ -209,7 +210,7 @@ std::span<const uint8_t> map_lit(
     const SearchPath& path, std::string_view map, std::vector<uint8_t>& store, std::string* found,
     const ge::classic::content::Profile& content = ge::classic::content::q1_profile());
 
-// THE SKY BOX `name`'s six pictures, in the order rt, bk, lf, ft, up, dn (brush/app/sky_box.hpp):
+// THE SKY BOX `name`'s six pictures, in the order rt, bk, lf, ft, up, dn (bsp/app/sky_box.hpp):
 // each the first of `env/<name><suffix>`, `gfx/env/<name><suffix>`, `env/<name>_<suffix>` and
 // `gfx/env/<name>_<suffix>` the files hold as a .tga, .png, .jpg or .pcx, in that order, its bytes
 // and path kept. True when all six are there; false with `missing` the first one's suffix not
@@ -268,7 +269,7 @@ std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path,
 // The same, then each mission pack's folder mounted over the base (profile.hpp's
 // `find_pack`: Quake's, Quake II's and Quake III Arena's Team Arena) with its numbered packs in
 // order (`pak<n>.pak`, or `pak<n>.pk3` for a full-colour game's): the key of the cache made
-// from the mission pack laid over the base game (`classicenhance run <the pack's folder>`).
+// from the mission pack laid over the base game (`enhance run <the pack's folder>`).
 // Equal to `content_packs` with no mission pack mounted.
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path);
 // The same of `game` alone, whatever other games are mounted: its base folder's packs and those of
@@ -298,10 +299,10 @@ bool classic_save_name(std::string& name);
 // when there is neither (an empty slot).
 std::string save_label(const SearchPath& path, const std::string& name);
 
-// THE RELEASE'S WORDS BY KEY (progs/localized.hpp): `localization/loc_english.txt` found loose or
+// THE RELEASE'S WORDS BY KEY (quakec/localized.hpp): `localization/loc_english.txt` found loose or
 // in an archive on the search path, else inside the release's own archive (a `*.kpf`, a zip) in
 // the folder that holds the game folder, where the re-release keeps it. Null when neither has it
 // (a release that prints words, not keys). Read once a folder and shared: each archive whole.
-std::shared_ptr<const ge::progs::LocalizedText> localized_text(const SearchPath& path);
+std::shared_ptr<const ge::quakec::LocalizedText> localized_text(const SearchPath& path);
 
 }  // namespace ge::classic::content

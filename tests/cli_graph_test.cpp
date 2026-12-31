@@ -1,4 +1,4 @@
-// `ge graph` (engine/cli/graph.hpp): a series file charted to PNG and SVG with its spike as a
+// `ge graph` (engine/cli/ge/graph.hpp): a series file charted to PNG and SVG with its spike as a
 // note, two files overlaid on one chart, a spans file as a timeline and zone boxes, and a usage
 // error for an unknown kind.
 //
@@ -9,8 +9,8 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/finding.hpp"
-#include "cli/graph.hpp"
+#include "cli/ge/finding.hpp"
+#include "cli/ge/graph.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

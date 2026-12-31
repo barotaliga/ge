@@ -1,11 +1,11 @@
-// ANOTHER GAME'S FLAMETHROWER in Quake's rules (classic remix, games/shooters_edge/q1/server/
+// ANOTHER GAME'S FLAMETHROWER in Quake's rules (classic remix, games/shooters_edge/games/q1/server/
 // rules_common_flame.cpp), the labs' sample in the lightning gun's slot: how far and how fast it
 // burns, what a wall and water do to it, how a body goes on burning; and the client's own throw of
-// the same fire (client/thrown_fire.hpp), which must be where the rules' flames are.
+// the same fire (client/effects/thrown_fire.hpp), which must be where the rules' flames are.
 //
 // ge:summary Tests: a lent flamethrower in Quake: reach, pace, walls, water, burning, client fire
 // ge:keywords test flamethrower lent-remix cr_items burning thrown-fire ge_flame flame-stream
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -14,12 +14,12 @@
 
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooters_edge/client/thrown_fire.hpp"
+#include "shooters_edge/client/effects/thrown_fire.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/lent_sample.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/lent_remix.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
@@ -27,7 +27,7 @@ namespace {
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

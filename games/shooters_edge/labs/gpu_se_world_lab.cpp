@@ -5,7 +5,7 @@
 // texture's animation, the effects (an explosion, a rocket's trail, a hit, a teleport, lava thrown
 // up, with their dynamic lights) in both looks, the screen's blends, and the sky a switch
 // (r_skies: our sky, or the pack's under the modern look). Every view is drawn culled
-// (the eye's potentially visible set, then the frustum; brush/app/bsp_cull.hpp); and the GPU's
+// (the eye's potentially visible set, then the frustum; bsp/app/bsp_cull.hpp); and the GPU's
 // half of the cull (the frustum, the set off) must draw the same pixels as drawing
 // every face that faces the eye (a flat solid face seen from behind is drawn by no view). The set
 // is the map's own data and not held so: the arena's rooms see two doorways deep, so a face three
@@ -14,7 +14,7 @@
 // (`add_unenhanced_picture_cvars`, `hold_level_zero`) drawn from every view beside QUALITY 0's,
 // which must not differ by one pixel.
 //
-// Without `--pak` the map is the lab's own arena (the brush plugin's sample fixture with a light
+// Without `--pak` the map is the lab's own arena (the bsp plugin's sample fixture with a light
 // that flickers and a wall that animates), so CI needs no game data, and the arena again with a
 // `.lit` file of its own (`arena-lit`: its light tinted amber to blue across the map) for the
 // map's coloured light, and with a sky box of its own (`arena-sky`, six pictures made here); with
@@ -36,12 +36,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/app/bsp_draw.hpp"
-#include "brush/app/bsp_sky.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/app/sky_box.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/bsp_draw.hpp"
+#include "bsp/app/bsp_sky.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/app/sky_box.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -63,8 +63,8 @@ namespace {
 
 namespace gl = ge::lab;
 namespace gr = ge::render;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace ls = ge::lab::liquid_scene;
 namespace fx = shooters_edge::effects;
 namespace lk = shooters_edge::look;
@@ -358,8 +358,7 @@ void run(gl::Lab& lab) {
   if (!own) {
     std::string err;
     if (!ba::read_pack(lab.arg("pak"), &pack, &err)) {
-      lab.fail(err,
-               "Pass --pak=<a pack file> holding maps/*.bsp and gfx/palette.lmp. Skill: brush.");
+      lab.fail(err, "Pass --pak=<a pack file> holding maps/*.bsp and gfx/palette.lmp. Skill: bsp.");
       return;
     }
     const auto pal = ba::pack_file(pack, "gfx/palette.lmp");
@@ -372,15 +371,13 @@ void run(gl::Lab& lab) {
     std::vector<uint8_t> bytes;
     std::string err;
     if (!br::write_bsp(fixture, br::Family::v29, &bytes, &err)) {
-      lab.fail("the arena did not write: " + err,
-               "Read brush/fixture.cpp's refusal. Skill: brush.");
+      lab.fail("the arena did not write: " + err, "Read bsp/fixture.cpp's refusal. Skill: bsp.");
       return;
     }
     // The arena again beside its own `.lit` (arena_lit), so the coloured light is held too.
     br::Map read;
     if (!br::read_bsp(bytes, &read, &err)) {
-      lab.fail("the arena did not read back: " + err,
-               "Read brush/read.cpp's refusal. Skill: brush.");
+      lab.fail("the arena did not read back: " + err, "Read bsp/read.cpp's refusal. Skill: bsp.");
       return;
     }
     const std::vector<uint8_t> lit = arena_lit(read);
@@ -420,7 +417,7 @@ void run(gl::Lab& lab) {
     const std::span<const uint8_t> lit = ba::pack_file(pack, lit_path);
     std::string refused;
     if (!ba::load_scene(pack, paths[i], palette, &m->scene, &err, {}, lit, &refused)) {
-      lab.fail(paths[i] + ": " + err, "Check the map's name in the pack (--maps). Skill: brush.");
+      lab.fail(paths[i] + ": " + err, "Check the map's name in the pack (--maps). Skill: bsp.");
       return;
     }
     if (!refused.empty()) lab.note(lit_path.append(": ").append(refused));
@@ -527,7 +524,7 @@ void run(gl::Lab& lab) {
   }
   if (!f.pipelines.finish(d)) {
     lab.fail("the world pass's pipelines did not build",
-             "Read the gpu: lines above (kits/brush/app/*.wgsl, engine/render). Skill: render.");
+             "Read the gpu: lines above (kits/bsp/app/*.wgsl, engine/render). Skill: render.");
     return;
   }
   ge::gpu::end_load(d);
@@ -799,7 +796,7 @@ void run(gl::Lab& lab) {
               "build without classic enhance",
           "Read games/shooters_edge/menu/quality.cpp (hold_level_zero, level 0's row) and "
           "shooters_edge/classic/app/look.cpp's world_options for a setting one side reads. Skill: "
-          "classicenhance.");
+          "enhance.");
   }
   ls::checked(lab, int(d.errors.load()), int(d.pipelines_after_load));
 }
@@ -808,7 +805,7 @@ const gl::LabSpec kSpec{
     "se-world",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/app (looks, effects) over kits/brush/app (the world's renderer, cull)",
+    "games/shooters_edge/app (looks, effects) over kits/bsp/app (the world's renderer, cull)",
     "shooter",
     "Does Shooter's Edge's world read in both looks from every named view, with its light styles, "
     "animated textures, effects, dynamic lights and blends, does the cull draw the same "

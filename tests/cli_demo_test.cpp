@@ -1,4 +1,4 @@
-// Tests: `ge demo pack` and `ge demo unpack` (engine/cli/demo.hpp). A recording packed to
+// Tests: `ge demo pack` and `ge demo unpack` (engine/cli/ge/demo.hpp). A recording packed to
 // `<name>z` unpacks to the same bytes; a tar.gz, a zip and a gzip holding one are unpacked to the
 // recording's own name; the names; and the refusals: a missing file, a packed file packed again, a
 // bad level, a plain file unpacked, an archive of two.
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/demo.hpp"
+#include "cli/ge/demo.hpp"
 #include "temp_dir.hpp"
 #include "vfs/tar.hpp"
 #include "vfs/unpack.hpp"

@@ -18,17 +18,17 @@
 
 #include "bot/q1/listen_beside.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/lobby_console.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/lobby_console.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/lobby_screen.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/lobby.hpp"
 
 namespace {
@@ -119,12 +119,12 @@ TEST(only_the_leader_starts_and_too_few_players_wait) {
 }
 
 int frags_of(const cl::Listen& l, int slot) {
-  return static_cast<int>(ge::progs::as_float(*ge::progs::entity_field(
-      shooters_edge::server::qc_of(*l.rules)->q.vm, slot + 1, ge::progs::kFFrags)));
+  return static_cast<int>(ge::quakec::as_float(*ge::quakec::entity_field(
+      shooters_edge::server::qc_of(*l.rules)->q.vm, slot + 1, ge::quakec::kFFrags)));
 }
 
 TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   // The halls, hosted on the simulated network for three sebot clients to join.
@@ -178,8 +178,8 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   const sh::Vec3f bot_now = l.server->sv.edicts[2].origin;
   CHECK(bot_now.x != bot_at.x || bot_now.y != bot_at.y);
   // A frag in the warmup does not count: give one by hand.
-  *ge::progs::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, 2, ge::progs::kFFrags) =
-      ge::progs::as_word(3);
+  *ge::quakec::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, 2, ge::quakec::kFFrags) =
+      ge::quakec::as_word(3);
   CHECK(frags_of(l, 1) == 3);
   CHECK(cl::listen_lobby_view(l).rows[1].frags == 3);  // the warmup's frags, on the lobby's screen
   CHECK(cl::listen_lobby(l, "sitout"));  // the countdown and the match reach him off the map too
@@ -242,7 +242,7 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
 // The window's match seats no bots of its own: `addbot` says the bots are sebot's (the window
 // starts it beside the game), and the match plays on with no room opened for them.
 TEST(addbot_in_a_deathmatch_says_the_bots_are_sebots) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::Listen l;
@@ -267,7 +267,7 @@ TEST(addbot_in_a_deathmatch_says_the_bots_are_sebots) {
 // A match running in its lobby, then `sv deathmatch 0` and a map: single player starts afresh on
 // the map, with no warmup; `deathmatch 1` and a map bring the lobby back.
 TEST(a_map_after_deathmatch_0_starts_without_the_lobby) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::Listen l;
@@ -291,7 +291,7 @@ TEST(a_map_after_deathmatch_0_starts_without_the_lobby) {
 // The remix changed mid-match (`cr_items`: its lines in `ListenOptions::arsenal`): the next map
 // starts the match afresh on them, so its items switch with the HUD and the weapons in the hand.
 TEST(a_map_after_a_remix_change_starts_the_match_on_the_new_items) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   cl::Listen l;

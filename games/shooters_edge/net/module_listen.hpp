@@ -1,8 +1,8 @@
 // The window's own listen server as one game's network row gives it (`NetModule::listen`,
 // net/net_module.hpp): the server game its matches run on, the coop door,
-// filled into the listen server's options (client/listen.hpp), and the administrator's words in
-// the window's console. The window, the hub's page play
-// and the web viewer take the home game's (`home_listen`), the window the game it plays
+// filled into the listen server's options (client/listen/listen.hpp), and the administrator's words
+// in the window's console. The window, the hub's page play and the web viewer take the home game's
+// (`home_listen`), the window the game it plays
 // (`played_listen`), so none of them names a game's server.
 //
 // ge:summary A game row's listen server: its options filled in, and the home game's taken

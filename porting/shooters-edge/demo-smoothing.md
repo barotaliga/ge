@@ -42,7 +42,7 @@ the source.
 
 ## Taken here
 
-`games/shooters_edge/client/demo_lerp.hpp` draws every format (single, client, multiview) between
+`games/shooters_edge/client/demos/demo_lerp.hpp` draws every format (single, client, multiview) between
 its last two frames by the rules above, in the window's `playdemo` (`demo_lerp 1`, the default)
 and in `-demovideo`; `timedemo` (the benchmark) draws each frame as read. A gap between frames longer
 than a quarter of a second (a stall, a pause) is not drawn across: the picture shows `to` as read.

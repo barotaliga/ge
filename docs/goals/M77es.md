@@ -1,6 +1,6 @@
 Status: done
 Milestone: **Return to Castle Wolfenstein's table on the shared gun range**: its guns fired on the same range as Quake's, Quake II's and Quake III Arena's
-Exit: `games/shooters_edge/rtcw/labs/gun_range_rtcw_lab.cpp` lists its guns with the original's numbers and calls `range_report` once; `rtcw-weapons` keeps only what the range does not read (heat, flames)
+Exit: `games/shooters_edge/games/rtcw/labs/gun_range_rtcw_lab.cpp` lists its guns with the original's numbers and calls `range_report` once; `rtcw-weapons` keeps only what the range does not read (heat, flames)
 Labs: `gun-range-rtcw`
 
 **Done.** `gun-range-rtcw` fires 18 of the campaign's guns and 11 of a match's and finds no difference

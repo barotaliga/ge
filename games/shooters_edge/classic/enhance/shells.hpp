@@ -13,9 +13,9 @@
 // Each a little larger than life, as the games' own things are, so a case reads at a few metres.
 //
 // ge:summary Spent cases: their kinds, sizes, the engine's look of each and the landing sounds
-// ge:keywords classicenhance shells spent-case casing shotgun-shell brass eject r_shells
+// ge:keywords enhance shells spent-case casing shotgun-shell brass eject r_shells
 // ge:keywords casing_size casing_sound landing-sound tink
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_shells_test.cpp
 #pragma once
 

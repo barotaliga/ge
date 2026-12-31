@@ -13,11 +13,12 @@
 // shot, 1/333 for a fixed ambient). Then a real fight (`--fight=bots`; both by default): the
 // halls' warmup with sebot clients (bot/q1/listen_beside.hpp) fighting round the standing player,
 // every sound the server starts for him heard through the window's own hearing off the game's
-// recordings under the classic names (client/own_sounds.hpp), metered and written as WAV. Then the
-// main menu walked
+// recordings under the classic names (client/sound/own_sounds.hpp), metered and written as WAV.
+// Then the main menu walked
 // (`--menu=1`): Escape, the cursor down and up, into a page, a setting changed, back out and the
 // menu closed, each frame's click (menu/game_menu.hpp's `take_cue`) played by the window's menu
-// sounds (client/menu_sound.hpp) off the game's own recordings, or off the player's own pack with
+// sounds (client/sound/menu_sound.hpp) off the game's own recordings, or off the player's own pack
+// with
 // `--game=<base>/<game folder>` (its recordings stay on this machine: run by hand, never smoked).
 //
 // ge:summary Lab: a scripted fight's and a sebot fight's sounds heard, metered, as WAV
@@ -43,13 +44,13 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/sound.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/listen_sound.hpp"
-#include "shooters_edge/client/menu_sound.hpp"
-#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/listen/listen_sound.hpp"
+#include "shooters_edge/client/sound/menu_sound.hpp"
+#include "shooters_edge/client/sound/own_sounds.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
@@ -343,16 +344,17 @@ void run_script(gl::Lab& lab) {
 }
 
 // The halls' warmup with three sebot clients fighting round the player, who stands still: the
-// sounds the server starts for him played through the window's hearing (client/listen_sound.hpp)
-// off the game's own recordings under the classic names (client/own_sounds.hpp).
+// sounds the server starts for him played through the window's hearing
+// (client/listen/listen_sound.hpp) off the game's own recordings under the classic names
+// (client/sound/own_sounds.hpp).
 void run_bots(gl::Lab& lab) {
   namespace cl = shooters_edge::client;
   const std::string content = lab.arg("content");
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("the baseline mod did not build: " + error,
-             "next: compile it with ge qc build. Skill: progs.");
+             "next: compile it with ge qc build. Skill: quakec.");
     return;
   }
   cl::SearchPath files;
@@ -419,9 +421,10 @@ void run_bots(gl::Lab& lab) {
   lab.metric("bots.missing", static_cast<double>(st.missing), "names");
   lab.metric("bots.mounted", own.mounted, "names");
   if (st.started == 0) {
-    lab.fail("the bots' fight played no sound in " + lab.arg("seconds") + " s",
-             "the listen's sounds (client/listen.cpp's take_sound) or the own sounds' mount. "
-             "Skill: audio.");
+    lab.fail(
+        "the bots' fight played no sound in " + lab.arg("seconds") + " s",
+        "the listen's sounds (client/listen/listen.cpp's take_sound) or the own sounds' mount. "
+        "Skill: audio.");
   }
   if (m.peak_db > -0.1f) {
     lab.fail("the bots' fight clips: its peak is " + fmt(m.peak_db, 2) + " dBFS",
@@ -528,7 +531,7 @@ void run_menu(gl::Lab& lab) {
     lab.fail("the menu walk heard " + std::to_string(heard) + " of " + std::to_string(n) +
                  " clicks:\n" + walk,
              "a cue without a sound (menu/game_menu.cpp) or a recording the files lack "
-             "(client/menu_sound.cpp). Skill: audio.");
+             "(client/sound/menu_sound.cpp). Skill: audio.");
   }
 }
 

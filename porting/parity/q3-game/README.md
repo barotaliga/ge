@@ -1,6 +1,6 @@
 # The rules' oracle: Quake III Arena's own game module, run beside our rules
 
-`games/shooters_edge/q3/server/` is Quake III Arena's rules written again in C++, in this
+`games/shooters_edge/games/q3/server/` is Quake III Arena's rules written again in C++, in this
 engine's structure. This folder is how "the same behaviour" is checked, and where
 `tests/golden/shooters_edge_q3_game.txt` comes from.
 
@@ -9,7 +9,7 @@ engine's structure. This folder is how "the same behaviour" is checked, and wher
 1. **The module** (`build.sh`). The reference checkout builds its own `qagame.qvm` from its own
    unchanged source with its own compiler and assembler (`make -f Makefile.sdl
    build-linux/pk3/vm/qagame.qvm` there). Nothing of ours is compiled into it.
-2. **The host** (`recorder.cpp`). Our module VM (`kits/progs/qvm.hpp`) loads that module and the
+2. **The host** (`recorder.cpp`). Our module VM (`kits/quakec/qvm.hpp`) loads that module and the
    recorder plays the server to it: the settings as cvars, the entity text token by token, user
    info, config strings, commands sent, drops. Every question the module asks about the WORLD
    (traces, boxes, contents, links, PVS) is answered from OUR entity space (`q3_space.hpp`) over

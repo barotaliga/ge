@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "bot/brain/match_strategy.hpp"
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -32,10 +32,10 @@
 #include "shooterbots/team_talk.hpp"
 #include "shooterbots/where.hpp"
 #include "shooters_edge/bots/talk.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 
 namespace {
@@ -82,12 +82,12 @@ const char* area_of(const std::string& classname, int spawnflags) {
 }
 
 std::vector<sb::KeyArea> key_areas(const std::string& entities) {
-  std::vector<ge::brush::Entity> list;
+  std::vector<ge::bsp::Entity> list;
   std::string error;
   std::vector<sb::KeyArea> out;
-  if (!ge::brush::parse_entities(entities, &list, &error)) return out;
+  if (!ge::bsp::parse_entities(entities, &list, &error)) return out;
   std::map<std::string, int> seen;
-  for (const ge::brush::Entity& e : list) {
+  for (const ge::bsp::Entity& e : list) {
     const char* a = area_of(e.get("classname"), std::atoi(e.get("spawnflags").c_str()));
     if (a == nullptr) continue;
     float x = 0, y = 0, z = 0;

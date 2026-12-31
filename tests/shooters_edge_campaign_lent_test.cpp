@@ -1,5 +1,5 @@
 // Tests: another game's monsters in our campaign mod (classic remix's `cr_monsters rtcw`,
-// games/shooters_edge/q1/server/rules_campaign_lent*.cpp), run by the sample rows
+// games/shooters_edge/games/q1/server/rules_campaign_lent*.cpp), run by the sample rows
 // (labs/lent_monsters_sample.hpp) and by one row for each way of striking
 // (shooters_edge_lent_rows.hpp), in the arena's west room. A lent one counts, stands in its row's
 // box with its row's health and shows its row's frames; it notices the player, turns to him and
@@ -10,7 +10,7 @@
 //
 // ge:summary Tests: lent monsters in our campaign mod: spawn, think, every strike, rising, saves
 // ge:keywords test campaign-mod lent-monsters cr_monsters monster_lent lent_run strikes rises remix
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <array>
 #include <string>
 #include <vector>
@@ -18,7 +18,7 @@
 #include "check.hpp"
 #include "shooters_edge/classic/lent_monsters.hpp"
 #include "shooters_edge/classic/lent_monsters_play.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
+#include "shooters_edge/games/q1/server/campaign_save.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 #include "shooters_edge_lent_rows.hpp"

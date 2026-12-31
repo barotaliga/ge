@@ -1,8 +1,9 @@
-// THE CREATURES' ATTACKS (classic/creature_moves.hpp, client/creature_fx.hpp): every row of the
-// games' tables names an effect the engine has and frames in order; a spot is the model's nearest
-// corner, followed through its poses; a wind-up runs over its row's frames and lets go after the
-// last, and a creature hurt out of it stops at once; a glob takes its model's place, lands once
-// when it comes to rest and leaves its splat on the wall; a tongue goes on until it is not told.
+// THE CREATURES' ATTACKS (classic/creature_moves.hpp, client/effects/creature_fx.hpp): every row of
+// the games' tables names an effect the engine has and frames in order; a spot is the model's
+// nearest corner, followed through its poses; a wind-up runs over its row's frames and lets go
+// after the last, and a creature hurt out of it stops at once; a glob takes its model's place,
+// lands once when it comes to rest and leaves its splat on the wall; a tongue goes on until it is
+// not told.
 //
 // ge:summary Tests: the creatures' rows, a spot on the pose, wind-ups, globs landing, tongues
 // ge:keywords test creatures monsters creature_moves nearest_corner posed_spot fly_glob land_splat
@@ -15,20 +16,20 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_fx_internal.hpp"
-#include "shooters_edge/q1/defs/q1_creature_moves.hpp"
-#include "shooters_edge/q2/defs/q2_creature_moves.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx_internal.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/defs/q1_creature_moves.hpp"
+#include "shooters_edge/games/q2/defs/q2_creature_moves.hpp"
 
 namespace cl = shooters_edge::client;
 namespace fx = shooters_edge::effects;
 namespace gc = ge::classic;
 namespace gr = ge::render;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 namespace {

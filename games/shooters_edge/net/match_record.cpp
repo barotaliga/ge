@@ -17,9 +17,9 @@
 #include <vector>
 
 #include "core/file_time.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_commands.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
+#include "shooters_edge/client/demos/demo_commands.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
 
@@ -77,7 +77,7 @@ bool joined_match(const Remote& r) {
 
 void close_file(Remote& r);
 
-// What the joined server tells the match this frame (client/match_auto.hpp).
+// What the joined server tells the match this frame (client/demos/match_auto.hpp).
 client::MatchSignals match_signals(const Remote& r) {
   client::MatchSignals s;
   s.in_game = joined_match(r);

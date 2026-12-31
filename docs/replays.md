@@ -159,8 +159,8 @@ draw list, so the CPU raster pictures it in a test. It sizes itself by the targe
 above a HUD that keeps the bottom of the screen.
 
 Shooter's Edge's demos are the first user (`docs/shooters-edge.md` § Watching a demo): the demo is
-scanned once when it starts (`client/demo_scan.hpp`: 41,820 frames of a real 621 s match in about
-a second), its rules (`client/demo_highlights.hpp`) find multi kills, long rockets, air kills and
+scanned once when it starts (`client/demos/demo_scan.hpp`: 41,820 frames of a real 621 s match in about
+a second), its rules (`client/demos/demo_highlights.hpp`) find multi kills, long rockets, air kills and
 air gibs, annihilated stacks, telefrags and streaks, and the window's bar seeks, pauses, changes
 speed, skips and jumps between them. A highlight is cut into a clip by the demo's video export
 (`-demovideo <demo> <file> --highlight=N`, or `--from` and `--to` on the bar's clock): the frames
@@ -761,7 +761,7 @@ door, since the header says how the track is read and no game's code is needed:
   `sv_demo_inputs 0`) is named with the reason; the command fails only when no entry has it.
 - **A client recording packed** (`secli demos pack` of a QuakeWorld `.qwd`) gets the track too: the
   commands its player sent, `commands` `client`, read off the recording itself
-  (`games/shooters_edge/client/demo_commands.hpp`), so the thousands of old client recordings are
+  (`games/shooters_edge/client/demos/demo_commands.hpp`), so the thousands of old client recordings are
   input a program reads.
 - **Your own recording keeps your hands.** A QuakeWorld recording made in the window on someone
   else's server is packed at `stop` into `<name>.ged` beside it: the recorder's commands on the
@@ -778,7 +778,7 @@ door, since the header says how the track is read and no game's code is needed:
   in the track's order with the others' bodies in the way, land the player where each later frame
   has him, to the bit; a frame where the rules moved him (a hit's push, a teleporter, a death, a
   fresh start) is where his state is taken off the recording again
-  (`games/shooters_edge/q3/net/q3_command_replay.hpp`, held by the `se-inputs` lab). Quake's,
+  (`games/shooters_edge/games/q3/net/q3_command_replay.hpp`, held by the `se-inputs` lab). Quake's,
   QuakeWorld's and Quake II's recordings keep a player's place but not his speed, so there a run
   starts where his speed is known: a fresh start.
 

@@ -1,5 +1,5 @@
 // LAB `gen3-shadows`: THE SHADOWS A MODEL CASTS ON A THIRD-GENERATION GAME'S CLASSIC PICTURE
-// (kits/brush/app/cast_shadows.hpp), HELD TO THE GAME'S OWN. A map of the player's install is
+// (kits/bsp/app/cast_shadows.hpp), HELD TO THE GAME'S OWN. A map of the player's install is
 // drawn by its materials with one model standing in it, without shadows and with them, and the
 // pixels that part are the shadow: counted, and with `--orig` laid over the original's.
 //
@@ -20,7 +20,7 @@
 // ge:summary Lab: a model's shadow in a third-generation game against the original's, and its cost
 // ge:keywords lab gen3-shadows cast-shadows stencil-shadow cg_shadows original compare crowd cost
 // ge:keywords rtcw q3 quality-0 classic-picture shadow-volume overlap
-// ge:skill brush gen3 render labs
+// ge:skill bsp gen3 render labs
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -33,11 +33,11 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "brush/app/material_draw.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
-#include "brush/material.hpp"
-#include "brush/read.hpp"
+#include "bsp/app/material_draw.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
+#include "bsp/material.hpp"
+#include "bsp/read.hpp"
 #include "core/libm/libm.hpp"
 #include "gen3/app/model_meshes.hpp"
 #include "gen3/lod_model.hpp"
@@ -51,15 +51,15 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
 
 namespace cc = ge::classic::content;
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace gl = ge::lab;
 namespace ls = ge::lab::liquid_scene;
 namespace lm = ge::classic::labs;
@@ -315,7 +315,7 @@ void run(gl::Lab& lab) {
   ba::create_material_draw(d, pipelines, draw, scene, w, h, room);
   if (!pipelines.finish(d)) {
     lab.fail("gen3-shadows: the pipelines did not build",
-             "Read the gpu: lines above (kits/brush/app/cast_shadows.wgsl). Skill: render.");
+             "Read the gpu: lines above (kits/bsp/app/cast_shadows.wgsl). Skill: render.");
     return;
   }
   ge::gpu::end_load(d);
@@ -439,8 +439,8 @@ const gl::LabSpec kSpec{
     "gen3-shadows",
     gl::LabKind::picture,
     "plugin:brush",
-    "kits/brush/app/cast_shadows.hpp",
-    "brush",
+    "kits/bsp/app/cast_shadows.hpp",
+    "bsp",
     "Does a model cast the shadow the original game draws for it, and what do sixteen cost?",
     {{"game", "q3", "the content row: q3 or rtcw"},
      {"basedir", "", "the install: the folder holding baseq3 or main (none: a set in memory)"},

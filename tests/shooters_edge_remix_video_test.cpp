@@ -1,5 +1,5 @@
 // The remix a recording's meta tells, which its video reads the other game's files by
-// (games/shooters_edge/client/remix_video.hpp).
+// (games/shooters_edge/client/remix/remix_video.hpp).
 //
 // ge:summary Tests the remix a demo's meta tells for its video: series, replay files, none
 // ge:keywords remix demovideo serverinfo meta ged geds
@@ -12,7 +12,7 @@
 #include "check.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
-#include "shooters_edge/client/remix_video.hpp"
+#include "shooters_edge/client/remix/remix_video.hpp"
 
 namespace gr = ge::replay;
 namespace cl = shooters_edge::client;

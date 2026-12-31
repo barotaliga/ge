@@ -12,7 +12,7 @@
 // ge:summary Test: fixture maps as the server's world: drops, doorways, walls, golden traces
 // ge:keywords test shooter bsp_world trace trace_move hull0 hull1 hull2 doorway golden fixture
 // ge:keywords mutate refuse
-// ge:skill shooter brush testing
+// ge:skill shooter bsp testing
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,8 +21,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "core/prng.hpp"
 #include "golden.hpp"
@@ -32,7 +32,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 constexpr const char* kGolden = "tests/golden/shooter_bsp_world.txt";

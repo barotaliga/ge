@@ -1,7 +1,7 @@
 ---
 title: Rules with no program keep a figure's frame in the world row; read it there, and filter a held skin by the look
 date: 2026-12-20
-scope: games/shooters_edge/client/world_fx_scene.cpp, games/shooters_edge/client/world_draw.cpp, engine/render/viewmodel.wgsl, kits/brush/app/casters.cpp
+scope: games/shooters_edge/client/effects/world_fx_scene.cpp, games/shooters_edge/client/world/world_draw.cpp, engine/render/viewmodel.wgsl, kits/bsp/app/casters.cpp
 concepts: [own-shadow, placed-of, world-row, frame, held-weapon, viewmodel-filter, crisp, caster-fade, hold-casters, speck-size]
 ---
 

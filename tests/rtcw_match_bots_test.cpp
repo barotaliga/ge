@@ -5,7 +5,7 @@
 // ge:summary fight
 // ge:keywords rtcw match bots bot-goal dynamite capture steal revive bot-map trace
 // ge:skill bots shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_bots.hpp"
 
 #include <memory>
 #include <string>
@@ -14,10 +14,10 @@
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_bot_map.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 

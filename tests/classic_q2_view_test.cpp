@@ -1,6 +1,6 @@
-// QUAKE II'S VIEW BY THE SERVER (games/shooters_edge/q2/defs/q2_view.hpp): standing still is the
-// bare view height; running bobs the eye and nods and dips the view by the stride and the run; a
-// strafe rolls it right side down; a blow from the right kicks it toward the blow and fades over
+// QUAKE II'S VIEW BY THE SERVER (games/shooters_edge/games/q2/defs/q2_view.hpp): standing still is
+// the bare view height; running bobs the eye and nods and dips the view by the stride and the run;
+// a strafe rolls it right side down; a blow from the right kicks it toward the blow and fades over
 // half a second; a hard landing dips it nose down and lowers the eye; a shot's kick lasts one
 // frame; the dead view has no kick; the offset never leaves the box; a client that draws its own
 // walk (the stride view) gets the view and the gun without the bob, the run's tilt and the sway.
@@ -12,7 +12,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_view.hpp"
+#include "shooters_edge/games/q2/defs/q2_view.hpp"
 
 namespace sh = ge::shooter;
 

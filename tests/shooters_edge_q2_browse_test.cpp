@@ -1,12 +1,12 @@
 // Quake II's status query and master list read for JOIN A GAME
-// (games/shooters_edge/q2/net/q2_browse.hpp): the queries' bytes, a status reply's info and
+// (games/shooters_edge/games/q2/net/q2_browse.hpp): the queries' bytes, a status reply's info and
 // players, the mode from coop, deathmatch and dmflags, a master's six-byte list, and what is not
 // a reply refused.
 //
 // ge:summary Tests Quake II's status and master replies read into the server list's words
 // ge:keywords q2 status-query status-reply master-reply q2_query test
 // ge:skill net testing
-#include "shooters_edge/q2/net/q2_browse.hpp"
+#include "shooters_edge/games/q2/net/q2_browse.hpp"
 
 #include <cstdint>
 #include <string>

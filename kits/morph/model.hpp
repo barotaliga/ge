@@ -9,7 +9,7 @@
 //   vertex here has exactly one position a frame and one `st`.
 // - **Coordinates** are the file's: model units, z up, already scaled and translated by the
 //   header (a frame's packed bytes times `scale` plus `translate`). `to_engine` in
-//   `kits/brush/map.hpp` turns them into the engine's frame, the same units as a map's.
+//   `kits/bsp/map.hpp` turns them into the engine's frame, the same units as a map's.
 // - **Normals** are not read: the file's are indices into a fixed table of directions, and a
 //   reader that recomputes them from the frame's own triangles needs no table.
 // - **Frames** in a group play in turn at the group's intervals; a lone frame is a group of one

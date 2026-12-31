@@ -5,12 +5,12 @@
 // ge:summary Tests of the sounds told by changes of Return to Castle Wolfenstein's player state
 // ge:keywords test rtcw rtcw_own_sounds pain-voice grenade-fuse barrel-spin powerup-ends
 // ge:skill audio classic testing
-#include "shooters_edge/rtcw/client/rtcw_own_sounds.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_own_sounds.hpp"
 
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace gc = ge::classic;
 namespace se = shooters_edge::client;

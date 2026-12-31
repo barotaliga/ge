@@ -1,7 +1,7 @@
 ---
 title: Profile a classic game's frame alone with callgrind's toggle on the listen frame
 date: 2026-12-11
-scope: games/shooters_edge/q2/server, games/shooters_edge/q1/net, games/shooters_edge/labs/se_q2_map_sweep_lab.cpp
+scope: games/shooters_edge/games/q2/server, games/shooters_edge/games/q1/net, games/shooters_edge/labs/se_q2_map_sweep_lab.cpp
 concepts: [callgrind, toggle-collect, listen-frame, map-sweep, monster-touch, native-ents, search-path-copy, m98e]
 ---
 

@@ -31,7 +31,7 @@
 // ge:keywords find-ground all-solid jitter steep kick-off collision-set q3_collision full-step
 // ge:skill shooter move
 // ge:test tests/classic_q3_move_test.cpp
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/slide_legs.hpp"
 
@@ -266,7 +266,7 @@ void find_ground(CollideBody& b) {
 
 constexpr CollisionSet kSet{
     .id = "q3",
-    .trace_rules = ge::brush::TraceRules::q3,
+    .trace_rules = ge::bsp::TraceRules::q3,
     .options = 0,
     .step = kStep,
     .reach = kReach,

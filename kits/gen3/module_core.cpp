@@ -3,7 +3,7 @@
 //
 // ge:summary The answers every hosted module's calls share, by subject
 // ge:keywords module-core module-settings module-files entity-token tell-date shared-calls
-// ge:skill gen3 progs
+// ge:skill gen3 quakec
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
 
 #include "gen3/module_core.hpp"
@@ -23,7 +23,7 @@
 namespace ge::gen3::hosted {
 
 namespace con = ge::console;
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 
 namespace {
 

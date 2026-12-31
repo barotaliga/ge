@@ -22,42 +22,42 @@
 #include <iterator>
 #include <memory>
 
-#include "brush/cli/commands.hpp"
+#include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
-#include "shooters_edge/classicenhance/cli/commands.hpp"
+#include "shooters_edge/enhance/cli/commands.hpp"
 #endif
 #include "console/clock_macros.hpp"
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
-#include "progs/cli/commands.hpp"
+#include "quakec/cli/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_convert.hpp"
-#include "shooters_edge/client/demo_export.hpp"
-#include "shooters_edge/client/demo_facts.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/demo_radar.hpp"
-#include "shooters_edge/client/demo_timeline.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/take_in.hpp"
-#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/demo_export.hpp"
+#include "shooters_edge/client/demos/demo_facts.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/demo_radar.hpp"
+#include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -148,7 +148,8 @@ bool write_bytes(const fs::path& f, std::span<const uint8_t> bytes) {
 
 std::string kib(size_t bytes) { return std::to_string((bytes + 512) / 1024) + " KiB"; }
 
-// What each recording is of and how it ended, as the DEMOS page lists it (client/demo_facts.hpp).
+// What each recording is of and how it ended, as the DEMOS page lists it
+// (client/demos/demo_facts.hpp).
 int cmd_demos_show(gc::Ctx& ctx) {
   if (ctx.words.empty())
     return gc::refuse(ctx, 2, "demos show takes a recording's name or file, or several",

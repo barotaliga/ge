@@ -2,17 +2,17 @@
 //
 // ge:summary The compiled-module adapter: the game data block, the mirror, tags, exports, entities
 // ge:keywords qvm adapter mirror sync tags exports spawn free clear-edict reference-mode
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
 #include "shooters_edge/sim/qvm_program.hpp"
 
 #include <cstring>
 
-#include "progs/layout.hpp"
+#include "quakec/layout.hpp"
 
 namespace shooters_edge::sim {
 
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 namespace {
 

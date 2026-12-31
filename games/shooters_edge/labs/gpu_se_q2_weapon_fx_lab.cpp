@@ -3,7 +3,7 @@
 // and lands: the blaster's and the hyperblaster's glowing bolts, the rockets' and grenades' smoke
 // and blasts, the railgun's line, the BFG's green ball and burst, the bullets' and pellets' sparks.
 // Each is drawn twice, in the classic look (every enhancement off) and the modern one, so a picture
-// shows what the modern effects add (client/world_fx.cpp keyed by the shot's kind, which a
+// shows what the modern effects add (client/effects/world_fx.cpp keyed by the shot's kind, which a
 // monster's shot of the same kind shares).
 //
 // With `--mod=xatrix` (The Reckoning's folder beside the base one) the pack's rules play and its
@@ -35,9 +35,9 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
@@ -50,27 +50,27 @@
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance_switches.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/held.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/held/held.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_pack.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/defs/q2_pack.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
 namespace ls = ge::lab::liquid_scene;
@@ -157,7 +157,7 @@ constexpr Shot kShots[] = {
     {"super-shotgun-shells", "the two red hulls dropped as the gun broke open", 140,
      sv::SqWeapon::super_shotgun, true, false, false, 4, false, true},
 };
-// Ground Zero's weapons (`--mod=rogue`): the shots its own rules fire (q2/server/q2_gz.hpp).
+// Ground Zero's weapons (`--mod=rogue`): the shots its own rules fire (games/q2/server/q2_gz.hpp).
 constexpr Shot kGroundZeroShots[] = {
     {"etf-rifle", "a stream of flechettes in flight down the line", 16, sv::SqWeapon::etf_rifle},
     {"plasma-beam", "the beam's spinning segments from the gun to the wall, its rings sliding", 16,
@@ -212,9 +212,9 @@ std::unique_ptr<cl::LoadedMap> hall(std::string& error) {
   return cl::map_from_bytes(bytes, "hall", error);
 }
 
-const ge::progs::Progs& progs() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs q;
+const ge::quakec::Progs& progs() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs q;
     std::string why;
     cl::baseline_progs(q, why);
     return q;
@@ -289,7 +289,7 @@ void fire(cl::Listen& l, const Shot& shot, Each each) {
 // The yaw (degrees, 15 apart) whose level line from the player's eye runs nearest `want` units
 // before a wall: far, so a shot is seen flying and landing; a few steps, to see its marks.
 float line_of(const cl::Listen& l, float want) {
-  ge::brush::BrushTracer tracer(l.map->bsp.map);
+  ge::bsp::BrushTracer tracer(l.map->bsp.map);
   const sh::Vec3f o = l.server->world.entities[1].origin;
   const float eye[3] = {o.x, o.y, o.z + 22}, zero[3] = {0, 0, 0};
   float best = 1e9f, best_yaw = 0;
@@ -299,7 +299,7 @@ float line_of(const cl::Listen& l, float want) {
     const auto c = static_cast<float>(ge::core::libm::cos(r)),
                sn = static_cast<float>(ge::core::libm::sin(r));
     const float end[3] = {eye[0] + 3000 * c, eye[1] + 3000 * sn, eye[2]};
-    const ge::brush::Trace t = tracer.trace(eye, end, zero, zero, sh::kSqSolid);
+    const ge::bsp::Trace t = tracer.trace(eye, end, zero, zero, sh::kSqSolid);
     const float miss = std::abs(t.fraction * 3000 - want);
     if (miss < best) {
       best = miss;
@@ -637,8 +637,8 @@ const gl::LabSpec kSpec{
     "se-q2-weapon-fx",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "Quake II's weapon effects: client/listen.cpp's shots by kind and named effects, "
-    "client/world_fx.cpp and app/weapon_fx.cpp's modern looks",
+    "Quake II's weapon effects: client/listen/listen.cpp's shots by kind and named effects, "
+    "client/effects/world_fx.cpp and app/weapon_fx.cpp's modern looks",
     "render",
     "Does every weapon Quake II's player fires show its shot, its trail and its hit, and does "
     "the modern look add glows, the rail's beam and the BFG's burst over the classic one?",

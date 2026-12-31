@@ -15,9 +15,9 @@
 
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
 
 namespace shooters_edge::labs {
 

@@ -1,17 +1,17 @@
 // LAB `se-q2`: QUAKE II'S MAPS ENTERED. A game folder of Quake II (its base folder of
 // numbered packs, as an install lays it out) opened through the client's search path with the
-// Quake II's content row and adapter (q2/client/q2_adapter.cpp: the calls every classic game
-// shares, client/adapter_parts.hpp), each map read (version 38: the textures named in the map,
-// their pixels in wall texture files, kits/brush/wal.hpp, coloured by the palette at the end of
-// a PCX picture), its world made as the window makes it (client/world_draw.hpp) and drawn from the
-// player's start looking four ways, each view the classic look on the left and the modern look
-// (every classic-enhance switch at its default) on the right. The counts (maps, textures, textures
-// found in their files, entities, starts) are deterministic metrics; the pictures are measured.
-// A map with brushes is then played on the window's own listen server (Quake II's rules on its
-// brushes): the player stands at his spawn and walks forward for two seconds, and the view from
-// his eye where he stopped is drawn (`<map>-walked`).
+// Quake II's content row and adapter (games/q2/client/q2_adapter.cpp: the calls every classic game
+// shares, client/module/adapter_parts.hpp), each map read (version 38: the textures named in the
+// map, their pixels in wall texture files, kits/bsp/wal.hpp, coloured by the palette at the end of
+// a PCX picture), its world made as the window makes it (client/world/world_draw.hpp) and drawn
+// from the player's start looking four ways, each view the classic look on the left and the modern
+// look (every classic-enhance switch at its default) on the right. The counts (maps, textures,
+// textures found in their files, entities, starts) are deterministic metrics; the pictures are
+// measured. A map with brushes is then played on the window's own listen server (Quake II's rules
+// on its brushes): the player stands at his spawn and walks forward for two seconds, and the view
+// from his eye where he stopped is drawn (`<map>-walked`).
 //
-// Without `--game` the map is our own: the brush plugin's fixture halls written as a version 38 map
+// Without `--game` the map is our own: the bsp plugin's fixture halls written as a version 38 map
 // with a wall texture file for each of its textures and a palette picture of our own, in a pack, so
 // CI needs no game data. With `--game=<folder>` (the folder holding Quake II's base folder) the
 // maps come from its packs (`--maps=<a>,<b>`, else every map, the start map first), for PRIVATE
@@ -20,7 +20,7 @@
 // ge:summary Lab: Quake II's maps entered: its packs, wall textures and palette, drawn four ways
 // ge:keywords lab se-q2 q2 second-game v38 wal wall-texture pcx palette colormap demo-pack
 // ge:keywords enter-map player-start classic modern look q2-adapter content-row walk listen
-// ge:skill shooter brush labs
+// ge:skill shooter bsp labs
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -32,10 +32,10 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
-#include "brush/labs/textured_view.hpp"
-#include "brush/read.hpp"
-#include "brush/wal.hpp"
-#include "brush/write.hpp"
+#include "bsp/labs/textured_view.hpp"
+#include "bsp/read.hpp"
+#include "bsp/wal.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -45,16 +45,16 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -86,10 +86,10 @@ std::vector<uint8_t> fixture_palette() {
 bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
   std::vector<std::pair<std::string, std::vector<uint8_t>>> files;
   std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v38, &bsp, &error))
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v38, &bsp, &error))
     return false;
-  ge::brush::Map map;
-  if (!ge::brush::read_bsp(bsp, &map, &error)) return false;
+  ge::bsp::Map map;
+  if (!ge::bsp::read_bsp(bsp, &map, &error)) return false;
   for (size_t t = 0; t < map.textures.size(); t++) {
     std::vector<uint8_t> px(size_t{64} * 64);
     const auto base = uint8_t(32 * (1 + t % 7) + 10);
@@ -99,10 +99,10 @@ bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
         const bool mortar = y % 16 == 0 || (x + shift) % 32 == 0;
         px[size_t(y) * 64 + x] = mortar ? uint8_t(base - 8) : uint8_t(base + (x * 7 + y * 3) % 9);
       }
-    ge::brush::WalHead head;
+    ge::bsp::WalHead head;
     head.name = map.textures[t].name;
-    files.emplace_back(ge::brush::wal_path(map.textures[t].name),
-                       ge::brush::write_wal(head, 64, 64, px));
+    files.emplace_back(ge::bsp::wal_path(map.textures[t].name),
+                       ge::bsp::write_wal(head, 64, 64, px));
   }
   ge::assets::IndexedImage pal;
   pal.width = 16;
@@ -117,7 +117,7 @@ bool fixture_pack(std::vector<uint8_t>& out, std::string& error) {
 
 // The two looks side by side, a gap between.
 // The walk: the window's listen server on the map (a map of brushes plays on Quake II's rules,
-// q1/net/qw_game.cpp), the player stood for a second at his spawn, then turned `turn` degrees
+// games/q1/net/qw_game.cpp), the player stood for a second at his spawn, then turned `turn` degrees
 // left of the spawn's facing and walked forward for two seconds. Where he ended, his facing,
 // whether he stood.
 struct Walk {
@@ -136,7 +136,7 @@ struct Walk {
 
 // The map from above: each item standing as a disc coloured by its kind, the walk's path, its
 // start ringed. Scaled to the world's bounds.
-gl::Picture overhead(const ge::brush::Map& map, const Walk& walk, const std::string& title) {
+gl::Picture overhead(const ge::bsp::Map& map, const Walk& walk, const std::string& title) {
   constexpr int kSize = 640, kPad = 24;
   gl::Picture p = gl::create_picture(kSize, kSize + 64, {18, 18, 22});
   if (map.models.empty()) return p;
@@ -184,11 +184,11 @@ struct SkySpot {
   sh::Vec3f eye;
   float yaw = 0, pitch = 0;  // degrees, pitch up positive
 };
-SkySpot sky_spot(const ge::brush::Map& m, sh::Vec3f at) {
+SkySpot sky_spot(const ge::bsp::Map& m, sh::Vec3f at) {
   SkySpot best;
   float best_d = 1e30f;
   bool ceiling = false;
-  for (const ge::brush::Surface& sf : m.surfaces) {
+  for (const ge::bsp::Surface& sf : m.surfaces) {
     if (sf.texture >= m.textures.size() || !m.textures[sf.texture].sky) continue;
     for (uint32_t i = sf.first; i + 2 < sf.first + sf.count; i += 3) {
       float c[3] = {0, 0, 0};
@@ -219,8 +219,8 @@ SkySpot sky_spot(const ge::brush::Map& m, sh::Vec3f at) {
 Walk walk(const std::vector<uint8_t>& file, const std::string& name, float turn,
           std::string& error) {
   Walk out;
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -261,17 +261,17 @@ Walk walk(const std::vector<uint8_t>& file, const std::string& name, float turn,
   return out;
 }
 
-// QUAKE II'S OWN FORMULA drawn on the CPU (brush/labs/textured_view.hpp, its texels filled from the
+// QUAKE II'S OWN FORMULA drawn on the CPU (bsp/labs/textured_view.hpp, its texels filled from the
 // map's wall texture files): each wall's texel times its luxel / 255 times 2 (`intensity` 2 and
 // `r_modulate` 1, the defaults; porting/shooters-edge/q2-light.md), clipped at 255; the liquids'
 // texels as they are; the world's own surfaces only. The view as `view` frames it (`fov_y` radians
 // up the w x h picture).
-gl::Picture formula_view(const ge::brush::Map& read, std::span<const ge::brush::MapPicture> pics,
+gl::Picture formula_view(const ge::bsp::Map& read, std::span<const ge::bsp::MapPicture> pics,
                          std::span<const uint8_t> palette, sh::Vec3f at, float yaw, int w, int h,
                          double fov_y) {
-  ge::brush::Map m = read;
+  ge::bsp::Map m = read;
   for (size_t i = 0; i < m.textures.size() && i < pics.size(); i++) {
-    const ge::brush::MapPicture& p = pics[i];
+    const ge::bsp::MapPicture& p = pics[i];
     if (p.width == 0 || p.level[0] == nullptr) continue;
     m.textures[i].width = p.width;
     m.textures[i].height = p.height;
@@ -279,7 +279,7 @@ gl::Picture formula_view(const ge::brush::Map& read, std::span<const ge::brush::
   }
   // The world alone, as the GPU's world pass draws it here: the doors and lifts are entities.
   if (!m.models.empty()) {
-    const ge::brush::Model& world = m.models[0];
+    const ge::bsp::Model& world = m.models[0];
     for (size_t s = 0; s < m.surfaces.size(); s++) {
       if (s < world.first_surface || s >= world.first_surface + world.surface_count) {
         m.surfaces[s].count = 0;
@@ -287,7 +287,7 @@ gl::Picture formula_view(const ge::brush::Map& read, std::span<const ge::brush::
     }
   }
   gl::Picture out = gl::create_picture(w, h, {0, 0, 0});
-  ge::brush::labs::TexturedEye eye;
+  ge::bsp::labs::TexturedEye eye;
   eye.at[0] = at.x, eye.at[1] = at.y, eye.at[2] = at.z;
   eye.yaw_deg = yaw;
   eye.fov_deg = 2 * ge::core::libm::atan(ge::core::libm::tan(fov_y / 2) * double(w) / double(h)) *
@@ -295,7 +295,7 @@ gl::Picture formula_view(const ge::brush::Map& read, std::span<const ge::brush::
   eye.palette_glows = false;
   eye.coloured_light = true;
   eye.gamma = 1;
-  ge::brush::labs::draw_textured(out, 0, 0, w, h, m, palette, eye);
+  ge::bsp::labs::draw_textured(out, 0, 0, w, h, m, palette, eye);
   return out;
 }
 
@@ -338,7 +338,7 @@ void run(gl::Lab& lab) {
   if (own) {
     std::vector<uint8_t> pak;
     if (!fixture_pack(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
-      lab.fail(error, "The fixture's files should write and mount. Skill: brush.");
+      lab.fail(error, "The fixture's files should write and mount. Skill: bsp.");
       return;
     }
   } else if (!cl::open_game_dir(lab.arg("game"), std::string(content.base_dir), files, error,
@@ -378,7 +378,7 @@ void run(gl::Lab& lab) {
   for (const std::string& name : maps) {
     cl::MapInfo info;
     if (!adapter.map_info(adapter, files, name, info, error)) {
-      lab.fail(error, "Read the reason above. Skill: brush.");
+      lab.fail(error, "Read the reason above. Skill: bsp.");
       continue;
     }
     auto map = std::make_unique<cl::LoadedMap>();
@@ -388,29 +388,28 @@ void run(gl::Lab& lab) {
     const std::span<const uint8_t> bytes =
         cl::find_file(files, ge::classic::content::asset_path(content.maps, name), store);
     map->file.assign(bytes.begin(), bytes.end());
-    ge::brush::Map read;
-    if (!ge::brush::read_bsp(map->file, &read, &error)) {
-      lab.fail(std::string(name).append(": ").append(error),
-               "Read the reason above. Skill: brush.");
+    ge::bsp::Map read;
+    if (!ge::bsp::read_bsp(map->file, &read, &error)) {
+      lab.fail(std::string(name).append(": ").append(error), "Read the reason above. Skill: bsp.");
       continue;
     }
     std::vector<uint8_t> pic_store;
-    const std::vector<ge::brush::MapPicture> pics =
+    const std::vector<ge::bsp::MapPicture> pics =
         adapter.map_textures(adapter, files, name, map->file, pic_store);
     const auto found = std::count_if(pics.begin(), pics.end(),
-                                     [](const ge::brush::MapPicture& p) { return p.width > 0; });
+                                     [](const ge::bsp::MapPicture& p) { return p.width > 0; });
     lab.metric(name + ".textures", double(info.textures), "count");
     lab.metric(name + ".textures-found", double(found), "count");
     lab.metric(name + ".entities", double(read.entities.size()), "count");
     if (std::cmp_less(found, info.textures))
       lab.fail(name + ": " + std::to_string(info.textures - uint32_t(found)) + " of " +
                    std::to_string(info.textures) + " textures have no wall texture file",
-               "Check the game's packs hold textures/<name>.wal for each. Skill: brush.");
+               "Check the game's packs hold textures/<name>.wal for each. Skill: bsp.");
     // The player's start: the first single-player start, else the first deathmatch spot.
-    const ge::brush::Entity* start = nullptr;
+    const ge::bsp::Entity* start = nullptr;
     int starts = 0;
     for (const char* kind : {"info_player_start", "info_player_deathmatch"})
-      for (const ge::brush::Entity& e : read.entities)
+      for (const ge::bsp::Entity& e : read.entities)
         if (e.get("classname") == kind) {
           starts++;
           if (start == nullptr) start = &e;
@@ -422,7 +421,7 @@ void run(gl::Lab& lab) {
       std::sscanf(start->get("origin").c_str(), "%f %f %f", &at.x, &at.y, &at.z);
       yaw = std::strtof(start->get("angle").c_str(), nullptr);
     } else {
-      lab.fail(name + " has no player start", "Check the map's entities. Skill: brush.");
+      lab.fail(name + " has no player start", "Check the map's entities. Skill: bsp.");
     }
     at.z += kEyeHeight;
     // Played: a map with brushes is walked on the window's own server (our fixture's has faces

@@ -12,16 +12,16 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_built.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_cast_table.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 #if SE_BUILT_Q2
-#include "shooters_edge/q2/defs/q2_hook.hpp"
+#include "shooters_edge/games/q2/defs/q2_hook.hpp"
 #endif
 
 namespace cl = shooters_edge::client;

@@ -1,17 +1,18 @@
-// What drawn effects tell the playback (shooters_edge/rtcw/client/rtcw_effect_told.cpp): sounds
-// and hums into the shared box, the harm taken once, and how a ghost's touch darkens the view.
+// What drawn effects tell the playback (shooters_edge/games/rtcw/client/rtcw_effect_told.cpp):
+// sounds and hums into the shared box, the harm taken once, and how a ghost's touch darkens the
+// view.
 //
 // ge:summary Drawn effects' sounds reach the shared box; a ghost's touch goes dark and clears
 // ge:keywords rtcw rtcw_effect_told effect-sound hum spirit view-dark rtcw_hud_dark test
 // ge:skill testing
-#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_effect_told.hpp"
 #include <cmath>
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/rtcw/client/rtcw_loops_heard.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
+#include "shooters_edge/client/sound/drawn_sounds.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_loops_heard.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud.hpp"
 
 namespace {
 

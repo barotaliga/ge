@@ -4,7 +4,7 @@
 // ge:summary Tests: this game's glass, the skies of its maps and its characters' bones
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw-windows window-row ragdoll corpse-marks loper
 // ge:keywords rtcw_bending_poses rtcw-skies sky-row test
-// ge:skill brush assets testing
+// ge:skill bsp assets testing
 
 #include <algorithm>
 #include <cmath>
@@ -13,21 +13,21 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/windows.hpp"
+#include "bsp/windows.hpp"
 #include "check.hpp"
 #include "ragdoll/marks.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/rtcw/client/rtcw_corpse_marks.hpp"
-#include "shooters_edge/rtcw/client/rtcw_getting_up.hpp"
-#include "shooters_edge/rtcw/client/rtcw_skies.hpp"
-#include "shooters_edge/rtcw/client/rtcw_windows.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_corpse_marks.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_getting_up.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_skies.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_windows.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_load.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
-using ge::brush::Window;
+using ge::bsp::Window;
 
 gc::RtcwFigure figure_with(const std::vector<std::string>& clips) {
   gc::RtcwFigure f;
@@ -57,9 +57,9 @@ gc::RtcwMesh mesh(std::string_view part, const std::vector<float>& positions) {
 
 TEST(panes_are_seen_through_and_leaded_windows_on_walls_are_painted_ones) {
   const auto rows = cl::rtcw_window_rows();
-  CHECK(ge::brush::window_of(rows, "textures/sfx/glass", true) == Window::clear);
-  CHECK(ge::brush::window_of(rows, "textures/chateau/window_c03a_750", false) == Window::painted);
-  CHECK(ge::brush::window_of(rows, "textures/chateau/wall_c03", false) == Window::none);
+  CHECK(ge::bsp::window_of(rows, "textures/sfx/glass", true) == Window::clear);
+  CHECK(ge::bsp::window_of(rows, "textures/chateau/window_c03a_750", false) == Window::painted);
+  CHECK(ge::bsp::window_of(rows, "textures/chateau/wall_c03", false) == Window::none);
 }
 
 // A sky with no row of its own is dealt one by its colours, and a grey night comes out blood red.
@@ -98,9 +98,8 @@ TEST(every_sky_of_the_games_own_maps_has_a_row) {
                                          "town_sky",
                                          "town_skydak"};
   for (const std::string_view sky : kSkies)
-    CHECK_MSG(
-        !ge::brush::row_for(cl::rtcw_sky_rows(), "", std::format("skies/{}", sky)).mood.empty(),
-        std::string(sky));
+    CHECK_MSG(!ge::bsp::row_for(cl::rtcw_sky_rows(), "", std::format("skies/{}", sky)).mood.empty(),
+              std::string(sky));
 }
 
 TEST(half_a_man_bends_at_his_own_marks_and_every_other_like_a_person) {

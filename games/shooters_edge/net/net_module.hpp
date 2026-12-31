@@ -2,7 +2,7 @@
 // the shared network code (the dedicated server, the TV node, the status queries), as
 // server/game_module.hpp is for the rules. `SE_GAMES` (cmake) picks the modules; the table holds a
 // row for each one with a network side (`net_modules.cpp`, written at configure time). Quake and
-// QuakeWorld's row is q1/net/q1_module.cpp.
+// QuakeWorld's row is games/q1/net/q1_module.cpp.
 //
 // - **Its dedicated server**: the server game a module's own protocol serves (`server_game`), so
 //   `sesv +set fs_basegame <id>` runs it, and the reference manual's pass for it.
@@ -41,7 +41,7 @@
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/server_asks.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 namespace ge::console {
@@ -188,8 +188,8 @@ struct NetModule {
   void (*remote_status)(const Remote& r, std::vector<std::string>& lines);
   // The level's world for its prediction: its teleporters (`r.tele`, filled from `level`; null:
   // none) and its brushes.
-  void (*remote_teleporters)(Remote& r, const ge::brush::Map* level);
-  void (*remote_world)(Remote& r, const ge::brush::Map* brushes);
+  void (*remote_teleporters)(Remote& r, const ge::bsp::Map* level);
+  void (*remote_world)(Remote& r, const ge::bsp::Map* brushes);
   // What a program asks its servers (net/server_asks.hpp): the server list's query, routes, LAN
   // ports, master's port, the remote console.
   ServerAsks asks{};

@@ -256,14 +256,17 @@ function gplDirs() {
       gplCache.push(join(d, e.name));
       // A GPL game's own libraries (a child with a CMakeLists.txt of its own: Shooter's Edge's
       // classic layer and classic enhance) name their tests by themselves, tests/classic_*.cpp;
-      // so does a game module with a GPL LICENSE.md of its own (q1, q3, rtcw), whose tests,
+      // so does a game module (games/<id>/) with a GPL LICENSE.md of its own (q1, q3, rtcw), whose tests,
       // tests/rtcw_*.cpp, take the module's tier, GPL-3.0-or-later where the module is under it.
       if (top !== "games") continue;
-      for (const c of readdirSync(join(d, e.name), { withFileTypes: true })) {
-        if (!c.isDirectory()) continue;
-        const own = join(d, e.name, c.name, "LICENSE.md");
-        if (existsSync(join(d, e.name, c.name, "CMakeLists.txt")) || (existsSync(own) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(own, "utf8"))))
-          gplCache.push(join(d, e.name, c.name));
+      for (const at of [join(d, e.name), join(d, e.name, "games")]) {
+        if (!existsSync(at)) continue;
+        for (const c of readdirSync(at, { withFileTypes: true })) {
+          if (!c.isDirectory()) continue;
+          const own = join(at, c.name, "LICENSE.md");
+          if (existsSync(join(at, c.name, "CMakeLists.txt")) || (existsSync(own) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(own, "utf8"))))
+            gplCache.push(join(at, c.name));
+        }
       }
     }
   }
@@ -364,7 +367,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
         const l = licenceOf(a);
         console.log(`${a}: ${l.side} (${l.at}); ${l.side === "MPL-2.0" ? "GPL source reaches this code only through a clean room" : "GPL source may be read directly for this code"}`);
       }
-      if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence kits/brush");
+      if (!ok) console.error("clean-room licence: name a path; next: node tools/clean-room.mjs licence kits/bsp");
       break;
     case "selftest":
       ok = selftest();

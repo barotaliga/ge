@@ -22,9 +22,9 @@
 
 #include "check.hpp"
 #include "gen3/server_message.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
-#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 
 namespace rtcw_tape {
 

@@ -4,8 +4,9 @@
 // (engine/hub/browse.hpp), each live match's card its map's still under its board in the game's
 // own charset (hub/cards.hpp, hub/still.hpp; --content), its pages in the game's own look
 // (hub/looks.hpp), and each demo's content pack names only
-// the files the demo draws from (client/demo_content.hpp), and a map played in the page its own
-// (client/play_content.hpp: the Play page). Built as `sehub` at the build's root by `ge_add_hub`;
+// the files the demo draws from (client/demos/demo_content.hpp), and a map played in the page its
+// own (client/content/play_content.hpp: the Play page). Built as `sehub` at the build's root by
+// `ge_add_hub`;
 // `--help` lists its flags, and hub.cfg sets them (engine/hub/config.hpp; `make run:hub`). A
 // browsed server's match that a relay of the community's streams is watched through a `setv` the
 // hub starts beside it (`relay_args`; engine/hub/relays.hpp). The relays' recordings are listed by
@@ -16,7 +17,7 @@
 // QuakeWorld), Quake II and Quake III Arena, a server's by its record's `*game`, a demo's by its
 // header's `variant` (else its recording's format); the ports a match hosted from the window, or a
 // dedicated server, listens on here; and the window's data folder, where a player's recordings
-// land, each one packed into a replay file as the demo master packs it (client/demo_v2.hpp).
+// land, each one packed into a replay file as the demo master packs it (client/demos/demo_v2.hpp).
 //
 // voice: agent (a command-line tool's main: its errors are for whoever runs the hub)
 //
@@ -28,7 +29,7 @@
 #include <string>
 #include <vector>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "hub/archive.hpp"
 
 #include "hub/card.hpp"
@@ -36,11 +37,11 @@
 #include "hub/relays.hpp"
 #include "net/packet.hpp"
 #include "server/process.hpp"
-#include "shooters_edge/client/data_folders.hpp"
-#include "shooters_edge/client/demo_content.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo_content.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/fine.hpp"
 #include "shooters_edge/hub/finer.hpp"
@@ -83,7 +84,8 @@ ge::hub::HubSpec spec() {
   s.shipped = shooters_edge::net::shipped_masters();
   // A browsed server's match on a relay of the community's (engine/hub/relays.hpp): `setv`
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
-  // that server (q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match back.
+  // that server (games/q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match
+  // back.
   s.relay_program = "setv";
   // A server no relay carries is watched by `setv` itself, a spectator on it (hub/watch.hpp).
   // It is asked for the server's map, which the hub's folders and web sources hold.

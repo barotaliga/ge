@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/survey.hpp"
+#include "bsp/survey.hpp"
 #include "core/num_text.hpp"
 
 namespace ge::shooter {
@@ -65,19 +65,19 @@ double overlap(const Box& a, const Box& b) {
 
 // The room round (x, y) on the cut at height `z`: the open cells joined to the item's, out to
 // `reach` each way, as a box; a 256-unit box when the item's cell is not open.
-Box room(const ge::brush::Map& map, double x, double y, double z, double reach,
-         std::map<long, ge::brush::Slice>& cuts) {
+Box room(const ge::bsp::Map& map, double x, double y, double z, double reach,
+         std::map<long, ge::bsp::Slice>& cuts) {
   constexpr double kStep = 16;
   const Box none{x - 128, y - 128, x + 128, y + 128};
   const long key = std::lround(z + 24);
   auto it = cuts.find(key);
   if (it == cuts.end()) {
-    ge::brush::Slice s;
+    ge::bsp::Slice s;
     std::string error;
-    if (!ge::brush::slice_map(map, 2, double(key), kStep, &s, &error)) s.rows.clear();
+    if (!ge::bsp::slice_map(map, 2, double(key), kStep, &s, &error)) s.rows.clear();
     it = cuts.emplace(key, std::move(s)).first;
   }
-  const ge::brush::Slice& s = it->second;
+  const ge::bsp::Slice& s = it->second;
   if (s.rows.empty()) return none;
   const long rows = long(s.rows.size()), cols = long(s.rows[0].size());
   const long c0 = std::lround((x - s.u0) / kStep), r0 = std::lround((s.v0 - y) / kStep);
@@ -121,11 +121,11 @@ struct Area {
 
 }  // namespace
 
-std::string draft_intent(const ge::brush::Map& map, const IntentDraftOptions& opt) {
-  std::map<long, ge::brush::Slice> cuts;
+std::string draft_intent(const ge::bsp::Map& map, const IntentDraftOptions& opt) {
+  std::map<long, ge::bsp::Slice> cuts;
   std::map<std::string, int> used;
   std::vector<Area> areas;
-  for (const ge::brush::Entity& e : map.entities) {
+  for (const ge::bsp::Entity& e : map.entities) {
     std::string cn = e.get("classname");
     if (cn == "item_health" && e.get("spawnflags") == "2") cn = "mega";
     const Kind* k = nullptr;

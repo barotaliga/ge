@@ -1,5 +1,5 @@
-// A server's recording read into every player's samples (client/ged_rows.hpp): a recording made
-// by hand for a game whose watcher keeps one number a player (his x, or a dead mark), its
+// A server's recording read into every player's samples (client/demos/ged_rows.hpp): a recording
+// made by hand for a game whose watcher keeps one number a player (his x, or a dead mark), its
 // commands track beside the frames; each player's commands start from his place in the frame
 // before, his velocity is taken from his places, attack is read by the header's button name, a
 // step past the teleport length starts a segment, a dead player gives none, and a recording
@@ -17,7 +17,7 @@
 #include "replay/commands.hpp"
 #include "replay/stream.hpp"
 #include "server/record.hpp"
-#include "shooters_edge/client/ged_rows.hpp"
+#include "shooters_edge/client/demos/ged_rows.hpp"
 
 namespace cl = shooters_edge::client;
 namespace rp = ge::replay;

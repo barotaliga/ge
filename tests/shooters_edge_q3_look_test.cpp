@@ -1,10 +1,10 @@
-// Quake III Arena's menu look (games/shooters_edge/q3/menu/q3_look.hpp): the sheets' letters cut
-// by their rows (touching letters parted, a letter in two pieces joined, a sheet that does not hold
-// its letters refused), the look loaded through the menu's hooks, each kind of page laid out where
-// the game puts it (the root's column, a page of doors with the way back in its corner, the page
-// over an arena, rows of settings round the middle), and the flaming banner's light drawn where
-// the model hangs, a part that covers hiding the light behind it; a model's light-only parts read
-// and drawn where a pose puts them.
+// Quake III Arena's menu look (games/shooters_edge/games/q3/menu/q3_look.hpp): the sheets' letters
+// cut by their rows (touching letters parted, a letter in two pieces joined, a sheet that does not
+// hold its letters refused), the look loaded through the menu's hooks, each kind of page laid out
+// where the game puts it (the root's column, a page of doors with the way back in its corner, the
+// page over an arena, rows of settings round the middle), and the flaming banner's light drawn
+// where the model hangs, a part that covers hiding the light behind it; a model's light-only parts
+// read and drawn where a pose puts them.
 //
 // ge:summary Tests Quake III Arena's menu look: letters cut, pages laid out, the banner's light
 // ge:keywords test q3-menu own-look cut-letters layout root doors arena rows banner fixture
@@ -24,14 +24,14 @@
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "replay/recordings_page.hpp"
+#include "shooters_edge/games/q3/menu/q3_banner.hpp"
+#include "shooters_edge/games/q3/menu/q3_figures.hpp"
+#include "shooters_edge/games/q3/menu/q3_look.hpp"
+#include "shooters_edge/games/q3/menu/q3_pages.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
-#include "shooters_edge/q3/menu/q3_banner.hpp"
-#include "shooters_edge/q3/menu/q3_figures.hpp"
-#include "shooters_edge/q3/menu/q3_look.hpp"
-#include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "ui/draw.hpp"
 #include "ui/raster.hpp"
 
@@ -283,9 +283,9 @@ TEST(the_banner_is_light_where_the_model_hangs) {
   banner.idx = {0, 1, 2, 0, 2, 3};
   CHECK(!banner.ready() && sm::draw_q3_banner(banner, 64, 12, 0).empty());
   // Three stages of light, as the game's own banner has: the first two swell and fade together.
-  ge::brush::Wave swell{ge::brush::Cycle::sine, 0.5f, 0.5f, 0, 0.2f};
-  ge::brush::CoordMove slide;
-  slide.kind = ge::brush::MoveKind::scroll;
+  ge::bsp::Wave swell{ge::bsp::Cycle::sine, 0.5f, 0.5f, 0, 0.2f};
+  ge::bsp::CoordMove slide;
+  slide.kind = ge::bsp::MoveKind::scroll;
   slide.scroll[0] = 0.33f;
   const Image flame = make_image(4, 4, Color{0.2f, 0.1f, 0, 1});
   banner.parts.push_back({0,
@@ -328,12 +328,12 @@ TEST(a_models_light_only_parts_are_read_and_drawn_where_a_pose_puts_them) {
   model.indices = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
   model.surfaces.push_back({"glow", {"models/test/glow.tga"}, 0, 4, 0, 6});
   model.surfaces.push_back({"wall", {"models/test/wall"}, 4, 4, 6, 6});
-  ge::brush::Material glow;
+  ge::bsp::Material glow;
   glow.name = "models/test/glow";
   glow.scripted = true;
-  ge::brush::Stage stage;
-  stage.layers[0].frames.push_back({ge::brush::PictureKind::file, "models/test/flame.tga"});
-  stage.src = ge::brush::Factor::one, stage.dst = ge::brush::Factor::one;
+  ge::bsp::Stage stage;
+  stage.layers[0].frames.push_back({ge::bsp::PictureKind::file, "models/test/flame.tga"});
+  stage.src = ge::bsp::Factor::one, stage.dst = ge::bsp::Factor::one;
   glow.stages.push_back(stage);
   const sm::Q3BannerMaterial material = [&](std::string_view name) {
     return name == glow.name ? &glow : nullptr;
@@ -454,30 +454,30 @@ TEST(the_server_browser_is_the_looks_own_and_its_boxes_are_pressed) {
   };
   // The second row of servers (rows 16 apart under the heads) is selected and joined by a click.
   CHECK(page.selected() == 0);
-  CHECK(click(100, 148 + 16 + 8) == ge::browser::BrowserResult::join);
+  CHECK(click(100, 148 + 16 + 8) == ge::serverlist::BrowserResult::join);
   CHECK(page.selected() == 1 && !page.address().empty());
   // The words searched for stand under the title; then what is shown, a word each: the first is the
   // full servers' switch.
-  CHECK(click(60, 64) == ge::browser::BrowserResult::none && page.wants_text());
+  CHECK(click(60, 64) == ge::serverlist::BrowserResult::none && page.wants_text());
   MenuInput back;
   back.back = true;
-  CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.wants_text());
+  CHECK(page.input(back) == ge::serverlist::BrowserResult::none && !page.wants_text());
   CHECK(!page.hide_full());
-  CHECK(click(60, 88) == ge::browser::BrowserResult::none);
+  CHECK(click(60, 88) == ge::serverlist::BrowserResult::none);
   CHECK(page.hide_full());
   sm::draw_q3_servers(list, page, *art, frame);
   // The round buttons along the bottom: fight on the right, the way back on the left, and the
   // doors to the address typed and to a server hosted between them.
-  CHECK(click(576, 448) == ge::browser::BrowserResult::join);
-  CHECK(click(64, 448) == ge::browser::BrowserResult::leave);
-  CHECK(click(192, 448) == ge::browser::BrowserResult::door && page.door() == "specify");
+  CHECK(click(576, 448) == ge::serverlist::BrowserResult::join);
+  CHECK(click(64, 448) == ge::serverlist::BrowserResult::leave);
+  CHECK(click(192, 448) == ge::serverlist::BrowserResult::door && page.door() == "specify");
   sm::draw_q3_servers(list, page, *art, frame);
-  CHECK(click(448, 448) == ge::browser::BrowserResult::door && page.door() == "host");
+  CHECK(click(448, 448) == ge::serverlist::BrowserResult::door && page.door() == "host");
   // A click on nothing does nothing.
-  CHECK(click(320, 300) == ge::browser::BrowserResult::none);
+  CHECK(click(320, 300) == ge::serverlist::BrowserResult::none);
   // The columns' heads open their arranging, and ESC there closes it and not the page.
-  CHECK(click(60, 136) == ge::browser::BrowserResult::none && page.columns().up());
-  CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.columns().up());
+  CHECK(click(60, 136) == ge::serverlist::BrowserResult::none && page.columns().up());
+  CHECK(page.input(back) == ge::serverlist::BrowserResult::none && !page.columns().up());
 }
 
 // SELECT GAME the look draws itself: a box a row, the last ADD GAME, each picked by a click.

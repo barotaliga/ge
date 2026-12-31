@@ -18,11 +18,11 @@
 #include "assets/iqm.hpp"
 #include "assets/pcx.hpp"
 #include "assets/tga.hpp"
-#include "brush/jpeg.hpp"
-#include "brush/material_face.hpp"
-#include "brush/read.hpp"
-#include "brush/surface_maps.hpp"
-#include "brush/wal.hpp"
+#include "bsp/jpeg.hpp"
+#include "bsp/material_face.hpp"
+#include "bsp/read.hpp"
+#include "bsp/surface_maps.hpp"
+#include "bsp/wal.hpp"
 #include "core/output.hpp"
 #include "core/parallel.hpp"
 #include "morph/read.hpp"
@@ -76,7 +76,7 @@ std::optional<assets::Image> decode_picture(const std::string& at, std::span<con
   if (ext == ".tga") {
     img = assets::decode_tga(bytes, fault, rows);
   } else if (ext == ".jpg") {
-    img = brush::decode_jpeg(bytes, fault);
+    img = bsp::decode_jpeg(bytes, fault);
   } else if (ext == ".png") {
     img = assets::decode_png(bytes);
     if (!img) *fault = "it is not a PNG this game reads";
@@ -185,8 +185,8 @@ std::span<const uint8_t> find_art(const SearchPath& files, std::string_view name
     const std::optional<assets::Image> pack =
         decode_picture(theirs, bytes, tga_rows(files), nullptr);
     if (pack && has_texels(pack) && (pack->width != img.width || pack->height != img.height)) {
-      img.rgba = brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
-                                        uint32_t(pack->width), uint32_t(pack->height));
+      img.rgba = bsp::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
+                                      uint32_t(pack->width), uint32_t(pack->height));
       img.width = pack->width, img.height = pack->height;
     }
   }
@@ -211,12 +211,12 @@ uint32_t own_larger(const SearchPath& files, std::string_view name, int w, int h
   const assets::Image& img = mine->image;
   const int times = std::clamp((img.width + w / 2) / w, 1, kLargestOwnArt);
   *out = {w * times, h * times,
-          brush::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
-                                 uint32_t(w * times), uint32_t(h * times))};
+          bsp::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
+                               uint32_t(w * times), uint32_t(h * times))};
   return uint32_t(times);
 }
 
-void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
+void dress_picture(const SearchPath& files, std::string_view map, bsp::MapPicture& p) {
   if (files.pure || !files.own_shelf) return;
   std::vector<std::string> places = places_over(files, p.base, map);
   const std::string theirs = theirs_of(files, p.base);
@@ -270,7 +270,7 @@ bool of_third_family(const SearchPath& files, std::string_view name) {
 
 // The player's own picture for the texture `p.name` of map `map` (own_pictures.hpp), and the maps
 // he gives with it or with the map's own, into `p`.
-void replace_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p) {
+void replace_picture(const SearchPath& files, std::string_view map, bsp::MapPicture& p) {
   std::vector<std::string> places = own_places(files, map, p.name);
   if (std::optional<OwnPicture> mine = own_picture(files, places, "the map's own " + p.name)) {
     p.rgba_width = static_cast<uint32_t>(mine->image.width);
@@ -285,8 +285,8 @@ void replace_picture(const SearchPath& files, std::string_view map, brush::MapPi
 // The same for the pictures of a 46 map's materials, read already with the player's own in
 // (`own`): which of them are, and the maps he gives.
 void dress_materials(const SearchPath& files, std::string_view map, const OwnFound& own,
-                     std::vector<brush::MapPicture>& pictures) {
-  for (brush::MapPicture& p : pictures) {
+                     std::vector<bsp::MapPicture>& pictures) {
+  for (bsp::MapPicture& p : pictures) {
     if (p.base.empty() || p.rgba.empty()) continue;
     std::vector<std::string> places = places_over(files, p.base, map);
     if (const auto mine = own.find(key_of(p.base)); mine != own.end()) {
@@ -381,8 +381,8 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
     error = "There is no " + path + " in the game's files. Type \"maps\" to list the maps.";
     return false;
   }
-  brush::Map m;
-  if (!brush::read_bsp(bytes, &m, &error)) {
+  bsp::Map m;
+  if (!bsp::read_bsp(bytes, &m, &error)) {
     error = path + ": " + error;
     return false;
   }
@@ -461,7 +461,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
         for (size_t i = 3; i < img->rgba.size(); i += 4) img->rgba[i] = 255;
       out.skins.push_back(img ? std::move(*img) : assets::Image{});
       out.maps.push_back(path.empty()
-                             ? brush::SurfaceMaps{}
+                             ? bsp::SurfaceMaps{}
                              : own_maps(files, std::vector{key_of(path)}, theirs_of(files, path)));
     }
     return true;
@@ -485,7 +485,7 @@ bool open_model(const SearchPath& files, const std::string& name, OpenedModel& o
     return true;
   }
   if (kind == ".bsp") {
-    if (!brush::read_bsp(bytes, &out.brush, &error)) return false;
+    if (!bsp::read_bsp(bytes, &out.brush, &error)) return false;
     out.form = ModelForm::brush;
     return true;
   }
@@ -514,7 +514,7 @@ bool find_config(const SearchPath& files, std::string_view name, std::string& te
 }
 
 bool open_entity_file(const SearchPath& files, std::span<const std::string> candidates,
-                      std::string& text, std::vector<brush::Entity>& parsed, std::string& said) {
+                      std::string& text, std::vector<bsp::Entity>& parsed, std::string& said) {
   said.clear();
   for (const std::string& file : candidates) {
     if (file.find("..") != std::string::npos) continue;  // in the files
@@ -527,9 +527,9 @@ bool open_entity_file(const SearchPath& files, std::span<const std::string> cand
       return false;
     }
     std::string read(got.begin(), got.end());
-    std::vector<brush::Entity> ents;
+    std::vector<bsp::Entity> ents;
     std::string why;
-    if (!brush::parse_entities(read, &ents, &why)) {
+    if (!bsp::parse_entities(read, &ents, &why)) {
       said = "Couldn't load entity string from " + file;
       said.append(": ").append(why);
       return false;
@@ -554,29 +554,29 @@ bool open_locations(const SearchPath& files, std::string_view map, ge::classic::
   return true;
 }
 
-std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
-                                            std::span<const uint8_t> map_file,
-                                            std::vector<uint8_t>& store, bool light_played,
-                                            const brush::MaterialOptions& reads,
-                                            const brush::MaterialOptions* guests) {
+std::vector<bsp::MapPicture> map_textures(const SearchPath& files, std::string_view map,
+                                          std::span<const uint8_t> map_file,
+                                          std::vector<uint8_t>& store, bool light_played,
+                                          const bsp::MaterialOptions& reads,
+                                          const bsp::MaterialOptions* guests) {
   // A map that carries its pictures (29, BSP2) gives them; any other family's are its wall
   // texture files, found by the textures' names in whichever game's files are open, so a map of
   // one game's family draws in another's folder. A picture file of the same name stands in.
-  std::vector<brush::MapPicture> out;
+  std::vector<bsp::MapPicture> out;
   const HoldFolderListings listed;
   if (files.own_shelf) refresh_own(files);  // the player's folders as they are now
-  if (brush::carries_pictures(map_file)) {
-    out = brush::read_map_pictures(map_file);
+  if (bsp::carries_pictures(map_file)) {
+    out = bsp::read_map_pictures(map_file);
   } else {
-    brush::Map m;
+    bsp::Map m;
     std::string error;
-    if (!brush::read_bsp(map_file, &m, &error)) return out;
-    if (m.family == brush::Family::v46) {
+    if (!bsp::read_bsp(map_file, &m, &error)) return out;
+    if (m.family == bsp::Family::v46) {
       // A 46 map's textures are materials: each read as the one picture a face shows, with how
-      // the face is drawn (brush/material_face.hpp).
+      // the face is drawn (bsp/material_face.hpp).
       const MaterialSet set = open_materials(files, reads, {}, guests);
       OwnFound own;
-      out = brush::material_pictures(
+      out = bsp::material_pictures(
           m, set.book,
           [&](std::string_view name, assets::Image* to) {
             bool mine = false;
@@ -601,7 +601,7 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
     for (size_t i = 0; i < m.textures.size(); ++i) {
       std::vector<uint8_t> one;
       const std::span<const uint8_t> bytes =
-          find_file(files, brush::wal_path(m.textures[i].name), one);
+          find_file(files, bsp::wal_path(m.textures[i].name), one);
       if (bytes.empty()) continue;
       if (one.empty()) {
         views[i] = bytes;  // a view into a pack
@@ -614,14 +614,14 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
       if (copied[i].first != SIZE_MAX)
         views[i] = std::span<const uint8_t>(store).subspan(copied[i].first, copied[i].second);
     std::vector<std::string> faults;
-    out = brush::wal_pictures(m, views, &faults);
+    out = bsp::wal_pictures(m, views, &faults);
     if (!faults.empty())
       core::output::status("content: " + std::to_string(faults.size()) + " of " +
                            std::to_string(m.textures.size()) + " textures of " + std::string(map) +
                            " are drawn as checks (the first: " + faults[0] +
                            "); check that the game's packs are whole");
   }
-  for (brush::MapPicture& p : out)
+  for (bsp::MapPicture& p : out)
     if (!p.name.empty()) replace_picture(files, map, p);
   return out;
 }

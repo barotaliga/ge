@@ -15,29 +15,29 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/weapon_predict.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_names.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_names.hpp"
+#include "shooters_edge/games/q1/server/commands.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/profiles/own_remix.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
 namespace sv = shooters_edge::server;
 namespace gc = ge::classic;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 namespace {
 

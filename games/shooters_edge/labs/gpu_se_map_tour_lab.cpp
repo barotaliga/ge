@@ -17,7 +17,7 @@
 // The table is worst first, a row a view; `worst-map.*` and `mean.*` sum it up, and the
 // `--sheets` worst views are laid beside the original's with what parts them.
 //
-// Without an install it picks the spots of the brush plugin's sample halls (the smoke).
+// Without an install it picks the spots of the bsp plugin's sample halls (the smoke).
 //
 // ge:summary Lab: classic maps held to the original game from many spots, the worst views first
 // ge:keywords lab se-map-tour map-tour tour many-spots original compare-original classic-compare
@@ -38,8 +38,8 @@
 #include <utility>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/json_read.hpp"
 #include "core/num_text.hpp"
@@ -49,19 +49,19 @@
 #include "lab/labs/explosion_scene.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/labs/map_tour.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -138,15 +138,15 @@ struct Drawn {
 // The map's light as its rules set it when it starts: the game's own server run for a moment, so
 // a lamp a switch lights later is dark and a torch has its pattern.
 // `progs` outlives the server: it runs on them.
-bool started(const cl::SearchPath& files, const std::string& name, ge::progs::Progs& progs,
+bool started(const cl::SearchPath& files, const std::string& name, ge::quakec::Progs& progs,
              cl::Listen& l, std::string& error) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, name, error);
   if (!map) return false;
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = cl::find_file(files, "progs.dat", store);
   const bool program = bytes.empty() ? cl::baseline_progs(progs, error)
-                                     : ge::progs::load_progs(bytes.data(), bytes.size(), progs,
-                                                             error, ge::progs::every_form());
+                                     : ge::quakec::load_progs(bytes.data(), bytes.size(), progs,
+                                                              error, ge::quakec::every_form());
   if (!program) return false;
   cl::ListenOptions options = shooters_edge::net::listen_options();
   options.files = &files;
@@ -157,7 +157,7 @@ bool started(const cl::SearchPath& files, const std::string& name, ge::progs::Pr
 bool draw_map(gl::Lab& lab, ge::gpu::Device& d, const cl::SearchPath& files, const Row& game,
               const std::string& name, const std::vector<lm::View>& views, std::vector<Drawn>& out,
               std::string& error) {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   cl::Listen l;
   if (!started(files, name, progs, l, error)) return false;
   cl::ViewState shown;
@@ -240,7 +240,7 @@ void tell(gl::Lab& lab, std::vector<st::TourScore> scores) {
 }
 
 // The spots of each map, written for the script and told in a table.
-void plan(gl::Lab& lab, const std::string& name, const ge::brush::Map& map, float eye,
+void plan(gl::Lab& lab, const std::string& name, const ge::bsp::Map& map, float eye,
           const std::string& folder, gl::LabTable& table) {
   const st::TourPick pick = st::tour_spots(map, int(lab.arg_num("views")), eye);
   if (pick.spots.empty()) {
@@ -335,11 +335,10 @@ void run(gl::Lab& lab) {
 
   if (install.empty() && scores.empty() && orig.empty()) {
     std::vector<uint8_t> bytes;
-    ge::brush::Map halls;
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                              &error) ||
-        !ge::brush::read_bsp(bytes, &halls, &error)) {
-      lab.fail("se-map-tour: the sample halls: " + error, "Read the reason above. Skill: brush.");
+    ge::bsp::Map halls;
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error) ||
+        !ge::bsp::read_bsp(bytes, &halls, &error)) {
+      lab.fail("se-map-tour: the sample halls: " + error, "Read the reason above. Skill: bsp.");
       return;
     }
     plan(lab, "halls", halls, kRows[0].eye, plan_to, spots);
@@ -438,7 +437,7 @@ const gl::LabSpec kSpec{
     "se-map-tour",
     gl::LabKind::picture,
     "game:shooters_edge",
-    "games/shooters_edge/client/world_draw.hpp against the original games' own pictures",
+    "games/shooters_edge/client/world/world_draw.hpp against the original games' own pictures",
     "classic-compare",
     "Does a classic game's map look as the original drew it from every part of the map, and which "
     "views are furthest off?",

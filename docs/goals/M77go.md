@@ -4,7 +4,7 @@ Exit: a match map run and jumped at each older game's numbers with no miss in th
 Labs: `rtcw-worn-moves`, `se-remix-physics`, `rtcw-move`
 
 Done 2026-12-24. `sv_physics` (`q1`, `q2` or `q3`, at once) gives the players of the campaign and of a match that game's
-movement, `sv_body` (from the next map) its box. The table is `rtcw/defs/rtcw_worn_move.hpp`; the campaign's
+movement, `sv_body` (from the next map) its box. The table is `games/rtcw/defs/rtcw_worn_move.hpp`; the campaign's
 characters keep their own.
 
 - **Goes**, for the older games have none: the run's and the sprint's share of the speed, the heavy

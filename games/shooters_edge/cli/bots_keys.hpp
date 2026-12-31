@@ -1,14 +1,14 @@
 // `secli bots keys`: THE KEYS MODEL TRAINED on games recorded both ways (docs/goals/M82.md § M82f;
-// client/mvd_keys.hpp the model's view and its guess, kits/shooterbots/train/keys_train.py the
-// trainer). A multiview recording (.mvd) shows every player but none of their commands; a client
-// recording (.qwd) of the same game keeps its player's. With the model, `secli bots train
+// client/demos/mvd_keys.hpp the model's view and its guess, kits/shooterbots/train/keys_train.py
+// the trainer). A multiview recording (.mvd) shows every player but none of their commands; a
+// client recording (.qwd) of the same game keeps its player's. With the model, `secli bots train
 // --keys=<model>` reads every player of every multiview recording into training rows.
 //
 //   bots keys <folder>...   every multiview recording found (with its subfolders) and the client
 //       recordings of the same game beside it, paired by name: a game `<name>.mvd` with
 //       `<name>.qwd` and `<name>-<n>.qwd` (one a player who recorded it; a name taken by an exact
 //       match first, then by the longest multiview name it extends). Each client recording's
-//       player is found among the multiview's (client/mvd_keys.hpp's `pair_truth`), his
+//       player is found among the multiview's (client/demos/mvd_keys.hpp's `pair_truth`), his
 //       stretches labelled with the commands that ran in them, and their keys rows written a file
 //       a game (`--rows`, default `keys-rows/`; a game whose file is there is not read again,
 //       `--fresh` reads it again). Then the trainer runs over the folder: whole games held out
@@ -33,7 +33,7 @@
 #include <functional>
 #include <string>
 
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooter/world.hpp"
 
 namespace shooters_edge::cli {

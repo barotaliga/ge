@@ -130,7 +130,7 @@ TEST(r_waterwarp_switches_the_wobble_under_water) {
 // game's own renderer first drew it: Quake grey unless a .lit colours it, Quake II grey in its
 // software look and coloured in its 3D-card look, Quake III Arena coloured.
 TEST(r_colored_lights_greys_the_light_where_the_game_first_drew_it_grey) {
-  using F = ge::brush::Family;
+  using F = ge::bsp::Family;
   con::Console c;
   lk::Picture p;
   lk::add_cvars(c, p);
@@ -153,12 +153,12 @@ TEST(the_classic_look_is_shown_as_worked_out_and_neither_has_the_toe) {
   namespace look = ge::classic::look;
   const ge::render::PostSettings c = look::post_settings(look::Look::classic);
   const ge::render::PostSettings m = look::post_settings(look::Look::modern);
-  CHECK(c.display == ge::brush::app::Options{}.brightness && m.display == 0);
+  CHECK(c.display == ge::bsp::app::Options{}.brightness && m.display == 0);
   CHECK(!c.toe && !m.toe);
   CHECK(ge::render::PostSettings{}.toe && ge::render::PostSettings{}.display == 0);  // the engine's
   const look::Picture p;
   CHECK(look::light_scale(p) == 1);  // intensity 2, r_modulate 1
-  const ge::brush::app::Options o = look::world_options(look::Look::classic, {}, p);
+  const ge::bsp::app::Options o = look::world_options(look::Look::classic, {}, p);
   CHECK(o.classic_light == 1 && o.classic_lift == 0);
 }
 
@@ -209,7 +209,7 @@ TEST(quake_iis_picture_reaches_the_world_and_another_games_change_nothing) {
   // Another game's defaults: the sky drawn and smoothed, the textures as painted, the renderer's
   // own four taps; r_anisotropy (every game's) the textures' taps.
   lk::Picture p;
-  ge::brush::app::Options o = lk::world_options(lk::Look::modern, {}, p);
+  ge::bsp::app::Options o = lk::world_options(lk::Look::modern, {}, p);
   CHECK(!o.fast_sky && !o.crisp_sky && o.saturation == 1 && !o.invert && o.anisotropy == 4);
   p.anisotropy = 8;
   for (const lk::Look look : {lk::Look::classic, lk::Look::modern})
@@ -220,7 +220,7 @@ TEST(quake_iis_light_counts_the_models_twice) {
   // Every other game: the walls at light_scale, the models at 1, the renderer's own falloff.
   lk::Picture p;
   CHECK(lk::light_scale(p) == 1 && lk::model_light(p, lk::Look::classic) == 1);
-  ge::brush::app::Options o = lk::world_options(lk::Look::classic, {}, p);
+  ge::bsp::app::Options o = lk::world_options(lk::Look::classic, {}, p);
   CHECK(o.dlight_falloff == 0 && !o.lerp_styles && o.lightmap_saturation == 1);
   // r_modulate 2: the models twice as bright, four times with Quake II's light counted twice; in
   // the modern look over the world's own modulate.
@@ -241,7 +241,7 @@ TEST(vid_ref_picks_the_renderer_the_classic_look_draws_as) {
   lk::Picture p;
   lk::add_cvars(c, p);
   // The default: the software renderer's: crisp texels lit through the colormap.
-  ge::brush::app::Options o = lk::world_options(lk::Look::classic, {}, p);
+  ge::bsp::app::Options o = lk::world_options(lk::Look::classic, {}, p);
   CHECK(o.software && o.crisp && !o.classic_filtered && o.gl_glow);
   CHECK(c.cvars().find("vid_ref")->value == "soft");
   // vid_ref gl: the 3D-card renderer's: filtered from the nearest mip, no texel lighting itself.

@@ -38,11 +38,11 @@
 #include "lab/lab.hpp"
 #include "mod/loader.hpp"
 #include "prof/zones.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/server/q2_mod_duel.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/server/q2_mod_duel.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/match.hpp"
 #include "shooters_edge/sim/mod_api.hpp"
@@ -202,7 +202,7 @@ struct ServerRun {
 
 ServerRun server_run(const ge_mod_v1* table, int frames) {
   ServerRun run;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!sv::build_test_mod(progs, run.error)) return run;
   sv::QcServerOptions o;
   o.loop.max_edicts = 1024;

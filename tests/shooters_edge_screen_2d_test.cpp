@@ -1,13 +1,13 @@
-// The 2D switch and the graph along the bottom every classic game shares (client/screen_2d.hpp):
-// the cvars and Quake's spelling, the graph fed by the real time, the HUD drawn as scr_draw2d
-// asks, and the values kept when another game is loaded.
+// The 2D switch and the graph along the bottom every classic game shares
+// (client/hud/screen_2d.hpp): the cvars and Quake's spelling, the graph fed by the real time, the
+// HUD drawn as scr_draw2d asks, and the values kept when another game is loaded.
 //
 // ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
 // ge:keywords view_rect view_box viewsize draw_view_border
 // ge:keywords tint_whole_screen
 // ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph draw_hud_2d
 // ge:skill ui
-#include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/hud/screen_2d.hpp"
 
 #include <string>
 

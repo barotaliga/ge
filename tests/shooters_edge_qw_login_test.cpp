@@ -1,5 +1,5 @@
-// Tests: logins on Shooter's Edge's classic endpoint (q1/net/qw_login.hpp): a stock client on a
-// server that is its own master logs in by a `login` line sent as chat and gets the `*auth` key
+// Tests: logins on Shooter's Edge's classic endpoint (games/q1/net/qw_login.hpp): a stock client on
+// a server that is its own master logs in by a `login` line sent as chat and gets the `*auth` key
 // and its account's name, the line reaching no other client; a guest under a registered name
 // plays under the default name; a server with sv_login on and no service to ask refuses to start;
 // our own client, holding a ticket from the same master, logs itself in on joining, and joins a
@@ -9,8 +9,8 @@
 // ge:summary Tests: the classic endpoint's logins: *auth, the account's name, a guest renamed
 // ge:keywords test classic-login login auth-key reserved-names sv_login
 // ge:skill net testing
-#include "shooters_edge/q1/net/q1_join.hpp"
-#include "shooters_edge/q1/net/qw_login.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
+#include "shooters_edge/games/q1/net/qw_login.hpp"
 
 #include <cstdlib>
 #include <filesystem>
@@ -26,12 +26,12 @@
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tunnel.hpp"
+#include "shooters_edge/games/q1/net/qw_browse.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_login.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_login.hpp"
 
 namespace ga = ge::account;
 namespace gn = ge::net;
@@ -422,7 +422,7 @@ TEST(classic_login_another_masters_account_joins_a_sealed_server_classically) {
 TEST(classic_login_on_the_window_s_own_match) {
   namespace cl = shooters_edge::client;
   g_unix = kUnix0;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   gn::SimNetwork net = gn::make_sim_network(6, gn::LinkConditions{});

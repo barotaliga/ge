@@ -3,7 +3,7 @@
 // map's solids grown by that box: a point of the grown space is where the box's middle can be.
 //
 // - **The solids**, from any family the brush reader takes: 38's and 46's brushes as stored,
-//   29's point-tree cells made brushes (`brush/cells.hpp`), 46's curved patches one slab a facet
+//   29's point-tree cells made brushes (`bsp/cells.hpp`), 46's curved patches one slab a facet
 //   (their walls and bevels as the collision has them). The world's, and the brush entities a bot
 //   meets as they stand: walls and statics as solids; pushers, teleporter triggers, hurting volumes
 //   and doors as marks the space keeps (a hurt is kept as lava: a place to keep out of), never as
@@ -13,7 +13,7 @@
 //   then every side moves out by the box's furthest corner against it. A solid is grown once for
 //   each box a player has (standing, ducked), liquids and marks once by the standing box.
 // - **The tree**: the grown solids split into convex leaves by the map compiler's brush tree
-//   (`brush/compile/tree.hpp`), its portals made, then each leaf judged: the boxes that fit it are
+//   (`bsp/compile/tree.hpp`), its portals made, then each leaf judged: the boxes that fit it are
 //   those no solid grown by that box covers it for (none: solid), and what it holds is every
 //   liquid and mark it is inside. Two mends after the tree's cuts: a leaf with no room inside
 //   (two cuts a hair apart) is shut, since its portals would join the rooms either side of it
@@ -29,7 +29,7 @@
 // ge:summary A bot map's space built from a map file of any family: solids grown by the box, leaves
 // ge:keywords bot-map aas-build botmap grown-brushes presence-box bevels brush-tree leaves
 // ge:keywords botmap_space flood any-family cells patches m83c
-// ge:skill gen3 bots brush
+// ge:skill gen3 bots bsp
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
@@ -38,13 +38,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/compile/tree.hpp"
-#include "brush/map.hpp"
+#include "bsp/compile/tree.hpp"
+#include "bsp/map.hpp"
 #include "shooter/body_boxes.hpp"
 
 namespace ge::gen3 {
 
-namespace mapc = ge::brush::mapc;
+namespace mapc = ge::bsp::mapc;
 struct BotWallRule;
 
 // The boxes a bot map is built for: the player standing and ducked (the ducked box 12 units lower
@@ -89,7 +89,7 @@ inline constexpr const char* kBotMapGivenUp = "it was given up";
 // on, or no point entity where a player fits, or when `leg`'s job was given up. The same on any
 // number of threads (`how`, core/side_work.hpp).
 // `walls` names the brush entities that may go in a match (null: doors alone).
-bool botmap_space(const ge::brush::Map& map, BotSpace& out, std::string& error,
+bool botmap_space(const ge::bsp::Map& map, BotSpace& out, std::string& error,
                   const ge::shooter::BodyBoxes* body = nullptr, const core::Leg& leg = {},
                   const core::SideThreads& how = {}, const BotWallRule* walls = nullptr);
 

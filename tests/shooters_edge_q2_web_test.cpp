@@ -1,6 +1,6 @@
-// games/shooters_edge/q2/net/q2_client.hpp and q2_net_server.hpp: Quake II's downloads from a web
-// address. The server names one (sv_download_server) and the client fetches there, falling back to
-// the channel; the server's own HTTPS files (sv_http_port) are trusted by the certificate digest
+// games/shooters_edge/games/q2/net/q2_client.hpp and q2_net_server.hpp: Quake II's downloads from a
+// web address. The server names one (sv_download_server) and the client fetches there, falling back
+// to the channel; the server's own HTTPS files (sv_http_port) are trusted by the certificate digest
 // its answer to `connect` names (` dlpin=`).
 //
 // ge:summary Test: Quake II's web downloads, a server's address and its own HTTPS files by pin

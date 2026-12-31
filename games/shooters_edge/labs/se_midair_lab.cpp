@@ -3,7 +3,7 @@
 //
 // - THE RULES: the least height by `k_midair_minheight`, the frags by the rise, and the push a
 //   rocket gives by its target's height above the floor, as a chart.
-// - QUAKE II'S RULES, STAGED: on Quake II's runner (q2/server/q2_server.hpp, `k_midair 1`) a
+// - QUAKE II'S RULES, STAGED: on Quake II's runner (games/q2/server/q2_server.hpp, `k_midair 1`) a
 //   player holds a target still at a height above the floor (`--heights`) and fires one rocket at
 //   him from the floor: whether it counts, the frags it scores, the line everyone reads, and how
 //   fast the blow throws him; then one at the feet of a target standing on the floor (the lift).
@@ -22,23 +22,23 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/survey.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/survey.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/midair.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
@@ -396,7 +396,7 @@ void q2(gl::Lab& lab) {
   if (map == nullptr) {
     lab.fail("se-midair: Quake II's map: " + error,
              "Pass --q2-basedir=<the folder holding Quake II's game folder> and "
-             "--q2-map=<a map in it>, or leave both out for the hall. Skill: brush.");
+             "--q2-map=<a map in it>, or leave both out for the hall. Skill: bsp.");
     return;
   }
   const int level = static_cast<int>(lab.arg_num("minheight"));
@@ -464,7 +464,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "midair on the shared rules (genres/shooter/midair.hpp), played by Quake II's runner "
-    "(q2/server/q2_fight.cpp)",
+    "(games/q2/server/q2_fight.cpp)",
     "shooter",
     "Does a rocket count only on a player in the air, score by the rise, and throw as the rules "
     "say?",

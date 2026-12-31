@@ -1,10 +1,11 @@
-// LAB `se-cheats`: the classic server's cheat check (games/shooters_edge/q1/net/qw_cheats.hpp)
-// over a run of players on one server's move: an honest player, clocks running fast by a half and
-// by a tenth, a clock a few percent fast, a player whose packets stall for two seconds and arrive
-// in one burst, and a bot. Each sends its commands on the server's 13 ms frame by its own clock;
-// the speed check cuts what runs ahead and the watch scores the cuts once a second. The lab
-// answers whether each fast clock is out and how soon, and whether anyone honest is flagged; the
-// scores are charted over the run with the out score ruled across.
+// LAB `se-cheats`: the classic server's cheat check
+// (games/shooters_edge/games/q1/net/qw_cheats.hpp) over a run of players on one server's move: an
+// honest player, clocks running fast by a half and by a tenth, a clock a few percent fast, a player
+// whose packets stall for two seconds and arrive in one burst, and a bot. Each sends its commands
+// on the server's 13 ms frame by its own clock; the speed check cuts what runs ahead and the watch
+// scores the cuts once a second. The lab answers whether each fast clock is out and how soon, and
+// whether anyone honest is flagged; the scores are charted over the run with the out score ruled
+// across.
 //
 // ge:summary Lab: the classic server's speed check scored: fast clocks out, honest players clean
 // ge:keywords lab anti-cheat speed-hack speed-check cheat-watch flagged classic-server
@@ -20,7 +21,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/client.hpp"
 #include "shooter/server.hpp"
-#include "shooters_edge/q1/net/qw_cheats.hpp"
+#include "shooters_edge/games/q1/net/qw_cheats.hpp"
 
 namespace {
 
@@ -124,15 +125,17 @@ void run(gl::Lab& lab) {
     lab.metric(key + "-out-s", out_s[i], "s");
     if (p.cheat && out_s[i] >= 0) caught++;
     if (p.cheat && out_s[i] < 0)
-      lab.fail(std::string("the ") + p.who + " clock was not put out (worst score " +
-                   fmt(g.worst, 1) + ")",
-               "Read cheat_watch_frame in games/shooters_edge/q1/net/qw_cheats.cpp and the cut "
-               "in speed_check (genres/shooter/client.cpp); skill: net.");
+      lab.fail(
+          std::string("the ") + p.who + " clock was not put out (worst score " + fmt(g.worst, 1) +
+              ")",
+          "Read cheat_watch_frame in games/shooters_edge/games/q1/net/qw_cheats.cpp and the cut "
+          "in speed_check (genres/shooter/client.cpp); skill: net.");
     if (!p.cheat && !verdict.empty()) {
       flagged_honest++;
-      lab.fail(std::string("the ") + p.who + " player was put out: " + verdict,
-               "Read kSpeedSlackMs in games/shooters_edge/q1/net/qw_cheats.hpp and widen it only "
-               "as far as a real clock explains; skill: net.");
+      lab.fail(
+          std::string("the ") + p.who + " player was put out: " + verdict,
+          "Read kSpeedSlackMs in games/shooters_edge/games/q1/net/qw_cheats.hpp and widen it only "
+          "as far as a real clock explains; skill: net.");
     }
   }
   lab.metric("se-cheats-caught", caught, "count");
@@ -163,7 +166,7 @@ const gl::LabSpec kSpec{
     "se-cheats",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_cheats (the speed check's cuts scored)",
+    "games/shooters_edge/games/q1/net/qw_cheats (the speed check's cuts scored)",
     "net",
     "Is a client whose clock runs fast put out, how soon, and is any honest player flagged?",
     {

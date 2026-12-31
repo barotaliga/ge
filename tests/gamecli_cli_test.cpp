@@ -18,17 +18,17 @@
 #include <iterator>
 #include <thread>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
+#include "cli/game/gamecli.hpp"
 #include "core/json_read.hpp"
-#include "gamecli/gamecli.hpp"
 #include "net/hosting.hpp"
 #include "net/rendezvous.hpp"
 #include "net/udp_socket.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/cli/spec.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/net/native.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -162,7 +162,7 @@ TEST(help_catalog_and_skill_cover_every_row) {
   ge::test::clear_dir(root);
 }
 
-// The toolkit's pak group (engine/toolkit) runs in the player's CLI through the same body as
+// The toolkit's pak group (engine/cli/toolkit) runs in the player's CLI through the same body as
 // `ge pak`: its flags are known to the check and the help, and its answer names the CLI.
 TEST(the_toolkit_pak_group_runs_as_the_players_cli) {
   const fs::path root = fresh("ge_gamecli_pak");
@@ -183,7 +183,7 @@ TEST(the_toolkit_pak_group_runs_as_the_players_cli) {
 }
 
 TEST(the_toolkit_qc_group_runs_in_the_players_cli) {
-  // A mod's author builds and runs QC with the game's own CLI: the progs plugin's tool runs in
+  // A mod's author builds and runs QC with the game's own CLI: the quakec plugin's tool runs in
   // secli's process, and the answers name secli.
   const fs::path root = fresh("ge_gamecli_qc");
   std::ofstream(root / "progs.src") << "out.dat\na.qc\n";
@@ -202,12 +202,12 @@ TEST(the_toolkit_qc_group_runs_in_the_players_cli) {
 }
 
 TEST(the_toolkit_map_group_runs_in_the_players_cli) {
-  // A mapper reads a map with the game's own CLI: the brush plugin's tool runs in secli's
+  // A mapper reads a map with the game's own CLI: the bsp plugin's tool runs in secli's
   // process, and the answers name secli.
   const fs::path root = fresh("ge_gamecli_map");
   std::vector<uint8_t> bytes;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error));
   std::ofstream(root / "one.bsp", std::ios::binary)
       .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
   std::string out;
