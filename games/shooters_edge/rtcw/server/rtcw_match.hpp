@@ -28,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "server/idle.hpp"
@@ -44,6 +45,20 @@ namespace shooters_edge::server {
 struct RtcwGameRules;
 
 enum class RtcwWatching : uint8_t { kNone, kFree, kFollow, kScores };
+
+// What one did in the round it plays, since it joined its side (rtcw_match_harm.cpp counts it).
+struct RtcwMatchTally {
+  int32_t kills = 0, team_kills = 0, suicides = 0, mishaps = 0, deaths = 0;
+  std::vector<std::pair<int32_t, int32_t>> by_cause;  // its kills of the other side, by the cause
+};
+
+// One who left the round he played in.
+struct RtcwMatchGone {
+  std::string name;
+  int32_t team = 0, play_as = 0, score = 0, ping = 0, played_ms = 0;
+  bool bot = false;
+  RtcwMatchTally tally;
+};
 
 struct RtcwMatchPlayer {
   // As it was last given a body, and what it asked for since.
@@ -76,6 +91,7 @@ struct RtcwMatchPlayer {
   std::optional<ge::server::IdleWatch> idle;
   int32_t place = 0;     // the named place it is near (rtcw_match_where.hpp), 0: none
   int32_t aimed_ms = 0;  // level ms its last command was made at, as it said
+  RtcwMatchTally tally;
 };
 
 // A place to fight for that a player may ask to appear by.
@@ -109,6 +125,8 @@ struct RtcwRound {
   bool ended = false;                // the end is shown from the next frame on
   int32_t shown_ms = 0;              // level ms the end was shown at; 0: the round is being fought
   bool over = false;                 // the server starts the next one
+  bool reported = false;             // its report was made (net/rtcw_match_report.hpp)
+  int32_t number = 1;                // of a stopwatch's two, once ended
   std::array<int32_t, 2> held{};     // how long each side held flags, in counts of five seconds
   sh::Vec3f view_from, view_angles;  // what everyone sees at the end
 };
@@ -182,6 +200,7 @@ struct RtcwMatch {
   RtcwVote vote;
   std::vector<RtcwNamedPlace> named;  // numbered from 1
   bool named_told = false;
+  std::vector<RtcwMatchGone> gone;   // who left the round while it was fought
   ge::server::LivesBook played;      // who has had this round's lives: one visit each, by id
   int32_t sides_told_ms = 0;         // level ms each side was last told of its own players
   int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
@@ -195,6 +214,9 @@ inline constexpr int32_t kRtcwMatchBodies = 8;
 // Multiplayer's kept values.
 inline constexpr int32_t kRtcwKeptScore = 0, kRtcwMpKeptSpawns = 4, kRtcwMpKeptLives = 9;
 
+// The score of the player in `slot`: one who watches another carries that one's numbers, his own
+// kept apart.
+int32_t rtcw_match_points(const RtcwGameRules& r, int slot);
 void rtcw_match_place(RtcwGameRules& r, int32_t entity, sh::Vec3f origin, std::string_view words);
 // The players of a match as a new round on it finds them: their class, gun and wishes kept.
 void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to);

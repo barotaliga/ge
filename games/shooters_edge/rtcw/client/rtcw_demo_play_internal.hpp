@@ -126,6 +126,7 @@ struct Play final : DemoModuleState {
   hud::RtcwHudMemory hud;
   hud::RtcwMatchTold match;  // a multiplayer server's words for the HUD
   bool match_due = false;    // a text of its changed
+  std::vector<RtcwDeath> deaths;
   int32_t taken_item = 0;
   RtcwMusicTold music;
   RtcwPagesTold pages;

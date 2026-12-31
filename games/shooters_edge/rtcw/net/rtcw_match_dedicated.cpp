@@ -30,6 +30,7 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_remix.hpp"
+#include "shooters_edge/rtcw/net/rtcw_match_report.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
 #include "shooters_edge/rtcw/net/rtcw_packs.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
@@ -530,16 +531,13 @@ void fill_status(const void* game, ge::net::Status& st) {
     const sv::RtcwMatchPlayer& f = r.match.players[n];
     ge::net::StatusPlayer& p = st.players.emplace_back();
     p.name = seat.name;
-    // One who watches another carries that player's numbers; his own are kept apart.
-    p.score = f.watching != sv::RtcwWatching::kNone ? f.kept[size_t(sv::kRtcwKeptScore)]
-                                                    : g.serve.rules_score(slot);
+    p.score = sv::rtcw_match_points(r, slot);
     p.ping_ms = uint16_t(std::clamp(seat.ping, 0, 999));
     p.minutes = uint16_t(std::clamp((r.game.level_time - f.entered_at) / kMinuteMs, 0, 9999));
     if (seat.team == sv::kRtcwTeamAxis || seat.team == sv::kRtcwTeamAllies)
       p.team = kSides[size_t(seat.team - sv::kRtcwTeamAxis)];
     if (seat.team == sv::kRtcwTeamSpectator) p.flags |= ge::net::kPlayerSpectator;
-    const bool says_bot = !g3::info_get(seat.info, gc::protocol::kInfoBotKey).empty();
-    if (says_bot || (g.serve.bots && g.serve.bots->all[n].in)) p.flags |= ge::net::kPlayerBot;
+    if (rtcw_is_a_bot(g.serve, n)) p.flags |= ge::net::kPlayerBot;
   }
 }
 
@@ -627,6 +625,15 @@ gs::ServerGame made() {
   s.variant = [](const void*) { return std::string("rtcw"); };
   s.serve = serve;
   s.net_frame = net_frame;
+  s.match_report = [](void* game, ge::net::MatchReport& out) {
+    Game& g = of(game);
+    return g.level && rtcw_match_report(g.serve, g.level->name, out);
+  };
+  s.demo_match = [](const void* game, const ge::net::MatchReport&, ge::replay::metadata::Demo& demo,
+                    ge::replay::metadata::Match& match) {
+    const Game& g = of(game);
+    rtcw_match_told(g.serve, g.told.mod, demo, match);
+  };
   add_tv(s);
   return s;
 }
