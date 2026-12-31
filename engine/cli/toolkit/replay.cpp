@@ -452,7 +452,7 @@ constexpr Flag kExportFlags[] = {
 
 constexpr Flag kMetadataFlags[] = {
     {"write", "", "keep each demo's metadata in a file beside it, <demo>.json"},
-    {"embed", "", "write it into the demo itself; a .ged can hold it, another format cannot"}};
+    {"embed", "", "write it into the demo itself, where its format can hold it (a .ged can)"}};
 
 constexpr Flag kIndexFlags[] = {
     {"out", "<file.json>", "the index's file (default: demos.json in the folder)"},

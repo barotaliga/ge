@@ -67,6 +67,8 @@ net::Status tv_host_status(const TvHost& h) {
             {"viewers", std::to_string(tv_viewer_count(h.tv))},
             {"delay_s", std::to_string(h.tv.config.delay_ms / 1000)},
             {"files", std::to_string(h.tv.library.size())}};
+  for (const auto& [key, value] : h.tv.parsed.meta)
+    if (key == net::kVariantKey) s.keys.emplace_back(key, value);
   // A playlist on the air: a hub lists the node as a channel (hub/watch.hpp's `kPlaylistKey`).
   if (!h.tv.playlist.entries.empty())
     s.keys.emplace_back("playlist", std::to_string(h.tv.playlist.entries.size()));

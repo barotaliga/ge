@@ -34,6 +34,7 @@
 #include "hub/main.hpp"
 #include "hub/spec.hpp"
 #include "net/address.hpp"
+#include "net/status.hpp"
 
 namespace ge::console {
 class Console;
@@ -69,5 +70,11 @@ std::vector<std::string> hub_demo_folders(const HubSpec& spec, const std::string
 // word and the names it knows.
 bool hub_game_list(const HubSpec& spec, const std::string& words, std::vector<std::string>& out,
                    std::string& error);
+
+// Whether a node with `record` is of one of `games` (none: every game). A TV node's own record
+// says its game only by the recording it carries (`net::kVariantKey`); one that does not say is
+// shown.
+bool hub_shows(const HubSpec& spec, const std::vector<std::string>& games,
+               const net::Status& record);
 
 }  // namespace ge::hub

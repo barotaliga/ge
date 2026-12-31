@@ -233,6 +233,106 @@ TEST(a_recording_keeps_every_match_that_ended_while_it_ran) {
   sv::server_close(s);
 }
 
+TEST(a_server_stopped_before_its_match_ended_tells_who_played) {
+  // A match from frame 60 on, after a lobby; the server stops at 150.
+  static int frame = 0;
+  frame = 0;
+  sv::ServerGame g = sv::sample_game();
+  g.fill_status = [](const void*, ge::net::Status& st) {
+    st.phase = frame < 60 ? ge::net::StatusPhase::lobby : ge::net::StatusPhase::playing;
+    st.mode = "2on2";
+    st.map = "ring";
+    ge::net::StatusPlayer a, b, c;
+    a.name = "a";
+    a.team = "red";
+    a.score = frame;
+    b.name = "b";
+    b.team = "blue";
+    c.name = "c";
+    c.flags = ge::net::kPlayerSpectator;
+    st.players = {a, b, c};
+    st.teams = {{"red", frame, 0}, {"blue", 0, 0}};
+  };
+  g.match_report = [](void*, ge::net::MatchReport&) {
+    frame++;
+    return false;
+  };
+  g.demo_game = [](const void*, md::Demo& d) { d.game = "ringball"; };
+  for (const int stop : {40, 150}) {
+    frame = 0;
+    sv::ServerConfig c;
+    c.map = "ring";
+    c.offline = true;
+    sv::Server s;
+    std::string error;
+    CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+    sv::Recording src;
+    CHECK_MSG(sv::record_begin(src, s, error), error);
+    for (int f = 0; f < stop; f++) {
+      sv::server_frame(s);
+      sv::record_frame(src, s);
+    }
+    sv::record_finish(src, s);
+    md::Demo d;
+    CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);
+    CHECK(d.game == "ringball" && md::known(d.players).size() == 3);
+    const std::vector<md::Match>& all = md::known(d.matches);
+    CHECK(all.size() == 1);
+    // Stopped in the lobby, it tells of no match, and is not believed over its frames.
+    CHECK(md::says_too_little(d) == (stop == 40));
+    if (stop == 150 && all.size() == 1) {
+      const md::Match& m = all[0];
+      CHECK(m.map == "ring" && m.mode_name == "2on2" && m.cut_end == true && !m.end && !m.winner);
+      CHECK(m.start_ms > 1 && m.end_ms == d.duration_ms &&
+            m.start_ms.value_or(-1) < m.end_ms.value_or(-1));
+      CHECK(md::known(m.teams).size() == 2 && md::known(m.teams)[0].score == 150);
+      const std::vector<md::MatchPlayer>& rows = md::known(m.players);
+      CHECK(rows.size() == 2);
+      if (rows.size() == 2) CHECK(rows[0].score == 150 && !rows[0].deaths && !rows[0].stats);
+    }
+    sv::server_close(s);
+  }
+}
+
+TEST(a_recording_closed_in_the_frame_of_the_report_has_that_match_alone) {
+  static int frame = 0;
+  frame = 0;
+  sv::ServerGame g = sv::sample_game();
+  g.fill_status = [](const void*, ge::net::Status& st) {
+    st.phase = ge::net::StatusPhase::playing;
+    st.players.resize(1);
+    st.players[0].name = "a";
+  };
+  g.match_report = [](void*, ge::net::MatchReport& out) {
+    if (++frame != 90) return false;
+    out.duration_ms = 500;
+    out.players.resize(1);
+    out.players[0].name = "a";
+    out.players[0].score = 7;
+    return true;
+  };
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.offline = true;
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+  sv::Recording src;
+  CHECK_MSG(sv::record_begin(src, s, error), error);
+  for (int f = 0; f < 90; f++) {
+    sv::server_frame(s);
+    if (f < 89) sv::record_frame(src, s);  // the last is not recorded, as when a match's own ends
+  }
+  sv::record_finish(src, s);
+  md::Demo d;
+  CHECK_MSG(md::demo_of_stream(src.bytes, d, error), error);
+  const std::vector<md::Match>& all = md::known(d.matches);
+  CHECK(s.reports.size() == 1 && all.size() == 1);
+  if (all.size() == 1)
+    CHECK(all[0].end == "limit" && !all[0].cut_end && md::known(all[0].players)[0].score == 7);
+  sv::server_close(s);
+}
+
 TEST(a_recording_tells_who_was_there_when_and_who_won) {
   // Names are written with a code letter in front of each ("^"), which the game takes off. `^b`
   // watches first, plays for a team from frame 100 and leaves at 200, before the match ends at 240.
@@ -361,7 +461,10 @@ TEST(a_recording_names_the_game_its_match_is_of_when_the_game_says) {
     md::Demo own;
     const std::optional<rp::Trailer> end = rp::read_trailer(src.bytes);
     CHECK(end && md::take_own(end->meta, own) && md::known(own.matches).size() == 1);
-    CHECK(own.matches && own.matches->front().map == "ring" && !own.matches->front().end_ms);
+    CHECK(own.matches && own.matches->front().map == "ring" &&
+          own.matches->front().cut_end == true);
+    CHECK(own.matches && md::known(own.matches->front().players).size() == 2);
+    CHECK(own.matches && own.matches->front().end_ms == own.duration_ms);
     sv::server_close(s);
   }
 }

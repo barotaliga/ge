@@ -1,4 +1,4 @@
-# Demo metadata, version 1.0
+# Demo metadata, version 1.1
 
 **Status:** in use. **Date:** 2026-12-30. **Schema:** [`demo-metadata.schema.json`](demo-metadata.schema.json).
 
@@ -22,7 +22,7 @@ duel_foo_vs_bar_dm6.mvd.json
 ```json
 {
   "format": "demo-metadata",
-  "version": "1.0",
+  "version": "1.1",
   "filename": "duel_foo_vs_bar_dm6.mvd",
   "game": "quakeworld",
   "start": "2026-12-29T19:59:40Z",
@@ -115,7 +115,7 @@ A writer that has a value from two sources SHOULD take the recorded one.
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `format` | string | `"demo-metadata"`. REQUIRED in a file of its own; left out in an index |
-| `version` | string | this document's version, `"1.0"`. REQUIRED in a file of its own; left out in an index |
+| `version` | string | this document's version, `"1.1"`. REQUIRED in a file of its own; left out in an index |
 | `generator` | object | the writer: `name`, `version` |
 | `generated` | date | when the metadata was made |
 | `filename` | string | REQUIRED. The demo's file. In a file of its own: the name alone. In an index: the path from the index's folder, with `/` between folders on every system (§ 9). Inside the demo itself: left out (§ 10) |
@@ -228,11 +228,26 @@ The same goes for a team's and a server's `name` and `raw_name`.
 | `teams` | array | the teams, best first (§ 7.2). Left out in a game without teams |
 | `players` | array | who played, best first (§ 7.2). Spectators are not here |
 | `winner` | object | `{"team": "red"}` or `{"player": 1}`; `{}` for a draw |
-| `level` | object | a campaign's level: `skill`, `monsters`, `monsters_total`, `secrets`, `secrets_total` |
+| `round` | object | which part of a contest this is, when one is played in parts: `number` (from 1), `of` (how many there are) and `beat_ms` (the time the other side set, to be beaten in this one) (1.1) |
+| `objectives` | array | the tasks of the match, in the game's order (below) (1.1) |
+| `level` | object | a campaign's level: `skill`, `monsters`, `monsters_total`, `secrets`, `secrets_total`, and from 1.1 `objectives`, `objectives_total`, `treasure`, `treasure_total` (what was done or found, and how much there was) |
 | `sources` | object | § 4 |
 
 A match that a restart broke off is a match of its own with `end` `aborted`. A writer MAY leave out
 one that lasted less than ten seconds.
+
+Each part of a contest played in parts is a match of its own. In a stopwatch contest the sides change
+places after the first part and the second has the first one's time to beat: `round` is
+`{"number": 2, "of": 2, "beat_ms": 372000}`. `beat_ms` is left out where there is no time to beat.
+
+An objective:
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `name` | string | REQUIRED. The task, as the game tells the players |
+| `team` | string | the side whose task it is |
+| `done` | boolean | whether it was done by the end of what the demo has of the match |
+| `done_ms` | integer | when it was done, for the last time if more than once |
 
 ### 7.1 Modes
 
@@ -270,6 +285,7 @@ A player:
 | --- | --- | --- |
 | `player` | integer | REQUIRED. The `id` in the demo's `players` |
 | `team` | string | the team they ended in |
+| `class` | string | the class, role or character they last played as, in a game where it decides what they can do: the game's own word in lower case, `medic` (1.1) |
 | `score` | integer | the closing score, as the game's scoreboard shows it |
 | `deaths` | integer | as the scoreboard shows it, or counted |
 | `ping_ms` | integer | as the closing scoreboard shows it |
@@ -382,7 +398,7 @@ An index is one file for a folder and all below it. Its name SHOULD be `demos.js
 | Member | Type | Meaning |
 | --- | --- | --- |
 | `format` | string | REQUIRED. `"demo-metadata-index"` |
-| `version` | string | REQUIRED. `"1.0"` |
+| `version` | string | REQUIRED. `"1.1"` |
 | `generator`, `generated` | | as § 5 |
 | `detail` | string | `full`, or `summary`: the `stats` were left out to keep the file small. Missing: `full` |
 | `url` | string | where the folder can be fetched: a demo's address is this, `/` and its `filename`, unless it has a `url` |
@@ -558,6 +574,8 @@ with the source `recorded`.
   says. A block of version 1 may hold a description of any version.
 - `version` is two numbers. The second grows when members or words are added: a reader of 1.0 reads
   1.4. The first grows when something changes its meaning: a reader MUST refuse one it does not know.
+- 1.1 added a player's `class`, a match's `round` and `objectives`, and a level's `objectives`,
+  `objectives_total`, `treasure` and `treasure_total`. Nothing of 1.0 changed.
 - A reader MUST pass over members it does not know, and MUST NOT fail on a word it does not know
   where a table here says that others may come (`game`, `mode`, `type`, weapons, items).
 - Anyone MAY add members of their own anywhere. Their names begin with `x_` and the owner's name:
