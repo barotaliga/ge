@@ -1,8 +1,7 @@
-// The board kept as a recording is read, the level listed, the mode, and the day it was played
-// (demo_board.hpp).
+// The board as a match stands, its mode, and the day a recording was played (demo_board.hpp).
 //
-// ge:summary The final board of a recording: levels weighed, who left, the ending; mode; its day
-// ge:keywords demo-board read_demo_board intermission leavers longest-level mode-by-sides matchdate
+// ge:summary A match's board as it stands: scores, teams, the mode by its sides; a recording's day
+// ge:keywords demo-board board_now mode-by-sides team-scores matchdate
 // ge:keywords demo_day_line demo_day_name
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_board_test.cpp
@@ -14,7 +13,6 @@
 #include <cstdlib>
 #include <map>
 #include <span>
-#include <utility>
 
 #include "replay/demo_name.hpp"
 #include "replay/series.hpp"
@@ -25,10 +23,6 @@
 namespace shooters_edge::client {
 
 namespace {
-
-using ge::classic::plain_text;
-
-constexpr size_t kSlots = 32;
 
 std::string stated(const DemoState& s, std::string_view key) {
   for (const auto& [name, value] : s.serverinfo)
@@ -47,60 +41,6 @@ DemoBoard told_board(const DemoState& s) {
 int playing(const menu::Scoreboard& b) {
   return static_cast<int>(
       std::ranges::count_if(b.rows, [](const auto& r) { return !r.spectator; }));
-}
-
-// One level of the recording as it goes by.
-struct Level {
-  DemoBoard kept;
-  double begun = 0;
-  bool ended = false;  // its intermission has been reached
-  std::vector<std::pair<menu::ScoreRow, menu::RowColours>> left;  // gone, with a score to the name
-  std::array<int32_t, kSlots> frags{};
-  std::array<std::string, kSlots> names;
-};
-
-// Every player's score back at nothing, with somebody there who had one: the match begins.
-bool begins_again(const Level& l, const DemoState& s) {
-  bool had = false;
-  for (size_t i = 0; i < kSlots; i++) {
-    had = had || l.frags[i] != 0;
-    if (s.frags[i] != 0 && !s.names[i].empty()) return false;
-  }
-  return had;
-}
-
-void keep_leavers(Level& l, const DemoState& s) {
-  for (size_t i = 0; i < kSlots; i++) {
-    if (l.names[i].empty() || l.names[i] == s.names[i]) continue;
-    // A new name in the slot with the score kept is the same player renamed.
-    if (!s.names[i].empty() && s.frags[i] == l.frags[i]) continue;
-    const auto was = std::ranges::find(l.kept.board.rows, l.names[i], &menu::ScoreRow::name);
-    if (was == l.kept.board.rows.end() || was->spectator || was->score == 0) continue;
-    const auto at = static_cast<size_t>(was - l.kept.board.rows.begin());
-    l.left.emplace_back(*was, l.kept.board.colour(at));
-  }
-}
-
-void take_frame(Level& l, const DemoState& s) {
-  l.kept.length_s = s.time - l.begun;
-  if (!s.title.empty()) l.kept.title = s.title;
-  const bool ending = s.intermission && !l.ended;
-  if (!l.ended) {
-    if (begins_again(l, s)) l.left.clear();
-    keep_leavers(l, s);
-  }
-  for (size_t i = 0; i < kSlots; i++) {
-    l.names[i] = s.names[i];
-    l.frags[i] = s.frags[i];
-  }
-  DemoBoard now = told_board(s);
-  // Past the ending the board only fills up: a player gone, or the next match's nothing, is not
-  // how this one ended.
-  if (l.ended && !ending && playing(now.board) < playing(l.kept.board)) return;
-  l.ended = l.ended || s.intermission;
-  l.kept.board = std::move(now.board);
-  l.kept.teams = std::move(now.teams);
-  l.kept.mode = std::move(now.mode);
 }
 
 // The teams' scores: the game's own, else their players' summed (by the whole name: the board's own
@@ -204,7 +144,7 @@ std::optional<int64_t> find_day(std::string_view text, std::span<const std::stri
 
 std::optional<int64_t> demo_day_line(std::string_view line) {
   static constexpr std::string_view kSpelled[] = {"YYYY-MM-DD hh:mm:ss"};
-  const std::string plain = plain_text(line);
+  const std::string plain = ge::classic::plain_text(line);
   const size_t word = plain.find("matchdate: ");
   if (word == std::string::npos) return {};
   const std::string_view rest = std::string_view(plain).substr(word + 11);
@@ -226,63 +166,6 @@ std::optional<int64_t> demo_day_name(std::string_view name) {
       "YYYYMMDDhhmmss",      "YYYYMMDD-hhmm",       "YYYYMMDD_hhmm",   "DDMMYY-hhmm",
       "YYYY-MM-DD",          "YYYY_MM_DD",          "YYYYMMDD"};
   return find_day(name, kNamed);
-}
-
-bool read_demo_board(const Demo& opened, DemoBoard& out) {
-  Demo d = opened;
-  Level best, now;
-  bool met = false;
-  int levels = -1;
-  int64_t start = 0;
-  DemoState last;  // what the listing says of the whole: the server's words of the level listed
-  std::string why;
-  const auto close = [&] {
-    if (!met || now.kept.map.empty()) return;
-    if (best.kept.map.empty() || now.kept.length_s >= best.kept.length_s) {
-      for (auto& [row, colours] : now.left) {
-        const auto& rows = now.kept.board.rows;
-        if (std::ranges::find(rows, row.name, &menu::ScoreRow::name) == rows.end())
-          now.kept.board.add(std::move(row), colours);
-      }
-      sum_teams(now.kept);
-      if (now.kept.mode.empty()) now.kept.mode = mode_of(now.kept, last);
-      now.kept.server = plain_text(stated(last, "hostname"));
-      if (now.kept.server.empty()) now.kept.server = plain_text(stated(last, "sv_hostname"));
-      best = std::move(now);
-    }
-    now = Level{};
-  };
-  const auto look = [&] {
-    const DemoState& s = d.state;
-    if (s.map.empty()) return;
-    if (!met || s.levels != levels || s.map != now.kept.map) {
-      close();
-      met = true;
-      levels = s.levels;
-      now.kept.map = s.map;
-      now.begun = s.time;
-      last.serverinfo.clear();
-    }
-    take_frame(now, s);
-    last.format = s.format;
-    if (!s.serverinfo.empty() && s.serverinfo != last.serverinfo) last.serverinfo = s.serverinfo;
-    if (start == 0)
-      for (const DemoPrint& p : s.prints)
-        if (const auto t = demo_day_line(p.text)) start = *t;
-  };
-  look();
-  while (next_frame(d, why) == DemoRead::frame) look();
-  close();
-  if (best.kept.map.empty()) return false;
-  out = std::move(best.kept);
-  out.format = d.state.format;
-  out.game = d.state.module != nullptr ? d.state.module->id : "";
-  out.start_s = start;
-  const auto own = static_cast<size_t>(d.state.player);
-  if (d.state.format != DemoFormat::multiview && d.state.format != DemoFormat::q2_multiview &&
-      d.eyes_source == nullptr && own < kSlots)
-    out.recorder = d.state.names[own];
-  return true;
 }
 
 }  // namespace shooters_edge::client

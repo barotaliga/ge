@@ -4,7 +4,7 @@
 //
 // ge:summary Tests DEMOS on the main menu: presses, playing, folders, a story, both looks
 // ge:keywords test demos menu_demos search folders add-folder scoreboard space take_demo wants_text
-// ge:keywords page_story lend_letters list-keys
+// ge:keywords files_to_join click-a-name page_story lend_letters list-keys
 // ge:skill ui replay testing
 #include <chrono>
 #include <filesystem>
@@ -18,6 +18,7 @@
 #include "replay/library.hpp"
 #include "replay/library_settings.hpp"
 #include "shooters_edge/client/demos/demo_library.hpp"
+#include "shooters_edge/client/demos/together_play.hpp"
 #include "shooters_edge/games/q1/menu/q1_menu.hpp"
 #include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -246,6 +247,62 @@ TEST(demos_ask_the_window_for_a_folder) {
   w.library.run_now();
   w.key(&MenuInput::back);
   CHECK_MSG(w.page().count() == 5, w.rows());
+}
+
+// A match two players recorded, each through his own eyes: a name clicked in the panel and on the
+// game's own board plays his recording, with the other's handed over to be joined to it.
+TEST(a_players_name_clicked_plays_his_own_demo_of_the_match) {
+  const auto files = sm::q1_menu_fixture_files();
+  const sm::FindFile find = [&files](std::string_view p,
+                                     std::vector<uint8_t>&) -> std::span<const uint8_t> {
+    const auto it = files.find(p);
+    return it == files.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
+  };
+  for (const bool board : {false, true}) {
+    World w;
+    w.put("duel/ada.dem", "keep 1on1 @1000000 ada ada 20 eli 9");
+    w.put("duel/eli.dem", "keep 1on1 @1000030 eli ada 20 eli 9");
+    gr::add_recording_folder(w.con.cvars(), w.dir("duel"));
+    w.library.run_now();
+    sm::ClassicArt art;
+    std::string error;
+    CHECK_MSG(sm::load_q1_menu_art(find, &art, &error), error);
+    w.host.table = &w.menu.set_table(sm::q1_menu());
+    w.menu.set_art(std::move(art));
+    w.open();
+    w.letter('f');
+    w.type("keep");
+    w.key(&MenuInput::down);
+    CHECK_MSG(w.page().count() == 1 && w.page().views(0) == 2, w.rows());
+    if (board) w.letter(' ');
+    const auto point = [&](int x, int y, bool click) {
+      ge::ui::DrawList dl;
+      dl.begin(1280, 720);
+      w.menu.draw(dl, 1280, 720, 0);
+      MenuInput in;
+      in.pointer_x = static_cast<float>(x), in.pointer_y = static_cast<float>(y);
+      in.pointer_moved = !click, in.click = click;
+      w.press(in);
+    };
+    for (const std::string who : {"eli", "ada"}) {
+      bool lit = false;
+      for (int y = 4; y < 720 && !lit; y += 6)
+        for (int x = 8; x < 1280 && !lit; x += 16) {
+          point(x, y, false);
+          const int player = w.page().lit_player();
+          if (player < 0) continue;
+          lit = w.page().selection()->players[static_cast<size_t>(player)].name == who;
+          if (lit) point(x, y, true);
+        }
+      CHECK_MSG(lit, who + (board ? " on the board" : " in the panel"));
+      CHECK(fs::path(w.menu.take_demo()).filename() == who + ".dem");
+      CHECK(w.menu.take_demo_start().who == who);
+      const std::vector<std::string> others = cl::files_to_join(w.menu.take_demo_copies());
+      CHECK(others.size() == 1 &&
+            fs::path(others[0]).filename() == (who == "ada" ? "eli.dem" : "ada.dem"));
+      w.menu.show(w.host, "demos");
+    }
+  }
 }
 
 TEST(demos_are_drawn_at_every_shape_in_both_looks) {

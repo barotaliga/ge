@@ -23,6 +23,8 @@ const std::vector<ge::replay::HighlightKind>& demo_kinds();
 // Every highlight in a scanned demo, finished for `subject` (-1: everyone's).
 ge::replay::Highlights demo_highlights(const DemoScan& scan, int subject, int most = 0);
 
+// A name in plain letters: no colour marks, no coloured half of a sheet.
+std::string shown_name(std::string_view name);
 // The text for a slot: its name in plain letters (no colour marks), or "player n".
 std::string player_name(const std::array<std::string, 32>& names, int slot);
 

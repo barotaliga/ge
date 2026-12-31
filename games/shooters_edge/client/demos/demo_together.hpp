@@ -92,6 +92,9 @@ struct Together {
 bool join_demos(std::vector<TogetherFile> files, const ClientModule* module,
                 const std::atomic<bool>& stop, Together& out, std::string& error);
 
+// One player's name as two recordings may write it: capitals make no difference.
+bool same_name(std::string_view a, std::string_view b);
+
 // Where on the match's clock a view's timeline stands at `line_s`, s.
 double match_at(const Together& m, int view, double line_s);
 // The view's timeline at `match_s`; -1 where its recording was not running.

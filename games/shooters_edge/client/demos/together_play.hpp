@@ -7,6 +7,9 @@
 //   when no other does. Space pauses no joined match for that reason; K does.
 // - `demo_track <slot>` and `demo_view <name>` go to that player's view. `demo_view` alone lists
 //   the players and who has a demo of the moment.
+// - A name clicked in DEMOS (`wanted`) is that player's view from the start: his own demo is the
+// one
+//   that plays, or a multiview's camera goes to him as soon as he is in it.
 // - Where the view's demo ends and another goes on, the match goes on in that one.
 // - The play bar, a skip and `demo_seek` run on the match's clock, from the first demo's start to
 //   the last one's end; a place the view does not cover is watched in one that does.
@@ -24,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "replay/library_rows.hpp"
 #include "shooters_edge/client/demos/demo_together.hpp"
 
 namespace shooters_edge::client {
@@ -39,7 +43,14 @@ struct TogetherPlay {
   // Asked of the next step:
   int next_ask = 0;        // the next player's view, so many on
   std::string player_ask;  // this player's view ("": none)
+  // Picked by name in DEMOS and not met in the recording yet: watched once he is, unless another
+  // is chosen first.
+  std::string wanted;
 };
+
+// The files to join to the first of `copies`, which plays: one of each other player who recorded
+// the match himself. None when the first has every player's view.
+std::vector<std::string> files_to_join(const std::vector<ge::replay::RecordingFacts>& copies);
 
 // The match let go, and the thread with it.
 void together_reset(TogetherPlay& g);

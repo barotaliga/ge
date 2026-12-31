@@ -196,13 +196,13 @@ void place_level(Together& m, std::span<const std::vector<rp::ViewTimeline>> mar
   m.levels.push_back({map, begins, seconds(to - from), from});
 }
 
+}  // namespace
+
 bool same_name(std::string_view a, std::string_view b) {
   const auto fold = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
   return std::equal(a.begin(), a.end(), b.begin(), b.end(),
                     [&](char x, char y) { return fold(x) == fold(y); });
 }
-
-}  // namespace
 
 rp::ViewTimeline view_timeline(const ViewMarks& marks) {
   rp::ViewTimeline out;
