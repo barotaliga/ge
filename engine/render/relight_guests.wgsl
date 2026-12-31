@@ -36,19 +36,16 @@ const kUnseen = 1u << 31u;  // on a job's tile: the frame doesn't show it, only 
 const kDrop = 1u << 20u;
 const kFew = 24u;  // points a tile may have and still send a ray from each at once
 
-// Eight places over a disc of 1, the first four spread over all of it by themselves.
-const kDisc = array<vec2f, 8>(vec2f(0.45, 0.0), vec2f(-0.45, 0.0), vec2f(0.0, 0.85), vec2f(0.0, -0.85),
-                              vec2f(0.66, 0.5), vec2f(-0.66, -0.5), vec2f(-0.6, 0.35), vec2f(0.6, -0.35));
+// Eight places over a disc of 1, no two at one height or one width, so an edge passes them one by
+// one whichever way it runs; the first four are spread over all of it by themselves. The same for
+// every point: turned by a point's own noise, a wide soft edge breaks up into blotches.
+const kDisc = array<vec2f, 8>(vec2f(-0.875, 0.125), vec2f(0.875, -0.125), vec2f(-0.375, 0.875),
+                              vec2f(0.375, -0.875), vec2f(-0.625, -0.625), vec2f(0.625, 0.625),
+                              vec2f(-0.125, -0.375), vec2f(0.125, 0.375));
 
 var<workgroup> share: array<vec4f, 81>;
 var<workgroup> light: array<vec4f, 81>;
 var<workgroup> mixed: array<atomic<u32>, 4>;
-
-fn turn_of(p: vec2u, k: u32) -> f32 {
-  var h = p.x * 374761393u + p.y * 668265263u + k * 2246822519u;
-  h = (h ^ (h >> 13u)) * 1274126177u;
-  return f32((h ^ (h >> 16u)) & 1023u) / 1023.0;
-}
 
 fn open_to(o: vec3f, target_pt: vec3f, radius: f32) -> bool {
   let d = target_pt - o;
@@ -65,6 +62,42 @@ fn used(tile: u32, i: u32) -> bool {
 fn first_asked(at: vec2u) -> bool {
   let rim = any(at == vec2u(0u)) || any(at == vec2u(8u));
   return select((at.x + 2u * at.y) % 5u == 0u, ((at.x + at.y) & 1u) == 0u, rim);
+}
+
+// The shares at point `i`, evened out in a wide soft edge: eight rays make steps, and a step between
+// two dark points shows. It is a wide one where half the points around are partly lit; beside a sharp
+// edge fewer are, and it stays sharp. A point on the rim is mixed along the rim alone, where the tile
+// beside has the same points and answers alike.
+fn evened(i: u32, again: u32) -> vec4f {
+  var out = share[i];
+  let at = vec2i(vec2u(i % 9u, i / 9u));
+  let step = select(vec2i(1), vec2i(0), (at == vec2i(0)) | (at == vec2i(8)));
+  var total = vec4f(0.0);
+  var weight = 0.0;
+  var around = 0.0;
+  var partly = vec4f(0.0);
+  for (var y = -step.y; y <= step.y; y++) {
+    for (var x = -step.x; x <= step.x; x++) {
+      let j = u32((at.y + y) * 9 + at.x + x);
+      if (light[j].x < 0.0) {
+        continue;
+      }
+      let w = f32((2 - abs(x)) * (2 - abs(y)));
+      total += share[j] * w;
+      weight += w;
+      if (j != i) {
+        around += 1.0;
+        partly += select(vec4f(0.0), vec4f(1.0), (share[j] > vec4f(0.0)) & (share[j] < vec4f(1.0)));
+      }
+    }
+  }
+  for (var k = 0u; k < 4u; k++) {
+    // One kept from before is even already.
+    if (((again >> k) & 1u) != 0u && around > 0.0 && 2.0 * partly[k] >= around) {
+      out[k] = total[k] / weight;
+    }
+  }
+  return out;
 }
 
 @compute @workgroup_size(9, 9)
@@ -137,9 +170,8 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
         let ay = cross(w, ax);
         // A blast has no hard edge, and the points are a hand apart: at least a hand's softness.
         let size = min(max(g.radius, 0.5 * info.sizes_c.y * dist), 0.35);
-        let a = turn_of(at.xy, k) * 6.2831853;
-        let across = (ax * cos(a) + ay * sin(a)) * size;
-        let up = (ay * cos(a) - ax * sin(a)) * size;
+        let across = ax * size;
+        let up = ay * size;
         var open = 0.0;
         var sent = 4u;
         var disc = kDisc;
@@ -161,18 +193,19 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
   share[i] = got;
   light[i] = select(vec4f(-1.0), lit, mine);
   workgroupBarrier();
-  var out = got;
-  if (!mine && !unseen) {  // no face reads this point: what the nearest that one does saw
+  var near = i;
+  if (!mine && !unseen) {  // nothing is asked from here: what the nearest that is saw
     var best = 1000.0;
     for (var j = 0u; j < 81u; j++) {
       let d = vec2f(f32(j % 9u), f32(j / 9u)) - vec2f(at.xy);
       let far = dot(d, d);
       if (light[j].x >= 0.0 && far < best) {
         best = far;
-        out = share[j];
+        near = j;
       }
     }
   }
+  let out = select(evened(near, again), got, unseen);
   live[slot] = pack4x8unorm(out);
   let row = 1u << kRelightPageShift;
   textureStore(pages, vec2u(page % row, page / row) * 9u + at.xy, out);

@@ -242,9 +242,11 @@ struct Solver {
     tile_points(scene, field, lattice, t, pts);
     float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     double albedo[3] = {0, 0, 0};
+    bool stands = false;  // a point of it is on a face where it is
+    for (int i = 0; i < kAll; i++) stands = stands || (pts.used[i] && !pts.moved[i]);
     for (int i = 0; i < kAll; i++) {
       if (!pts.used[i]) continue;
-      tile.used[i / 32] |= 1u << (i % 32);
+      if (!stands || !pts.moved[i]) tile.used[i / 32] |= 1u << (i % 32);
       const bake::Material& m = scene.materials[scene.tri_material[pts.tri[i]]];
       for (int k = 0; k < 3; k++) {
         lo[k] = std::min(lo[k], pts.p[i][k]);
