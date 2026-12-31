@@ -637,21 +637,24 @@ bool keep_autosave(Listen& listen, const SearchPath& files) {
 }
 
 std::string load_save_asked(Listen& listen, const GameContent& content, const SearchPath& files,
-                            std::string& ask) {
+                            std::string& ask, std::span<const uint8_t> held) {
   const std::string name = std::exchange(ask, std::string());
   std::string error;
-  return load_asked_save(listen, content, files, name, error) ? "loaded " + name : "load: " + error;
+  return load_asked_save(listen, content, files, name, error, held) ? "loaded " + name
+                                                                    : "load: " + error;
 }
 
 bool load_asked_save(Listen& listen, const GameContent& content, const SearchPath& files,
-                     const std::string& name, std::string& error) {
-  std::vector<uint8_t> bytes;
+                     const std::string& name, std::string& error, std::span<const uint8_t> held) {
+  std::vector<uint8_t> bytes(held.begin(), held.end());
   take_campaign_programs(listen.opt, content);
   ListenOptions lo = listen.opt;
   lo.console.emplace_back("deathmatch 0");
   std::string base = name;
   bool classic = classic_save_name(base);
-  if (!classic && !read_save(files, base, bytes, error)) {
+  if (!held.empty()) {
+    classic = false;
+  } else if (!classic && !read_save(files, base, bytes, error)) {
     const std::string ours = error;  // the one `save` writes is the one to name
     classic = read_save(files, base, bytes, error, true);
     if (!classic) error = ours;

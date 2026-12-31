@@ -416,6 +416,10 @@ void q3_triggers_touch(Q3Game& g, Q3Ent& self, Q3Ent& other);
 void q3_triggers_think(Q3Game& g, Q3Ent& e);
 // Puts `player` at `origin` facing `angles`, thrown forward, killing whoever stands there.
 void q3_teleport_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f angles);
+// A living player stood at `origin` as he stood there before, looking and going the same way: no
+// flash, no throw and nobody hurt. False when he is dead or watching.
+bool q3_stand_player(Q3Game& g, Q3Ent& player, sh::Vec3f origin, sh::Vec3f angles,
+                     sh::Vec3f velocity);
 
 // TEAMS AND FLAGS (q3_team.cpp).
 
