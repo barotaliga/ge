@@ -46,6 +46,9 @@ struct ClassicPages;
 struct ClassicLayout {
   float scale = 1;     // screen px a classic pixel
   float x = 0, y = 0;  // the 320 x 200 screen's top left, px (classic 0, 0)
+  // Classic px a smaller menu gives its rows over the screen's own, down and across
+  // (`menu_fill`): the top of the page stands that much nearer the window's.
+  float more_down = 0, more_across = 0;
   bool strip = false;  // the page is drawn as the pack's strip of rows
   // Where a row's label may start at the furthest left (classic px): right of what the game's look
   // draws down the left (Quake's plaque: `ClassicPages::label_left`), so a label never runs onto
@@ -58,6 +61,7 @@ struct ClassicLayout {
   // carved capitals; classic_view.cpp), or, on strips it was not measured on, the glyph sheet's
   // menu letters at twice their size.
   std::vector<int> bands;
+  bool modern = false;  // the modern menu's tree (`ClassicArt::modern`)
   // The game's own pages the layout was made for (`art.pages`), for its rows' columns; may be null.
   const ClassicPages* pages = nullptr;
 };
@@ -155,10 +159,24 @@ struct ClassicPen {
 bool carve_word(const ClassicPen& pen, std::string_view id, float x, float y, bool lit = false);
 float carved_width(const ClassicArt& art, std::string_view id);
 
+// The modern menu's heading (`head_...`): a word over the rows of one kind.
+bool heading_row(const ge::ui::Item& it);
+// A row's value as the modern menu writes it: a toggle's On or Off, a slider's number with its
+// unit, a pick's words; on a greyed row why it is, in a word.
+std::string modern_value(const ge::ui::Item& it);
+// The line about the focused row, broken at spaces into at most two of `chars` glyphs.
+std::vector<std::string> hint_lines(const ge::ui::Page& page, size_t chars);
+
 // The bare classic screen (no page) on a `width` x `height` screen: scaled and centred.
 ClassicLayout classic_screen(int width, int height);
 // The same for the art's own screen: Quake II's plates' 320 x 240 (above), else 320 x 200.
 ClassicLayout classic_screen(const ClassicArt& art, int width, int height);
+// ... and where the page's rows spread into the room a smaller menu frees (`menu_fill`).
+ClassicLayout classic_page_screen(const ClassicArt& art, int width, int height);
+// The glyphs a line across a page's screen holds.
+inline size_t line_chars(const ClassicLayout& l) {
+  return 38 + static_cast<size_t>(l.more_across / 8);
+}
 // A screen `tall` classic px high (its 320 x 200 middle drawn on) at `want` screen px a classic
 // px, or with `want` 0 at `share` of the largest whole number that fits (rounded, at least 1).
 ClassicLayout classic_screen(int width, int height, float tall, float want, float share);

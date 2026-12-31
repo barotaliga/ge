@@ -82,6 +82,7 @@
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
+#include "shooters_edge/menu/modern/modern_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/own_screen.hpp"
 #include "shooters_edge/menu/player_view.hpp"
@@ -93,6 +94,7 @@
 #include "shooters_edge/menu/stream_page.hpp"
 #include "ui/draw.hpp"
 #include "ui/menu.hpp"
+#include "ui/menu_options.hpp"
 #include "ui/menu_view.hpp"
 
 namespace shooters_edge::menu {
@@ -389,7 +391,17 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   double escape_hold_ = -1;
   static constexpr double kEscapeHold = 0.5;
 
-  const MenuTable* table_ = &classic_menu();        // the pages built (set_table)
+  const MenuTable* table_ = &classic_menu();  // the pages built (pick_table)
+  // THE MODERN MENU (`menu_modern`, modern/modern_menu.hpp): one tree in every game, in place of
+  // the game's own pages where the game has its part of it. `own_table_` is the game's own.
+  const MenuTable* own_table_ = table_;
+  modern::ModernMenu modern_;
+  bool modern_on_ = false;       // menu_modern: 1 once a console holds it (add_cvars)
+  bool modern_built_ = false;    // what pick_table built last
+  ge::ui::MenuOptions options_;  // menu_advanced
+  modern::ModernMenu::Known known() const;
+  // The pages the settings ask for: true when they were built anew, the pages up standing open.
+  bool pick_table(bool anew = false);
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::vector<std::string> packs_;  // the mission packs installed beside the game (build_menu's)
   // The loaded game's install and the folders of its mission packs installed beside it, from

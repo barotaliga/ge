@@ -862,6 +862,8 @@ own look. A game that uses none of them keeps the menu it had.
 | --- | --- | --- |
 | `menu_scale` | 1 | how large the menu is, 0.25 to 1; 0.5 is half as large |
 | `menu_fill` | 1 | a smaller menu uses the room it frees: more rows, more width for words |
+| `menu_padding` | 0.05 | the share of the window's height a smaller menu keeps free at each edge, 0 to 0.25 |
+| `menu_align` | 0 | where a smaller menu stands: 0 in the middle, 1 at the top |
 | `menu_advanced` | 0 | the settings pages show their advanced rows |
 
 A game whose pages are drawn for one size binds with `sized` off and has only `menu_advanced`.

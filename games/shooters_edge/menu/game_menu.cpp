@@ -91,7 +91,8 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
         for (const std::string& w : script_->warnings()) con_->print(w);
     }
   }
-  main_ = build_menu(*table_, select_game_, packs_);
+  own_table_ = table_;
+  pick_table(true);
   save_pictures_.clear();
   own_files_ = files;
   upgrade_ = {};  // the last game's
@@ -104,6 +105,37 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
       hook != nullptr && game_files_ != nullptr && con_ != nullptr)
     hosted_ = hook->start({.files = game_files_, .console = con_});
   return *table_;
+}
+
+modern::ModernMenu::Known GameMenu::known() const {
+  if (con_ == nullptr) return nullptr;
+  return [con = con_, classic = quality_auto_.on](std::string_view name) {
+    // RENDERER picks which of the original pictures the classic quality shows, and nothing above.
+    if (name == "vid_ref" && !classic) {
+      const ge::console::Cvar* c = con->cvars().find("vid_classic");
+      if (c != nullptr && c->value == "0") return false;
+    }
+    return con->cvars().find(name) != nullptr || con->cvars().synonym(name) != nullptr ||
+           con->has_command(std::string(name));
+  };
+}
+
+bool GameMenu::pick_table(bool anew) {
+  const bool wanted = modern_on_ && script_ == nullptr && game_table(*own_table_).modern != nullptr;
+  if (!anew && wanted == modern_built_ && (!wanted || !modern_.stale(known()))) return false;
+  const std::vector<std::string> up = main_.stack();
+  const std::string focus = main_.focused() != nullptr ? main_.focused()->id : std::string();
+  const MenuTable* built = wanted ? modern_.build(*own_table_, known()) : nullptr;
+  if (!wanted) modern_.clear();
+  table_ = built != nullptr ? built : own_table_;
+  modern_built_ = wanted;
+  art_.modern = built != nullptr;
+  main_ = build_menu(*table_, select_game_, packs_);
+  options_.apply(main_);
+  if (anew) return true;
+  for (size_t i = 1; i < up.size() && main_.page(up[i]) != nullptr; i++) main_.open(up[i]);
+  main_.focus(focus);
+  return true;
 }
 
 // The game's own look, its pictures read from the files its pages came from.
@@ -142,11 +174,15 @@ const ClassicPages* GameMenu::own_classic_pages() const {
 
 void GameMenu::set_art(ClassicArt art) {
   // The player's sizes outlive the pictures.
+  const bool modern = art_.modern;
+  const ui::MenuSize size = art_.size;
   const float scale = art_.scale, lobby = art_.lobby_scale, scores = art_.scores_scale;
   art_ = std::move(art);
   art_.scale = scale;
+  art_.size = size;
   art_.lobby_scale = lobby;
   art_.scores_scale = scores;
+  art_.modern = modern;
   art_.pages = own_classic_pages();
 }
 
@@ -214,6 +250,9 @@ void GameMenu::own_backdrop(ge::ui::DrawList& list, int width, int height) const
 
 void GameMenu::show(Host& host, std::string_view page) {
   question_page_.leave();  // another page asked for: the question goes unanswered
+  pick_table();
+  host.table = table_;
+  host.quality_auto = quality_auto_.on;
   // A mod's own menus: the first page, the one over a level and the quit box are theirs. Any other
   // was asked for by its name (`menu_servers`, a key bound to a page) and is ours.
   theirs_ = hosted_ != nullptr && !ours() &&
@@ -243,7 +282,7 @@ void GameMenu::show(Host& host, std::string_view page) {
   main_.reset();
   quit_up_ = false;  // a quit box opened here picks a joke anew
   const bool gallery = page == "screenshots";
-  if (gallery) page = "options";
+  if (gallery) page = modern_built_ ? "play" : "options";
   const bool servers = page == "servers";
   if (servers) page = "multi";
   const bool demos = page == "demos";
@@ -259,8 +298,9 @@ void GameMenu::show(Host& host, std::string_view page) {
   }
   if (StreamPage::owns(page) && host.console != nullptr) {  // `menu_stream`, over OPTIONS
     refresh_main(host);
-    main_.open("options");
+    main_.open(modern_built_ ? "play" : "options");
   }
+  if (page == "controls" && modern_built_ && main_.at_root()) main_.open("mouse");
   if (page != "main" && main_.top().id != page) main_.open(page);
   read_typed(main_, main_.top().id, host);
   refresh_main(host);

@@ -10,6 +10,7 @@
 #pragma once
 
 #include <string_view>
+#include <vector>
 
 #include "console/console.hpp"
 #include "shooters_edge/menu/figures.hpp"
@@ -20,6 +21,11 @@ namespace shooters_edge::menu::detail::main_menu {
 
 // The cvar a setting reads and writes: its id, or for a bit of a number the number's (`needs`).
 std::string_view cvar_of(const Entry& e);
+// One setting and the value a `pairs` row's choice gives it; `""` is a setting's empty text.
+struct SettingPair {
+  std::string_view name, value;
+};
+std::vector<SettingPair> pairs_of(std::string_view value);
 // The bits from `Entry::bit` a row of a number holds.
 long bits_of(const Entry& e);
 // A row the build and the console both have.

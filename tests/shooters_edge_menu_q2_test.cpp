@@ -129,6 +129,7 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con, .maps = {"start", "e1m1"}, .table = &sm::q2_menu()};
   g.set_table(sm::q2_menu());
   g.set_art(art);
@@ -247,6 +248,7 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   w.con.cvars().add({.name = "dmflags", .fallback = "0"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con, .table = &sm::q2_menu()};
   g.set_table(sm::q2_menu());
   for (const char* page : {"gameflags", "input", "keys", "morekeys", "moreoptions", "weapons",
@@ -365,6 +367,7 @@ TEST(q2_video_mode_lists_the_modes_and_writes_the_number) {
                      .kind = ge::console::CvarKind::text});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con, .table = &sm::q2_menu()};
   g.set_table(sm::q2_menu());
   w.con.execute("vid_fullscreen 2");
@@ -415,6 +418,7 @@ TEST(setup_shows_the_figure_in_the_chosen_colours) {
   World w;
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   sm::Host host{.console = &w.con};
   g.set_art(art);
   g.show(host, "setup");

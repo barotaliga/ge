@@ -157,6 +157,7 @@ TEST(customize_controls_lists_the_games_moves_and_reads_its_spellings) {
   w.con.cvars().add({.name = "cg_autoswitch", .fallback = "1"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "controls");
@@ -236,6 +237,7 @@ TEST(the_player_page_types_the_name_and_defaults_asks_first) {
   w.con.cvars().add({.name = "color1", .fallback = "4"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "setup");
@@ -289,6 +291,7 @@ TEST(a_game_option_is_its_setting_and_dims_until_it_is_known) {
   w.con.cvars().add({.name = "cg_brasstime", .fallback = "2500"});
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "prefs");
@@ -313,6 +316,7 @@ TEST(escape_in_an_arena_opens_the_in_game_page_and_its_rows_run) {
   for (const char* c : {"team", "hostline", "disconnect", "kick", "quit"}) w.command(c);
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   host.in_level = true;
@@ -500,6 +504,7 @@ TEST(specify_joins_the_server_at_the_address_typed) {
   w.command("connect");
   sm::GameMenu g;
   g.add_cvars(w.con);
+  w.con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
   g.set_table(sm::q3_menu());
   sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
   g.show(host, "specify");

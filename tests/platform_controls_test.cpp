@@ -21,7 +21,7 @@ constexpr uint16_t kW = 26, kEscape = 41, kF5 = 62;
 // A game: a console, a map, a player W moves.
 struct Game {
   ge::console::Console con;
-  std::string map = "dm3", refuses;
+  std::string map = "dm3", refuses, config;
   double x = 0, sensitivity = 3;
   int loads = 0, loading = 0, puts = 0;
   bool quit = false;
@@ -49,7 +49,10 @@ struct Game {
       loading = 3;
       return true;
     };
-    h.ready = [this] { return --loading <= 0; };
+    h.ready = [this] {
+      if (loading == 2) con.execute(config);  // a data folder opened meanwhile
+      return --loading <= 0;
+    };
     h.put = [this](const gi::ControlsStart& s) {
       puts++;
       x = s.place->at[0];
@@ -57,6 +60,14 @@ struct Game {
     h.place = [this]() -> std::optional<gi::ControlsPlace> {
       if (map.empty()) return std::nullopt;
       return gi::ControlsPlace{{x, 0, 0}, {}, {}};
+    };
+    h.sense = [this]() -> std::optional<gi::ControlsSense> {
+      if (map.empty()) return std::nullopt;
+      gi::ControlsSense now_he;
+      now_he.place.at[0] = x;
+      now_he.on_ground = true;
+      now_he.health = 100;
+      return now_he;
     };
     h.folder = [this] { return dir; };
     h.terminal = [] { return false; };
@@ -177,4 +188,52 @@ TEST(nothing_plays_on_someone_elses_server) {
   gp::ControlsDeck deck(con, none);
   con.execute("controls_play " + (g.dir / "controls" / "run.controls").string());
   CHECK(!deck.playing());
+}
+
+TEST(a_movement_script_is_played_with_its_log_and_its_report) {
+  Game g(folder());
+  std::filesystem::create_directories(g.dir / "controls");
+  const auto report = g.dir / "out.json";
+  const auto play = [&](std::string_view script, const std::string& words) {
+    std::ofstream(g.dir / "controls" / "walk.controls") << script;
+    g.con.execute("controls_play walk fast log=0.1 report=" + report.string() + " " + words);
+    for (int i = 0; i < 400 && (i == 0 || g.deck.playing()); i++) g.frame();
+    std::ostringstream out;
+    out << std::ifstream(report).rdbuf();
+    return out.str();
+  };
+  const std::string head =
+      "ge-moves 1\nmap: e1m3\nbind w +forward\nset sensitivity 5\nstart 40 0 0\n";
+  std::string out = play(head + "hold w\nuntil x > 60\nrelease w\nrun sensitivity 9\n", "");
+  CHECK_MSG(out.find("\"how\": \"played\"") != std::string::npos, out);
+  CHECK(g.map == "e1m3" && g.x > 60 && g.x < 64);
+  CHECK(g.sensitivity == 3);  // his own again, whatever the script set
+  CHECK(!g.state.keys_held[kW]);
+
+  out = play(head + "hold w\nuntil x > 900 for 1\n", "");
+  CHECK_MSG(out.find("\"why\": \"line 7: until x > 900 for 1: not so after 1 seconds.") !=
+                std::string::npos,
+            out);
+  CHECK(out.find("\"line\": 7") != std::string::npos);
+  // The player's config read again while the map loads: his own after it, the script's during it.
+  g.config = "sensitivity 6; bind w +back";
+  out = play(head + "check x < 50\nhold w\nuntil x > 60\n", "");
+  CHECK_MSG(out.find("\"how\": \"played\"") != std::string::npos, out);
+  CHECK(g.sensitivity == 6);
+  CHECK(g.con.binds().get(ge::console::BindMode::game, "w") == "+back");
+  CHECK(!g.quit);
+  // From where he stands: no map, no place.
+  const int loads = g.loads;
+  g.x = 500;
+  std::ofstream(g.dir / "controls" / "walk.controls") << head + "hold w\nwait 200\n";
+  g.con.execute("controls_play_here walk fast");
+  for (int i = 0; i < 50; i++) g.frame();
+  CHECK(g.loads == loads && g.x > 515 && g.x < 525);
+  // A script with a mistake never starts.
+  std::ofstream(g.dir / "controls" / "walk.controls") << "ge-moves 1\njump\n";
+  g.con.execute("controls_play walk quit");
+  g.frame();
+  CHECK(!g.deck.playing());
+  g.frame();
+  CHECK(g.quit);
 }

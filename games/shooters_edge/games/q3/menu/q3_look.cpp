@@ -530,6 +530,12 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     }
     return l;
   }
+  if (const float freed = 1 / frame.size.clamped() - 1; frame.size.fill && freed > 0) {
+    l.more_down = kScreenH * freed;
+    l.more_across = kScreenW * freed;
+    l.y -= l.more_down / 2 * l.scale;
+  }
+  const float tall = kScreenH + l.more_down;
   std::vector<size_t> rows;
   size_t focus = 0;
   std::vector<size_t> tabs;
@@ -541,25 +547,26 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
     const ui::Item& it = page.items[tabs[k]];
     const float w = art.words.width(it.text);
     const float y =
-        kScreenH / 2 + (static_cast<float>(k) - static_cast<float>(tabs.size()) / 2) * kTabsPitch;
+        tall / 2 + (static_cast<float>(k) - static_cast<float>(tabs.size()) / 2) * kTabsPitch;
     l.items[tabs[k]] = at(controls ? kControlsTabsEnd - w : kTabsEnd - w, y, w, art.words.height);
   }
   for (size_t i = 0; i < page.items.size(); ++i) {
-    if (page.items[i].id.starts_with(kTabPrefix)) continue;
+    if (page.items[i].id.starts_with(kTabPrefix) || !menu.shown(page, i)) continue;
     if (static_cast<int>(i) == l.back) {
-      l.items[i] = at(kBack.x, kBack.y, kBack.w, kBack.h);
+      const ui::Rect back = q3_foot_box(l, kBack);
+      l.items[i] = at(back.x, back.y, back.w, back.h);
       continue;
     }
     if (static_cast<int>(i) == page.focus) focus = rows.size();
     rows.push_back(i);
   }
-  const auto [first, end] = shown_rows(rows.size(), focus);
+  const auto [first, end] = shown_rows(rows.size(), focus, l.more_down);
   const float pitch = controls ? kSmallH : kRowPitch;
   const float top =
-      controls
-          ? (kScreenH - static_cast<float>(end - first) * pitch) / 2
-          : std::max(kRowsTop,
-                     std::min(kRowsEase, kRowsFloor - static_cast<float>(end - first) * kRowPitch));
+      controls ? (tall - static_cast<float>(end - first) * pitch) / 2
+               : std::max(kRowsTop, std::min(kRowsEase + l.more_down / 4,
+                                             kRowsFloor + l.more_down -
+                                                 static_cast<float>(end - first) * kRowPitch));
   l.middle = controls ? kMiddle : !tabs.empty() ? kTabsMiddle : kMiddle;
   const float label_end = l.middle - kSmallW, value_start = l.middle + kSmallW;
   for (size_t r = first; r < end; ++r) {
@@ -573,7 +580,7 @@ Q3Layout layout_q3(const ui::Menu& menu, const Q3MenuArt& art, const OwnLookFram
       continue;
     }
     float right = value_start + small_width(value);
-    if (it.kind == ui::ItemKind::slider) right += kTrack + kSmallW;
+    if (it.kind == ui::ItemKind::slider && it.why.empty()) right += kTrack + kSmallW;
     if (it.kind == ui::ItemKind::toggle) right += kLamp;
     l.items[i] = at(label_end - label, y, right - (label_end - label), kSmallH);
   }
