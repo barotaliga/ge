@@ -31,8 +31,9 @@ void create_mirrored(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldE
 }
 
 bool mirrors_figures(const WorldExtras& x) {
-  return x.mirrors != 2 && std::ranges::any_of(x.figures.at,
-                             [](const ba::WaterFigures::Pool& p) { return p.mirror.on; });
+  return x.mirrors != 2 && std::ranges::any_of(x.figures.at, [](const ba::WaterFigures::Pool& p) {
+           return p.mirror.on;
+         });
 }
 
 void prepare_mirrored(ge::gpu::Device& d, WorldExtras& x, const gr::FrameView& view,

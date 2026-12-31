@@ -1485,8 +1485,9 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
 // effects::kMuzzleBoost, an explosion (effects::kLightExplosion) by effects::kExplosionBoost, a
 // rocket and a bolt in flight (kLightRocket, kLightShot) by effects::kFlightBoost, the bolt's
 // reaching effects::kShotReach times as far, so each lights the room it is in and throws its
-// shadows (`reach` false, r_fx_lights_reach 0: none reaches further than the games' own did); with the light's colour off (`coloured` false: r_colored_lights, look.hpp's
-// `lights_coloured`) every one a grey of its brightest channel.
+// shadows (`reach` false, r_fx_lights_reach 0: none reaches further than the games' own did); with
+// the light's colour off (`coloured` false: r_colored_lights, look.hpp's `lights_coloured`) every
+// one a grey of its brightest channel.
 std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
                                              bool coloured, std::vector<effects::Light>& keep,
                                              bool reach = true);

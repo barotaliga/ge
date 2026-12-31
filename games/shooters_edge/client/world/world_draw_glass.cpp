@@ -144,7 +144,8 @@ void take_world_glass(ge::gpu::Device& d, WorldDraw& f, ba::Options& o) {
   // The teleporters as water where their light field would be (r_teleports), unless the player
   // looks through them at the far end (r_teleports_view), the map has one no sheet can stand for,
   // or nothing may mirror the room or be seen through (r_mirrors, r_water_clear).
-  const bool still = f.picture != nullptr && (f.picture->mirrors != 1 || f.picture->water_clear != 1);
+  const bool still =
+      f.picture != nullptr && (f.picture->mirrors != 1 || f.picture->water_clear != 1);
   const bool water = !still && f.portals && o.teleport_field && !o.teleport_view && !f.from_above &&
                      f.glass->windows.portals_left == 0;
   if (f.glass) ba::take_panes(f.bsp, *f.glass, on, water);
@@ -306,9 +307,8 @@ bool prepare_world_glass(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       bodies.push_back({at.x, at.y, at.z});
     }
   // A warm-up asks for the figures' mirror too, so its pictures are there before anybody looks.
-  const bool own =
-      f.warm_water != nullptr ||
-      (!alone && fx.has_self && f.picture->draw_entities && !f.from_above);
+  const bool own = f.warm_water != nullptr ||
+                   (!alone && fx.has_self && f.picture->draw_entities && !f.from_above);
   ba::prepare_bsp_glass(d, f.bsp, *f.glass, view, f.staged,
                         std::span<const gr::GlassLamp>(lamps.data(), lit), bodies, own);
   return f.glass->glass.mirror.on;

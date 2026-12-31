@@ -145,7 +145,7 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   // The solid faces by their own shorter shader where the look has one: the whole one of them,
   // since no cull has parted a view's faces by the light that reaches them.
   if (living_now(d, d.options)) {
-    draw_living_faces(d, pipelines, pass, v.frame, false, share);
+    draw_living_faces(d, pipelines, pass, v.frame, false, share, v.staged.planes[4][1] > 0);
     ++rec.current().draws;
     pass.SetPipeline(pipelines.render(d.p_others));
     draw_faces(std::span(kDrawn).subspan(1));
@@ -224,8 +224,7 @@ void size_bsp_views(BspViews& views, uint32_t width, uint32_t height) {
 }
 
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUniforms& main, int body,
-                       double level, bool below, const float box[4], double up_level,
-                       bool alone) {
+                       double level, bool below, const float box[4], double up_level, bool alone) {
   views.body = body;
   views.below = below;
   views.level = level;

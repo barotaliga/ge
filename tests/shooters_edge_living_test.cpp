@@ -266,8 +266,8 @@ TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
   CHECK(named(4.0, 0) == 0);
 }
 
-// Without figures' shadows (a ruleset's r_shadows_live 0) a flash still lights the figure beside it,
-// but takes no place among the lamps that throw its shadow, and the figure throws none.
+// Without figures' shadows (a ruleset's r_shadows_live 0) a flash still lights the figure beside
+// it, but takes no place among the lamps that throw its shadow, and the figure throws none.
 TEST(without_shadows_a_flash_lights_a_figure_and_throws_none) {
   const ge::bsp::app::BspLiving world = two_ends();
   const auto still = uint16_t(world.light->world.scene.lights.size());

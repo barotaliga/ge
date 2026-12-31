@@ -101,7 +101,8 @@ TEST(smackdown_holds_the_league_settings) {
   CHECK(lock_of(s, "r_enhance") == nullptr && lock_of(s, "r_living") == nullptr);
 }
 
-// What the original games have of their own stays allowed: Quake II's round shadows, and Quake III Arena's, are the game.
+// What the original games have of their own stays allowed: Quake II's round shadows, and Quake III
+// Arena's, are the game.
 TEST(competition_leaves_each_game_what_it_always_had) {
   const gc::Ruleset& any = cl::competition_rulesets()[1];
   const gc::Ruleset& quake = cl::qw_rulesets()[1];

@@ -62,8 +62,9 @@ constexpr std::array kOurs{
     RuleLock{.name = "cl_quickweapon", .value = "0"},
     RuleLock{.name = "cl_aimhelp_turn", .value = "0"},
 };
-// What more of ours Quake lets go of: its original has one figure for every player, no shadow under a figure and no shell or pulse of light on a player or an
-// item. (Quake II and Quake III Arena have some of these of their own: there they are the game.)
+// What more of ours Quake lets go of: its original has one figure for every player, no shadow under
+// a figure and no shell or pulse of light on a player or an item. (Quake II and Quake III Arena
+// have some of these of their own: there they are the game.)
 constexpr std::array kOursInQuake{
     RuleLock{.name = "r_player_model", .value = "classic"},
     RuleLock{.name = "r_shadows", .value = "0"},

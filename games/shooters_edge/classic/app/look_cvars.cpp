@@ -623,7 +623,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: nothing, water and windows looking as the game first drew them; 1: all that "
                   "stands before them, each by its own setting (the default); 2: the level alone, "
                   "with no player, item, shot or light of theirs drawn into the reflection, so "
-                  "it tells you nothing you do not already see (as every competition ruleset has it). Mirrors a "
+                  "it tells you nothing you do not already see (as every competition ruleset has "
+                  "it). Mirrors a "
                   "map was made with always work",
         .related = "r_reflections r_glass r_blood_reflect r_water_clear"},
        &picture.mirrors);

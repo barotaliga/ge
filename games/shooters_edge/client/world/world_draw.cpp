@@ -530,10 +530,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   gr::prepare_sky(f.skypass, view);
   // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
   // grey when the light's colour is off.
-  const std::span<const effects::Light> lights = with_flashlight(
-      f, view, fx, drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit,
-                   f.picture == nullptr || f.picture->fx_lights_reach),
-      o.mode == ba::Mode::v2 && lk == look::Look::modern);
+  const std::span<const effects::Light> lights =
+      with_flashlight(f, view, fx,
+                      drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit,
+                                   f.picture == nullptr || f.picture->fx_lights_reach),
+                      o.mode == ba::Mode::v2 && lk == look::Look::modern);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).
@@ -756,7 +757,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                 f.materials ? materials_strikes(*f.materials) : std::span<const LiquidStrike>{},
                 view.time_s);
     if (!still) shot_extras(*f.extras, fx.liquid_hits, view.time_s);  // rounds into the liquids
-    burn_extras(*f.extras, fx.fires);                     // the hot marks' flames (r_decals)
+    burn_extras(*f.extras, fx.fires);  // the hot marks' flames (r_decals)
     prepare_extras(d, *f.extras, f.bsp, view, o, f.staged, f.movers,
                    f.models.in_living.guests.lights);
     if (ge::audio::Synth* synth = f.liquid_synth != nullptr ? f.liquid_synth : g_ear)
