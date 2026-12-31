@@ -4,25 +4,25 @@
 // ge:summary Test: Return to Castle Wolfenstein's bot maps, shut ways, walls blown up and gates
 // ge:keywords test rtcw match bots bot-map wall gate barbed-wire lever marker shut-area
 // ge:skill bots shooter testing
-#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_bot_map.hpp"
 
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_bots.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;

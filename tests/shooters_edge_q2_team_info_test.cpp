@@ -1,5 +1,6 @@
-// A Quake II player's team line (games/shooters_edge/q2/server/q2_team_info.hpp): the place, the
-// figures, the weapons' word and the rounds for the best weapon, the armour's class, the powers.
+// A Quake II player's team line (games/shooters_edge/games/q2/server/q2_team_info.hpp): the place,
+// the figures, the weapons' word and the rounds for the best weapon, the armour's class, the
+// powers.
 //
 // ge:summary Tests sq_team_info: the weapons' word, the rounds, the armour's class, the powerups
 // ge:keywords q2 team-info sq_team_info team-overlay best-weapon test
@@ -9,10 +10,10 @@
 
 #include "check.hpp"
 #include "shooter/team_overlay.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/q2/server/q2_team_info.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_team_info.hpp"
 
 namespace {
 

@@ -18,21 +18,20 @@ bool names_material(std::string_view name) {
   return !last.empty() && last.find('.') == std::string_view::npos;
 }
 
-std::optional<ShotGlow> shot_glow(const content::SearchPath& files, const brush::MaterialBook& book,
+std::optional<ShotGlow> shot_glow(const content::SearchPath& files, const bsp::MaterialBook& book,
                                   std::string_view name) {
-  const brush::Material* m = book.find(std::string(name));
+  const bsp::Material* m = book.find(std::string(name));
   if (m == nullptr || m->stages.empty()) return std::nullopt;
-  const brush::Stage& st = m->stages[0];
-  if (!st.active || st.src != brush::Factor::one || st.dst != brush::Factor::one)
-    return std::nullopt;
-  const brush::Layer& l = st.layers[0];
-  if (l.frames.empty() || l.frames[0].kind != brush::PictureKind::file) return std::nullopt;
+  const bsp::Stage& st = m->stages[0];
+  if (!st.active || st.src != bsp::Factor::one || st.dst != bsp::Factor::one) return std::nullopt;
+  const bsp::Layer& l = st.layers[0];
+  if (l.frames.empty() || l.frames[0].kind != bsp::PictureKind::file) return std::nullopt;
   std::optional<assets::Image> img = content::open_picture(files, l.frames[0].name);
   if (!img || img->width <= 0 || img->height <= 0) return std::nullopt;
   ShotGlow g;
   g.picture = std::move(*img);
-  for (const brush::CoordMove& mv : l.moves)
-    if (mv.kind == brush::MoveKind::rotate) g.spin += mv.rotate_speed;
+  for (const bsp::CoordMove& mv : l.moves)
+    if (mv.kind == bsp::MoveKind::rotate) g.spin += mv.rotate_speed;
   return g;
 }
 

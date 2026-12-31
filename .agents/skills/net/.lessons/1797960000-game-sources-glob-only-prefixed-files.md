@@ -5,7 +5,7 @@ scope: games/shooters_edge/CMakeLists.txt, games/shooters_edge/net/
 concepts: [cmake, glob, undefined-symbol, source-prefix, net]
 ---
 
-`shooters_edge_classic` builds `q1/net/qw_*.cpp`, `net/q2_*.cpp` and `q1/net/q1_*.cpp` (and two named
+`shooters_edge_classic` builds `games/q1/net/qw_*.cpp`, `net/q2_*.cpp` and `games/q1/net/q1_*.cpp` (and two named
 files), not every file in `net/`: a new `net/remote_macros.cpp` compiled into nothing and the test
 failed to link with "undefined symbol". A shared file of the window's join goes in `net/` and in
 the `SHOOTERS_EDGE_NET_SHARED` list on purpose (M73d3 moved `remote_macros.cpp` there); a game's own

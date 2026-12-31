@@ -1,9 +1,9 @@
-// Games taken into the data folder (games/shooters_edge/client/take_in.hpp), from fixtures only: a
-// game in a folder elsewhere is copied into data/classic and that copy is what opens; pointing at
-// the copy opens it as it is, and a second launch at the same unchanged game copies nothing; the
-// data folder is the player's own (beside the game only when that cannot be written), with a
-// config beside the program read over the player's; the copy's share said for its bar and run on
-// its own thread; a folder with no game is refused in the game's words.
+// Games taken into the data folder (games/shooters_edge/client/content/take_in.hpp), from fixtures
+// only: a game in a folder elsewhere is copied into data/classic and that copy is what opens;
+// pointing at the copy opens it as it is, and a second launch at the same unchanged game copies
+// nothing; the data folder is the player's own (beside the game only when that cannot be written),
+// with a config beside the program read over the player's; the copy's share said for its bar and
+// run on its own thread; a folder with no game is refused in the game's words.
 //
 // ge:summary Tests taking a pointed-at game into the data folder and opening the copy
 // ge:keywords test import take-in data-folder copy basedir series_settings_files share
@@ -18,9 +18,9 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/settings.hpp"
-#include "shooters_edge/client/take_in.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"

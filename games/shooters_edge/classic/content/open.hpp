@@ -2,17 +2,17 @@
 // which game they came from, through the search path (content/files.hpp). A map of the 38 family
 // copied into Quake's folder draws with its wall textures, a model is read by its kind,
 // so the games' files mix where a remix asks, and a later classic game reads them with no code of
-// its own. A game's adapter (Shooter's Edge's client/game_adapter.hpp) is a table of these and the
-// few calls that are truly its own (its pictures, its menu, its demos, its held weapons).
+// its own. A game's adapter (Shooter's Edge's client/module/game_adapter.hpp) is a table of these
+// and the few calls that are truly its own (its pictures, its menu, its demos, its held weapons).
 //
 // - **map_info**: one map's name, title (the world's message), family and texture count, the map
 //   found by the content row's maps (`maps/<name>.bsp`).
 // - **map_textures**: a map carrying its pictures (29, BSP2) gives them; a 38 map's come
-//   from their wall texture files (`textures/<name>.wal`, brush/wal.hpp); then the player's own
+//   from their wall texture files (`textures/<name>.wal`, bsp/wal.hpp); then the player's own
 //   picture of a texture's name stands in (own_pictures.hpp: `textures/<map>/<name>`,
 //   `textures/<name>`, a `*` written `#`), with the maps he gives beside it (own_maps.hpp).
 //   A 46 map's textures are materials: each is the one picture its faces show, with how they
-//   are drawn (cut, a window, hidden, what lights them, what glows: brush/material_face.hpp).
+//   are drawn (cut, a window, hidden, what lights them, what glows: bsp/material_face.hpp).
 // - **open_model** by the file's kind: `.mdl`, `.md2`, `.md3` and `.mdc` (morph targets; a `.mdl`
 //   skin replaced by the player's `<model>_<n>`, or `textures/models/<its name>_<n>`; a `.md2`'s
 //   skins read from their pictures, the player's of the same name over them; a `.md3`'s first
@@ -50,9 +50,9 @@
 
 #include "assets/image.hpp"
 #include "audio/pcm.hpp"
-#include "brush/map.hpp"
-#include "brush/material.hpp"
-#include "brush/pictures.hpp"
+#include "bsp/map.hpp"
+#include "bsp/material.hpp"
+#include "bsp/pictures.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -67,7 +67,7 @@ std::string folded(std::string_view s);
 struct MapInfo {
   std::string name;   // as the game names it ("dm6")
   std::string title;  // the world's message, "" when it has none
-  brush::Family family = brush::Family::v29;
+  bsp::Family family = bsp::Family::v29;
   uint32_t textures = 0;
 };
 
@@ -79,11 +79,11 @@ struct OpenedModel {
   ModelForm form = ModelForm::none;
   morph::Model morph;    // form morph
   morph::Sprite sprite;  // form sprite
-  brush::Map brush;      // form brush
+  bsp::Map brush;        // form brush
   // A full-colour picture with alpha standing in for each of `morph`'s skins (width 0: none).
   std::vector<assets::Image> skins;
   // The maps a player gives with each of them (own_maps.hpp); empty, or one a skin.
-  std::vector<brush::SurfaceMaps> maps;
+  std::vector<bsp::SurfaceMaps> maps;
   // Those pictures are the model's own as its game shipped them (a full-colour game's, another
   // game's palette's), not one a player put beside it: its enhanced copies may stand in for them.
   bool own_colours = false;
@@ -96,15 +96,15 @@ bool map_info(const SearchPath& files, const classic::content::Profile& content,
 // The map's textures' pixels, one entry a texture in the map's order (see above); `store` holds
 // the bytes of wall texture files read loose.
 // `light_played`: for a renderer that plays a 46 map's light-adding stages over its frame
-// (brush/material_face.hpp's `material_pictures`). `reads`: how a 46 map's scripts are read, its
+// (bsp/material_face.hpp's `material_pictures`). `reads`: how a 46 map's scripts are read, its
 // own game's rules (materials.hpp's `material_rules_of_map`): read by another game's, a name that
 // only the map's game finds comes back with no picture. `guests`: another game's scripts under the
 // played game's read by these (materials.hpp's `open_materials`); null: by `reads` too.
-std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string_view map,
-                                            std::span<const uint8_t> map_file,
-                                            std::vector<uint8_t>& store, bool light_played = false,
-                                            const brush::MaterialOptions& reads = {},
-                                            const brush::MaterialOptions* guests = nullptr);
+std::vector<bsp::MapPicture> map_textures(const SearchPath& files, std::string_view map,
+                                          std::span<const uint8_t> map_file,
+                                          std::vector<uint8_t>& store, bool light_played = false,
+                                          const bsp::MaterialOptions& reads = {},
+                                          const bsp::MaterialOptions* guests = nullptr);
 // The model `name` ("progs/armor.mdl"): false with `error` empty when the files do not hold it,
 // else with why it did not read.
 bool open_model(const SearchPath& files, const std::string& name, OpenedModel& out,
@@ -120,7 +120,7 @@ bool open_locations(const SearchPath& files, std::string_view map, ge::classic::
 // `said` when none is there; false with what failed in `said` when the first found is too small
 // or will not parse (the search stops there: the map keeps its own).
 bool open_entity_file(const SearchPath& files, std::span<const std::string> candidates,
-                      std::string& text, std::vector<brush::Entity>& parsed, std::string& said);
+                      std::string& text, std::vector<bsp::Entity>& parsed, std::string& said);
 // THE PICTURE `name` ("textures/base_wall/concrete.tga", "gfx/2d/bigchars"), read by the kind its
 // name ends in, any letter case: `.tga` (a name with no ending is read as one), `.jpg`, `.png` or
 // `.pcx` (through the file's own palette). A `.tga` the files do not hold, or one that does not
@@ -149,7 +149,7 @@ uint32_t own_larger(const SearchPath& files, std::string_view name, int w, int h
 // What a player gives for the game's full-colour picture `p.base` (a thing's skin: no map holds
 // it), into `p`: his own picture of it with `own`, and the maps beside his or beside the game's own
 // name (own_maps.hpp). Nothing on a server that checks packs.
-void dress_picture(const SearchPath& files, std::string_view map, brush::MapPicture& p);
+void dress_picture(const SearchPath& files, std::string_view map, bsp::MapPicture& p);
 // The first picture of `stems` the files or the player's texture packs hold (own_pictures.hpp),
 // read; one that will not read is named (`own` says what is drawn instead) and the next is tried.
 std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const std::string> stems,

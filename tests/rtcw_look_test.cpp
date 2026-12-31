@@ -1,6 +1,7 @@
-// Return to Castle Wolfenstein's menu look and table (rtcw/menu/rtcw_look.hpp, rtcw_menu.hpp): the
-// root's words either side of the emblem, the strip in a level, a window's rows round the one in
-// focus with its tabs and its way back, values and sliders, and the look read from files.
+// Return to Castle Wolfenstein's menu look and table (games/rtcw/menu/rtcw_look.hpp,
+// rtcw_menu.hpp): the root's words either side of the emblem, the strip in a level, a window's rows
+// round the one in focus with its tabs and its way back, values and sliders, and the look read from
+// files.
 //
 // ge:summary Tests Return to Castle Wolfenstein's menu look: root, strip, window, tabs, loading
 // ge:keywords test rtcw menu own-look rtcw_look_page rtcw_menu root strip tabs rows boxes streaming
@@ -19,12 +20,12 @@
 #include "broadcast/broadcast_cfg.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_host_page.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_look.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_menu.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/stream_page.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_host_page.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_look.hpp"
-#include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
 namespace {
 

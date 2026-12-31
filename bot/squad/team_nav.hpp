@@ -31,7 +31,7 @@
 #include "bot/brain/swim.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 
 namespace shooters_edge::net {
 

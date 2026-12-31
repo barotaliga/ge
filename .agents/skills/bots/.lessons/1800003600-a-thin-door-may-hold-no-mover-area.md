@@ -1,7 +1,7 @@
 ---
 title: A thin door may fill no bot-map area marked as a mover, so its route stays open
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain_doors.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_doors.cpp
 concepts: [q3-brain, open-door, mover-areas, trigger-multiple, se-q3-brain]
 ---
 

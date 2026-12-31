@@ -1,7 +1,7 @@
 ---
 title: A Quake II player asked to watch keeps playing for up to five seconds, so a rule that moved him must not judge him again at once
 date: 2026-12-23
-scope: games/shooters_edge/q2/net/q2_net_server.cpp, engine/server/idle.hpp
+scope: games/shooters_edge/games/q2/net/q2_net_server.cpp, engine/server/idle.hpp
 concepts: [idle, spectator, watch, idle-check, user-info, respawn-delay]
 ---
 

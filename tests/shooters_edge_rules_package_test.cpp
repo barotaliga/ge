@@ -1,13 +1,13 @@
 // Tests: the game's own rules shipped as rules packages (sim/rules_api.hpp,
-// q1/server/rules_package.hpp). The `arena` and `campaign` packages the build makes from the same
-// sources as the copy built into the game load through the mod loader and play the same matches
-// to the bit: a deathmatch on the baseline arena to its time limit, and the campaign's coop hall.
-// A rules package is refused where a mod is asked for, and a table of another API is refused.
+// games/q1/server/rules_package.hpp). The `arena` and `campaign` packages the build makes from the
+// same sources as the copy built into the game load through the mod loader and play the same
+// matches to the bit: a deathmatch on the baseline arena to its time limit, and the campaign's coop
+// hall. A rules package is refused where a mod is asked for, and a table of another API is refused.
 //
 // ge:summary Tests: the arena and campaign as rules packages play the built-in rules' matches
 // ge:keywords test rules-package arena-package campaign-package load_rules_package rules_progs
 // ge:keywords side-by-side mod-loader refusal
-// ge:skill mod progs shooter testing
+// ge:skill mod quakec shooter testing
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -15,15 +15,15 @@
 #include "bot/q1/runs/q1_coop_run.hpp"
 #include "check.hpp"
 #include "mod/loader.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/rules_arena.hpp"
-#include "shooters_edge/q1/server/rules_package.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/rules_arena.hpp"
+#include "shooters_edge/games/q1/server/rules_package.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/mod_api.hpp"
 
 namespace sb = shooters_edge::bots;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 namespace {
 

@@ -1,30 +1,30 @@
 // Tests: the mod server's builtin catalogue by number
-// (games/shooters_edge/q1/server/catalogue.hpp): every standard row installed under its name, the
-// extension rows grouped and offered, and each builtin over the world (bi_world.cpp) and over the
-// settings and the map's flow (bi_settings.cpp) doing what its row says: vectors, models and sizes,
-// traces, checkclient, find and findradius's chain, droptofloor, pointcontents, aim, nextent,
-// makestatic, spawn parms, the dumps and traces, the errors, precaching, cvars, the command buffer,
-// the map change, the frag log, infokey, checkextension, the date, pausing, the visible weapons and
-// hears.
+// (games/shooters_edge/games/q1/server/catalogue.hpp): every standard row installed under its name,
+// the extension rows grouped and offered, and each builtin over the world (bi_world.cpp) and over
+// the settings and the map's flow (bi_settings.cpp) doing what its row says: vectors, models and
+// sizes, traces, checkclient, find and findradius's chain, droptofloor, pointcontents, aim,
+// nextent, makestatic, spawn parms, the dumps and traces, the errors, precaching, cvars, the
+// command buffer, the map change, the frag log, infokey, checkextension, the date, pausing, the
+// visible weapons and hears.
 //
 // ge:summary Tests: every builtin of the catalogue by number over the world and the settings
 // ge:keywords test qc builtins catalogue checkextension traceline findradius makestatic cvar
 // ge:keywords findfloat vectorvectors findchain findchainfloat copyentity
 // ge:keywords infokey logfrag calltimeofday setpause precache_vwep_model registercvar
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cmath>
 #include <cstring>
 #include <string>
 
 #include "check.hpp"
 #include "shooter/entity.hpp"
-#include "shooters_edge/q1/server/catalogue.hpp"
+#include "shooters_edge/games/q1/server/catalogue.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

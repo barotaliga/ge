@@ -1,4 +1,4 @@
-# THE ge COMMAND LINE's build (engine/cli; skill: agent-interface). Included by the root
+# THE ge COMMAND LINE's build (engine/cli/ge; skill: agent-interface). Included by the root
 # CMakeLists.txt in every build, top-level or pulled in by a game with FetchContent, because a
 # game repo builds the `ge` of the engine it pins and runs it (`make agents-check` there is
 # `ge doctor`). Targets:
@@ -21,7 +21,7 @@ if(NOT DEFINED GE_HOST_TOOLS OR GE_HOST_TOOLS)
 else()
   set(ge_cli_default OFF)
 endif()
-option(GE_CLI "Build the ge command line (engine/cli)" ${ge_cli_default})
+option(GE_CLI "Build the ge command line (engine/cli/ge)" ${ge_cli_default})
 
 function(ge_add_cli)
   if(NOT GE_CLI)
@@ -30,7 +30,8 @@ function(ge_add_cli)
   set(root "${PROJECT_SOURCE_DIR}")
   file(GLOB_RECURSE embedded CONFIGURE_DEPENDS LIST_DIRECTORIES false
     "${root}/consumer-skills/*/SKILL.md" "${root}/scaffold/*" "${root}/templates/*"
-    "${root}/genres/*/CMakeLists.txt" "${root}/kits/*/CMakeLists.txt" "${root}/engine/assets/blender/*.py")
+    "${root}/genres/*/CMakeLists.txt" "${root}/kits/*/CMakeLists.txt" "${root}/games/*/kits/*/CMakeLists.txt"
+    "${root}/engine/assets/blender/*.py")
   set(script "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/EmbedFiles.cmake")
   set(gen "${PROJECT_BINARY_DIR}/gen/cli/embedded_files.cpp")
   add_custom_command(OUTPUT "${gen}"
@@ -39,7 +40,7 @@ function(ge_add_cli)
     COMMENT "ge: embedding the consumer skills and the scaffold"
     VERBATIM)
 
-  file(GLOB sources CONFIGURE_DEPENDS "${root}/engine/cli/*.cpp")
+  file(GLOB sources CONFIGURE_DEPENDS "${root}/engine/cli/ge/*.cpp")
   list(FILTER sources EXCLUDE REGEX "/main\\.cpp$")
   add_library(ge_cli STATIC ${sources} "${gen}")
   target_include_directories(ge_cli PUBLIC "$<BUILD_INTERFACE:${root}/engine>")
@@ -51,17 +52,17 @@ function(ge_add_cli)
   # (engine/texgen). ge_blueprint: `ge texture grow` (engine/blueprint). ge_mod: `ge mod check`
   # runs the engine's mod loader. ge_vfs: `ge pak` reads
   # and writes content archives (engine/vfs). ge_toolkit: the command groups ge shares with every
-  # game's player CLI (engine/toolkit: `ge pak`), their outcome and findings. ge_shader: `ge shader`
+  # game's player CLI (engine/cli/toolkit: `ge pak`), their outcome and findings. ge_shader: `ge shader`
   # cuts and measures shaders (engine/shader).
   target_link_libraries(ge_cli PUBLIC ge_core ge_play ge_lab ge_assets ge_net ge_save ge_snow ge_texgen ge_blueprint ge_mod ge_vfs ge_toolkit ge_shader)
   # The tree this ge was built from: `ge find` and `ge explain` read the engine's tags there when
-  # no other engine tree is found (engine/cli/index.hpp).
+  # no other engine tree is found (engine/cli/ge/index.hpp).
   target_compile_definitions(ge_cli PRIVATE GE_ENGINE_SOURCE_DIR="${root}")
   # The build's root, where a game's CLI is built beside ge: `ge mod check --run` looks for the
-  # game's runner there before the PATH (engine/cli/mod.hpp).
+  # game's runner there before the PATH (engine/cli/ge/mod.hpp).
   target_compile_definitions(ge_cli PRIVATE GE_CLI_BUILD_DIR="${CMAKE_BINARY_DIR}")
 
-  add_executable(ge "${root}/engine/cli/main.cpp")
+  add_executable(ge "${root}/engine/cli/ge/main.cpp")
   target_link_libraries(ge PRIVATE ge_cli)
   set_target_properties(ge PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
   install(TARGETS ge RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

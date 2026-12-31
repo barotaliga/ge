@@ -7,9 +7,9 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_hands.hpp"
 
 namespace {
 

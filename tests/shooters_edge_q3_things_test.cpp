@@ -1,4 +1,4 @@
-// games/shooters_edge/q3/client/q3_things.hpp: an item's clocks, a barrel's turn and coast, a
+// games/shooters_edge/games/q3/client/q3_things.hpp: an item's clocks, a barrel's turn and coast, a
 // shot's axes; and on the fixture set a frame's scene as meshes and lights: a figure's parts
 // with what it holds, an item with what goes with it, a rocket and its light, a shell a power,
 // the viewer's own figure left out of its own view, a figure not read stood in for, and a
@@ -16,26 +16,26 @@
 #include <vector>
 
 #include "assets/image.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_things.hpp"
-#include "shooters_edge/q3/client/q3_adapter.hpp"
-#include "shooters_edge/q3/client/q3_game_screen.hpp"
-#include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/client/q3_thing_read.hpp"
-#include "shooters_edge/q3/client/q3_things.hpp"
-#include "shooters_edge/q3/client/q3_worn_figure.hpp"
-#include "shooters_edge/q3/defs/q3_body.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/q3/client/q3_adapter.hpp"
+#include "shooters_edge/games/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/games/q3/client/q3_scene.hpp"
+#include "shooters_edge/games/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/games/q3/client/q3_things.hpp"
+#include "shooters_edge/games/q3/client/q3_worn_figure.hpp"
+#include "shooters_edge/games/q3/defs/q3_body.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "shooters_edge_q3_stage.hpp"
 #include "vfs/pak.hpp"
@@ -45,8 +45,8 @@ namespace {
 
 namespace cc = ge::classic::content;
 namespace gc = ge::classic;
-namespace ba = ge::brush::app;
-namespace br = ge::brush;
+namespace ba = ge::bsp::app;
+namespace br = ge::bsp;
 namespace sc = shooters_edge::client;
 
 bool near(float a, float b, float within = 1e-3f) { return std::fabs(a - b) <= within; }

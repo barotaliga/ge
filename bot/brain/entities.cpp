@@ -8,12 +8,12 @@
 
 #include <cstring>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 
 namespace ge::shooterbots {
 
 bool parse_entity_text(const char* text, std::vector<EntityBlock>& blocks, std::string& error) {
-  if (ge::brush::parse_entities(text ? text : "", &blocks, &error)) return true;
+  if (ge::bsp::parse_entities(text ? text : "", &blocks, &error)) return true;
   blocks.clear();
   return false;
 }

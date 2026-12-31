@@ -5,9 +5,9 @@ Labs: a headless test that a hum begins, follows its loudness and ends; the soun
 
 **Why (2026-12-22).** Every game's debris, casings and fires can then be heard. The loop player reads a loop's loudness only as it begins, so a fire that grows or a stream swept past the listener stays as loud as it started: that part helps every game at once.
 
-**What is in (2026-12-23).** Built from this row alone; `games/shooters_edge/rtcw/` was not read.
+**What is in (2026-12-23).** Built from this row alone; `games/shooters_edge/games/rtcw/` was not read.
 
-- `client/drawn_sounds.hpp`: the box a drawing tells (`drawn_sounds().once(...)`, `.hum(...)`) and
+- `client/sound/drawn_sounds.hpp`: the box a drawing tells (`drawn_sounds().once(...)`, `.hum(...)`) and
   the playback empties each frame. A hum is told again every frame it is drawn, under a number of its
   own (`hum_id(kind, which)`), with its place and loudness; untold for a tenth of a second, it fades.
   Hums have four voices of their own, so they never take one from a game's own sounds; with more
@@ -18,7 +18,7 @@ Labs: a headless test that a hum begins, follows its loudness and ends; the soun
   on fire, a loop turned up and down).
 
 **Nothing turns itself on.** Both parts are off until a game asks: `DrawnSwitches` in
-`client/drawn_sounds.hpp`, handed in by the game's adapter (`GameAdapter::drawn`), each switch bound
+`client/sound/drawn_sounds.hpp`, handed in by the game's adapter (`GameAdapter::drawn`), each switch bound
 to a setting of the game's own or on for good. A game that hands in none sounds as it always did,
 and the settings of one game are never registered in another.
 

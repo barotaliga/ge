@@ -1,6 +1,6 @@
-// Tests: Quake III Arena's own screen (games/shooters_edge/q3/client/q3_game_screen.cpp): a frame
-// of its own format laid out and drawn, another format left to the shared HUD, the 2D switch, the
-// match's half read off the frame, and the memory starting over when the recording does.
+// Tests: Quake III Arena's own screen (games/shooters_edge/games/q3/client/q3_game_screen.cpp): a
+// frame of its own format laid out and drawn, another format left to the shared HUD, the 2D switch,
+// the match's half read off the frame, and the memory starting over when the recording does.
 //
 // ge:summary Tests: Quake III Arena's own screen draws its frames' HUD and leaves the others
 // ge:keywords test q3 game-screen draw_recorded q3_hud_match faces memory draw2d
@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "camera/pose.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
@@ -26,17 +26,17 @@
 #include "shooter/mouse_feel.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/cvar_layers.hpp"
-#include "shooters_edge/client/listen_record.hpp"
-#include "shooters_edge/client/screen_2d.hpp"
-#include "shooters_edge/q3/client/q3_cvars.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/client/q3_game_screen.hpp"
-#include "shooters_edge/q3/client/q3_net_cvars.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_view.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/client/hud/screen_2d.hpp"
+#include "shooters_edge/client/listen/listen_record.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/games/q3/client/q3_cvars.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/client/q3_game_screen.hpp"
+#include "shooters_edge/games/q3/client/q3_net_cvars.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_view.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
@@ -650,7 +650,7 @@ TEST(the_lens_is_held_at_90_where_the_server_fixes_it_and_at_the_end) {
 
 TEST(an_eye_under_water_breathes_the_lens_and_one_in_the_air_does_not) {
   // A map that is one pool of water round the origin, in the game's packs.
-  namespace br = ge::brush;
+  namespace br = ge::bsp;
   const float lo[3] = {-64, -64, -64}, hi[3] = {64, 64, 64};
   br::BrushWorld world;
   world.models.push_back({br::box_brush(lo, hi, ge::classic::kQ3Water)});

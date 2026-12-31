@@ -164,13 +164,13 @@ struct Serve {
   void serve_open(int max_entities, int max_clients);
   // Starts `name`: its entity text `text` and visibility `map` (null: everything is seen); the
   // game's collision is set before. False with `fault` when the rules cannot start on it.
-  bool serve_level(std::string_view name, std::string_view text, const ge::brush::Map* map);
+  bool serve_level(std::string_view name, std::string_view text, const ge::bsp::Map* map);
   // The same level started, then a save laid over it: once the settle frames have run the game's
   // `rules_restore(level_ms)` replaces its state (entities, players, its seated players, the
   // campaign's) and names the saved level time. The clock jumps to it, this once; baselines are
   // taken after; each player's first begin is `ServeBegin::resumed`. False with `fault` when the
   // restore fails or the game keeps no saves (it has no `rules_restore`).
-  bool serve_level_resumed(std::string_view name, std::string_view text, const ge::brush::Map* map);
+  bool serve_level_resumed(std::string_view name, std::string_view text, const ge::bsp::Map* map);
   void serve_restart();
   ge::server::LobbyPhase serve_phase() const;
   // The rules' settings were changed by their owner: the two texts written again, told if moved.
@@ -199,7 +199,7 @@ struct Serve {
   const SightReach& reach_of(int number);
   void fill_game_state();
   bool start_rules(bool restart);
-  bool level_from(std::string_view name, std::string_view text, const ge::brush::Map* map,
+  bool level_from(std::string_view name, std::string_view text, const ge::bsp::Map* map,
                   bool resumed);
 };
 

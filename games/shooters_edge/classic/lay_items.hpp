@@ -27,7 +27,7 @@
 
 #include "shooter/world.hpp"
 
-namespace ge::brush {
+namespace ge::bsp {
 struct Map;
 }
 
@@ -45,7 +45,7 @@ struct LaidItem {
 };
 
 // One item a kind, in the kinds' order. False with `error`: the map has no start or no such places.
-bool lay_items(const ge::brush::Map& map, std::span<const ItemKind> kinds,
-               std::vector<LaidItem>& out, std::string& error);
+bool lay_items(const ge::bsp::Map& map, std::span<const ItemKind> kinds, std::vector<LaidItem>& out,
+               std::string& error);
 
 }  // namespace ge::classic

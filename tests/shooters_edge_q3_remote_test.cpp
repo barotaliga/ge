@@ -13,33 +13,33 @@
 #include <iterator>
 #include <map>
 #include <span>
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "forward/forward.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
+#include "hops/forward/forward.hpp"
 #include "hud/net_graph.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/games/q3/client/q3_cvars.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
+#include "shooters_edge/games/q3/net/q3_remote_words.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_server_sheet.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q3/client/q3_cvars.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
-#include "shooters_edge/q3/net/q3_remote_words.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_server_sheet.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "temp_dir.hpp"
 
 namespace {
@@ -54,7 +54,7 @@ namespace gs = ge::server;
 
 namespace gc = ge::classic;
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 void put(std::vector<uint8_t>& to, uint32_t v, int bytes) {
   for (int i = 0; i < bytes; i++) to.push_back(uint8_t(v >> (8 * i)));

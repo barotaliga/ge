@@ -2,7 +2,7 @@
 //
 // ge:summary The model mesh builder: a model's look, the mesh list, a model on a frame by its eyes
 // ge:keywords model_look add_model mesh-list entity-light detail-level own-body-cut
-// ge:skill gen3 brush morph render
+// ge:skill gen3 bsp morph render
 // ge:test tests/gen3_model_meshes_test.cpp
 #include "gen3/app/model_meshes.hpp"
 
@@ -11,18 +11,18 @@
 #include <numbers>
 #include <string_view>
 
-#include "brush/app/grid_light.hpp"
+#include "bsp/app/grid_light.hpp"
 
 namespace ge::gen3 {
 
-namespace ba = brush::app;
+namespace ba = bsp::app;
 
 namespace {
 
 // Whether `m` is the stand-in: the one stage of the picture drawn for a missing one.
-bool stands_in(const brush::Material& m) {
+bool stands_in(const bsp::Material& m) {
   return m.stages.size() == 1 && m.stages[0].layers[0].frames.size() == 1 &&
-         m.stages[0].layers[0].frames[0].kind == brush::PictureKind::stand_in;
+         m.stages[0].layers[0].frames[0].kind == bsp::PictureKind::stand_in;
 }
 
 // The places alone of `m` between two frames, as `morph::blend_frames` makes them.
@@ -83,7 +83,7 @@ int32_t morph_surface(ba::MaterialScene& scene, const morph::Model& level,
 
 }  // namespace
 
-ModelLook model_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
+ModelLook model_look(ba::MaterialScene& scene, const bsp::MaterialBook& book,
                      const ba::PictureSource& pictures, const LodModel& model,
                      const morph::SkinFile* skin, int skin_number) {
   ModelLook look;
@@ -105,7 +105,7 @@ ModelLook model_look(ba::MaterialScene& scene, const brush::MaterialBook& book,
       // A skin file's material whose definition did not read draws the stages read before the
       // fault, which may be none, and one that is neither a script nor a picture draws nothing;
       // a model's own in either state is the scene's stand-in, as on a map.
-      const brush::Material* written = skin != nullptr ? book.find(material) : nullptr;
+      const bsp::Material* written = skin != nullptr ? book.find(material) : nullptr;
       const bool unread = written != nullptr && written->refused();
       if (unread && book.find_part_read(material) == nullptr) {
         row.push_back(kNoMaterial);
@@ -249,7 +249,7 @@ void cut_own_body(const ModelOnFrame& on, const float (&axis)[3][3],
 
 }  // namespace
 
-void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialLook& look,
+void add_model(MeshList& list, const bsp::LightGrid& grid, const ba::MaterialLook& look,
                const ModelOnFrame& on) {
   if (on.model == nullptr || on.model->levels.empty()) return;
   const auto levels = int(on.model->levels.size());
@@ -380,7 +380,7 @@ int model_detail_level(const LodModel& model, int frame, const std::array<float,
                              scale, bias);
 }
 
-void add_model_by_eye(MeshList& list, const brush::LightGrid& grid, const ba::MaterialLook& look,
+void add_model_by_eye(MeshList& list, const bsp::LightGrid& grid, const ba::MaterialLook& look,
                       ModelOnFrame on, const FrameEyes& eyes) {
   if (on.model == nullptr) return;
   if (on.positions != nullptr) {

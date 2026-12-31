@@ -1,6 +1,6 @@
-// LAB `se-drawn-sounds`: what only the drawing knows, heard (client/drawn_sounds.hpp), and a loop
-// whose loudness changes while it plays, both through the window's own playback
-// (client/demo_sound.hpp) on the game's own torch recording under its classic name, or the
+// LAB `se-drawn-sounds`: what only the drawing knows, heard (client/sound/drawn_sounds.hpp), and a
+// loop whose loudness changes while it plays, both through the window's own playback
+// (client/demos/demo_sound.hpp) on the game's own torch recording under its classic name, or the
 // player's own pack's with `--game=<base>/<game folder>` (it stays on this machine).
 //
 // Three scenes, each metered and written as WAV:
@@ -25,10 +25,10 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/sound.hpp"
-#include "shooters_edge/client/demo_sound.hpp"
-#include "shooters_edge/client/drawn_sounds.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/own_sounds.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/client/sound/drawn_sounds.hpp"
+#include "shooters_edge/client/sound/own_sounds.hpp"
 
 namespace {
 
@@ -125,10 +125,10 @@ void jet(gl::Lab& lab, const cl::SearchPath& files) {
   if (h.sounds.stats().hums != 1 || passing < 3 * before || left < 1.5 || right < 1.5 ||
       after > 1e-4)
     lab.fail("the jet is not heard to begin, swell, cross and end as one voice",
-             "next: DrawnHums::step (client/drawn_sounds.cpp). Skill: audio.");
+             "next: DrawnHums::step (client/sound/drawn_sounds.cpp). Skill: audio.");
   if (m.peak_db > -0.1f)
     lab.fail("the jet clips",
-             "next: DrawnHums::step's loudness (client/drawn_sounds.cpp). "
+             "next: DrawnHums::step's loudness (client/sound/drawn_sounds.cpp). "
              "Skill: audio.");
 }
 
@@ -159,10 +159,10 @@ void fires(gl::Lab& lab, const cl::SearchPath& files) {
   lab.metric("fires.begun", static_cast<double>(h.sounds.stats().hums), "voices");
   if (h.sounds.stats().hums > kBodies || h.rms(5.5, 6) > 1e-4)
     lab.fail("a burning body's hum was begun twice or never ended",
-             "next: DrawnHums::begin (client/drawn_sounds.cpp). Skill: audio.");
+             "next: DrawnHums::begin (client/sound/drawn_sounds.cpp). Skill: audio.");
   if (m.peak_db > -0.1f)
     lab.fail("the fires clip",
-             "next: DrawnHums::step's loudness (client/drawn_sounds.cpp). Skill: audio.");
+             "next: DrawnHums::step's loudness (client/sound/drawn_sounds.cpp). Skill: audio.");
 }
 
 void loop(gl::Lab& lab, const cl::SearchPath& files) {

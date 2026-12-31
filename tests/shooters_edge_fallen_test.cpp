@@ -1,7 +1,7 @@
-// Tests Shooter's Edge's fallen bodies (games/shooters_edge/client/fallen.hpp) with a made-up man:
-// he goes down and lies still, on the map's hull, its brushes, a lift going down and past an edge;
-// a round and a blast send him their way; torn apart, all of him is still there; ten shot apart in
-// five seconds all are; the corpse a game leaves of a player takes his body over.
+// Tests Shooter's Edge's fallen bodies (games/shooters_edge/client/figures/fallen.hpp) with a
+// made-up man: he goes down and lies still, on the map's hull, its brushes, a lift going down and
+// past an edge; a round and a blast send him their way; torn apart, all of him is still there; ten
+// shot apart in five seconds all are; the corpse a game leaves of a player takes his body over.
 //
 // ge:summary Tests fallen.hpp: falls, lifts, edges, blows, bursts, ten gibbed, hand-over, drawing
 // ge:keywords test ragdoll fallen v_ragdoll lay_down step_fallen burst_fallen meet_figure gib
@@ -13,17 +13,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/fallen_figures.hpp"
-#include "shooters_edge/client/fallen_shape.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/figures/fallen_figures.hpp"
+#include "shooters_edge/client/figures/fallen_shape.hpp"
 #include "shooters_edge_fallen_support.hpp"
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 using ge::core::Vec3;
 
 namespace {

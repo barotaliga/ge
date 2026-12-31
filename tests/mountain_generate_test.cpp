@@ -1,6 +1,6 @@
-// kits/mountain (mapgen, analysis) against tests/golden/mountain_generate.txt, maps built at
-// version 1. Each row is one map: its level_digest, the attempt the search accepted, a 64-bit
-// FNV-1a over each section of the level (the byte layout below is the golden's generator's
+// games/fall_line/kits/mountain (mapgen, analysis) against tests/golden/mountain_generate.txt, maps
+// built at version 1. Each row is one map: its level_digest, the attempt the search accepted, a
+// 64-bit FNV-1a over each section of the level (the byte layout below is the golden's generator's
 // too; keep the two in step), the
 // analysis' findings and the debug lines of the attempts it refused. M4a's exit.
 //

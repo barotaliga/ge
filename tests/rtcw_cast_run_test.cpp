@@ -8,8 +8,8 @@
 #include <cstdint>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_run.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_move_scenarios.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_run.hpp"
 
 namespace {
 

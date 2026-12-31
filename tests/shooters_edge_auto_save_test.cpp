@@ -1,11 +1,12 @@
-// The window's own saves by `cfg_save_auto` (client/settings.hpp `auto_save_settings`): nothing at
-// 0, the config in force at 1, each game's own config at 2 with another game loaded after it, and
-// the choice itself in the series' config whatever game is loaded and whichever config it has.
+// The window's own saves by `cfg_save_auto` (client/window/settings.hpp `auto_save_settings`):
+// nothing at 0, the config in force at 1, each game's own config at 2 with another game loaded
+// after it, and the choice itself in the series' config whatever game is loaded and whichever
+// config it has.
 //
 // ge:summary Tests the window's unasked saves by cfg_save_auto over a game change and a restart
 // ge:keywords test cfg_save_auto auto-save auto_save_settings save-on-exit per-game-config
 // ge:skill shooter console testing
-// ge:test games/shooters_edge/client/settings.hpp
+// ge:test games/shooters_edge/client/window/settings.hpp
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -17,9 +18,9 @@
 #include "console/auto_save.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
-#include "shooters_edge/client/install_configs.hpp"
-#include "shooters_edge/client/installs.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;
@@ -75,7 +76,7 @@ struct Window {
     for (int f = 0; f < gc::kMaxFrames && con.pending(); ++f) con.run();
   }
   void save() { CHECK(cl::auto_save_settings(con, player.series.back())); }
-  // Another game loaded, in the window's order (client/main_calls.cpp).
+  // Another game loaded, in the window's order (client/window/main_calls.cpp).
   void play(const char* next) {
     save();
     const bool left_own = ge::classic::has_game_config(con);

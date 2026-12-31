@@ -1,7 +1,7 @@
 ---
 title: A new eye is caught up by the server's number for the level, never by a count
 date: 2026-12-23
-scope: games/shooters_edge/client/gen3_demo_eyes.hpp
+scope: games/shooters_edge/client/demos/gen3_demo_eyes.hpp
 concepts: [demo-follow, eye, level-number, replay-file, eyes-source]
 ---
 

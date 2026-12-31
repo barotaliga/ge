@@ -1,7 +1,8 @@
-// The skier's beds (kits/skier/app): the wind climbs with the air and the tuck moves it into
-// the roar; still air is silence; the snow's hiss is the groomer's and the hush the powder's; the
-// edge tears only on an edge and goes with a skid; nothing sounds in the air but the wind; and the
-// ride bed reads the skid off the way and builds, steers and tears down its layers on the synth.
+// The skier's beds (games/fall_line/kits/skier/app): the wind climbs with the air and the tuck
+// moves it into the roar; still air is silence; the snow's hiss is the groomer's and the hush the
+// powder's; the edge tears only on an edge and goes with a skid; nothing sounds in the air but the
+// wind; and the ride bed reads the skid off the way and builds, steers and tears down its layers on
+// the synth.
 //
 // ge:summary Tests for the skier's wind and snow beds and the ride bed
 // ge:keywords test wind bed snow bed ride bed tuck skid hiss powder rack

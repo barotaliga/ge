@@ -1,7 +1,8 @@
 // Tests: every setting a Shooter's Edge player can set explains itself (console/words.hpp): one
 // sentence of help and what each value does, for the console's own, the controls, the picture,
 // the held weapon, the player's info, the HUD, the menu, coop and screenshots. The window's few
-// (client/window_cvars.cpp) and the frame pacing's need a window and are held by their own tests.
+// (client/window/window_cvars.cpp) and the frame pacing's need a window and are held by their own
+// tests.
 //
 // ge:summary Tests: every client setting has one sentence of help and what each value does
 // ge:keywords test client-settings words_fault cvar-help explanation setting-words
@@ -13,9 +14,9 @@
 #include "console/console.hpp"
 #include "console/words.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/view/hand.hpp"

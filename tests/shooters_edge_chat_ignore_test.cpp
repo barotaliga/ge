@@ -10,7 +10,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/chat_ignore.hpp"
+#include "shooters_edge/client/chat/chat_ignore.hpp"
 #include "shooters_edge/net/chat_queries.hpp"
 
 namespace cl = shooters_edge::client;

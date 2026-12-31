@@ -13,11 +13,11 @@
 #include "bot/brain/map_plan.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/squad/team_nav.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -38,9 +38,9 @@ TEST(the_worths_order_the_powers_the_armours_and_the_weapons) {
 
 TEST(the_halls_get_a_plan_with_a_base_and_a_rush) {
   std::vector<uint8_t> bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
   CHECK(cl::baseline_progs(progs, error));
   cn::TeamMatchOptions o;
   o.map = bsp;

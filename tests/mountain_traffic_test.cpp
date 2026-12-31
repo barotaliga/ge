@@ -1,6 +1,6 @@
-// The village's traffic (kits/mountain/village/traffic.hpp): the cars, the ski bus and the
-// bicycles on the village's streets and the cars parked in its bays, as a pure function of the
-// plan and the clock: the same every time and a period on; carrying every kind; on the streets,
+// The village's traffic (games/fall_line/kits/mountain/village/traffic.hpp): the cars, the ski bus
+// and the bicycles on the village's streets and the cars parked in its bays, as a pure function of
+// the plan and the clock: the same every time and a period on; carrying every kind; on the streets,
 // never two in one place nor one in a parked car; at a village's speeds; the bus standing at its
 // stop; the plan of each reference seed golden.
 //

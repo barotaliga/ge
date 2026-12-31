@@ -16,11 +16,11 @@ are each game's [`rules.md`](rules.md).
 | Engine | `engine/render/viewmodel.hpp` | The GPU pass |
 | Classic enhance | `games/shooters_edge/classic/enhance/weapons.hpp` | The pack's held weapons as view models: the form, the skin, the floor's light (`r_viewmodel_light`) |
 | Shell | `games/shooters_edge/view/hand.hpp` | The hand: the switch, the shot's kick and flash, the cvars; a classic row placed at the eye where its files author it (`Hand::at_eye`) |
-| Shell | `games/shooters_edge/client/held.cpp` (`step_q2_arms_held`) | Quake II's weapons fired whole by the classic rules (remix): the view model on the frame the rules' hand is on, every frame kept |
-| Shell | `games/shooters_edge/client/arms_kick.hpp` | Quake II's view kick for its weapons on the classic rules (remix): each shot read off the hand's frames, the kick from `games/shooters_edge/q2/defs/q2_arms.hpp`'s `kQ2Kicks`, eased in and out over two tenths |
-| Classic plugin | `games/shooters_edge/q2/defs/q2_arms.hpp` (`kQ2ArmPauses`, `q2_idle_step`) | Quake II's idle run resting on its pause frames (chance 15/16 a step), for its own server and the classic rules alike |
-| Classic plugin | `games/shooters_edge/q1/defs/q1_arms.hpp` (`q1_view_frame`) | Quake's view models' fire runs (frame 0 stands still; the nailguns and the beam loop while held), for Quake II's rules wearing Quake's weapons (remix) |
-| Shell | `games/shooters_edge/client/held.hpp` | Which set (`load_held_set`: the loaded game's own, else Shooter's Edge's), which weapon, a shot, the look, the stride; driven from a recording or a joined server (`step_demo_held`) |
+| Shell | `games/shooters_edge/client/held/held.cpp` (`step_q2_arms_held`) | Quake II's weapons fired whole by the classic rules (remix): the view model on the frame the rules' hand is on, every frame kept |
+| Shell | `games/shooters_edge/client/held/arms_kick.hpp` | Quake II's view kick for its weapons on the classic rules (remix): each shot read off the hand's frames, the kick from `games/shooters_edge/games/q2/defs/q2_arms.hpp`'s `kQ2Kicks`, eased in and out over two tenths |
+| Classic plugin | `games/shooters_edge/games/q2/defs/q2_arms.hpp` (`kQ2ArmPauses`, `q2_idle_step`) | Quake II's idle run resting on its pause frames (chance 15/16 a step), for its own server and the classic rules alike |
+| Classic plugin | `games/shooters_edge/games/q1/defs/q1_arms.hpp` (`q1_view_frame`) | Quake's view models' fire runs (frame 0 stands still; the nailguns and the beam loop while held), for Quake II's rules wearing Quake's weapons (remix) |
+| Shell | `games/shooters_edge/client/held/held.hpp` | Which set (`load_held_set`: the loaded game's own, else Shooter's Edge's), which weapon, a shot, the look, the stride; driven from a recording or a joined server (`step_demo_held`) |
 | Shell | `games/shooters_edge/view/weapons.hpp`, `content/models/view/` | Shooter's Edge's OWN set, built in Blender (`held-weapons` skill), for its own content only |
 
 ## Each game's
@@ -28,7 +28,7 @@ are each game's [`rules.md`](rules.md).
 | | Quake | Quake II | Quake III Arena | Later: the sector family |
 | --- | --- | --- | --- | --- |
 | Files | one model a weapon, authored at the eye, the firing frames a `fire` clip | a folder a weapon with its own model | the weapon models everyone sees, with a hand model that says where the gun hangs, joined by a tag | weapon sprites drawn on the screen, not in the world |
-| Adapter | `held_weapons` in `q1/client/qw_adapter.cpp` | `held_weapons` in `q2/client/q2_adapter.cpp` | none in `held_weapons`: its own scene draws the gun by its materials (`q3/client/q3_things.hpp`), the fire at its muzzle through `FxModule::own_hand_fires`, its glass while unseen through `glass_guns` | its own: a 2D path (`docs/porting-sprite-games.md`) |
+| Adapter | `held_weapons` in `games/q1/client/qw_adapter.cpp` | `held_weapons` in `games/q2/client/q2_adapter.cpp` | none in `held_weapons`: its own scene draws the gun by its materials (`games/q3/client/q3_things.hpp`), the fire at its muzzle through `FxModule::own_hand_fires`, its glass while unseen through `glass_guns` | its own: a 2D path (`docs/porting-sprite-games.md`) |
 | Firing | the mod's `attack_finished` moved past the server's time | the rules' hand stepping onto a firing frame | its weapon's state in the frame | its own frames |
 
 ## Adding a game

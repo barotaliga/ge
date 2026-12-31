@@ -1,8 +1,9 @@
-// games/shooters_edge/q1/net/qw_game: Shooter's Edge's playable dedicated server on the engine's
-// server core. Offline and on the network with nobody connected it is one digest; it is listed at
-// the rendezvous and joined behind a router; a classic client connects and plays; the settings
-// reach the endpoint; a whole session replays to the bit; the mod's own rules come in as settings
-// and every setting explains itself, each game's names for them; sv_entities_max and sv_protocol.
+// games/shooters_edge/games/q1/net/qw_game: Shooter's Edge's playable dedicated server on the
+// engine's server core. Offline and on the network with nobody connected it is one digest; it is
+// listed at the rendezvous and joined behind a router; a classic client connects and plays; the
+// settings reach the endpoint; a whole session replays to the bit; the mod's own rules come in as
+// settings and every setting explains itself, each game's names for them; sv_entities_max and
+// sv_protocol.
 //
 // ge:summary Test: Shooter's Edge's dedicated server on the core: one digest, a client plays, its
 // ge:summary settings
@@ -19,8 +20,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
@@ -28,21 +29,21 @@
 #include "net/directory.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
-#include "progs/assembler.hpp"
-#include "progs/layout.hpp"
+#include "quakec/assembler.hpp"
+#include "quakec/layout.hpp"
 #include "server/config.hpp"
 #include "server/main.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/q1/net/qw_browse.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_endpoint_cfg.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/server_words.hpp"
-#include "shooters_edge/q1/net/qw_browse.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"

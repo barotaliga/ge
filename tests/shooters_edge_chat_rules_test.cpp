@@ -10,7 +10,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 
 namespace sv = shooters_edge::server;

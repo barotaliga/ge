@@ -14,10 +14,10 @@
 #include <string>
 #include <string_view>
 
-#include "shooters_edge/q3/defs/q3_config_strings.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/games/q3/defs/q3_config_strings.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_trajectory.hpp"
 
 namespace shooters_edge::net {
 
@@ -57,9 +57,9 @@ float apart(sh::Vec3f a, sh::Vec3f b) {
 
 }  // namespace
 
-bool q3_ctf_bases(const ge::brush::Map& map, std::array<sh::Vec3f, 2>& out) {
+bool q3_ctf_bases(const ge::bsp::Map& map, std::array<sh::Vec3f, 2>& out) {
   bool found[2] = {false, false};
-  for (const ge::brush::Entity& e : map.entities)
+  for (const ge::bsp::Entity& e : map.entities)
     for (int side = 0; side < 2; side++) {
       if (found[side] || e.get("classname") != kBaseClass[side]) continue;
       sh::Vec3f p;

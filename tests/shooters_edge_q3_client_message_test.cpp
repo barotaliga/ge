@@ -1,5 +1,5 @@
-// Quake III Arena's client messages (q3/server/q3_client_message.hpp over the kit's message): a
-// message the original program wrote for the same numbers, byte for byte, and read back step by
+// Quake III Arena's client messages (games/q3/server/q3_client_message.hpp over the kit's message):
+// a message the original program wrote for the same numbers, byte for byte, and read back step by
 // step; a message read with another key giving other moves; counts the protocol does not allow
 // refused; a message cut short ending in -1.
 //
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_client_message.hpp"
+#include "shooters_edge/games/q3/server/q3_client_message.hpp"
 
 namespace {
 

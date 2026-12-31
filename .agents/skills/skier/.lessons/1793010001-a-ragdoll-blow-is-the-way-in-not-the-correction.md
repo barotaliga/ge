@@ -1,7 +1,7 @@
 ---
 title: A thrown body's blow is the way a point came into the step, never its solver's corrections
 date: 2026-10-23
-scope: kits/skier/ragdoll.cpp, kits/skier/body.cpp
+scope: games/fall_line/kits/skier/ragdoll.cpp, games/fall_line/kits/skier/body.cpp
 concepts: [ragdoll, thrown, struck, impact, trunk, neck, helmet, blow, verlet, constraints]
 ---
 

@@ -11,8 +11,8 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
 
@@ -20,7 +20,7 @@ namespace ge::classic {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
 using sh::Vec3f;

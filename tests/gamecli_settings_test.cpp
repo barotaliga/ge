@@ -11,11 +11,11 @@
 #include <sstream>
 
 #include "check.hpp"
+#include "cli/game/gamecli.hpp"
 #include "console/catalog.hpp"
 #include "console/cfg.hpp"
 #include "core/json_read.hpp"
 #include "core/json_write.hpp"
-#include "gamecli/gamecli.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

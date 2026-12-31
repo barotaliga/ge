@@ -13,7 +13,7 @@
 
 #include "check.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_armour.hpp"
 
 namespace {
 

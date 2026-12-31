@@ -13,13 +13,13 @@
 // ge:skill classic testing
 #include <cmath>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
-#include "shooters_edge/q2/defs/q2_arrival.hpp"
+#include "shooters_edge/games/q2/defs/q2_arrival.hpp"
 
 namespace gc = ge::classic;
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 
 namespace {
 

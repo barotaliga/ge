@@ -48,7 +48,7 @@
 // ge:keywords find_arc arc prongs lightning-gun
 // ge:keywords firing-frames barrels alternating classic_shot_barrel classic_stream_frame puff
 // ge:keywords axe-swing two-swings takes
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_weapons_test.cpp
 #pragma once
 
@@ -58,7 +58,7 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/classic/enhance/palette.hpp"
 #include "viewmodel/held.hpp"
@@ -92,7 +92,7 @@ uint8_t skin_shine(uint8_t r, uint8_t g, uint8_t b);
 // within kProbeDepth, as a probe in the engine's frame. `found` (optional) says whether a lit
 // surface was there (without one the probe is dark: the gun gets the floor alone), and
 // `floor_z` (optional) the height it was met at, map units.
-viewmodel::Probe probe_under(const brush::Map& map, const float at[3], bool* found = nullptr,
+viewmodel::Probe probe_under(const bsp::Map& map, const float at[3], bool* found = nullptr,
                              float* floor_z = nullptr);
 
 // The shot's light at `muzzle` (engine frame, m): the classic flash, warm, reaching 5 m.
@@ -100,7 +100,7 @@ viewmodel::PointLight muzzle_flash_light(const double muzzle[3]);
 
 // Every torch and flame the map places (its `light_torch*` and `light_flame*` entities), as live
 // point lights in the engine's frame, each as bright as its `light` key says.
-std::vector<viewmodel::PointLight> flame_lights(const brush::Map& map);
+std::vector<viewmodel::PointLight> flame_lights(const bsp::Map& map);
 
 // A held weapon's fire in the enhanced mode: the file it is (`v_shot`), the engine's muzzle-fire
 // preset it fires (empty: it throws no flame, as the axe and the lightning gun do not), and the

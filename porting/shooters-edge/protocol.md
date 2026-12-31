@@ -4,7 +4,7 @@ The multiplayer protocol, version 28, in our words (README.md, the rules): the o
 packets, the net channel, every message a server and a client exchange with its body field by
 field, the signon, the deltas, the move and its checksum, the info strings, downloads, the first
 tier of extensions and the server's lag compensation. Recorded games are read by the game's own
-demo reader (`games/shooters_edge/client/demo.hpp`); how the client builds its commands and
+demo reader (`games/shooters_edge/client/demos/demo.hpp`); how the client builds its commands and
 predicts is `gameloop.md` (§ The client), which this note does not repeat.
 
 **Where each fact came from.** A research session read the modern server, the modern client,

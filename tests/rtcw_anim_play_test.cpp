@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's animation played on a body (games/shooters_edge/rtcw/
+// Tests: Return to Castle Wolfenstein's animation played on a body (games/shooters_edge/games/rtcw/
 // defs/rtcw_anim_play.hpp). A clip taken under 50 ms or by force and priority, the toggle bit,
 // continuing a clip, the timers' padding in each release, a command's two parts on the first
 // part's duration, the movement by the client's number with the movetype kept, events by a draw,
@@ -11,7 +11,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_anim_play.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_anim_play.hpp"
 
 using namespace ge::classic;
 

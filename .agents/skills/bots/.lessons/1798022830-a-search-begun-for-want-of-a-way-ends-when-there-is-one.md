@@ -1,7 +1,7 @@
 ---
 title: A search begun for want of a way ends the moment there is a way
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester.cpp, games/shooters_edge/rtcw/labs/rtcw_play_lab.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester.cpp, games/shooters_edge/games/rtcw/labs/rtcw_play_lab.cpp
 concepts: [lost, hunts, lift, timer, switch, way, save, stuck, trail]
 ---
 

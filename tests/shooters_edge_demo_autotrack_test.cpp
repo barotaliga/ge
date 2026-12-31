@@ -1,4 +1,4 @@
-// AUTOTRACK (games/shooters_edge/client/demo_autotrack.hpp): the hottest player's cuts over a
+// AUTOTRACK (games/shooters_edge/client/demos/demo_autotrack.hpp): the hottest player's cuts over a
 // multiview recording. The kit's rating holds the worked numbers (red 200, the launcher and the
 // quad with 15 frags is 2015; yellow 100 and the arc with 30 frags is 730; a fresh spawn's
 // scattergun with 40 frags is 140). Over a minute's recorded team game of bots: the plan opens at
@@ -12,12 +12,12 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_autotrack.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_autotrack.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;
@@ -32,9 +32,9 @@ TEST(the_kit_rating_holds_the_worked_numbers) {
 
 TEST(autotrack_cuts_a_recorded_team_game) {
   std::vector<uint8_t> bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
   CHECK(cl::baseline_progs(progs, error));
   cn::TeamMatchOptions o;
   o.map = bsp;

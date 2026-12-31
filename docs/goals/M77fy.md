@@ -5,13 +5,13 @@ Labs: `se-dedicated`
 
 The games' side of M77eh, wanted in these games by the owner. Every one is off until a server's owner sets it. What each game chose:
 
-- **Quake and QuakeWorld** (one server, `q1/net/qw_endpoint_cfg.cpp`): all three. The ping is timed
+- **Quake and QuakeWorld** (one server, `games/q1/net/qw_endpoint_cfg.cpp`): all three. The ping is timed
   from the challenge sent to the connect that brings it back. QuakeWorld's own `sv_minping` (a floor
   held under every player's lag) and `sv_maxping` keep their meanings. A download's chunks went out by
   a count a frame beside the channel and its rate; under `sv_download_maxrate` they are counted
   against it (`channel_spend`), and without it they go as before.
 - **Quake's own netgame**: none. The game joins and watches such servers and runs none itself.
-- **Quake II** (`q2/net/q2_game_rules.cpp`): all three. A download's pieces already waited out the
+- **Quake II** (`games/q2/net/q2_game_rules.cpp`): all three. A download's pieces already waited out the
   client's rate, so the cap is that rate while the file goes down.
 - **Quake III Arena**: keeps the kit's `sv_minping`, `sv_maxping` and `sv_download_maxrate`
   (`sv_dl_maxrate`), which are off too, and takes `sv_join_minping` and `sv_join_maxping` as other

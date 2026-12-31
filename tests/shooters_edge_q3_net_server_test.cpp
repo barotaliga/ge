@@ -20,11 +20,11 @@
 #include "gen3/adaptive.hpp"
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
-#include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/net/q3_trial.hpp"
-#include "shooters_edge/q3/server/q3_client_message.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_net_server.hpp"
+#include "shooters_edge/games/q3/net/q3_trial.hpp"
+#include "shooters_edge/games/q3/server/q3_client_message.hpp"
 
 namespace {
 

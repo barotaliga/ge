@@ -1,7 +1,7 @@
 // THE CVAR CATALOG: every setting a program registers, written down as data so a tool that does
 // not link the program can still describe, check and set its settings. A game writes it beside
 // the player's config each time it saves (`kCatalogFile`, `cvars.txt`); its player CLI
-// (engine/gamecli) reads it to list every setting with its default, range, tier and help, and
+// (engine/cli/game) reads it to list every setting with its default, range, tier and help, and
 // registers the entries on a console of its own so a value is clamped and refused exactly as the
 // game would.
 //

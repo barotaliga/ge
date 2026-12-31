@@ -131,7 +131,7 @@ struct Hud {
   std::string killed_by;  // who killed the viewer in the last line that said so, until it is read
   bool teamplay = false;
   // The window prints the centre message itself, in the console's letters and size (the classic
-  // look, as the classic games printed it: client/screen_2d.hpp's `draw_classic_centre`); the
+  // look, as the classic games printed it: client/hud/screen_2d.hpp's `draw_classic_centre`); the
   // table's classic centre element stays off.
   bool console_centre = false;
   // Whether the picture is the classic look (r_quality 0), the window's each frame: `sbar_fill` 1.
@@ -164,8 +164,8 @@ struct Hud {
     return a;
   }();
   uint32_t items_seen = 0;
-  // Quake's cl_sbar_fill (q1/client/q1_cvars.cpp; 0 off, 1 in the classic picture, 2 always): the
-  // classic status bar's rows tiled across the whole screen's width with the packs' backtile
+  // Quake's cl_sbar_fill (games/q1/client/q1_cvars.cpp; 0 off, 1 in the classic picture, 2 always):
+  // the classic status bar's rows tiled across the whole screen's width with the packs' backtile
   // where the bar is narrower than the screen (`draw_bar_fill`). Another game leaves it 0.
   int32_t sbar_fill = 0;
 };

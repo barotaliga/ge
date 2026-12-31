@@ -1,14 +1,14 @@
-// The held weapon turned to glass while the player is unseen (client/held_cloak.hpp).
+// The held weapon turned to glass while the player is unseen (client/held/held_cloak.hpp).
 //
 // ge:summary The held weapon's glass: the ring taken, its last seconds, a jump, the classic look
 // ge:keywords held-cloak ring invisibility cloak_hand cloak_of r_viewmodel_cloak falter
 // ge:skill shooter held-weapons
-#include "shooters_edge/client/held_cloak.hpp"
+#include "shooters_edge/client/held/held_cloak.hpp"
 
 #include <cmath>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 
 namespace cl = shooters_edge::client;
 namespace view = shooters_edge::view;

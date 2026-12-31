@@ -1,5 +1,5 @@
 // THE HUB'S SETTINGS PAGE, FOR THIS GAME (docs/hub.md, engine/hub/settings_page.hpp): the rows a
-// visitor sees, each a setting the page's console knows (client/page_settings.hpp) at that
+// visitor sees, each a setting the page's console knows (client/window/page_settings.hpp) at that
 // console's own default, so a default that moves in the game moves on the page; and the lines the
 // buttons under a game played in the page send.
 //

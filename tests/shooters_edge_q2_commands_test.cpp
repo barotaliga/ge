@@ -1,6 +1,6 @@
-// Quake II's player commands (q2/server/q2_commands.hpp): chat and its flood guard, an unknown
-// word said, the cheat gate, give, god, noclip, weaplast, the gestures, the lists, the refusals of
-// use and drop, and the intermission's few words.
+// Quake II's player commands (games/q2/server/q2_commands.hpp): chat and its flood guard, an
+// unknown word said, the cheat gate, give, god, noclip, weaplast, the gestures, the lists, the
+// refusals of use and drop, and the intermission's few words.
 //
 // ge:summary Tests: Quake II's player commands, chat, cheats, give, gestures, lists, refusals
 // ge:keywords q2 client-command say flood cheats give god noclip weaplast wave players test
@@ -11,22 +11,22 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_commands.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_poses.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
+#include "shooters_edge/games/q2/server/q2_commands.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_poses.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

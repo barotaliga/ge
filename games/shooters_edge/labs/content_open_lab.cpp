@@ -25,7 +25,7 @@
 #include "assets/image.hpp"
 #include "assets/tga.hpp"
 #include "audio/wav.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "morph/write.hpp"
@@ -76,7 +76,7 @@ std::vector<uint8_t> bytes_of(std::string_view s) { return {s.begin(), s.end()};
 // The set built in memory: one zip of the third row's shape, with one file that does not read.
 bool mount_own_set(cc::SearchPath& files, std::string& error) {
   std::vector<uint8_t> map;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v46, &map, &error))
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v46, &map, &error))
     return false;
   ge::assets::Image wall{16, 16, std::vector<uint8_t>(size_t{16} * 16 * 4, 255)};
   for (int y = 0; y < 16; ++y) {

@@ -1,16 +1,16 @@
-// Tests: the classic trouble icons (games/shooters_edge/client/trouble_icons.hpp): the turtle only
-// with showturtle on and after three slow frames in a row, the turtle and the net picture drawn in
-// the top-left corner at the classic screen's whole scale (the net picture 64 classic pixels to
-// the right), nothing for a picture the set lacks; and the net icon's rule
+// Tests: the classic trouble icons (games/shooters_edge/client/hud/trouble_icons.hpp): the turtle
+// only with showturtle on and after three slow frames in a row, the turtle and the net picture
+// drawn in the top-left corner at the classic screen's whole scale (the net picture 64 classic
+// pixels to the right), nothing for a picture the set lacks; and the net icon's rule
 // (net/remote.hpp's remote_net_trouble): 63 unacknowledged packets on QuakeWorld.
 //
 // ge:summary Tests: the turtle after three slow frames, the icons' places, the net icon's rule
 // ge:keywords test showturtle turtle net-icon trouble_icons remote_net_trouble
 // ge:skill ui testing
 #include "check.hpp"
-#include "shooters_edge/client/trouble_icons.hpp"
+#include "shooters_edge/client/hud/trouble_icons.hpp"
+#include "shooters_edge/games/q1/net/q1_join.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/net/q1_join.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sn = shooters_edge::net;

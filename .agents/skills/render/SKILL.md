@@ -63,7 +63,7 @@ void encode(TerrainPass&, gpu::Encoder&);                 // GPU: bind and dispa
 | `engine/render/wgsl/` | The shared WGSL: `frame_types.wgsl` (and `screen_motion`, the one motion vector), `atmosphere.wgsl` (the air, the tables' maps, the scattering march), `frame.wgsl` (group 0, the haze, the sun's light, the sky's irradiance, the exposure), `terrain_common.wgsl` (the terrain's params block, `ground_shadow`), `terrain_draw.wgsl` (the half every ground material shares), `instances_common.wgsl` (the family's blocks, the packed vertex, the list entry's bits) |
 | `games/fall_line/app/frame.hpp` | Fall Line's pass table (`kPassTable`) and the `GameFrame` that owns the GPU half; `create_frame` is the manifest, `FrameOptions` the TAA switch and the render scale, `cut` the camera cut |
 | `games/fall_line/app/views.hpp`, `look.hpp` | The named views, the chase camera and the map's day; the ground's albedo |
-| `games/fall_line/app/scene.hpp`, `kits/skier/app/figure.hpp` | The forest's and the racers' meshes, materials and instances; the placeholder figure posed from a `SkierState` |
+| `games/fall_line/app/scene.hpp`, `games/fall_line/kits/skier/app/figure.hpp` | The forest's and the racers' meshes, materials and instances; the placeholder figure posed from a `SkierState` |
 
 Group 0 is the frame block and the sky's tables; group 1 is the pass's own. A compute pass
 that WRITES a table binds it only in its group 1 (a dispatch may not read and write one

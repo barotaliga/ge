@@ -2,16 +2,16 @@
 // next), its summary and its JSON result; no answer is an error naming the log, a usage error
 // keeps exit 2; a build points at disasm next, spelled with the calling program's name. A front
 // door with no tool refuses (ge's catalog rows: tests/cli_commands_test.cpp). The tool
-// itself is held by tests/progs_tool_test.cpp; secli running it by tests/gamecli_cli_test.cpp.
+// itself is held by tests/quakec_tool_test.cpp; secli running it by tests/gamecli_cli_test.cpp.
 //
 // ge:summary Tests: the qc group's reading of the tool's answer, and its refusals
 // ge:keywords test toolkit qc progs answer findings summary result catalog tool-runner
-// ge:skill agent-interface progs testing
+// ge:skill agent-interface quakec testing
 // ge:test tests/toolkit_qc_test.cpp
 #include <string>
 
 #include "check.hpp"
-#include "toolkit/qc.hpp"
+#include "cli/toolkit/qc.hpp"
 
 using namespace ge::toolkit;
 
@@ -107,10 +107,10 @@ TEST(a_front_door_with_no_tool_refuses_and_a_tool_that_cannot_run_says_why) {
   c.tool = [](std::string_view, std::string_view, const std::vector<std::string>&) {
     ToolRun r;
     r.code = -1;
-    r.findings.push_back({Severity::error, "this build made no `progs` executable", "", "build"});
+    r.findings.push_back({Severity::error, "this build made no `quakec` executable", "", "build"});
     return r;
   };
   const Outcome failed = run_row(*row, c);
   CHECK(exit_of(failed) == 1);
-  CHECK(failed.findings.at(0).what == "this build made no `progs` executable");
+  CHECK(failed.findings.at(0).what == "this build made no `quakec` executable");
 }

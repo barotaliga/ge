@@ -13,13 +13,13 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_look.hpp"
+#include "shooters_edge/games/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/games/q3/menu/q3_look.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/pointers.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
-#include "shooters_edge/q1/menu/q1_menu_look.hpp"
-#include "shooters_edge/q2/menu/q2_menu_look.hpp"
-#include "shooters_edge/q3/menu/q3_look.hpp"
 #include "ui/pointer.hpp"
 
 namespace {

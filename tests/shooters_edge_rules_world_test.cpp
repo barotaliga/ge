@@ -7,17 +7,17 @@
 // ge:summary Tests: the rules' world filled by the QC server at the start and every frame
 // ge:keywords test rules-world fill_world entity-rows client-rows player-numbers model-shown
 // ge:keywords alpha entity_alpha item_back back_in respawn
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <cmath>
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/qc_world.hpp"
+#include "shooters_edge/games/q1/server/qc_world.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::Fixture;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

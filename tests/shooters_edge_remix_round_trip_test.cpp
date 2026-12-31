@@ -1,5 +1,5 @@
 // Tests: classic remix put on and taken off again, a map each time
-// (games/shooters_edge/client/remix_live.hpp): after a map played with another game's items,
+// (games/shooters_edge/client/remix/remix_live.hpp): after a map played with another game's items,
 // player, physics, sounds, monsters or any other `cr_` part, the next map with the part back at ""
 // or at the game's own name is the first map again: every server setting, the server info and the
 // model of every item. Quake's campaign (its server starts with the last map's settings), Quake's
@@ -14,23 +14,23 @@
 #include <utility>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/remix_live.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/client/remix/remix_live.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/net/module_listen.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 using Settings = std::map<std::string, std::string>;

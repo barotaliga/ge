@@ -1,7 +1,7 @@
 ---
 title: Traffic as a pure function of the clock is checked over its whole period, not at a few moments
 date: 2026-10-24
-scope: kits/mountain/village/traffic.cpp
+scope: games/fall_line/kits/mountain/village/traffic.cpp
 concepts: [traffic, period, phase, overlap, sample, pure-function, clock, test]
 ---
 

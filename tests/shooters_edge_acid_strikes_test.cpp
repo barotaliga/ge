@@ -1,6 +1,6 @@
-// games/shooters_edge/client/acid_strikes.hpp: a frame's blasts, held bolts, rails and rounds are
-// strikes on a slime; a rail's coil, a bolt's streak, a map's laser, a bolt let go, an old blast
-// and a round into lava are none; a shot keeps its key while it is drawn.
+// games/shooters_edge/client/effects/acid_strikes.hpp: a frame's blasts, held bolts, rails and
+// rounds are strikes on a slime; a rail's coil, a bolt's streak, a map's laser, a bolt let go, an
+// old blast and a round into lava are none; a shot keeps its key while it is drawn.
 //
 // ge:summary Tests for a frame's effects read as strikes on a slime
 // ge:keywords test acid_strikes strike blast rail bolt round slime
@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/acid_strikes.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/effects/acid_strikes.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
 
 namespace {
 

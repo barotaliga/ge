@@ -1,5 +1,5 @@
-// Tests: the keyboard on a menu row that takes words (client/menu_typing.hpp): letters go into the
-// row and move nothing, BACKSPACE and its repeats take letters off, a paste is one line.
+// Tests: the keyboard on a menu row that takes words (client/window/menu_typing.hpp): letters go
+// into the row and move nothing, BACKSPACE and its repeats take letters off, a paste is one line.
 //
 // ge:summary Tests: letters, BACKSPACE and a paste typed into a menu's row of words
 // ge:keywords test menu typing text row backspace paste type_in_row
@@ -8,7 +8,7 @@
 
 #include "check.hpp"
 #include "input/names.hpp"
-#include "shooters_edge/client/menu_typing.hpp"
+#include "shooters_edge/client/window/menu_typing.hpp"
 
 namespace {
 

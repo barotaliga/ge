@@ -1,7 +1,7 @@
 ---
 title: A module loaded from a package has no native table, so read its fields, never its table
 date: 2026-11-15
-scope: engine/mod/loader.cpp, engine/mod/loader.hpp, engine/toolkit/mod.cpp, cmake/Mods.cmake
+scope: engine/mod/loader.cpp, engine/mod/loader.hpp, engine/cli/toolkit/mod.cpp, cmake/Mods.cmake
 concepts: [wasm, loader, form, file-wasm32, loaded-mod, table-fields, store-build, ge-mod-build]
 ---
 

@@ -1,5 +1,6 @@
-// The labs' side of a staged pack (client/stage.hpp): the runner's `--stage-pak=<name>` staged
-// over a lab's search path, a note naming what it filled, a failure naming the packs there are.
+// The labs' side of a staged pack (client/content/stage.hpp): the runner's `--stage-pak=<name>`
+// staged over a lab's search path, a note naming what it filled, a failure naming the packs there
+// are.
 //
 // ge:summary The SE labs' --stage-pak: the named pack staged over a lab's search path, noted
 // ge:keywords stage-pak fixture stand-in lab search-path note
@@ -11,7 +12,7 @@
 #include <vector>
 
 #include "lab/lab.hpp"
-#include "shooters_edge/client/stage.hpp"
+#include "shooters_edge/client/content/stage.hpp"
 
 namespace shooters_edge::labs {
 

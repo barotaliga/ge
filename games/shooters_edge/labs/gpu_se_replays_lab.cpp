@@ -1,8 +1,8 @@
 // LAB `se-replays`: A RECORDING WATCHED WITH ITS ACTION REPLAYS, filmed. The recording is played
-// by the window's own playback (client/demo_playback.hpp with client/demo_replays.hpp) one picture
-// of the film at a time, as a person watches it: the match runs, a big moment is shown again in
-// slow motion from before the shot that began it, the camera on whose moment it is, and the match
-// goes on where it stopped.
+// by the window's own playback (client/demos/demo_playback.hpp with client/demos/demo_replays.hpp)
+// one picture of the film at a time, as a person watches it: the match runs, a big moment is shown
+// again in slow motion from before the shot that began it, the camera on whose moment it is, and
+// the match goes on where it stopped.
 //
 // By default the recording is the scripted match (`highlight_match`) on the fixture halls;
 // `--file=<path>` plays a real one (plain or gzip) with its map from `--basedir`. `--from` starts
@@ -30,7 +30,7 @@
 #include <vector>
 
 #include "audio/synth.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "camera/first_person.hpp"
 #include "capture/av_export.hpp"
 #include "gpu/device.hpp"
@@ -39,20 +39,20 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/demo_eyes.hpp"
-#include "shooters_edge/client/demo_fx.hpp"
-#include "shooters_edge/client/demo_heard.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/hud_overlays.hpp"
-#include "shooters_edge/client/map_load.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/map_load.hpp"
+#include "shooters_edge/client/demos/demo_eyes.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_heard.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/hud/hud_overlays.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -210,8 +210,7 @@ void run(gl::Lab& lab) {
       }
     } else {
       std::vector<uint8_t> bsp, pak;
-      if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp,
-                                &error) ||
+      if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error) ||
           !ge::vfs::write_pak({{"maps/halls.bsp", std::move(bsp)}}, &pak, &error) ||
           !cl::add_archive(film.files, "pak9.pak", std::move(pak), error)) {
         lab.fail(error, "Read the reason above. Skill: shooter.");
@@ -240,7 +239,7 @@ void run(gl::Lab& lab) {
   if (device)
     target = ge::gpu::create_target(*device, "replays.frame", static_cast<uint32_t>(w),
                                     static_cast<uint32_t>(h));
-  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::brush::kUnitM);
+  const ge::camera::FirstPersonRow row = ge::camera::classic_first_person(ge::bsp::kUnitM);
   std::vector<gl::Picture> stills;
   std::vector<std::string> still_of;
   double next_still = 0;

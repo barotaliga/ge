@@ -1,4 +1,4 @@
-// Tests: what a Return to Castle Wolfenstein client is sent (rtcw/server/rtcw_pick.hpp).
+// Tests: what a Return to Castle Wolfenstein client is sent (games/rtcw/server/rtcw_pick.hpp).
 // The eye and its lean, the flags read off the server's entities, stand-ins named by the
 // other-entity number, camera mode from the player's entity, and entities sent unseen only to the
 // campaign's client on this machine, over a small written map.
@@ -12,17 +12,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "gen3/pick.hpp"
 #include "gen3/sight.hpp"
-#include "shooters_edge/rtcw/server/rtcw_pick.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_pick.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace g3 = ge::gen3;
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

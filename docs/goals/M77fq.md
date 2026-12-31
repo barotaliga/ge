@@ -5,7 +5,7 @@ Labs: `se-original` (`--rules=own`), `gun-range-q2`
 
 **Quake II's monsters.** A bullet, a pellet or a soldier's bolt is spread about the way to its foe cut to
 whole degrees toward level and due east, as the players' are (M77er): `spread` in
-`q2/defs/q2_monster_attacks.hpp`, so it holds in Quake II, in Quake's campaign and in Return to Castle
+`games/q2/defs/q2_monster_attacks.hpp`, so it holds in Quake II, in Quake's campaign and in Return to Castle
 Wolfenstein's. The gunner's grenades go level the way it faces, not up at its foe; Ground Zero's fans its
 four out to its right. A thrown grenade keeps its true aim: ten thrown in the original at yaw 134.7 left at
 134.6 in the mean, two past what a cut aim could give, so the cut M77er gave the players' grenades is gone.
@@ -21,7 +21,7 @@ five sounds and the hum. Held by `tests/shooters_edge_campaign_teleport_test.cpp
 **e1m2's ogres.** They walk off at once by the pack's program, to within 2 units of the original's place
 after 6 s. By our campaign rules they walked too, but evenly at 20 units a second for the original's 27:
 every kind of Quake's monsters took one step a frame. Each of the 13 kinds' strides was measured in the
-original, frame by frame, on 122 stagings, and stands in the roster (`q1/defs/q1_monster_kinds.hpp`: a hound
+original, frame by frame, on 122 stagings, and stands in the roster (`games/q1/defs/q1_monster_kinds.hpp`: a hound
 bounds 16 to 64 units a frame, 32.7 in the mean, where ours ran 18). Quake's campaign moves them by it;
 Quake II's rules and Return to Castle Wolfenstein's, which move a body evenly, take the mean.
 `classic-compare` with `--rules=own` on e1m2, e1m3, e1m4, e1m6, e1m7, e2m5, e3m3 and e4m3 at skill 1: every

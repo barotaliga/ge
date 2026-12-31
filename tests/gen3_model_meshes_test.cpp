@@ -4,7 +4,7 @@
 //
 // ge:summary Tests the model mesh list and a model's level of detail with no game module linked
 // ge:keywords test mesh-list placed-mesh mesh-room lod model_detail_level gen3-app
-// ge:skill gen3 brush testing
+// ge:skill gen3 bsp testing
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -14,7 +14,7 @@
 
 namespace {
 
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace gn = ge::gen3;
 
 }  // namespace
@@ -86,7 +86,7 @@ TEST(a_mesh_posed_beforehand_takes_the_light_its_vertices_were_given) {
   const ba::MovingLight lamp{.origin = {0, 0, 60}, .radius = 400, .colour = {1, 1, 1}};
   gn::MeshList list;
   list.lights = {&lamp, 1};
-  gn::add_model(list, ge::brush::LightGrid{}, ba::MaterialLook{}, on);
+  gn::add_model(list, ge::bsp::LightGrid{}, ba::MaterialLook{}, on);
   const auto placed = list.placed();
   CHECK(placed.size() == 1 && placed[0].lit && placed[0].morph.surface == -1);
   uint8_t rgba[4] = {};
@@ -101,7 +101,7 @@ TEST(a_model_of_one_level_is_drawn_at_it_and_none_draws_nothing) {
   CHECK(gn::model_detail_level(model, 0, {1000, 0, 0}, eye, 90) == 0);
 
   gn::MeshList list;
-  ge::brush::LightGrid grid;
+  ge::bsp::LightGrid grid;
   ba::MaterialLook look;
   gn::ModelOnFrame on;  // no model
   gn::add_model(list, grid, look, on);

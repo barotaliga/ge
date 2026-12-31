@@ -3,7 +3,7 @@
 //
 // ge:summary A hosted Quake III Arena module's .roq films: opened by name, stepped by the clock
 // ge:keywords film cinematic roq play-cinematic run-cinematic menu-film
-// ge:skill gen3 progs ui
+// ge:skill gen3 quakec ui
 // ge:test tests/gen3_films_test.cpp
 #include "gen3/films.hpp"
 

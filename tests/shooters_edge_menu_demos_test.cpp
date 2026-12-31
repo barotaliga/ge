@@ -17,10 +17,10 @@
 #include "console/console.hpp"
 #include "replay/library.hpp"
 #include "replay/library_settings.hpp"
-#include "shooters_edge/client/demo_library.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/draw.hpp"
 
 namespace {

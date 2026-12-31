@@ -2,8 +2,9 @@
 // word (`--content`, `hub_content`), handed on unread by the engine:
 //
 // - `local`: the games loaded in Shooter's Edge on this machine, each from the folder the player
-//   picked for it (client/kept_games.hpp), so the hub shows what SELECT GAME lists. Read again at
-//   each ask: a game added in the window is there for the hub's next start with nothing set twice.
+//   picked for it (client/content/kept_games.hpp), so the hub shows what SELECT GAME lists. Read
+//   again at each ask: a game added in the window is there for the hub's next start with nothing
+//   set twice.
 // - `local:<folder>`: the same, and a game not loaded there from `<folder>/<id>`.
 // - `<folder>`: a community's hub: every game from `<folder>/<id>` alone.
 //
@@ -17,8 +18,8 @@
 #include <string>
 #include <string_view>
 
-#include "shooters_edge/client/data_folders.hpp"
-#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/installs.hpp"
 
 namespace shooters_edge::hub {
 

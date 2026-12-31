@@ -1,8 +1,8 @@
-// Tests: the map's checksums (games/shooters_edge/q1/net/qw_mapsum.hpp): one lump's MD4 word (the
-// RFC 1320 vectors are tests/brush_md4_test.cpp's), a built BSP's first and second checksums held
-// golden with the entity lump left out of both and the visibility, node and leaf lumps left out of
-// the second, a lump past the file's end refused, and the released maps' wire value given only for
-// the rebuilt file's own checksum.
+// Tests: the map's checksums (games/shooters_edge/games/q1/net/qw_mapsum.hpp): one lump's MD4 word
+// (the RFC 1320 vectors are tests/bsp_md4_test.cpp's), a built BSP's first and second checksums
+// held golden with the entity lump left out of both and the visibility, node and leaf lumps left
+// out of the second, a lump past the file's end refused, and the released maps' wire value given
+// only for the rebuilt file's own checksum.
 //
 // ge:summary Tests: a lump's MD4 word, the map's two checksums, the released maps' wire value
 // ge:keywords test classic-protocol map-checksum md4 checksum2 sent_checksum released-maps
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/net/qw_mapsum.hpp"
+#include "shooters_edge/games/q1/net/qw_mapsum.hpp"
 
 namespace cn = shooters_edge::net;
 
@@ -46,7 +46,7 @@ uint32_t lump_of(const std::vector<uint8_t>& v, int i) {
 TEST(a_lumps_word_is_its_digests_words_xored) {
   // MD4("abc") = a448017a af21d852 5fc10ae8 7aa6729d, each read little-endian.
   const uint32_t want = 0x7a0148a4u ^ 0x52d821afu ^ 0xe80ac15fu ^ 0x9d72a67au;
-  CHECK(ge::brush::md4_word({reinterpret_cast<const uint8_t*>("abc"), 3}) == want);
+  CHECK(ge::bsp::md4_word({reinterpret_cast<const uint8_t*>("abc"), 3}) == want);
 }
 
 TEST(a_built_maps_checksums_are_held_and_skip_their_lumps) {
@@ -56,7 +56,7 @@ TEST(a_built_maps_checksums_are_held_and_skip_their_lumps) {
   uint32_t all = 0, played = 0;
   for (int i = 1; i < 15; i++) {
     const uint32_t ofs = lump_of(bsp, i);
-    const uint32_t w = ge::brush::md4_word({bsp.data() + ofs, static_cast<size_t>(10 + 7 * i)});
+    const uint32_t w = ge::bsp::md4_word({bsp.data() + ofs, static_cast<size_t>(10 + 7 * i)});
     all ^= w;
     if (i != 4 && i != 5 && i != 10) played ^= w;
   }

@@ -140,13 +140,13 @@
       "why": "struct: a dispatch from our own DecalKind to its mask function over polar coordinates: one return a case"
     },
     {
-      "file": "engine/forward/forward.cpp",
+      "file": "engine/hops/forward/forward.cpp",
       "name": "hex",
       "level": "warn",
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/forward/websocket.hpp",
+      "file": "engine/hops/forward/websocket.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: two of our own one-line comments on size limits share common words with a source's (the most bytes a datagram may have); RFC 6455's 123-byte close reason"
@@ -560,25 +560,25 @@
       "why": "skeleton: a switch from our own bone names to our own body parts"
     },
     {
-      "file": "kits/mountain/labs/gpu_forest_lab.cpp",
+      "file": "games/fall_line/kits/mountain/labs/gpu_forest_lab.cpp",
       "name": "draw_tree",
       "level": "warn",
       "why": "struct: a mesh's triangles sorted by depth and painted back to front: the painter's algorithm over our own mesh data"
     },
     {
-      "file": "kits/mountain/labs/slalom_lab.cpp",
+      "file": "games/fall_line/kits/mountain/labs/slalom_lab.cpp",
       "name": "draw_course",
       "level": "warn",
       "why": "numbers: a lab panel's pixel margins and scale caps (12, 24, 14, 16) for our own course picture; layout literals, not a routine"
     },
     {
-      "file": "kits/mountain/labs/speed_events_lab.cpp",
+      "file": "games/fall_line/kits/mountain/labs/speed_events_lab.cpp",
       "name": "draw_course",
       "level": "warn",
       "why": "numbers: the same lab panel layout as the slalom lab's course picture (pixel margins and scale caps); layout literals, not a routine"
     },
     {
-      "file": "kits/mountain/mapgen/packed.cpp",
+      "file": "games/fall_line/kits/mountain/mapgen/packed.cpp",
       "name": "sextet",
       "level": "warn",
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
@@ -590,7 +590,7 @@
       "why": "names: one base64 character's value by the alphabet RFC 4648 defines (A-Z, a-z, 0-9, '+', '/'), -1 otherwise; ranges a standard fixes"
     },
     {
-      "file": "kits/skier/anatomy.hpp",
+      "file": "games/fall_line/kits/skier/anatomy.hpp",
       "name": "(file scope)",
       "level": "warn",
       "why": "numbers: our own enum of body parts and its per-part tables: numbers chosen here"

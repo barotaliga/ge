@@ -1,5 +1,5 @@
-// Tests: Quake II's status bar from the server (games/shooters_edge/q2/server/q2_bar.cpp) in a
-// hall built here: a fresh player's stats (health and its icon, the blaster selected, no ammo
+// Tests: Quake II's status bar from the server (games/shooters_edge/games/q2/server/q2_bar.cpp) in
+// a hall built here: a fresh player's stats (health and its icon, the blaster selected, no ammo
 // readout), a weapon picked up (its icon and name for 3 s, its ammo, selected), armour, a blow's
 // flash, the deathmatch bar's frags, the item numbers, and the bar run through the layout language
 // into the pictures a client draws.
@@ -12,20 +12,20 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/client/q2_worn_bar.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/hud/q2_layout.hpp"
-#include "shooters_edge/q2/server/q2_bar.hpp"
-#include "shooters_edge/q2/server/q2_fight.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/hud/q2_layout.hpp"
+#include "shooters_edge/games/q2/server/q2_bar.hpp"
+#include "shooters_edge/games/q2/server/q2_fight.hpp"
+#include "shooters_edge/games/q2/server/q2_items.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 namespace hud = shooters_edge::hud;

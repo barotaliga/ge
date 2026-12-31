@@ -10,12 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/read.hpp"
+#include "bsp/map.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/hosted_movers.hpp"
 
-namespace gb = ge::brush;
+namespace gb = ge::bsp;
 
 namespace {
 

@@ -1,7 +1,7 @@
 ---
 title: A bot stuck before a shut gate for good was hopping, which counted as getting on
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_tester.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester.cpp
 concepts: [stuck, hop, recovery, switch, toggle, gate]
 ---
 

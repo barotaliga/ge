@@ -15,11 +15,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/score_modern.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "ui/draw.hpp"
 
 namespace {

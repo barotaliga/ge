@@ -344,7 +344,7 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
 
 void reset_defaults(Host& host) {
   if (host.console == nullptr) return;
-  // The keys too, where the game has its layout (client/controls.hpp's `bind_defaults`).
+  // The keys too, where the game has its layout (client/window/controls.hpp's `bind_defaults`).
   if (host.console->has_command("bind_defaults")) {
     host.console->execute("bind_defaults");
     host.console->run();

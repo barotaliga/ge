@@ -1,8 +1,8 @@
-// Tests: a relay's stream on our TV wire (games/shooters_edge/q1/net/qw_relay_web.hpp). The records
-// a QuakeWorld face releases go onto a broadcast that begins with the level's start: records before
-// the first level are left out, the broadcast unpacks to the multiview recording from that level
-// on and plays to the end a whole reader of the match reaches; a second level ends the first
-// broadcast and begins a new one with that level's records alone.
+// Tests: a relay's stream on our TV wire (games/shooters_edge/games/q1/net/qw_relay_web.hpp). The
+// records a QuakeWorld face releases go onto a broadcast that begins with the level's start:
+// records before the first level are left out, the broadcast unpacks to the multiview recording
+// from that level on and plays to the end a whole reader of the match reaches; a second level ends
+// the first broadcast and begins a new one with that level's records alone.
 //
 // ge:summary Tests: a relay's released records broadcast a level at a time on our TV wire
 // ge:keywords test relay-web qtv broadcast level multiview unpack
@@ -12,11 +12,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
-#include "shooters_edge/q1/net/qw_mv_state.hpp"
-#include "shooters_edge/q1/net/qw_relay_web.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/net/qw_mv_state.hpp"
+#include "shooters_edge/games/q1/net/qw_relay_web.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

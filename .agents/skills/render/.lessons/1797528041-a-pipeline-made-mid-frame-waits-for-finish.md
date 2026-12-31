@@ -1,7 +1,7 @@
 ---
 title: A pipeline made the first frame a switch is on is waited for before that frame draws
 date: 2026-12-17
-scope: games/shooters_edge/client/world_debug_views.cpp, engine/gpu/pipeline.hpp
+scope: games/shooters_edge/client/world/world_debug_views.cpp, engine/gpu/pipeline.hpp
 concepts: [pipeline-set, add-render, finish, debug-view, lazy-pipeline]
 ---
 

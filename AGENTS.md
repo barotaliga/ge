@@ -20,9 +20,9 @@ A C++20 game engine: fast, deterministic to the bit, and built for agents. Its f
 is **Fall Line**, a downhill skiing game, which stays in the tree as the demo game
 (`games/fall_line/`). **It is not a ski engine**: generic code is in
 `engine/`, what every game of a genre shares (racing, the shooter) is in `genres/<name>/`, a
-kit that some games link but that is not a genre (a map format, a body's move, the
-generated ski mountain, the skier on snow) is in `kits/<name>/`, and only Fall Line's own is in
-`games/fall_line/` ([`docs/architecture.md`](docs/architecture.md) § Plugins). **The goal spec and the roadmap are
+kit that some games link but that is not a genre (a map format, a body's move, a VM)
+is in `kits/<name>/`, and only Fall Line's own is in
+`games/fall_line/` (its ski kits in `games/fall_line/kits/<name>/`) ([`docs/architecture.md`](docs/architecture.md) § Plugins). **The goal spec and the roadmap are
 [`docs/goals.md`](docs/goals.md).** Every task serves one of its milestone rows and
 updates that row's status file (`docs/goals/<row>.md`) in its PR.
 
@@ -113,10 +113,10 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   reader's trainer (`engine/blueprint/train`, `docs/goals/M127.md`) is the fourth, the same way: PyTorch
   run offline over textures the C++ painter invents, its output a weights file. No other
   scripting enters the tree. The one
-  runtime exception is Shooter's Edge's QC VM and compiled-module VM (`kits/progs`,
+  runtime exception is Shooter's Edge's QC VM and compiled-module VM (`kits/quakec`,
   `docs/shooters-edge.md`), which execute existing mods' bytecode (a `.dat` or a `.qvm`) for
   compatibility ONLY: **no QC of our own.** Our own game rules are C++ (`engine/mod` packages,
-  `docs/mods.md`; Shooter's Edge's arena and campaign in `games/shooters_edge/q1/server/`, M52h);
+  `docs/mods.md`; Shooter's Edge's arena and campaign in `games/shooters_edge/games/q1/server/`, M52h);
   the only QC left is the VMs' own test fixtures, built inside their tests.
   Nothing about the reference sources' architecture (their layers, module split, file layout,
   state shape, names or data formats) is assumed to carry over: each design decision is made
@@ -133,7 +133,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   move, the shooter kit and `games/shooters_edge`; README § License lists them) or
   GPL-3.0-or-later (a game module whose source is under version 3, Doom 3's at M66); a new directory
   is MPL unless it holds one. A file never includes one of a higher tier (MPL below GPL-2.0-or-later
-  below GPL-3.0-or-later), and a game module (`games/<game>/<id>/` with its own `LICENSE.md`,
+  below GPL-3.0-or-later), and a game module (`games/<game>/games/<id>/` with its own `LICENSE.md`,
   picked by `SE_GAMES`) never includes another module (`tools/check-plugins.mjs`); a game goes out
   under the highest tier it builds, printed at configure time and written as `BUILD-LICENCE.txt`
   (`cmake/Licence.cmake`).
@@ -169,12 +169,12 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   source, search results included). Stray lines of THIS TREE'S OWN GPL code in search results or test
   and build messages are not a read (`lift.mjs seen --source=ge` says them); opening or changing
   one of its files is, and so is any line of an original's source. Work elsewhere goes to another session.
-  **NEVER SEARCH ALL OF `games/shooters_edge/` BLIND:** `games/shooters_edge/rtcw/` (with
+  **NEVER SEARCH ALL OF `games/shooters_edge/` BLIND:** `games/shooters_edge/games/rtcw/` (with
   `bot/rtcw/` and `tests/rtcw_*`) is GPL-3.0, and one line of it read stops a session from writing any GPL-2.0 or MPL code. Before
   your first search run `node tools/licence-fence.mjs on` (`tools/session-start.sh` and `lift.mjs read
   GPL-2.0-or-later` do it too): `grep` and `rg` then pass over it unless a command names it. `timeout
   grep`, `xargs grep`, `find` with `cat`, `git grep`, `git diff` and `git log -p` do not: end the git ones
-  with `-- . ':!games/shooters_edge/rtcw' ':!bot/rtcw' ':!tests/rtcw_*'`. The session that works in it runs `lift.mjs read GPL-3.0-or-later
+  with `-- . ':!games/shooters_edge/games/rtcw' ':!bot/rtcw' ':!tests/rtcw_*'`. The session that works in it runs `lift.mjs read GPL-3.0-or-later
   --source=ge` first, which takes the fence down.
   **A REWRITE CANNOT BE TRACED TO ITS SOURCE.** The GPL tiers are a precaution, never leave to
   carry code over: what a GPL session writes is the behaviour in our own split, order, names and
@@ -200,7 +200,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
 - **ENGINE, PLUGIN OR GAME** (G8). Before the first edit, decide each file's home with the
   `plugins` skill: any genre would use it → `engine/`; any game of one genre → `genres/<name>/`;
   a part some games share that is not a genre (a format, a body, a world) → `kits/<name>/`;
-  only this game → `games/<game>/`. Genres and kits are both plugins. Dependencies run game → plugin →
+  only this game → `games/<game>/` (a kit one game owns: `games/<game>/kits/<name>/`). Genres and kits are both plugins. Dependencies run game → plugin →
   engine; `make agents-check` holds them. **Build it as generic as it can be**: a feature any
   game would want (screenshots, saves, video capture, the console) goes in the engine whole,
   its settings, cvars and console commands with it, and a game adds only its wiring (a key, a
@@ -272,7 +272,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   `cli_diagnostics_test`, the tests the change reaches and the smoke digests of the labs it
   reaches, `ge digest --affected`). A game repo's is `ge precheck`.
   **It builds only what the change reaches** (`node tools/change-scope.mjs` says which, before any
-  build): a change that stays inside one game module (`games/shooters_edge/q3/`), one game, one
+  build): a change that stays inside one game module (`games/shooters_edge/games/q3/`), one game, one
   plugin, one engine module or tests compiles those files, every file that includes one and the
   programs they link into, and no other game's tests; a build file, a shader or anything else the
   build reads builds everything. So keep a change inside its module when it can be, and working on
@@ -371,7 +371,7 @@ otherwise) and the same Clang check after it, and beside it Shooter's Edge with 
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple
 Clang on arm64: another compiler and ISA), each building everything and running the whole suite,
 so the goldens and the labs' digests are held on both, plus the Linux GCC release row and
-`packaging.yml` when the commits since the last tested one reach `engine/cli`, `engine/play`,
+`packaging.yml` when the commits since the last tested one reach `engine/cli/ge`, `engine/play`,
 `engine/lab`, the templates or the build, or it was red there; a running main run is never cancelled
 (a push waiting behind it is replaced by the next, whose run answers for both), so each one answers
 the `main-red` issue, and the PR that broke main fixes it first. The daily run adds the other
@@ -409,8 +409,8 @@ characters.
 | `engine/relight/` | The living light (`ge::relight`): tiles on a lattice that name the lamps they see, their shadows' edges, the bounce and its links, a figure's light; the GPU half is `engine/render/relight.hpp` | `render` |
 | `engine/particles/` | Particle effects as data (`ge::particles`): the effect text a game or a mod ships, a burst or a trail thrown from it on a seed; thrown fire and lightning that seeks its target; no GPU | `render` |
 | `engine/grass/` | The grass (`ge::grass`): kinds and recipes, covers from a heightfield's region or a mesh's floors, every blade scattered off its triangle's seed, a blade's sway in the engine's wind | `grass` |
-| `engine/toolkit/` | The commands `ge` and every game's player CLI share (`ge::toolkit`, `docs/gamecli.md` § The toolkit): the answer shape, rows run under the caller's name, a plugin's tool, pak, qc, mod, map | `agent-interface` |
-| `engine/cli/` | The `ge` command line for game repos (`cmake/Cli.cmake`): the command catalog, the answer shape and findings, and one file per command group | `agent-interface` |
+| `engine/cli/toolkit/` | The commands `ge` and every game's player CLI share (`ge::toolkit`, `docs/gamecli.md` § The toolkit): the answer shape, rows run under the caller's name, a plugin's tool, pak, qc, mod, map | `agent-interface` |
+| `engine/cli/ge/` | The `ge` command line for game repos (`cmake/Cli.cmake`): the command catalog, the answer shape and findings, and one file per command group | `agent-interface` |
 | `consumer-skills/` | The skills a game repo gets from `ge new` and `ge skills sync`, compiled into `ge`; written for a game repo, never for this one | `agent-interface` |
 | `scaffold/` | The game repo `ge new` writes, as `.in` files with placeholders, compiled into `ge` | `agent-interface` |
 | `templates/` | What `ge add` writes (a system, a test, a lab of each kind) and the starting games of `ge new --game=<name>`, compiled into `ge` | `agent-interface` |
@@ -426,11 +426,11 @@ characters.
 | `engine/capture/` | Video with sound (`ge::capture`, in `ge_play`; `docs/replays.md`): the Matroska and fragmented MP4 muxers and readers, I420, the encoders, the export's A/V clock, the live capture, the sync fixture | `replay` |
 | `engine/broadcast/` | Streaming to a video service (`ge::broadcast`, `docs/replays.md` § Broadcasting): the stream key and its store, RTMP and FLV, the bitrate by the send queue, reconnects, the lab's ingest | `replay`, `net` |
 | `engine/net/` | Multiplayer networking (`ge::net`, `docs/networking.md`): addresses, the wire, UDP and TCP sockets, links, the simulated network, sessions, LAN discovery, replication; the only place socket headers are included | `net` |
-| `engine/forward/` | Forward (`ge::forward`, `docs/tv.md`): an opaque hop for any game's datagrams, chained by a route set up before the game's handshake; the dial, the allow list, alive, NAT rebinding, capped answers | `net` |
+| `engine/hops/forward/` | Forward (`ge::forward`, `docs/tv.md`): an opaque hop for any game's datagrams, chained by a route set up before the game's handshake; the dial, the allow list, alive, NAT rebinding, capped answers | `net` |
 | `engine/webtransport/` | WebTransport (`ge::webtransport`, `docs/hub.md`): the session a browser page opens (QUIC by ngtcp2, TLS by picotls, the HTTP/3 it needs), its datagrams; the certificate trusted by hash | `net` |
-| `engine/proxy/` | Proxy (`ge::proxy`, `docs/tv.md`): a near and a far hop over a slow link: each game datagram repeated and packed against the last one the other end holds, sessions with an allow list, the trial | `net` |
-| `engine/gamecli/` | A player's game CLI (`ge::gamecli`, `docs/gamecli.md`): the command table and answer, settings through the catalog, servers, players, rcon, hosting, joining, logs; `ge_add_game_cli` | `agent-interface` |
-| `engine/browser/` | The server browser page (`ge::browser`, `docs/networking.md`): JOIN A GAME over the server list, masters, web lists, LAN, rendezvous and routes; `sb_` settings, sort, filters, kept lists, joins | `net`, `ui` |
+| `engine/hops/proxy/` | Proxy (`ge::proxy`, `docs/tv.md`): a near and a far hop over a slow link: each game datagram repeated and packed against the last one the other end holds, sessions with an allow list, the trial | `net` |
+| `engine/cli/game/` | A player's game CLI (`ge::gamecli`, `docs/gamecli.md`): the command table and answer, settings through the catalog, servers, players, rcon, hosting, joining, logs; `ge_add_game_cli` | `agent-interface` |
+| `engine/serverlist/` | The server browser page (`ge::serverlist`, `docs/networking.md`): JOIN A GAME over the server list, masters, web lists, LAN, rendezvous and routes; `sb_` settings, sort, filters, kept lists, joins | `net`, `ui` |
 | `engine/server/` | The server core (`ge::server`, `docs/servers.md`): `ServerGame` a game plugs in, the frame, the node, session and hosting round it, the dedicated process (`ge_add_server`), the sample game and trial | `net` |
 | `engine/hub/` | The hub (`ge::hub`, `docs/hub.md`): a game's `HubSpec`, the poller of masters and status records, the index, the JSON API, HTTP with server-sent events, the process (`ge_add_hub`) | `net` |
 | `engine/web/` | The web (`ge::web`, `docs/hub.md` § Watching in a browser): a game's viewer in the browser: its arguments from the hub's page, the page's calls (fetch, paint, canvas, status line); `ge_add_web_viewer` | `net` |
@@ -454,21 +454,21 @@ characters.
 | `engine/overview/` | A level from above for spectators (`ge::overview`, M62): floors shaded on the CPU, liquids a layer, roofs over what is covered, a mesh drawn small as a figure or icon; readers fill it | `map-design`, `ui` |
 | `engine/hud/` | The HUD kit (`ge::hud`): faces over TrueType or a charset, the frame and anchors, readouts, bars, pips, banners, the feed, the layout check | `ui` |
 | `genres/` | The genres (shooter, racing): plugins every game of one genre links, built as `ge_<name>` (`cmake/Genres.cmake`, checked by `tools/check-plugins.mjs`) | `plugins` |
-| `kits/` | The kits: plugins that are not a genre (formats, bodies, the ski mountain, the bots), the same contract and build as `genres/` | `plugins` |
+| `kits/` | The kits: plugins that are not a genre (formats, bodies, VMs, the bots), the same contract and build as `genres/` | `plugins` |
 | `genres/racing/` | The racing primitives (`ge::racing`): the control tape, the record book's policy, the standings | `racing` |
-| `kits/mountain/mapgen/` | The world generator (`ge::mountain::mapgen`): the piste and the ski area by stage, the rule books, the real faces and hints, the digest; `picture/` the map on the CPU | `mountain` |
-| `kits/mountain/lifts/` | The lifts run (`ge::mountain::lifts`): every carrier round its loop as a pure function of the clock | `mountain` |
-| `kits/mountain/air/` | The air at run time (`ge::mountain::air`): the wind's gusts and veer, the fall's squalls and the visual range, as pure functions of the map and the clock | `mountain` |
-| `kits/mountain/app/` | The mountain as drawn (`ge_mountain_app`, with the GPU): the snow's material, the trail map, the trees, the weather's look | `mountain`, `render` |
-| `kits/mountain/tarn/` | A tarn a game lays on a map (`ge::mountain::tarn`): the site in a cirque, the lobed shore, the basin dug or filled flat, its ice on the map's day | `mountain` |
-| `kits/mountain/analysis/` | The rule book re-checked on a finished map (`ge::mountain::analysis`) | `mountain` |
-| `kits/mountain/village/` | The village's streets (`ge::mountain::village`): the street plan below the hub, the ground under it, the trees felled for it | `mountain` |
-| `kits/skier/` | The skier on the snow (`ge::skier`): the step, the snow, the limits, the skis and tuning, the trees, the body and its injuries, the hand-built maps, the ride scenarios | `skier` |
-| `kits/skier/app/` | The skier as seen and heard (`ge_skier_app`): the rig and figure, the wind and snow beds, the tracks | `skier`, `audio` |
-| `kits/snowmobile/` | The snowmobile on the snow (`ge::snowmobile`): the spec, the step, the body, the drive, the bot's hands, the scenarios | `snowmobile` |
-| `kits/helicopter/` | The helicopter in the air and on the snow (`ge::helicopter`): the spec, the step, the bot's hands, the downwash, the scenarios | `helicopter` |
-| `kits/paramotor/` | The powered speed wing a skier flies (`ge::paramotor`): the spec, the wing on its lines, the engine, the acro, the bot's hands, the scenarios | `paramotor` |
-| `kits/brush/` | The classic BSP families (`ge::brush`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `brush` |
+| `games/fall_line/kits/mountain/mapgen/` | The world generator (`ge::mountain::mapgen`): the piste and the ski area by stage, the rule books, the real faces and hints, the digest; `picture/` the map on the CPU | `mountain` |
+| `games/fall_line/kits/mountain/lifts/` | The lifts run (`ge::mountain::lifts`): every carrier round its loop as a pure function of the clock | `mountain` |
+| `games/fall_line/kits/mountain/air/` | The air at run time (`ge::mountain::air`): the wind's gusts and veer, the fall's squalls and the visual range, as pure functions of the map and the clock | `mountain` |
+| `games/fall_line/kits/mountain/app/` | The mountain as drawn (`ge_mountain_app`, with the GPU): the snow's material, the trail map, the trees, the weather's look | `mountain`, `render` |
+| `games/fall_line/kits/mountain/tarn/` | A tarn a game lays on a map (`ge::mountain::tarn`): the site in a cirque, the lobed shore, the basin dug or filled flat, its ice on the map's day | `mountain` |
+| `games/fall_line/kits/mountain/analysis/` | The rule book re-checked on a finished map (`ge::mountain::analysis`) | `mountain` |
+| `games/fall_line/kits/mountain/village/` | The village's streets (`ge::mountain::village`): the street plan below the hub, the ground under it, the trees felled for it | `mountain` |
+| `games/fall_line/kits/skier/` | The skier on the snow (`ge::skier`): the step, the snow, the limits, the skis and tuning, the trees, the body and its injuries, the hand-built maps, the ride scenarios | `skier` |
+| `games/fall_line/kits/skier/app/` | The skier as seen and heard (`ge_skier_app`): the rig and figure, the wind and snow beds, the tracks | `skier`, `audio` |
+| `games/fall_line/kits/snowmobile/` | The snowmobile on the snow (`ge::snowmobile`): the spec, the step, the body, the drive, the bot's hands, the scenarios | `snowmobile` |
+| `games/fall_line/kits/helicopter/` | The helicopter in the air and on the snow (`ge::helicopter`): the spec, the step, the bot's hands, the downwash, the scenarios | `helicopter` |
+| `games/fall_line/kits/paramotor/` | The powered speed wing a skier flies (`ge::paramotor`): the spec, the wing on its lines, the engine, the acro, the bot's hands, the scenarios | `paramotor` |
+| `kits/bsp/` | The classic BSP families (`ge::bsp`, `docs/levels.md`): 29, BSP2, 38 and 46 read into one map view, refused when damaged; fixture writers for each | `bsp` |
 | `kits/morph/` | Classic vertex-animated models and sprites (`ge::morph`): skins, the seam split, every frame a morph target, refused when damaged; fixture writers; smooth normals | `morph` |
 | `kits/gen3/` | The third engine generation's shared technology (`ge::gen3`, M114): text, the wire, the entity space, the bot library, module hosting, recordings and TV; `app/` models drawn as meshes | `gen3` |
 | `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
@@ -476,7 +476,7 @@ characters.
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
 | `genres/shooter/app/` | What a shooter draws that other games would not (`ge_shooter_app`, with the GPU): powerups that show what they do, on the item, its carrier and the weapon in his hands | `shooter`, `render` |
 | `kits/shooterbots/` | What the shooter's games read of the bots (`ge::shooterbots`): the nav proven by the move, sight, aim skills, traits, team talk, item tables, arsenals, maps' book, hot spots, nets' rows | `shooterbots`, `bots` |
-| `kits/progs/` | The QC VM and compiler (`ge::progs`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `progs` |
+| `kits/quakec/` | The QC VM and compiler (`ge::quakec`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `quakec` |
 | `games/fall_line/sim/` | Fall Line's own simulation (`fall_line_sim`): the state, the step, the course, the free ride and lifts, the bot and the field, the headless run, the hunt, the play contract | `sim` |
 | `games/fall_line/cfg/` | Fall Line's cvars (`fall_line_cfg`): every setting a cfg may change, bound to the Settings its app reads | `console` |
 | `games/fall_line/sound/` | Fall Line's sound (`fall_line_sound`, no GPU): the bank, the route, the listener, the mix | `audio`, `sim` |
@@ -489,17 +489,17 @@ characters.
 | `games/shooters_edge/view/` | Shooter's Edge's held weapons (`shooters_edge_view`, no GPU): the free set's mounts, kicks and muzzle lights, the hand that switches and fires them, the view-model cvars | `render`, `shooter` |
 | `games/shooters_edge/hud/` | Shooter's Edge's HUDs (`shooters_edge_hud`, no GPU): the classic, modern and compact looks, `hud_style`, the free art, the classic set's pictures | `ui` |
 | `games/shooters_edge/classic/` | The classic layer below the game modules (`ge::classic`, M73): content layer, protocol family, place names, item roles, the classic look, the classic-enhance readers | `classic`, `vfs`, `net` |
-| `games/shooters_edge/<id>/defs/` | A classic game's numbers and pure functions (`q1`, `q2`, `q3`): its move, weapons, bodies, items, monsters' tables; built with its game, read by shared code and remix | `classic`, `shooter` |
-| `games/shooters_edge/profiles/` | Shooter's Edge's game half of each classic game as header-only data: programs, fallback map, items, words, sounds; beside the content row (`games/shooters_edge/classicenhance`) | `shooter` |
-| `games/shooters_edge/classicenhance/` | Classic enhance, a Shooter's Edge module (`SE_MODULES`): the pack checked, the cache and its stages, textures by `engine/blueprint`, lightmaps; `tool/` for `ge tool` | `classicenhance` |
+| `games/shooters_edge/games/<id>/defs/` | A classic game's numbers and pure functions (`q1`, `q2`, `q3`): its move, weapons, bodies, items, monsters' tables; built with its game, read by shared code and remix | `classic`, `shooter` |
+| `games/shooters_edge/profiles/` | Shooter's Edge's game half of each classic game as header-only data: programs, fallback map, items, words, sounds; beside the content row (`games/shooters_edge/enhance`) | `shooter` |
+| `games/shooters_edge/enhance/` | Classic enhance, a Shooter's Edge module (`SE_MODULES`): the pack checked, the cache and its stages, textures by `engine/blueprint`, lightmaps; `tool/` for `ge tool` | `enhance` |
 | `games/shooters_edge/menu/` | Shooter's Edge's main menu (`shooters_edge_menu`, no GPU): the classic pages on ESCAPE, rows wired to cvars, the rest dimmed, the pack's own pictures, classic enhance under OPTIONS | `ui` |
 | `games/shooters_edge/labs/` | Shooter's Edge's labs | `labs`, `ui` |
-| `games/shooters_edge/cli/` | Shooter's Edge's player CLI (`secli`): its Spec over engine/gamecli (places, the classic protocol, launch words, settings), classic enhance's group, its demos | `agent-interface`, `shooter` |
-| `games/shooters_edge/server/` | Shooter's Edge's server: the host, its slots and input log, the dedicated binary; the mod server (QC builtins and extensions, hooks, the test and baseline mods, a progs from a path) | `shooter`, `progs` |
-| `games/shooters_edge/q1/server/` | Quake's server: the program server (a progs, a match mod's module), the campaign host, its rules in C++ as native programs (`rules_*`, M52h: arena, campaign) | `progs`, `shooter` |
+| `games/shooters_edge/cli/` | Shooter's Edge's player CLI (`secli`): its Spec over engine/cli/game (places, the classic protocol, launch words, settings), classic enhance's group, its demos | `agent-interface`, `shooter` |
+| `games/shooters_edge/server/` | Shooter's Edge's server: the host, its slots and input log, the dedicated binary; the mod server (QC builtins and extensions, hooks, the test and baseline mods, a progs from a path) | `shooter`, `quakec` |
+| `games/shooters_edge/games/q1/server/` | Quake's server: the program server (a progs, a match mod's module), the campaign host, its rules in C++ as native programs (`rules_*`, M52h: arena, campaign) | `quakec`, `shooter` |
 | `games/shooters_edge/livemap/` | Shooter's Edge's live map (`shooters_edge_livemap`, M62): a match from above on TV and in demos, the map alive; the window's keys and layouts | `map-design`, `replay` |
-| `games/shooters_edge/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/` (its rules too), `client/`; left out by `SE_GAMES` like the others | `shooter`, `net` |
-| `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
+| `games/shooters_edge/games/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/` (its rules too), `client/`; left out by `SE_GAMES` | `shooter`, `net` |
+| `games/shooters_edge/games/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
 | `bot/` | The standalone bots (`sebot`, `docs/sebot.md`, GPL): a client of any server; `brain/` the brain, `<id>/` a game's module, `runs/` runs on our servers for labs, `cli/` | `bots`, `shooterbots` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
@@ -592,19 +592,19 @@ and the directories agree.
 | `layering` | Before implementing anything: the checklist that puts each piece on its rung (engine, genre, kit, classic layer, Shooter's Edge shell, game module), the baseline every game gets, and the audit for code sitting too high |
 | `plugins` | Deciding where code lives (engine, plugin or game), adding a plugin, moving code between homes |
 | `racing` | `genres/racing`: the control tape, the record book's policy, the standings |
-| `mountain` | `kits/mountain`: the generated ski mountain (mapgen, analysis, `level_digest`) |
-| `skier` | `kits/skier`: the skier on the snow (`step_skier`, the snow, the limits), the body and its injuries, the hand-built maps, the ride scenarios |
-| `snowmobile` | `kits/snowmobile`: the snowmobile on the snow (`step_sled`, the body, the drive), what throws its rider, the bot's hands on it, the sled scenarios |
-| `helicopter` | `kits/helicopter`: the helicopter (`step_heli`, the rotor, the disc, the landing, the strikes), the downwash, the bot's hands on it, the heli scenarios |
-| `paramotor` | `kits/paramotor`: the powered speed wing a skier flies (`step_para`, the wing on its lines, the engine, the fold, the cut-away), the air it flies in, the bot's hands on it, the para scenarios |
+| `mountain` | `games/fall_line/kits/mountain`: the generated ski mountain (mapgen, analysis, `level_digest`) |
+| `skier` | `games/fall_line/kits/skier`: the skier on the snow (`step_skier`, the snow, the limits), the body and its injuries, the hand-built maps, the ride scenarios |
+| `snowmobile` | `games/fall_line/kits/snowmobile`: the snowmobile on the snow (`step_sled`, the body, the drive), what throws its rider, the bot's hands on it, the sled scenarios |
+| `helicopter` | `games/fall_line/kits/helicopter`: the helicopter (`step_heli`, the rotor, the disc, the landing, the strikes), the downwash, the bot's hands on it, the heli scenarios |
+| `paramotor` | `games/fall_line/kits/paramotor`: the powered speed wing a skier flies (`step_para`, the wing on its lines, the engine, the fold, the cut-away), the air it flies in, the bot's hands on it, the para scenarios |
 | `vfs` | `engine/vfs`: content files and archives (the pack archive today; search paths, zips and directories in M18a), reading a file out of an archive, a refused archive |
-| `classicenhance` | `games/shooters_edge/classicenhance`: the player's own classic packs (the shareware pack or the full game; known releases named by SHA-256) (the release zip and its LHA installer, an installed folder, the pack) and enhanced into a local cache (the upscale, height, normal, roughness and glow maps, the lightmap stage), the `classicenhance` tool, the `enhance` lab; nothing derived is committed |
-| `brush` | `kits/brush`: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, tree, clusters, visibility, entities, 46's patches tessellated), refusing damage; the fixture writers; the `bsp` lab |
+| `enhance` | `games/shooters_edge/enhance`: the player's own classic packs (the shareware pack or the full game; known releases named by SHA-256) (the release zip and its LHA installer, an installed folder, the pack) and enhanced into a local cache (the upscale, height, normal, roughness and glow maps, the lightmap stage), the `enhance` tool, the `enhance` lab; nothing derived is committed |
+| `bsp` | `kits/bsp`: maps in the classic BSP families (version 29, BSP2, 38, 46) read into one view (surfaces, lightmaps, tree, clusters, visibility, entities, 46's patches tessellated), refusing damage; the fixture writers; the `bsp` lab |
 | `map-design` | Designing or improving a multiplayer map: the game's jump and blast-jump numbers (`map-moves`), layouts for duel, 2on2, 4on4, FFA and midair, a plan's `area` and `trick` intent, bots' matches held to it (`map-intent`), maps as Python scripts (`tools/mapsdk`) |
 | `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view (skins and groups, the seam split, frames as morph targets), refusing damage; the fixture writers; per-frame smooth normals; the `morph` lab |
 | `gen3` | `kits/gen3`: the third engine generation's technology every game on it shares, moved out of Quake III Arena's module (M114): text, the wire, the entity space, the bot library, module hosting, recordings, models drawn; what a game on it hands in; moving a part in |
 | `rooms` | `kits/rooms`: the engine's own level format (rooms, openings, solids, materials with a texture reference and a relief), its bytes (.gelv) and text form, growing rooms from their seeds (rock, crag, stones, ashlar, tiles, planks, corrugated, dents; caves by surface nets), the `rooms` lab |
-| `progs` | `kits/progs`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/q1/server`, the `se-baseline` lab); the M18c, M18d and M18p rows |
+| `quakec` | `kits/quakec`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/games/q1/server`, the `se-baseline` lab); the M18c, M18d and M18p rows |
 | `shooter` | `genres/shooter`: the classic player move in 32-bit floats (`player_move`, `run_command`, every move type and server setting), clip hulls and the line trace, hulls from brushes, the move's solids, the recorded scenarios and the `pmove` lab; the M18o rows |
 | `shooterbots` | `kits/shooterbots`: the bots any shooter links (the pilot, the nav, senses, aim, dodge, temper and traits, features, team talk, the command source, recipes read off people); the `bots` skill beside it |
 | `classic` | `games/shooters_edge/classic` and each game's `defs/`: what the classic games share below their modules: the content layer (search path, load orders, open calls) and the classic protocol family (channel, info strings, wire) |

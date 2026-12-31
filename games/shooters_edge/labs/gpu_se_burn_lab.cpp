@@ -1,18 +1,18 @@
 // LAB `se-burn`: THE AIR OVER LAVA AND SLIME, AND A BODY BURNING IN THEM. On a real map's lava pool
 // and a real map's slime pool (`--game=<base>/<folder>`, `--lava`, `--slime`: a map of the folder
 // each, for PRIVATE pictures only; either game's folder, its pools found by the map's own cells)
-// the window draws (client/world_draw.hpp, the modern look):
+// the window draws (client/world/world_draw.hpp, the modern look):
 //
 // - THE AIR with nobody in it: across the pool from its bank, with r_heathaze and r_fumes off,
 //   then on (render/liquid.hpp's shimmer and fumes), and the share of the picture they change;
 //   the pool again a tenth of a second later (the shimmer wavers, the wisps drift).
 // - A BODY IN IT: a player stood waist deep in the pool for `--inside` seconds, then on its bank
 // for
-//   `--after` seconds, drawn as the window draws another player (client/burning.hpp, r_burning):
-//   in lava the body smokes, chars and burns in small flames, the crust breaks round it and a
-//   plume of hot air and smoke rises over it; in slime fumes rise off it and its skin is etched;
-//   once out it wears off over a few seconds. Pictures at `--moments` through it, and a film (an
-//   animated GIF) of the whole run.
+//   `--after` seconds, drawn as the window draws another player (client/effects/burning.hpp,
+//   r_burning): in lava the body smokes, chars and burns in small flames, the crust breaks round it
+//   and a plume of hot air and smoke rises over it; in slime fumes rise off it and its skin is
+//   etched; once out it wears off over a few seconds. Pictures at `--moments` through it, and a
+//   film (an animated GIF) of the whole run.
 // - THE COST: the GPU time of the passes it reaches (`liquid`: the surfaces; `liquid.air`: the
 //   heat haze and the gas in one box; `particles`: the smoke and the flames) as medians over
 //   `--frames` frames each, with the air off, on, the haze alone, the gas alone, and a body burning
@@ -34,8 +34,8 @@
 #include <tuple>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -45,20 +45,20 @@
 #include "lab/lab.hpp"
 #include "render/body_burn.hpp"
 #include "shooters_edge/app/look.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gr = ge::render;
 namespace num = ge::core::num;
@@ -319,9 +319,9 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
               std::vector<Costs>& costs) {
   const char* name = kind == kLava ? "lava" : "slime";
   std::string error;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-burn: the baseline mod: " + error, "Read the reason above. Skill: progs.");
+    lab.fail("se-burn: the baseline mod: " + error, "Read the reason above. Skill: quakec.");
     return;
   }
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
@@ -570,7 +570,8 @@ void run_pool(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_
               "level 0..1"};
   ch.traces = {lvl, mark};
   lab.shot({std::string(name) + "-levels", ch.frame.title,
-            "What the window drew on the body each frame (client/burning.hpp through world_draw).",
+            "What the window drew on the body each frame (client/effects/burning.hpp through "
+            "world_draw).",
             "up within a second in; worn off a few seconds after it is out", inputs},
            gl::to_picture(gl::line_chart(ch).plot), gl::Det::measured);
 }
@@ -608,7 +609,8 @@ const gl::LabSpec kSpec{
     gl::LabKind::scenario,
     "game:shooters_edge",
     "the air over lava and slime (render/liquid.hpp: the shimmer, the fumes, the stirs) and a body "
-    "burning in them (render/body_burn.hpp, client/burning.hpp), drawn by client/world_draw.hpp",
+    "burning in them (render/body_burn.hpp, client/effects/burning.hpp), drawn by "
+    "client/world/world_draw.hpp",
     "render",
     "Does lava's air waver and slime's fume, and does a player in them smoke, char and burn, and "
     "wear it off once out? On real maps' pools, with the passes' GPU cost.",

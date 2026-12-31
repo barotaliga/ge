@@ -1,4 +1,4 @@
-// Quake III Arena's shots as one code over a host (q3/defs/q3_shots.hpp), fired in a world of
+// Quake III Arena's shots as one code over a host (games/q3/defs/q3_shots.hpp), fired in a world of
 // planes: what the gauntlet needs in reach, a bullet on a body or a wall, the shotgun's pattern off
 // one seed, the lightning's one line and the rail through the bodies in its way. Every rules that
 // fires these weapons runs this code, so what holds here holds at home and borrowed.
@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q3/defs/q3_shots.hpp"
+#include "shooters_edge/games/q3/defs/q3_shots.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

@@ -1,9 +1,9 @@
-// Return to Castle Wolfenstein's named sounds (rtcw/client/rtcw_sound_scripts.hpp).
+// Return to Castle Wolfenstein's named sounds (games/rtcw/client/rtcw_sound_scripts.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's .sounds files: words, turns, faults
 // ge:keywords rtcw rtcw_sound_scripts sound-script sounds-file named-sound
 // ge:skill audio classic testing
-#include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_sound_scripts.hpp"
 
 #include <map>
 

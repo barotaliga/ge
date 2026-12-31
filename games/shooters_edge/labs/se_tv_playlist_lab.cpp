@@ -1,7 +1,7 @@
 // LAB `se-tv-playlist`: A PLAYLIST ON THE AIR (docs/tv.md § A playlist on the air, M57k). A TV
 // node broadcasts a list of recordings on one clock (three written in code by default; the
 // player's own with `--files=<a.mvd,b.qwd,...>`, any format the game plays), and three viewers
-// watch it through the viewer's own code (client/tv_program.hpp), the messages moved by hand:
+// watch it through the viewer's own code (client/tv/tv_program.hpp), the messages moved by hand:
 //
 //   ann joins and stays on the broadcast to the end;
 //   bo joins later (on a clock of his own), steps to the next recording, then comes back to live;
@@ -31,11 +31,11 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_playlist_host.hpp"
-#include "shooters_edge/client/tv_program.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/tv/tv_playlist_host.hpp"
+#include "shooters_edge/client/tv/tv_program.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 #include "ui/draw.hpp"
@@ -234,7 +234,7 @@ void run(gl::Lab& lab) {
         what += line;
         what += " ";
         what += error;
-        lab.fail(what, "next: read client/tv_program.cpp's program_step");
+        lab.fail(what, "next: read client/tv/tv_program.cpp's program_step");
         return;
       }
       if (v->program.entry < 0) continue;
@@ -243,7 +243,7 @@ void run(gl::Lab& lab) {
           cl::playback_step(v->playback, v->t, {}, 1280, 720, kDt, at, say, error);
       if (st == cl::TimedemoStep::error) {
         lab.fail("se-tv-playlist: " + v->name + "'s recording stopped: " + error,
-                 "next: read client/timedemo.cpp");
+                 "next: read client/demos/timedemo.cpp");
         return;
       }
       if (st == cl::TimedemoStep::end) cl::program_ended(v->program, at);
@@ -324,16 +324,16 @@ void run(gl::Lab& lab) {
     lab.fail("se-tv-playlist: a live viewer was " +
                  to_fixed(std::max({ann.worst_live_s, bo.worst_live_s, pair_worst}), 2) +
                  " s off the broadcast's moment (0.5 s allowed)",
-             "next: read client/tv_program.cpp's program_step (the live start and its true-up)");
+             "next: read client/tv/tv_program.cpp's program_step (the live start and its true-up)");
   if (ann.frames == 0 || ann.live_frames * 10 < ann.frames * 9)
     lab.fail("se-tv-playlist: ann left the broadcast without asking to",
-             "next: read client/tv_program.cpp's program_ended");
+             "next: read client/tv/tv_program.cpp's program_ended");
   if (!cl::program_live(bo.program, bo.t, seconds + bo.clock_off))
     lab.fail("se-tv-playlist: bo did not come back to live",
-             "next: read client/tv_program.cpp's program_go_live");
+             "next: read client/tv/tv_program.cpp's program_go_live");
   if (cy_entry != link_entry || cy_started < 0 || std::fabs(cy_started - link_t) > 1.5)
     lab.fail("se-tv-playlist: cy's link did not open ann's moment",
-             "next: read client/tv_program.cpp's program_open_share");
+             "next: read client/tv/tv_program.cpp's program_open_share");
 
   if (lab.wants("round")) {
     gl::LineChart c;
@@ -369,8 +369,9 @@ const gl::LabSpec kSpec{
     "se-tv-playlist",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "engine/tv/playlist.hpp (the shared clock), client/tv_playlist_host.hpp (setv --playlist) and "
-    "client/tv_program.hpp (the viewer's end)",
+    "engine/tv/playlist.hpp (the shared clock), client/tv/tv_playlist_host.hpp (setv --playlist) "
+    "and "
+    "client/tv/tv_program.hpp (the viewer's end)",
     "replay",
     "Do viewers of a TV node's playlist see the same recording at the same moment, step off the "
     "broadcast and back without moving anyone else, and open a shared link at its moment?",

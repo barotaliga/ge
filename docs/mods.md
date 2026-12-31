@@ -7,7 +7,7 @@ page, and Shooter's Edge is Quake that offers hooks (`docs/goals.md` M52). Where
 is not built yet, this page is the plan; change it in the same PR that changes the plan.
 
 This is the engine's OWN mod format, for any game on it. It is not Shooter's Edge's
-compatibility with Quake's mods (`kits/progs`, M18p), which runs an existing
+compatibility with Quake's mods (`kits/quakec`, M18p), which runs an existing
 mod's bytecode unchanged: those mods keep working, and this format sits beside them.
 
 ## What a mod is
@@ -367,7 +367,7 @@ player what they are about to run ("rocket-bounce 1.0.0, signed by shooters-edge
 a trusted-keys file), `ge mod sign <package>` checks the package and writes `mod.sig` with the
 key in `GE_MOD_KEY` (`--key-env` names another variable), and `ge mod check --trusted=<file>`
 names the signer. Sign after `ge mod pack`: packing writes a new manifest. The four commands are
-the engine toolkit's (`engine/toolkit/mod.hpp`, `docs/gamecli.md` § The toolkit), so a game that
+the engine toolkit's (`engine/cli/toolkit/mod.hpp`, `docs/gamecli.md` § The toolkit), so a game that
 loads mods answers them in its own CLI too: `secli mod check`, `pack`, `key` and `sign` for an
 author who has Shooter's Edge and not the engine.
 
@@ -401,7 +401,7 @@ the server's keys.
 
 ## The commands
 
-`ge mod` (`engine/cli/mod.hpp`) takes a mod from nothing to a package, and each refusal comes
+`ge mod` (`engine/cli/ge/mod.hpp`) takes a mod from nothing to a package, and each refusal comes
 back as a finding with its next step:
 
 | Command | What it does |
@@ -481,7 +481,7 @@ the loop's digest (with no mod it is the loop's own).
 ### On Quake II's rules
 
 Quake II's rules keep their own players and map entities and mirror them into the loop's pool
-only to send them (`games/shooters_edge/q2/server/q2_mods.hpp`). The same tables reach them, so one
+only to send them (`games/shooters_edge/games/q2/server/q2_mods.hpp`). The same tables reach them, so one
 package stacks on either game's rules:
 
 - **The hooks at Quake II's points.** `match_start` once the map is spawned, `start_frame` at
@@ -518,7 +518,7 @@ program the classic server runs in place of a compiled one
 
 - **The declaration.** The program's form (multiplayer or single-player), its own globals and
   fields by name and type, its strings, and its functions by name with their parameters' sizes.
-  The server lays it out as a compiled program is laid out (`kits/progs/native.hpp`), so the
+  The server lays it out as a compiled program is laid out (`kits/quakec/native.hpp`), so the
   game, the bots and the saves find `attack_finished` or `info_player_start` by name as they
   would in bytecode. `state_bytes` is 0: the program's state is its globals and fields, in the
   game's VM, so snapshots, saves and the digest already hold it.
@@ -529,11 +529,11 @@ program the classic server runs in place of a compiled one
   bytecode's fault does, and every later access in it answers 0. The server's calls are the
   classic builtins by their numbers, so a rule reaches exactly the code a compiled program
   reaches.
-- **The game's own.** The arena and the campaign (`games/shooters_edge/q1/server/`) are written
+- **The game's own.** The arena and the campaign (`games/shooters_edge/games/q1/server/`) are written
   against this table. The game builds the same table in (`baseline_mod.hpp`'s `baseline_mod`,
   `campaign_mod`), so a build that loads no libraries (the web's) still has its rules, and the
   build makes them as the `arena` and `campaign` packages too (`build/<preset>/mods/`);
-  `q1/server/rules_package.hpp`'s `load_rules_package` loads one and keeps it open for the process.
+  `games/q1/server/rules_package.hpp`'s `load_rules_package` loads one and keeps it open for the process.
   A rules package offered where a mod is asked for is refused by the loader, its game named.
 
 `tests/shooters_edge_rules_package_test.cpp` holds it: each package plays the built-in copy's

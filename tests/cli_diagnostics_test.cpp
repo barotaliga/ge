@@ -1,7 +1,7 @@
 // THE DIAGNOSTICS CONVENTION, HELD (docs/architecture.md § Diagnostics): every error and warning
 // the engine, its plugins, its games, its build and the game scaffold can print reads as a
 // prompt for an agent (what failed, where, the next action). The rule and the lexers are
-// engine/cli/diagnostic.hpp's; this file tests them, then runs them over the whole tree, and
+// engine/cli/ge/diagnostic.hpp's; this file tests them, then runs them over the whole tree, and
 // every message ge itself writes passes the same rule.
 //
 // ge:summary Tests: the prompt rule, the lexers, and every message in the tree read as prompts
@@ -15,9 +15,9 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/diagnostic.hpp"
-#include "cli/doctor.hpp"
-#include "cli/finding.hpp"
+#include "cli/ge/diagnostic.hpp"
+#include "cli/ge/doctor.hpp"
+#include "cli/ge/finding.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::cli;
@@ -44,7 +44,7 @@ TEST(cpp_sites_skip_comments_and_gather_literals) {
       "}\n";
   const auto sites = diagnostic_sites(src, SourceKind::cpp);
   CHECK_MSG(sites.size() == 3, "want 3 sites, got " + std::to_string(sites.size()) +
-                                   "; next: read cpp_sites in engine/cli/diagnostic.cpp");
+                                   "; next: read cpp_sites in engine/cli/ge/diagnostic.cpp");
   if (sites.size() != 3) return;
   CHECK(sites[0].line == 3 && sites[0].call == "out::error");
   CHECK(sites[0].text == "gpu:  (a) failed; skill: gpu");
@@ -63,7 +63,7 @@ TEST(cmake_sites_read_message_modes) {
       "endif()\n";
   const auto sites = diagnostic_sites(src, SourceKind::cmake);
   CHECK_MSG(sites.size() == 2, "want 2 sites, got " + std::to_string(sites.size()) +
-                                   "; next: read cmake_sites in engine/cli/diagnostic.cpp");
+                                   "; next: read cmake_sites in engine/cli/ge/diagnostic.cpp");
   if (sites.size() != 2) return;
   CHECK(sites[0].line == 3 && sites[0].call == "message(FATAL_ERROR");
   CHECK(sites[0].text == "ge: X is on (it must not be); configure with -DX=OFF; skill: build.");
@@ -121,22 +121,23 @@ TEST(player_text_sites_skip_the_log_and_asserts) {
       "  char k = '\"';\n"
       "}\n";
   const auto sites = player_text_sites(src);
-  CHECK_MSG(sites.size() == 2, "want 2 sites, got " + std::to_string(sites.size()) +
-                                   "; next: read player_text_sites in engine/cli/diagnostic.cpp");
+  CHECK_MSG(sites.size() == 2,
+            "want 2 sites, got " + std::to_string(sites.size()) +
+                "; next: read player_text_sites in engine/cli/ge/diagnostic.cpp");
   if (sites.size() != 2) return;
   CHECK(sites[0].line == 3 && sites[0].text == "Type \"ready\".");
   CHECK(sites[1].line == 8 && sites[1].text == "the save is damaged");
 }
 
 TEST(player_text_lives_in_the_games_and_the_console) {
-  CHECK(is_player_text_path("games/shooters_edge/client/listen.cpp"));
+  CHECK(is_player_text_path("games/shooters_edge/client/listen/listen.cpp"));
   CHECK(is_player_text_path("games/fall_line/app/sky_type.cpp"));
   CHECK(is_player_text_path("engine/console/console.cpp"));
   CHECK(is_player_text_path("engine/server/vote.cpp"));
   CHECK(!is_player_text_path("games/shooters_edge/labs/se_duel_lab.cpp"));
   CHECK(!is_player_text_path("games/shooters_edge/cli/main.cpp"));
-  CHECK(!is_player_text_path("engine/cli/doctor.cpp"));
-  CHECK(!is_player_text_path("kits/progs/vm.cpp"));
+  CHECK(!is_player_text_path("engine/cli/ge/doctor.cpp"));
+  CHECK(!is_player_text_path("kits/quakec/vm.cpp"));
 }
 
 // Every line a player can read, in every game and the engine's console and server, reads like a

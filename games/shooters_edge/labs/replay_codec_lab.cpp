@@ -1,8 +1,9 @@
 // LAB `replay-codec`: THE REPLAY FILE VERSION 2 AND THE FIELD CODEC ON CLASSIC RECORDINGS. A team
 // match of bots on the fixture halls (bot/q1/match.hpp), recorded as a multiview recording,
 // and every recording `--corpus` and `--file` name (any wrapper, unpacked first) are each packed by
-// this game's face into a version 2 file (`.ged`, client/demo_v2.hpp) and unpacked again: each must
-// come back byte for byte. Beside it the same recording packed as today's packed demo (zstd 19,
+// this game's face into a version 2 file (`.ged`, client/demos/demo_v2.hpp) and unpacked again:
+// each must come back byte for byte. Beside it the same recording packed as today's packed demo
+// (zstd 19,
 // `.mvdz`) and by xz 6, with the sizes, the ratios and the face's pack and unpack times. The row's
 // bar (docs/goals/M57a.md): a multiview recording at most half its `.mvdz`, a 20-minute 4on4
 // unpacked in under a second.
@@ -26,14 +27,14 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_pack.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "vfs/lzma.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
@@ -76,11 +77,11 @@ void run(gl::Lab& lab) {
 
   // The match, recorded.
   std::vector<uint8_t> halls;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &halls, &error)) {
-    lab.fail("replay-codec: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &halls, &error)) {
+    lab.fail("replay-codec: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("replay-codec: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -162,7 +163,7 @@ void run(gl::Lab& lab) {
       lab.fail("replay-codec: " + in.name + " did not come back byte for byte" +
                    (error.empty() ? std::string() : ": " + error),
                "next: run tests/shooters_edge_demo_v2_test.cpp; find the first message the walk "
-               "writes differently in client/demo_v2.cpp. Skill: replay.");
+               "writes differently in client/demos/demo_v2.cpp. Skill: replay.");
     const size_t mvdz = vfs::zstd_pack(in.bytes).size();
     const size_t xz = vfs::xz_pack(in.bytes, 6).size();
     const double half = static_cast<double>(ged.size()) / static_cast<double>(mvdz);
@@ -249,7 +250,7 @@ const gl::LabSpec kSpec{
     "replay-codec",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "engine/replay (the replay file version 2, the field codec) and client/demo_v2.hpp (the "
+    "engine/replay (the replay file version 2, the field codec) and client/demos/demo_v2.hpp (the "
     "classic recordings' face): packed, unpacked, measured against today's packed demos",
     "replay",
     "Does every classic recording come back byte for byte from a replay file version 2, how much "

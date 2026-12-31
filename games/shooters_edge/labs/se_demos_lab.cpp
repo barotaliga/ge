@@ -9,7 +9,7 @@
 //
 // shows a player's own: `--basedir`'s game with its own pictures, letters and board, the recordings
 // of `--dir` (several with `;` between them) read by the game's reader through the window's own
-// library (client/demo_library.hpp), `--pick` rows down the list. Those runs are the player's
+// library (client/demos/demo_library.hpp), `--pick` rows down the list. Those runs are the player's
 // files: measured, kept on this machine.
 //
 // ge:summary Lab: DEMOS in every look: the list, the board small and whole, the search, the folders
@@ -29,18 +29,18 @@
 #include "replay/demo_name.hpp"
 #include "replay/library_settings.hpp"
 #include "shooters_edge/classic/content/open.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/demo_check.hpp"
-#include "shooters_edge/client/demo_library.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/game_folder.hpp"
-#include "shooters_edge/client/map_pictures.hpp"
-#include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/map_pictures.hpp"
+#include "shooters_edge/client/demos/demo_check.hpp"
+#include "shooters_edge/client/demos/demo_library.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "ui/list_page.hpp"
 #include "ui/raster.hpp"
 
@@ -475,9 +475,9 @@ void run(ge::lab::Lab& lab) {
   sm::ClassicArt art;
   std::string error;
   if (!sm::load_q1_menu_art(find, &art, &error)) {
-    lab.fail(
-        "the menu's classic pictures did not load: " + error,
-        "see q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
+    lab.fail("the menu's classic pictures did not load: " + error,
+             "see q1_menu_fixture_files in games/shooters_edge/games/q1/menu/q1_menu_art.cpp. "
+             "Skill: ui.");
     return;
   }
   w.host.table = &w.menu.set_table(sm::q1_menu());

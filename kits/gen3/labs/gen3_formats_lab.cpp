@@ -23,9 +23,9 @@
 #include <string>
 #include <vector>
 
-#include "brush/md4.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/md4.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_cache.hpp"
 #include "gen3/aas_route.hpp"
@@ -34,7 +34,7 @@
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gn = ge::gen3;
 namespace lab = ge::lab;
 namespace fs = std::filesystem;
@@ -296,7 +296,7 @@ const lab::LabSpec kSpec{
     "gen3-formats",
     lab::LabKind::scenario,
     "plugin:gen3",
-    "kits/gen3/aas, aas_cache, aas_route and kits/brush/read (version 47 maps, version 8 bot "
+    "kits/gen3/aas, aas_cache, aas_route and kits/bsp/read (version 47 maps, version 8 bot "
     "maps, route caches)",
     "gen3",
     "Does every map, bot map and route cache a game ships read through the kit, and do the "

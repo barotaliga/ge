@@ -10,14 +10,14 @@
 // - QUIT as its question in the text box made of the box pieces.
 //
 // A game's pages that stood in places of their own are its look's (`ClassicPages` below): Quake's
-// strips and help pictures (q1/menu/q1_menu_look.hpp), Quake II's plates and placed pages
-// (q2/menu/q2_menu_look.hpp).
+// strips and help pictures (games/q1/menu/q1_menu_look.hpp), Quake II's plates and placed pages
+// (games/q2/menu/q2_menu_look.hpp).
 //
 // QUAKE II'S PLATES (`ClassicArt::screen` 240): its pictures are drawn on a 320 x 240 screen, the
 // 320 x 200 one above sitting in its middle (classic y 0 is the taller screen's y 20), so a page
 // its own look leaves keeps the layout above under the page's banner (275 x 32, centred at classic
 // y -16) in place of the plaque and the title. Its root and its quit picture are its own look's
-// (q2/menu/q2_menu_look.hpp).
+// (games/q2/menu/q2_menu_look.hpp).
 //
 // Pages with no picture of their own use the glyphs for their title; the classic-enhance pages
 // keep the engine's modern view (game_menu.hpp), since their progress panel is drawn for it.
@@ -197,9 +197,9 @@ SetupFigureBox setup_figure_box(const ge::ui::Page& page, const ClassicLayout& l
 int help_pages(const ClassicArt& art);
 
 // A GAME'S OWN PAGE LAYOUTS IN THE CLASSIC LOOK (`OwnLook::classic`, own_look.hpp): a game whose
-// pages stood each in a place of their own (Quake II's, q2/menu/q2_menu_look.hpp) draws them itself
-// in the classic set's pictures, over the game, and hands back the rows' boxes; a page it leaves
-// (false) is laid out and drawn above.
+// pages stood each in a place of their own (Quake II's, games/q2/menu/q2_menu_look.hpp) draws them
+// itself in the classic set's pictures, over the game, and hands back the rows' boxes; a page it
+// leaves (false) is laid out and drawn above.
 struct ClassicPageFrame {
   int width = 0, height = 0;  // the window, px
   double t = 0;               // seconds on the clock, for what blinks and turns

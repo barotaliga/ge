@@ -1,4 +1,4 @@
-// Quake III Arena's recording read (q3/client/q3_demo_dm68.hpp) off the scripted one
+// Quake III Arena's recording read (games/q3/client/q3_demo_dm68.hpp) off the scripted one
 // (q3_demo_script.hpp): every snapshot the script wrote comes back, its digest held; messages
 // lost on the way leave the rest readable; a file cut inside a block plays up to the cut; a block
 // that is no message is refused with its place; and what opens as a recording is told from what
@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_script.hpp"
 
 namespace {
 

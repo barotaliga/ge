@@ -1,6 +1,6 @@
 // Places players named where they stood: team lines read off a written multiview recording with
 // each speaker's place, built into a place-name file's points, and the names a known file lacks
-// matched to its nearest places (games/shooters_edge/client/said_places.hpp).
+// matched to its nearest places (games/shooters_edge/client/chat/said_places.hpp).
 //
 // ge:summary Tests: team lines read with where their speaker stood, place-name files built of them
 // ge:keywords said-places build_locs names_in_known fold_place bare_place
@@ -11,9 +11,9 @@
 #include "check.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/said_places.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/chat/said_places.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

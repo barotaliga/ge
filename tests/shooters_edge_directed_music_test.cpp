@@ -1,8 +1,8 @@
-// Tests: music a game directs itself (client/directed_music.hpp): a WAV out of the game's files
-// heard on the music's bus at the loudness asked, its end told once when it does not go round, the
-// same file begun again by the count, a file the files lack over at once, the player's own music
-// over it with the end kept back, let go in a frame nobody asks, and the first screen that directs
-// asked with the end.
+// Tests: music a game directs itself (client/sound/directed_music.hpp): a WAV out of the game's
+// files heard on the music's bus at the loudness asked, its end told once when it does not go
+// round, the same file begun again by the count, a file the files lack over at once, the player's
+// own music over it with the end kept back, let go in a frame nobody asks, and the first screen
+// that directs asked with the end.
 //
 // ge:summary Tests: directed music's restarts, loudness, end, missing file, cover and release
 // ge:keywords test directed-music music-ask ended restart cover release
@@ -19,9 +19,9 @@
 #include "audio/music_console.hpp"
 #include "audio/synth.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/directed_music.hpp"
-#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_screen.hpp"
+#include "shooters_edge/client/sound/directed_music.hpp"
 #include "temp_dir.hpp"
 
 namespace {

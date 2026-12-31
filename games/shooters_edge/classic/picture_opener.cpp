@@ -2,7 +2,7 @@
 //
 // ge:summary A classic game's 2D pictures opened by name, enhanced copies in the packs' place
 // ge:keywords classic picture_opener cached_picture enhanced
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/shooters_edge_q3_hud_draw_test.cpp
 #include "shooters_edge/classic/picture_opener.hpp"
 

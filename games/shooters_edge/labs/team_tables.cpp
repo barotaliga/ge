@@ -71,8 +71,8 @@ void report_tables(gl::Lab& lab, const cn::TeamMatchReport& r, const cn::TeamMat
     react_s += p.react_s;
   }
   lab.table(rt);
-  // Hit rates by weapon (q1/net/qw_hits.hpp): each player's, and each skill's against the bands
-  // players of the three divisions reach.
+  // Hit rates by weapon (games/q1/net/qw_hits.hpp): each player's, and each skill's against the
+  // bands players of the three divisions reach.
   {
     gl::LabTable ht{"each player's hit rates", {"player", "aim"}, {}};
     for (int w = 0; w < cn::kHitWeapons; w++)

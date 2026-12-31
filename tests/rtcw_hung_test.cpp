@@ -5,7 +5,7 @@
 // ge:summary Tests RtCW's hung things: the list, the tag's place and turn, chains, a missing owner
 // ge:keywords test rtcw hung tag wheel attach-to-tag tag-connect scene
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/client/rtcw_hung.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_hung.hpp"
 
 #include <cmath>
 #include <string>
@@ -13,8 +13,8 @@
 
 #include "check.hpp"
 #include "morph/write.hpp"
-#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;

@@ -109,6 +109,6 @@ take them all.
 ## For agents
 
 `games/shooters_edge/classic/content/own_pictures.hpp` finds the files, `own_maps.hpp` beside it reads
-the maps, `kits/brush/surface_maps.hpp` lays them into a map's atlas, `client/own_thing_maps.hpp` puts
-them on the models of a game drawn by materials, and `classicenhance/own_maps.hpp` makes the missing ones (`client/own_maps_job.hpp` runs it beside the
+the maps, `kits/bsp/surface_maps.hpp` lays them into a map's atlas, `client/world/own_thing_maps.hpp` puts
+them on the models of a game drawn by materials, and `enhance/own_maps.hpp` makes the missing ones (`client/world/own_maps_job.hpp` runs it beside the
 game). The rows are in [`docs/goals/M152.md`](goals/M152.md).

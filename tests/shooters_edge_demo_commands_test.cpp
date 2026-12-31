@@ -1,7 +1,8 @@
 // Tests: a client recording's own commands on the commands track of its packed file
-// (client/demo_commands.hpp, demo_v2.hpp). A scripted client recording packed reads back through
-// `stream_commands` with the recorder's commands, the same count and values as the recording's
-// own, by `client`; it still unpacks to the very bytes packed; a multiview recording gets no track.
+// (client/demos/demo_commands.hpp, demo_v2.hpp). A scripted client recording packed reads back
+// through `stream_commands` with the recorder's commands, the same count and values as the
+// recording's own, by `client`; it still unpacks to the very bytes packed; a multiview recording
+// gets no track.
 //
 // ge:summary Tests: a client recording's commands packed onto the commands track and read back
 // ge:keywords test commands-track client-recording pack demo-inputs replay-inputs qwd
@@ -11,10 +12,10 @@
 
 #include "check.hpp"
 #include "replay/commands.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_commands.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_commands.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace rp = ge::replay;

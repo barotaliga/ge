@@ -1,7 +1,7 @@
-// Tests: Ground Zero's trains and fans (games/shooters_edge/q2/server/q2_gz_trains.cpp): a corner's
-// own speed taken by the train leaving it, a train's team riding with it, a fan that ramps up and
-// down and fires its targets at full speed and at rest; the base game's trains and fans unchanged
-// outside the pack.
+// Tests: Ground Zero's trains and fans (games/shooters_edge/games/q2/server/q2_gz_trains.cpp): a
+// corner's own speed taken by the train leaving it, a train's team riding with it, a fan that ramps
+// up and down and fires its targets at full speed and at rest; the base game's trains and fans
+// unchanged outside the pack.
 //
 // ge:summary Tests: Ground Zero's trains and fans: corner speeds, a train's riders, a fan's ramp
 // ge:keywords test q2 ground-zero func-train path-corner corner-speed train-team func-rotating
@@ -12,17 +12,17 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 namespace gc = ge::classic;
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 

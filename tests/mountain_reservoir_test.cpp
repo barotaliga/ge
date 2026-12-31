@@ -1,8 +1,8 @@
-// kits/mountain/tarn/reservoir.hpp: a dealt map's valley holds a reservoir behind an earth dam.
-// The water lies over ground the flood found under it, clear of the ski area, between the least
-// and the most a reservoir holds; the dam's crest stands over the water by its freeboard and its
-// ends run into the valley's sides; frozen to bear, the shore is filled flat. The same map finds
-// the same reservoir.
+// games/fall_line/kits/mountain/tarn/reservoir.hpp: a dealt map's valley holds a reservoir behind
+// an earth dam. The water lies over ground the flood found under it, clear of the ski area, between
+// the least and the most a reservoir holds; the dam's crest stands over the water by its freeboard
+// and its ends run into the valley's sides; frozen to bear, the shore is filled flat. The same map
+// finds the same reservoir.
 //
 // ge:summary Test: the valley's reservoir on a dealt map: the site, the water, the dam, the ice
 // ge:keywords test reservoir dam find_reservoir lay_reservoir flood crest freeboard

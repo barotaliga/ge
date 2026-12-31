@@ -15,7 +15,7 @@ place at a moment (`antilag_place`; `antilag_past` for a moment a command names)
 put back (`antilag_rewind`, `antilag_restore`) and the whole shot with the second sweep
 (`antilag_shot`). Quake's and Quake II's servers had a rewind already (M18x) and use it now;
 `sv_antilag_cover` (off there, as before) adds the clear line. Quake III Arena's is new:
-`games/shooters_edge/q3/server/q3_antilag.hpp`, `sv_antilag` 0 by default, with cover on. A game's
+`games/shooters_edge/games/q3/server/q3_antilag.hpp`, `sv_antilag` 0 by default, with cover on. A game's
 part is its bodies by slot (`count`, `meets`, `at`, `put`), the moment, and its own trace.
 
 **What the labs found.** Quake II's server kept a frame's time under a number one below the one on

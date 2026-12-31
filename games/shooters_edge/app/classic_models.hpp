@@ -42,7 +42,7 @@
 
 #include "assets/image.hpp"
 #include "assets/pcx.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "morph/model.hpp"
 #include "render/morph.hpp"
 #include "render/sprites.hpp"
@@ -152,8 +152,7 @@ Look choose_figure(const SkinChoice& choice, std::string_view model, std::string
                    const std::unordered_map<std::string, uint32_t>& first_skins);
 
 // An item map's world model as one frame, its faces' textures in its skin.
-ge::render::MorphModel morph_from_brush(const ge::brush::Map& item,
-                                        std::span<const uint8_t> palette);
+ge::render::MorphModel morph_from_brush(const ge::bsp::Map& item, std::span<const uint8_t> palette);
 // THE ITEM'S SKIN FROM ENHANCED TEXTURES. `brush_skin`: how `morph_from_brush` lays the item's
 // faces out in its skin, by the textures' names, so the map need not be kept.
 // `enhanced_brush_skin`: the same layout painted from each texture's enhanced copy, at the largest
@@ -168,7 +167,7 @@ struct BrushSkin {
   uint32_t width = 0, height = 0;
   std::vector<Face> faces;
 };
-BrushSkin brush_skin(const ge::brush::Map& item);
+BrushSkin brush_skin(const ge::bsp::Map& item);
 // A texture's enhanced copy: its colours at a whole multiple of `w` x `h`, and its relief at the
 // same size (the normal's x and y, the height, the roughness; left empty: none).
 using EnhancedTexture =
@@ -186,7 +185,7 @@ bool enhanced_brush_skin(const BrushSkin& skin, const EnhancedTexture& read, Bru
 // under it; `most` the brightest face's light, in the lightmap's units (1: as painted), which a
 // texel of that face shows at and every other face's are scaled under (gamma 2.2, as the games
 // darkened a texel by its light).
-ge::render::MorphModel morph_from_brush_lit(const ge::brush::Map& item,
+ge::render::MorphModel morph_from_brush_lit(const ge::bsp::Map& item,
                                             std::span<const uint8_t> palette, double* most);
 // A sprite's frames, a texel a map unit.
 std::vector<ge::render::SpriteFrame> sprite_frames_of(const ge::morph::Sprite& sprite,
@@ -224,14 +223,14 @@ struct LightProbe {
   std::vector<uint32_t> tris;     // the first index of a floor triangle in Map::indices
   std::vector<int32_t> lightmap;  // each triangle's surface's lightmap, as `tris`
 };
-LightProbe make_probe(const ge::brush::Map& map);
+LightProbe make_probe(const ge::bsp::Map& map);
 // The light (lightmap units, rgb) under `p` (map units); false (and 1s) when no floor is found
 // within `depth` units below. `floor` (when given) gets the floor's height (map units) and its
 // facing's upward share (1 level, 0.5 sixty degrees steep).
 struct FloorUnder {
   float z = 0, up = 1;
 };
-bool light_under(const LightProbe& probe, const ge::brush::Map& map, const float p[3], float rgb[3],
+bool light_under(const LightProbe& probe, const ge::bsp::Map& map, const float p[3], float rgb[3],
                  float depth = 512, FloorUnder* floor = nullptr);
 
 }  // namespace shooters_edge::models

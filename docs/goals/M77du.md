@@ -5,13 +5,13 @@ Labs: `se-rtcw-interop`
 
 **Built (2026-12-23).**
 
-- **The hint under the pointer** (`rtcw/server/rtcw_match_hints.hpp`): each player's state names what
+- **The hint under the pointer** (`games/rtcw/server/rtcw_match_hints.hpp`): each player's state names what
   he looks at and how near it is to done: a door, a switch, a ladder, a mounted gun, a pack; dynamite
   an engineer can set, an armed one he can defuse and one that wants arming; a teammate a medic can
   bring back; a gun nest that can be repaired. The numbers a match sends are not the campaign's
-  (`rtcw/defs/rtcw_mp_hints.hpp`); the HUD draws both from one list
+  (`games/rtcw/defs/rtcw_mp_hints.hpp`); the HUD draws both from one list
   (`tests/rtcw_match_hints_test.cpp`).
-- **The server's owner** (`rtcw/net/rtcw_match_owner.hpp`): the kit's settings with the game's own
+- **The server's owner** (`games/rtcw/net/rtcw_match_owner.hpp`): the kit's settings with the game's own
   defaults (a silent client is let go after 240 s), its console lines, the remote console, the masters
   with the game's word as it starts, beats and closes, and the keys its browsers filter on.
   `sv_floodprotect` still lets `team`, `setspawnpt` and `score` through at once

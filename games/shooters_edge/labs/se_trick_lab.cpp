@@ -54,16 +54,16 @@
 #include "lab/lab.hpp"
 #include "lab/plot.hpp"
 #include "lab/raster.hpp"
-#include "progs/entity_text.hpp"
+#include "quakec/entity_text.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/nav_gaps.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/bots/q1_maps.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
-#include "shooters_edge/q1/bots/q1_maps.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace {
@@ -71,7 +71,7 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace cl = shooters_edge::client;
 namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;

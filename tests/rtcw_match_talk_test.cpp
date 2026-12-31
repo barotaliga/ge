@@ -4,14 +4,14 @@
 // ge:summary Test: Return to Castle Wolfenstein's chat, orders, voice lines, names, unknown words
 // ge:keywords test rtcw match chat say say_team tell gc vsay spam renamed unknown-command follow
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_talk.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_talk.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_round.hpp"
 
 namespace {
 

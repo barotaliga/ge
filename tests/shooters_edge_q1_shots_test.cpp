@@ -1,7 +1,8 @@
-// Quake's shots as one code over a host (q1/defs/q1_shots.hpp), fired in a world of planes: the
-// axe's reach and ring, the shotguns' pellets gathered into one blow a body, the lightning's three
-// lines striking each body once, where a nail and a rocket leave and how a grenade is thrown. Every
-// rules that fires Quake's weapons runs this code, so what holds here holds at home and borrowed.
+// Quake's shots as one code over a host (games/q1/defs/q1_shots.hpp), fired in a world of planes:
+// the axe's reach and ring, the shotguns' pellets gathered into one blow a body, the lightning's
+// three lines striking each body once, where a nail and a rocket leave and how a grenade is thrown.
+// Every rules that fires Quake's weapons runs this code, so what holds here holds at home and
+// borrowed.
 //
 // ge:summary Tests Quake's shared shots over a world of planes: axe, pellets, lightning, a throw
 // ge:keywords test q1_shots q1_pellets q1_axe q1_lightning q1_grenade_throw one-path host
@@ -10,7 +11,7 @@
 
 #include "check.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q1/defs/q1_shots.hpp"
+#include "shooters_edge/games/q1/defs/q1_shots.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

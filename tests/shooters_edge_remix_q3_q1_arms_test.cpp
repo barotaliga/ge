@@ -13,15 +13,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
+#include "shooters_edge/games/q1/defs/q1_arms.hpp"
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+#include "shooters_edge/games/q3/server/q3_server.hpp"
+#include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/defs/q1_arms.hpp"
-#include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace {
 
@@ -40,7 +40,7 @@ sv::MapSpec hall_spec() {
   sv::MapSpec spec;
   spec.name = "hall";
   spec.entities = std::string(sv::q3_scenario_entities());
-  spec.brushes = std::shared_ptr<const ge::brush::Map>(hall, &hall->map);
+  spec.brushes = std::shared_ptr<const ge::bsp::Map>(hall, &hall->map);
   return spec;
 }
 

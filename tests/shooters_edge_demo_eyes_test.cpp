@@ -1,4 +1,4 @@
-// The classic view rebuilt on a recording's eye (games/shooters_edge/client/demo_eyes.hpp): a
+// The classic view rebuilt on a recording's eye (games/shooters_edge/client/demos/demo_eyes.hpp): a
 // written multiview walk strafing to the left rolls the view left side down and bobs the eye by
 // the velocity estimated from the frames read; a client recording's sent velocity is the one
 // used; a blow tips the view toward where it came from and fades; dead the view lies on its side;
@@ -14,13 +14,13 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_eyes.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_eyes.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
@@ -31,7 +31,7 @@ namespace {
 constexpr double kDeg = 3.14159265358979323846 / 180;
 const double kFov = cam::FirstPersonRow{}.fov_y;
 
-cam::FirstPersonRow classic() { return cam::classic_first_person(ge::brush::kUnitM); }
+cam::FirstPersonRow classic() { return cam::classic_first_person(ge::bsp::kUnitM); }
 
 // A frame state by hand: a client recording, the player in slot 0 at `origin` looking along +x.
 cl::DemoState client_state(sh::Vec3f origin, double time, int64_t frame) {
@@ -83,7 +83,7 @@ TEST(a_multiview_strafe_rolls_and_bobs_by_the_estimated_velocity) {
   CHECK(roll < 0);
   CHECK(std::fabs(std::fabs(roll) - 2 * kDeg) < 0.05 * kDeg);
   // The bob: 0.02 of 288 u/s, from 0.3 - 0.7 to 0.3 + 0.7 of it clamped to -7..+4 units.
-  const double span_units = (hi - lo) / ge::brush::kUnitM;
+  const double span_units = (hi - lo) / ge::bsp::kUnitM;
   CHECK(span_units > 6 && span_units < 11.5);
 }
 
@@ -129,7 +129,7 @@ TEST(dead_the_view_lies_on_its_side_low) {
   const ge::render::FrameView v = cl::demo_eyes_view(s, s, e, classic(), nullptr, {}, kFov, 0, 0);
   CHECK(std::fabs(v.roll - 80 * kDeg) < 1e-9);
   // The eye 16 units under the origin.
-  CHECK(std::fabs(v.eye[1] - 8 * ge::brush::kUnitM) < 1e-6);
+  CHECK(std::fabs(v.eye[1] - 8 * ge::bsp::kUnitM) < 1e-6);
 }
 
 TEST(a_game_joined_moves_by_its_prediction) {

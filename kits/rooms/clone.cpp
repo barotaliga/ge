@@ -4,7 +4,7 @@
 //
 // ge:summary Clones a classic map: texture map, tree cells to brushes, projections, entities
 // ge:keywords clone bsp cell leaf path half-space projection solve surface plane bucket entity
-// ge:skill rooms brush
+// ge:skill rooms bsp
 // ge:test tests/rooms_clone_test.cpp
 #include "rooms/clone.hpp"
 
@@ -26,7 +26,7 @@ namespace ge::rooms {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 // The words of a line up to its comment: a '#' at the start or after a space.
 std::vector<std::string_view> words(std::string_view line) {
@@ -353,7 +353,7 @@ bool parse_texture_map(std::string_view text, TextureMap* out, std::string* erro
   return true;
 }
 
-bool clone_map(const brush::Map& map, const TextureMap& textures, const CloneOptions& options,
+bool clone_map(const bsp::Map& map, const TextureMap& textures, const CloneOptions& options,
                Level* out, CloneReport* report, std::string* error) {
   CloneReport rep;
   const auto fail = [&](const std::string& what) {

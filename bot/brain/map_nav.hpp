@@ -58,8 +58,8 @@
 #include "bot/brain/entities.hpp"
 #include "bot/brain/escape.hpp"
 #include "bot/brain/swim.hpp"
-#include "brush/map.hpp"
-#include "brush/trace.hpp"
+#include "bsp/map.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/map_spec.hpp"
 #include "shooterbots/map_book.hpp"
 #include "shooterbots/nav.hpp"
@@ -189,11 +189,11 @@ struct MapCrawl {
 struct MapNav {
   // A version 38 map's: the map the world's solids trace and the tracer they share (single
   // threaded: the nav and the bots that read it trace on one thread).
-  std::shared_ptr<const ge::brush::Map> brushes;
+  std::shared_ptr<const ge::bsp::Map> brushes;
   // The move the nav's walks and jumps are planned with: Quake's unless its caller sets
   // another before `build_map_nav` (Quake II's: `q2_nav_move`).
   ge::shooter::MoveSettings move;
-  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  std::unique_ptr<ge::bsp::BrushTracer> tracer;
   ge::shooter::MoveWorld world;
   ge::shooterbots::NavGraph graph;
   ge::shooterbots::SwimField swim;
@@ -320,7 +320,7 @@ std::vector<ge::shooter::Vec3f> crawl_path(const MapCrawl& c, int a, int b);
 // A version 38 map's plats ride on `tracer` (the nav's own; null: none ridden).
 std::vector<ge::shooterbots::NavMover> map_movers(const ge::shooterbots::BotView& s,
                                                   const ge::shooter::MapSpec& spec,
-                                                  ge::brush::BrushTracer* tracer = nullptr);
+                                                  ge::bsp::BrushTracer* tracer = nullptr);
 // DISSOLUTION OF ETERNITY'S PLAT RIDDEN BY TOUCH (a `func_new_plat` with spawnflag 16 and none of
 // 1, 2 or 4, which pick its other modes: the elevator, the toggle, the drop-and-wait): called and
 // ridden like a plat, built at the top of its ride. Its travel in units, for one resting at the

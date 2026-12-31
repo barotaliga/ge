@@ -1,7 +1,7 @@
 ---
 title: Pair a client recording to a multiview by its snapshots, the rest by the nearest place
 date: 2026-12-07
-scope: games/shooters_edge/client/mvd_keys.cpp
+scope: games/shooters_edge/client/demos/mvd_keys.cpp
 concepts: [mvd, multiview, keys-model, pairing, client-recording, every-player, spectator-recording]
 ---
 

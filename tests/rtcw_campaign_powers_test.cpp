@@ -4,14 +4,14 @@
 // ge:summary Test: a loper's leap and shock, a zombie's flame and spirits, and Helga's spirits
 // ge:keywords test rtcw cast monster loper leap shock zombie-flame spirit helga campaign-frame
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_powers.hpp"
 
 #include <string>
 
 #include "check.hpp"
 #include "rtcw_campaign_pit.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_blows.hpp"
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;

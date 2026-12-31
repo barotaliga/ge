@@ -1,7 +1,7 @@
 ---
 title: A raw-string regex that contains )" ends early, so give it a delimiter
 date: 2026-10-21
-scope: engine/cli
+scope: engine/cli/ge
 concepts: [regex, raw-string, compile-error]
 ---
 

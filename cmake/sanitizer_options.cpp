@@ -4,7 +4,8 @@
 // instead. ASAN_OPTIONS in the environment is read after these and wins.
 //
 // ge:summary The address sanitizer's defaults: a trapped check is reported with its stack
-// ge:keywords asan ubsan sanitizer trap sigill handle-sigill null-pointer misaligned ill default-options
+// ge:keywords asan ubsan sanitizer trap sigill handle-sigill null-pointer misaligned ill
+// ge:keywords default-options
 // ge:skill build
 
 extern "C" const char* __asan_default_options();

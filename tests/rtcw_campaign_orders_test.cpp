@@ -1,5 +1,5 @@
 // Tests: what a Return to Castle Wolfenstein character's script orders of its weapons, its fight
-// and its waiting (games/shooters_edge/rtcw/server/rtcw_campaign_orders.hpp).
+// and its waiting (games/shooters_edge/games/rtcw/server/rtcw_campaign_orders.hpp).
 //
 // ge:summary Tests of Return to Castle Wolfenstein's script orders: weapons, fire held, waiting
 // ge:keywords rtcw cast-script giveweapon takeweapon setammo attack noattack wait
@@ -8,7 +8,7 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_crowd.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace {
 

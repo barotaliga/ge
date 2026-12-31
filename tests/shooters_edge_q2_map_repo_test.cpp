@@ -15,21 +15,21 @@
 #include <thread>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooter/brush_contents.hpp"
-#include "shooters_edge/q2/net/q2_client.hpp"
-#include "shooters_edge/q2/net/q2_game.hpp"
-#include "shooters_edge/q2/net/q2_net.hpp"
+#include "shooters_edge/games/q2/net/q2_client.hpp"
+#include "shooters_edge/games/q2/net/q2_game.hpp"
+#include "shooters_edge/games/q2/net/q2_net.hpp"
 #include "temp_dir.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;

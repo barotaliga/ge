@@ -1,7 +1,7 @@
-// Tests: Quake III Arena's connecting screen (games/shooters_edge/q3/client/q3_connect.cpp) and
-// what a join shows it (games/shooters_edge/q3/net/q3_remote.cpp `gen3_join_shown`):
-// each step's line, a download's rows from the first bytes to a
-// guessed time left, and the join's steps read off its end until the level's picture takes over.
+// Tests: Quake III Arena's connecting screen (games/shooters_edge/games/q3/client/q3_connect.cpp)
+// and what a join shows it (games/shooters_edge/games/q3/net/q3_remote.cpp `gen3_join_shown`): each
+// step's line, a download's rows from the first bytes to a guessed time left, and the join's steps
+// read off its end until the level's picture takes over.
 //
 // ge:summary Tests: Quake III Arena's connecting screen: steps and download rows
 // ge:keywords test q3 connect connecting-screen download-progress gen3_join_shown
@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_connect.hpp"
-#include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/games/q3/client/q3_connect.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
 
 namespace {
 

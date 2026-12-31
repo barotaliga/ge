@@ -1,9 +1,9 @@
-// kits/mountain/tarn/brook.hpp: a real face's mapped streams are laid on its map. Each runs
-// down its face's mapped line, its surface falling and never climbing, under the ground at every
-// point; where the generator's ground stands too far over it the line breaks. Open, the bed is cut
-// under the surface across the channel and the banks stand just over it, graded to the ground no
-// steeper than the slope; frozen, the stream is a shallow gully. No tree stands in a channel. A
-// dealt map has none.
+// games/fall_line/kits/mountain/tarn/brook.hpp: a real face's mapped streams are laid on its map.
+// Each runs down its face's mapped line, its surface falling and never climbing, under the ground
+// at every point; where the generator's ground stands too far over it the line breaks. Open, the
+// bed is cut under the surface across the channel and the banks stand just over it, graded to the
+// ground no steeper than the slope; frozen, the stream is a shallow gully. No tree stands in a
+// channel. A dealt map has none.
 //
 // ge:summary Test: a real face's mapped streams laid on its map: the falling line, the bed, the ice
 // ge:keywords test mapped-stream lay_mapped_streams mapped_streams lay_stream stream_ice brook

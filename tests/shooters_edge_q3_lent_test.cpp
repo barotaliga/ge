@@ -1,6 +1,6 @@
 // Tests: Quake III Arena's things under another game's rules (`cr_items q3`): the models a list
 // names, the scene they are sorted into (an item, one that came back, one still away, a rocket in
-// flight, the weapon in hand) and the frames its hands stand on (q3/client/q3_lent_*.hpp).
+// flight, the weapon in hand) and the frames its hands stand on (games/q3/client/q3_lent_*.hpp).
 //
 // ge:summary Tests: Quake III's items, missiles and held weapon sorted out of another game's frame
 // ge:keywords test q3 lent-things q3_lent_table q3_lent_scene q3_lent_hands cr_items remix
@@ -10,12 +10,12 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_things.hpp"
-#include "shooters_edge/q3/client/q3_lent_scene.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_held.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/world/world_things.hpp"
+#include "shooters_edge/games/q3/client/q3_lent_scene.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_held.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 
 namespace {
 
@@ -190,7 +190,7 @@ TEST(a_lent_weapon_is_not_lowered_by_a_wide_screen) {
 // off it or on his own body it stays the played game's.
 TEST(a_campaigns_blood_is_the_lent_weapons_where_the_player_aims) {
   struct Drawer : cl::WorldThings {
-    ge::brush::app::MeshRoom room() const override { return {}; }
+    ge::bsp::app::MeshRoom room() const override { return {}; }
     cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
     bool stood_in() const override { return false; }
   } drawer;
@@ -222,7 +222,7 @@ TEST(a_campaigns_blood_is_the_lent_weapons_where_the_player_aims) {
 // shared beam above it.
 TEST(quake_twos_held_line_is_the_lent_bolt) {
   struct Drawer : cl::WorldThings {
-    ge::brush::app::MeshRoom room() const override { return {}; }
+    ge::bsp::app::MeshRoom room() const override { return {}; }
     cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
     bool stood_in() const override { return false; }
   } drawer;
@@ -251,7 +251,7 @@ TEST(quake_twos_held_line_is_the_lent_bolt) {
 // blast with no missile seen in flight too, and what comes with no word is the played game's.
 TEST(a_told_shot_is_drawn_by_its_word) {
   struct Drawer : cl::WorldThings {
-    ge::brush::app::MeshRoom room() const override { return {}; }
+    ge::bsp::app::MeshRoom room() const override { return {}; }
     cl::ThingsDrawn frame(const cl::ThingsFrame&) override { return {}; }
     bool stood_in() const override { return false; }
   } drawer;

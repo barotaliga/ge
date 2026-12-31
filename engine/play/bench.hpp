@@ -1,5 +1,5 @@
 // THE BENCH: what a game's step costs, measured on a run the game's own pilot played. `ge bench`,
-// `ge profile` and `ge mem` are three readings of it (engine/cli/play.hpp):
+// `ge profile` and `ge mem` are three readings of it (engine/cli/ge/play.hpp):
 //
 //   ge bench     how long a step takes (median, p95, p99, worst) against the step's budget
 //                (1/hz), how long the run takes to open, steps a second; --tag and --compare

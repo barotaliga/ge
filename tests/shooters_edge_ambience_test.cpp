@@ -10,14 +10,14 @@
 #include <vector>
 
 #include "audio/synth.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/sound/ambience.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 using namespace ge::audio;
 
 // The fixture halls with the hall under open sky and the side room by water.

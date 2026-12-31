@@ -68,7 +68,7 @@ the rate (68 to 90 fps), but auto kept sinking to level 1 with the GPU at ~5 ms 
 fix's estimate read 12 to 13 ms: most of the frame was the wait for a free drawable, and the GPU
 span (first pass to last) counted the GPU's idle gap before the pass onto the drawable. Both now
 read the GPU's busy time on the passes, overlaps once and gaps left out
-(`games/shooters_edge/client/gpu_busy.hpp`, `tests/shooters_edge_client_gpu_busy_test.cpp`).
+(`games/shooters_edge/client/window/gpu_busy.hpp`, `tests/shooters_edge_client_gpu_busy_test.cpp`).
 
 **2026-12-01 (the Mac's run after #1859 and #1860, done):** release build on main 342f0ae, e1m1
 turning, the 120 Hz panel, vsync (fifo), `vid_framelatency 2`, `vid_steady 1`, `r_quality auto`, 20 s

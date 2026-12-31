@@ -37,10 +37,10 @@
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "pack_mod.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
@@ -51,9 +51,9 @@ namespace {
 namespace gl = ge::lab;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace fb = shooters_edge::bots;
-namespace ce = ge::classicenhance;
+namespace ce = ge::enhance;
 
 constexpr int kMsec = 14;  // a command on the 1/72 s host
 constexpr int kSecond = 72;
@@ -608,7 +608,8 @@ const gl::LabSpec kSpec{
     "se-coop-sweep",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/server/campaign.hpp in coop: joins, a death, a leave and the exit on "
+    "games/shooters_edge/games/q1/server/campaign.hpp in coop: joins, a death, a leave and the "
+    "exit on "
     "every map",
     "shooter",
     "Does co-op hold together on every map: both players in, a death and the respawn, a leave and "

@@ -1,5 +1,5 @@
-// Tests: a game's own page over the level (games/shooters_edge/client/game_screen.hpp): which
-// screen's is up, that it is drawn, that no bind runs under it while the console's key still
+// Tests: a game's own page over the level (games/shooters_edge/client/module/game_screen.hpp):
+// which screen's is up, that it is drawn, that no bind runs under it while the console's key still
 // opens the console, and that a game without one asks nothing.
 //
 // ge:summary Tests a game's page over the level: the one up, drawn, and no bind pressed under it
@@ -15,8 +15,8 @@
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "input/state.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/game_screen.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/module/game_screen.hpp"
 #include "ui/console_keys.hpp"
 #include "ui/draw.hpp"
 

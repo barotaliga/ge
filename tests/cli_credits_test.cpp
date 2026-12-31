@@ -1,4 +1,4 @@
-// engine/cli/credits.hpp, held on a content directory written for the test:
+// engine/cli/ge/credits.hpp, held on a content directory written for the test:
 //
 //   * THE PARSE: sections, their licences and their tables' quoted paths, each with its line.
 //   * THE LICENCES: CC0, public domain, CC BY, MIT and the repository's own pass; share-alike,
@@ -14,7 +14,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "cli/credits.hpp"
+#include "cli/ge/credits.hpp"
 #include "temp_dir.hpp"
 
 namespace c = ge::cli;

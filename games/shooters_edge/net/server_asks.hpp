@@ -20,10 +20,10 @@
 #include <string_view>
 #include <vector>
 
-#include "browser/game_filter.hpp"
-#include "forward/routes.hpp"
+#include "hops/forward/routes.hpp"
 #include "net/server_list.hpp"
 #include "net/shared_servers.hpp"
+#include "serverlist/game_filter.hpp"
 
 namespace shooters_edge::net {
 
@@ -43,7 +43,7 @@ struct ServerAsks {
   bool (*read_rcon)(const uint8_t* data, size_t size, std::string& text) = nullptr;
   // The game's own filters on JOIN A GAME, on words its servers answer with (null: none). A setting
   // one names is the game's to register.
-  std::vector<ge::browser::GameFilter> (*filters)() = nullptr;
+  std::vector<ge::serverlist::GameFilter> (*filters)() = nullptr;
   // Whether a server's match can be watched by joining it, as its answer says (null: it cannot).
   bool (*watchable)(const ge::net::ServerInfo& info) = nullptr;
   // Whether an answer its query reads is one of its own servers' (null: it may be). A join asks

@@ -7,8 +7,8 @@
 // ge:skill classic camera
 #include "check.hpp"
 #include "shooters_edge/classic/stride_view.hpp"
-#include "shooters_edge/q3/defs/q3_held.hpp"
-#include "shooters_edge/q3/defs/q3_view.hpp"
+#include "shooters_edge/games/q3/defs/q3_held.hpp"
+#include "shooters_edge/games/q3/defs/q3_view.hpp"
 
 namespace {
 

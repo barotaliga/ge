@@ -6,16 +6,16 @@
 // ge:summary Test: the server sight: no map sees all, areas joined by counted openings, groups,
 // ge:summary large things, a box that touches a plane
 // ge:keywords test sight visibility area group door join area-bits large-entity overflow
-// ge:skill gen3 brush testing
+// ge:skill gen3 bsp testing
 #include <cstdint>
 #include <initializer_list>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
 #include "gen3/sight.hpp"
 
 namespace gn = ge::gen3;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 namespace {
 

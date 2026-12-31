@@ -8,8 +8,8 @@ picture, its network, its server, a small feature such as the weapons seen in ot
 hands) and says, for that system alone:
 
 - **What is shared, and where it lives**: the engine, the shooter kit (`genres/shooter`), the
-  classic layer (`games/shooters_edge/classic`, each game's `defs/`), classic enhance (`games/shooters_edge/classicenhance`), the readers
-  (`kits/brush`, `kits/morph`, `kits/progs`), with each file's path, so `make find` and the
+  classic layer (`games/shooters_edge/classic`, each game's `defs/`), classic enhance (`games/shooters_edge/enhance`), the readers
+  (`kits/bsp`, `kits/morph`, `kits/quakec`), with each file's path, so `make find` and the
   file's own `ge:` tags lead on.
 - **What is each game's**: the file of the first classic game's and Quake II's beside it, which
   the next game's copies the shape of.
@@ -107,15 +107,15 @@ a finished port. Plan them in the ledger before the first line of code, with
 ```
  Shooter's Edge shell  games/shooters_edge/  menus · the game picker · browser · remix · hud_style
         │
- game modules          games/shooters_edge/<id>/   one folder a game, the same folders in each:
+ game modules          games/shooters_edge/games/<id>/   one folder a game, the same folders in each:
         │              defs/ (its numbers and pure functions, the only part read from outside),
         │              net/ server/ client/ hud/ menu/ bots/ rules/. A module includes no other
         │              module and is left out of a build by SE_GAMES
         │
- classic enhance       games/shooters_edge/classicenhance/   one classic-enhance switch per effect over the player's packs
- classic layer         games/shooters_edge/classic/ and <id>/defs/   what the classic games share: content
+ classic enhance       games/shooters_edge/enhance/   one classic-enhance switch per effect over the player's packs
+ classic layer         games/shooters_edge/classic/ and games/<id>/defs/   what the classic games share: content
         │                                        layer, protocol family, locs, item roles, looks
- readers and VMs       kits/brush · kits/morph · kits/progs
+ readers and VMs       kits/bsp · kits/morph · kits/quakec
  shooter kit           genres/shooter/          what every shooter shares: move, loop, trace,
         │                                        prediction, controls, demo transport, bot parts
  engine                engine/                   any genre: render, audio, input, console, vfs,
@@ -157,7 +157,7 @@ game written the way the last one was.
 ## Who reads the source
 
 The tree has three licence tiers (AGENTS.md § THREE LICENCE TIERS): the engine and the genre
-kits no shooter owns are MPL-2.0; the shooter's code (`kits/brush`, `morph`, `move`, `rooms`,
+kits no shooter owns are MPL-2.0; the shooter's code (`kits/bsp`, `morph`, `move`, `rooms`,
 `shooter`, `shooterbots`, `classic`, `progs`, `games/shooters_edge` with classic enhance and the
 modules of Quake, QuakeWorld, Quake II and Quake III Arena) is GPL-2.0-or-later; Doom 3's module
 is GPL-3.0-or-later. A port's facts are learnt by where its code LANDS:

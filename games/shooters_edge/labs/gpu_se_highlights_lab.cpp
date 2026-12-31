@@ -1,6 +1,6 @@
 // LAB `se-highlights`: A DEMO'S HIGHLIGHTS AND ITS PLAY BAR. A demo is scanned for its kills
-// (client/demo_scan.hpp) and Shooter's Edge's highlight rules run over them
-// (client/demo_highlights.hpp, on engine/replay/highlights.hpp). By default the demo is the
+// (client/demos/demo_scan.hpp) and Shooter's Edge's highlight rules run over them
+// (client/demos/demo_highlights.hpp, on engine/replay/highlights.hpp). By default the demo is the
 // scripted match (demo_write.hpp's `highlight_match`: a double kill, a long rocket, an air gib in a
 // streak, an annihilated 200 stack, a telefrag, and a long rocket by another player) written as a
 // multiview recording on the fixture halls; `--file=<path>` scans a real one (plain or gzip), and
@@ -10,8 +10,8 @@
 // read, the play bar of each player with highlights (engine/ui/play_bar.hpp, drawn by the CPU
 // raster: the markers, their windows, a tooltip), and, with a GPU, the watched player's view at
 // each of his highlights with the bar over it as the window shows it while paused there (the frames
-// drawn by client/demo_video.hpp, the bar drawn over them), and one highlight (`--clip=N`) cut
-// out as a clip the way `-demovideo --highlight=N` cuts it: a strip of its frames, the animated
+// drawn by client/demos/demo_video.hpp, the bar drawn over them), and one highlight (`--clip=N`)
+// cut out as a clip the way `-demovideo --highlight=N` cuts it: a strip of its frames, the animated
 // GIF and, when the build has the encoders, the WebM, both written beside the report. The scan's
 // counts, the highlights and the bars are deterministic; the GPU's pictures and the times are
 // measured.
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "capture/codecs.hpp"
 #include "gpu/device.hpp"
 #include "lab/gif.hpp"
@@ -38,12 +38,12 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "ui/play_bar.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -248,8 +248,8 @@ void run(gl::Lab& lab) {
   std::vector<std::pair<std::string, std::vector<uint8_t>>> entries = {{"match.mvd", bytes}};
   if (lab.arg("basedir").empty()) {
     std::vector<uint8_t> bsp;
-    if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error)) {
-      lab.fail(error, "Read the reason above. Skill: brush.");
+    if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error)) {
+      lab.fail(error, "Read the reason above. Skill: bsp.");
       return;
     }
     entries.push_back({"maps/halls.bsp", std::move(bsp)});

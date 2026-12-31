@@ -4,15 +4,15 @@
 // ge:summary Tests: Return to Castle Wolfenstein's exit board and its packs' texts by name
 // ge:keywords rtcw hud exit-board mission-stats words translation pickupnames test
 // ge:skill ui testing
-#include "shooters_edge/rtcw/hud/rtcw_hud_exit.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_hud_exit.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/hud/rtcw_words.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_words.hpp"
 
 namespace gc = ge::classic;
 namespace hud = shooters_edge::hud;

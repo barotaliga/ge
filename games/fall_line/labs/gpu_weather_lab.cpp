@@ -1,9 +1,10 @@
-// LAB `weather`: the mountain's skies in the picture (kits/mountain/app/weather_look.hpp and
-// cloud_field.hpp over render/view.hpp's `Weather` and `Clouds`): a seed's map drawn under each of
-// R19's eight kinds in turn, its own weather replaced (a CLEAR day, FAIR heaps, a FLURRY, a HIGH
-// veil, an OVERCAST, a steady SNOW, a STORM and a valley FOG), from a named view, --frames frames
-// at 60 a second up to --at seconds into the run (--lift raises the view's pitch, degrees, to show
-// more of the sky; --turn swings it round to its heading over the frames).
+// LAB `weather`: the mountain's skies in the picture
+// (games/fall_line/kits/mountain/app/weather_look.hpp and cloud_field.hpp over render/view.hpp's
+// `Weather` and `Clouds`): a seed's map drawn under each of R19's eight kinds in turn, its own
+// weather replaced (a CLEAR day, FAIR heaps, a FLURRY, a HIGH veil, an OVERCAST, a steady SNOW, a
+// STORM and a valley FOG), from a named view, --frames frames at 60 a second up to --at seconds
+// into the run (--lift raises the view's pitch, degrees, to show more of the sky; --turn swings it
+// round to its heading over the frames).
 //
 // Beside each: the look's numbers (the sun's pass, the deck's cover, the visual range, the deck
 // overhead hidden, the cloud's layers, the share of the sky its lowest layer covers and the share
@@ -353,10 +354,11 @@ void run(ge::lab::Lab& lab) {
   // The flat light: an overcast's picture has less contrast than the clear day's; the fog's far
   // half less than the clear day's.
   if (spread[4] >= spread[0]) {
-    lab.fail("the overcast's picture is no flatter than the clear day's (" + fixed(spread[4], 1) +
-                 " against " + fixed(spread[0], 1) + " levels of spread)",
-             "Check deck_luminance and sky_irradiance in engine/render/wgsl/frame.wgsl and the "
-             "overcast's row in kits/mountain/app/weather_look.cpp. Skill: render.");
+    lab.fail(
+        "the overcast's picture is no flatter than the clear day's (" + fixed(spread[4], 1) +
+            " against " + fixed(spread[0], 1) + " levels of spread)",
+        "Check deck_luminance and sky_irradiance in engine/render/wgsl/frame.wgsl and the "
+        "overcast's row in games/fall_line/kits/mountain/app/weather_look.cpp. Skill: render.");
   }
   if (far[7] >= far[0]) {
     lab.fail("the fog's far half is no flatter than the clear day's (" + fixed(far[7], 1) +
@@ -369,7 +371,8 @@ const ge::lab::LabSpec kSpec{
     "weather",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "kits/mountain/app/weather_look.hpp and cloud_field.hpp (the mountain's skies) over "
+    "games/fall_line/kits/mountain/app/weather_look.hpp and cloud_field.hpp (the mountain's skies) "
+    "over "
     "render/view.hpp's Weather and Clouds, engine/render/wgsl/frame.wgsl's light, sky and haze "
     "and engine/render/clouds.hpp's layers, in Fall Line's frame",
     "render",

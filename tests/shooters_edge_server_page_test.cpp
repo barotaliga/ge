@@ -13,10 +13,10 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/games/q2/menu/q2_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/server_page.hpp"
-#include "shooters_edge/q2/menu/q2_pages.hpp"
 
 namespace sm = shooters_edge::menu;
 namespace gs = ge::server;

@@ -142,7 +142,7 @@ classic game", "QC" and "the classic protocol", and `make agents-check` holds it
 | `team-messages.md` | Team messages at the modern client's extent (clean-room answers, M18k): each fun sequence's byte and the stock sheet's glyph there, the `^` rule, every percent code's text and its words' settings, the bracketed forms, field widths, hidden counts and message marks, the expansion order, each `f_` trigger's moment and gate, every canned message's text |
 | `ktx-coach.md` | The QuakeWorld match mod's coach (clean-room facts): who may ask, the spectator's election, tracking only the team, chat, what a coach blocks, stepping down, the map change, what is shown |
 
-The recorded-game formats are built (M18h, `games/shooters_edge/client/demo.hpp`) and their note
+The recorded-game formats are built (M18h, `games/shooters_edge/client/demos/demo.hpp`) and their note
 retired. Every fact marked `verify` is checked by a lab before code depends on it.
 
 ## The rules for a note
@@ -167,10 +167,10 @@ clean room). A note keeps what was learned so the next session does not read it 
 
 The labs and the client that need a real map take `--game=<folder>`. The folder is laid out in
 one step from the shareware release 1.06 zip as published, which its licence lets anyone keep and
-pass on (its SHA-256 is `kKnownZips` in `games/shooters_edge/classicenhance/source.hpp`):
+pass on (its SHA-256 is `kKnownZips` in `games/shooters_edge/enhance/source.hpp`):
 
 ```sh
-ge tool classicenhance -- setup https://ftp.gwdg.de/pub/misc/ftp.idsoftware.com/idstuff/quake/quake106.zip \
+ge tool enhance -- setup https://ftp.gwdg.de/pub/misc/ftp.idsoftware.com/idstuff/quake/quake106.zip \
     --basedir=<scratch>/classic --cache=<scratch>/cache
 # then --game=<scratch>/classic/id1
 ```

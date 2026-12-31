@@ -755,7 +755,7 @@ void exits_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotVie
       lo = s.sv.models[mi].mins;
       hi = s.sv.models[mi].maxs;
     } else if (spec && spec->brushes && bm > 0 && bm < spec->brushes->models.size()) {
-      const ge::brush::Model& m = spec->brushes->models[bm];
+      const ge::bsp::Model& m = spec->brushes->models[bm];
       lo = {m.mins[0], m.mins[1], m.mins[2]};
       hi = {m.maxs[0], m.maxs[1], m.maxs[2]};
     } else {

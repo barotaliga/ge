@@ -16,10 +16,10 @@
 
 #include "check.hpp"
 #include "replay/commands.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/remote.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;

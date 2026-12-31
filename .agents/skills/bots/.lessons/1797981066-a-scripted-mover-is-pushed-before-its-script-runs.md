@@ -1,7 +1,7 @@
 ---
 title: A bot left behind by a block a script moves is the frame's order, not the bot
 date: 2026-12-22
-scope: games/shooters_edge/rtcw/server/rtcw_game_rules.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_game_rules.cpp
 concepts: [rtcw, mover, rider, script, frame-order, campaign]
 ---
 

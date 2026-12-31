@@ -1,7 +1,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's servers as the engine's server list reads them
 // ge:keywords rtcw server-list getstatus getservers master rtcw_query match-kind shipped-masters
 // ge:skill net testing
-#include "shooters_edge/rtcw/net/rtcw_list.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_list.hpp"
 
 #include <iterator>
 #include <string>
@@ -9,9 +9,9 @@
 #include <vector>
 
 #include "check.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_masters.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_server_game.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_masters.hpp"
-#include "shooters_edge/rtcw/net/rtcw_server_game.hpp"
 
 namespace gn = ge::net;
 using shooters_edge::net::rtcw_query;

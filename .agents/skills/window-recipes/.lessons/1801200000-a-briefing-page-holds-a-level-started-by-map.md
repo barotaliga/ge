@@ -1,7 +1,7 @@
 ---
 title: A single player level started by a recipe waits on its briefing page
 date: 2026-12-24
-scope: .agents/skills/window-recipes/, games/shooters_edge/rtcw/client/
+scope: .agents/skills/window-recipes/, games/shooters_edge/games/rtcw/client/
 concepts: [recipe, briefing, spdevmap, rtcw, pointer, page-input]
 ---
 

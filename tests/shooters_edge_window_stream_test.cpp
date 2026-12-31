@@ -1,8 +1,8 @@
-// games/shooters_edge/client/window_stream and stream_picture: the window's stream from the START
-// press to the end against the lab's ingest on loopback, no service contacted: frames of a colour
-// scaled on the GPU and read back reach the server with the sound; the LIVE light drawn on the
-// frame after is in none of them; the key is in no setting, no line and nothing sent; a refused key
-// ends the stream with the reason; the page's own calls keep, load and forget a key.
+// games/shooters_edge/client/window/window_stream and stream_picture: the window's stream from the
+// START press to the end against the lab's ingest on loopback, no service contacted: frames of a
+// colour scaled on the GPU and read back reach the server with the sound; the LIVE light drawn on
+// the frame after is in none of them; the key is in no setting, no line and nothing sent; a refused
+// key ends the stream with the reason; the page's own calls keep, load and forget a key.
 //
 // ge:summary Test: the window streamed over loopback, the light unseen by viewers, the key kept out
 // ge:keywords test window-stream live-stream loopback ingest live-light key-store letterbox
@@ -24,8 +24,8 @@
 #include "gpu/target.hpp"
 #include "gpu_support.hpp"
 #include "render/frame.hpp"
-#include "shooters_edge/client/stream_picture.hpp"
-#include "shooters_edge/client/window_stream.hpp"
+#include "shooters_edge/client/window/stream_picture.hpp"
+#include "shooters_edge/client/window/window_stream.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gb = ge::broadcast;

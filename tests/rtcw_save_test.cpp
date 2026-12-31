@@ -1,6 +1,6 @@
-// Return to Castle Wolfenstein's saves (rtcw/server/rtcw_save.hpp): a level saved, loaded and run
-// on is, frame by frame, the level that never stopped; its player gets his body back; what cannot
-// be saved or loaded says why.
+// Return to Castle Wolfenstein's saves (games/rtcw/server/rtcw_save.hpp): a level saved, loaded and
+// run on is, frame by frame, the level that never stopped; its player gets his body back; what
+// cannot be saved or loaded says why.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's saves: played on alike, the player's return
 // ge:keywords rtcw save load digest resume held refused damaged test
@@ -14,8 +14,8 @@
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
 #include "save/file.hpp"
-#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
-#include "shooters_edge/rtcw/server/rtcw_save.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_opening.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_save.hpp"
 
 namespace {
 

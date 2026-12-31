@@ -1,5 +1,5 @@
-// The techs of capture the flag (games/shooters_edge/q2/server/q2_techs.hpp): one of each on the
-// map, one to a player, thrown down and lost, and what each does for the one who has it.
+// The techs of capture the flag (games/shooters_edge/games/q2/server/q2_techs.hpp): one of each on
+// the map, one to a player, thrown down and lost, and what each does for the one who has it.
 //
 // ge:summary Tests Quake II's four techs: the set kept whole, one each, dropping, and each effect
 // ge:keywords q2-techs techs disruptor-shield power-amplifier time-accel autodoc drop-tech test
@@ -7,7 +7,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_techs.hpp"
+#include "shooters_edge/games/q2/server/q2_techs.hpp"
 #include "shooters_edge_q2_ctf_rig.hpp"
 
 namespace {

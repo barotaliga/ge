@@ -3,7 +3,7 @@
 #
 # THE PATCH GRID CHECK (a working-area tool, porting/README.md): every curved patch of a set of
 # maps cut into its drawn grid by Quake III Arena's own patch code (original.c), then run through
-# the game's own stitching and shared-detail passes, and the same by kits/brush's (`brush
+# the game's own stitching and shared-detail passes, and the same by kits/bsp's (`brush
 # grid`), each grid printed as text by both (its size, every line's level
 # of detail, every vertex's place, coordinates, normal and colour, a float as its 32 bits) and the
 # two texts held to each other.
@@ -11,7 +11,7 @@
 #   porting/parity/q3-patches/run.sh <quake3 checkout> <map.bsp>...
 #
 # The checkout is the reference beside this one (porting/README.md names it); the maps are the
-# player's own, unpacked from their packs to a scratch folder. Needs `brush` built (cmake --build
+# player's own, unpacked from their packs to a scratch folder. Needs `bsp` built (cmake --build
 # build/debug --target brush; PRESET picks another). Prints a line a map and the totals, and exits
 # 1 when any grid differs; the differing pair stays in the work folder (WORK, a temporary folder
 # by default).

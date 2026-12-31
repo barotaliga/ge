@@ -13,21 +13,21 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooter/rjump_assist.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 br::Entity entity(std::initializer_list<std::pair<std::string, std::string>> pairs) {
@@ -43,9 +43,9 @@ std::vector<uint8_t> pack(const std::vector<std::pair<std::string, std::vector<u
   return out;
 }
 
-const ge::progs::Progs& baseline() {
-  static const ge::progs::Progs p = [] {
-    ge::progs::Progs out;
+const ge::quakec::Progs& baseline() {
+  static const ge::quakec::Progs p = [] {
+    ge::quakec::Progs out;
     std::string error;
     CHECK_MSG(cl::baseline_progs(out, error), error);
     return out;

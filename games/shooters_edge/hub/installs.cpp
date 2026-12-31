@@ -16,9 +16,9 @@
 #include <system_error>
 #include <utility>
 
-#include "gamecli/gamecli.hpp"
-#include "shooters_edge/client/install_search.hpp"
-#include "shooters_edge/client/settings.hpp"
+#include "cli/game/gamecli.hpp"
+#include "shooters_edge/client/content/install_search.hpp"
+#include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::hub {

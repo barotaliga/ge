@@ -2,7 +2,7 @@
 //
 // ge:summary A pack's names led to the cache's files, each halved to a page's size and packed once
 // ge:keywords hub finer pack_picture halve jpeg zstd relief glow alpha gfx-wad map-textures
-// ge:skill net classicenhance
+// ge:skill net enhance
 // ge:test tests/shooters_edge_hub_finer_test.cpp
 #include "shooters_edge/hub/finer.hpp"
 
@@ -14,7 +14,7 @@
 #include <optional>
 
 #include "assets/image.hpp"
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "capture/jpeg.hpp"
 #include "core/side_work.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
@@ -169,10 +169,10 @@ void texture(FinerNames& out, const std::string& name) {
 void add_map(const client::SearchPath& files, const std::string& name, FinerNames& out) {
   std::vector<uint8_t> store;
   std::string why;
-  ge::brush::Map map;
+  ge::bsp::Map map;
   const std::span<const uint8_t> bytes = ge::classic::content::find_file(files, name, store);
-  if (bytes.empty() || !ge::brush::read_bsp(bytes, &map, &why)) return;
-  for (const ge::brush::Texture& t : map.textures)
+  if (bytes.empty() || !ge::bsp::read_bsp(bytes, &map, &why)) return;
+  for (const ge::bsp::Texture& t : map.textures)
     if (!t.sky && !t.name.empty()) texture(out, t.name);
 }
 

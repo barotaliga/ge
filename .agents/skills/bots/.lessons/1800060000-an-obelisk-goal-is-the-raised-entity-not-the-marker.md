@@ -1,7 +1,7 @@
 ---
 title: An obelisk's goal is tied to the entity the rules raised, not the map's marker
 date: 2026-12-10
-scope: games/shooters_edge/q3/server/q3_brain_arena.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_arena.cpp
 concepts: [team-arena, overload, obelisk, goal-entity, se-q3-brain, m96f]
 ---
 The bot folder's "Red Obelisk" item is a map entity (`team_redobelisk`), but that is only the

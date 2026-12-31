@@ -4,7 +4,7 @@
 // ge:summary Test: a guest monster stands in, strikes, shoots, flinches, dies and shows its frames
 // ge:keywords test rtcw classic-remix sv_monsters guest monster blow shot flinch death frame
 // ge:skill classic shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_guest.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_guest.hpp"
 
 #include <algorithm>
 #include <string>
@@ -12,7 +12,7 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_pit.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_frame.hpp"
 
 namespace gc = ge::classic;
 namespace sh = ge::shooter;

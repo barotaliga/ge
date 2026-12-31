@@ -4,7 +4,7 @@
 //
 // ge:summary Test: a pack's enhanced pictures found by its names, packed, and read on a page
 // ge:keywords test hub finer finer_names finer_paths finer_of halved glow relief round-trip
-// ge:skill net classicenhance testing
+// ge:skill net enhance testing
 #include "shooters_edge/hub/finer.hpp"
 
 #include <algorithm>
@@ -15,8 +15,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
@@ -47,7 +47,7 @@ bool near(int a, int b) { return a - b <= 4 && b - a <= 4; }
 shooters_edge::client::SearchPath one_map() {
   std::vector<uint8_t> map, pack;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &map, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &map, &error));
   CHECK(ge::vfs::write_pak({{"maps/hall.bsp", map}}, &pack, &error));
   shooters_edge::client::SearchPath files;
   CHECK_MSG(shooters_edge::client::add_archive(files, "pak0.pak", std::move(pack), error), error);
@@ -65,11 +65,11 @@ TEST(a_pack_s_names_lead_to_the_cache_s_folders) {
   const hub::FinerNames of = hub::finer_names(files, names);
   std::vector<uint8_t> store;
   std::string error;
-  ge::brush::Map map;
-  CHECK(ge::brush::read_bsp(shooters_edge::client::find_file(files, "maps/hall.bsp", store), &map,
-                            &error));
+  ge::bsp::Map map;
+  CHECK(ge::bsp::read_bsp(shooters_edge::client::find_file(files, "maps/hall.bsp", store), &map,
+                          &error));
   size_t drawn = 0;
-  for (const ge::brush::Texture& t : map.textures)
+  for (const ge::bsp::Texture& t : map.textures)
     if (!t.name.empty() && !t.sky) {
       CHECK(of.textures.contains(ge::classic::safe_name(t.name)));
       drawn++;

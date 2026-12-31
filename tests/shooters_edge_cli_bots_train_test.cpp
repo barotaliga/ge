@@ -15,15 +15,15 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "gamecli/gamecli.hpp"
+#include "cli/game/gamecli.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/client/demo_rows.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_rows.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"
@@ -67,7 +67,7 @@ fs::path setup() {
   fs::remove_all(root);
   std::vector<uint8_t> bsp, pak;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);
   write(root / std::string(cc::q1_profile().base_dir) / "pak0.pak", pak);
@@ -188,7 +188,7 @@ TEST(a_map_the_install_lacks_is_found_in_map_dirs_zipped_or_loose) {
 
   std::vector<uint8_t> bsp;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error),
             error);
   std::vector<uint8_t> pak;
   CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &pak, &error), error);

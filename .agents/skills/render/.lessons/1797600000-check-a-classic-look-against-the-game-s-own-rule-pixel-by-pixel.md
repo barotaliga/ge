@@ -1,13 +1,13 @@
 ---
 title: Check a classic look against the game's own light rule pixel by pixel, not by mean luma
 date: 2026-11-21
-scope: kits/brush/app/bsp.wgsl
+scope: kits/bsp/app/bsp.wgsl
 concepts: [classic, brightness, tone-curve, toe, display, palette-grade, q2, formula, murky, post]
 ---
 
 "Quake II looks dark and murky" survived a mean-luma check (classic and modern agreed at about
 32) because both looks were wrong the same way. The `se-q2` lab's `<map>-formula` shot draws the
-game's rule on the CPU (`brush/labs/textured_view.hpp` with `palette_glows` false, `coloured_light`
+game's rule on the CPU (`bsp/labs/textured_view.hpp` with `palette_glows` false, `coloured_light`
 true, `gamma` 1; the world's own surfaces only, since the GPU's world pass leaves the doors to the
 entities) between the two looks, and the median per-pixel ratio found three faults a mean hid:
 the Khronos neutral tone curve's TOE (`x - 6.25 x^2` under 0.08) takes the least channel of a dark

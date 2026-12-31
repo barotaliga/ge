@@ -1,7 +1,7 @@
 ---
 title: An eye under a classic map's lava needs a pit deeper than a player stands
 date: 2026-11-09
-scope: engine/render/lava.wgsl, games/shooters_edge/client/world_extras.cpp
+scope: engine/render/lava.wgsl, games/shooters_edge/client/world/world_extras.cpp
 concepts: [lava, from-below, eye-under, under-reach, goo, se-client, views, start-map]
 ---
 
@@ -11,7 +11,7 @@ surface and the view from below never draws. The shareware `start` map's pit is 
 `se-client --game=<id1> --map=start --views="1544,2470,-104,90,0;1544,2420,-104,90,-35"` stands the
 player on its floor with the eyes 0.6 m under. Find such pits by reading the map's leaves for
 contents -5 (lava), -4 (slime) and taking the deepest boxes. A map unit is 0.025 m
-(`brush::kUnitM`), so a 3 m reach is 120 units.
+(`bsp::kUnitM`), so a 3 m reach is 120 units.
 
 The player asked for lava as a see-through goo from inside but the surface overhead opaque ("just
 hell"): a see-through skin read as wrong. Keep a liquid's surface from below its own look, and let

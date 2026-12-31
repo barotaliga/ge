@@ -5,7 +5,7 @@
 //
 // ge:summary Tests the own-maps job stopped at work: whole files only, nothing begun after it
 // ge:keywords test own-maps own_maps_stop background job program-exit shutdown
-// ge:skill classicenhance testing
+// ge:skill enhance testing
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/own_maps_job.hpp"
+#include "shooters_edge/client/world/own_maps_job.hpp"
 #include "temp_dir.hpp"
 
 namespace cl = shooters_edge::client;
@@ -33,10 +33,10 @@ void set_cache(const std::string& at) {
 }
 
 // `count` of the player's own pictures, no two alike.
-std::vector<ge::brush::MapPicture> own_pictures(size_t count, uint8_t first) {
-  std::vector<ge::brush::MapPicture> out(count);
+std::vector<ge::bsp::MapPicture> own_pictures(size_t count, uint8_t first) {
+  std::vector<ge::bsp::MapPicture> out(count);
   for (size_t n = 0; n < count; ++n) {
-    ge::brush::MapPicture& p = out[n];
+    ge::bsp::MapPicture& p = out[n];
     p.name = "wall" + std::to_string(first + n);
     p.own = true;
     p.rgba_width = p.rgba_height = 16;
@@ -68,7 +68,7 @@ TEST(a_job_stopped_at_work_leaves_whole_files_and_begins_no_more) {
   const fs::path root = fs::temp_directory_path() / "ge_se_own_maps_job_test";
   ge::test::clear_dir(root);
   set_cache(root.string());
-  std::vector<ge::brush::MapPicture> pictures = own_pictures(64, 10);
+  std::vector<ge::bsp::MapPicture> pictures = own_pictures(64, 10);
   cl::lay_own_maps(pictures);
   // The threads are on the grower once the first picture is being kept.
   for (int i = 0; i < 6000 && !kept_one(root); ++i)
@@ -76,7 +76,7 @@ TEST(a_job_stopped_at_work_leaves_whole_files_and_begins_no_more) {
   cl::own_maps_stop();
   const size_t made = files_in(root);
   CHECK(made > 0 && made < pictures.size());
-  std::vector<ge::brush::MapPicture> later = own_pictures(4, 100);
+  std::vector<ge::bsp::MapPicture> later = own_pictures(4, 100);
   cl::lay_own_maps(later);
   cl::own_maps_stop();  // and a second time is no harm
   CHECK(files_in(root) == made);

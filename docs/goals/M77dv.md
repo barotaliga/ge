@@ -27,7 +27,7 @@ A lift row from M77cj, for a session that has not read version 3 source. Behavio
 
 - *A recording's packs.* The window already followed a recording's program (`demo_folder`, M77ba);
   `-demovideo` now does too, before it opens a sound or a picture (`demo_program`,
-  `client/timedemo.hpp`; `tests/shooters_edge_demo_kept_test.cpp`). The `.dm_60` recording of
+  `client/demos/timedemo.hpp`; `tests/shooters_edge_demo_kept_test.cpp`). The `.dm_60` recording of
   mp_beach becomes a video with only the retail packs in place.
 - *Foreseen steps.* An answer whose player clock has not moved is no miss
   (`RunAhead::weighed_time`; `tests/gen3_run_ahead_test.cpp`).

@@ -125,8 +125,8 @@ std::vector<Vec3f> spread(const std::vector<Vec3f>& places, size_t count) {
 
 }  // namespace
 
-bool lay_items(const ge::brush::Map& map, std::span<const ItemKind> kinds,
-               std::vector<LaidItem>& out, std::string& error) {
+bool lay_items(const ge::bsp::Map& map, std::span<const ItemKind> kinds, std::vector<LaidItem>& out,
+               std::string& error) {
   out.clear();
   WayMap m;
   WayMapMode mode;

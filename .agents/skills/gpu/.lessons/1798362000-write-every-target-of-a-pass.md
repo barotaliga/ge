@@ -1,7 +1,7 @@
 ---
 title: A shader drawn into a pass with two targets writes both, even one whose write mask is none
 date: 2026-12-27
-scope: kits/brush/app/ground_shades.wgsl
+scope: kits/bsp/app/ground_shades.wgsl
 concepts: [write-mask, motion, targets, lavapipe, taa, blocks]
 ---
 

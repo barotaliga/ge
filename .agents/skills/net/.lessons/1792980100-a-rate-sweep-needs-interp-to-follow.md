@@ -1,7 +1,7 @@
 ---
 title: A lower update rate needs the interpolation delay to follow it
 date: 2026-10-23
-scope: engine/net/replicate_client.cpp, engine/cli/net.cpp
+scope: engine/net/replicate_client.cpp, engine/cli/ge/net.cpp
 concepts: [replicate, update-rate, interp, interpolation, sweep, rewind]
 ---
 

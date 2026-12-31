@@ -223,7 +223,8 @@ void hold_classic(ge::console::Cvars& cvars, bool on) {
 // given its hold. Settings registered below the classic layer are marked here by name: the
 // engine's crosshair tint and see-through (a later client's; each game's spelling is a synonym of
 // these) and the held weapon's breath (view/hand.cpp), each held at its default (the game's own).
-// The view's own (v_body, v_breath) are marked where the view registers them (client/present.cpp).
+// The view's own (v_body, v_breath) are marked where the view registers them
+// (client/view/present.cpp).
 void add_classic(ge::console::Console& con) {
   auto& cv = con.cvars();
   if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());

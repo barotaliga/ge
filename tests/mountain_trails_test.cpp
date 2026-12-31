@@ -1,7 +1,7 @@
-// kits/mountain/app/trails.hpp: the trail map. The fine window centres on its grid and moves
-// once the camera leaves its middle half; a stamp's reach is tested against a square. On a device
-// (skipped without one): a stamp lands in the fine map with its cross-section (the root of its
-// depth on the axis, falling off across it, the berm beside it, the floor pressed), two stamps
+// games/fall_line/kits/mountain/app/trails.hpp: the trail map. The fine window centres on its grid
+// and moves once the camera leaves its middle half; a stamp's reach is tested against a square. On
+// a device (skipped without one): a stamp lands in the fine map with its cross-section (the root of
+// its depth on the axis, falling off across it, the berm beside it, the floor pressed), two stamps
 // over one texel keep the deeper, a narrow stamp lands in the coarse map faint, more stamps than a
 // draw carries are drawn all the same, and a window moved away and back is redrawn from the
 // history to the same texels.

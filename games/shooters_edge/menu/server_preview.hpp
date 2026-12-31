@@ -7,8 +7,8 @@
 // before or after, UP and DOWN pick a player, ENTER joins, SPACE goes back to the list.
 //
 // The window gives what only it has (`ServerPreview`): the pictures of the maps
-// (client/map_pictures.hpp) and the loaded game's board (client/board_draw.hpp). Without the board
-// the players stand in rows of the page's letters.
+// (client/content/map_pictures.hpp) and the loaded game's board (client/hud/board_draw.hpp).
+// Without the board the players stand in rows of the page's letters.
 //
 // ge:summary The selected server's map over the window with the game's scoreboard on it, live
 // ge:keywords server-preview space map-picture intermission-camera scoreboard join-a-game live

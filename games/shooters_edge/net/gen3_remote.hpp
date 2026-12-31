@@ -73,8 +73,8 @@
 #include <vector>
 
 #include "core/num_text.hpp"
-#include "forward/forward.hpp"
 #include "gen3/text.hpp"
+#include "hops/forward/forward.hpp"
 #include "hud/net_graph.hpp"
 #include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/classic/rulesets.hpp"

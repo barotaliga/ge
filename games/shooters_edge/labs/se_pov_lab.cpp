@@ -1,5 +1,5 @@
 // LAB `se-pov`: EVERY PLAYER'S OWN CLIENT RECORDING, WRITTEN BY THE SERVER (sv_demo_pov,
-// q1/net/qw_pov_record.hpp), HELD TO THE ONE HIS OWN CLIENT KEPT. A match of bots, each a
+// games/q1/net/qw_pov_record.hpp), HELD TO THE ONE HIS OWN CLIENT KEPT. A match of bots, each a
 // QuakeWorld client of our server over the simulated network (bot/q1/match.hpp), every client
 // recording its own game from before it connects while the server writes one file a player. With
 // `--basedir` the match is on a map of a game folder (dm2 by default); without it, on the fixture
@@ -31,15 +31,15 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/plot.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 
 namespace {
 
@@ -216,12 +216,11 @@ void run(gl::Lab& lab) {
       return;
     }
     bytes.assign(f.begin(), f.end());
-  } else if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes,
-                                   &error)) {
-    lab.fail("se-pov: the fixture halls: " + error, "next: run tests/brush_write_test.cpp");
+  } else if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error)) {
+    lab.fail("se-pov: the fixture halls: " + error, "next: run tests/bsp_write_test.cpp");
     return;
   }
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
     lab.fail("se-pov: the baseline mod: " + error,
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
@@ -403,7 +402,7 @@ const gl::LabSpec kSpec{
     "se-pov",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "q1/net/qw_pov_record.hpp: the server's recording of each player's view (sv_demo_pov) "
+    "games/q1/net/qw_pov_record.hpp: the server's recording of each player's view (sv_demo_pov) "
     "against the player's own client recording",
     "replay",
     "Is the file the server writes of each player's view the recording his own client keeps, "

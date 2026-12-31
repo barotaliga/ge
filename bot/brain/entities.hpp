@@ -1,5 +1,5 @@
 // A MAP'S ENTITIES AS THE BOTS READ THEM: the map's entity text (`{ "key" "value" ... }` blocks)
-// split into blocks of pairs in the text's order (kits/brush's `parse_entities`, which every
+// split into blocks of pairs in the text's order (kits/bsp's `parse_entities`, which every
 // map the kit loads has passed), a block's value by key, and whether anything fires a name.
 //
 // ge:summary A map's entity text as blocks of key/value pairs, and a block's value by key
@@ -12,12 +12,12 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooterbots/kit.hpp"
 
 namespace ge::shooterbots {
 
-using EntityBlock = ge::brush::Entity;
+using EntityBlock = ge::bsp::Entity;
 
 // Splits `text` into blocks; false with `error` (the line and what to fix), `blocks` then empty.
 bool parse_entity_text(const char* text, std::vector<EntityBlock>& blocks, std::string& error);

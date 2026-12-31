@@ -1,7 +1,7 @@
 // LAB `se-people`: HOW PLAYERS SPEND A TEAM MATCH, read off multiview recordings (people's or our
 // bots'), by the same rules for both, so a bot's numbers are set beside people's measured alike.
-// Every `.mvd` in `--dir` (or `--file`) is read frame by frame (client/demo.hpp) and each player
-// sampled alive every `--every` seconds of the match:
+// Every `.mvd` in `--dir` (or `--file`) is read frame by frame (client/demos/demo.hpp) and each
+// player sampled alive every `--every` seconds of the match:
 //
 // - IN VIEW: an enemy alive within the bots' sight range (4096 units) with a clear line from the
 //   player's eye to the enemy's head or middle through the map's world (hull 0), whichever way the
@@ -67,7 +67,7 @@
 
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -75,8 +75,8 @@
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/areas_read.hpp"
 #include "shooters_edge/labs/blast_read.hpp"
 #include "shooters_edge/labs/bumps_read.hpp"
@@ -1112,9 +1112,9 @@ void read_one(std::vector<uint8_t> bytes, const la::StudyMap& m, double every, f
 // A short match of our bots on the fixture halls, recorded: what the lab reads without a demo.
 bool bots_match(std::vector<uint8_t>& mvd, std::string& error) {
   std::vector<uint8_t> bytes;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bytes, &error))
+  if (!ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bytes, &error))
     return false;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) return false;
   cn::TeamMatchOptions o;
   o.map = bytes;

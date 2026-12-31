@@ -1,7 +1,7 @@
 ---
 title: The window's own game is heard by giving the demo players a DemoState built off the server
 date: 2026-11-07
-scope: games/shooters_edge/client/listen_sound.cpp, games/shooters_edge/client/listen.cpp, games/shooters_edge/client/demo_sound.cpp
+scope: games/shooters_edge/client/listen/listen_sound.cpp, games/shooters_edge/client/listen/listen.cpp, games/shooters_edge/client/demos/demo_sound.cpp
 concepts: [listen-sound, demo-sound, static-sound, ambient, listener, sound-event]
 ---
 

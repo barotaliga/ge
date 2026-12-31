@@ -1,7 +1,7 @@
 ---
 title: A recording a stopped voice read is still read for its fade; free it only when Synth::reads is false
 date: 2026-11-09
-scope: engine/audio/synth.hpp, games/shooters_edge/client/demo_sound.hpp, games/shooters_edge/client/demo_heard.cpp
+scope: engine/audio/synth.hpp, games/shooters_edge/client/demos/demo_sound.hpp, games/shooters_edge/client/demos/demo_heard.cpp
 concepts: [pcm, sample-stop, use-after-free, audio-thread, retired-sounds, escape, playdemo]
 ---
 

@@ -1,7 +1,7 @@
 ---
 title: A page two games share measures through the letters each lends, and its checks run at both kinds
 date: 2026-12-27
-scope: engine/ui/list_page.cpp, engine/browser/browser_draw.cpp, engine/replay/recordings_page_look.cpp
+scope: engine/ui/list_page.cpp, engine/serverlist/browser_draw.cpp, engine/replay/recordings_page_look.cpp
 concepts: [list-page, page-letters, one-width-letters, columns, narrow-window, compiler-differences]
 ---
 
