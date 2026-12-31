@@ -204,7 +204,7 @@ scene "Everything they do"
   rook holds shotgun                  # or: holds nothing
   rook fires at crate
   crate moves to 60 200 40 over 3 evenly     # carried, not walked: a lift, a flying thing
-  rook jumps to roof high 60          # one throw through the air, its top 60 over the higher end
+  rook jumps to desk high 60          # one throw through the air, its top 60 over the higher end
   rook stands                         # stops what it is doing
   rook leaves                         # gone from the scene
 ```
