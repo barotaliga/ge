@@ -63,6 +63,8 @@ struct AvExportOptions {
   int speed = 9;                  // av1: libaom's realtime speed, 7..11
   int threads = 4;                // av1: the encoder's threads
   int audio_bitrate = 128000;     // av1: Opus's bits a second
+  double key_seconds = 2;         // between two key pictures
+  bool edit_list = true;          // matroska.hpp's
 };
 
 // The sample step `at`'s events sound at: (at - from) * rate / hz, rounded.

@@ -1,0 +1,137 @@
+// FILMS PLAYED AND SAVED FROM THE CONSOLE (docs/movies.md § Playing one): the commands and the one
+// call a windowed game makes. Whoever writes a film keeps the game open beside the text: saved, the
+// film goes on from the same moment with its new words, and a line that does not read is named
+// while the last good film stays up.
+//
+//   movie_play <file> [time]    a .ges or .gesz of the movies folder, or by path
+//   movie_stop    movie_pause   again: on
+//   movie_seek <time>           2:05, or +5 and -5 from here
+//   movie_speed <n>             0.25 to look closely
+//   movie_where                 the time, the shot, and where the camera is as the film writes it
+//   movie_save <file> [upload|editor] [size] [from] [to]    1080p60, 4k60, 2560x1440@30
+//   movie_pack <file>           the film and its files as one .gesz beside it
+//   movie_list
+//   movie_scene <scene> [once]  that scene over and over while its lines are changed; `all`: on
+//   movie_still [time] [size]   a picture of now, or of a time, in movies/stills
+//   movie_sheet [film] [scene <scene>] [cuts|<n>]    many on one picture, labelled
+//   movie_has <file>            what the game has for it: figures, animations, effects, recordings
+//   movie_then <command>        once what was asked is done (a script: movie_then quit)
+//
+// A GAME makes one with its `MovieHost` and calls `frame` once a picture: what it returns is the
+// moment to draw in place of its own view; null is its own view again.
+//
+// ge:summary Console commands that play, seek, save and pack a .ges film, with the game's hooks
+// ge:keywords movie_play movie_seek movie_pause movie_save movie_pack movie_speed movie_where
+// ge:keywords movie_scene movie_still movie_sheet movie_has movie_then contact-sheet
+// ge:keywords movie deck console host live-reload machinima preview
+// ge:skill movie console
+// ge:test tests/movie_deck_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "console/console.hpp"
+#include "movie/film.hpp"
+#include "movie/look.hpp"
+#include "movie/pack.hpp"
+#include "movie/shots.hpp"
+
+namespace ge::movie {
+
+struct MovieHost {
+  // Why no film may play now (joined to a server someone else runs, a competition's rules), in a
+  // player's words; "" when it may. Asked every picture.
+  std::function<std::string()> refuses;
+  enum class Load : uint8_t { loading, ready, failed };
+  // The film's map loaded and the stage filled, its settings already in force. Asked every picture
+  // until it is ready; again when the film's words changed.
+  std::function<Load(const Script&, const FilmFiles&, Stage&, std::string& why)> stage;
+  // The settings a film may have besides the engine's own answer (look.hpp); null: that.
+  Allows allows;
+  // The game's own view back; its settings already are.
+  std::function<void()> left;
+  std::function<void()> to_game;                  // the console and the menus closed
+  std::function<std::filesystem::path()> folder;  // the game's: films are in `movies` in it
+  audio::Synth* synth = nullptr;                  // what is heard now; null: a silent film
+  // Drawing and the game's own sounds for a film being saved, and a file of the game's (a sound).
+  FilmHooks hooks;
+};
+
+class MovieDeck {
+ public:
+  MovieDeck(console::Console& console, MovieHost host);
+  ~MovieDeck();
+  MovieDeck(const MovieDeck&) = delete;
+  MovieDeck& operator=(const MovieDeck&) = delete;
+
+  // `dt` seconds on. Null: no film is up.
+  const Moment* frame(double dt);
+  void close();
+
+  bool playing() const { return phase_ == Phase::playing; }
+  bool saving() const { return save_ != nullptr; }
+  const Plan* plan() const { return plan_.get(); }
+  double at() const { return at_; }
+
+ private:
+  enum class Phase : uint8_t { off, loading, playing };
+  struct Kept {  // a film let go that the synth still reads
+    std::unique_ptr<Plan> plan;
+    std::unique_ptr<Soundtrack> track;
+  };
+  void play(const console::Args& a);
+  void seek(const std::string& word);
+  void where();
+  void save(const console::Args& a);
+  void pack(const std::string& word);
+  void list();
+  void scene(const console::Args& a);
+  void still_of(const console::Args& a);
+  void sheet(const console::Args& a);
+  void has() const;
+  void begin(const console::Args& a, const std::string& film);
+  void take_sheet();
+  void done();
+  FilmHooks hooks() const;
+  std::filesystem::path free_name(const std::string& folder, const std::string& name,
+                                  const char* ending) const;
+  void stage();
+  void read_look();
+  void end(const std::string& why);
+  void let_go();
+  std::filesystem::path find(const std::string& word) const;
+  Stems stems() const { return {host_.synth, host_.synth, host_.synth}; }
+
+  console::Console& console_;
+  MovieHost host_;
+  Phase phase_ = Phase::off;
+  FilmFiles files_;
+  std::filesystem::path file_;
+  Script script_;
+  FilmLook look_;
+  std::unique_ptr<Plan> plan_;
+  std::unique_ptr<Soundtrack> track_;
+  std::vector<Kept> kept_;
+  std::unique_ptr<SaveFilm> save_;
+  FilmOptions save_as_;
+  bool save_asked_ = false;
+  // What was asked of a film not staged yet, or again as its text changes.
+  std::string scene_, save_scene_;
+  bool once_ = false, starting_ = false;
+  std::string sheet_scene_;
+  Look sheet_look_;
+  bool sheet_asked_ = false, has_asked_ = false, close_after_ = false;
+  std::unique_ptr<Sheet> sheet_;
+  std::string then_;
+  Moment now_;
+  double at_ = 0, speed_ = 1, since_look_ = 0;
+  bool paused_ = false;
+};
+
+}  // namespace ge::movie

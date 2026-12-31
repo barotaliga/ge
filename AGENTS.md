@@ -69,6 +69,7 @@ updates that row's status file (`docs/goals/<row>.md`) in its PR.
 | [`docs/hub.md`](docs/hub.md) | The hub (M56): a community's website of every live game and demo; the master, the status record, the poller, the JSON API, the pages, the archive by hash, watching in a browser, the plan |
 | [`docs/demo-metadata/`](docs/demo-metadata/README.md) | The standard for what a recording says about itself (M164): one JSON format for every game, for one demo or an index of a folder; its JSON Schema and examples |
 | [`docs/ged.md`](docs/ged.md) | The engine's own recordings byte by byte, `.ged` and `.geds`, and where they keep their description of themselves; the demo metadata standard names neither |
+| [`docs/movies.md`](docs/movies.md) | The movie maker (M197): films as `.ges` text files, staged or cut from demos: scenes, cameras and lenses, configs, sound, playing, saving for a video site or an editor, the `.gesz`, what a game hands in |
 | [`docs/tv.md`](docs/tv.md) | TV, proxy and forward for every game (M57): the four pieces and their names, the layers, the replay file version 2 and its tracks, the field codec and what it measured, the decisions |
 | [`docs/accounts.md`](docs/accounts.md) | Accounts and stats (M59): one account across every game, names reserved, tickets for our clients and codes for classic ones, the login settings, the match report, the hub's player pages |
 | [`docs/sebot.md`](docs/sebot.md) | The standalone bots (M100): `sebot`, a program that joins any server as a client; the tree, a bot's world, brains, voice and teamsays, `bot.cfg`, how a game starts bots, labs and training |
@@ -421,6 +422,7 @@ characters.
 | `window-recipes` | Driving a game's window with no one at the keyboard: a recipe cfg (`sleep`, `menu_press`, `menu_select`, `menu_list`, screenshots, `condump`), the runner, checking menus against live or local servers |
 | `engine/console/` | The console (`ge::console`, `docs/console.md`): cvars and their tiers, the console language, aliases, binds, cfg files, the drop-down console's model | `console` |
 | `engine/replay/` | Replays (`ge::replay`, `docs/replays.md`): a run watched again off its input log, the keyframes a seek starts from (the game's `Run::clone`), the player's seek in a step budget, the transport | `replay` |
+| `engine/movie/` | The movie maker (`ge::movie`, `docs/movies.md`): a film's text file (`.ges`) as a timeline, any moment a pure function of time; its look, sounds, words and files; played from the console, saved as a video | `movie` |
 | `engine/tv/` | TV (`ge::tv`, `docs/tv.md`): a match's replay file stream from a source, held by a delay in game time, fanned out to viewers and relays; chat up, the tree's count; over engine/net; the trial | `replay`, `net` |
 | `engine/account/` | Player accounts (`ge::account`, `docs/accounts.md`): the store a master keeps, names reserved by a key folded per game, Argon2id secrets, one-time login codes, the throttle, its log | `net` |
 | `engine/save/` | Saves (`ge::save`, `docs/saves.md`): the save file (header, meta, tagged versioned chunks, directory, XXH64), the state described once for its writer and reader | `save` |
@@ -628,6 +630,7 @@ and the directories agree.
 | `perf` | Any optimisation, a benchmark, a profile, a cost claim |
 | `agent-interface` | Diagnostics wording, consumer skills, the `ge` CLI (M12) |
 | `detail` | `engine/detail`: bevels on brush edges (exposed, buried, thin, flat), the receivers grid, decals (scorch and its embers, bullet holes, blood; masks, the atlas, the clip, the pool, ageing), the marks of a game's events (`shot_hit`, `bleed` by health lost), a surface's class by its texture's name, the test hall and the `detail-*` labs; the M42 rows |
+| `movie` | `engine/movie`: films in the game (machinima, frag movies): the `.ges` file, scenes from demos, cameras and lenses, configs, voices and music, subtitles, `movie_` commands, `.gesz`, saving an `.mp4` or a lossless `.mov`, what a game hands in; the M197 and M198 rows |
 | `water` | Water and wind: `engine/wind` (the field, gusts, the log-law profile, shelter, local sources), `engine/water` and its passes as M24's rows land (bodies, waves, floating, swimming, colour, flow), their labs |
 | `grass` | Grass: `engine/grass` (kinds and recipes, covers from a heightfield or a mesh's floors, the blade scatter, the sway in the engine's wind) and `engine/render/grass` (the GPU scatter, thinning, the blades drawn), their labs |
 | `bots` | Anything a bot decides: `engine/ai`, the decision record every bot writes, `Run::trace`, `ge why`, making a bot more human, paths and thinking on a schedule (M16) |

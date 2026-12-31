@@ -41,6 +41,7 @@ router's Skills table and the directories against each other.
 | `texture-references` | Gather techniques from reference textures: scratch-only references, sheets, the missing techniques built, recipes steered with `texgen-compare`, nothing copied or named |
 | `input` | Input devices: keyboards, raw mice, gamepads, wheels and pedals, sticks, touch; actions, bindings, rebinding, feedback, the event log |
 | `camera` | The camera: poses, followers, the rigs (first person, boom, mounted, orbit, planted, free), shake and comfort, transitions, the stack, the camera labs |
+| `movie` | Films in the game: the `.ges` file, stills and sheets, scenes from demos, cameras and lenses, sound, subtitles, the `.gesz`, saving a video |
 | `gpu` | The native GPU device over Dawn: device, feature tiers, resources, the pipeline manifest, WGSL |
 | `render` | The pass table, a pass's two halves, the rules that keep a frame fast, captures and prices |
 | `assets` | Authored models: the glTF loader, posing and skinning, the `models` lab, Blender exports |

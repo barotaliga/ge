@@ -1,0 +1,596 @@
+// The movie commands and a film played picture by picture (deck.hpp).
+//
+// ge:summary movie_play and the rest: staged, played, reloaded as it is written, saved, packed
+// ge:keywords movie deck movie_play movie_save movie_seek reload staged
+// ge:skill movie console
+// ge:test tests/movie_deck_test.cpp
+#include "movie/deck.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
+
+#include "core/math.hpp"
+#include "core/safe_path.hpp"
+#include "lab/png.hpp"
+
+namespace ge::movie {
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr double kLookEvery = 0.5;  // seconds between two looks at the film's file
+
+template <class... A>
+std::string words(const char* format, A... a) {
+  std::array<char, 300> out{};
+  std::snprintf(out.data(), out.size(), format, a...);
+  return out.data();
+}
+
+fs::path path_of(std::string_view s) { return {std::u8string(s.begin(), s.end())}; }
+std::string words_of(const fs::path& p) {
+  const auto s = p.u8string();
+  return {s.begin(), s.end()};
+}
+std::string word(const console::Args& a, size_t i) {
+  return i < a.words.size() ? a.words[i] : std::string();
+}
+std::string clock(double t) {
+  return words("%d:%05.2f", static_cast<int>(t) / 60, t - 60 * (static_cast<int>(t) / 60));
+}
+
+}  // namespace
+
+MovieDeck::MovieDeck(console::Console& console, MovieHost host)
+    : console_(console), host_(std::move(host)), look_(console, host_.allows) {
+  using console::Args;
+  using console::Console;
+  const auto add = [&](const char* name, const char* help, auto run) {
+    console_.add_command(name, help, [run](Console&, const Args& a) { run(a); });
+  };
+  add("movie_play",
+      "<file> [time]: plays a film of the movies folder. Save its text and it goes on "
+      "from the same moment.",
+      [this](const Args& a) { play(a); });
+  add("movie_stop", "Stops the film.", [this](const Args&) {
+    if (phase_ == Phase::off) return console_.print("No film is playing.");
+    end("Film stopped.");
+  });
+  add("movie_pause", "Holds the film where it is. Again: goes on.",
+      [this](const Args&) { paused_ = !paused_; });
+  add("movie_seek", "<time>: to a time of the film, as 2:05, or +5 and -5 from here.",
+      [this](const Args& a) { seek(word(a, 1)); });
+  add("movie_speed", "<n>: how fast the film plays, 1 as written.", [this](const Args& a) {
+    const double n = std::atof(word(a, 1).c_str());
+    if (n > 0 && n <= 16) speed_ = n;
+    console_.print(words("The film plays at %g.", speed_));
+  });
+  add("movie_where", "The film's time and shot, and where the camera is, as a film writes it.",
+      [this](const Args&) { where(); });
+  add("movie_save",
+      "<file> [upload|editor] [size] [from] [to]: saves a film as an .mp4 to upload, "
+      "or a lossless .mov for a video editor. Sizes: 1080p60, 4k60, 2560x1440@30.",
+      [this](const Args& a) { save(a); });
+  add("movie_pack", "<file>: the film with its voices, music and models as one .gesz to pass on.",
+      [this](const Args& a) { pack(word(a, 1)); });
+  add("movie_scene",
+      "<scene> [once]: plays one scene over and over, by name or number, while its "
+      "lines are changed. all: the whole film again.",
+      [this](const Args& a) { scene(a); });
+  add("movie_still", "[time] [size]: a picture of the film as it is now, or at a time.",
+      [this](const Args& a) { still_of(a); });
+  add("movie_sheet",
+      "[film] [scene <scene>] [cuts|<n>]: many small pictures on one, each with its "
+      "scene, time and camera. cuts: one at every cut and camera move.",
+      [this](const Args& a) { sheet(a); });
+  add("movie_has",
+      "<file>: what the game has for the film: figures and their animations, effects, "
+      "things to hold, and who is in its recordings.",
+      [this](const Args& a) {
+        if (!word(a, 1).empty()) {
+          begin(a, word(a, 1));
+          has_asked_ = close_after_ = phase_ == Phase::loading;
+        } else if (plan_) {
+          has();
+        } else {
+          console_.print("Say which film.");
+        }
+      });
+  add("movie_then", "<command>: runs it once the film, the video or the sheet is done.",
+      [this](const Args& a) {
+        then_.clear();
+        for (size_t i = 1; i < a.words.size(); i++) then_ += (i > 1 ? " " : "") + a.words[i];
+        if (phase_ == Phase::off) done();
+      });
+  add("movie_list", "The films in the movies folder.", [this](const Args&) { list(); });
+}
+
+MovieDeck::~MovieDeck() {
+  // Whoever renders the synth has stopped by now, or outlives nothing of ours: let go at once.
+  if (track_) track_->silence(stems());
+}
+
+fs::path MovieDeck::find(const std::string& name) const {
+  const fs::path given = path_of(name), folder = host_.folder() / "movies";
+  std::error_code ec;
+  for (const std::string_view ending : {std::string_view(), kScriptEnding, kPackEnding}) {
+    const fs::path f = path_of(name + std::string(ending));
+    if (core::stays_inside(name) && fs::is_regular_file(folder / f, ec)) return folder / f;
+    if (fs::is_regular_file(f, ec)) return f;
+  }
+  return {};
+}
+
+void MovieDeck::play(const console::Args& a) {
+  const std::string name = word(a, 1);
+  if (name.empty()) return list();
+  if (const std::string why = host_.refuses ? host_.refuses() : ""; !why.empty())
+    return console_.print(why);
+  const fs::path f = find(name);
+  if (f.empty())
+    return console_.print("No film called " + name + ". movie_list shows the ones there are.");
+  FilmFiles files;
+  std::string error;
+  if (!files.open(f, error)) return console_.print("The film cannot be opened: " + error + ".");
+  Script script;
+  std::vector<Problem> problems;
+  if (!read_script(files.text(), script, problems))
+    return console_.print(words_of(f.filename()) + " cannot play yet:\n" + problem_text(problems));
+  if (phase_ != Phase::off) {
+    starting_ = true;
+    end("");
+    starting_ = false;
+  }
+  files_ = std::move(files);
+  file_ = f;
+  script_ = std::move(script);
+  scene_.clear(), save_scene_.clear();
+  sheet_asked_ = has_asked_ = close_after_ = save_asked_ = once_ = false;
+  at_ = std::max(0.0, word(a, 2).empty() ? 0.0 : read_time(word(a, 2)));
+  speed_ = 1;
+  paused_ = false;
+  phase_ = Phase::loading;
+  read_look();
+}
+
+void MovieDeck::read_look() {
+  look_.prepare(script_, [this](const std::string& f, std::vector<uint8_t>& out) {
+    return files_.read(f, out) || (host_.hooks.read && host_.hooks.read(f, out));
+  });
+  for (const std::string& r : look_.refused()) console_.print(r + ".");
+  look_.wear(0);
+}
+
+void MovieDeck::seek(const std::string& to) {
+  if (phase_ != Phase::playing) return console_.print("No film is playing.");
+  const bool on = to.starts_with('+'), back = to.starts_with('-');
+  const double t = read_time(std::string_view(to).substr(on || back ? 1 : 0));
+  if (t < 0) return console_.print("Say when, as 2:05, +5 or -5.");
+  at_ = core::clamp(on ? at_ + t : back ? at_ - t : t, 0, plan_->seconds);
+}
+
+void MovieDeck::where() {
+  if (phase_ != Phase::playing) return console_.print("No film is playing.");
+  const Vec3 eye = to_file(plan_->stage.axes, now_.pose.eye);
+  const std::string camera = now_.camera < 0
+                                 ? "the eyes of " + plan_->actors[size_t(now_.eyes)].name
+                                 : plan_->cameras[size_t(now_.camera)].name;
+  console_.print(words("%s of %s, %s at %.0f %.0f %.0f facing %.0f tilt %.0f lens %.0f",
+                       clock(at_).c_str(), clock(plan_->seconds).c_str(), camera.c_str(), eye.x,
+                       eye.y, eye.z, degrees_of(plan_->stage.axes, now_.pose.yaw),
+                       now_.pose.pitch * 180 / core::kPi, now_.lens.mm));
+}
+
+void MovieDeck::list() {
+  std::error_code ec;
+  std::vector<std::string> names;
+  for (const auto& e : fs::directory_iterator(host_.folder() / "movies", ec)) {
+    const std::string ending = words_of(e.path().extension());
+    if (ending == kScriptEnding || ending == kPackEnding)
+      names.push_back(words_of(e.path().filename()));
+  }
+  std::ranges::sort(names);
+  if (names.empty())
+    return console_.print("No films yet. They go in " + words_of(host_.folder() / "movies") + ".");
+  for (const std::string& n : names) console_.print(n);
+}
+
+void MovieDeck::pack(const std::string& name) {
+  const fs::path f = name.empty() ? file_ : find(name);
+  if (f.empty()) return console_.print("Say which film to pack.");
+  fs::path out = f;
+  out.replace_extension(path_of(kPackEnding));
+  Packed p;
+  std::string error;
+  if (!pack_film(f, out, p, error)) return console_.print("Not packed: " + error + ".");
+  console_.print(words("Packed %zu files, %.1f MB: ", p.files.size(), double(p.bytes) / 1e6) +
+                 words_of(out));
+  for (const std::string& own : p.own_files)
+    console_.print(own + " is the game's own, or missing beside the film: left out.");
+}
+
+void MovieDeck::save(const console::Args& a) {
+  if (save_) return console_.print("A film is being saved. movie_stop ends it.");
+  FilmOptions o;
+  std::vector<double> times;
+  std::string scene;
+  for (size_t i = 2; i < a.words.size(); i++) {
+    const std::string& w = a.words[i];
+    if (w == "scene" && i + 1 < a.words.size())
+      scene = a.words[++i];
+    else if (w == "editor" || w == "upload")
+      o.kind = w == "editor" ? FilmKind::editor : FilmKind::upload;
+    else if (read_film_size(w, o))
+      continue;
+    else if (const double t = read_time(w); t >= 0)
+      times.push_back(t);
+    else
+      return console_.print("Not a size, a time, upload or editor: " + w + ".");
+  }
+  if (!times.empty()) o.from = times[0];
+  if (times.size() > 1) o.to = times[1];
+  begin(a, word(a, 1));
+  if (phase_ != Phase::loading) return;
+  save_scene_ = scene;
+  save_as_ = std::move(o);
+  save_asked_ = true;
+}
+
+void MovieDeck::begin(const console::Args& a, const std::string& film) {
+  console::Args asked;
+  asked.words = {"movie_play", film};
+  asked.source = a.source;
+  play(asked);
+}
+
+FilmHooks MovieDeck::hooks() const {
+  FilmHooks h = host_.hooks;
+  h.read = [this](const std::string& f, std::vector<uint8_t>& out) {
+    return files_.read(f, out) || (host_.hooks.read && host_.hooks.read(f, out));
+  };
+  return h;
+}
+
+// Never over one there already.
+fs::path MovieDeck::free_name(const std::string& folder, const std::string& name,
+                              const char* ending) const {
+  std::error_code ec;
+  const fs::path at = host_.folder() / path_of(folder);
+  fs::create_directories(at, ec);
+  fs::path out = at / path_of(name + ending);
+  for (int n = 2; fs::exists(out, ec); n++)
+    out = at / path_of(name + "-" + std::to_string(n) + ending);
+  return out;
+}
+
+void MovieDeck::scene(const console::Args& a) {
+  const std::string name = word(a, 1);
+  if (phase_ == Phase::off) return console_.print("No film is playing.");
+  if (name == "all" || name.empty()) {
+    scene_.clear();
+    return console_.print(name.empty() ? "Say which scene, by name or number, or all."
+                                       : "The whole film plays.");
+  }
+  if (plan_) {
+    const int n = scene_named(*plan_, name);
+    if (n < 0) {
+      std::string all = "No scene called " + name + ". They are:";
+      for (size_t i = 0; i < plan_->scenes.size(); i++)
+        all += "\n" + std::to_string(i + 1) + " " + plan_->scenes[i].name;
+      return console_.print(all);
+    }
+    at_ = span_of(*plan_, n).from_s;
+  }
+  scene_ = name;
+  once_ = word(a, 2) == "once";
+  paused_ = false;
+}
+
+void MovieDeck::still_of(const console::Args& a) {
+  if (phase_ != Phase::playing || save_ || sheet_) return console_.print("No film is playing.");
+  FilmOptions size;
+  double t = at_;
+  for (size_t i = 1; i < a.words.size(); i++)
+    if (!read_film_size(a.words[i], size) && (t = read_time(a.words[i])) < 0)
+      return console_.print("Not a time or a size: " + a.words[i] + ".");
+  t = std::min(t, plan_->seconds);
+  look_.wear(size_t(scene_at(*plan_, t)));
+  lab::Picture p;
+  std::string error;
+  const std::string name = files_.name() + words("-%.2f", t);
+  const std::string out = words_of(free_name("movies/stills", name, ".png"));
+  if (!still(moment_at(*plan_, t), hooks(), size.width, size.height, p, error))
+    console_.print("No picture: " + error + ".");
+  else if (!lab::write_png(out, p))
+    console_.print("The picture cannot be written: " + out);
+  else
+    console_.print(where_text(*plan_, t) + ": " + out);
+}
+
+void MovieDeck::sheet(const console::Args& a) {
+  if (save_ || sheet_) return console_.print("The film is busy being saved.");
+  std::string film, of;
+  Look look;
+  bool said = false;
+  for (size_t i = 1; i < a.words.size(); i++) {
+    const std::string& w = a.words[i];
+    if (w == "scene" && i + 1 < a.words.size())
+      of = a.words[++i];
+    else if (w == "cuts")
+      look.at = Look::At::cuts, said = true;
+    else if (i > 1 || phase_ == Phase::playing) {
+      const int n = std::atoi(w.c_str());
+      if (n > 0)
+        look.count = n, said = true;
+      else if (i == 1)
+        film = w;
+      else
+        return console_.print("Not a number of pictures, cuts or a scene: " + w + ".");
+    } else {
+      film = w;
+    }
+  }
+  if (!said && of.empty()) look.at = Look::At::cuts;
+  if (!film.empty()) {
+    begin(a, film);
+    if (phase_ != Phase::loading) return;
+    close_after_ = true;
+  } else if (phase_ != Phase::playing) {
+    return console_.print("Say which film.");
+  }
+  sheet_scene_ = of;
+  sheet_look_ = look;
+  sheet_asked_ = true;
+}
+
+// One picture of the sheet a frame.
+void MovieDeck::take_sheet() {
+  std::string error;
+  if (sheet_asked_) {
+    sheet_asked_ = false;
+    const int n = sheet_scene_.empty() ? -1 : scene_named(*plan_, sheet_scene_);
+    if (n < 0 && !sheet_scene_.empty()) {
+      console_.print("No scene called " + sheet_scene_ + ".");
+      return;
+    }
+    sheet_ = std::make_unique<Sheet>(*plan_, times_of(*plan_, span_of(*plan_, n), sheet_look_));
+  }
+  look_.wear(size_t(scene_at(*plan_, sheet_->time())));
+  if (!sheet_->next(hooks(), error)) {
+    console_.print("No sheet: " + error + ".");
+    sheet_.reset();
+    return;
+  }
+  if (!sheet_->finished()) return;
+  const std::string out = words_of(
+      free_name("movies/stills",
+                files_.name() +
+                    (sheet_scene_.empty()
+                         ? ""
+                         : "-scene-" + std::to_string(scene_named(*plan_, sheet_scene_) + 1)) +
+                    "-sheet",
+                ".png"));
+  if (lab::write_png(out, sheet_->picture()))
+    console_.print(words("%zu pictures: ", sheet_->size()) + out);
+  else
+    console_.print("The sheet cannot be written: " + out);
+  sheet_.reset();
+}
+
+void MovieDeck::has() const {
+  const Stage& s = plan_->stage;
+  const auto line = [&](const std::string& head, const auto& all, auto name) {
+    std::string out = head + ":";
+    for (const auto& x : all) out += " " + name(x);
+    if (!all.empty()) console_.print(out);
+  };
+  for (const Figure& f : s.figures)
+    line("figure " + f.name, f.clips,
+         [](const Clip& c) { return c.name + words("(%.1fs)", c.seconds); });
+  line("effects", s.effects, [](const Effect& e) { return e.name; });
+  line("things", s.things, [](const std::string& t) { return t; });
+  for (const Footage& f : plan_->footage) {
+    console_.print("demo " + f.name + ": " + f.map + ", " + clock(f.seconds));
+    for (const FootagePlayer& p : f.players) {
+      // When each life began and ended, for a scene to be cut round.
+      std::string lives;
+      const Taken* last = nullptr;
+      for (const Taken& k : p.frames) {
+        if (k.there != (last && last->there))
+          lives += k.there ? " " + clock(k.at_s) + " to" : " " + clock(k.at_s) + ",";
+        last = &k;
+      }
+      console_.print("  " + p.name + ", alive" + (lives.empty() ? " never" : lives));
+    }
+  }
+}
+
+void MovieDeck::done() {
+  if (then_.empty()) return;
+  const std::string command = std::exchange(then_, "") + "\n";
+  console_.execute(command);
+}
+
+void MovieDeck::let_go() {
+  sheet_.reset();
+  if (track_) {
+    track_->silence(stems());
+    kept_.push_back({std::move(plan_), std::move(track_)});
+  }
+  plan_.reset();
+}
+
+void MovieDeck::end(const std::string& why) {
+  if (save_) {
+    std::string error;
+    const bool whole = save_->finished();
+    if (!save_->close(error))
+      console_.print("The film was not saved: " + error + ".");
+    else
+      console_.print((whole ? "Film saved: " : "Film saved up to where it was stopped: ") +
+                     save_as_.file);
+    save_.reset();
+  }
+  save_asked_ = sheet_asked_ = has_asked_ = false;
+  phase_ = Phase::off;
+  let_go();
+  look_.take_off();
+  if (!why.empty()) console_.print(why);
+  if (host_.left) host_.left();
+  if (!starting_) done();
+}
+
+void MovieDeck::close() {
+  if (phase_ != Phase::off) end("");
+}
+
+void MovieDeck::stage() {
+  Stage stage;
+  std::string why;
+  switch (host_.stage(script_, files_, stage, why)) {
+    case MovieHost::Load::loading:
+      return;
+    case MovieHost::Load::failed:
+      return end("The film cannot play: " + why);
+    case MovieHost::Load::ready:
+      break;
+  }
+  const ReadFile read = [this](const std::string& f, std::vector<uint8_t>& out) {
+    return files_.read(f, out) || (host_.hooks.read && host_.hooks.read(f, out));
+  };
+  if (!stage.sound_length)
+    stage.sound_length = [read](std::string_view file, Loudness* loudness) {
+      std::vector<uint8_t> bytes;
+      SoundFile sound;
+      std::string error;
+      const std::string name(file);
+      if (!read(name, bytes) || !read_sound(bytes, name, sound, error)) return -1.0;
+      if (loudness) *loudness = loudness_of(sound);
+      return sound.seconds();
+    };
+  auto plan = std::make_unique<Plan>();
+  std::vector<Problem> problems;
+  const bool plays = make_plan(script_, std::move(stage), *plan, problems);
+  if (!problems.empty()) console_.print(problem_text(problems));
+  if (!plays) {
+    if (!plan_) return end("The film cannot play yet.");
+    phase_ = Phase::playing;  // the last good one stays
+    return;
+  }
+  let_go();
+  plan_ = std::move(plan);
+  at_ = std::min(at_, plan_->seconds);
+  phase_ = Phase::playing;
+  if (host_.to_game) host_.to_game();
+  if (!save_asked_) {
+    track_ = std::make_unique<Soundtrack>(*plan_, read);
+    for (const std::string& m : track_->missing()) console_.print("No sound, " + m + ".");
+    return;
+  }
+  save_asked_ = false;
+  if (!save_scene_.empty()) {
+    const int n = scene_named(*plan_, save_scene_);
+    if (n < 0) return end("No scene called " + save_scene_ + ".");
+    save_as_.from = span_of(*plan_, n).from_s;
+    save_as_.to = span_of(*plan_, n).to_s;
+  }
+  const char* ending = save_as_.kind == FilmKind::editor ? ".mov" : ".mp4";
+  save_as_.file = words_of(free_name("movies", files_.name(), ending));
+  auto save = std::make_unique<SaveFilm>();
+  std::string error;
+  if (!save->open(*plan_, save_as_, hooks(), error))
+    return end("The film was not saved: " + error + ".");
+  for (const std::string& m : save->missing()) console_.print("No sound, " + m + ".");
+  console_.print(words("Saving %lld pictures of %dx%d, about %.1f GB. movie_stop ends it.",
+                       static_cast<long long>(save->frames()), save_as_.width, save_as_.height,
+                       double(save->expected_bytes()) / 1e9));
+  save_ = std::move(save);
+}
+
+const Moment* MovieDeck::frame(double dt) {
+  std::erase_if(kept_, [&](const Kept& k) { return !k.track->reads(stems()); });
+  if (phase_ == Phase::off) return nullptr;
+  if (const std::string why = host_.refuses ? host_.refuses() : ""; !why.empty()) {
+    end(why);
+    return nullptr;
+  }
+  if (phase_ == Phase::loading) stage();
+  if (phase_ != Phase::playing) return plan_ ? &now_ : nullptr;
+  if (save_) {
+    std::string error;
+    at_ = save_as_.from + static_cast<double>(save_->frame()) / save_as_.fps;
+    now_ = moment_at(*plan_, std::min(at_, plan_->seconds));
+    look_.wear(size_t(scene_at(*plan_, at_)));
+    if (!save_->next(error)) {
+      end("The film stopped being saved: " + error + ".");
+      return nullptr;
+    }
+    if (save_->finished()) {
+      end("");
+      return nullptr;
+    }
+    return &now_;
+  }
+  if (has_asked_) has(), has_asked_ = false;
+  if (sheet_asked_ || sheet_) {
+    if (track_) track_->silence(stems());
+    take_sheet();
+  }
+  if (close_after_ && !sheet_) {
+    end("");
+    return nullptr;
+  }
+  if (sheet_) {
+    now_ = moment_at(*plan_, sheet_->time());
+    return &now_;
+  }
+  since_look_ += dt;
+  if (since_look_ >= kLookEvery) {
+    since_look_ = 0;
+    if (files_.changed()) {
+      Script script;
+      std::vector<Problem> problems;
+      if (read_script(files_.text(), script, problems)) {
+        script_ = std::move(script);
+        read_look();
+        phase_ = Phase::loading;  // the stage is asked again: it may name another model
+        stage();
+        if (phase_ == Phase::off) return nullptr;
+      } else {
+        console_.print("The film goes on as it was:\n" + problem_text(problems));
+      }
+    }
+  }
+  if (!plan_) return nullptr;
+  now_ = moment_at(*plan_, at_);
+  look_.wear(size_t(scene_at(*plan_, at_)));
+  if (paused_) {
+    if (track_) track_->silence(stems());
+    return &now_;
+  }
+  const int only = scene_.empty() ? -1 : scene_named(*plan_, scene_);
+  const Span span = span_of(*plan_, only);
+  if (only >= 0 && (at_ < span.from_s || at_ >= span.to_s)) {
+    if (at_ >= span.to_s && once_) {
+      end("");
+      return nullptr;
+    }
+    at_ = span.from_s;
+  }
+  const double next = std::min(span.to_s, at_ + dt * speed_);
+  // Slowed or hurried, its sounds would break up: they are heard at its own pace only.
+  if (track_ && host_.synth && speed_ == 1) track_->play(now_, at_, next, stems());
+  if (track_ && speed_ != 1) track_->silence(stems());
+  if (only < 0 && at_ >= plan_->seconds) {
+    end("");
+    return nullptr;
+  }
+  at_ = next;
+  return &now_;
+}
+
+}  // namespace ge::movie

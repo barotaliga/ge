@@ -80,6 +80,9 @@ ge cfg check <file>... [--server]   # a cfg's problems at file:line, and names n
 ge cfg exec <file>... [--cmd=...]   # what a cfg changed and printed; ge cfg dump: a cfg to start from
 ge controls show <file>          # a recording of a player's keys and mouse: every press with its time, the longest pictures
 ge controls tidy <file> <out> --from=2 --to=5   # one stretch of it kept, the unused binds dropped
+ge movie check <film.ges>        # a film's text file: every line that does not read, files not beside it
+ge movie show <film>             # its scenes, cameras and files
+ge movie pack <film.ges>         # the film and its files as one .gesz
 ge manual <source>... [--out=f]  # the player's reference manual from the programs' writemanual sources
 ge asset build [<name>]          # a model built in headless Blender off the game's data (skill: assets)
 ge source search <src> <word>... # free packs (kenney, oga, polyhaven); ge source fetch <src>:<pack>
