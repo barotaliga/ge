@@ -77,7 +77,8 @@ void add_auto_save(Console& c) {
 SaveTo auto_save(Console& c) {
   const Cvar* v = c.cvars().find(kAutoSaveName);
   if (v == nullptr) return SaveTo::config;
-  if (chosen_now(c, *v)) keep_setting(c, kAutoSaveName);
+  // Held by a lock (borrowed settings), it is not the player's choice to keep.
+  if (!v->lock && chosen_now(c, *v)) keep_setting(c, kAutoSaveName);
   if (v->number < 1) return SaveTo::nothing;
   return v->number > 1 && !c.cvars().scope().empty() ? SaveTo::game_config : SaveTo::config;
 }
