@@ -271,7 +271,7 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
         if (e.page == "main" && e.id == "games") {
           Entry folder = e;
           folder.page = id;
-          folder.text = "GAME FOLDER";
+          folder.text = table.modern_tree ? "Game Folder" : "GAME FOLDER";
           folder.hint = "Find the game's folder on this computer, or pick another.";
           const bool back = !page.items.empty() && page.items.back().kind == ItemKind::back;
           page.items.insert(page.items.end() - (back ? 1 : 0), item_of(folder));
@@ -505,7 +505,8 @@ void pointer_row(ge::ui::Item& it, const Host& host) {
   if (offered == 0) it.disabled = true;
   if (it.choices.empty()) return;
   it.choices.resize(1);
-  if (host.pointers != nullptr && host.pointers->drawn) it.choices[0] = "ORIGINAL";
+  if (host.pointers != nullptr && host.pointers->drawn)
+    it.choices[0] = table_of(host).modern_tree ? "Original" : "ORIGINAL";
   for (size_t i = 0; i < offered; i++) it.choices.push_back(host.pointers->offered[i].name);
   double x = 0;
   const int value =

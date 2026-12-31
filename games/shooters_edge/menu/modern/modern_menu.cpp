@@ -262,19 +262,25 @@ const MenuTable* ModernMenu::build(const MenuTable& game, const Known& known) {
       i++;
   }
 
-  // The keys: under each heading the shared ones, then the game's.
-  std::vector<std::string_view> tabs;
-  for (const Control& c : shared_keys())
+  // The keys: under each heading the shared ones the game does not do without, then the game's. A
+  // heading only the game has comes last.
+  const std::span<const std::string_view> ours = key_headings();
+  std::vector<std::string_view> tabs(ours.begin(), ours.end());
+  for (const Control& c : parts.keys)
     if (std::ranges::find(tabs, c.tab) == tabs.end()) tabs.push_back(c.tab);
-  for (const std::string_view tab : tabs)
-    for (const std::span<const Control> list : {shared_keys(), parts.keys})
-      for (const Control& c : list) {
-        if (c.tab != tab || !knows(c.command.substr(0, c.command.find(' ')))) continue;
-        const bool own_name =
-            list.data() == shared_keys().data() &&
-            std::ranges::find(parts.keys, c.command, &Control::command) != parts.keys.end();
-        if (!own_name) keys_.push_back(c);  // the game names this key itself
-      }
+  const auto keyless = [&parts](std::string_view command) {
+    return std::ranges::any_of(parts.without, [command](std::string_view w) {
+      return w.starts_with("keys/") && w.substr(5) == command;
+    });
+  };
+  for (const std::string_view tab : tabs) {
+    for (const Control& c : shared_keys())
+      if (c.tab == tab && knows(c.command.substr(0, c.command.find(' '))) && !keyless(c.command) &&
+          std::ranges::find(parts.keys, c.command, &Control::command) == parts.keys.end())
+        keys_.push_back(c);  // else the game names this key itself
+    for (const Control& c : parts.keys)
+      if (c.tab == tab && knows(c.command.substr(0, c.command.find(' ')))) keys_.push_back(c);
+  }
 
   table_ = game;
   table_.pages = pages_;

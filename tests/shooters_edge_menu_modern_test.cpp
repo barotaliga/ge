@@ -155,6 +155,31 @@ TEST(a_smaller_menu_shows_more_rows_and_stays_in_the_window) {
   CHECK(rows(0.5f, true) > whole);    // the room it frees holds more of them
 }
 
+// A game leaves a shared key out by "keys/<command>"; its save keys stand under Saves; one game's
+// own build ends Settings with a row in this menu's letters.
+TEST(a_game_leaves_a_shared_key_out_and_adds_keys_under_a_heading) {
+  static constexpr std::string_view kWithout[] = {"keys/+use"};
+  static constexpr sm::Control kSaveKeys[] = {{"savegame quick", "Quicksave", "Saves"}};
+  static constexpr sm::ModernParts kParts = {.without = kWithout, .keys = kSaveKeys};
+  sm::MenuTable game = sm::q3_menu();
+  game.modern = &kParts;
+  mm::ModernMenu menu;
+  const sm::MenuTable* t = menu.build(game, nullptr);
+  CHECK(t != nullptr);
+  if (t == nullptr) return;
+  std::vector<std::string> headings;
+  for (const sm::Control& c : t->controls) {
+    CHECK(c.command != "+use");
+    if (headings.empty() || headings.back() != c.tab) headings.emplace_back(c.tab);
+  }
+  const std::vector<std::string> want = {"Movement", "Weapons", "View",  "Saves",
+                                         "Chat",     "Match",   "Demos", "Old Keys"};
+  CHECK(headings == want);
+  const ge::ui::Menu one = sm::build_menu(*t, false);
+  const Item* folder = one.page("options")->find("games");
+  CHECK(folder != nullptr && folder->text == "Game Folder");
+}
+
 TEST(a_row_whose_setting_the_console_lacks_is_left_out) {
   Window w(sm::q1_menu());
   CHECK(w.row("video", "r_quality") != nullptr);

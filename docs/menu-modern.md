@@ -440,7 +440,7 @@ Two questions, one setting each:
 |---|---|
 | The shared rows, a table a page: name, setting, values, hint, advanced | `games/shooters_edge/menu/modern/*_pages.cpp`, spelled with `modern_rows.hpp` |
 | Put together for one game: pages, rows, keys, the foot, search, reset | `games/shooters_edge/menu/modern/modern_menu.cpp` (`ModernMenu::build`) |
-| A game's part: its own rows and keys, shared rows it does without, pages of its own it keeps | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`modern/modern_parts.hpp`) |
+| A game's part: its own rows and keys, shared rows and keys it does without (`page/id`, `keys/+use`), pages of its own it keeps | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`modern/modern_parts.hpp`) |
 | How a page looks | the game's look, as for its original menu: `menu/classic_view.cpp` (Quake), `q2_menu_look.cpp`, `q3_look.cpp` |
 
 A row whose setting or command the running program lacks is left out, so one table serves a game

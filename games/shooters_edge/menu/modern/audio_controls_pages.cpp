@@ -61,10 +61,14 @@ constexpr Entry kRows[] = {
     advanced(pick("mouse", "m_pointer", "Menu Pointer", kPointers, "The arrow in the menus.")),
 };
 
-// The headings in their order; a game's own keys go under the heading they name, after ours.
+// The headings; a game's own keys go under the heading they name, after ours.
 constexpr std::string_view kMove = "Movement", kWeapons = "Weapons", kItems = "Items",
-                           kView = "View", kChatKeys = "Chat", kMatch = "Match", kDemos = "Demos",
-                           kOld = "Old Keys";
+                           kView = "View", kSaves = "Saves", kChatKeys = "Chat", kMatch = "Match",
+                           kDemos = "Demos", kOld = "Old Keys";
+
+// In their order on the page; one with no key in this game does not show.
+constexpr std::string_view kHeadings[] = {kMove,     kWeapons, kItems, kView, kSaves,
+                                          kChatKeys, kMatch,   kDemos, kOld};
 
 constexpr Control kKeys[] = {
     {"+forward", "Forward", kMove},
@@ -107,6 +111,7 @@ constexpr Control kKeys[] = {
 }  // namespace
 
 std::span<const Entry> audio_rows() { return kRows; }
+std::span<const std::string_view> key_headings() { return kHeadings; }
 std::span<const Control> shared_keys() { return kKeys; }
 
 }  // namespace shooters_edge::menu::modern

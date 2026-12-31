@@ -130,12 +130,13 @@ constexpr Entry also(Entry e, std::string_view words) {
 
 // The shared pages' rows, a table a subject, in the order the menu has the pages.
 std::span<const Entry> root_rows();  // main, in-game, single, multi, ranked, host (root_pages.cpp)
-std::span<const Entry> player_rows();    // Settings' own page and Player (player_pages.cpp)
-std::span<const Entry> video_rows();     // Video, Graphics, Effects (video_pages.cpp)
-std::span<const Entry> audio_rows();     // Audio, Controls' mouse (audio_controls_pages.cpp)
-std::span<const Entry> game_rows();      // Game (game_pages.cpp)
-std::span<const Entry> hud_rows();       // HUD, Crosshair, Online (hud_pages.cpp)
-std::span<const Entry> remix_rows();     // Remix (remix_pages.cpp)
+std::span<const Entry> player_rows();  // Settings' own page and Player (player_pages.cpp)
+std::span<const Entry> video_rows();   // Video, Graphics, Effects (video_pages.cpp)
+std::span<const Entry> audio_rows();   // Audio, Controls' mouse (audio_controls_pages.cpp)
+std::span<const Entry> game_rows();    // Game (game_pages.cpp)
+std::span<const Entry> hud_rows();     // HUD, Crosshair, Online (hud_pages.cpp)
+std::span<const Entry> remix_rows();   // Remix (remix_pages.cpp)
+std::span<const std::string_view> key_headings();  // the Keys page's headings, in their order
 std::span<const Control> shared_keys();  // the keys every game has (audio_controls_pages.cpp)
 
 }  // namespace shooters_edge::menu::modern

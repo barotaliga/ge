@@ -22,9 +22,10 @@ struct ModernRow {
 
 struct ModernParts {
   std::span<const ModernRow> rows = {};
-  std::span<const std::string_view> without = {};  // shared rows left out, "page/id"
-  std::span<const PageTitle> keep = {};            // pages of its own menu that stay, and titles
-  std::span<const Control> keys = {};              // its keys, `tab` the heading they stand under
+  std::span<const std::string_view> without =
+      {};                                // shared rows left out, "page/id"; a key, "keys/+use"
+  std::span<const PageTitle> keep = {};  // pages of its own menu that stay, and titles
+  std::span<const Control> keys = {};    // its keys, `tab` the heading they stand under
 };
 
 }  // namespace shooters_edge::menu
