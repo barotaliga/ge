@@ -18,6 +18,16 @@
 // moments, its players, the player's own matches, what belongs with it, and ways to hand it on.
 // While one is up, the presses that step and choose go to it.
 //
+// ONE MATCH, ONE ROW. Recordings of one match (library_groups.hpp) are listed once, by the best of
+// them, with how many views of it there are, and share the player's marks.
+//
+// A PLAYER'S NAME, in the panel's scores or on the board, is a way in: with the pointer on one who
+// can be watched it is lit, the foot says so, and a click plays the match through his eyes. He can
+// be when one of the match's recordings is his own, or when one is everybody's view and has him.
+// `chosen()` is then that recording, his own first, and `start().who` his name in it. The list P
+// opens does the same without a pointer. `chosen_copies()` are the match's other files, for a game
+// that lets the viewer change eyes among them.
+//
 // ON THE NET. With `net` handed in, the player's sites (net_recordings.hpp) are asked when the page
 // opens, and what they list stands in the list beside his own files. ENTER fetches one and plays it
 // if it is still the one picked when it is here; H, P, V and X fetch first too. The folders' list
@@ -36,6 +46,7 @@
 // ge:keywords demos-page recordings-page watch-a-demo demo-browser search scoreboard folders
 // ge:keywords menu_demo_sort menu_demo_columns add-folder change-folder space-opens-scores
 // ge:keywords add-from-the-net demos-from-the-net
+// ge:keywords view-players-perspective click-a-name joined-demos chosen_copies lit-player
 // ge:keywords recordings_page moments my-matches favourite tags share-a-demo
 // ge:skill ui replay
 // ge:test tests/replay_recordings_page_test.cpp
@@ -112,6 +123,12 @@ struct RecordingFilms {
   std::function<std::string()> line;  // of the one being made, whichever is picked; "" none
 };
 
+// Where a look drew a player's name, for the pointer: his place in `facts.players`.
+struct RecordingName {
+  size_t player = 0;
+  ui::Rect at;
+};
+
 // Handed over as the page opens; what it points to outlives the page's use.
 struct RecordingsSetup {
   RecordingLibrary* library = nullptr;
@@ -130,6 +147,12 @@ struct RecordingsSetup {
   // The game's own scoreboard in the look over the whole window, drawn into the box; false: it
   // can't hold this match, and the page lists who played.
   std::function<bool(ui::DrawList& out, const ui::Rect& box, const RecordingFacts& facts)> board{};
+  // The same with the players' names in it: `lit` is the one under the pointer who can be watched
+  // (his place in `facts.players`, -1 none), and `names` takes where each was drawn. Asked in place
+  // of `board`.
+  std::function<bool(ui::DrawList& out, const ui::Rect& box, const RecordingFacts& facts, int lit,
+                     std::vector<RecordingName>& names)>
+      named_board{};
   // A recording inside the game's files written out to `target`, on a thread of its own; false with
   // `why`, a line for a player. Null: they are files on the disk.
   std::function<bool(const std::string& path, const std::string& target, std::string& why)>
@@ -163,7 +186,8 @@ enum class RecordingsResult : uint8_t {
 
 struct RecordingStart {
   int64_t from_ms = 0;
-  int eyes = -1;  // the player to watch through, -1 as the recording has it
+  int eyes = -1;      // the player to watch through, -1 as the recording has it
+  std::string who{};  // or his name as the recording writes him, where no number is known; "" none
 };
 
 class RecordingsPage {
@@ -185,6 +209,9 @@ class RecordingsPage {
   // The recording to play, once `input` said so.
   const RecordingFacts& chosen() const;
   RecordingStart start() const;
+  // It and every other file of the same match, it first: good as long as `chosen()`. Those inside
+  // the game's files or still on the net are left out, bar the chosen one itself.
+  const std::vector<RecordingFacts>& chosen_copies() const;
   const std::string& pick_from() const;
 
   // Over the whole frame, in letters a game lends (ui/list_page.hpp) over whatever it drew behind,
@@ -226,6 +253,9 @@ class RecordingsPage {
   const std::vector<RecordingColumn>& columns() const;
   std::string cell(size_t i, RecordingColumn column) const;
   std::string label(size_t i) const;  // the row in one text: a file not read yet, or unreadable
+  // Whose recordings of the match there are, everybody's view being one: 1 for one alone, or for
+  // one recording in two places.
+  size_t views(size_t i) const;
   bool favourite(size_t i) const;
   bool faded(size_t i) const;         // refused, or watched to its end
   bool tied_to_next(size_t i) const;  // of one series with the row below
@@ -236,6 +266,10 @@ class RecordingsPage {
   };
   const std::vector<ColumnRow>& column_rows() const;
   size_t column_selected() const;
+
+  // The player whose name is under the pointer, when he can be watched: his place in the facts'
+  // of the row picked. -1: nobody.
+  int lit_player() const;
 
   // The panel.
   RecordingsSide side() const;
@@ -269,7 +303,8 @@ class RecordingsPage {
   struct Boxes {
     std::vector<ui::Rect> rows, side;
     ui::Rect search, folders, place, graph;
-    ui::Rect scores;  // the panel while it shows them
+    ui::Rect scores;                   // the panel while it shows them
+    std::vector<RecordingName> names;  // in it, or on the board
     std::vector<std::pair<RecordingColumn, ui::Rect>> heads;
     std::vector<RecordingColumn> no_room;  // columns that did not fit
   };

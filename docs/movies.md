@@ -124,6 +124,12 @@ scene "Before it" from semi 1:02 to 1:09
   cut to near
 ```
 
+A camera that follows or looks at a player never shakes: a wall draws it in gently and lets it out
+gently, however the player runs and looks about. A player who dies and comes back somewhere else near
+the end of a shot is not flown after, the shot stays where they fell; in the middle of a long one the
+view cuts to them, as it does through a teleporter. The aim is eased over a quarter of a second, so
+someone thrown by a blast can leave a long lens' picture: take a shorter one there.
+
 A scene is any stretch of any demo, as short as wanted and as often as wanted, each time with other
 cameras. It lasts exactly its stretch, slowed or hurried as its `speed` lines say. Recordings of
 different maps may follow each other.
@@ -131,7 +137,7 @@ different maps may follow each other.
 ## Its look
 
 `config night.cfg` above the scenes is for the whole film; in a scene, for that scene and over the
-film's. `set r_exposure 0.7` is one setting. They are in force while the film plays or is saved, and
+film's. `set gamma 0.7` is one setting. They are in force while the film plays or is saved, and
 the player's own come back after it, however it ends; nothing is saved over them meanwhile, so a game
 that dies in the middle has them as they were.
 
@@ -157,6 +163,7 @@ among the game's own.
 | `movie_where` | the time, the shot, and where the camera is as a film writes it |
 | `movie_scene <scene> [once]` | one scene over and over, by its name or number, while its lines are changed; `all`: the whole film again |
 | `movie_still`, `movie_sheet`, `movie_has` | § Looking at it |
+| `movie_trace` | § What looks wrong |
 | `movie_save <file> [upload or editor] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
@@ -178,6 +185,32 @@ Pictures go in `movies/stills`, none over another.
 - `movie_save night rough scene 2` is a small quick video of one scene.
 
 Each takes a film by name too, plays none of it and ends: `movie_sheet night cuts`.
+
+## What looks wrong
+
+`movie_trace night` goes through a film without drawing or saving it and says what a viewer would
+stumble over, with the time and who it is. `scene 2`, or a time from and to, takes less of it.
+
+```
+540 pictures, 4 models: 2 things look wrong.
+0:09.25 to 0:09.62  above shakes: 22 changes in 0.38 s, up to 78.0 units and 97.0 degrees a picture
+0:15.10 to 0:15.60  Ada slides at 310 units a second on one frame in run
+Picture by picture: movies/traces/night.tsv
+```
+
+| It says | What to do |
+| --- | --- |
+| `shakes`, `jerks` | The camera's own; the engine keeps one it steadies smooth, so tell its maker, with the file |
+| `whips round` | Someone passes close by the lens: stand it farther off, or cut before |
+| `stands in a wall`, `is pressed by a wall` | Give the camera another place, or `behind` a shorter distance |
+| `leaps`, `whirls` | An actor put somewhere else in view: cut first |
+| `slides`, `skips`, `goes back`, `is gone for` | The model or the recording, not the film: show another moment of it |
+
+What the film asks for is not named: its cuts, `shakes`, `handheld`, a move that is `suddenly`. The
+file has a row for the camera and one for every model, 60 times a second: place, turn, how far each
+went and turned since the picture before and how much that changed (`step`, `turn`, `change`), the
+animation, its frame and the one it blends from, and for the camera its lens, focus, aperture and how
+much of its distance the walls leave it (`open`).
 
 ## Saving it
 
@@ -237,3 +270,6 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
+7. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
+   animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing. Asked in
+   rising time, 60 a second.

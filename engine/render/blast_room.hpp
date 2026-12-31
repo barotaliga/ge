@@ -80,9 +80,9 @@ BlastRoom feel_room(const double at[3], const double* normal, double radius_m, T
   near.dist = reach;
   bool found = false;
   constexpr double kDiag = 0.70710678118654752;
-  constexpr double kRound[8][2] = {{1, 0},  {kDiag, kDiag},   {0, 1},  {-kDiag, kDiag},
-                                   {-1, 0}, {-kDiag, -kDiag}, {0, -1}, {kDiag, -kDiag}};
-  for (const auto& r : kRound) {
+  constexpr double kEighths[8][2] = {{1, 0},  {kDiag, kDiag},   {0, 1},  {-kDiag, kDiag},
+                                     {-1, 0}, {-kDiag, -kDiag}, {0, -1}, {kDiag, -kDiag}};
+  for (const auto& r : kEighths) {
     double d[3];
     for (int k = 0; k < 3; ++k) d[k] = r[0] * room.axis[1][k] + r[1] * room.axis[2][k];
     if (!trace(room.from, d, reach, hit)) continue;

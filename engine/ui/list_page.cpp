@@ -256,6 +256,11 @@ void PageTable::draw(PagePen& pen, const std::vector<PageColumn>& columns, Vec2 
     const std::string& cell = row.cells[s.column];
     pen.words({at.x + s.x, at.y}, s.wide, c.pair.empty() ? cell : both(pen, cell, c.pair, s.wide),
               role, c.right ? Align::right : Align::left);
+    if (!c.rests || row.aside.empty()) continue;
+    const float used = pen.letters.width(pen.shown(cell)) + pen.em * kGap;
+    if (used + pen.letters.width(pen.shown(row.aside)) <= s.wide)
+      pen.words({at.x + s.x + used, at.y}, s.wide - used, row.aside,
+                role == LetterRole::value ? LetterRole::faded : role, Align::right);
   }
 }
 

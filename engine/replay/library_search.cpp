@@ -329,15 +329,13 @@ std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::stri
   return out;
 }
 
-bool stands_before(const Recording& a, const Recording& b, int order, const RecordingMarks* marks) {
+bool stands_before(const Recording& a, const Recording& b, int order, const RecordingMark* of_a,
+                   const RecordingMark* of_b) {
   const bool turned = order < 0;
   const Recording &x = turned ? b : a, &y = turned ? a : b;
   const auto text = [](const Recording& r, RecordingField f) {
     const uint32_t from = f == 0 ? 0 : r.ends[static_cast<size_t>(f) - 1];
     return std::string_view(r.text).substr(from, r.ends[f] - from);
-  };
-  const auto mark = [&](const Recording& r) {
-    return marks != nullptr ? marks->find(r.facts) : nullptr;
   };
   switch (turned ? -order : order) {
     case kByName:
@@ -354,7 +352,7 @@ bool stands_before(const Recording& a, const Recording& b, int order, const Reco
       const auto rank = [&](const RecordingMark* m) {
         return m == nullptr ? int64_t{0} : favourites ? int64_t{m->favourite} : m->seen_s;
       };
-      const int64_t p = rank(mark(x)), q = rank(mark(y));
+      const int64_t p = rank(turned ? of_b : of_a), q = rank(turned ? of_a : of_b);
       return p != q ? p < q : x.facts.when_s() < y.facts.when_s();
     }
     default:

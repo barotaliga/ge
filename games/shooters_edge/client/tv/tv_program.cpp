@@ -500,6 +500,10 @@ void program_replays(TvProgram& p, const Timedemo& t, DemoPlayback& playback, do
   r.on_air = program_listed(p) && program_live(p, t, now_s);
 }
 
+bool program_strip_shown(const TvProgram& p, double now_s) {
+  return !nothing(p) && (p.open || p.browse || now_s <= p.shown_until || p.entry < 0);
+}
+
 void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, int w, int h,
                   double now_s) {
   if (nothing(p)) return;
@@ -512,7 +516,7 @@ void program_draw(gu::DrawList& overlay, const TvProgram& p, const Timedemo& t, 
     overlay.rect(r, plate, 5 * s);
     overlay.text(font, 17 * s, r.x + r.w / 2, r.y + 21 * s, text, kInk, gu::Align::center);
   };
-  const bool whole = p.open || p.browse || now_s <= p.shown_until || p.entry < 0;
+  const bool whole = program_strip_shown(p, now_s);
   if (!whole) {  // the badge alone: live, or not
     if (!on_air(p)) return;
     const gu::Rect r{l.live.x, l.live.y, font.advance(live ? "LIVE" : "NOT LIVE", 17 * s) + 20 * s,

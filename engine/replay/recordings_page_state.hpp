@@ -1,8 +1,9 @@
 // What a RecordingsPage holds, for its own files alone: recordings_page.cpp (the list and the
-// presses), recordings_page_rows.cpp (what a row says), recordings_page_side.cpp (the panel's
-// lists), recordings_page_net.cpp (the sites on the net), recordings_page_share.cpp (a copy or a
-// clip to hand on), recordings_page_words.cpp (the foot and the keys), recordings_page_look.cpp and
-// recordings_page_panel.cpp (the drawing).
+// presses), recordings_page_rows.cpp (what a row says),
+// recordings_page_eyes.cpp (one match's copies and whose eyes there are), recordings_page_side.cpp
+// (the panel's lists), recordings_page_net.cpp (the sites on the net), recordings_page_share.cpp (a
+// copy or a clip to hand on), recordings_page_words.cpp (the foot and the keys),
+// recordings_page_look.cpp and recordings_page_panel.cpp (the drawing).
 //
 // ge:summary The recordings page's state, shared by its presses, its lists and its look
 // ge:keywords recordings-page demos-page page-state
@@ -12,6 +13,7 @@
 
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -23,6 +25,7 @@ struct RecordingsPage::State {
   struct Found {
     uint32_t row = 0;
     enum class In : uint8_t { read, packed, net } in = In::read;
+    uint32_t by = 0;  // the one of its copies the order placed it by
   };
   enum class Focus : uint8_t { rows, folders, search, tags, address };
   struct Place {
@@ -35,6 +38,7 @@ struct RecordingsPage::State {
     enum class Kind : uint8_t { from, eyes, ask, play, copy, clip } kind = Kind::from;
     int64_t from_ms = 0, to_ms = -1;
     int eyes = -1;
+    std::string who = {};
     int64_t moment_ms = -1;  // of a moment's own row
     std::string words = {};  // the search asked, or the file's name
     Found found = {};
@@ -87,7 +91,12 @@ struct RecordingsPage::State {
   };
   std::future<Copied> copying;
 
+  ui::Vec2 pointer;
+  bool been_over = false;  // it has been over the page
+  std::string names_of;    // the recording whose names `boxes` has
+
   RecordingFacts chosen;
+  std::vector<RecordingFacts> chosen_copies;
   RecordingStart start;
   std::string pick_from, note;
   Boxes boxes;
@@ -100,7 +109,8 @@ struct RecordingsPage::State {
   const RecordingFacts* picked() const { return at < found.size() ? &facts(found[at]) : nullptr; }
   RecordingMarks* marks() const { return setup.settings ? setup.settings->marks : nullptr; }
   const MyMatches* mine() const { return setup.settings ? setup.settings->mine : nullptr; }
-  const RecordingMark* mark(const RecordingFacts& f) const;
+  std::unique_ptr<RecordingMark> mark(const Found& f) const;  // null: nothing is kept
+  bool change_mark(const Found& f, const std::function<void(RecordingMark&)>& how);
   // The place its watching goes on from, 0 when from the start.
   int64_t goes_on_at(const RecordingFacts& f) const;
 
@@ -115,6 +125,22 @@ struct RecordingsPage::State {
   void keep_columns();
   size_t own_folders() const;
   void show(RecordingsView v);
+
+  // One match recorded more than once (recordings_page_eyes.cpp).
+  std::vector<uint32_t> copies(const Found& f) const;  // itself among them; the best first
+  size_t views(const Found& f) const;
+  size_t place_of(const std::string& path) const;  // in `found`, by itself or a copy; past it: none
+  struct Watched {
+    Found in;
+    std::string name;  // as it writes him
+  };
+  // Where the picked match can be watched through this player of its facts.
+  std::optional<Watched> watched(size_t player) const;
+  int lit() const;
+  const RecordingName* name_under(ui::Vec2 at) const;
+  RecordingsResult play_name(const RecordingName& name);
+  bool tell_recorders();
+  Act own_view(const std::string& name, Act otherwise) const;
 
   RecordingsResult play(const Found& f, RecordingStart from);
   RecordingsResult play_picked(bool from_start);

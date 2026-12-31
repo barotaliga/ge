@@ -53,8 +53,9 @@ std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::stri
                                             const RecordingMarks* marks = nullptr,
                                             const MyMatches* mine = nullptr);
 // Whether `a` stands before `b` in that order: lists searched apart are laid together by it.
+// `of_a`, `of_b`: their marks as `RecordingMarks::over` has them, null none.
 bool stands_before(const Recording& a, const Recording& b, int order,
-                   const RecordingMarks* marks = nullptr);
+                   const RecordingMark* of_a = nullptr, const RecordingMark* of_b = nullptr);
 int64_t player_today();
 
 }  // namespace ge::replay

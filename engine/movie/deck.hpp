@@ -15,6 +15,9 @@
 //   movie_still [time] [size]   a picture of now, or of a time, in movies/stills
 //   movie_sheet [film] [scene <scene>] [cuts|<n>]    many on one picture, labelled
 //   movie_has <file>            what the game has for it: figures, animations, effects, recordings
+//   movie_trace [film] [scene <scene>] [from] [to]    the camera and the models in numbers, and
+//   what
+//                               looks wrong in them (trace.hpp), in movies/traces
 //   movie_then <command>        once what was asked is done (a script: movie_then quit)
 //
 // A GAME makes one with its `MovieHost` and calls `frame` once a picture: what it returns is the
@@ -23,7 +26,7 @@
 // ge:summary Console commands that play, seek, save and pack a .ges film, with the game's hooks
 // ge:keywords movie_play movie_seek movie_pause movie_save movie_pack movie_speed movie_where
 // ge:keywords movie_scene movie_still movie_sheet movie_has movie_then contact-sheet
-// ge:keywords movie deck console host live-reload machinima preview
+// ge:keywords movie_trace movie deck console host live-reload machinima preview
 // ge:skill movie console
 // ge:test tests/movie_deck_test.cpp
 #pragma once
@@ -41,6 +44,7 @@
 #include "movie/look.hpp"
 #include "movie/pack.hpp"
 #include "movie/shots.hpp"
+#include "movie/trace.hpp"
 
 namespace ge::movie {
 
@@ -59,6 +63,9 @@ struct MovieHost {
   std::function<void()> to_game;                  // the console and the menus closed
   std::function<std::filesystem::path()> folder;  // the game's: films are in `movies` in it
   audio::Synth* synth = nullptr;                  // what is heard now; null: a silent film
+  // Everything the game would draw in this moment, nothing drawn (trace.hpp). Null: the film's own
+  // actors are all that is known.
+  DrawnAt drawn;
   // Drawing and the game's own sounds for a film being saved, and a file of the game's (a sound).
   FilmHooks hooks;
 };
@@ -97,6 +104,8 @@ class MovieDeck {
   void has() const;
   void begin(const console::Args& a, const std::string& film);
   void take_sheet();
+  void trace(const console::Args& a);
+  void take_trace();
   void done();
   FilmHooks hooks() const;
   std::filesystem::path free_name(const std::string& folder, const std::string& name,
@@ -123,12 +132,16 @@ class MovieDeck {
   std::string scene_, save_scene_;
   std::string sheet_scene_;
   std::unique_ptr<Sheet> sheet_;
+  std::string trace_scene_;
+  std::vector<double> trace_times_;
+  std::unique_ptr<Trace> trace_;
   std::string then_;
   Moment now_;
   double at_ = 0, speed_ = 1, since_look_ = 0;
   Look sheet_look_;
   Phase phase_ = Phase::off;
-  bool save_asked_ = false, sheet_asked_ = false, has_asked_ = false, once_ = false;
+  bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, has_asked_ = false,
+       once_ = false;
   bool starting_ = false, close_after_ = false, paused_ = false;
 };
 

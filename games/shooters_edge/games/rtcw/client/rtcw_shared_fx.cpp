@@ -296,6 +296,15 @@ void tell_hooks(const RtcwScene& scene, DemoFx& fx) {
 #endif
 }
 
+// Everyone on their feet: what a blast near by bends round. The fallen lie too low to turn one.
+void tell_bodies(const RtcwScene& scene, DemoFx& fx) {
+  fx.game_figures_on = true;
+  fx.game_figures.clear();
+  for (const RtcwSceneFigure& who : scene.figures)
+    if (!who.dead)
+      fx.game_figures.push_back({who.entity + 1, vec(who.origin), who.angles[1], true});
+}
+
 }  // namespace
 
 void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
@@ -307,6 +316,7 @@ void rtcw_scene_fx(const RtcwScene& scene, const RtcwFxFrom& from, DemoFx& fx) {
   }
   rtcw_tell_worn_flights(scene, static_cast<int32_t>(fx.game_taken_ms), fx);
   fx.game_taken_ms = scene.time_ms;
+  tell_bodies(scene, fx);
   tell_flights(scene, fx);
   tell_hits(scene, from, fx);
   rtcw_tell_worn_arcs(scene, fx);
@@ -324,6 +334,7 @@ void rtcw_effects_frame(const DemoState& s, DemoFx& fx) {
   rtcw_scene_fx(view->scene,
                 {.release = view->release, .held = kHeld[single ? 0 : 1], .on = rtcw_effects()},
                 fx);
+  fx.game_own = s.player + 1;
 }
 
 bool rtcw_shared_ball(const RtcwWornLook& look, const RtcwShared& shared) {
