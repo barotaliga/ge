@@ -26,6 +26,7 @@
 #include "ui/draw.hpp"
 #include "ui/list_page.hpp"
 #include "ui/menu.hpp"
+#include "ui/menu_size.hpp"
 
 namespace shooters_edge::menu {
 
@@ -46,6 +47,7 @@ struct OwnLookFrame {
   bool in_level = false;           // a level shows behind the menu
   bool level_page = false;         // ... and the page up is the one ESCAPE opens in a level
   LentCorners* corners = nullptr;  // for `letters` to fill; null: the page has no room for them
+  ge::ui::MenuSize size{};         // the player's `menu_scale` and `menu_fill`
 };
 
 struct OwnLook {

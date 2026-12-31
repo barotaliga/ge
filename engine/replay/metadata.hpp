@@ -40,7 +40,7 @@
 
 namespace ge::replay::metadata {
 
-inline constexpr std::string_view kVersion = "1.0";
+inline constexpr std::string_view kVersion = "1.1";
 inline constexpr std::string_view kFormat = "demo-metadata";
 inline constexpr std::string_view kIndexFormat = "demo-metadata-index";
 
@@ -132,7 +132,7 @@ struct Team {
 
 struct MatchPlayer {
   int64_t player = 0;  // a `Player::id`
-  Text team;
+  Text team, role;     // `role`: the standard's `class`
   Whole score, deaths, ping_ms;
   Number handicap_pct;
   Whole played_ms;
@@ -160,6 +160,22 @@ struct Winner {
 
 struct Level {
   Whole skill, monsters, monsters_total, secrets, secrets_total;
+  Whole objectives, objectives_total, treasure, treasure_total;
+  More more;
+};
+
+// Which part of a contest played in parts a match is, as a stopwatch match's two halves.
+struct Round {
+  Whole number, of, beat_ms;
+  More more;
+};
+
+// A task of a match: whose it is, whether it was done and when.
+struct Objective {
+  std::string name;
+  Text team;
+  Truth done;
+  Whole done_ms;
   More more;
 };
 
@@ -172,6 +188,8 @@ struct Match {
   Text end;
   std::optional<Limits> limits;
   Whole overtimes;
+  std::optional<Round> round;
+  std::optional<std::vector<Objective>> objectives;
   std::optional<std::vector<Pause>> pauses;
   std::optional<std::vector<Team>> teams;
   std::optional<std::vector<MatchPlayer>> players;

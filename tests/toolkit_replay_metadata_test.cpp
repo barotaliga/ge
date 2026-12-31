@@ -14,6 +14,8 @@
 #include "check.hpp"
 #include "cli/toolkit/call.hpp"
 #include "replay/metadata.hpp"
+#include "replay/metadata_block.hpp"
+#include "replay/metadata_index.hpp"
 #include "replay/metadata_own.hpp"
 #include "replay_sample_format.hpp"
 
@@ -120,6 +122,65 @@ TEST(a_demo_holds_its_own_metadata_and_is_found_by_it) {
   CHECK(find("map:dm9").summary == "0 of 3 demos");
   CHECK(!fs::exists(d / "demos.json"));
   CHECK(exit_of(run("replay find", d / "nowhere")) == 1);
+}
+
+// A game's own demos, by its reader: written into where it can, told why not where it cannot.
+TEST(a_games_own_demo_holds_its_metadata_where_its_reader_writes_it) {
+  static constexpr std::string_view kTape[] = {".tape"}, kDisc[] = {".disc"};
+  md::DemoReader tape;
+  tape.endings = kTape;
+  tape.mine = [](std::span<const uint8_t> file, std::string_view) {
+    return !file.empty() && file[0] == 'T';
+  };
+  tape.read = [](std::span<const uint8_t>, std::string_view, md::Demo& out, std::string&) {
+    out.game = "tapes";
+    return true;
+  };
+  md::DemoReader disc = tape;  // its demos hold none
+  disc.endings = kDisc;
+  disc.mine = [](std::span<const uint8_t> file, std::string_view) {
+    return !file.empty() && file[0] == 'D';
+  };
+  tape.embed = [](std::vector<uint8_t>& file, std::string_view, const md::Demo& demo,
+                  std::string& error) {
+    if (file.size() > 1 && file[1] == '!') {
+      error = "it is still being recorded";
+      return false;
+    }
+    return md::write_block(file, demo, error);
+  };
+  const md::DemoReader readers[] = {tape, disc};
+  const auto embed = [&](const fs::path& p) {
+    Call c;
+    c.words = {p.generic_string()};
+    c.flags = {{"embed", ""}};
+    c.demo_readers = readers;
+    return run_row(*find_row("replay metadata"), c);
+  };
+  const fs::path d = folder("games");
+  put(d / "a.TAPE", {'T', 'a'});
+  const auto then = fs::last_write_time(d / "a.TAPE") - std::chrono::hours(48);
+  fs::last_write_time(d / "a.TAPE", then);
+  CHECK(embed(d / "a.TAPE").written.size() == 1);
+  CHECK(fs::last_write_time(d / "a.TAPE") == then);
+  const std::string held = slurp(d / "a.TAPE");
+  const std::vector<uint8_t> bytes(held.begin(), held.end());
+  md::Demo own;
+  std::string why;
+  CHECK(held.starts_with("Ta") && md::take_block(bytes, own, why) && own.game == "tapes");
+  CHECK(embed(d / "a.TAPE").written.empty());  // it says the same already
+  CHECK(slurp(d / "a.TAPE") == held);
+
+  put(d / "live.tape", {'T', '!'});
+  put(d / "b.disc", {'D'});
+  for (const auto& [file, says] : {std::pair{"live.tape", "it is still being recorded"},
+                                   std::pair{"b.disc", "cannot hold it"}}) {
+    const std::string before = slurp(d / file);
+    const Outcome o = embed(d / file);
+    CHECK(o.written.empty() && slurp(d / file) == before && o.findings.size() == 1);
+    CHECK(o.findings[0].what.find(says) != std::string::npos);
+    CHECK(o.findings[0].next.find("--write") != std::string::npos);
+  }
 }
 
 TEST(a_file_that_is_no_index_is_left_alone) {

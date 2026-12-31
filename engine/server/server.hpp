@@ -491,6 +491,9 @@ struct ServerGame {
   // `fill_status`), the mode and the winner. Null: the report's part is all.
   void (*demo_match)(const void* game, const net::MatchReport& report, replay::metadata::Demo& demo,
                      replay::metadata::Match& match) = nullptr;
+  // The standard's name of the game (`demo.game`) and the mod, for a recording that closes with no
+  // match reported; `demo_match` never ran for it. Null: the recording's header names the game.
+  void (*demo_game)(const void* game, replay::metadata::Demo& demo) = nullptr;
   // A match's recording that is whole on disk at `path` (`sv_autorecord`: the file just closed,
   // before it joins a series), for a game that keeps something of its own from each match; the
   // line the server prints ("": none). May be null.

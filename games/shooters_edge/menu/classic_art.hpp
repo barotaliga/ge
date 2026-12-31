@@ -37,6 +37,7 @@
 #include "shooters_edge/hud/art.hpp"
 #include "ui/console.hpp"
 #include "ui/image.hpp"
+#include "ui/menu_size.hpp"
 #include "vfs/wad.hpp"
 
 namespace shooters_edge::menu {
@@ -55,6 +56,9 @@ struct ClassicArt {
   // Another game's set, worn in the played game's place (classic remix's `cr_menu`): the played
   // game's own look, when it has one, stands aside for it.
   bool worn = false;
+  // The tree up is the modern menu's (`menu_modern`, modern/modern_menu.hpp): its titles and rows
+  // are set in the look's own letters word for word, its headings apart, its hints at the foot.
+  bool modern = false;
   ge::ui::Image glyphs;  // the 128 x 128 glyph sheet, 16 x 16 cells of 8 px; index 0 see-through
   // The sheet text is written in while the menu wears another game's letters: `glyphs` with the
   // played game's gold figures (client/remix/remix_pictures.hpp). Empty: `glyphs`.
@@ -75,9 +79,11 @@ struct ClassicArt {
   // letters are narrower than tall. The recordings' list and SELECT GAME lay their text out by
   // it; every other page takes it for 8.
   float glyph_width = 8;
-  // The menus' size the game sets (Quake II's `ui_scale`): 0 by the window, the largest whole
+  // The menus' size in px the game sets (Quake II's `ui_scale`): 0 by the window, the largest whole
   // number of screen px a classic px that fits; 1..10 that many (a fraction too).
   float scale = 0;
+  // The player's `menu_scale` and `menu_fill`, a share of the largest that fits; `scale` wins.
+  ge::ui::MenuSize size{.whole_pixels = true};
   // The lobby's and the scoreboard's sizes (`menu_lobby_scale`, `hud_scores_scale`): 0 by the
   // window (the lobby a quarter smaller than the menu, the scores as large as fits), else that many
   // screen px a classic px.

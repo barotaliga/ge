@@ -43,6 +43,9 @@ struct BrowseConfig {
   int64_t drop_us = 300000000;  // a server no refresh has heard for this long leaves the index
   std::string game;             // which of the hub's games it reads ("": the hub has one)
   int max_nodes = 0;            // the most servers it may add to the index (0: as many as fit)
+  // The servers named by hand are asked for the engine's record too (`HubNode::both`): one of
+  // ours says there who plays on which side. Off: a browsed server is never asked it.
+  bool ask_ours = false;
 };
 
 struct BrowseStats {

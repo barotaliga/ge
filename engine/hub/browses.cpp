@@ -40,6 +40,7 @@ bool browses_open(Browses& b, const HubSpec& spec, const HubOptions& o,
       continue;
     BrowseConfig c;
     c.game = g.id;
+    c.ask_ours = true;
     c.refresh_us = static_cast<int64_t>(o.browse_s * 1e6);
     if (i == 0) {  // the settings that name no game are the first one's
       add("hub_browse_master", o.browse_masters, c.masters);

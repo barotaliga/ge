@@ -187,6 +187,26 @@ TEST(the_root_is_a_centred_column_from_its_row) {
   CHECK(wide.scale == 2 && wide.x == 320 && wide.y == 0);
 }
 
+TEST(a_smaller_menu_gives_a_page_of_rows_the_room_it_frees) {
+  const auto art = sm::load_q3_menu_art(find);
+  Menu menu = sm::build_menu(sm::q3_menu());
+  CHECK(menu.open("controls") || menu.open("system") || menu.open("options"));
+  const sm::Q3Layout whole = sm::layout_q3(menu, *art, {1280, 960, 0, false, false});
+  sm::OwnLookFrame half{1280, 960, 0, false, false};
+  half.size.scale = 0.5f;
+  const sm::Q3Layout spread = sm::layout_q3(menu, *art, half);
+  half.size.fill = false;
+  const sm::Q3Layout alone = sm::layout_q3(menu, *art, half);
+  CHECK(whole.scale == 2 && spread.scale == 1 && alone.scale == 1);
+  CHECK(whole.more_down == 0 && alone.more_down == 0);
+  CHECK(alone.x == 320 && alone.y == 240);  // a smaller copy in the middle
+  const auto shown = [](const sm::Q3Layout& l) {
+    return std::ranges::count_if(l.items, [](const Rect& r) { return r.w > 0; });
+  };
+  CHECK(shown(alone) == shown(whole) && shown(spread) >= shown(whole));
+  for (const Rect& r : spread.items) CHECK(r.y >= 0 && r.bottom() <= 960);
+}
+
 TEST(a_page_of_doors_keeps_the_column_and_puts_the_way_back_in_the_corner) {
   const auto with_back = [] {
     auto f = sm::q3_look_fixture();

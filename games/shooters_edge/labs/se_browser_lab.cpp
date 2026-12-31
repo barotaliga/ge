@@ -296,6 +296,7 @@ struct Game {
       connected = a.size() > 1 ? a[1] : "";
     });
     menu.add_cvars(con);
+    con.cvars().set("menu_modern", "0", ge::console::Source::local);  // the game's own pages
     host = {.console = &con};
   }
 };

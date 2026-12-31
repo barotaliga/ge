@@ -5,13 +5,18 @@
 // ge:skill net testing
 #ifndef _WIN32
 #include <sys/resource.h>
+#endif
 
 #include <filesystem>
+#include <string>
 
 #include "check.hpp"
 #include "server/process.hpp"
 
 TEST(a_program_started_idle_runs_at_the_lowest_priority) {
+#ifdef _WIN32
+  ge::test::skip("reads the priority with getpriority, which Windows does not have");
+#else
   const std::string log =
       (std::filesystem::temp_directory_path() / "ge_server_process_idle.log").string();
   for (const bool idle : {false, true}) {
@@ -22,5 +27,5 @@ TEST(a_program_started_idle_runs_at_the_lowest_priority) {
     CHECK(idle ? now == 19 : now == getpriority(PRIO_PROCESS, 0));
     CHECK(ge::server::process_stop(pid, 2000, error));
   }
-}
 #endif
+}

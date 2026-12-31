@@ -11,12 +11,23 @@
 #include <string_view>
 
 #include "shooters_edge/games/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/games/q2/menu/q2_plate_letters.hpp"
 
 namespace shooters_edge::menu {
 
 namespace ui = ge::ui;
 
 namespace {
+
+// The modern menu's row in the tags' capitals, or empty: "SINGLE PLAYER", where every letter is
+// cut; the rows the game's own plates say the same on keep them.
+std::string modern_tag(const ClassicArt& art, const ui::Item& it) {
+  if (!art.modern || it.id == "multi" || it.id == "quit") return {};
+  std::string caps = it.text;
+  for (char& c : caps)
+    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  return plate_layout(art, caps, nullptr) > 0 ? caps : std::string();
+}
 
 constexpr float kPlateX = 84, kPlateCursorX = 58, kPlaqueX = 16, kPlateTall = 32;
 
@@ -42,10 +53,15 @@ float plate_top(int rows) {
   return -20 + std::floor((240 - (pitch * static_cast<float>(rows - 1) + kPlateTall)) / 2);
 }
 
+// The way back is no plate, but RESUME on the modern menu's page in a match.
+bool plate(const ui::Page& page, const ui::Item& it) {
+  return drawn(it) && (it.kind != ui::ItemKind::back || page.id == "game");
+}
+
 int plate_rows(const ui::Page& page) {
   int n = 0;
   for (const ui::Item& it : page.items)
-    if (drawn(it) && it.kind != ui::ItemKind::back) n++;
+    if (plate(page, it)) n++;
   return n;
 }
 
@@ -61,9 +77,12 @@ ClassicLayout q2_root_layout(const ui::Menu& menu, const ClassicArt& art, int wi
   float y = plate_top(rows);
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
-    if (!drawn(it) || it.kind == ui::ItemKind::back) continue;
-    const ui::Image* own = art.find(plate_of(it.id));
-    float w = own != nullptr ? art.width_of(*own) : carved_width(art, it.id);
+    if (!plate(page, it)) continue;
+    const std::string tag = modern_tag(art, it);
+    const ui::Image* own = tag.empty() ? art.find(plate_of(it.id)) : nullptr;
+    float w = !tag.empty()     ? plate_layout(art, tag, nullptr)
+              : own != nullptr ? art.width_of(*own)
+                               : carved_width(art, it.id);
     if (w <= 0) w = 16 * static_cast<float>(it.text.size());
     l.items[i] =
         ui::Rect{l.x + kPlateX * l.scale, l.y + y * l.scale, w * l.scale, kPlateTall * l.scale};
@@ -85,10 +104,13 @@ void draw_q2_root(const ClassicPen& pen, const ui::Page& page, double t) {
     const ui::Item& it = page.items[i];
     const float y = (r.y - l.y) / l.scale;
     const bool focus = static_cast<int>(i) == page.focus;
-    const std::string_view own = plate_of(it.id);
+    const std::string tag = modern_tag(art, it);
+    const std::string_view own = tag.empty() ? plate_of(it.id) : std::string_view();
     const ui::Image* img = focus && !own.empty() ? art.find(std::string(own) + "_sel") : nullptr;
     if (img == nullptr) img = own.empty() ? nullptr : art.find(own);
-    if (img != nullptr)
+    if (!tag.empty())
+      draw_pieces(pen, tag_pieces(art, tag, focus, nullptr), kPlateX, y);
+    else if (img != nullptr)
       pen.picture(img, kPlateX, y);
     else if (!carve_word(pen, it.id, kPlateX, y, focus))
       pen.big_text(it.text, kPlateX, y + 8);

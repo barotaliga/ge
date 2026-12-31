@@ -32,11 +32,16 @@
 // count. In a folder that has shown one, a file not read yet is listed only once it is known to be
 // this game's.
 //
+// WHAT LIES BESIDE A FILE can change what a reader says of it (a description kept as a file of its
+// own, a list for the folder): `set_beside` gives a number that stands for it, kept with the file,
+// and a file whose number changed is read again. Asked of every file at every look, so it should
+// cost no more than asking the disk for a time or two.
+//
 // `pause(true)` while a match is played: no file is begun; one being read is finished.
 //
 // ge:summary The recordings library: folders walked, recordings read beside the game, kept known
 // ge:keywords demo demos recordings library folders scan index background newest-first refresh
-// ge:keywords another-game elsewhere shared-folder
+// ge:keywords another-game elsewhere shared-folder set_beside sidecar metadata-file
 // ge:keywords pause recording-library set_reader set_folders rows snapshot run_now demo-browser
 // ge:skill replay
 // ge:test tests/replay_library_test.cpp
@@ -61,6 +66,10 @@ namespace ge::replay {
 using RecordingReader =
     std::function<bool(const std::string& path, RecordingFacts& out, std::string& why)>;
 
+// A number standing for what lies beside the file at `path` (its description's time and size, say):
+// 0 for nothing. The same while nothing there changed. Called on the library's own thread.
+using BesideNumber = std::function<uint64_t(const std::string& path)>;
+
 struct LibraryState {
   size_t found = 0;      // recordings, less those that proved another game's
   size_t read = 0;       // of those, read
@@ -80,6 +89,7 @@ class RecordingLibrary {
   void set_folders(std::vector<std::string> folders);        // each with all under it
   void set_extensions(std::vector<std::string> extensions);  // as vfs::named_as takes them
   void set_reader(RecordingReader reader, std::string version);
+  void set_beside(BesideNumber beside);  // none: 0 for every file
   void set_plain_name(PlainName plain);
   PlainName plain_name() const;  // as last set; none: names are plain as they are
   // The index is `folder`/`game`.recordings; the folder is made when missing. "": none is kept.
