@@ -14,7 +14,7 @@
 //
 // ge:summary How one blast differs from the next: its charge, burn, smoke, turn, dealt off a seed
 // ge:keywords render explosion blast variation unique random seed nature charge powder soot drift
-// ge:keywords nature_of apply_nature blast_seed BlastNature deterministic
+// ge:keywords nature_of apply_nature blast_seed blast_nature deterministic
 // ge:skill render
 // ge:test tests/render_blast_room_test.cpp
 #pragma once

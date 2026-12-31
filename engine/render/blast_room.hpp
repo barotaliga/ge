@@ -18,7 +18,7 @@
 //
 // ge:summary What is around a blast (walls, roof, bodies) and the shape its fire takes among them
 // ge:keywords render explosion blast room corner wall floor roof ceiling body player confine
-// ge:keywords feel_room fit_ball BlastRoom BlastBody squash pancake plume
+// ge:keywords feel_room fit_ball blast_room blast_body squash pancake plume
 // ge:skill render
 // ge:test tests/render_blast_room_test.cpp
 #pragma once
