@@ -328,13 +328,16 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     overlay.begin(iw, ih);
     const se::Status status = cl::status_of(l, t);
     const se::HudArt* worn = nullptr;
-    if (cl::draw_listen_bar(screens, overlay, l.rules, files, unmixed, status, true,
-                            cl::shown_crosshair(hud), {}, t, iw, ih, worn) == nullptr) {
+    const cl::GameScreen* own_bar =
+        cl::draw_listen_bar(screens, overlay, l.rules, files, unmixed, status, true,
+                            cl::shown_crosshair(hud), {}, t, iw, ih, worn);
+    if (own_bar == nullptr) {
       se::fill_hud(hud, status, art);
       hud.layout.draw(overlay, hud.layout.frame(iw, ih, se::hud_style(art)), se::hud_style(art));
       view.shift_y = se::view_over_bars(hud, ih);
     }
-    if (cl::listen_seats(l) != nullptr)
+    // The warmup's banner, away while the rules' own scores are up.
+    if (cl::listen_seats(l) != nullptr && (own_bar == nullptr || !own_bar->layout_up()))
       menu::draw_lobby_in(overlay, !pictures.menu.glyphs.empty(), pictures.menu,
                           cl::listen_lobby_view(l), iw, ih, false);
     cl::draw_touch(touch, overlay, iw, ih);
