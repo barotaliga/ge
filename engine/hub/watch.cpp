@@ -877,7 +877,9 @@ Answer viewer_file(const HubSpec& spec, std::string_view name, const Site& site)
   if (!is_pack(name)) {
     std::error_code ec;
     const uintmax_t whole = fs::file_size(file, ec);
-    const auto made = fs::last_write_time(file, ec).time_since_epoch().count();
+    // Cast: the browser build's file clock counts in 128 bits, which to_string does not take.
+    const auto made =
+        static_cast<long long>(fs::last_write_time(file, ec).time_since_epoch().count());
     if (!ec) {
       a.whole = static_cast<size_t>(whole);
       a.etag = "W/\"" + std::to_string(whole) + "-" + std::to_string(made) + "\"";
