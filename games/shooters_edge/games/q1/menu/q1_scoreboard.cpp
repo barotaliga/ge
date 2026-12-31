@@ -81,7 +81,8 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
     if (y > last_row) break;
     const ScoreRow& r = b.rows[k];
     const int ping = r.ping_ms < 0 || r.ping_ms > 999 ? 999 : r.ping_ms;
-    type.text(padded(ping, 4), x, y);
+    // Nobody told a spectator's ping (a recording's kept facts may lack it): no ping, not a 0.
+    if (ping > 0 || !r.spectator || view.as_made) type.text(padded(ping, 4), x, y);
     // A spectator's loss would stand under his "(spectator)": left out but in the original's look.
     if (b.tells_loss && (!r.spectator || view.as_made))
       type.text(padded(std::clamp(r.loss_pct, 0, 100), 3), x + 32, y, r.loss_pct > 25);

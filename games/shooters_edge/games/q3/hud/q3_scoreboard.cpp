@@ -118,6 +118,8 @@ struct Sheet {
     char numbers[64];
     if (r.ping == -1)
       std::snprintf(numbers, sizeof numbers, " connecting    ");
+    else if (r.team == 3 && r.ping == -2)
+      std::snprintf(numbers, sizeof numbers, " SPECT     ");
     else if (r.team == 3)
       std::snprintf(numbers, sizeof numbers, " SPECT %3i ", r.ping);
     else

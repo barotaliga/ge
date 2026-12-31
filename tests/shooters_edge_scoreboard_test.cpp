@@ -169,6 +169,15 @@ TEST(the_players_board_is_laid_out_as_the_notes_say) {
   view.as_made = true;
   mn::draw_scoreboard(made, art, 320, 200, board(), view);
   CHECK(row_text(glyphs_of(made, art), 70) == "40(0spectator)watcher");
+  // A spectator whose ping nobody told has none, not a 0.
+  mn::Scoreboard untold = board();
+  for (auto& r : untold.rows)
+    if (r.spectator) r.ping_ms = 0;
+  ui::DrawList none;
+  none.begin(320, 200);
+  view.as_made = false;
+  mn::draw_scoreboard(none, art, 320, 200, untold, view);
+  CHECK(row_text(glyphs_of(none, art), 70) == "(spectator)watcher");
   // The colour box of anna: her top colour over her bottom colour, 40 wide.
   int fills = 0;
   for (const ui::Cmd& c : dl.cmds())
