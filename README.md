@@ -28,6 +28,10 @@ make quake3                 # one classic game alone (also: make quake, make qua
   window. The first build downloads SDL3 and Dawn and takes a while; later runs rebuild only what
   changed. `make run` lists the games. `ARGS` goes to the game: `make run:fall_line ARGS=--bot`
   lets the bot ski, and `RUN_PRESET=debug` builds with the sanitizers instead.
+- **`make clean`** removes old build files, those of older versions too, and says how much space
+  that gave. Your settings, saves, screenshots and recordings stay, also when they lie in `build/`,
+  and it lists them. Run it when a build acts up after an update, then build as usual. Commands from
+  `make install` stop working until they are installed again; it names the command.
 - **Shooter's Edge** opens in its built-in test arena. For the classic maps, point it at the
   folder holding your own copy of Quake's packs: `make run:shooters_edge ARGS="+set fs_basegame
   q1 +set fs_basedir_q1 ~/Games/classic +map dm6"` ([docs/shooters-edge.md](docs/shooters-edge.md)
