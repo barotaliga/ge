@@ -1,8 +1,8 @@
 // ONE PLAYER'S EYE OF A RECORDED MATCH: a server's replay file as the recording that player's own
-// program would have made (`.dm_60`), such a recording as a replay file, and a broadcast read as
-// one eye while it comes. The conversion is the kit's (gen3/tv_demo.hpp says what is kept); this is
-// what the game hands it. The window's two makers (client/rtcw_match_eyes.hpp) are handed over when
-// this file is linked.
+// program would have made (`.dm_60`, a campaign level's `.dm_49`), such a recording as a replay
+// file, and a broadcast read as one eye while it comes. The conversion is the kit's
+// (gen3/tv_demo.hpp says what is kept); this is what the game hands it. The window's two makers
+// (client/rtcw_match_eyes.hpp) are handed over when this file is linked.
 //
 // THE BOARD. A server tells a player the scores when he asks or the match ends, so a player's lines
 // seldom hold them. The file holds every player, so the eye is told the board anew when anything of
@@ -53,6 +53,16 @@ struct RtcwTvEye {
     bool operator==(const Told&) const = default;
   };
   static std::string scores_line(Told& told, const RtcwTvState& match);
+};
+
+// A campaign's level the same way: its one player has no board to be told.
+struct RtcwSpTvEye {
+  using Tv = RtcwSpEndGame;
+  static constexpr std::string_view kTitle = "Return to Castle Wolfenstein", kEnding = ".dm_49",
+                                    kNameKey = "n";
+  static constexpr int kPlayerStrings = 544;
+  struct Told {};
+  static std::string scores_line(Told& /*told*/, const RtcwSpTvState& /*level*/) { return {}; }
 };
 
 // The two makers of an eye, as the demo reader asks for them (client/demos/gen3_demo_eyes.hpp).

@@ -8,6 +8,7 @@
 // ge:skill net replay testing
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "check.hpp"
@@ -132,16 +133,17 @@ TEST(an_entity_for_one_player_is_in_his_view_alone) {
 }
 
 TEST(a_watched_player_is_where_he_stands_and_the_fallen_who_wait_have_no_body) {
-  cn::RtcwTvState m;
+  cn::RtcwWatched watched;
+  auto& m = std::get<cn::RtcwTvState>(watched);
   m.players[5].present = true;
   gc::RtcwPlayerState& ps = m.players[5].state;
   ps.origin[0] = 64;
   ps.velocity[1] = -32;
   ps.view_angles[1] = 90;
   ps.stats[gc::kRtcwStatHealth] = 80;
-  const auto place = [&m](int slot) {
+  const auto place = [&watched](int slot) {
     sv::WatchPlace out;
-    cn::rtcw_watch_place()(&m, slot, out);
+    cn::rtcw_watch_place()(&watched, slot, out);
     return out;
   };
   CHECK(place(5).in && place(5).alive && place(5).origin.x == 64 && place(5).velocity.y == -32 &&

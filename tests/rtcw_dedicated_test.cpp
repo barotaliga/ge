@@ -20,8 +20,12 @@
 #include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "server/playback.hpp"
+#include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_tv_eye.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -30,6 +34,7 @@
 namespace {
 
 namespace br = ge::bsp;
+namespace client = shooters_edge::client;
 namespace cn = shooters_edge::net;
 namespace fs = std::filesystem;
 namespace g3 = ge::gen3;
@@ -217,6 +222,55 @@ TEST(the_campaign_is_served_by_level_and_its_saves_are_files) {
   CHECK(again.level_told() == "hall");
   CHECK(again.serve().rules.game.clients[0].stats[0] == 63);
   gs::server_close(again.server);
+}
+
+TEST(a_level_is_recorded_whole_with_nobody_in_it_and_with_its_player) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated_record";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  Table t;
+  if (!t.open(on(root))) return;
+  std::string error;
+  const auto recorded = [&](double seconds) {
+    gs::Recording rec;
+    CHECK_MSG(gs::record_begin(rec, t.server, error), error);
+    const int64_t until = t.server.now_us + static_cast<int64_t>(seconds * 1e6);
+    while (t.server.now_us < until) {
+      t.run(1e-6);  // one pass
+      gs::record_frame(rec, t.server);
+    }
+    gs::record_finish(rec, t.server);
+    return rec.bytes;
+  };
+
+  // The level alone, as a film's scene is set up on: nobody in it, and no save of it written.
+  const std::vector<uint8_t> empty = recorded(0.5);
+  gs::Playback pb;
+  CHECK_MSG(gs::playback_open(pb, cn::rtcw_campaign_game(), empty, error), error);
+  CHECK(gs::playback_players(pb) == 0);
+  CHECK(!fs::exists(root / "main" / "saves" / "current.save"));
+
+  // Its player in it: he is shown at every moment, and his own recording is made of it.
+  t.join();
+  t.run(3);
+  const std::vector<uint8_t> played = recorded(1);
+  gs::Playback with;
+  CHECK_MSG(gs::playback_open(with, cn::rtcw_campaign_game(), played, error), error);
+  int shown = 0;
+  while (gs::playback_step(with, error)) {
+    std::vector<uint8_t> view;
+    gs::playback_view(with, 0, view);
+    shown += view.empty() ? 0 : 1;
+  }
+  CHECK_MSG(error.empty(), error);
+  CHECK_MSG(shown == static_cast<int>(with.frames.size()), std::to_string(shown));
+  std::vector<uint8_t> own;
+  std::string said;
+  CHECK(cn::rtcw_demo_convert(played, "dm_60", -1, own, said, error) == 0);  // no match's
+  CHECK_MSG(cn::rtcw_demo_convert(played, "dm_49", -1, own, said, error) == 1, error);
+  client::RtcwDemoFacts facts;
+  CHECK_MSG(client::rtcw_demo_facts<cn::RtcwSpRecords>(own, facts, error), error);
+  gs::server_close(t.server);
 }
 
 TEST(a_level_or_a_save_that_is_not_there_is_said) {

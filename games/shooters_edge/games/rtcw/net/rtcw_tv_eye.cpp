@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 
 #include "gen3/oob.hpp"
 #include "gen3/tv_demo_impl.hpp"
@@ -46,17 +47,82 @@ std::string counted(const g3::TvDemoNotes& n) {
          std::to_string(n.levels) + " levels of player " + std::to_string(n.player);
 }
 
+// The release whose match the replay file or the growing broadcast `stream` holds; nothing until
+// its first keyframe is there.
+std::optional<RtcwRelease> release_in(std::span<const uint8_t> stream) {
+  ge::replay::StreamReader reader;
+  std::string ignored;
+  if (!ge::replay::is_stream(stream) || !ge::replay::read_stream_header(stream, reader, ignored))
+    return std::nullopt;
+  ge::replay::Block block;
+  while (ge::replay::next_block(reader, block, ignored))
+    for (const ge::replay::Chunk& c : block.chunks)
+      if (c.track == ge::server::kRecordKeyframeTrack) return rtcw_told_release(c.bytes);
+  return std::nullopt;
+}
+
+bool of_campaign(std::span<const uint8_t> replay) {
+  return release_in(replay) == RtcwRelease::kSingle;
+}
+
+// A broadcast's eye, which knows whose match it is only once the first keyframe has come.
+struct EitherEye final : client::LiveEye {
+  std::unique_ptr<client::LiveEye> eye;
+  int wanted = -1;
+  bool more(std::span<const uint8_t> stream, std::vector<uint8_t>& out,
+            std::string& error) override {
+    if (eye == nullptr) {
+      const std::optional<RtcwRelease> release = release_in(stream);
+      if (!release) return true;
+      if (*release == RtcwRelease::kSingle)
+        eye = std::make_unique<client::Gen3LiveEye<RtcwSpTvEye>>();
+      else
+        eye = std::make_unique<client::Gen3LiveEye<RtcwTvEye>>();
+      if (wanted >= 0) eye->follow(wanted);
+    }
+    return eye->more(stream, out, error);
+  }
+  int64_t blocks() const override { return eye ? eye->blocks() : 0; }
+  void follow(int slot) override {
+    wanted = slot;
+    if (eye) eye->follow(slot);
+  }
+  int following() const override { return eye ? eye->following() : -1; }
+};
+
+template <class Eye>
+int exported(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
+             std::string& error) {
+  std::vector<g3::TvDemoPiece> made;
+  std::vector<int> players;
+  std::string why;
+  if (!ge::replay::is_stream(in) || !g3::tv_demo_players<Eye>(in, players, why)) return 0;
+  if (!g3::tv_demo_export<Eye>(in, pov < 0 ? g3::kEveryPlayer : pov, made, error)) return -1;
+  for (g3::TvDemoPiece& m : made)
+    out.push_back({.name = std::move(m.name),
+                   .map = std::move(m.map),
+                   .level = m.level,
+                   .player = m.player,
+                   .player_name = std::move(m.player_name),
+                   .frames = m.notes.snapshots,
+                   .bytes = std::move(m.bytes)});
+  return int(made.size());
+}
+
 }  // namespace
 
 const ge::server::ServerGame& RtcwTvEye::program() { return rtcw_server_game(); }
 
 int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
                     std::string& error) {
-  return client::gen3_replay_eye<RtcwTvEye>(replay, player, out, error);
+  return of_campaign(replay) ? client::gen3_replay_eye<RtcwSpTvEye>(replay, player, out, error)
+                             : client::gen3_replay_eye<RtcwTvEye>(replay, player, out, error);
 }
 
 std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream) {
-  return client::gen3_live_eye<RtcwTvEye>(stream, "rtcw");
+  // Whose broadcast it is, the kit's reader says; which release's, the first keyframe.
+  if (client::gen3_live_eye<RtcwTvEye>(stream, "rtcw") == nullptr) return nullptr;
+  return std::make_unique<EitherEye>();
 }
 
 std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
@@ -91,8 +157,10 @@ std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
 int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
                       std::vector<uint8_t>& out, std::string& said, std::string& error) {
   g3::TvDemoNotes notes;
-  if (to_ext == "dm_60") {
-    const int made = ge::replay::is_stream(in) ? rtcw_replay_eye(in, pov, out, error) : 0;
+  const bool campaign = to_ext == "dm_49";
+  if (campaign || to_ext == "dm_60") {
+    const bool ours = ge::replay::is_stream(in) && of_campaign(in) == campaign;
+    const int made = ours ? rtcw_replay_eye(in, pov, out, error) : 0;
     if (made > 0) said = "one player's view of the match written as a recording";
     return made;
   }
@@ -108,20 +176,8 @@ int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int 
 
 int rtcw_demo_export(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
                      std::string& error) {
-  std::vector<g3::TvDemoPiece> made;
-  std::vector<int> players;
-  std::string why;
-  if (!ge::replay::is_stream(in) || !g3::tv_demo_players<RtcwTvEye>(in, players, why)) return 0;
-  if (!g3::tv_demo_export<RtcwTvEye>(in, pov < 0 ? g3::kEveryPlayer : pov, made, error)) return -1;
-  for (g3::TvDemoPiece& m : made)
-    out.push_back({.name = std::move(m.name),
-                   .map = std::move(m.map),
-                   .level = m.level,
-                   .player = m.player,
-                   .player_name = std::move(m.player_name),
-                   .frames = m.notes.snapshots,
-                   .bytes = std::move(m.bytes)});
-  return int(made.size());
+  return of_campaign(in) ? exported<RtcwSpTvEye>(in, pov, out, error)
+                         : exported<RtcwTvEye>(in, pov, out, error);
 }
 
 }  // namespace shooters_edge::net
