@@ -18,6 +18,7 @@
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/tv_seat.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::hub {
@@ -35,6 +36,7 @@ template <size_t At>
 bool read_as(const uint8_t* data, size_t size, ge::net::ServerInfo& out) {
   const net::NetModule* m = net::net_modules()[At];
   if (!m->asks.query().read_status(data, size, out)) return false;
+  net::mark_tv_seats(out);  // the hub's own TV watches; it is no player
   for (const auto& [k, v] : out.keys)
     if (k == "*game" && pf::find_game(v) != nullptr) return true;
   out.keys.insert(out.keys.begin(), {"*game", m->id});
