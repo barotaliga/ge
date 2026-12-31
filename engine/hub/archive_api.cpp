@@ -10,6 +10,7 @@
 
 #include "core/json_write.hpp"
 #include "hub/archive.hpp"
+#include "hub/demo_pictures.hpp"
 
 namespace ge::hub {
 
@@ -67,6 +68,18 @@ std::string row_json(const DemoRow& r, const std::string& plays, bool scores) {
     if (scores && t.scored) m.emplace_back("score", json_num(t.score));
     teams.push_back(json_obj(m));
   }
+  std::vector<std::string> pictures;
+  pictures.reserve(r.pictures.size());
+  for (size_t i = 0; i < r.pictures.size(); i++) {
+    const DemoPicture& p = r.pictures[i];
+    if (p.result && !scores) continue;  // it shows the scores
+    pictures.push_back(json_obj({{"kind", json_str(p.result ? "result" : "moment")},
+                                 {"time_ms", json_num(p.time_ms)},
+                                 {"text", json_str(p.text)},
+                                 {"width", json_num(p.width)},
+                                 {"height", json_num(p.height)},
+                                 {"file", json_str(picture_path(r, i))}}));
+  }
   return json_obj({{"sha256", json_str(r.sha)},
                    {"game", json_str(r.game)},
                    {"plays", json_str(plays)},
@@ -84,6 +97,7 @@ std::string row_json(const DemoRow& r, const std::string& plays, bool scores) {
                    {"players", json_arr(players)},
                    {"teams", json_arr(teams)},
                    {"file", json_str("/" + row_path(r))},
+                   {"pictures", json_arr(pictures)},
                    {"kind", json_str(r.run ? "run" : "demo")},
                    {"map_page", json_str(r.radar ? "/radar/" + r.sha : "")},
                    // the closing summary's match (16 hex digits, /match/{id}); "" none
@@ -132,13 +146,16 @@ bool archive_answer(const Archive* a, std::string_view target, int64_t now_s, An
                       "GET /v1/demos lists the demos; a demo is named by its SHA-256");
     return true;
   }
-  // /d/{abc}/{sha}.ged or .json; /r/{abc}/{sha}.inputs
+  // /d/{abc}/{sha}.ged or .json or -{n}.jpg; /r/{abc}/{sha}.inputs
   const size_t slash = path.find('/', 3);
   const size_t dot = path.rfind('.');
   const std::string sha = slash != std::string::npos && dot != std::string::npos && dot > slash
                               ? path.substr(slash + 1, dot - slash - 1)
                               : "";
   const std::string ext = dot != std::string::npos ? path.substr(dot) : "";
+  if (ext == ".jpg" && path[1] == 'd' && path.substr(3, 4) == sha.substr(0, 3) + "/" &&
+      picture_answer(*a, sha, out))
+    return true;
   const DemoRow* r =
       is_sha(sha) && path.substr(3, 4) == sha.substr(0, 3) + "/" ? archive_find(*a, sha) : nullptr;
   const bool runs = path[1] == 'r';

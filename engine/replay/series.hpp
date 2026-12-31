@@ -3,9 +3,9 @@
 // entry is a whole replay file, unchanged, so splitting a series gives back the very files merged
 // into it, byte for byte.
 //
-//   header  magic "geseries", u16 version 1 (little-endian), the series' meta (key and value text
+//   header  magic "demolist", u16 version 1 (little-endian), the series' meta (key and value text
 //           pairs: kind, title, lineup...)
-//   entry*  sync "GSEN", the entry's name, its meta (the replay file's header meta and its final
+//   entry*  sync "DEMO", the entry's name, its meta (the replay file's header meta and its final
 //           meta, read once when it was added, so a list needs no replay file opened), the replay
 //           file's bytes (a size, then the bytes), a 32-bit FNV-1a (little-endian) of the entry
 //           from its name to its last byte
@@ -71,7 +71,8 @@ bool read_series(std::span<const uint8_t> bytes, SeriesView& out, std::string& e
 bool is_series(std::span<const uint8_t> bytes);
 
 // A replay file's header meta, then its final meta (the trailer's, when it has one) less the
-// match report's packed bytes (`report`, which a hub reads from the replay file itself).
+// match report's packed bytes (`report`) and its pictures (`pictures`), which are read from the
+// replay file itself.
 Meta ged_meta(std::span<const uint8_t> ged);
 
 // One input to a merge: a replay file (one entry, named `name`) or a whole series (its entries,

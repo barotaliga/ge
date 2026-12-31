@@ -35,6 +35,7 @@
 
 #include "account/service.hpp"
 #include "hub/api.hpp"
+#include "hub/archive.hpp"
 #include "hub/spec.hpp"
 
 namespace ge::hub {
@@ -56,8 +57,9 @@ std::string stats_page_html(const HubSpec& spec, const std::string& title, const
 // True when `path` (without its query) is one of the paths above.
 bool stats_path(std::string_view path);
 // The answer to GET `target` (a path with its query) when its path is one of the above; false
-// otherwise. `svc` null: this hub keeps no player stats. `unix_s` dates `days`.
+// otherwise. `svc` null: this hub keeps no player stats. `unix_s` dates `days`. `archive`: the
+// demos kept, whose pictures a match's page shows.
 bool stats_answer(const HubSpec& spec, const account::Service* svc, std::string_view target,
-                  int64_t unix_s, Answer& out);
+                  int64_t unix_s, Answer& out, const Archive* archive = nullptr);
 
 }  // namespace ge::hub

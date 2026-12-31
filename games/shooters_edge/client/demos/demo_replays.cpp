@@ -125,6 +125,7 @@ bool other_eye(const DemoReplays& r, const Timedemo& watched, const TvLive& live
   next.hear = watched.hear;
   next.smooth = watched.smooth;
   next.lerp.curve = watched.lerp.curve;
+  next.lerp.even = watched.lerp.even;
   const TimedemoStep st = timedemo_step(next, error);  // its first frame says when it is
   if (st == TimedemoStep::error || st == TimedemoStep::end) return false;
   const double at = next.demo.state.time + r.scan->clock_offset_s();
@@ -370,6 +371,7 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
 
   t.smooth = p.lerp != 0;
   t.lerp.curve = p.lerp >= 2;
+  t.lerp.even = p.lerp_even;
   t.snap_every_s = p.snap_every_s;
   zoom_third_person(p, in.zoom, wall_dt_s);
   if (!plan.home) r.played = plan.play_s;

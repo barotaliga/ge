@@ -39,6 +39,7 @@ struct DemoTransport {
   int bar = 1;                 // demo_bar
   int track = -1;              // demo_track
   int lerp = 2;  // drawn between frames (2: the speed carried on): the game's one smoothing setting
+  bool lerp_even = true;     // under 2, uneven frames' pace evened out (off in classic mode)
   int skip_messages = 1;     // demo_jump_skip_messages: what a jump reads past is not printed
   double snap_every_s = 10;  // demo_snapshots: a seek snapshot every so many seconds (0 none)
   bool paused = false;

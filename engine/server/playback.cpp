@@ -25,7 +25,8 @@ bool playback_open(Playback& pb, const ServerGame& game, std::span<const uint8_t
   }
   replay::StreamReader r;
   if (!replay::read_stream_header(bytes, r, error)) return false;
-  if (r.header.game != game.binary) {
+  if (game.plays_recording_of != nullptr ? !game.plays_recording_of(r.header.game)
+                                         : r.header.game != game.binary) {
     error = "the recording is " + r.header.game + "'s, not " + game.binary +
             "'s; play it back in that game";
     return false;

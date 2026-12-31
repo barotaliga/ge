@@ -93,6 +93,7 @@ so another community's tools can too.
 | `/v1/demos?mode=&map=&player=&team=&tag=&server=&plays=&days=&page=&per=&scores=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; each says which game plays it (`plays`: `q1`, `q2`, ..., "" not told), and with `scores=1` the players' and teams' scores, which are left out otherwise; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |
 | `/v1/demos/{sha256}` | One demo's summary: the header, the final scores, the durations, the game's stats |
 | `/d/{first 3 hex}/{sha256}.{ext}` | The file itself and its summary as JSON; immutable, cached a year |
+| `/d/{first 3 hex}/{sha256}-{n}.jpg` | The demo's own picture `n` (`docs/ged/README.md` § 9), decoded and encoded anew here, since a demo may come from a stranger; cached a year. The rows and the summary list them (`pictures`: kind, time, text, size, file); the one of the closing scores only where scores are told |
 
 ### The archive
 
@@ -103,6 +104,10 @@ files when the hub starts; the operator's own facts (when a demo came, its tags)
 beside them, `archive.tsv`. Its rows are what the header and the trailer say, never what a file name
 says. A hub keeps demos for a time its operator sets (a size or an age), older ones first, a tagged
 match (a league's) kept until removed by hand.
+
+**A demo's own pictures** (`engine/hub/demo_pictures.hpp`). The demo's page shows the moments its file
+carries with their times, and its match's page the same; the picture of the closing scores is folded until
+asked for, as the scores are. The cards of live matches keep the map's still.
 
 **The hub's meta words.** A recorder that wants its demos found writes these keys in the replay
 file's header meta (`engine/replay/stream.hpp`; a key may repeat): `map`, `mode`, `server` (its
