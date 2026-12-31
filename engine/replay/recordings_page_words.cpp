@@ -28,6 +28,13 @@ std::string RecordingsPage::foot() const {
   const RecordingFacts* f = st.picked();
   if (const int lit = st.lit(); lit >= 0)
     return "Click to view " + plain(f->players[static_cast<size_t>(lit)].name) + "'s perspective";
+  if (const int lit = lit_moment(); lit >= 0)
+    if (const ShownPictures* all = pictures();
+        all && static_cast<size_t>(lit) < all->moments.size()) {
+      const ShownPicture& m = all->moments[static_cast<size_t>(lit)];
+      return "Click to watch " + clock_text(m.time_ms) +
+             (m.text.empty() ? "" : ": " + plain(m.text));
+    }
   const RecordingFilm film = f != nullptr ? st.film_of(*f) : RecordingFilm{};
   if (film.state == RecordingFilm::State::waiting || film.state == RecordingFilm::State::making)
     return film.words;

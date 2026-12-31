@@ -506,6 +506,8 @@ RecordingsResult RecordingsPage::State::press_list(const RecordingsInput& in) {
     }
   if (in.click)
     if (const RecordingName* name = name_under(in.pointer)) return play_name(*name);
+  if (in.click)
+    if (const int moment = moment_under(in.pointer); moment >= 0) return play_moment(moment);
   if (in.click && hit(boxes.scores, in.pointer)) return press_letter(' ');
   if (!in.typed.empty()) return press_letter(in.typed.front());
   const size_t pointed = under(boxes.rows, in, boxes.rows.size());

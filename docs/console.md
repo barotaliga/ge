@@ -917,6 +917,10 @@ until it says `play` (`chosen`), `leave` or `pick_folder`.
   `start().who` is his name in the file `chosen()` is. P lists the same players for the keys. A look
   gives back where it drew each name (`Boxes::names`) and asks who is lit (`lit_player`); a game's
   own board does both through `RecordingsSetup::named_board`.
+- **Its pictures.** A `.ged` that carries small pictures (`docs/ged/README.md` § 9) shows them over the
+  scores in the panel: the closing scores' one, and its moments in a row with their times. A moment is
+  framed under the pointer, the foot says "Click to watch 4:46: the last flag", and a click plays from 5 s
+  before it. A game does nothing for it; one that takes all of the panel's room for its scores keeps it.
 - **Folders.** TAB lists the folders searched: the game's own, which stay, the player's
   (`demo_folders`), and a row that adds one. ENTER asks for the system's folder chooser:
   the game opens it (`platform::pick_folder`) and answers with `folder_picked`. DELETE takes a folder

@@ -216,7 +216,10 @@ main.watch{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);ga
 main.watch:has(aside .board){grid-template-columns:minmax(0,1fr) clamp(340px,34vw,540px)}
 :root:has(main.watch>aside .board){--wide:1680px}
 main.watch>.head{grid-column:1/-1}.theatre>.head{order:1}
-main.watch h3{margin:8px 0}
+main.watch h3{margin:8px 0}main.watch>.pictures{grid-column:1/-1;order:3}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin:12px 0}
+.shots figure{margin:0}.shots img{display:block;width:100%;height:auto;max-width:480px;border-radius:var(--radius)}
+.shots figcaption{color:var(--dim);font-size:13px;padding:6px 0}
 .viewer{background:#000;aspect-ratio:16/9;max-width:100%;border-radius:var(--radius);display:flex;
 align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
@@ -229,7 +232,7 @@ html:has(main.theatre) .banner{display:none!important}
 .theatre>.stage{display:flex;flex-direction:column}
 .theatre .viewer{order:-2;width:100%;border-radius:0}
 .theatre>.stage>.act{order:-1}
-main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer){width:calc(100% - 32px);max-width:1248px;
+main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>.pictures{width:calc(100% - 32px);max-width:1248px;
 margin-left:auto;margin-right:auto}
 .viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
 .viewer .none{color:#c8c8c8;padding:16px;text-align:center;max-width:36em}
