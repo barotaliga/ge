@@ -1,7 +1,7 @@
 ---
 title: A Return to Castle Wolfenstein match fits the debug window only when the window is small and alone
 date: 2026-12-24
-scope: .agents/skills/window-recipes, games/shooters_edge/client/remix_pictures.cpp
+scope: .agents/skills/window-recipes, games/shooters_edge/client/remix/remix_pictures.cpp
 concepts: [recipe, hostdedicated, memory, vid-geometry, r-scale, attract, crosshair]
 ---
 

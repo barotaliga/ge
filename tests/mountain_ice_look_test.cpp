@@ -1,8 +1,8 @@
-// kits/mountain/app/ice_look.hpp: the sheet covers the lake to its shore, clipped to it, lies
-// flat a hand's breadth over the water and faces up, and carries both the snow and the swept
-// patches (or, on ground filled flat, the swept patches alone); thawing, it stands off the shore
-// over a moat; young ice is dark and glossy, old ice under snow bright and matte with its swept
-// patches still glass, and thawing ice grey slush and dark rotten glass, wet.
+// games/fall_line/kits/mountain/app/ice_look.hpp: the sheet covers the lake to its shore, clipped
+// to it, lies flat a hand's breadth over the water and faces up, and carries both the snow and the
+// swept patches (or, on ground filled flat, the swept patches alone); thawing, it stands off the
+// shore over a moat; young ice is dark and glossy, old ice under snow bright and matte with its
+// swept patches still glass, and thawing ice grey slush and dark rotten glass, wet.
 //
 // ge:summary Test: a frozen lake as drawn: the sheet's cover and its look by thickness
 // ge:keywords test lake-ice ice_mesh ice_surfaces swept snow-on-ice black-ice

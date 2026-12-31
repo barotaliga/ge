@@ -1,6 +1,6 @@
-// games/shooters_edge/q2/server/q2_wire_ext.cpp: Quake II's later protocols on the server's wire. A
-// solid packs into its long form and the two special ones stay; the server data's tail is each
-// protocol's; the frame's top carries the extra flags in the command byte's top bits and the
+// games/shooters_edge/games/q2/server/q2_wire_ext.cpp: Quake II's later protocols on the server's
+// wire. A solid packs into its long form and the two special ones stay; the server data's tail is
+// each protocol's; the frame's top carries the extra flags in the command byte's top bits and the
 // suppress byte's high nibble, leaves out what the client keeps, and names the viewer's slot on a
 // whole frame; a client asking for no gibs, no footsteps and its own entity left alone gets them
 // so; the signon packs into streams on a newer minor and into one game state on an older one.
@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_wire.hpp"
+#include "shooters_edge/games/q2/server/q2_wire.hpp"
 
 namespace {
 

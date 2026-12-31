@@ -1,8 +1,8 @@
 // LAB `se-watcher`: A MATCH ON A SERVER WITH NO BROADCASTER, WATCHED THROUGH OUR TV NODE BY WAY OF
-// A WATCHER (games/shooters_edge/q1/net/qw_watcher.hpp). A spectator joins the server, its view
-// is broadcast as a replay file while it grows, and a TV node held 1 s sends it to a viewer there
-// from the start and one who joins half way. Without `--server` the match is our classic server on
-// the simulated network with a player running round (deterministic: the smoke run); with
+// A WATCHER (games/shooters_edge/games/q1/net/qw_watcher.hpp). A spectator joins the server, its
+// view is broadcast as a replay file while it grows, and a TV node held 1 s sends it to a viewer
+// there from the start and one who joins half way. Without `--server` the match is our classic
+// server on the simulated network with a player running round (deterministic: the smoke run); with
 // `--server=<host:port>` the watcher joins a live classic server over UDP (one whose stream port is
 // off, or any other: the watcher needs none). It answers whether the watcher got in, how many
 // frames and bytes it saw, what the broadcast cost, whether both viewers got the whole view, and
@@ -24,14 +24,14 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/q1/net/qw_client.hpp"
-#include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/q1/net/qw_watcher.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/net/qw_client.hpp"
+#include "shooters_edge/games/q1/net/qw_server.hpp"
+#include "shooters_edge/games/q1/net/qw_watcher.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "tv/node.hpp"
 
 namespace {
@@ -117,7 +117,7 @@ void report(gl::Lab& lab, cn::QwWatcher& w, Viewers& v, const std::string& where
 // Our classic server on the simulated network, a player running round, the watcher joining.
 void simulated(gl::Lab& lab) {
   struct Rig {
-    ge::progs::Progs progs;
+    ge::quakec::Progs progs;
     std::unique_ptr<sv::QcServer> qc;
     sv::RulesRunner rules;
     gn::SimNetwork net;
@@ -256,7 +256,7 @@ const gl::LabSpec kSpec{
     "se-watcher",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "games/shooters_edge/q1/net/qw_watcher: a server with no broadcaster watched through TV",
+    "games/shooters_edge/games/q1/net/qw_watcher: a server with no broadcaster watched through TV",
     "replay",
     "A spectator's view of a server with no broadcaster, broadcast as it is recorded through a TV "
     "node to a viewer from the start and one half way: does each get the whole view?",

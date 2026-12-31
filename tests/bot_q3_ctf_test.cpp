@@ -8,11 +8,11 @@
 #include <string>
 
 #include "bot/q3/ctf_q3.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_config_strings.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/defs/q3_config_strings.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 
 namespace {
 
@@ -59,7 +59,7 @@ gc::Q3EntityState& add(Q3ServerStream& st, int32_t number, int32_t type, sh::Vec
 }  // namespace
 
 TEST(the_bases_are_read_off_the_maps_flag_entities) {
-  ge::brush::Map map;
+  ge::bsp::Map map;
   map.entities.push_back({{{"classname", "team_CTF_blueflag"}, {"origin", "1000 8 -16"}}});
   map.entities.push_back({{{"classname", "team_CTF_redflag"}, {"origin", "-1000 0 24"}}});
   std::array<sh::Vec3f, 2> bases{};

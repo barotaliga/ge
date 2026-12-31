@@ -1,6 +1,6 @@
 // LAB `se-tv-sources`: DEMO SOURCES (docs/tv.md § Demo sources, M57m). A TV node offers the
 // recordings of a demo source (an Internet Archive item or a GitHub repository) as playlists to
-// browse, and a viewer uses the viewer's own code (client/tv_program.hpp), the messages moved by
+// browse, and a viewer uses the viewer's own code (client/tv/tv_program.hpp), the messages moved by
 // hand: it opens on the Playlists page, picks the longest playlist (its entries are fetched from
 // the node by key), and its first recording is fetched from the source on demand, written to the
 // cache and played.
@@ -38,12 +38,12 @@
 #include "lab/png.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/tv_demo_source.hpp"
-#include "shooters_edge/client/tv_program.hpp"
-#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/tv/tv_demo_source.hpp"
+#include "shooters_edge/client/tv/tv_program.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"
 #include "ui/draw.hpp"
@@ -188,7 +188,7 @@ void refresh_night(gl::Lab& lab) {
     if (!cl::source_read_hub(l, hub_list(hours[h]), pages) ||
         !cl::source_hold_add(hold, node, l, log, error)) {
       lab.fail("the hub's list did not read or join the shelf: " + l.error + error,
-               "next: read client/tv_demo_source.cpp's source_hold_add");
+               "next: read client/tv/tv_demo_source.cpp's source_hold_add");
       return;
     }
     int renewed = 0;
@@ -208,7 +208,7 @@ void refresh_night(gl::Lab& lab) {
   if (hold.recordings.size() != 26 || node.shelf.size() != 3 || new_total != 26)
     lab.fail("a night of listings kept " + std::to_string(hold.recordings.size()) +
                  " recordings in " + std::to_string(node.shelf.size()) + " playlists, not 26 in 3",
-             "next: read client/tv_demo_source.cpp's source_hold_add");
+             "next: read client/tv/tv_demo_source.cpp's source_hold_add");
   std::filesystem::remove_all(cache);
 }
 
@@ -273,7 +273,7 @@ void run(gl::Lab& lab) {
   for (const std::string& line : listing.said) lab.note(line);
   if (listing.state != cl::SourceState::done || listing.recordings.empty()) {
     lab.fail("" + source.named + " was not listed: " + listing.error,
-             "next: read client/tv_demo_source.cpp's source_list_step");
+             "next: read client/tv/tv_demo_source.cpp's source_list_step");
     return;
   }
 
@@ -287,7 +287,7 @@ void run(gl::Lab& lab) {
   std::vector<std::string> log;
   std::string error;
   if (!cl::source_hold_add(hold, node, listing, log, error)) {
-    lab.fail("" + error, "next: read client/tv_demo_source.cpp's source_hold_add");
+    lab.fail("" + error, "next: read client/tv/tv_demo_source.cpp's source_hold_add");
     return;
   }
   for (const std::string& l : log) lab.note(l);
@@ -341,7 +341,7 @@ void run(gl::Lab& lab) {
     if (news == cl::ProgramNews::failed) {
       line += " ";
       line += error;
-      lab.fail(line, "next: read client/tv_program.cpp's program_step and the node's log");
+      lab.fail(line, "next: read client/tv/tv_program.cpp's program_step and the node's log");
       return;
     }
     if (news == cl::ProgramNews::opened && opened_at < 0 && picked) {
@@ -422,11 +422,11 @@ void run(gl::Lab& lab) {
   if (!live && (listing.recordings.size() != 91 || node.shelf.size() != 4))
     lab.fail("the item made " + std::to_string(listing.recordings.size()) + " recordings in " +
                  std::to_string(node.shelf.size()) + " playlists, not 91 in 4",
-             "next: read client/tv_demo_source.cpp's listing and source_playlists");
+             "next: read client/tv/tv_demo_source.cpp's listing and source_playlists");
   if (!picked || opened_at < 0)
     lab.fail("the viewer's pick of " + node.shelf[longest].title + " never played (" +
                  std::to_string(hold.failed) + " fetches failed)",
-             "next: read client/tv_program.cpp (a long playlist) and source_hold_step");
+             "next: read client/tv/tv_program.cpp (a long playlist) and source_hold_step");
   else
     lab.note("played " + played);
   if (!live) gn::file_server_close(server);
@@ -438,8 +438,9 @@ const gl::LabSpec kSpec{
     "se-tv-sources",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "client/tv_demo_source.hpp (setv --source: an archive item or a repository as playlists) and "
-    "client/tv_program.hpp (a long playlist fetched when picked)",
+    "client/tv/tv_demo_source.hpp (setv --source: an archive item or a repository as playlists) "
+    "and "
+    "client/tv/tv_program.hpp (a long playlist fetched when picked)",
     "replay",
     "Does a TV node pointed at a demo source list it by ranges, offer its folders as playlists, "
     "fetch a recording a viewer picks so that it plays, and, listing a hub again, add what is "

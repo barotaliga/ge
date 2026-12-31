@@ -4,7 +4,7 @@
 // ge:summary The main menu's frame: update by the presses, the player figure turned and drawn, the
 // ge:summary menu drawn
 // ge:keywords menu game-menu update draw figure player-view pointer escape frame
-// ge:skill ui console classicenhance
+// ge:skill ui console enhance
 // ge:test tests/shooters_edge_menu_test.cpp
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/menu/classic_pages.hpp"
@@ -27,7 +27,7 @@
 
 #if SE_CLASSIC_ENHANCE
 #include "shooters_edge/classic/enhance/cache.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/enhance/source.hpp"
 #endif
 #include "console/binds.hpp"
 #include "console/cvar.hpp"

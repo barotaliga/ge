@@ -18,9 +18,9 @@
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/q2/bots/q2_arsenal.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/defs/q2_weapon_table.hpp"
+#include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_weapon_table.hpp"
 
 namespace shooters_edge::net {
 

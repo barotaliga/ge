@@ -1,7 +1,7 @@
 ---
 title: Tell a broadcast at the rules' step, and make the core's other passes one byte
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_serve_tv.cpp
+scope: games/shooters_edge/games/q3/net/q3_serve_tv.cpp
 concepts: [broadcast, tv-frame, server-record, rules-step, core-pass, player-view, link-timeout, scratch-buffer]
 ---
 

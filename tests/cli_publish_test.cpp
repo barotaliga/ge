@@ -1,4 +1,4 @@
-// `ge lab publish` (engine/cli/publish.hpp): the page's pieces without a lab run: base64, the
+// `ge lab publish` (engine/cli/ge/publish.hpp): the page's pieces without a lab run: base64, the
 // escaping, a page with and without a kept run, a long table cut short, and a page past its limit
 // built again with smaller pictures.
 //
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "cli/publish.hpp"
+#include "cli/ge/publish.hpp"
 #include "lab/png.hpp"
 #include "temp_dir.hpp"
 

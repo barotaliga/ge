@@ -1,9 +1,9 @@
-// How a burning body sounds (rtcw/client/rtcw_burning_heard.hpp).
+// How a burning body sounds (games/rtcw/client/rtcw_burning_heard.hpp).
 //
 // ge:summary Tests of a body on fire: what it hums standing and running, and at the viewer's ears
 // ge:keywords rtcw rtcw_burning_heard fire crackle burning-body hum
 // ge:skill audio render testing
-#include "shooters_edge/rtcw/client/rtcw_burning_heard.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_burning_heard.hpp"
 
 #include <set>
 #include <string_view>

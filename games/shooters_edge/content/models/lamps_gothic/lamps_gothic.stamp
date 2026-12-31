@@ -1,7 +1,7 @@
 # What lamps_gothic.glb was built from (engine/assets/manifest.hpp). Written by `ge asset build lamps_gothic`; never edit it by hand.
 builder build.py de7e4567ffd74157
 source sculpt.py 576c7348cd1715b4
-source ../../kit/lamp_kit.py 9e78c47a935ebb72
+source ../../kit/lamp_kit.py ed56abf1c6d29f2f
 source ../../kit/item_bake.py a022be06d5cb70ae
 source ../../kit/item_coat.py 0f7b23e437e67129
 source ../../kit/fittings.py 04a7a3209a368eb9

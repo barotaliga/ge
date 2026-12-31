@@ -19,7 +19,7 @@
 #include <string>
 #include <utility>
 
-#include "brush/map_fog.hpp"
+#include "bsp/map_fog.hpp"
 #include "console/words.hpp"
 #include "core/libm/libm.hpp"
 #include "render/explosion_cvars.hpp"
@@ -27,7 +27,7 @@
 
 namespace ge::classic::look {
 
-namespace ba = ge::brush::app;
+namespace ba = ge::bsp::app;
 namespace gr = ge::render;
 namespace gc = ge::console;
 

@@ -1,4 +1,4 @@
-// A game's face on the forward (`sefwd`, engine/forward): how its clients and forwarders set a
+// A game's face on the forward (`sefwd`, engine/hops/forward): how its clients and forwarders set a
 // route up through ours (the destination named in the connect), its port, and its counts in the
 // forward's status line. A forward given `--server` sends every client there and needs no face;
 // one without needs the home game's (`NetModule::forward`, net/net_module.hpp).

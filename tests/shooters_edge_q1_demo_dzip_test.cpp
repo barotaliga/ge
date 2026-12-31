@@ -1,11 +1,11 @@
-// Dzip archives (games/shooters_edge/q1/client/q1_demo_dzip.hpp): a demo's rewritten stream written
-// by hand (the track line; a server info, a baseline by its step and flags and the time in the
-// first block; the time's delta, an entity group moving the entity by a velocity, client data by
-// its changes and a sound by its restored channel and origin in the second; the velocity carried on
-// in the third) comes back as the recording written by hand beside it, byte for byte and under its
-// checksum; a recording kept whole in the stream's raw tail opens and plays through `open_demo`,
-// alone and inside a zip; the readme beside a demo is not counted; damage and two demos are
-// refused in words.
+// Dzip archives (games/shooters_edge/games/q1/client/q1_demo_dzip.hpp): a demo's rewritten stream
+// written by hand (the track line; a server info, a baseline by its step and flags and the time in
+// the first block; the time's delta, an entity group moving the entity by a velocity, client data
+// by its changes and a sound by its restored channel and origin in the second; the velocity carried
+// on in the third) comes back as the recording written by hand beside it, byte for byte and under
+// its checksum; a recording kept whole in the stream's raw tail opens and plays through
+// `open_demo`, alone and inside a zip; the readme beside a demo is not counted; damage and two
+// demos are refused in words.
 //
 // ge:summary Tests Dzip: the demo stream written back byte for byte, open_demo on .dz, refusals
 // ge:keywords test dzip dz demo-archive entity-group client-data sound raw-tail checksum
@@ -15,9 +15,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/q1/client/q1_demo_dzip.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;

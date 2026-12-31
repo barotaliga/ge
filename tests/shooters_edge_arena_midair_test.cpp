@@ -1,4 +1,4 @@
-// MIDAIR ON THE ARENA'S RULES (`k_midair 1` in deathmatch, games/shooters_edge/q1/server/
+// MIDAIR ON THE ARENA'S RULES (`k_midair 1` in deathmatch, games/shooters_edge/games/q1/server/
 // common_midair.cpp over genres/shooter/midair.hpp): a match of two bots on the baseline arena
 // runs to its time limit with no fault, nothing lies on the map, no pack is dropped, every
 // kill that scores is a counted midair told to all in its band's words, and a match without the
@@ -6,13 +6,13 @@
 //
 // ge:summary Tests: midair on the arena's rules: a bot match, counted hits only, no items
 // ge:keywords test arena native-arena midair k_midair counted-hit band-line mod-match
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/rules_arena.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/rules_arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;

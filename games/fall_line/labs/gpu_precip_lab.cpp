@@ -1,8 +1,9 @@
 // LAB `precip`: what falls (engine/render/precip.hpp) in Fall Line's frame, carried by the map's
-// wind (kits/mountain/air/air.hpp), rain under the snow line, wetting the ground. A seed's map
-// is drawn under eight skies in turn, its own weather replaced by each: three of snow (a FLURRY, a
-// steady SNOW, a STORM's blizzard), four of rain with the snow line over the summit (a DRIZZLE, a
-// RAIN, a DOWNPOUR, a RAINSTORM) and a SLEET with the snow line at the eye. Each from a named view,
+// wind (games/fall_line/kits/mountain/air/air.hpp), rain under the snow line, wetting the ground. A
+// seed's map is drawn under eight skies in turn, its own weather replaced by each: three of snow (a
+// FLURRY, a steady SNOW, a STORM's blizzard), four of rain with the snow line over the summit (a
+// DRIZZLE, a RAIN, a DOWNPOUR, a RAINSTORM) and a SLEET with the snow line at the eye. Each from a
+// named view,
 // --frames frames at 60 a second up to --at seconds into the run, so the particles in the picture
 // have flown on the wind those frames. Then the day's air (M51e): a MILD-DAWN and a
 // MILD-AFTERNOON of one day whose mean puts its snow line at the eye mid-morning, so the line
@@ -251,7 +252,8 @@ void run(ge::lab::Lab& lab) {
     if (sky->mean == kMeanAtEye && (sky->hour < kMidMorning) != (over < 0)) {
       lab.fail("the " + k + " sky's snow line stands " + fixed(over, 0) +
                    " m over the eye: it should be under it before mid-morning and over it after",
-               "Read snowline_at in kits/mountain/air/air.cpp and wind::snow_level. Skill: "
+               "Read snowline_at in games/fall_line/kits/mountain/air/air.cpp and "
+               "wind::snow_level. Skill: "
                "water.");
     }
     lab.metric(k + ".particles", ge::render::particles_drawn(defaults.fall, f.fall), "count");
@@ -273,18 +275,20 @@ void run(ge::lab::Lab& lab) {
       if (show < 0.3) {
         lab.fail("the " + k + " sky's cold morning shows a breath of only " + fixed(show, 2),
                  "Read breath_of in engine/wind/cold.cpp and climate_of in "
-                 "kits/mountain/air/air.cpp. Skill: water.");
+                 "games/fall_line/kits/mountain/air/air.cpp. Skill: water.");
       }
     } else if (ge::render::particles_drawn(defaults.fall, f.fall) == 0) {
       lab.fail("the " + k + " sky draws nothing falling at " + fixed(at, 1) + " s",
-               "Check fall_at in kits/mountain/air/air.cpp (the squalls' breath). Skill: "
+               "Check fall_at in games/fall_line/kits/mountain/air/air.cpp (the squalls' breath). "
+               "Skill: "
                "mountain.");
     }
     if (sky->snowline == kAllRain &&
         (f.rain < 0.99 || ge::render::splashes_drawn(defaults.fall, f.rain) == 0)) {
       lab.fail("the " + k + " sky's fall is not all rain at the eye, or draws no splash",
-               "Check fall_at's snow line in kits/mountain/air/air.cpp and with_sky's in "
-               "kits/mountain/mapgen/weather.cpp. Skill: mountain.");
+               "Check fall_at's snow line in games/fall_line/kits/mountain/air/air.cpp and "
+               "with_sky's in "
+               "games/fall_line/kits/mountain/mapgen/weather.cpp. Skill: mountain.");
     }
   }
 
@@ -436,7 +440,8 @@ const ge::lab::LabSpec kSpec{
     "precip",
     ge::lab::LabKind::picture,
     "game:fall_line",
-    "engine/render/precip.hpp (what falls) on kits/mountain/air/air.hpp's wind and snow line "
+    "engine/render/precip.hpp (what falls) on games/fall_line/kits/mountain/air/air.hpp's wind and "
+    "snow line "
     "in Fall Line's frame",
     "render",
     "Does what falls read as a flurry, a snow, a blizzard, a drizzle, a rain, a downpour, a "

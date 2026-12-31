@@ -4,7 +4,7 @@
 // ge:summary Test: Return to Castle Wolfenstein's campaign numbers as multiplayer gives them
 // ge:keywords test rtcw event-numbers entity-type config-string renumber
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
 
 #include "check.hpp"
 

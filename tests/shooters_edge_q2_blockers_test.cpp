@@ -6,13 +6,13 @@
 // ge:keywords test q2 blockers blocker-list stale block-changes
 // ge:skill shooter testing
 // ge:test tests/shooters_edge_q2_blockers_test.cpp
-#include "shooters_edge/q2/server/q2_blockers.hpp"
+#include "shooters_edge/games/q2/server/q2_blockers.hpp"
 
 #include <memory>
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 
 using shooters_edge::server::blockers_current;
 using shooters_edge::server::list_blockers;

@@ -9,7 +9,7 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_worn_casts.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_worn_casts.hpp"
 
 namespace gc = ge::classic;
 using Who = gc::RtcwCastCharacter;

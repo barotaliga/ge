@@ -16,7 +16,7 @@
 // ge:summary An item about to respawn drawn as a blue hologram filling in to solid: the look
 // ge:keywords hologram respawn item-respawn r_respawns item-back fade-in see-through shell
 // ge:keywords hologram_look hologram-lead returning-item
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_hologram_test.cpp
 #pragma once
 

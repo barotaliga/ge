@@ -1,5 +1,5 @@
 // LAB `se-ambient`: Shooter's Edge's ambience by leaf, heard on a walk. The fixture halls
-// (brush::sample_fixture) are written as a 29-family map with the levels a map's compiler stores
+// (bsp::sample_fixture) are written as a 29-family map with the levels a map's compiler stores
 // per leaf: the hall open to the sky, the side room by water, the east door between them hearing a
 // little of each. A listener stands in the hall, walks through the door into the side room, waits
 // and walks back, and shooters_edge::Ambience plays the game's own `ambient/leaf_sky` and
@@ -23,8 +23,8 @@
 #include "audio/meter.hpp"
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/sound.hpp"
@@ -34,7 +34,7 @@ namespace {
 
 using namespace ge::audio;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 std::string fmt(double v, int digits) {
   char b[32];
@@ -139,7 +139,7 @@ void run(gl::Lab& lab) {
   br::Map map;
   if (!br::write_bsp(fx, br::Family::v29, &bytes, &error) || !br::read_bsp(bytes, &map, &error)) {
     lab.fail("se-ambient: the fixture halls did not write and read back: " + error,
-             "next: run tests/brush_read_test (skill: brush)");
+             "next: run tests/bsp_read_test (skill: bsp)");
     return;
   }
   map_shot(lab, fx);
@@ -223,7 +223,7 @@ void run(gl::Lab& lab) {
     lab.fail("the hall hears sky " + fmt(hall[br::kAmbientSky], 3) + ", water " +
                  fmt(hall[br::kAmbientWater], 3) + "; the side room sky " +
                  fmt(side[br::kAmbientSky], 3) + ", water " + fmt(side[br::kAmbientWater], 3),
-             "next: the leaf's ambient bytes (kits/brush/read_v29.cpp) or leaf_ambience. "
+             "next: the leaf's ambient bytes (kits/bsp/read_v29.cpp) or leaf_ambience. "
              "Skill: audio.");
   }
   if (fastest > shooters_edge::kAmbientRate * 1.001f) {
@@ -244,7 +244,7 @@ const gl::LabSpec kSpec{
     "se-ambient",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "Shooter's Edge's ambience by leaf (engine/audio/ambient, kits/brush's leaf levels)",
+    "Shooter's Edge's ambience by leaf (engine/audio/ambient, kits/bsp's leaf levels)",
     "audio",
     "Does the map's own ambience follow the listener from leaf to leaf, swelling and fading "
     "rather than switching?",

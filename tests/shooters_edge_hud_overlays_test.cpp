@@ -1,4 +1,4 @@
-// The frag feed and the team overlay fed (games/shooters_edge/client/hud_overlays.hpp): each
+// The frag feed and the team overlay fed (games/shooters_edge/client/hud/hud_overlays.hpp): each
 // game's death lines read, Quake's item bits as gear, a recording's team lines as rows.
 //
 // ge:summary Tests the overlays' feeding: each game's death lines, Quake's gear, the team's rows
@@ -7,11 +7,11 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo_caption.hpp"
-#include "shooters_edge/client/hud_overlays.hpp"
+#include "shooters_edge/client/demos/demo_caption.hpp"
+#include "shooters_edge/client/hud/hud_overlays.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q1/defs/q1_team_gear.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/defs/q1_team_gear.hpp"
 
 namespace {
 

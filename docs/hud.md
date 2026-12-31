@@ -150,7 +150,7 @@ Quake III Arena leave it off. In the classic look a centre print (a trigger's wo
 console's own letters and size, centred, crisp and without a band, as the notify lines are. Each look is drawn from the game's free art or the classic set's own pictures: the window reads
 those straight from the player's packs at start (or a lab from classic-enhance's cache). There is
 no choice between the two: with a classic game loaded its own pictures are drawn, and the free art
-only with Shooter's Edge's own content (`client/classic_pictures.hpp`'s `hud_art_of`).
+only with Shooter's Edge's own content (`client/content/classic_pictures.hpp`'s `hud_art_of`).
 
 Two more elements are any shooter's (`genres/shooter`), off until the player turns them on so no
 look's stock picture changes. **The frag feed** (`hud_fragfeed_show`, top left;
@@ -185,7 +185,7 @@ game's own mark), `r_crosshair` (its style: 0 or empty the game's own look, 1..1
 its `CrosshairSettings` (`add_crosshair_cvars`), and the values the settings hold at that call are
 the cvars' defaults, so each game keeps its own. `crosshair_picture` turns the settings, the game's
 own mark and its palette into a `Picture` any screen draws: Shooter's Edge's HUD element
-(`hud/crosshair.hpp` in the game) and Quake II's status screen (`q2/client/q2_bar.hpp`) both go
+(`hud/crosshair.hpp` in the game) and Quake II's status screen (`games/q2/client/q2_bar.hpp`) both go
 through it. `crosshair_x` and `crosshair_y` move it from the middle, right and down, in the HUD's art
 pixels (a picture element's `Content::shift_x` and `shift_y`, which any element may take); a game
 may shade it by its own shares of red, green and blue or colour it by the player's health
@@ -193,7 +193,7 @@ may shade it by its own shares of red, green and blue or colour it by the player
 `crosshair_image <name>` draws a picture of the player's own in place of every mark, at its own
 pixels (one art pixel each) times `crosshair_size`, tinted and faded alike, even under `crosshair 0`.
 The game reads it by name (`CrosshairSettings::read_image`; Shooter's Edge's
-`client/picture_files.hpp`: `crosshairs/<name>` as a TGA, PNG, JPEG or PCX), once each time the
+`client/content/picture_files.hpp`: `crosshairs/<name>` as a TGA, PNG, JPEG or PCX), once each time the
 name changes; a name that does not read leaves the mark, with one line on the console.
 
 **The ten styles** (`hud/crosshair_styles.cpp`) are the same in every game: a dot, an open cross, a
@@ -313,8 +313,8 @@ two halves.
   distance. The span follows the speed with a lag of about half a second, so a bump in the
   reading does not pump the zoom. Aloft, it opens with height above the ground. The minimap
   never paints the ground itself. It turns one picture.
-- **The mountain's (`kits/mountain`)**: the ground image, **baked once a map** off the
-  frame's thread. It reuses the map picture's drawing (`kits/mountain/picture`): the snow
+- **The mountain's (`games/fall_line/kits/mountain`)**: the ground image, **baked once a map** off the
+  frame's thread. It reuses the map picture's drawing (`games/fall_line/kits/mountain/picture`): the snow
   shaded by height and lit from the upper left, the contours, rock where the face is too steep
   for snow, the groomed runs, the woods with every tree, the village's streets and its
   buildings. It is baked at about a pixel every metre and a half, and capped at a size a

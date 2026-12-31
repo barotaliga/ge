@@ -23,7 +23,7 @@ and the plan (rows M29a–M29k); this skill is how to work on it.
 | `engine/render/snow_mirror.hpp/.cpp` | The layer mirrored on the GPU: `create_snow_mirror`, `update_snow_mirror` (the fine window's atlas, the coarse view, only stamped tiles and blocks re-sent), `snow_mirror_expect`, `read_snow_raw`, `read_snow_columns` |
 | `engine/render/wgsl/snow_mirror.wgsl` | The mirror's bindings (group 3, 0 to 4), `snow_raw` (a sample to the bit) and `snow_column` (`snow::sample` on the GPU) |
 | `engine/render/snow_marks.hpp/.cpp/.wgsl` | The fine marks: the coarse map and the fine window redrawn from the history, capsule, box and ellipse stamps with MAX blending, `marks_from_records` (the mountain's `trails.hpp` is these under its own name) |
-| `engine/cli/snow.hpp/.cpp` | `ge snow show` and `ge snow column` over a saved layer |
+| `engine/cli/ge/snow.hpp/.cpp` | `ge snow show` and `ge snow column` over a saved layer |
 
 ## Rules
 

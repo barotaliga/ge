@@ -1,8 +1,8 @@
-// kits/mountain/air/marks.hpp: a clear, calm night leaves frost on a car's roof by dawn that the
-// morning's sun takes by noon, and an overcast or windy night leaves next to none; freezing rain
-// (a snow line picked high over a cold valley) glazes a road within the hour, plain snow and a
-// thawing road never do; lake ice grows by the root of the winter's days, thicker higher up, and
-// bears a skier after a few cold weeks, and a mild map's lake stays open.
+// games/fall_line/kits/mountain/air/marks.hpp: a clear, calm night leaves frost on a car's roof by
+// dawn that the morning's sun takes by noon, and an overcast or windy night leaves next to none;
+// freezing rain (a snow line picked high over a cold valley) glazes a road within the hour, plain
+// snow and a thawing road never do; lake ice grows by the root of the winter's days, thicker higher
+// up, and bears a skier after a few cold weeks, and a mild map's lake stays open.
 //
 // ge:summary Test: the cold's marks on the map: frost by dawn, black ice, lake ice
 // ge:keywords test frost frost_on frost_cover glaze_at black-ice freezing-rain lake_ice ice_bears

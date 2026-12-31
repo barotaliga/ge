@@ -1,6 +1,6 @@
-// The maps' pictures for the menus (client/map_pictures.hpp): one kept on the disk is read once the
-// map is rested on, a map the files lack has none, a map's name is never a path, and a game with
-// two programs finds the matches' maps while the campaign's packs are open.
+// The maps' pictures for the menus (client/content/map_pictures.hpp): one kept on the disk is read
+// once the map is rested on, a map the files lack has none, a map's name is never a path, and a
+// game with two programs finds the matches' maps while the campaign's packs are open.
 //
 // ge:summary MapPictures: the kept picture read after a rest, missing maps, hostile names
 // ge:keywords map-pictures map_pictures kept-picture rest hostile-name
@@ -16,7 +16,7 @@
 #include "check.hpp"
 #include "lab/png.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/map_pictures.hpp"
+#include "shooters_edge/client/content/map_pictures.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 

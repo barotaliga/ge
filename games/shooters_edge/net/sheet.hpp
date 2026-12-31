@@ -1,7 +1,7 @@
 // OUR SERVERS' SETTINGS SHEET (engine/server/sheet.hpp): the rows a player on one may read and
 // change, read from the game's rules and votes. Every game's server of ours builds its sheet here;
-// a game adds its own rows after (Quake's each player's aids, q1/net/qw_sheet.hpp) and sends it
-// its own way.
+// a game adds its own rows after (Quake's each player's aids, games/q1/net/qw_sheet.hpp) and sends
+// it its own way.
 //
 // THE ROWS: the map (a vote: `vote map <name>`), then the rules a vote may change here (the
 // vote's lists and the game's check say which: engine/server/vote.hpp), each on its page: the

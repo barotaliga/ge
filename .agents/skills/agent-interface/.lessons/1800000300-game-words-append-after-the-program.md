@@ -1,7 +1,7 @@
 ---
 title: A game's launch words are appended after the program; a test checks the program comes first
 date: 2026-11-29
-scope: games/shooters_edge/cli/spec.cpp, engine/gamecli/launch.cpp, engine/gamecli/link.cpp, tests/gamecli_cli_test.cpp
+scope: games/shooters_edge/cli/spec.cpp, engine/cli/game/launch.cpp, engine/cli/game/link.cpp, tests/gamecli_cli_test.cpp
 concepts: [join-words, listen-words, game-words, launch, dry-run, host-send, commands-file]
 ---
 

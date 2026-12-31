@@ -25,19 +25,19 @@
 #include <vector>
 
 #include "bot/q1/runs/q1_coop_run.hpp"
-#include "progs/file.hpp"
-#include "progs/vm.hpp"
+#include "quakec/file.hpp"
+#include "quakec/vm.hpp"
 #include "shooter/client.hpp"
 #include "shooter/trace.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/solo_run.hpp"
 #include "shooterbots/way_world.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/campaign_save.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/solo_bodies.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
@@ -52,8 +52,8 @@ struct Q1Packs {
   std::unique_ptr<server::BspMap> bsp;
 
   bool open(const std::string& path, std::string& error) {
-    ge::classicenhance::Source src;
-    if (!ge::classicenhance::open_source(path, &src, &error)) return false;
+    ge::enhance::Source src;
+    if (!ge::enhance::open_source(path, &src, &error)) return false;
     content = src.content();
     return ge::vfs::read_pak(content, &pak, &error);
   }
@@ -74,7 +74,7 @@ class SoloQ1 {
  public:
   using Vec3f = sh::Vec3f;
 
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   server::Campaign game;
   server::CampaignOptions options;
   std::string error;
@@ -93,7 +93,7 @@ class SoloQ1 {
     for (const char* name :
          {"target", "targetname", "enemy", "takedamage", "spawnflags", "state", "pos1", "pos2",
           "dmg", "map", "speed", "items", "owner", "classname", "model", "touch", "max_health"})
-      if (ge::progs::find_field(progs, name) == nullptr) {
+      if (ge::quakec::find_field(progs, name) == nullptr) {
         error = std::string("the campaign has no field ") + name;
         return false;
       }
@@ -226,20 +226,20 @@ class SoloQ1 {
   static SoloQ1& self(void* c) { return *static_cast<SoloQ1*>(c); }
 
   [[nodiscard]] float number(server::QcServer& s, int e, const char* field) const {
-    return ge::progs::as_float(*word(s, e, field));
+    return ge::quakec::as_float(*word(s, e, field));
   }
   [[nodiscard]] int entity(server::QcServer& s, int e, const char* field) const {
-    return ge::progs::entity_number(s.q.vm, static_cast<int32_t>(*word(s, e, field)));
+    return ge::quakec::entity_number(s.q.vm, static_cast<int32_t>(*word(s, e, field)));
   }
   [[nodiscard]] Vec3f place(server::QcServer& s, int e, const char* field) const {
     const uint32_t* w = word(s, e, field);
-    return {ge::progs::as_float(w[0]), ge::progs::as_float(w[1]), ge::progs::as_float(w[2])};
+    return {ge::quakec::as_float(w[0]), ge::quakec::as_float(w[1]), ge::quakec::as_float(w[2])};
   }
   [[nodiscard]] uint32_t* word(server::QcServer& s, int e, const char* field) const {
-    return ge::progs::entity_field(s.q.vm, e, ge::progs::find_field(progs, field)->offset);
+    return ge::quakec::entity_field(s.q.vm, e, ge::quakec::find_field(progs, field)->offset);
   }
   [[nodiscard]] std::string_view text(server::QcServer& s, int e, const char* field) const {
-    const char* t = ge::progs::vm_string(s.q.vm, static_cast<int32_t>(*word(s, e, field)));
+    const char* t = ge::quakec::vm_string(s.q.vm, static_cast<int32_t>(*word(s, e, field)));
     return t != nullptr ? t : "";
   }
   static bool starts(std::string_view s, std::string_view with) { return s.starts_with(with); }
@@ -520,9 +520,9 @@ class SoloQ1 {
   sb::SoloEnd end() {
     if (game.history.size() != entered_) return sb::SoloEnd::out;
     const server::QcServer* s = server::qc_of(game.server);
-    const ge::progs::Def* over = ge::progs::find_global(progs, "intermission_running");
+    const ge::quakec::Def* over = ge::quakec::find_global(progs, "intermission_running");
     const bool out = s != nullptr && over != nullptr &&
-                     ge::progs::as_float(s->q.vm.globals[static_cast<size_t>(over->offset)]) != 0;
+                     ge::quakec::as_float(s->q.vm.globals[static_cast<size_t>(over->offset)]) != 0;
     return out ? sb::SoloEnd::out : sb::SoloEnd::plays_on;
   }
 

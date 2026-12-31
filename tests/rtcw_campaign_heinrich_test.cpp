@@ -3,7 +3,7 @@
 // ge:summary Test: Heinrich's sword, stomp, raised warriors and loosed spirits, his pace and end
 // ge:keywords test rtcw cast boss heinrich sword stomp raise-dead spirits burst campaign-frame
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_heinrich.hpp"
 
 #include <set>
 #include <string>
@@ -11,8 +11,8 @@
 
 #include "check.hpp"
 #include "rtcw_campaign_pit.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign_harm.hpp"
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;

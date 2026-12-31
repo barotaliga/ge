@@ -1,8 +1,8 @@
-// A THIRD-GENERATION MODEL AS MESHES OF THE CLASSIC PICTURE (brush/app/material_draw.hpp's
+// A THIRD-GENERATION MODEL AS MESHES OF THE CLASSIC PICTURE (bsp/app/material_draw.hpp's
 // `PlacedMesh`): a model that is not the map (a figure's part, a weapon, an item) worked out on
 // the CPU each frame the way the generation's own renderer drew it, so the picture matches it to
 // the pixel: its vertices between two frames (morph/blend.hpp), lit by the map's light grid where
-// the model stands (brush/app/grid_light.hpp), each surface drawn with the material its skin file
+// the model stands (bsp/app/grid_light.hpp), each surface drawn with the material its skin file
 // or the model itself names.
 //
 //   // at load, before the draw is created:
@@ -30,7 +30,7 @@
 // ge:keywords model_look add_model add_model_by_eye placed-mesh mesh-list md3 entity-light
 // ge:keywords light-grid detail-level lod skin-file classic-picture quality-0 moving-light
 // ge:keywords cast-shadows casts own-body-cut v_body portal-eye model_detail_level append_solid
-// ge:skill gen3 brush morph render
+// ge:skill gen3 bsp morph render
 // ge:test tests/gen3_model_meshes_test.cpp
 #pragma once
 
@@ -39,11 +39,11 @@
 #include <span>
 #include <vector>
 
-#include "brush/app/material_draw.hpp"
-#include "brush/app/material_portal.hpp"
-#include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
-#include "brush/material.hpp"
+#include "bsp/app/material_draw.hpp"
+#include "bsp/app/material_portal.hpp"
+#include "bsp/app/material_scene.hpp"
+#include "bsp/map.hpp"
+#include "bsp/material.hpp"
 #include "gen3/lod_model.hpp"
 #include "morph/blend.hpp"
 #include "morph/model.hpp"
@@ -55,7 +55,7 @@ namespace ge::gen3 {
 inline constexpr uint32_t kNoMaterial = ~0u;
 
 // A model's surfaces as rows of a scene's materials: `rows[level][surface]`; and each as the
-// scene keeps it to play on the GPU (brush/app/material_morph.hpp), `morphs[level][surface]`, -1
+// scene keeps it to play on the GPU (bsp/app/material_morph.hpp), `morphs[level][surface]`, -1
 // where it is not (drawn off the CPU).
 struct ModelLook {
   std::vector<std::vector<uint32_t>> rows;
@@ -69,8 +69,8 @@ struct ModelLook {
 // that is neither a script nor a picture; a model's own material in either state is the scene's
 // stand-in. Called before the scene's draw is created (it
 // may add pictures).
-ModelLook model_look(brush::app::MaterialScene& scene, const brush::MaterialBook& book,
-                     const brush::app::PictureSource& pictures, const LodModel& model,
+ModelLook model_look(bsp::app::MaterialScene& scene, const bsp::MaterialBook& book,
+                     const bsp::app::PictureSource& pictures, const LodModel& model,
                      const morph::SkinFile* skin, int skin_number = 0);
 
 // A frame's meshes that are not the map: their vertices and indices gathered in one place.
@@ -79,25 +79,25 @@ class MeshList {
   void clear();
   // The meshes for a view (`MaterialView::meshes`), in the order they were added; good until
   // the list next changes.
-  std::span<const brush::app::PlacedMesh> placed();
+  std::span<const bsp::app::PlacedMesh> placed();
   // What a draw must have room for to take this list (`create_material_draw`).
-  brush::app::MeshRoom room() const;
+  bsp::app::MeshRoom room() const;
   // How many meshes it holds so far.
   size_t size() const { return meshes_.size(); }
 
   // A mesh opened for `vertex_count` vertices and `index_count` indices, which the caller
   // fills through the two spans.
   struct Open {
-    std::span<brush::app::SceneVertex> vertices;
+    std::span<bsp::app::SceneVertex> vertices;
     std::span<uint32_t> indices;
   };
-  Open add(const brush::app::PlacedMesh& mesh, uint32_t vertex_count, uint32_t index_count);
+  Open add(const bsp::app::PlacedMesh& mesh, uint32_t vertex_count, uint32_t index_count);
   // A mesh worked out elsewhere, copied in as it is.
-  void add(const brush::app::PlacedMesh& mesh, std::span<const brush::app::SceneVertex> vertices,
+  void add(const bsp::app::PlacedMesh& mesh, std::span<const bsp::app::SceneVertex> vertices,
            std::span<const uint32_t> indices);
   // The meshes of `from` from its `first` on, added as they are (a mesh built once and kept);
   // their vertices as added here.
-  std::span<brush::app::SceneVertex> append(const MeshList& from, size_t first = 0);
+  std::span<bsp::app::SceneVertex> append(const MeshList& from, size_t first = 0);
   // The same without what covers nothing: a triangle with two corners at one place is left out,
   // and a vertex no triangle left names, and a mesh with none (a torn body's piece is its whole
   // figure's mesh with every other part folded to a point).
@@ -110,12 +110,12 @@ class MeshList {
   morph::Blended scratch;  // a model between its frames, kept from one model to the next
   // The frame's lights that move, as the view is given them: every model added while they are
   // set is lit by them too. `clear` leaves them as they are.
-  std::span<const brush::app::MovingLight> lights;
+  std::span<const bsp::app::MovingLight> lights;
   // The map's fog volumes (Map::fogs): every model added while they are set is drawn in the
   // one it lies in (`fog_around` the ball its frame's file gives it, set at the model's place
   // unturned). `clear` leaves them as they are.
-  std::span<const brush::Fog> fogs;
-  // Whether the models added from here on cast a shadow (brush/app/cast_shadows.hpp), each a body
+  std::span<const bsp::Fog> fogs;
+  // Whether the models added from here on cast a shadow (bsp/app/cast_shadows.hpp), each a body
   // of its own. The game says which of a figure's parts and of its things do; `clear` leaves it.
   bool casts = false;
 
@@ -123,9 +123,9 @@ class MeshList {
   struct Range {
     uint32_t first_vertex, vertex_count, first_index, index_count;
   };
-  std::vector<brush::app::SceneVertex> vertices_;
+  std::vector<bsp::app::SceneVertex> vertices_;
   std::vector<uint32_t> indices_;
-  std::vector<brush::app::PlacedMesh> meshes_;
+  std::vector<bsp::app::PlacedMesh> meshes_;
   std::vector<Range> ranges_;
 };
 
@@ -167,27 +167,27 @@ struct ModelOnFrame {
   OwnCut cut;
 };
 
-void add_model(MeshList& list, const brush::LightGrid& grid, const brush::app::MaterialLook& look,
+void add_model(MeshList& list, const bsp::LightGrid& grid, const bsp::app::MaterialLook& look,
                const ModelOnFrame& on);
 
 // The level of detail `eye` draws `model` at when it stands at `origin` on frame `frame`.
 // `fov_y`: the view's upright field of view, degrees. `scale` and `bias`: MaterialLook's
 // `lod_scale` and `lod_bias`.
 int model_detail_level(const LodModel& model, int frame, const std::array<float, 3>& origin,
-                       const brush::app::SceneEye& eye, float fov_y, float scale = 5, int bias = 0);
+                       const bsp::app::SceneEye& eye, float fov_y, float scale = 5, int bias = 0);
 
 // The eyes a frame is drawn by: its own, and the one of the view through a portal or a mirror
 // when the frame draws one first (`material_portal`'s answer; null: it draws none).
 struct FrameEyes {
-  brush::app::SceneEye eye;
+  bsp::app::SceneEye eye;
   float fov_y = 73.74f;  // the upright field of view of both, degrees
-  const brush::app::SceneEye* through = nullptr;
+  const bsp::app::SceneEye* through = nullptr;
 };
 
 // `on` once for each of the frame's views that shows it (`on.shown`), at the level of detail
 // that view's own eye picks (`on.level` is not read): one mesh where the views pick alike or
 // only one shows it, else one for the frame's own view and one for the view through the portal.
-void add_model_by_eye(MeshList& list, const brush::LightGrid& grid,
-                      const brush::app::MaterialLook& look, ModelOnFrame on, const FrameEyes& eyes);
+void add_model_by_eye(MeshList& list, const bsp::LightGrid& grid,
+                      const bsp::app::MaterialLook& look, ModelOnFrame on, const FrameEyes& eyes);
 
 }  // namespace ge::gen3

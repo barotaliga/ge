@@ -39,7 +39,7 @@ constexpr OwnIconRow kRows[] = {
     {"q1", "sb_suit", "power_suit"},
     {"q1", "sb_quad", "power_damage"},
     // Scourge of Armagon's, then Dissolution of Eternity's, whose pictures of plasma and of many
-    // rockets are named crosswise (q1/hud/q1_hud_items.cpp).
+    // rockets are named crosswise (games/q1/hud/q1_hud_items.cpp).
     {"q1", "inv_laser", "ricochet_gun"},
     {"q1", "inv_mjolnir", "power_saw"},
     {"q1", "inv_gren_prox", "grenade_launcher"},

@@ -2,7 +2,7 @@
 // loaded game's protocol; a server of another game never answers that. So the moment one starts,
 // the server is also asked every built game's status question (`ServerAsks::query`, one packet a
 // question however many games share it), and the game whose reader takes the answer is the one it
-// plays. The window then opens that game and says the line again (client/main_join.cpp).
+// plays. The window then opens that game and says the line again (client/window/main_join.cpp).
 //
 // - A join of the loaded game's own server waits for nothing: the question runs beside it, and an
 //   answer of the loaded game ends it.

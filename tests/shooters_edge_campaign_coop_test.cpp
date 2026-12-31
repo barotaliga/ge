@@ -7,22 +7,22 @@
 // ge:summary Tests: our campaign in coop: friendly fire and push, free coop starts, episodes opened
 // ge:keywords test coop co-op friendly-fire sv_friendlyfire sv_friendlyfire_push rocket-boost
 // ge:keywords coop-start episode-unlock sv_episodes_done rune
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <filesystem>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
-#include "progs/qc_compile.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/qc_compile.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {

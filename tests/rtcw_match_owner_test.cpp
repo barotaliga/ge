@@ -1,5 +1,5 @@
-// The owner of a match's server (rtcw/net/rtcw_match_owner.hpp): what the settings start at, and
-// what each comes to on the server's end once it is set.
+// The owner of a match's server (games/rtcw/net/rtcw_match_owner.hpp): what the settings start at,
+// and what each comes to on the server's end once it is set.
 //
 // ge:summary Tests of a Return to Castle Wolfenstein match server's own settings and their hold
 // ge:keywords rtcw match server-settings sv_timeout sv_lanforcerate sv_floodprotect sv_fps wolfmp
@@ -13,8 +13,8 @@
 #include "check.hpp"
 #include "console/cvar.hpp"
 #include "net/transport.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_owner.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_owner.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_settings.hpp"
 
 namespace {
 

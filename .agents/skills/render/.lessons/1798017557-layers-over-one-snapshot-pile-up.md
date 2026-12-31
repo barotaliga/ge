@@ -1,7 +1,7 @@
 ---
 title: Layers that each read the same frame under them must add no negative and no zeroed channel
 date: 2026-12-23
-scope: kits/brush/app/material.wgsl
+scope: kits/bsp/app/material.wgsl
 concepts: [material, blend, hdr, overlap]
 ---
 

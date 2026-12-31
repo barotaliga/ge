@@ -1,5 +1,5 @@
-// Tests: co-op as the window's mode (client/coop_mode.hpp): `sv_coop 1` starts a coop game on the
-// start map with `sv_coop_bots` companions, only when the game has a campaign; the window's
+// Tests: co-op as the window's mode (client/listen/coop_mode.hpp): `sv_coop 1` starts a coop game
+// on the start map with `sv_coop_bots` companions, only when the game has a campaign; the window's
 // friendly-fire settings are written to the campaign's server; the episodes done are merged both
 // ways, so one finished in a game is kept for the next.
 //
@@ -13,10 +13,10 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooters_edge/client/coop_mode.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace {
 
@@ -82,7 +82,7 @@ TEST(the_bots_are_seven_at_most_for_eight_players) {
 }
 
 TEST(the_windows_friendly_fire_and_the_episodes_reach_the_coop_game) {
-  ge::progs::Progs stub;
+  ge::quakec::Progs stub;
   std::string error;
   CHECK_MSG(sv::build_campaign_stub(stub, error), error);
   ge::console::Console con(false);

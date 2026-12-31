@@ -15,11 +15,11 @@
 #include "json_schema.hpp"
 #include "replay/metadata.hpp"
 #include "rtcw_tape.hpp"
-#include "shooters_edge/client/demo_metadata.hpp"
-#include "shooters_edge/rtcw/client/rtcw_metadata.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
-#include "shooters_edge/rtcw/net/rtcw_match_words.hpp"
+#include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_metadata.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_match_words.hpp"
 
 namespace cl = shooters_edge::client;
 namespace cn = shooters_edge::net;

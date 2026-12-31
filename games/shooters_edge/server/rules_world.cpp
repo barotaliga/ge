@@ -3,7 +3,7 @@
 //
 // ge:summary The rules' world: a static entity's row, the loop's pool from the rules' rows
 // ge:keywords rules-world world_static pool_from_rows static-entity edict-pool
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_rules_world_test.cpp
 #include "shooters_edge/server/rules_world.hpp"
 

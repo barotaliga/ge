@@ -1,8 +1,9 @@
-// Tests: the classic server endpoint (games/shooters_edge/q1/net/qw_server.hpp) over engine/net's
-// simulated network: a full signon of scripted clients under every condition preset, ending in
-// play; the out-of-band answers and the rejects (full, kept slot, ruleset, lock, ip limit, idle,
-// renames, challenges). tests/golden/shooters_edge_qw_server.txt holds each preset's digest,
-// written by this test under GE_GOLDEN_WRITE=1 (a deliberate change rewrites it; the PR says why).
+// Tests: the classic server endpoint (games/shooters_edge/games/q1/net/qw_server.hpp) over
+// engine/net's simulated network: a full signon of scripted clients under every condition preset,
+// ending in play; the out-of-band answers and the rejects (full, kept slot, ruleset, lock, ip
+// limit, idle, renames, challenges). tests/golden/shooters_edge_qw_server.txt holds each preset's
+// digest, written by this test under GE_GOLDEN_WRITE=1 (a deliberate change rewrites it; the PR
+// says why).
 //
 // Golden rows: <preset> <digest hex>.
 //
@@ -24,14 +25,14 @@
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/tls_stream.hpp"
-#include "progs/file.hpp"
+#include "quakec/file.hpp"
 #include "server/web_files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q1/net/qw_admin.hpp"
-#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
-#include "shooters_edge/q1/net/qw_trial.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q1/net/qw_admin.hpp"
+#include "shooters_edge/games/q1/net/qw_endpoint_cfg.hpp"
+#include "shooters_edge/games/q1/net/qw_trial.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/partial.hpp"
@@ -63,7 +64,7 @@ bool env_set(const char* name) {
 
 // A served arena on a clean simulated network, and a raw socket beside it.
 struct Rig {
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;  // over `qc`
   gn::SimNetwork net;
@@ -168,7 +169,7 @@ TEST(scripted_clients_sign_on_and_play_under_every_preset) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/q1/net/qw_trial.hpp's digest by preset (index into "
+    out << "# games/shooters_edge/games/q1/net/qw_trial.hpp's digest by preset (index into "
            "preset_names): 3 clients, 20 s, seed 1 (tests/shooters_edge_qw_server_test.cpp)\n";
     for (const auto& row : got) {
       char line[64];

@@ -4,15 +4,15 @@
 // ge:summary Test: Return to Castle Wolfenstein's votes called, passed, failed, and complaints
 // ge:keywords test rtcw match vote callvote kick complaint teamkill
 // ge:skill shooter testing
-#include "shooters_edge/rtcw/server/rtcw_match_votes.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_votes.hpp"
 
 #include <string>
 #include <string_view>
 
 #include "check.hpp"
 #include "rtcw_match_field.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
-#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_harm.hpp"
 
 namespace {
 

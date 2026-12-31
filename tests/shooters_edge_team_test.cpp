@@ -20,11 +20,11 @@
 
 #include "ai/why.hpp"
 #include "bot/q1/match.hpp"
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/labs/bumps_read.hpp"
 
 namespace cn = shooters_edge::net;
@@ -41,11 +41,11 @@ bool env_set(const char* name) {
 
 struct Halls {
   std::vector<uint8_t> bsp;
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   std::string error;
   bool ok = false;
   Halls() {
-    ok = ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error) &&
+    ok = ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error) &&
          cl::baseline_progs(progs, error);
   }
 };
@@ -94,7 +94,7 @@ TEST(a_team_game_of_bots_plays_as_teams_and_records) {
   CHECK_MSG(r.faults == 0, "the baseline mod faulted under the team game");
   CHECK_MSG(r.players.size() == 8, "eight players");
   for (const cn::TeamPlayer& p : r.players) CHECK_MSG(p.slot >= 0, p.name + " never got a slot");
-  // Shots and hits by weapon (q1/net/qw_hits.hpp): a frag takes hits, and no weapon hits more
+  // Shots and hits by weapon (games/q1/net/qw_hits.hpp): a frag takes hits, and no weapon hits more
   // than it fired.
   int64_t hits = 0;
   for (const cn::TeamPlayer& p : r.players)

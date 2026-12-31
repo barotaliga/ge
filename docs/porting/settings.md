@@ -19,7 +19,7 @@ procedure.
 | Engine | `engine/console/ruleset.hpp` | Rulesets: settings locked or kept in a range and commands refused under a named ruleset (`Cvars::lock`, `Console::gate_command`) |
 | Classic | `games/shooters_edge/classic/rulesets.hpp` | One shared list of everything we add that gives an advantage the original lacks; `competition` in every game and each league's ruleset built on it (§ Rulesets); the ruleset in user info (`*rsn`, `rsn`), the `f_ruleset` answer |
 | Shell | `games/shooters_edge/net/remote_rulesets.hpp` | The ruleset on a server joined: the book by game, locked while joined, the answers said |
-| Shell | `games/shooters_edge/client/cvar_layers.cpp` | `add_first`, `add_q2`: each game's layer and `GameBindings` |
+| Shell | `games/shooters_edge/client/window/cvar_layers.cpp` | `add_first`, `add_q2`: each game's layer and `GameBindings` |
 | Test | `tests/shooters_edge_cvar_layers_test.cpp` | Fails on any undeclared meeting of two layers, for every game |
 
 ## Adding a game: the procedure

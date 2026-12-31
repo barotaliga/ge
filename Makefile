@@ -248,8 +248,8 @@ se-alone:
 	cmake --preset release -B build/release-alone-$(GAME) -DSE_GAMES=$(GAME)
 	cmake --build build/release-alone-$(GAME) --target $(SE_ALONE_$(GAME))
 
-# The command lines on RUN_PRESET: make cli builds ge (engine/cli), Shooter's Edge's player CLI
-# (secli, engine/gamecli) and the standalone bots (sebot, bot/, docs/sebot.md) at
+# The command lines on RUN_PRESET: make cli builds ge (engine/cli/ge), Shooter's Edge's player CLI
+# (secli, engine/cli/game) and the standalone bots (sebot, bot/, docs/sebot.md) at
 # build/$(RUN_PRESET)/; make sebot builds sebot alone.
 CLIS := ge secli sebot
 CLI_TARGET_ge := ge
@@ -506,7 +506,7 @@ gpl-trace:
 gpl-tree:
 	node tools/similarity.mjs tree $(if $(AUDIT_HTML),--html=$@.html) $(ARGS)
 
-# The ge command line (engine/cli, skill: agent-interface), the tool game repos run:
+# The ge command line (engine/cli/ge, skill: agent-interface), the tool game repos run:
 #   make ge ARGS="new ../snow-racer"     scaffold a game repo against this engine's version
 # A game repo runs its own (`make agents-check` there is `ge doctor`).
 ge: build

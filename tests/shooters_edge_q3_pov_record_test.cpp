@@ -1,4 +1,4 @@
-// games/shooters_edge/q3/net/q3_pov_record.hpp: every player's own Quake III Arena recording
+// games/shooters_edge/games/q3/net/q3_pov_record.hpp: every player's own Quake III Arena recording
 // written by the server (sv_demo_pov). Two players join a dedicated server, each recording from
 // his join: with nothing lost the server's file of each is his own, byte for byte, from his game
 // state to the end mark; the
@@ -17,17 +17,17 @@
 #include <string_view>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "hub/upload.hpp"
 #include "net/sim_network.hpp"
 #include "server/pov_record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/recorded_start.hpp"
-#include "shooters_edge/q3/net/q3_dedicated.hpp"
-#include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/net/q3_serve.hpp"
-#include "shooters_edge/q3/net/q3_serve_trial.hpp"
+#include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/games/q3/net/q3_host.hpp"
+#include "shooters_edge/games/q3/net/q3_serve.hpp"
+#include "shooters_edge/games/q3/net/q3_serve_trial.hpp"
 
 using namespace shooters_edge::net;
 
@@ -35,7 +35,7 @@ namespace {
 namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 fs::path install(const char* name) {
   const fs::path base = fs::temp_directory_path() / name;

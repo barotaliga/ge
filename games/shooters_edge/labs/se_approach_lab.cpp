@@ -37,7 +37,7 @@
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
 

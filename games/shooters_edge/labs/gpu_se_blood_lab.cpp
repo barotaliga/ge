@@ -2,7 +2,7 @@
 // folder holding the game's packs; `--classic=q1|q2`, `--map`) a player stands a step off a wall
 // and is hit again and again for `--fight` seconds, a pellet's blood a hit as a match sends it
 // (Effect blood, its count of pellets), seen from a camera off to the side of the line of fire;
-// the window draws it (client/world_draw.hpp, the modern look, r_blood on): the spray, the
+// the window draws it (client/world/world_draw.hpp, the modern look, r_blood on): the spray, the
 // spatter on the wall behind him, the drips running down it, the pool gathering on the floor
 // under him and mirroring the room while it is wet, and all of it darkening as it dries.
 // The blow is `--weapon`'s (pellet, nail or axe), struck from a shooter in front of him: the wounds
@@ -18,13 +18,13 @@
 // what the screen no longer holds (r_reflections_probe, render/room_probe.hpp).
 //
 // `--burst=S` bursts him into pieces at S s, flung away from a blast on the shooter's side: the
-// blood a burst body throws (r_blood_gibs, client/world_fx_blood.cpp) on the wall, the ceiling and
-// the floor round him.
+// blood a burst body throws (r_blood_gibs, client/effects/world_fx_blood.cpp) on the wall, the
+// ceiling and the floor round him.
 //
 // `--corpse=1` kills him at the start: he falls dead (v_ragdoll) and every hit after is a shot into
 // a dead body, which bursts once the shots have done a body's worth of damage (v_ragdoll,
-// client/world_fx_corpses.cpp: its own pieces, flying by the blow that burst it); `--blast=S`
-// sets a rocket off on the floor before him at S s instead of the shots.
+// client/effects/world_fx_corpses.cpp: its own pieces, flying by the blow that burst it);
+// `--blast=S` sets a rocket off on the floor before him at S s instead of the shots.
 //
 // Without `--game` (the smoke run) it is the CPU half alone: every blood kind of engine/detail's
 // decals, its colour, opacity, gloss and spread at ages through its life (deterministic).
@@ -45,8 +45,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/survey.hpp"
+#include "bsp/map.hpp"
+#include "bsp/survey.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
 #include "console/console.hpp"
@@ -60,23 +60,23 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace gr = ge::render;
 namespace gd = ge::detail;
@@ -357,9 +357,9 @@ void run(gl::Lab& lab) {
   }
   lab.note("the body at " + fixed(spot.body[0], 0) + "," + fixed(spot.body[1], 0) + "," +
            fixed(spot.body[2], 0) + ", the wall at yaw " + fixed(spot.wall_yaw, 0));
-  ge::progs::Progs progs;
+  ge::quakec::Progs progs;
   if (!cl::baseline_progs(progs, error)) {
-    lab.fail("se-blood: the baseline mod: " + error, "Read the reason above. Skill: progs.");
+    lab.fail("se-blood: the baseline mod: " + error, "Read the reason above. Skill: quakec.");
     return;
   }
   cl::ListenOptions lo = shooters_edge::net::listen_options();
@@ -660,7 +660,7 @@ void run(gl::Lab& lab) {
           mid[1] += at_piece.z / live;
           mid[2] += at_piece.y / live;
         }
-        const float unit = static_cast<float>(ge::brush::kUnitM);
+        const float unit = static_cast<float>(ge::bsp::kUnitM);
         const float target[3] = {static_cast<float>(mid[0]) / unit,
                                  static_cast<float>(mid[1]) / unit,
                                  static_cast<float>(mid[2]) / unit};
@@ -784,8 +784,9 @@ const gl::LabSpec kSpec{
     "se-blood",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the blood a fight leaves on a real map (client/world_fx_blood.cpp, engine/detail's decals, "
-    "render/marks.hpp) over time, drawn by client/world_draw.hpp",
+    "the blood a fight leaves on a real map (client/effects/world_fx_blood.cpp, engine/detail's "
+    "decals, "
+    "render/marks.hpp) over time, drawn by client/world/world_draw.hpp",
     "render",
     "Does a fight's blood spatter the wall, run down it, gather into a pool that mirrors the "
     "room while wet, and darken as it dries?",

@@ -15,7 +15,7 @@
 # the move, the trained nets' rows, the team's words, skills and traits) stays in kits/shooterbots.
 file(GLOB bot_brain_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/brain/*.cpp)
 add_library(bot_brain STATIC ${bot_brain_sources})
-target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots ge_brush ge_ai PRIVATE ge_flags)
+target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots ge_bsp ge_ai PRIVATE ge_flags)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
 # it as a quoted-only path (-iquote: never searched for <...>); MSVC, which has no such path, gets it
@@ -54,7 +54,7 @@ add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cp
                              squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp
                              squad/team_words.cpp)
 target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
-                                       ge_shooterbots ge_brush ge_lab ge_play)
+                                       ge_shooterbots ge_bsp ge_lab ge_play)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_squad)
 
 # A game's bot module, `bot_<id>`, built where its game module is (SE_GAMES): its row of the squad's

@@ -1,8 +1,8 @@
 // LAB `se-recipes`: THE MOVES PEOPLE MAKE AGAIN AND AGAIN, read off a folder of recorded games as
 // recipes a bot can play back (bot/brain/recipes.hpp, docs/goals/M18r.md § 0r). Every
 // demo in `--dir` (or `--file`; by default a few short matches written in code on the fixture
-// halls) is scanned with every player's track (client/demo_scan.hpp), each track read as hops on
-// its map's hulls (shooterbots/hops.hpp) and cut into HOP STARTS (from a stand or a walk to the
+// halls) is scanned with every player's track (client/demos/demo_scan.hpp), each track read as hops
+// on its map's hulls (shooterbots/hops.hpp) and cut into HOP STARTS (from a stand or a walk to the
 // target speed by chained jumps).
 //
 // THE LEVELS: each player with `--least` seconds of track or more is graded by his median speed
@@ -47,11 +47,11 @@
 #include "lab/lab.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooterbots/hops.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 
@@ -986,7 +986,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::sim,
     "game:shooters_edge",
     "bot/brain/recipes.hpp over many demos (games/shooters_edge/labs/se_recipes_lab.cpp, "
-    "client/demo_scan.hpp, wire_view.hpp)",
+    "client/demos/demo_scan.hpp, wire_view.hpp)",
     "bots",
     "Which moves do people make again and again that a bot could copy, read off their recorded "
     "games: how do they start hopping from a stand or a walk (how often, how fast to 400, with "

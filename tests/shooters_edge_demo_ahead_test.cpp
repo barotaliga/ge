@@ -1,6 +1,6 @@
-// A recording's level read ahead for its models (games/shooters_edge/client/demo_ahead.hpp): the
-// list the level ends with, read on a copy that leaves the reader where it stood, and no further
-// than the level's end.
+// A recording's level read ahead for its models (games/shooters_edge/client/demos/demo_ahead.hpp):
+// the list the level ends with, read on a copy that leaves the reader where it stood, and no
+// further than the level's end.
 //
 // ge:summary Tests the level read ahead for its models: the level's list, the reader untouched
 // ge:keywords test demo models ahead level_models_ahead
@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_ahead.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_ahead.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

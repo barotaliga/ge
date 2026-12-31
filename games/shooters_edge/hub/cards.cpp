@@ -14,9 +14,9 @@
 #include <span>
 
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/net/net_module.hpp"

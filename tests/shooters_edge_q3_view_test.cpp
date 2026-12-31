@@ -1,11 +1,11 @@
-// Quake III Arena's view in motion (games/shooters_edge/q3/defs/q3_view.hpp): the stride, the
+// Quake III Arena's view in motion (games/shooters_edge/games/q3/defs/q3_view.hpp): the stride, the
 // run's tilt, a blow's kick going out and back, the dead view.
 //
 // ge:summary Tests Quake III Arena's view in motion: stride, run tilt, blow kick, dead view
 // ge:keywords q3 view bob run-tilt damage-kick dead-view q3_view_motion q3_blow test
 // ge:skill shooter camera
 #include "check.hpp"
-#include "shooters_edge/q3/defs/q3_view.hpp"
+#include "shooters_edge/games/q3/defs/q3_view.hpp"
 
 namespace {
 

@@ -1,5 +1,5 @@
 // THE CLIENT'S WORLD ON QUAKE III ARENA: a fighter's world rebuilt from the snapshots a bot's
-// Quake III Arena client end was sent (q3/net/q3_net_client.hpp), so a bot plays a server of
+// Quake III Arena client end was sent (games/q3/net/q3_net_client.hpp), so a bot plays a server of
 // Quake III Arena it cannot read, as it plays QuakeWorld's and Quake II's (bot/q1/mirror.hpp,
 // bot/q2/mirror.hpp). The rows are the ones the game's own server fills for the shared bots it
 // seats, so the fighter reads one world whichever side made it.
@@ -10,12 +10,12 @@
 //   so its model is that row's.
 // - THE MAP traced as the game traces a shot (sh::Server's `world_trace`): the level's brushes and
 //   curved patches by the game's trace rules, and every door and lift of the newest snapshot where
-//   its path has it (q3/net/q3_predict_solids.hpp), never a player.
+//   its path has it (games/q3/net/q3_predict_solids.hpp), never a player.
 // - THE PLAYERS of the newest snapshot by slot (entity n is pool row n + 1): place, view, the
 //   game's box; another player's health is not sent: 100, or 0 when his entity says dead.
 // - THE CLIENT'S OWN PLAYER run ahead of the newest snapshot by the moves sent since (the game's
-//   own move over the level and its solids, q3/net/q3_predict.hpp), with its velocity and footing.
-//   `predict false` takes the snapshot's player as it is.
+//   own move over the level and its solids, games/q3/net/q3_predict.hpp), with its velocity and
+//   footing. `predict false` takes the snapshot's player as it is.
 // - ITS NUMBERS off its player state, as the game's server fills them: health, armour, the weapon
 //   in hand, the weapons carried, every ammunition, its score.
 // - THE ENTITIES of the newest snapshot: items, shots (rockets and grenades by their models, the
@@ -42,11 +42,11 @@
 #include <vector>
 
 #include "bot/squad/squad_client.hpp"
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "shooter/world.hpp"
-#include "shooters_edge/q3/net/q3_net_client.hpp"
-#include "shooters_edge/q3/net/q3_predict.hpp"
-#include "shooters_edge/q3/net/q3_predict_solids.hpp"
+#include "shooters_edge/games/q3/net/q3_net_client.hpp"
+#include "shooters_edge/games/q3/net/q3_predict.hpp"
+#include "shooters_edge/games/q3/net/q3_predict_solids.hpp"
 
 namespace shooters_edge::net {
 
@@ -63,8 +63,8 @@ struct Q3ClientMirror : SquadMirror {
   int64_t updates = 0, predicted = 0;
 
   // Kept for the update.
-  const ge::brush::Map* map = nullptr;
-  std::unique_ptr<ge::brush::BrushTracer> tracer;
+  const ge::bsp::Map* map = nullptr;
+  std::unique_ptr<ge::bsp::BrushTracer> tracer;
   sh::Solid world_solid;  // the level's brushes, for the contents at a point
   Q3SolidWorld solids;
   ge::classic::Q3World world;

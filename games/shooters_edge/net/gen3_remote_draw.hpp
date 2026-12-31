@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "shooter/vec.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/net/remote.hpp"
 
 namespace shooters_edge::net {

@@ -1,6 +1,6 @@
-// games/shooters_edge/client/lava_ear.hpp: a lake heard on a map: loud beside it, quieter past a
-// wall, gone out of hearing; a paused clock falls silent, a jump in a recording plays none of what
-// the lake did meanwhile, and hushing tears the beds down.
+// games/shooters_edge/client/sound/lava_ear.hpp: a lake heard on a map: loud beside it, quieter
+// past a wall, gone out of hearing; a paused clock falls silent, a jump in a recording plays none
+// of what the lake did meanwhile, and hushing tears the beds down.
 //
 // ge:summary Tests for the lava heard on a map: near, behind a wall, far, a pause, the hush
 // ge:keywords test lava_ear lava_through hear_lava_world hush_lava pause rumble
@@ -10,14 +10,14 @@
 #include <vector>
 
 #include "audio/meter.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/lava_ear.hpp"
+#include "shooters_edge/client/sound/lava_ear.hpp"
 
 namespace {
 
 namespace a = ge::audio;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace cl = shooters_edge::client;
 namespace w = ge::water;
 

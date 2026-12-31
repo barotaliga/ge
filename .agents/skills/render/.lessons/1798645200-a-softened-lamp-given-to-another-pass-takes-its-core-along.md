@@ -1,7 +1,7 @@
 ---
 title: A lamp whose strength was worked out for a softened fall-off is handed on with its core, cone and reach, or it whites out what is close
 date: 2026-12-30
-scope: games/shooters_edge/client/world_draw_glass.cpp
+scope: games/shooters_edge/client/world/world_draw_glass.cpp
 concepts: [flashlight, glass-lamp, falloff, core, cone, portal, washed-out]
 ---
 

@@ -1,5 +1,5 @@
 // LAB `clone`: a classic map CLONED into a room level and set beside the original. The map (the
-// brush plugin's fixture, or `--map` paths read out of a `--pak`) goes through the cloner with a
+// bsp plugin's fixture, or `--map` paths read out of a `--pak`) goes through the cloner with a
 // texture map (`--texmap`, an agent-approved `.texmap`; without one every texture is a placeholder
 // drawn in its mean colour), the clone's brushes are built by CSG and drawn from the same eyes as
 // the original's textured view, and a body is stood at every start in the clone's mover world.
@@ -13,7 +13,7 @@
 //
 // ge:summary Lab: a classic map cloned into a room level, beside the original, starts stood on
 // ge:keywords lab clone bsp texmap side-by-side original brushes csg start stand walk compare
-// ge:skill rooms brush labs
+// ge:skill rooms bsp labs
 // ge:test tests/rooms_clone_test.cpp
 #include <algorithm>
 #include <chrono>
@@ -27,9 +27,9 @@
 #include <vector>
 
 #include "blades.hpp"
-#include "brush/labs/textured_view.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/labs/textured_view.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "core/parallel.hpp"
@@ -52,7 +52,7 @@
 namespace {
 
 namespace rm = ge::rooms;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace lab = ge::lab;
 using lab::Det;
 using lab::Picture;
@@ -364,7 +364,7 @@ void run(lab::Lab& lab) {
     l.name = "fixture";
     std::string error;
     if (!br::write_bsp(br::sample_fixture(), br::Family::v29, &l.bytes, &error)) {
-      lab.fail("clone: writing the fixture: " + error, "next: fix kits/brush; skill: brush");
+      lab.fail("clone: writing the fixture: " + error, "next: fix kits/bsp; skill: bsp");
       return;
     }
     maps.push_back(std::move(l));
@@ -421,7 +421,7 @@ void run(lab::Lab& lab) {
   for (Loaded& l : maps) {
     std::string error;
     if (!br::read_bsp(l.bytes, &l.map, &error)) {
-      lab.fail("clone: reading " + l.name + ": " + error, "skill: brush");
+      lab.fail("clone: reading " + l.name + ": " + error, "skill: bsp");
       return;
     }
     std::string stem = l.name.substr(l.name.rfind('/') + 1);
@@ -745,7 +745,7 @@ const lab::LabSpec kSpec{
     "Does a classic map cloned into a room level keep its structure, and does a body stand in it?",
     {
         {"pak", "", "a pack archive (outside the tree) --map's paths are read from"},
-        {"map", "", "maps inside --pak, comma separated (default: the brush plugin's fixture)"},
+        {"map", "", "maps inside --pak, comma separated (default: the bsp plugin's fixture)"},
         {"texmap", "",
          "an approved texture map, or the matcher's directory holding <map>/textures.texmap "
          "(default: every texture a placeholder)"},

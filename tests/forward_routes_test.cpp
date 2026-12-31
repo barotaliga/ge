@@ -1,6 +1,6 @@
-// The route finder (engine/forward/routes.hpp): the lowest summed ping to a server, straight when
-// that is best, through one forwarder or a chain of two, a forwarder beside the server counted as
-// that host, hosts matched without their ports, no route when nothing reaches it; and the finder
+// The route finder (engine/hops/forward/routes.hpp): the lowest summed ping to a server, straight
+// when that is best, through one forwarder or a chain of two, a forwarder beside the server counted
+// as that host, hosts matched without their ports, no route when nothing reaches it; and the finder
 // asking every forwarder a server list holds over the simulated network, again when one does not
 // answer, and building the table from the answers.
 //
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "forward/routes.hpp"
+#include "hops/forward/routes.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 

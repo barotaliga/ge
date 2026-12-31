@@ -35,8 +35,8 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooter/trace.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/net/qw_game_internal.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/net/qw_game_internal.hpp"
 
 namespace {
 
@@ -119,14 +119,14 @@ struct Body {
 Body body_of(const shooters_edge::server::QcServer& q, int e) {
   const sh::Edict& d = q.sv.edicts[static_cast<size_t>(e)];
   const auto number = [&q, e](int at) {
-    return at < 0 ? 0.0f : ge::progs::as_float(*ge::progs::entity_field(q.q.vm, e, at));
+    return at < 0 ? 0.0f : ge::quakec::as_float(*ge::quakec::entity_field(q.q.vm, e, at));
   };
   Body b;
   b.at = d.origin, b.eye = d.origin + d.view_ofs, b.view = d.v_angle;
   b.health = std::max(0.0f, d.health), b.armour = number(q.world_fields.armorvalue);
   b.body = b.health + (b.health > 0 ? b.armour : 0);
   b.weapon = static_cast<int>(number(q.world_fields.weapon));
-  if (const ge::progs::Def* items = ge::progs::find_field(*q.progs, "items"))
+  if (const ge::quakec::Def* items = ge::quakec::find_field(*q.progs, "items"))
     b.items = static_cast<int>(number(items->offset));
   b.fire = d.button0 != 0;
   return b;
@@ -251,7 +251,7 @@ void run(gl::Lab& lab) {
   std::string error;
   if (!gs::server_open(server, cn::qw_game(), c, &port, nullptr, error)) {
     lab.fail("our QuakeWorld server did not open " + c.map + " with " + mod + ": " + error,
-             "Read the reason above, and q1/net/qw_game_open.cpp. Skill: net.");
+             "Read the reason above, and games/q1/net/qw_game_open.cpp. Skill: net.");
     return;
   }
   lines.push_back("map " +

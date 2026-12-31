@@ -1,5 +1,5 @@
 // JSON WRITTEN: the few builders every machine-readable answer is made of (`ge --json`, a game's
-// player CLI, engine/gamecli). A value is a std::string that already holds valid JSON, so builders
+// player CLI, engine/cli/game). A value is a std::string that already holds valid JSON, so builders
 // nest by plain string passing and nothing is parsed back. Keys keep the order they are given in,
 // and the same inputs give the same bytes, so an agent can diff two answers. Read with
 // json_read.hpp. Never on a hot path.

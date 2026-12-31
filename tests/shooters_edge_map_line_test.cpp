@@ -1,4 +1,4 @@
-// Where a line through a map stops (games/shooters_edge/client/map_line.hpp): in the first
+// Where a line through a map stops (games/shooters_edge/client/world/map_line.hpp): in the first
 // family's fixture hall and in a box room of Quake II's family, a line up meets the ceiling and a
 // short line inside meets nothing.
 //
@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/map_line.hpp"
+#include "shooters_edge/client/world/map_line.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using shooters_edge::client::line_end;

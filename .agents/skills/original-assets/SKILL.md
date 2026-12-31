@@ -1,6 +1,6 @@
 ---
 name: original-assets
-description: "Use to make an asset of OUR OWN that takes the place, or plays the part, of one that exists in a game: a player figure, a creature, a held or carried weapon, a pickup, a prop, a texture, a sound, a map, an effect, a HUD picture, and all content of Shooter's Edge's base game. It must work wherever the existing one works and derive from nothing in it. Owns the wall (what may be looked at and what may not), the brief, the specification that holds only what the game needs (SPEC.template.md), our own design, building it from code, wiring it in as a choice, the checks (scripts/own_work.sh, the resemblance judge), and the record. The warden (row M125) is the worked example. Load the skill that builds the kind beside it: assets, held-weapons, textures, audio, map-design, render or ui. Not for someone else's free asset (free-assets) and not for enhancing the player's own packs (classicenhance)."
+description: "Use to make an asset of OUR OWN that takes the place, or plays the part, of one that exists in a game: a player figure, a creature, a held or carried weapon, a pickup, a prop, a texture, a sound, a map, an effect, a HUD picture, and all content of Shooter's Edge's base game. It must work wherever the existing one works and derive from nothing in it. Owns the wall (what may be looked at and what may not), the brief, the specification that holds only what the game needs (SPEC.template.md), our own design, building it from code, wiring it in as a choice, the checks (scripts/own_work.sh, the resemblance judge), and the record. The warden (row M125) is the worked example. Load the skill that builds the kind beside it: assets, held-weapons, textures, audio, map-design, render or ui. Not for someone else's free asset (free-assets) and not for enhancing the player's own packs (enhance)."
 ---
 
 # Original assets: the same job, our own work
@@ -40,7 +40,7 @@ Two neighbours, so you do not start here by mistake:
 
 - **Someone gave one away** under a licence we can carry: `free-assets`. Quicker, but it looks like
   everyone else's. Take it for what nobody looks at twice; make our own for what carries the game.
-- **The player's own pack made sharper** on their own machine: `classicenhance`. Its output derives
+- **The player's own pack made sharper** on their own machine: `enhance`. Its output derives
   from the pack and is never committed. Nothing it makes may enter this skill's work.
 
 **Shooter's Edge's base game** is planned in rows M126 to M126i and not started. When it starts, everything in

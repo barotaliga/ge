@@ -1,7 +1,7 @@
-// A demo drawn between its frames (games/shooters_edge/client/demo_lerp.hpp): angles the shortest
-// way round, each rule that draws a player or an entity at the newer frame (a teleport, a respawn,
-// the first gibbed frame, another model, a gap), and a written multiview match played in the
-// window's paced run: the walker drawn on his straight line at the clock's time, evenly spaced
+// A demo drawn between its frames (games/shooters_edge/client/demos/demo_lerp.hpp): angles the
+// shortest way round, each rule that draws a player or an entity at the newer frame (a teleport, a
+// respawn, the first gibbed frame, another model, a gap), and a written multiview match played in
+// the window's paced run: the walker drawn on his straight line at the clock's time, evenly spaced
 // between the recording's frames, the teleporter not dragged across the map, the eye riding the
 // tracked player's drawn origin, `demo_lerp 0` drawing each frame as read, and a single-player
 // recording's walking monster gliding over its strides; the player's velocity drawn between; a
@@ -18,9 +18,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo_lerp.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_lerp.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

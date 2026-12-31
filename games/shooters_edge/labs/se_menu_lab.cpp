@@ -40,18 +40,18 @@
 #include "console/console.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/client/controls.hpp"
-#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/content/installs.hpp"
+#include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/enhance/source.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/hud/art.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/viewports.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 #include "shooters_edge/menu/scoreboard.hpp"
-#include "shooters_edge/q1/menu/q1_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q1/menu/q1_menu_look.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/raster.hpp"
 #include "vfs/pak.hpp"
@@ -176,8 +176,8 @@ struct Game {
     }
     shooters_edge::view::add_view_cvars(con.cvars(), view);
     menu.add_cvars(con);
-    // The window's picture, air and user-info cvars (app/look.cpp, brush/app/bsp_air.cpp
-    // and client/main.cpp register them on the GPU's side) as stand-ins at their defaults.
+    // The window's picture, air and user-info cvars (app/look.cpp, bsp/app/bsp_air.cpp
+    // and client/window/main.cpp register them on the GPU's side) as stand-ins at their defaults.
     for (const auto& [name, value] : kWindowCvars)
       con.cvars().add({.name = name, .fallback = value});
     for (const auto& [name, value] :
@@ -262,7 +262,7 @@ constexpr PageShot kPages[] = {
 
 // The pack at `path` as the menu's files.
 struct PackFiles {
-  ge::classicenhance::Source src;
+  ge::enhance::Source src;
   ge::vfs::Pak dir;
   sm::FindFile find() const {
     return [this](std::string_view p, std::vector<uint8_t>&) -> std::span<const uint8_t> {
@@ -297,9 +297,9 @@ void run(ge::lab::Lab& lab) {
       return it == files.end() ? std::span<const uint8_t>{} : std::span<const uint8_t>(it->second);
     };
     if (!sm::load_q1_menu_art(find, &art, &error)) {
-      lab.fail(
-          "the fixture's pictures did not load: " + error,
-          "check q1_menu_fixture_files in games/shooters_edge/q1/menu/q1_menu_art.cpp. Skill: ui.");
+      lab.fail("the fixture's pictures did not load: " + error,
+               "check q1_menu_fixture_files in games/shooters_edge/games/q1/menu/q1_menu_art.cpp. "
+               "Skill: ui.");
       return;
     }
     art.pages = &sm::q1_classic_pages();  // Quake's pictures, drawn by its own pages
@@ -309,7 +309,7 @@ void run(ge::lab::Lab& lab) {
   if (!lab.arg("pack").empty()) {
     std::string error;
     sm::ClassicArt art;
-    if (!ge::classicenhance::open_source(lab.arg("pack"), &pack.src, &error) ||
+    if (!ge::enhance::open_source(lab.arg("pack"), &pack.src, &error) ||
         !ge::vfs::read_pak(pack.src.pack, &pack.dir, &error) ||
         !sm::load_q1_menu_art(pack.find(), &art, &error))
       lab.fail("the pack's menu pictures did not load: " + error,

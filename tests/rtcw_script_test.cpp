@@ -1,8 +1,8 @@
 // Tests: Return to Castle Wolfenstein's level scripts read
-// (games/shooters_edge/rtcw/server/rtcw_script.hpp). A block is found by name without regard to
-// case and read into events and actions; an action's words are the rest of its line, a quoted word
-// put back in quotes; parameters are cut at the file's length; blocks before the entity's are only
-// skipped, so their faults never show to it; a cast's attributes, states, corpse sharing and
+// (games/shooters_edge/games/rtcw/server/rtcw_script.hpp). A block is found by name without regard
+// to case and read into events and actions; an action's words are the rest of its line, a quoted
+// word put back in quotes; parameters are cut at the file's length; blocks before the entity's are
+// only skipped, so their faults never show to it; a cast's attributes, states, corpse sharing and
 // secrets; every fault names the file and line.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's level script reader:
@@ -12,7 +12,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_script.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_script.hpp"
 
 namespace {
 

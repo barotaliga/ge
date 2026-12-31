@@ -1,16 +1,17 @@
-// Tests: a client game module hosted beside Quake III Arena's client (q3/client/q3_cgame_host.hpp),
-// with a small module written here instruction by instruction. At its start it prints, reads the
-// screen's record and the game state, and registers a picture; each frame it asks for the newest
-// snapshot and the server command it names, reads the game state again and draws one picture whose
-// numbers are the records' words, so the test reads back what the module was told: the snapshot's
-// time and entities, the screen's width, the command's words and the text it changed. A model the
-// host says is missing has no handle; a call the host does not have stops the module with the
-// call named; a file that is not a module is refused. The shared module helpers
-// (q3/server/q3_module_core.hpp) are held here too: settings, the date, the entity text.
+// Tests: a client game module hosted beside Quake III Arena's client
+// (games/q3/client/q3_cgame_host.hpp), with a small module written here instruction by instruction.
+// At its start it prints, reads the screen's record and the game state, and registers a picture;
+// each frame it asks for the newest snapshot and the server command it names, reads the game state
+// again and draws one picture whose numbers are the records' words, so the test reads back what the
+// module was told: the snapshot's time and entities, the screen's width, the command's words and
+// the text it changed. A model the host says is missing has no handle; a call the host does not
+// have stops the module with the call named; a file that is not a module is refused. The shared
+// module helpers (games/q3/server/q3_module_core.hpp) are held here too: settings, the date, the
+// entity text.
 //
 // ge:summary Tests: a hand-assembled client game module hosted over a hand-built server stream
 // ge:keywords test q3 cgame cgame-host snapshot-record game-state-record server-command module-core
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <bit>
 #include <cstdint>
 #include <map>
@@ -20,13 +21,13 @@
 
 #include "check.hpp"
 #include "console/cvar.hpp"
-#include "progs/qvm_asm.hpp"
-#include "shooters_edge/q3/client/q3_cgame_draw.hpp"
-#include "shooters_edge/q3/client/q3_cgame_host.hpp"
+#include "quakec/qvm_asm.hpp"
+#include "shooters_edge/games/q3/client/q3_cgame_draw.hpp"
+#include "shooters_edge/games/q3/client/q3_cgame_host.hpp"
 
 namespace {
 
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 namespace client = shooters_edge::client;
 namespace net = shooters_edge::net;
 namespace sv = shooters_edge::server;

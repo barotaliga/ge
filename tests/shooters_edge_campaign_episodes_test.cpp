@@ -1,4 +1,4 @@
-// Tests: the episodes in order (games/shooters_edge/q1/server/campaign_episodes.hpp): which
+// Tests: the episodes in order (games/shooters_edge/games/q1/server/campaign_episodes.hpp): which
 // episodes are open for what is done; the start map's bars kept shut in front of an episode not
 // open (the full-game trigger made a message trigger, its targets gone, every entity kept in its
 // place) and left alone on the shareware packs, on another map and for an open or done episode; and
@@ -7,21 +7,21 @@
 //
 // ge:summary Tests: episodes in order: open episodes, the start map's bars shut, done kept
 // ge:keywords test episodes episode-order sv_episodes_done start-map bars serverflags runes
-// ge:skill shooter progs testing
+// ge:skill shooter quakec testing
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
+#include "bsp/read.hpp"
 #include "check.hpp"
-#include "progs/layout.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/campaign_episodes.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/test_mod.hpp"
+#include "quakec/layout.hpp"
+#include "quakec/vm.hpp"
+#include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/games/q1/server/campaign_episodes.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
+#include "shooters_edge/games/q1/server/test_mod.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace sh = ge::shooter;
 
 namespace {
@@ -89,10 +89,10 @@ sv::MapSpec start_map() {
 const sv::EpisodeOrder kOrder = {.start_map = "start",
                                  .first_maps = {"e1m1", "e2m1", "e3m1", "e4m1"}};
 
-std::vector<ge::brush::Entity> parsed(const sv::MapSpec& m) {
-  std::vector<ge::brush::Entity> out;
+std::vector<ge::bsp::Entity> parsed(const sv::MapSpec& m) {
+  std::vector<ge::bsp::Entity> out;
   std::string error;
-  CHECK_MSG(ge::brush::parse_entities(m.entities, &out, &error), error);
+  CHECK_MSG(ge::bsp::parse_entities(m.entities, &out, &error), error);
   return out;
 }
 
@@ -113,7 +113,7 @@ TEST(the_bars_of_an_episode_not_open_stay_shut) {
   std::string error;
   CHECK_MSG(sv::shut_episode_bars(m, kOrder, 0, true, bars, error), error);
   CHECK(bars.shut.size() == 1 && bars.shut[0] == 3 && bars.episode[0] == 1);
-  const std::vector<ge::brush::Entity> e = parsed(m);
+  const std::vector<ge::bsp::Entity> e = parsed(m);
   CHECK(e.size() == 8);  // every entity kept, in its place
   CHECK(e[3].get("classname") == "trigger_multiple");
   CHECK(e[3].get("target").empty());

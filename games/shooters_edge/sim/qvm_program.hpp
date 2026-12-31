@@ -1,12 +1,12 @@
 // A COMPILED MODULE DRIVES THE LOOP: the adapter between the shooter loop's program seam
-// (genres/shooter/program.hpp) and the compiled-module VM (kits/progs/qvm.hpp), the module
+// (genres/shooter/program.hpp) and the compiled-module VM (kits/quakec/qvm.hpp), the module
 // form's counterpart of qc_program.hpp. The module keeps its entities and globals INSIDE its own
 // memory, at the addresses its init export hands back (the GAME DATA BLOCK: the entity records'
 // base and stride, the globals' address, the extension field table, the interface version and the
 // entity limit); the adapter reads and writes them there in place.
 //
 // - THE RECORD: an entity's record starts with the engine fields in the multiplayer form's word
-//   order (progs/layout.hpp's `kMultiplayerLayout.f`: byte offset = word x 4), the module's own
+//   order (quakec/layout.hpp's `kMultiplayerLayout.f`: byte offset = word x 4), the module's own
 //   data after them; the global block has the multiplayer form's global words the same way. Entity
 //   values (self, other, groundentity, owner, ...) are number x the module's stride.
 // - THE MIRROR: before each export call every entity in use has its loop fields written into its
@@ -34,7 +34,7 @@
 // ge:keywords qvm compiled-module adapter program-seam mirror game-data-block entity-records
 // ge:keywords exports tags think touch blocked reference-mode string-fields extension-fields
 // ge:keywords qvm_program qvm_export qvm_flush qvm_refresh entity_text clear-edict free-rule
-// ge:skill progs shooter
+// ge:skill quakec shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
 #pragma once
 
@@ -43,7 +43,7 @@
 #include <string_view>
 #include <vector>
 
-#include "progs/qvm.hpp"
+#include "quakec/qvm.hpp"
 #include "shooter/program.hpp"
 #include "shooter/server.hpp"
 
@@ -100,7 +100,7 @@ constexpr sh::Func kTagTouch = 1, kTagThink = 2, kTagBlocked = 3;
 constexpr int kMaxQvmNesting = 40;
 
 struct QvmProgram {
-  ge::progs::Qvm vm;
+  ge::quakec::Qvm vm;
   QvmGameData data;
   QvmFields fields;
   bool references = false;     // string fields through references (the module's choice at init)

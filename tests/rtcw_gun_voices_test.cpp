@@ -1,6 +1,6 @@
-// The held guns' lasting sounds (rtcw/client/rtcw_gun_voices.hpp): a flamethrower hisses while it
-// is held, roars while it burns and a little after; the venom's barrels are heard as they start
-// and stop; the tesla zaps a few times a second.
+// The held guns' lasting sounds (games/rtcw/client/rtcw_gun_voices.hpp): a flamethrower hisses
+// while it is held, roars while it burns and a little after; the venom's barrels are heard as they
+// start and stop; the tesla zaps a few times a second.
 //
 // ge:summary Test: flamethrower hiss, jet and roar, venom winding up and down, tesla zaps
 // ge:keywords test rtcw rtcw_gun_voices flamethrower venom tesla loop zap spin
@@ -10,9 +10,9 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_gun_voices.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_fire.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_gun_voices.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_fire.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_weapons.hpp"
 
 namespace {
 

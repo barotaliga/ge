@@ -1,4 +1,4 @@
-// Team chat in a player's config (games/shooters_edge/client/team_chat.hpp): the percent codes
+// Team chat in a player's config (games/shooters_edge/client/chat/team_chat.hpp): the percent codes
 // from the player's state, the fun characters, and the f_ aliases the game's events run.
 //
 // ge:summary Tests team chat's percent codes, fun characters and the f_ event triggers
@@ -13,9 +13,9 @@
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/team_chat.hpp"
+#include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 
 namespace cl = shooters_edge::client;
 namespace con = ge::console;

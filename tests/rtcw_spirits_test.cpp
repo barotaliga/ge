@@ -1,5 +1,6 @@
-// Spirits (shooters_edge/rtcw/client/rtcw_spirits.cpp): four about their caller, one let loose at
-// the prey, the hunt and its end at a wall, whom it reaches, the gates' ghosts through walls.
+// Spirits (shooters_edge/games/rtcw/client/rtcw_spirits.cpp): four about their caller, one let
+// loose at the prey, the hunt and its end at a wall, whom it reaches, the gates' ghosts through
+// walls.
 //
 // ge:summary Spirits: four circle, one is let loose, it hunts, dies at a wall, hurts; gates' ghosts
 // ge:keywords rtcw rtcw_spirits spirit ghost skull zombie helga gate hunt test
@@ -12,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_spirits.hpp"
 
 namespace {
 

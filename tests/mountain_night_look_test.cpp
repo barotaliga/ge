@@ -1,6 +1,6 @@
-// kits/mountain/app/night_look.hpp: a map's moon is the same on the same day of the year; a
-// month on, the phase has come round; its distance is a moon's; and at midnight under a full
-// moon the night is laid with the moon as the key light.
+// games/fall_line/kits/mountain/app/night_look.hpp: a map's moon is the same on the same day of the
+// year; a month on, the phase has come round; its distance is a moon's; and at midnight under a
+// full moon the night is laid with the moon as the key light.
 //
 // ge:summary Tests for the map's moon: a date's moon, its phase and distance, the night laid
 // ge:keywords test night moon night_look moon_of phase date

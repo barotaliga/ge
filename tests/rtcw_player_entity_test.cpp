@@ -1,13 +1,13 @@
 // Tests: Return to Castle Wolfenstein's player written as the entity others see
-// (games/shooters_edge/rtcw/defs/rtcw_player_entity.hpp): who is shown, the place cut whole, the
-// legs' heading as a signed byte, the mounted-gun mark kept on the player too, the dead mark, the
-// outside event first, the ring of four, and the two numbers each release holds apart.
+// (games/shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp): who is shown, the place cut whole,
+// the legs' heading as a signed byte, the mounted-gun mark kept on the player too, the dead mark,
+// the outside event first, the ring of four, and the two numbers each release holds apart.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's player state written as an entity
 // ge:keywords rtcw rtcw-player-entity entity-state gib-line event-ring mounted-gun
 // ge:skill classic testing
 // test-links: ge_classic
-#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_player_entity.hpp"
 #include "check.hpp"
 
 using namespace ge::classic;

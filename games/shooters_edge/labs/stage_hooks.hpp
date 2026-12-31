@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "shooter/vec.hpp"
 
 namespace shooters_edge::net {
@@ -98,7 +98,7 @@ bool stage_within(ge::shooter::Vec3f at, float radius, ge::shooter::Vec3f lo,
 // closes the doorway, the plate on the west wall, the crate on the floor. The map's name, "" with
 // the reason in `error`.
 using StageKeys = std::vector<std::pair<std::string, std::string>>;
-std::string stage_hall(const std::filesystem::path& base, ge::brush::Family family,
+std::string stage_hall(const std::filesystem::path& base, ge::bsp::Family family,
                        const std::vector<StageKeys>& things, std::string& error);
 
 }  // namespace shooters_edge::labs

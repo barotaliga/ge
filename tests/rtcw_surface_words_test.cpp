@@ -6,15 +6,15 @@
 #include <string_view>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_surface_words.hpp"
 
 namespace {
 
 namespace gc = ge::classic;
 
-const ge::brush::SurfaceWord* find(gc::RtcwRelease release, std::string_view word) {
-  for (const ge::brush::SurfaceWord& w : gc::rtcw_surface_words(release))
+const ge::bsp::SurfaceWord* find(gc::RtcwRelease release, std::string_view word) {
+  for (const ge::bsp::SurfaceWord& w : gc::rtcw_surface_words(release))
     if (w.word == word) return &w;
   return nullptr;
 }

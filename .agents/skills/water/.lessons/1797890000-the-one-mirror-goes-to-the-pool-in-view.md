@@ -1,7 +1,7 @@
 ---
 title: Flat pale patches on a pool mean it has no mirror; ask which pools hold them
 date: 2026-12-21
-scope: games/shooters_edge/client/world_extras.cpp, kits/brush/app/bsp_liquids.cpp, engine/render/water_views.cpp
+scope: games/shooters_edge/client/world/world_extras.cpp, kits/bsp/app/bsp_liquids.cpp, engine/render/water_views.cpp
 concepts: [water, planar-mirror, reflection, pool, mirror-pick, patches]
 ---
 

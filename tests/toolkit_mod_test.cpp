@@ -15,11 +15,11 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/game/gamecli.hpp"
+#include "cli/toolkit/mod.hpp"
 #include "core/json_read.hpp"
-#include "gamecli/gamecli.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "temp_dir.hpp"
-#include "toolkit/mod.hpp"
 
 namespace fs = std::filesystem;
 using namespace ge::toolkit;

@@ -19,8 +19,8 @@
 #include "core/num_text.hpp"
 #include "shooterbots/hotspots.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_hotspots.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_hotspots.hpp"
 #if SE_HOT_MAP
 #include "lab/png.hpp"
 #include "shooters_edge/livemap/hot_map.hpp"

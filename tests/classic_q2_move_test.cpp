@@ -1,6 +1,6 @@
-// Tests: Quake II's player move (games/shooters_edge/q2/defs/q2_move.hpp) over brush worlds written
-// as version 38 maps. A player on a floor stays put to the eighth; running caps at 300; the jump
-// adds 270 and must be pressed afresh; an 18-unit step is climbed and a 24-unit one is not; a
+// Tests: Quake II's player move (games/shooters_edge/games/q2/defs/q2_move.hpp) over brush worlds
+// written as version 38 maps. A player on a floor stays put to the eighth; running caps at 300; the
+// jump adds 270 and must be pressed afresh; an 18-unit step is climbed and a 24-unit one is not; a
 // steep slope is no ground; ducking caps the run at 100 and lowers the view; a fast landing
 // pauses the jump; water sinks a still swimmer and lifts one pressing up; the water jump climbs a
 // bank; a ladder is climbed; a spectator flies through a wall; a changed state finds a free start;
@@ -17,16 +17,16 @@
 #include <string>
 #include <vector>
 
-#include "brush/read.hpp"
-#include "brush/trace.hpp"
-#include "brush/write.hpp"
+#include "bsp/read.hpp"
+#include "bsp/trace.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q2/defs/q2_move.hpp"
+#include "shooters_edge/games/q2/defs/q2_move.hpp"
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 
 constexpr const char* kGolden = "tests/golden/shooter_q2_move.txt";

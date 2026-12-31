@@ -1,8 +1,8 @@
-// kits/mountain/app/village_look.hpp: every vehicle kind has a mesh the size of its measures
-// with a smaller far LOD; the streets' mesh covers each carriageway and sidewalk cell once, faces
-// up, a hand's breadth over the snow; the materials are a set a paint; a vehicle is turned to its
-// heading and hidden off the map; a frost whitens the cars and rimes their glass, a glaze darkens
-// the carriageway to a gloss, and no cold leaves the matte colours bit for bit.
+// games/fall_line/kits/mountain/app/village_look.hpp: every vehicle kind has a mesh the size of its
+// measures with a smaller far LOD; the streets' mesh covers each carriageway and sidewalk cell
+// once, faces up, a hand's breadth over the snow; the materials are a set a paint; a vehicle is
+// turned to its heading and hidden off the map; a frost whitens the cars and rimes their glass, a
+// glaze darkens the carriageway to a gloss, and no cold leaves the matte colours bit for bit.
 //
 // ge:summary Tests for the village as drawn: vehicle meshes and LODs, the streets' mesh, materials
 // ge:keywords test village village_look street_mesh vehicle_mesh vehicle_instance materials lod

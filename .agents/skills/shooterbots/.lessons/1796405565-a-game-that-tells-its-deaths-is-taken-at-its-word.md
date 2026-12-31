@@ -1,7 +1,7 @@
 ---
 title: A game that tells every death is taken at its word; a death guessed from a player's state is the fallback
 date: 2026-12-04
-scope: games/shooters_edge/client/demo_scan.cpp
+scope: games/shooters_edge/client/demos/demo_scan.cpp
 concepts: [hotspots, demo, kills, death-notice, quake3, scan]
 ---
 

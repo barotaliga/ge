@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/client/q3_obituary.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/client/q3_obituary.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 

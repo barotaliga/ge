@@ -147,7 +147,7 @@ std::vector<MapNav::Flood> flood_nodes(const BotView& s, const ge::shooter::MapS
 }
 
 std::vector<MapNav::Flood> sinking_pools(const BotView& s, const ge::shooter::MapSpec& spec,
-                                         ge::brush::BrushTracer* tracer,
+                                         ge::bsp::BrushTracer* tracer,
                                          const std::vector<EntityBlock>& blocks,
                                          const NavGraph& g) {
   std::vector<MapNav::Flood> out;

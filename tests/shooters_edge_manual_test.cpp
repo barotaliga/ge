@@ -10,8 +10,8 @@
 
 #include "check.hpp"
 #include "console/manual_page.hpp"
-#include "shooters_edge/client/args.hpp"
-#include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/client/window/args.hpp"
+#include "shooters_edge/client/window/manual.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 

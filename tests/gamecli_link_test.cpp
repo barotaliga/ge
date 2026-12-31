@@ -1,4 +1,4 @@
-// The game CLI's hub links on Shooter's Edge's Spec (engine/gamecli/link.cpp): Join and Spectate
+// The game CLI's hub links on Shooter's Edge's Spec (engine/cli/game/link.cpp): Join and Spectate
 // links start the window on the server (as a spectator for the second), a Watch link is refused
 // until the game watches broadcasts, a Play link's demo already kept is unpacked into the
 // recording the demo player reads and played, one not kept is said to be fetched, a link from
@@ -14,12 +14,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/game/gamecli.hpp"
 #include "core/json_read.hpp"
-#include "gamecli/gamecli.hpp"
 #include "mod/sha256.hpp"
 #include "shooters_edge/cli/spec.hpp"
-#include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

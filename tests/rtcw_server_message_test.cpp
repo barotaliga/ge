@@ -1,4 +1,4 @@
-// Tests: Return to Castle Wolfenstein's server messages (games/shooters_edge/rtcw/server/
+// Tests: Return to Castle Wolfenstein's server messages (games/shooters_edge/games/rtcw/server/
 // rtcw_server_message.hpp). In both releases a game state with config strings past the kit's
 // default count reads back whole; snapshots carry the player's state and entities, whole and
 // against the one before; the stream holds the game's 256 reliable commands; a message read is
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_server_message.hpp"
 
 namespace {
 

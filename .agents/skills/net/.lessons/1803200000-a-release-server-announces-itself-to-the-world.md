@@ -1,7 +1,7 @@
 ---
 title: A release build's Quake III server tells the public masters it is up; name masters of your own before a local trial
 date: 2026-12-26
-scope: games/shooters_edge/q3/net/q3_dedicated_settings.cpp, games/shooters_edge/hub
+scope: games/shooters_edge/games/q3/net/q3_dedicated_settings.cpp, games/shooters_edge/hub
 concepts: [sesv, sv-master, masters, hub, local-trial, release-defaults]
 ---
 

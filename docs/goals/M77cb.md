@@ -4,9 +4,9 @@ Exit: `rtcw-play` takes each of the seven levels from its start to the level it 
 Labs: `rtcw-play` (`tests/rtcw_tester_test.cpp`)
 
 Under M77h (the campaign's rules and their tester); each level's steps are in
-`rtcw/server/rtcw_tester_plans_4_5.cpp`.
+`games/rtcw/server/rtcw_tester_plans_4_5.cpp`.
 
-- **In**: the tester fights as a person does (`rtcw/server/rtcw_tester_fight.hpp`): heads when they
+- **In**: the tester fights as a person does (`games/rtcw/server/rtcw_tester_fight.hpp`): heads when they
   show, a scope or the truest gun far off, bursts his aim settles between, out of sight to reload,
   aside from rockets; one far off he shoots in passing. His ways slide down what is too steep to
   stand on, take falls that cost a little health, and find a place out of sight. He squares up to a

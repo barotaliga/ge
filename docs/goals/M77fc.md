@@ -13,6 +13,6 @@ this spot, so there is no second picture to ask.
 Done 2026-12-23. Neither thing was about time. The map reader kept how see-through a TEXTURE is, by
 its name, and this map uses the screens' texture see-through in one place and solid in another: the
 solid screens were drawn see-through, with what stands behind them in them. It is now a face's own
-(`Surface::alpha`, `kits/brush/map.hpp`). The panes are see-through and stay on their first picture with
+(`Surface::alpha`, `kits/bsp/map.hpp`). The panes are see-through and stay on their first picture with
 `vid_ref gl`, while the software look turns them, each as its original does. demo3-1 is 99.56% within 16
 levels; what is left is on the moving screens.

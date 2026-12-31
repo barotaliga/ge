@@ -1,7 +1,7 @@
 ---
 title: What a bot chooses anew each moment flips between two as good; keep the choice until it is done
 date: 2026-12-23
-scope: games/shooters_edge/rtcw/server/rtcw_tester.cpp
+scope: games/shooters_edge/games/rtcw/server/rtcw_tester.cpp
 concepts: [choice, hysteresis, charge, barrel, stuck, ladder, perch, spare, campaign, rtcw]
 ---
 

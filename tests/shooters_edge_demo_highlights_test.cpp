@@ -1,4 +1,4 @@
-// A demo's highlights and its playback (games/shooters_edge/client/demo_scan.hpp,
+// A demo's highlights and its playback (games/shooters_edge/client/demos/demo_scan.hpp,
 // demo_highlights.hpp, demo_playback.hpp, timedemo.hpp's timeline and seek): the scripted match
 // (demo_write.hpp's `highlight_match`) scanned into its kills with the right killers, weapons,
 // rocket flights, air, gibs, stacks and telefrags; the highlights found for the watched player and
@@ -22,11 +22,11 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooter/demo_transport.hpp"
-#include "shooters_edge/client/demo_autotrack.hpp"
-#include "shooters_edge/client/demo_highlights.hpp"
-#include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/timedemo.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/client/demos/demo_autotrack.hpp"
+#include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_playback.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;

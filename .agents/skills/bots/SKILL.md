@@ -364,10 +364,10 @@ plays it closed loop against the proof. Three things learned getting it to fly i
 | Piece | Home | Status |
 | --- | --- | --- |
 | The decision record and its forms | `engine/ai/why.hpp` | built (M16a) |
-| `ge why`'s engine half: replay with the trace, timeline, flips | `engine/play/why.hpp`, `play why` in `main.cpp`, `ge why` in `engine/cli/play.cpp` | built (M16a) |
+| `ge why`'s engine half: replay with the trace, timeline, flips | `engine/play/why.hpp`, `play why` in `main.cpp`, `ge why` in `engine/cli/ge/play.cpp` | built (M16a) |
 | The hands, the humanness metrics and bands | `engine/ai/hands.hpp`, `human.hpp` | built (M16b) |
-| The report off a log, `ge sim --human` | `engine/play/human.hpp`, `sim --human` in `main.cpp`, `ge sim` in `engine/cli/play.cpp` | built (M16b) |
-| A skier's pilot (pure pursuit, the speed plan on the limits) | `kits/skier/pilot.hpp` | built (M16c) |
+| The report off a log, `ge sim --human` | `engine/play/human.hpp`, `sim --human` in `main.cpp`, `ge sim` in `engine/cli/ge/play.cpp` | built (M16b) |
+| A skier's pilot (pure pursuit, the speed plan on the limits) | `games/fall_line/kits/skier/pilot.hpp` | built (M16c) |
 | Paths (one heap, grid and graph search), thinking on a schedule | `engine/ai/path.hpp`, `think.hpp` | built (M16d) |
 | Sight and memory, steering (pursuit along a line, a fan of headings, separation over a grid, the stuck check), choosing (a utility selector, a flat state machine, both decision records) | `engine/ai/sight.hpp`, `memory.hpp`, `steer.hpp`, `choose.hpp` | built (M16e) |
 | A first-person map's navigation, every link proven by running the player move (the first plugin user of `ai/path`'s graph search on its own) | `kits/shooterbots/nav.hpp` | built (M18r1) |

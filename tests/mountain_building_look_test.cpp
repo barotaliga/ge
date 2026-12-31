@@ -1,8 +1,8 @@
-// kits/mountain/app/building_look.hpp: every building kind has a mesh standing on its floor
-// at its measures (the roof out over its eaves, the church's spire at its height) with a smaller
-// far LOD; every roof wears the snow; the plinth is a unit box under the origin; the looks are a
-// set each and every building wears one; a building is turned to its heading over a plinth down
-// to its lowest snow.
+// games/fall_line/kits/mountain/app/building_look.hpp: every building kind has a mesh standing on
+// its floor at its measures (the roof out over its eaves, the church's spire at its height) with a
+// smaller far LOD; every roof wears the snow; the plinth is a unit box under the origin; the looks
+// are a set each and every building wears one; a building is turned to its heading over a plinth
+// down to its lowest snow.
 //
 // ge:summary Tests for the buildings as drawn: meshes and LODs, the plinth, the looks, instances
 // ge:keywords test village building_look building_mesh building_instances plinth materials lod

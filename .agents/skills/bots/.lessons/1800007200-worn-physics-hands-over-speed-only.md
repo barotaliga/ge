@@ -1,7 +1,7 @@
 ---
 title: Worn physics: hand the bot library the worn speed only, not the ground and air numbers
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_brain_worn.cpp
+scope: games/shooters_edge/games/q3/server/q3_brain_worn.cpp
 concepts: [q3-brain, sv-physics, cr-physics, worn-physics, bot-library-physics, se-q3-brain]
 ---
 

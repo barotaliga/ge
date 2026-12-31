@@ -1,7 +1,7 @@
 ---
 title: A trial's step must divide the server's frame, and a lost move is an honest prediction miss
 date: 2026-12-02
-scope: games/shooters_edge/q3/net/q3_predict.hpp, games/shooters_edge/q3/net/q3_host_trial.cpp
+scope: games/shooters_edge/games/q3/net/q3_predict.hpp, games/shooters_edge/games/q3/net/q3_host_trial.cpp
 concepts: [prediction, trial, step, server-frame, aliasing, snapshot-rate, miss, lost-move, command-time]
 ---
 

@@ -14,16 +14,16 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
-#include "forward/routes.hpp"
+#include "hops/forward/routes.hpp"
 #include "net/hosting.hpp"
 #include "net/node.hpp"
 #include "net/rendezvous.hpp"
 #include "net/sim_network.hpp"
 #include "net/tcp_socket.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/games/q2/menu/q2_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
-#include "shooters_edge/q2/menu/q2_pages.hpp"
 
 namespace sm = shooters_edge::menu;
 using namespace ge::ui;
@@ -370,7 +370,7 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   CHECK(page.rows().size() == 2 && page.filters().empty());
   // A look's button names the filter.
   const auto press = [&](int filter) {
-    page.take_layout({}, {{ge::browser::Press::filter, {0, 0, 10, 10}, {}, filter}});
+    page.take_layout({}, {{ge::serverlist::Press::filter, {0, 0, 10, 10}, {}, filter}});
     ge::ui::MenuInput in;
     in.click = true;
     in.pointer_x = in.pointer_y = 5;
@@ -379,7 +379,7 @@ TEST(a_game_s_own_filters_are_stepped_said_and_counted_and_go_with_the_game) {
   press(0);  // none handed in: nothing to step
   CHECK(page.rows().size() == 2 && page.filter_label().empty() && page.filter_words(0).empty());
 
-  using ge::browser::FilterChoice;
+  using ge::serverlist::FilterChoice;
   page.game.filters = {{"MOD",
                         "toy_list_mod",
                         "*gamedir",
@@ -535,7 +535,7 @@ TEST(join_a_game_s_columns_are_arranged_and_kept_in_a_setting) {
   page.input(accept);  // and hidden
   CHECK((shown() == std::vector<int>{C::map, C::mode, C::players, C::ping}));
   CHECK(con.cvars().value_of("sb_sortservers") == sort);
-  CHECK(page.input(back) == ge::browser::BrowserResult::none && !page.columns().up());
+  CHECK(page.input(back) == ge::serverlist::BrowserResult::none && !page.columns().up());
   CHECK(con.cvars().value_of("sb_columns") == "map mode players ping");
   con.execute("sb_columns \"ping name\"");
   CHECK((shown() == std::vector<int>{C::ping, C::name}));

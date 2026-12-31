@@ -1,7 +1,7 @@
 ---
 title: A model with one level of detail is drawn whole however small; time a full match, not one model
 date: 2026-12-24
-scope: kits/morph/coarser.hpp, games/shooters_edge/q3/client/q3_own_items.cpp
+scope: kits/morph/coarser.hpp, games/shooters_edge/games/q3/client/q3_own_items.cpp
 concepts: [level-of-detail, coarser, triangles, timedemo, cr-items, frame-cost]
 ---
 

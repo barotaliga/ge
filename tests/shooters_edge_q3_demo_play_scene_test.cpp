@@ -17,24 +17,24 @@
 #include <vector>
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "check.hpp"
-#include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_heard.hpp"
-#include "shooters_edge/client/demo_hotspots.hpp"
-#include "shooters_edge/client/demo_lerp.hpp"
-#include "shooters_edge/client/demo_scan.hpp"
-#include "shooters_edge/q3/client/q3_announcer.hpp"
-#include "shooters_edge/q3/client/q3_cvars.hpp"
-#include "shooters_edge/q3/client/q3_demo_dm68.hpp"
-#include "shooters_edge/q3/client/q3_demo_play.hpp"
-#include "shooters_edge/q3/client/q3_demo_script.hpp"
-#include "shooters_edge/q3/client/q3_event_sounds.hpp"
-#include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/net/q3_server_message.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_heard.hpp"
+#include "shooters_edge/client/demos/demo_hotspots.hpp"
+#include "shooters_edge/client/demos/demo_lerp.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/games/q3/client/q3_announcer.hpp"
+#include "shooters_edge/games/q3/client/q3_cvars.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/games/q3/client/q3_event_sounds.hpp"
+#include "shooters_edge/games/q3/defs/q3_arms.hpp"
+#include "shooters_edge/games/q3/defs/q3_defs.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
+#include "shooters_edge/games/q3/net/q3_server_message.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -411,8 +411,8 @@ TEST(a_recording_heard_opens_its_sounds_as_its_own_game_does) {
   CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
   cl::Demo d;
   CHECK(cl::open_demo(fought(), d, error));
-  ge::brush::Map map;
-  map.family = ge::brush::Family::v46;
+  ge::bsp::Map map;
+  map.family = ge::bsp::Family::v46;
   ge::audio::Synth synth;
   cl::DemoHearing hearing(synth);
   std::vector<std::string> lines;

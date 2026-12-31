@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_figure_head.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_figure_head.hpp"
 
 namespace {
 

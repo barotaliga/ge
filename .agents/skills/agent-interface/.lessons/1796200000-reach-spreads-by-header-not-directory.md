@@ -1,7 +1,7 @@
 ---
 title: The change reach spreads by the header an object passes on, never by its library's directory
 date: 2026-11-09
-scope: engine/cli/reach.cpp
+scope: engine/cli/ge/reach.cpp
 concepts: [change-reach, affected, digest, ninja-deps, over-reach, gpu-build]
 ---
 

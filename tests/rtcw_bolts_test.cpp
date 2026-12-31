@@ -1,5 +1,5 @@
-// Lightning (shooters_edge/rtcw/client/rtcw_bolts.cpp): whom a tesla gun's bolts strike, where the
-// others end, and that a bolt keeps its shape while it stays.
+// Lightning (shooters_edge/games/rtcw/client/rtcw_bolts.cpp): whom a tesla gun's bolts strike,
+// where the others end, and that a bolt keeps its shape while it stays.
 //
 // ge:summary Lightning: foes struck, walls found, a loper's strike, a coil's bolts that creep
 // ge:keywords rtcw rtcw_bolts lightning tesla loper coil foe wall shocked test
@@ -9,7 +9,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_bolts.hpp"
 
 namespace {
 

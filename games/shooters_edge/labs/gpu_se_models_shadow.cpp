@@ -21,9 +21,9 @@
 #include "assets/iqm.hpp"
 #include "assets/test_model.hpp"
 #include "assets/tga.hpp"
-#include "brush/app/draw_data.hpp"
-#include "brush/read.hpp"
-#include "brush/write.hpp"
+#include "bsp/app/draw_data.hpp"
+#include "bsp/read.hpp"
+#include "bsp/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
@@ -34,14 +34,14 @@
 #include "morph/write.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/app/effects.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/client/world/world_models.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "vfs/pak.hpp"
@@ -51,8 +51,8 @@ namespace {
 namespace gl = ge::lab;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
-namespace br = ge::brush;
-namespace ba = ge::brush::app;
+namespace br = ge::bsp;
+namespace ba = ge::bsp::app;
 namespace ls = ge::lab::liquid_scene;
 namespace es = ge::lab::explosion_scene;
 namespace lm = ge::core::libm;
@@ -87,10 +87,10 @@ void shoot_shadows(Scene& s) {
     // The powers the `powered` view handed him taken back first: their glow lights the floor round
     // him, him drawn or not, and would wash out the shadow measured here.
     for (const char* f : {"super_damage_finished", "invincible_finished"}) {
-      const ge::progs::Def* def = ge::progs::find_field(progs, f);
+      const ge::quakec::Def* def = ge::quakec::find_field(progs, f);
       if (def != nullptr)
-        *ge::progs::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, ps.entity,
-                                 def->offset) = std::bit_cast<uint32_t>(0.0f);
+        *ge::quakec::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, ps.entity,
+                                  def->offset) = std::bit_cast<uint32_t>(0.0f);
     }
     cl::listen_frame(l, {});
     t += kTic;

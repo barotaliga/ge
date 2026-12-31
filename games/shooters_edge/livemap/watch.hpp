@@ -38,9 +38,9 @@
 
 #include "overview/fly.hpp"
 #include "render/view.hpp"
-#include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
 #include "shooters_edge/livemap/live_map.hpp"
 #include "ui/draw.hpp"
 
@@ -90,7 +90,7 @@ double watch_demo_rate(const Watch& w);
 // The view this frame (`view` the followed player's eye, set in place): during a fly the eye
 // between the map seen from above and his, and the whole map zoomed to where that eye sees it. True
 // while the level is seen from above (the world drawn with its ceilings left out:
-// client/world_draw.hpp's `from_above`).
+// client/world/world_draw.hpp's `from_above`).
 bool watch_fly_view(Watch& w, ge::render::FrameView& view, int width, int height, float hud_px);
 
 // The plate of `ds`'s level, started on another thread when the map shows and the level has none

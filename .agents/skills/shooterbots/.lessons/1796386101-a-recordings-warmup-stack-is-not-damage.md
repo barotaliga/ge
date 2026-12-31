@@ -1,7 +1,7 @@
 ---
 title: A recording's warmup gives players a stack no match has, so damage is read only from stacks a match can hold
 date: 2026-12-04
-scope: games/shooters_edge/client/demo_hotspots.cpp
+scope: games/shooters_edge/client/demos/demo_hotspots.cpp
 concepts: [hotspots, demo, damage, warmup]
 ---
 

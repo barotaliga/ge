@@ -18,7 +18,7 @@
 // ge:summary An enhanced picture packed small for a browser, and laid out there as a cache
 // ge:keywords sent-picture packed-picture hub browser download finer jpeg zstd cache place_sent
 // ge:keywords write_sent read_sent sent-folder web-viewer upscaled
-// ge:skill classic classicenhance
+// ge:skill classic enhance
 // ge:test tests/classic_enhance_sent_test.cpp
 #pragma once
 

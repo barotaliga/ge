@@ -1,7 +1,7 @@
 ---
 title: A long sleep holds the console lines a Quake III join needs, so sleep in short steps
 date: 2026-12-21
-scope: games/shooters_edge/q3
+scope: games/shooters_edge/games/q3
 concepts: [recipe, sleep, join, screenshot, quake3, console-buffer]
 ---
 

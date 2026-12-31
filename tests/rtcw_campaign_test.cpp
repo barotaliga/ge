@@ -1,6 +1,6 @@
 // Tests: Return to Castle Wolfenstein's mission end
-// (games/shooters_edge/rtcw/server/rtcw_campaign.hpp). Objectives marked once and held while the
-// player is dead; the stats line; changelevel's words, its refusals and its delays; a failure's
+// (games/shooters_edge/games/rtcw/server/rtcw_campaign.hpp). Objectives marked once and held while
+// the player is dead; the stats line; changelevel's words, its refusals and its delays; a failure's
 // fade and reload; leaving on the frame after the delay; the mark cleared after a load; play time
 // aged in steps past a second.
 //
@@ -11,7 +11,7 @@
 #include <string>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_campaign.hpp"
 
 namespace {
 

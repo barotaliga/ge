@@ -1,7 +1,7 @@
 ---
 title: A flat picture built toward the eye is wound toward it too, or a one-sided material hides it
 date: 2026-12-04
-scope: games/shooters_edge/q3/client/q3_effect_meshes.cpp, games/shooters_edge/client/world_materials.cpp
+scope: games/shooters_edge/games/q3/client/q3_effect_meshes.cpp, games/shooters_edge/client/world/world_materials.cpp
 concepts: [winding, culling, one-sided, sprite, picture, add-q3-picture, front-face, material-draw, modern-look, material-over, begin-materials-over]
 ---
 

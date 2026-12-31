@@ -1,7 +1,7 @@
 ---
 title: A rules' frame is cache misses, so rank its walks by them and list what each looks for
 date: 2026-12-26
-scope: games/shooters_edge/q2/server
+scope: games/shooters_edge/games/q2/server
 concepts: [cache-misses, entities, callgrind, lists]
 ---
 

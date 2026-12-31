@@ -9,7 +9,7 @@
 
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_hints.hpp"
+#include "shooters_edge/games/rtcw/defs/rtcw_sp_hints.hpp"
 
 namespace {
 

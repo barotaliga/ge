@@ -1,4 +1,4 @@
-// q1/client/q1_demo_single.cpp's larger limits: single-player demos of protocols 666 and 999
+// games/q1/client/q1_demo_single.cpp's larger limits: single-player demos of protocols 666 and 999
 // written by hand and read frame by frame. 666: a second baseline form with a word's model and
 // alpha, an entity update run on to its third byte (alpha, scale, the model's and frame's high
 // bytes, the next step's time), the status's high bytes, a sound by a word, the skybox and fog
@@ -16,11 +16,11 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge_demo_single_fixture.hpp"
 
 // It stages Quake's files: the test goes with Quake's module.
-// needs-module: shooters_edge/q1
+// needs-module: shooters_edge/games/q1
 
 namespace cl = shooters_edge::client;
 

@@ -50,7 +50,7 @@
 #include <array>
 #include <cstdint>
 
-#include "brush/map.hpp"
+#include "bsp/map.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/bot_settings.hpp"
 #include "gen3/botmap_clusters.hpp"
@@ -70,7 +70,7 @@ struct BotWays {
 // `gear` what a blast jump aims for and how hard the blast lifts (botmap_movers.hpp).
 // False when `leg`'s job was given up: `aas` is then not to be used. The same ways on any number of
 // threads (`how`, core/side_work.hpp).
-bool botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
+bool botmap_ways(Aas& aas, const ge::bsp::Map& map, const BotSettings& settings,
                  const BlastGear& gear, BotWays& out, const core::Leg& leg = {},
                  const core::SideThreads& how = {});
 

@@ -1,7 +1,7 @@
 ---
 title: Hold a game's window to its renderer's lab from the same eyes, and know what the reference frames left out
 date: 2026-12-03
-scope: games/shooters_edge/client/world_materials.cpp, games/shooters_edge/q3/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/labs/gpu_world_views.hpp
+scope: games/shooters_edge/client/world/world_materials.cpp, games/shooters_edge/games/q3/labs/gpu_se_q3_world_lab.cpp, games/shooters_edge/labs/gpu_world_views.hpp
 concepts: [window, world-draw, lab, pixel-match, within-4-levels, doors, entities, shared-views, gpu-client, test-link]
 ---
 

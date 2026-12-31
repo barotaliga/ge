@@ -1,7 +1,8 @@
 // LAB `se-view`: DOES THE FIRST-PERSON VIEW BOB, ROLL, KICK AND CLIMB AS THE CLASSIC LOOK DOES?
-// Shooter's Edge's listen server (client/listen.hpp, the baseline mod) with the window's own view
-// (client/present.hpp `frame_view` over engine/camera's `classic_first_person`, the camera cvars at
-// their classic defaults). The player is driven through a SCRIPT, one server frame at a time:
+// Shooter's Edge's listen server (client/listen/listen.hpp, the baseline mod) with the window's own
+// view (client/view/present.hpp `frame_view` over engine/camera's `classic_first_person`, the
+// camera cvars at their classic defaults). The player is driven through a SCRIPT, one server frame
+// at a time:
 //
 //   stand 0.5 s, run forward 2 s (the bob), jump while running (the bob held in the air), strafe
 //   right 1 s and left 1 s (the roll), stand and take a blow from the right then one from in front
@@ -28,12 +29,12 @@
 // heads the way of the longest clear run from where the player spawned.
 //
 // QUAKE II'S RULES (a map of brushes: `--rules=q2` for the fixture, or a Quake II's game folder
-// and map) work the view out on the server (games/shooters_edge/q2/defs/q2_view.hpp: `run_pitch`,
-// `run_roll`, `bob_up`, `bob_pitch`, `bob_roll`, the blows' and the shot's kicks, the dead view)
-// and the window eases what they send between their frames. There the reference is the rules' view
-// as sent; the blows are the rules' own (`q2_view_blow`), the player fires the blaster once
-// while standing (its kick), and on the fixture the Exit holds the bob's lift, the strafe's roll,
-// the blows' kicks, the shot's and the dead roll to the rules' numbers.
+// and map) work the view out on the server (games/shooters_edge/games/q2/defs/q2_view.hpp:
+// `run_pitch`, `run_roll`, `bob_up`, `bob_pitch`, `bob_roll`, the blows' and the shot's kicks, the
+// dead view) and the window eases what they send between their frames. There the reference is the
+// rules' view as sent; the blows are the rules' own (`q2_view_blow`), the player fires the blaster
+// once while standing (its kick), and on the fixture the Exit holds the bob's lift, the strafe's
+// roll, the blows' kicks, the shot's and the dead roll to the rules' numbers.
 //
 // ge:summary Lab: the first-person view's bob, roll, kick, step and death against the classic
 // ge:keywords lab se-view view bob roll kick step-smoothing dead-roll first-person classic-view
@@ -49,8 +50,8 @@
 #include <string>
 #include <vector>
 
-#include "brush/map.hpp"
-#include "brush/write.hpp"
+#include "bsp/map.hpp"
+#include "bsp/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "gpu/device.hpp"
@@ -61,22 +62,22 @@
 #include "shooter/client.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/classic_mode.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/present.hpp"
-#include "shooters_edge/client/view.hpp"
-#include "shooters_edge/client/world_draw.hpp"
-#include "shooters_edge/client/world_fx.hpp"
-#include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/q2/server/q2_map.hpp"
-#include "shooters_edge/q2/server/q2_server.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/view/present.hpp"
+#include "shooters_edge/client/view/view.hpp"
+#include "shooters_edge/client/world/world_draw.hpp"
+#include "shooters_edge/games/q1/net/qw_game.hpp"
+#include "shooters_edge/games/q2/server/q2_map.hpp"
+#include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
 
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace sh = ge::shooter;
 namespace cm = ge::camera;
 namespace sv = shooters_edge::server;
@@ -249,8 +250,8 @@ struct Film {
 
 void run_script(gl::Lab& lab, const cl::SearchPath& files, const std::string& map_name,
                 const Pictures& pics, std::vector<Row>& rows, std::vector<Film>& film, bool& q2) {
-  static const ge::progs::Progs progs = [] {
-    ge::progs::Progs p;
+  static const ge::quakec::Progs progs = [] {
+    ge::quakec::Progs p;
     std::string why;
     cl::baseline_progs(p, why);
     return p;
@@ -487,10 +488,10 @@ void check_q2(gl::Lab& lab, const std::vector<Row>& rows, bool held) {
   if (std::fabs(dead_roll - ge::classic::kQ2DeadRoll) > 0.5)
     off += " the dead view rolls " + std::to_string(dead_roll) + ";";
   if (held && !off.empty())
-    lab.fail(
-        "se-view: Quake II's view is off its rules:" + off,
-        "Chart the phase where it parts (q2-eye.png, q2-roll.png, q2-pitch.png) "
-        "against games/shooters_edge/q2/defs/q2_view.hpp's rules and its test. Skill: camera.");
+    lab.fail("se-view: Quake II's view is off its rules:" + off,
+             "Chart the phase where it parts (q2-eye.png, q2-roll.png, q2-pitch.png) "
+             "against games/shooters_edge/games/q2/defs/q2_view.hpp's rules and its test. Skill: "
+             "camera.");
 }
 
 void report(gl::Lab& lab, const std::vector<Row>& rows, bool q2, bool fixture) {
@@ -583,7 +584,7 @@ void run_one(gl::Lab& lab, const std::string& folder, bool q2_fixture) {
   cl::SearchPath files;
   if (folder.empty()) {
     if (!fixture_files(files, q2_fixture, error)) {
-      lab.fail("se-view: the fixture: " + error, "Read the reason above. Skill: brush.");
+      lab.fail("se-view: the fixture: " + error, "Read the reason above. Skill: bsp.");
       return;
     }
   } else {
@@ -632,7 +633,8 @@ const gl::LabSpec kSpec{
     "se-view",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the first-person view (client/present.hpp frame_view, engine/camera classic_first_person) "
+    "the first-person view (client/view/present.hpp frame_view, engine/camera "
+    "classic_first_person) "
     "against the classic look's formulas",
     "camera",
     "Does the first-person view bob, roll, kick and climb as the classic look does? A scripted "

@@ -24,7 +24,7 @@ Labs: none (`tests/gen3_server_settings_test.cpp`, `gen3_server_desk_test.cpp`, 
 
 A game on it: bind the settings after its rules', keep `ServerDesk` and `ToldMasters` beside its
 served match, and each pass call `server_settings_apply`, `server_run_rcons` and `masters_beat`;
-Quake III Arena's `q3/net/q3_dedicated*.cpp` shows each call.
+Quake III Arena's `games/q3/net/q3_dedicated*.cpp` shows each call.
 
 Next: M77i hosts its matches on these. The server rows not moved are listed in M77eg; what the older games'
 servers could take is M77eh.

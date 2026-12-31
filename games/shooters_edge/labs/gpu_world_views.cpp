@@ -18,14 +18,14 @@
 #include "assets/image.hpp"
 #include "camera/to_view.hpp"
 #include "core/json_read.hpp"
-#include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/view/view.hpp"
 
 namespace ge::classic::labs {
 
 namespace {
 
 namespace fs = std::filesystem;
-namespace br = ge::brush;
+namespace br = ge::bsp;
 namespace gl = ge::lab;
 
 std::string slurp(const fs::path& path) {
@@ -128,7 +128,7 @@ std::vector<View> starts_of(const br::Map& map, const std::string& name, int mos
   return out;
 }
 
-ge::camera::Pose eye_pose(const ge::brush::app::MaterialView& eye) {
+ge::camera::Pose eye_pose(const ge::bsp::app::MaterialView& eye) {
   namespace cl = shooters_edge::client;
   const auto radians = [](float degrees) { return double(degrees) * (std::numbers::pi / 180.0); };
   ge::camera::Pose pose;
@@ -141,7 +141,7 @@ ge::camera::Pose eye_pose(const ge::brush::app::MaterialView& eye) {
   return pose;
 }
 
-ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds) {
+ge::render::FrameView frame_view(const ge::bsp::app::MaterialView& eye, double seconds) {
   ge::render::FrameView view;
   view.time_s = seconds;
   ge::camera::to_frame_view(eye_pose(eye), view);

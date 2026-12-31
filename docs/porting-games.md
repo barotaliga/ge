@@ -41,17 +41,17 @@ Dependencies run down only: shell → game module → classic layer → plugins 
 | Layer | Home | What it holds | Its settings |
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 16) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
-| **Shooter plugin** | `genres/shooter/` (with the readers `kits/brush`, `kits/morph`, the VMs `kits/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `kits/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
+| **Shooter plugin** | `genres/shooter/` (with the readers `kits/bsp`, `kits/morph`, the VMs `kits/quakec`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `kits/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
 | **Engine generation kit** | `kits/gen<N>/` (`kits/gen3`: the `gen3` skill, M114) | One engine generation's technology that every game on it needs unchanged: for the third, the script and info texts, the wire, the channel and the delta codec over a game's field tables, the server's and client's ends, the entity space and sight, the bot library and its map. A game's numbers, records and tables are handed in, never included (`docs/porting/README.md` § The next games, in order) | None of its own: a game registers the library's named settings it uses (`gen3/bot_settings.hpp`) in its own layer |
 | **Standalone bots** | `bot/` (`sebot`, `docs/sebot.md`, M100) | The shared shooter bots as a program that joins any server as a client: a game's bot module in `bot/<id>/`, the brain, the squad; no game links it | `bot.cfg` |
-| **Classic enhance** | `games/shooters_edge/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
+| **Classic enhance** | `games/shooters_edge/enhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
 | **Classic layer** | `games/shooters_edge/classic/` | What the classic games share below their modules and no shooter of our own would link: the content layer, the protocol family, place names, item roles, the classic look | The classic look's (`r_look`, `vid_ref`) |
-| **Game module** | `games/shooters_edge/<id>/` (`q1`, `q2`, `q3`; § The module structure) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
+| **Game module** | `games/shooters_edge/games/<id>/` (`q1`, `q2`, `q3`; § The module structure) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
 | **Shell** | `games/shooters_edge/` | The menus, the game picker and pack loading, the server browser, remix | The shell's own (`hud_style`, the menus) |
 
 ## The module structure
 
-**Every classic game is one folder under `games/shooters_edge/`, named by its id, with the same
+**Every classic game is one folder under `games/shooters_edge/games/`, named by its id, with the same
 folders inside as every other game's.** A new game starts by making that folder; nothing of it goes
 anywhere else under `games/shooters_edge/`, and no file of it is told apart by a prefix in a shared
 folder.
@@ -59,7 +59,7 @@ folder.
 ```
 games/shooters_edge/
   classic/        the classic layer: shared by every game, below every module
-  <id>/           one game (q1: Quake and QuakeWorld; q2: Quake II; q3: Quake III Arena)
+  games/<id>/     one game (q1: Quake and QuakeWorld; q2: Quake II; q3: Quake III Arena)
     LICENSE.md    makes the folder a module: its licence tier, and SE_GAMES can leave it out
     defs/         the game's numbers and pure functions: its move, weapons, bodies, items,
                   monsters' tables. Always built. The ONLY part anyone outside may include
@@ -72,7 +72,8 @@ games/shooters_edge/
     rules/        its own match rules, where it has them apart from the server's
     labs/         its own labs (built into the one `labs` executable; left out with the game)
   client/ menu/ server/ rules/ net/ ...   the shell: the window, the menus, the game picker,
-                  remix, the listen server. No game's own file lives here
+                  remix, the listen server. No game's own file lives here.
+                  client/ is folders by subject: window, join, world, view, hud, chat ...
 ```
 
 A game leaves out a folder it has nothing for; it never adds one of another name without every
@@ -93,7 +94,7 @@ left out of `SE_GAMES`):
    game's numbers or assets: shared code and remix that read another game's `defs/` sit under
    `#if SE_BUILT_<ID>` with a call that does nothing in its place, and a test or lab that stages
    another game's files goes with that game (it includes the game's header, or says
-   `// needs-module: shooters_edge/<id>`; a single case inside a test sits under `#if SE_BUILT_<ID>`,
+   `// needs-module: shooters_edge/games/<id>`; a single case inside a test sits under `#if SE_BUILT_<ID>`,
    and its file names none of that game's headers but `defs/`, or a build without the game drops the
    whole file: `tools/check-plugins.mjs` refuses one that does).
    Each game is built and tested alone with `cmake --preset release -B build/strict-<id>
@@ -109,8 +110,8 @@ left out of `SE_GAMES`):
 | A shooter of our own would link it unchanged | `genres/shooter/` (the kit), `kits/shooterbots/` |
 | Every game on one engine's technology needs it unchanged (its wire, entity space, bot library) | `kits/gen<N>/`, the game's numbers handed in |
 | Every classic game shares it, with one meaning | `games/shooters_edge/classic/` |
-| A number, a table or a pure function of this game that shared code or remix reads | `<id>/defs/` |
-| Anything else of this game | `<id>/` under the folder for what it is |
+| A number, a table or a pure function of this game that shared code or remix reads | `games/<id>/defs/` |
+| Anything else of this game | `games/<id>/` under the folder for what it is |
 | The window, the menus, the picker, remix | the shell |
 
 **Three places, and only three.** Every file of Shooter's Edge's classic games is in one of them:
@@ -118,7 +119,7 @@ left out of `SE_GAMES`):
 - **`classic/`**: what every classic game shares with one meaning (the content layer, the protocol
   family, the look). Code every game's module would otherwise write alike is lifted here, never
   copied into each module and never left in the first game's.
-- **`<id>/`**: everything of one game, in the folders above. Two games that both need a thing get
+- **`games/<id>/`**: everything of one game, in the folders above. Two games that both need a thing get
   it from `classic/` or a `defs/`, never from each other.
 - **The shell** (`client/`, `menu/`, `server/`, `net/`, `cli/`, `hub/`, `web/` at the top): the
   glue that loads a game and remixes it. It names no game: it walks the module tables, and where a
@@ -126,7 +127,7 @@ left out of `SE_GAMES`):
   `SE_GAMES` names (`home_net_module()`, `home_listen()`, `home_adapter()`, `HomePreset`).
   A shell file that would need an `if` on a game asks for a hook in the row instead, in a small
   struct of its own header (`net/join_quirks.hpp`, `net/server_asks.hpp`, `net/module_listen.hpp`,
-  `net/module_forward.hpp`, `client/home_preset.hpp`), and each game fills it in its module.
+  `net/module_forward.hpp`, `client/window/home_preset.hpp`), and each game fills it in its module.
 
 A program that only one game has (Quake's bot team today) is built when that game is, and a shell
 command that leads to it says so in a build without the game.
@@ -136,7 +137,7 @@ equal to an earlier game's: the later game takes a COPY into its `defs/` (or a n
 own in the kit's seam) and names it in its settings, so one game's feel can change without
 another's. Sharing is for mechanisms (the trace, the slide's seam, prediction's replay), not for a
 game's numbers or its order of steps. Quake's and QuakeWorld's player move is the pattern:
-`q1/defs/q1_move` is theirs, named by `MoveSettings::step`, and the kit's move is free to change.
+`games/q1/defs/q1_move` is theirs, named by `MoveSettings::step`, and the kit's move is free to change.
 
 **Every game equally isolated.** No game is the default the others are written against. Quake,
 Quake II and Quake III Arena are each a module with a `LICENSE.md`, and a build of any subset of
@@ -146,7 +147,7 @@ them, that is a debt on the roadmap (`docs/goals/M73.md`, `docs/goals/M93.md`), 
 follow: a new game is written to the structure above from its first file, and a shared file that
 needs an `if` on the game is split into each game's module.
 
-**Porting a new game, first steps:** make `<id>/` with its `LICENSE.md` and `defs/`; add its id to
+**Porting a new game, first steps:** make `games/<id>/` with its `LICENSE.md` and `defs/`; add its id to
 the modules the build knows (`games/shooters_edge/CMakeLists.txt`); register its rows in the module
 tables; then build each system into the folder above that names it. A game on a technology already
 ported links that generation's kit (`kits/gen3` for a game on Quake III Arena's) and never the game
@@ -167,22 +168,22 @@ Return to Castle Wolfenstein's own, is done).
 
 | Area | The pattern | Best example | Quake (`q1/`) | Quake II (`q2/`) | Quake III Arena (`q3/`) | Return to Castle Wolfenstein (`rtcw/`) |
 | --- | --- | --- | --- | --- | --- | --- |
-| The module | One folder per game with the folders of § The module structure; each folder registers its rows through its own `<id>_module.cpp`; a `LICENSE.md`, and a place in `SE_GAMES` so a build can leave it out | `q3/` | Has it (M73d): its `LICENSE.md`, its net, client and server rows, its rules in `q1/server`, its bots in `q1/bots` (M93d13) | Has it | Has it | Has it but for a `bots/` folder: its bots are in `rtcw/server`, with no row that seats them in another game |
-| Move and physics | The game's own move, frame steps and entity physics in `defs/`, named by its settings (§ Own, do not borrow) | `q1/defs/q1_move`, `q1_physics` | Has it (M73c) | Has it | Has it | Has it: a move for each of its two programs (`rtcw/defs/rtcw_move`) |
-| Rules and monsters | The game's rules in its `server/`; monsters as rows and tables in `defs/`; a mission pack's rules beside the base game's in the module | `q2/server`, `q2/defs` | Monsters as a table in `defs/` (M73e); its server row (`q1/server/q1_module.cpp`) makes a program's rules (M93d6); its rules in `q1/server` (M93d7) | Has it | Has it (no monsters) | Has it: the campaign with its characters, and the team match, in `rtcw/server` (M77h, M77i) |
-| Settings | The game's cvars in a file of its module (`<id>_cvars`, the network's apart in `<id>_net_cvars`), each name that meets a lower layer declared `same` or `own` (§ One name, one meaning) | `q3/client/q3_cvars`, `q3_net_cvars` | Has it (`q1_cvars`, `q1_net_cvars`) | Has it (`q2_cvars`, `q2_net_cvars`) | Has it | Has it (`rtcw_cvars` over its map's and its play's files); its network's few are not in a file apart |
+| The module | One folder per game with the folders of § The module structure; each folder registers its rows through its own `<id>_module.cpp`; a `LICENSE.md`, and a place in `SE_GAMES` so a build can leave it out | `q3/` | Has it (M73d): its `LICENSE.md`, its net, client and server rows, its rules in `games/q1/server`, its bots in `games/q1/bots` (M93d13) | Has it | Has it | Has it but for a `bots/` folder: its bots are in `games/rtcw/server`, with no row that seats them in another game |
+| Move and physics | The game's own move, frame steps and entity physics in `defs/`, named by its settings (§ Own, do not borrow) | `games/q1/defs/q1_move`, `q1_physics` | Has it (M73c) | Has it | Has it | Has it: a move for each of its two programs (`games/rtcw/defs/rtcw_move`) |
+| Rules and monsters | The game's rules in its `server/`; monsters as rows and tables in `defs/`; a mission pack's rules beside the base game's in the module | `games/q2/server`, `games/q2/defs` | Monsters as a table in `defs/` (M73e); its server row (`games/q1/server/q1_module.cpp`) makes a program's rules (M93d6); its rules in `games/q1/server` (M93d7) | Has it | Has it (no monsters) | Has it: the campaign with its characters, and the team match, in `games/rtcw/server` (M77h, M77i) |
+| Settings | The game's cvars in a file of its module (`<id>_cvars`, the network's apart in `<id>_net_cvars`), each name that meets a lower layer declared `same` or `own` (§ One name, one meaning) | `games/q3/client/q3_cvars`, `q3_net_cvars` | Has it (`q1_cvars`, `q1_net_cvars`) | Has it (`q2_cvars`, `q2_net_cvars`) | Has it | Has it (`rtcw_cvars` over its map's and its play's files); its network's few are not in a file apart |
 | Fair play | `competition`, the ruleset every game has under that one name, from the shared list of what we add (`classic/rulesets.hpp`): a RULESET row on the settings page, `sv_ruleset` on its server; a league's rulesets built on the same list | `q1/`, `q2/` | Has it, with five leagues' rulesets | Has it, with `duel` | Has it | Its player has it (`ruleset competition`, told to the server); needs its server's `sv_ruleset` and the menu row |
-| Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`) and its `ClassicPages` hooks (title, label edge, letters, scoreboard); the shared menu keeps only the kit (§ The shell is the default) | `q3/menu/q3_look` | Has it (`q1_look`: the strips' pages, the help pictures, the plaque and title pictures, its carved letters and its scoreboard, through `ClassicPages`) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it | Has it (`rtcw/menu/rtcw_look`; its packs' own menu files run on the generation kit) |
-| Mouse pointer | Up to three of the game's bar pictures as the system's pointer (`OwnLook::pointers`, `menu/pointers.hpp`; `m_pointer` 1 to 3); 0, held by classic mode, is the one the game was made with: the look's own (`OwnLook::pointer`, and the game starts on it) or the system's arrow | `q2/menu/q2_pointers.cpp` | done | done | done | draws its own; its pictures open |
-| HUD | The status bar's pictures and readings in its `hud/`; drawing that reads the menu's pictures beside its menu look (the hud library sits below the menu's), drawing that reads the client's state in its `client/`; the classic look its `hud_style` default while it is loaded | `q3/hud`, `q2/hud` | Has it: its pictures and items bar in `q1/hud` (`q1_hud_art`, `q1_hud_items`), its scoreboard in `q1/menu/q1_scoreboard`, `classic` its default (`add_game_look`; M106d, M106e) | Has it | Has it | Has it (`rtcw/hud`, laid out by its packs' HUD file) |
-| Recordings and TV | Readers and playback in `client/`; all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol; a conversion beside the reader its row names (`net/` or `client/`) | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it | Has it: its own traits over the kit's broadcast, relay and conversions (`rtcw/net/rtcw_tv*`, `rtcw/client/rtcw_demo*`, `rtcw_match_eyes` over the shared eye; held together by `se-rtcw-tv`) |
-| Bots | The game's own bots: its rows in `bots/` (arsenal, maps' book, runs, its `<id>_module.cpp`); where the original shipped bots, those bots in `server/` over the generation kit's bot library, behind a game seam that lets `cr_bots` seat them in another game under every other `cr_` setting. The shared shooter bots are the standalone `sebot` (§ Bots), never a game's | `q3/bots`, `q3/server/q3_bot_*` on `kits/gen3` | Has it (`q1/bots`, M93d13) | Has it (`q2/bots`; Quake III Arena's bots seated in its matches, M93i) | Has it (offered as `cr_bots q3`, M83b) | Its bots play its matches from `rtcw/server`; no seam seats them in another game |
-| Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it | Not decided: its original's modules are native libraries, which nothing here runs |
-| Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models, pictures), each stage's count checked against the packs; what only the game draws in the shared effect loop in its module's row of that loop's table (`client/<id>_world_fx.cpp`, an `FxModule`), its own enhanced looks as data beside it | `q2/client/q2_world_fx` and `q2_enhance_fx`, M41v, M93c2 | Has it (`q1/client/q1_world_fx`: only its mission packs' coloured blast is Quake's alone; its enhanced looks are the shared set) | Has it | Has it (every stage on its packs, M93b, M107; `q3/client/q3_world_fx`) | Has it: every switch that means something in its maps (`classic/enhance_games.cpp` says which and why not); its row of the effect loop in `rtcw/client/rtcw_world_fx` |
-| The running level drawn | The game's own scene each frame (figures, items, movers, shots) derives from `GameScene` (`client/client_module.hpp`) and is carried by `FrameThings::scene` and `FxFrame::scene`; the module's files that need the GPU are `client/<id>_world_fx.cpp` and `client/gpu_*.cpp`, built by those names | `q3/client` (its scene carried as `q3`) | Has it (the shared entities) | Has it (the shared entities) | Has it | Has it (`rtcw/client/rtcw_scene`) |
-| A page over the level (a briefing, a notebook, a class picked) | The game's own `GameScreen` (`client/game_screen.hpp`) says it is up (`page`), reads the frame's keys and pointer (`page_input`) and draws it (`draw_page`); the window keeps every bind, the look and the menu's ESCAPE away from it and stands the level still when asked; `view_box` says in which part of the window the game goes on behind it, the 3D view drawn whole there in that shape | `rtcw/client/rtcw_window_pages` | None in the original | None in the original | None in the original | Has it: the briefing, the notebook, papers, the page of sides (`rtcw/client/rtcw_window_pages`, `rtcw_match_window`) |
-| Music the game directs itself (calm, tense, a fight) | The game's own `GameScreen` answers `direct_music` each frame (`client/directed_music.hpp`): the file, whether it goes round, the restart count, two loudnesses; it is told the file's end. A game that says nothing plays its level's track (`demo_music`, `level_music`) | `rtcw/client/rtcw_music` | None in the original | None in the original | None in the original | Has it (`rtcw/client/rtcw_music`) |
-| Single player and multiplayer programs that share a folder but not their packs | Its load order gives each program's (`load_order_of(content, multiplayer)`); its network module answers `remote_multiplayer`, its recording reader sets `DemoState::multiplayer`; the window mounts the right packs | `rtcw/net/rtcw_remote` | None in the original | None in the original | None in the original | Has it; the multiplayer program's ranking of its packs is being put right (M77bh) |
+| Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`) and its `ClassicPages` hooks (title, label edge, letters, scoreboard); the shared menu keeps only the kit (§ The shell is the default) | `games/q3/menu/q3_look` | Has it (`q1_look`: the strips' pages, the help pictures, the plaque and title pictures, its carved letters and its scoreboard, through `ClassicPages`) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it | Has it (`games/rtcw/menu/rtcw_look`; its packs' own menu files run on the generation kit) |
+| Mouse pointer | Up to three of the game's bar pictures as the system's pointer (`OwnLook::pointers`, `menu/pointers.hpp`; `m_pointer` 1 to 3); 0, held by classic mode, is the one the game was made with: the look's own (`OwnLook::pointer`, and the game starts on it) or the system's arrow | `games/q2/menu/q2_pointers.cpp` | done | done | done | draws its own; its pictures open |
+| HUD | The status bar's pictures and readings in its `hud/`; drawing that reads the menu's pictures beside its menu look (the hud library sits below the menu's), drawing that reads the client's state in its `client/`; the classic look its `hud_style` default while it is loaded | `games/q3/hud`, `games/q2/hud` | Has it: its pictures and items bar in `games/q1/hud` (`q1_hud_art`, `q1_hud_items`), its scoreboard in `games/q1/menu/q1_scoreboard`, `classic` its default (`add_game_look`; M106d, M106e) | Has it | Has it | Has it (`games/rtcw/hud`, laid out by its packs' HUD file) |
+| Recordings and TV | Readers and playback in `client/`; all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol; a conversion beside the reader its row names (`net/` or `client/`) | `games/q3/client/q3_demo_*`, `games/q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `games/q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it | Has it: its own traits over the kit's broadcast, relay and conversions (`games/rtcw/net/rtcw_tv*`, `games/rtcw/client/rtcw_demo*`, `rtcw_match_eyes` over the shared eye; held together by `se-rtcw-tv`) |
+| Bots | The game's own bots: its rows in `bots/` (arsenal, maps' book, runs, its `<id>_module.cpp`); where the original shipped bots, those bots in `server/` over the generation kit's bot library, behind a game seam that lets `cr_bots` seat them in another game under every other `cr_` setting. The shared shooter bots are the standalone `sebot` (§ Bots), never a game's | `games/q3/bots`, `games/q3/server/q3_bot_*` on `kits/gen3` | Has it (`games/q1/bots`, M93d13) | Has it (`games/q2/bots`; Quake III Arena's bots seated in its matches, M93i) | Has it (offered as `cr_bots q3`, M83b) | Its bots play its matches from `games/rtcw/server`; no seam seats them in another game |
+| Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `games/q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it | Not decided: its original's modules are native libraries, which nothing here runs |
+| Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models, pictures), each stage's count checked against the packs; what only the game draws in the shared effect loop in its module's row of that loop's table (`client/<id>_world_fx.cpp`, an `FxModule`), its own enhanced looks as data beside it | `games/q2/client/q2_world_fx` and `q2_enhance_fx`, M41v, M93c2 | Has it (`games/q1/client/q1_world_fx`: only its mission packs' coloured blast is Quake's alone; its enhanced looks are the shared set) | Has it | Has it (every stage on its packs, M93b, M107; `games/q3/client/q3_world_fx`) | Has it: every switch that means something in its maps (`classic/enhance_games.cpp` says which and why not); its row of the effect loop in `games/rtcw/client/rtcw_world_fx` |
+| The running level drawn | The game's own scene each frame (figures, items, movers, shots) derives from `GameScene` (`client/module/client_module.hpp`) and is carried by `FrameThings::scene` and `FxFrame::scene`; the module's files that need the GPU are `client/<id>_world_fx.cpp` and `client/gpu_*.cpp`, built by those names | `games/q3/client` (its scene carried as `q3`) | Has it (the shared entities) | Has it (the shared entities) | Has it | Has it (`games/rtcw/client/rtcw_scene`) |
+| A page over the level (a briefing, a notebook, a class picked) | The game's own `GameScreen` (`client/module/game_screen.hpp`) says it is up (`page`), reads the frame's keys and pointer (`page_input`) and draws it (`draw_page`); the window keeps every bind, the look and the menu's ESCAPE away from it and stands the level still when asked; `view_box` says in which part of the window the game goes on behind it, the 3D view drawn whole there in that shape | `games/rtcw/client/rtcw_window_pages` | None in the original | None in the original | None in the original | Has it: the briefing, the notebook, papers, the page of sides (`games/rtcw/client/rtcw_window_pages`, `rtcw_match_window`) |
+| Music the game directs itself (calm, tense, a fight) | The game's own `GameScreen` answers `direct_music` each frame (`client/sound/directed_music.hpp`): the file, whether it goes round, the restart count, two loudnesses; it is told the file's end. A game that says nothing plays its level's track (`demo_music`, `level_music`) | `games/rtcw/client/rtcw_music` | None in the original | None in the original | None in the original | Has it (`games/rtcw/client/rtcw_music`) |
+| Single player and multiplayer programs that share a folder but not their packs | Its load order gives each program's (`load_order_of(content, multiplayer)`); its network module answers `remote_multiplayer`, its recording reader sets `DemoState::multiplayer`; the window mounts the right packs | `games/rtcw/net/rtcw_remote` | None in the original | None in the original | None in the original | Has it; the multiplayer program's ranking of its packs is being put right (M77bh) |
 | Quality ladder | `r_quality 0` to `10`, 0 pixel-matched to the original, `vid_ref`, a pixel-match lab (§ The quality setting) | all three | Has it | Has it | Has it | Has it (M77g) |
 | Remix | One path: the game itself is played through the code its borrowers use (§ Remix, with where each part is). Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) | Has it but for its bots: its weapons and items in Quake (M77gg), the others' weapons, items and movement in its rules and its window (M77gj, M77gl, M77gm, M77go) and their figures, maps and sounds (M77gn); its maps, soldier, movement, boxes and sounds in theirs (M77gi). Left: its bots in the others |
 | The ledger | Four halves (client, client game and menus, rules, server), the reference's commit pinned in each, measured against the client players use today as well as the original | `q3` (halves), `q2` (modern reference) | Needs: the modern inventories folded in (the four halves are there: `q1-ledger-client`, `-cgame-menus`, `-server`, `-game`) | Needs: the client game's half named apart | Needs: the modern client's inventory | Has it, in five parts (the rules of each program apart), measured against the original |
@@ -265,14 +266,14 @@ silently.
 **One setting, every mode.** A setting acts wherever its subject is shown: a map played here
 (the listen server, single player, bots), a server joined, a demo and TV alike. No setting works
 "only on a QuakeWorld server" or "only in single player": the window's two frame paths (the local
-game's and the watched stream's, `client/main.cpp`) read the same values (`ViewState` and
+game's and the watched stream's, `client/window/main.cpp`) read the same values (`ViewState` and
 `DemoEyes::view` carry the view's; `draw_status_2d` draws the HUD for both; `hand_fx` lights the
 hand in both), and where two modes had two switches for one subject they became one setting with
 the others as its names (`r_lerpmove`, with `cl_lerp` and `demo_lerp`). Only what is about the
 mode itself (prediction, rates, rcon, the demo transport) belongs to one mode.
 
 **The layers.** The window registers every cvar in a layer (`console/cvar.hpp` § LAYERS,
-`games/shooters_edge/client/cvar_layers.hpp`): `engine`, `shooter` (the genre plugin), `classic`
+`games/shooters_edge/client/window/cvar_layers.hpp`): `engine`, `shooter` (the genre plugin), `classic`
 (the classic layer's picture), `shell` (Shooter's Edge's own) and `game:<id>`, the LOADED game's
 own settings, registered when it loads and taken away when another game loads.
 
@@ -313,7 +314,7 @@ fault), and `tests/shooters_edge_cvar_layers_test.cpp` fails on it for every gam
 done while that test reports a clash.
 
 **One config for the series.** The player's settings are one file for every classic game,
-`<data folder>/settings/config.cfg`, in our names (`client/settings.hpp`); beside each game,
+`<data folder>/settings/config.cfg`, in our names (`client/window/settings.hpp`); beside each game,
 `<game folder>/settings/config.cfg` holds only that game's own meanings of shared names (`own`
 rows and the game's names of its own). The series file is read with the loaded game's layer away,
 so a game's own meaning never takes the series' value, and each setting is saved with the value
@@ -339,17 +340,17 @@ the window registers. "First" is the first classic game, "Quake II" the second.
 | Kind | Names | What the window does |
 | --- | --- | --- |
 | **One setting in every game** | `sensitivity`, `cl_yawspeed`, `cl_run`, `lookspring` (shooter); `v_rollspeed`, `con_notify_time`, `volume`, `bgmvolume`, `vid_fullscreen` (engine); `v_blend`, `r_picmip` (classic) | Registered once in its layer; the classic defaults match |
-| **The same, another default** | `scr_centertime` (first 2, Quake II 2.5); `scr_conspeed` (first 300 lines a second, Quake II 3 screens a second: another unit, `client/game_start.hpp`); `loc_dist` | The game's layer gives its default (`same`), or the game's row in `profiles/` |
+| **The same, another default** | `scr_centertime` (first 2, Quake II 2.5); `scr_conspeed` (first 300 lines a second, Quake II 3 screens a second: another unit, `client/window/game_start.hpp`); `loc_dist` | The game's layer gives its default (`same`), or the game's row in `profiles/` |
 | **The same, Quake II's own spelling** | `vid_gamma` = `gamma` (higher darker in both), `s_volume` = `volume`, `gl_dynamic` = `r_dynamic`, `gl_lightmap` = `r_lightmap`, `cl_gun` = `r_viewmodel` | Synonyms in Quake II's layer, gone with it |
 | **One setting, QuakeWorld's own spelling** | `scr_consize` = `con_height`, `scr_conalpha` = `con_bgalpha`, `gl_consolefont` = `con_font`, `r_drawparticles` = `r_particles` (its rulesets' lock reaches it), `cl_net_clientport` = `net_clientport`, `in_grab_windowed_mouse` = `m_grab`, the command `vid_reload` = `r_reload`; Quake II's `gl_swapinterval` = `vid_vsync` | Synonyms in each game's layer, gone with it |
-| **Once one game's, now every game's** | `r_modulate` (the lightmaps' scale, 1 in both), `r_anisotropy` (Quake II 1, none; Quake 0, the renderer's own), `m_grab`, `net_clientport` | The classic layer (the classic look's, `q2/client/q2_session.cpp`'s shared settings); a game's default a `same` row. The audit of every name the games share, and what is left to lift, is the working area's `common-settings.md` |
+| **Once one game's, now every game's** | `r_modulate` (the lightmaps' scale, 1 in both), `r_anisotropy` (Quake II 1, none; Quake 0, the renderer's own), `m_grab`, `net_clientport` | The classic layer (the classic look's, `games/q2/client/q2_session.cpp`'s shared settings); a game's default a `same` row. The audit of every name the games share, and what is left to lift, is the working area's `common-settings.md` |
 | **One thing, three spellings** | The gun's offset: ours `r_viewmodel_x`/`r_viewmodel_y`/`r_viewmodel_z` (game units, right, up, forward), Quake's `r_viewmodeloffset` (one text of units, right, down, forward), Quake II's `cl_gun_x`/`cl_gun_y`/`cl_gun_z` (units, right, forward, up). The gun's lens: ours `r_viewmodel_fov` (degrees across at 4:3, as `fov`; 0 the view's), Quake II's `cl_gunfov` (the same, 90) | One setting each. Quake II's names are whole synonyms of ours in its layer (its 90 a `same` row); Quake's text is a SPLIT synonym over our three (`add_split_synonym`), its second word ours turned over, so no player flips a sign |
-| **One thing, two names, one shadowed** | The frame cap: ours `cl_maxfps`; Quake II's `r_maxfps`, while its own `cl_maxfps` (the moves a second) sets ours aside | Quake II's layer binds `r_maxfps` to the same cap, started at the cap in force when it loads and saved with its own settings; ours comes back with its value when it leaves (`client/cvar_layers.cpp`). Follow-up: a synonym that reaches a setting set aside while its name is shadowed would make it one setting |
+| **One thing, two names, one shadowed** | The frame cap: ours `cl_maxfps`; Quake II's `r_maxfps`, while its own `cl_maxfps` (the moves a second) sets ours aside | Quake II's layer binds `r_maxfps` to the same cap, started at the cap in force when it loads and saved with its own settings; ours comes back with its value when it leaves (`client/window/cvar_layers.cpp`). Follow-up: a synonym that reaches a setting set aside while its name is shadowed would make it one setting |
 | **Another meaning in Quake II** | `crosshair`: Quake 0 none, 1 its +; Quake II 0 none, 1 to 3 its own pictures `ch1`..`ch3` | Quake II's layer registers it `own` (0..3, its pictures); the engine's comes back when Quake loads |
 | **Quake's only, inert in Quake II** | `v_bob`, `v_bob_cycle`, `v_bob_up`, `v_rollangle`, `v_kickpitch`, `v_kickroll`, `v_kicktime`, `v_idlescale` (Quake II's view is its rules': `bob_up`, `bob_pitch`, `run_pitch` and kin, server settings) | The engine's camera; Quake II's view does not read them |
 | **Quake's only, still applied to Quake II** | `v_contentblend`, `v_quadcshift`, `v_pentcshift`, `v_ringcshift`, `v_suitcshift`, `v_damagecshift`, `v_cshiftpercent` | Next: move them to Quake's layer so Quake II's screen tints are its own (no such settings) |
 | **Ambiguous: other meanings in the games, ours is the engine's** | `cl_maxfps` (first: frames and packets 30..72; Quake II: frames, 90; ours: a draw cap), `r_viewmodel` (an opacity in the modern client), `r_drawflat`, `v_contentblend` (a switch or a strength), `crosshair_color` (a palette index or RGB), `skin`, `deathmatch` (a rule variant or a switch), `password`, `sv_airaccelerate`, `samelevel`, `in_mouse` | Not merged with any game's: a game that needs its own meaning registers it `own` |
-| **Three meanings, the silhouettes not ours yet** | `r_shadows` (first: a 50 % black flattened silhouette under each model, 0 by default), `gl_shadows` (Quake II's: the same silhouette), `cg_shadows` (the third game: 1 a round blob, 2 stencil volumes, 3 the silhouette) | When the classic shadows are built, the silhouette is one setting the first two games share by their own names; the third game's is its own: its blob and its volumes (`kits/brush/app/cast_shadows.hpp`) are drawn, its silhouette is not. Any of them is drawn only where the lights throw no shadow of the figure's own (`look::figures_cast`: the modern look with `r_shadows_live` on), never both |
+| **Three meanings, the silhouettes not ours yet** | `r_shadows` (first: a 50 % black flattened silhouette under each model, 0 by default), `gl_shadows` (Quake II's: the same silhouette), `cg_shadows` (the third game: 1 a round blob, 2 stencil volumes, 3 the silhouette) | When the classic shadows are built, the silhouette is one setting the first two games share by their own names; the third game's is its own: its blob and its volumes (`kits/bsp/app/cast_shadows.hpp`) are drawn, its silhouette is not. Any of them is drawn only where the lights throw no shadow of the figure's own (`look::figures_cast`: the modern look with `r_shadows_live` on), never both |
 
 **Lifting.** When the next game's meaning of a game-only setting turns out the same, move the
 setting a layer down in its own PR and turn the earlier game's row into a `same` default; when it
@@ -369,10 +370,10 @@ A game has two kinds of bots, and they never share code (`docs/sebot.md`):
   senses, aim, dodge, talk, the trained nets) is `bot/brain` and `kits/shooterbots`; what a game
   hands it is its `BotArsenal` (`shooterbots/bot_arsenal.hpp`: weapons and item rows, the words and
   sounds, its maps' book, its `TeamWords`). Until M100 has moved them, a game's runs over its own
-  server sit in its module's `bots/` (`q1/bots`: arsenals, maps' book, co-op and fight runs) and the
+  server sit in its module's `bots/` (`games/q1/bots`: arsenals, maps' book, co-op and fight runs) and the
   shell keeps only the seats and the table (`games/shooters_edge/bots/`).
 - **A game whose original shipped bots keeps those bots**, as players know them (Quake III Arena's:
-  their characters, chat, skill and goals). They live in the game's `server/` (`q3/server/q3_bot_*`)
+  their characters, chat, skill and goals). They live in the game's `server/` (`games/q3/server/q3_bot_*`)
   over the generation kit's bot library (`kits/gen3`'s `aas*`, `botmap*`, `bot_*`), behind a game
   seam that lets `cr_bots <id>` seat them in another game's match under every other `cr_` setting
   (M83b, M93i). A later game on the same technology links the kit's library and writes only its
@@ -405,10 +406,10 @@ both ways:
 
 | What | From | Where it lives | Default |
 | --- | --- | --- | --- |
-| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`games/shooters_edge/q2/defs/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
+| A power's coloured shell on its carrier (`r_powershells`) | Quake II | the window's model draw (`games/shooters_edge/games/q2/defs/q2_look.hpp`'s `power_look`), either game's bits | on in Quake II, off in Quake |
 | An item's pulsing light (`r_itempulse`) | Quake II | the same | on in Quake II, off in Quake |
-| Signs over players' heads (`r_player_signs`) | Quake III Arena and the team games after it | `genres/shooter/signs.hpp` (who wears which, seen by whom), `games/shooters_edge/client/signs.hpp` (the pictures) | always on in Quake III Arena, as it had them; off in Quake and Quake II |
-| A mark over a flag's carrier (`r_carrier_mark`) | the objective games | `games/shooters_edge/client/signs.hpp`, a game's `ClientModule::carriers` | off in every game that never had it |
+| Signs over players' heads (`r_player_signs`) | Quake III Arena and the team games after it | `genres/shooter/signs.hpp` (who wears which, seen by whom), `games/shooters_edge/client/hud/signs.hpp` (the pictures) | always on in Quake III Arena, as it had them; off in Quake and Quake II |
+| A mark over a flag's carrier (`r_carrier_mark`) | the objective games | `games/shooters_edge/client/hud/signs.hpp`, a game's `ClientModule::carriers` | off in every game that never had it |
 | The landing dip (`v_landdip`) | Quake II (its server's fall kick) | `engine/camera`'s first-person rig | 0 in Quake; Quake II's own kick from its rules |
 | The easy jump, the blast-jump helper, aim help, the quick weapon, weapon groups, place names, the demo transport, chat ignore lists | Quake's clients | `genres/shooter`, `engine/console` | as each game's clients had them |
 | The radar, autotrack, highlights, the live map | Quake's tools | `engine/overview`, the window's demo code, on both games' recordings | on |
@@ -478,10 +479,10 @@ game already in follows this; a new game adds its own files to these lines.
 
 | Part | The one version, and what stays apart on purpose |
 | --- | --- |
-| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`). Apart: a server or recording that tells nothing is worked out afterwards from the played game's events (`client/world_fx_lent.cpp`), since there is nothing else to go by |
-| Shots on the server | `q1/defs/q1_shots.hpp`, `q2/defs/q2_shots.hpp`, `q3/defs/q3_shots.hpp` and, for a weapon told as a row (`LentArm`), `classic/lent_shots.hpp`, fired over a host each rules is (`Shots`, `Rounds`, `Lines`, `RowShots` or `LentShots` in the file that fires them there; Return to Castle Wolfenstein's `rtcw/server/rtcw_worn_q*_shots.cpp`). Apart: Return to Castle Wolfenstein's own weapons at home keep their own shots, with rules a lent row does not have (through bodies, off shields, sway, lag compensation); the rows it lends are filled from the same tables |
-| The grapple and the techs | `q2/defs/q2_hook.hpp`, `q2/defs/q2_tech_rules.hpp` and the cable, `client/hook_cable.hpp`. Apart: how the hook flies and what it hits is each server's own missile |
-| Monsters | Their minds, Quake's and Quake II's attacks (`q1/defs/q1_monster_attacks.hpp`, `q2/defs/q2_monster_attacks.hpp`), deaths and gibs (`q1/defs/q1_monster_deaths.hpp`, `q2/defs/q2_monster_deaths.hpp`, `q2_gib_rules.hpp`); a lent monster's mind, hiding, strikes and numbers are `classic/lent_monsters_play.hpp`'s. Apart: each host's files (`q1/server/rules_campaign_lent*`, `q2/server/q2_lent_monster*`) are the body it moves in that game's world |
+| Shot effects | A borrowed weapon's shot tells what it met and which weapon it was, by name (`classic/told_shot.hpp`). Apart: a server or recording that tells nothing is worked out afterwards from the played game's events (`client/effects/world_fx_lent.cpp`), since there is nothing else to go by |
+| Shots on the server | `games/q1/defs/q1_shots.hpp`, `games/q2/defs/q2_shots.hpp`, `games/q3/defs/q3_shots.hpp` and, for a weapon told as a row (`LentArm`), `classic/lent_shots.hpp`, fired over a host each rules is (`Shots`, `Rounds`, `Lines`, `RowShots` or `LentShots` in the file that fires them there; Return to Castle Wolfenstein's `games/rtcw/server/rtcw_worn_q*_shots.cpp`). Apart: Return to Castle Wolfenstein's own weapons at home keep their own shots, with rules a lent row does not have (through bodies, off shields, sway, lag compensation); the rows it lends are filled from the same tables |
+| The grapple and the techs | `games/q2/defs/q2_hook.hpp`, `games/q2/defs/q2_tech_rules.hpp` and the cable, `client/effects/hook_cable.hpp`. Apart: how the hook flies and what it hits is each server's own missile |
+| Monsters | Their minds, Quake's and Quake II's attacks (`games/q1/defs/q1_monster_attacks.hpp`, `games/q2/defs/q2_monster_attacks.hpp`), deaths and gibs (`games/q1/defs/q1_monster_deaths.hpp`, `games/q2/defs/q2_monster_deaths.hpp`, `q2_gib_rules.hpp`); a lent monster's mind, hiding, strikes and numbers are `classic/lent_monsters_play.hpp`'s. Apart: each host's files (`games/q1/server/rules_campaign_lent*`, `games/q2/server/q2_lent_monster*`) are the body it moves in that game's world |
 
 Remix plays one game with another's maps, items, figures, movement or mod. So every piece of a
 game module is either **lifted a layer** (when it is truly shared) or **reachable through the
@@ -500,7 +501,7 @@ A classic game is never played from where the player keeps it. Whatever they poi
 installed game's folder, a store's install, a mounted disc or USB stick, or a disc image: `.iso`,
 `.cue` with its `.bin`, a `.bin` or `.img` alone) is COPIED into the game's own data folder, and the
 copy is what plays (`games/shooters_edge/classic/content/import.hpp`; the window's side,
-`games/shooters_edge/client/take_in.hpp`):
+`games/shooters_edge/client/content/take_in.hpp`):
 
     data/<profile id>/<base folder>/pak0.pak ...     the packs and the loose game files
     data/<profile id>/<multiplayer folder>/...        when the source has one
@@ -558,7 +559,7 @@ own fader, `bgmvolume`, with the CD player's console command (`cd play|loop|stop
 `level_track`); a game with another way to name its music maps it onto the same track numbers.
 
 A game the window was started inside, or placed above, still plays where it is: that install
-is the game's home, its configs and place names with it (`client/install_search.hpp`).
+is the game's home, its configs and place names with it (`client/content/install_search.hpp`).
 
 ## Downloads into archives
 
@@ -583,8 +584,8 @@ What a new game writes is only its protocol's part: its download messages, the m
 origin and the agreement, and where its client calls `keep_download`. A server that is not ours
 tells no origin, so the file is kept loose and still used. Keep the original game's rules on what a
 server will send to a client that did not agree (Quake II's server never sends a map held in an
-archive to such a client). Quake (`q1/net/qw_signon.cpp`, `q1/net/qw_client.cpp`)
-and Quake II (`q2/net/q2_net_server.cpp`, `q2/net/q2_client.cpp`) are the two examples.
+archive to such a client). Quake (`games/q1/net/qw_signon.cpp`, `games/q1/net/qw_client.cpp`)
+and Quake II (`games/q2/net/q2_net_server.cpp`, `games/q2/net/q2_client.cpp`) are the two examples.
 
 ## Port from a ledger, never audit after
 
@@ -664,19 +665,19 @@ the skill's lessons before the first edit.
   the same code; the swapped rows name only the slot, the ammunition that stands for its own and
   the files. A weapon's own sounds are never swapped by `cr_sounds`. What the played rules have no
   word for travels in what they do send: Quake II's idle rests are the shared hand step's own, its
-  view kick is read back off the hand's frames by the window (`client/arms_kick.hpp`, from the
+  view kick is read back off the hand's frames by the window (`client/held/arms_kick.hpp`, from the
   kick table both games read), and a pickup's lift is one more word in its row, its turn the
   window's by the model (Quake II's own item of that model turns or not).
 - The other way round is the same rule: Quake II's rules wearing Quake's weapons fire Quake's eight
-  as rows of their own (`q2/server/q2_quake_arms.hpp`), each number from the one place Quake's own
-  rules read it (`profiles::kQ1Weapons`, `games/shooters_edge/q1/defs/q1_arms.hpp`), never Quake II's weapons
+  as rows of their own (`games/q2/server/q2_quake_arms.hpp`), each number from the one place Quake's own
+  rules read it (`profiles::kQ1Weapons`, `games/shooters_edge/games/q1/defs/q1_arms.hpp`), never Quake II's weapons
   renamed. The played game keeps its rules (armour, knockback, the items' timing); the items on
   the floor give the worn game's weapon of their role and its own amounts. Hits and blasts are
   sent by the worn game's look names (`q1_*`), which the window draws as that game's own effects.
   A remote client of ours gets them over the Quake II wire as our own temporary entities (the
   `named-effects` bit), read back as a Quake match's effects; a stock client gets none of them.
 - The items are the same: armour, health and ammunition are taken by their own game's rules, from
-  numbers each game's rules read in one place (`games/shooters_edge/q1/defs/q1_body.hpp`, `q2_body.hpp`). A
+  numbers each game's rules read in one place (`games/shooters_edge/games/q1/defs/q1_body.hpp`, `q2_body.hpp`). A
   rule that differs (Quake II's armour adding onto the worn one, Quake's replacing it) travels as
   one more word in the row the played rules already read (the armour's most, a box's amount, a
   weapon's carry limit for its ammunition).
@@ -692,31 +693,31 @@ the skill's lessons before the first edit.
   `cr_hurt` and `cr_hitsound`: these four stay as he set them on any server and in any recording
   (`ServerRemix::of`), a stock one whose level is read as the game's own too. The
   host tells its remix in the server info (`cr_enabled 1` and each part naming another game:
-  `client/remix.hpp`'s `remix_info_lines`); our client joining, or playing a demo, reads it back
+  `client/remix/remix.hpp`'s `remix_info_lines`); our client joining, or playing a demo, reads it back
   (`remix_told`) and opens the same remix, its map, figures and sounds read from it, whatever the
   player's own switches say. Another client sees the server's game as it is sent.
 - A sound part is every sound the players make, both ways: a name both games ship
   (`player/gasp1.wav`, `items/damage.wav`, `misc/talk.wav`) is the chosen game's own copy, read
   under the played game's that hides it (`vfs::find_below`), and what one game makes on the server
   and the other does not (Quake II's footsteps) is made by the played rules from the shared logic
-  (`games/shooters_edge/q2/defs/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
+  (`games/shooters_edge/games/q2/defs/q2_view.hpp`'s `step_q2_stride`) when the server's `cr_sounds` names that game.
 - Things the players carry and the map holds that only one game has (Quake II's grapple and techs:
   `cr_grapple`, `cr_techs`) are that game's rules as small functions over a host's calls in its
-  `defs/` (`q2/defs/q2_hook.hpp`, `q2_tech_rules.hpp`), run by its own server and by each server the
-  remix lends them to (Quake's: `q1/server/rules_common_flag.cpp`; Quake III Arena's:
-  `q3/server/q3_flag_things.hpp`). The server lines `sv_grapple` and
+  `defs/` (`games/q2/defs/q2_hook.hpp`, `q2_tech_rules.hpp`), run by its own server and by each server the
+  remix lends them to (Quake's: `games/q1/server/rules_common_flag.cpp`; Quake III Arena's:
+  `games/q3/server/q3_flag_things.hpp`). The server lines `sv_grapple` and
   `sv_techs` switch them from the next map, `flag_things_of` says which played games' rules have
   them, their files are read from Quake II's `ctf` folder, the cable is one effect every window
-  draws (`client/hook_cable.hpp`), and the tech carried shows in a place the played game's own bar
+  draws (`client/effects/hook_cable.hpp`), and the tech carried shows in a place the played game's own bar
   has for such a thing (Quake's four runes; the right-hand side, under the item held for use, in
   Quake III Arena).
 - A part only one game has (Quake III Arena's announcer and its awards: `cr_announcer`,
   `cr_awards`) is that game's rules as data and small functions in its `defs/`
-  (`games/shooters_edge/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
-  remix fills them from any game's scores (`client/remix_voice.hpp`) and plays the words from that
+  (`games/shooters_edge/games/q3/defs/q3_voice.hpp`), which its own client and the remix both run: the
+  remix fills them from any game's scores (`client/remix/remix_voice.hpp`) and plays the words from that
   game's install.
 - Monsters are paired by the part each plays (`classic/monster_parts.hpp`): a game's own table in its
-  `defs/` says which of its monsters plays which (`q1/defs/q1_monster_parts.hpp`), so a new game adds
+  `defs/` says which of its monsters plays which (`games/q1/defs/q1_monster_parts.hpp`), so a new game adds
   one table and is paired with every other. Never name another game's monster in it.
 - Any other pairing between games is a table of roles in `profiles/` (`remix_sounds.hpp`): a row per
   part both play, by role first and then by strength. A many-to-one pairing lists the extra rows
@@ -735,8 +736,8 @@ the skill's lessons before the first edit.
 
 **Menus and text**
 - Every game's big menu lettering is cut into an alphabet of its own, one picture per character,
-  from the player's pack at load (Quake's carved letters, `q1/menu/q1_carved_letters.hpp`;
-  Quake II's plate letters, `q2/menu/q2_plate_letters.hpp`), with the letters a pack lacks pieced
+  from the player's pack at load (Quake's carved letters, `games/q1/menu/q1_carved_letters.hpp`;
+  Quake II's plate letters, `games/q2/menu/q2_plate_letters.hpp`), with the letters a pack lacks pieced
   from the ones it has. Then any word, a page's title or a remixed menu's, is written in that
   game's own letters, never in another game's or in a stand-in font.
 

@@ -15,8 +15,8 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
-#include "shooters_edge/rtcw/client/rtcw_puff.hpp"
-#include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_puff.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_trails.hpp"
 
 namespace cl = shooters_edge::client;
 

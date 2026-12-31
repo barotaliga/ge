@@ -21,7 +21,7 @@ namespace ge::gen3 {
 
 namespace {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 constexpr int32_t kCostLiftStart = 50, kCostBob = 300, kCostBlast = 500, kForesightFrames = 30;
 // How far an area's floor may be from a platform's top to board or leave it.

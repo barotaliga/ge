@@ -1,5 +1,5 @@
-// Searchlights (shooters_edge/rtcw/client/rtcw_beams.cpp): the sweep along a path and round again,
-// the beam's reach and its disc, its sheets' ends, and its glare by distance.
+// Searchlights (shooters_edge/games/rtcw/client/rtcw_beams.cpp): the sweep along a path and round
+// again, the beam's reach and its disc, its sheets' ends, and its glare by distance.
 //
 // ge:summary Searchlights: sweep along a path, stop when broken, beam ends where it strikes, glare
 // ge:keywords rtcw rtcw_beams searchlight spotlight beam sweep dazzle disc test
@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/rtcw/client/rtcw_beams.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_beams.hpp"
 
 namespace {
 

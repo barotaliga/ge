@@ -1,9 +1,9 @@
-// What a multiplayer match's players call out (rtcw/client/rtcw_voices.hpp).
+// What a multiplayer match's players call out (games/rtcw/client/rtcw_voices.hpp).
 //
 // ge:summary Tests of a multiplayer match's callouts: the lists read, one picked, the line made
 // ge:keywords rtcw rtcw_voices voice-chat callout voice-list
 // ge:skill audio shooter testing
-#include "shooters_edge/rtcw/client/rtcw_voices.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_voices.hpp"
 
 #include <map>
 #include <set>

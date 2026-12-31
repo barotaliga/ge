@@ -1,13 +1,13 @@
-// The held weapon's light brought to what the walls show of it (client/held_light.hpp).
+// The held weapon's light brought to what the walls show of it (client/held/held_light.hpp).
 //
 // ge:summary The gun is as dark as the walls round it: half a light shows half its colour
 // ge:keywords held_as_walls held-weapon painted_light dark-room
 // ge:skill render shooter
-#include "shooters_edge/client/held_light.hpp"
+#include "shooters_edge/client/held/held_light.hpp"
 
 #include <cmath>
 
-#include "brush/srgb.hpp"
+#include "bsp/srgb.hpp"
 #include "check.hpp"
 
 namespace cl = shooters_edge::client;
@@ -24,7 +24,7 @@ vm::Lighting lit(float ambient, float direct) {
 }
 
 // The share of its painted value a white face shows under the light `e`.
-double shown(double e) { return ge::brush::srgb_encode(e); }
+double shown(double e) { return ge::bsp::srgb_encode(e); }
 
 bool near(double got, double want, double within) { return std::abs(got - want) <= within; }
 

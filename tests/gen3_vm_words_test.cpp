@@ -5,17 +5,17 @@
 //
 // ge:summary Tests of vminfo and vmprofile on a hosted module
 // ge:keywords vminfo vmprofile symbol-map module-profile test
-// ge:skill gen3 progs testing
+// ge:skill gen3 quakec testing
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "gen3/vm_words.hpp"
-#include "progs/qvm.hpp"
-#include "progs/qvm_asm.hpp"
+#include "quakec/qvm.hpp"
+#include "quakec/qvm_asm.hpp"
 
 using namespace ge::gen3;
-namespace gp = ge::progs;
+namespace gp = ge::quakec;
 
 namespace {
 

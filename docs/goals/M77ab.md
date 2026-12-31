@@ -3,7 +3,7 @@ Milestone: **The window reads a 46 map's materials by its own game's rules**: th
 Exit: `read_materials(..., const GameAdapter* game)`; `GameAdapter::material_options`; `content::multiplayer_map` and `content::material_rules_of_map`; Quake III Arena's maps read as before
 Labs: none new (`se-rtcw-world` is the port's measure once its adapter fills the hook)
 
-**Built (2026-12-21).** `games/shooters_edge/client/world_draw_read.cpp` passes the adapter of the
+**Built (2026-12-21).** `games/shooters_edge/client/world/world_draw_read.cpp` passes the adapter of the
 game whose map it is (the played game's, or another game's in a remix) to `read_materials`, which
 sets `MaterialOptions::rules` from `content::material_rules_of_map` (Return to Castle
 Wolfenstein's multiplayer rules for a map named `mp_...` after any folder, its single player rules

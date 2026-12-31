@@ -1,10 +1,10 @@
-// Tests: the baseline mod (the arena's rules in C++, games/shooters_edge/q1/server/) played by four
-// bots on the arena with its door and plat. It compiles with the engine-side layout (crc and
-// offsets, so the loader's layout check takes it), spawns every entity of its entity text (nothing
-// inhibited, no unknown key or classname), and plays a deathmatch: pickups, hits and frags with
-// obituaries by weapon, missiles in the air, the door opening for a player, the frag log adding up
-// to the frags, the time limit ending the match; and the same match twice is the same to the bit.
-// Its pickups name an item in the loaded game's words when the game's profile gives them
+// Tests: the baseline mod (the arena's rules in C++, games/shooters_edge/games/q1/server/) played
+// by four bots on the arena with its door and plat. It compiles with the engine-side layout (crc
+// and offsets, so the loader's layout check takes it), spawns every entity of its entity text
+// (nothing inhibited, no unknown key or classname), and plays a deathmatch: pickups, hits and frags
+// with obituaries by weapon, missiles in the air, the door opening for a player, the frag log
+// adding up to the frags, the time limit ending the match; and the same match twice is the same to
+// the bit. Its pickups name an item in the loaded game's words when the game's profile gives them
 // (`localinfo` under each class name), in its own when none is given. A dead player leaves a
 // backpack (`sv_droppack`, on) and, when asked, the Quad Damage and the cloak (`sv_dropquad`,
 // `sv_dropring`, off) with the time they had left.
@@ -13,20 +13,20 @@
 // ge:keywords test baseline-mod baseline_mod mod-match deathmatch bots door plat frags
 // ge:keywords obituaries pickups layout-check pickup-message item-name localinfo sv_droppack
 // ge:keywords sv_dropquad sv_dropring dropped-power cloak
-// ge:skill progs shooter testing
+// ge:skill quakec shooter testing
 #include <set>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
-#include "progs/file.hpp"
-#include "progs/layout.hpp"
+#include "quakec/file.hpp"
+#include "quakec/layout.hpp"
+#include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace sv = shooters_edge::server;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 
 namespace {
 

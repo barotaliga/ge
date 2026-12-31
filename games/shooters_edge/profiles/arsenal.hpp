@@ -1,6 +1,6 @@
 // A GAME'S ARSENAL AS DATA: its weapons and its armour, one row each, which our programs
-// (games/shooters_edge/q1/server/rules_common_*.cpp) fire, show, pick up and absorb through instead
-// of naming a weapon by a constant (docs/shooters-edge.md § Weapons and armour).
+// (games/shooters_edge/games/q1/server/rules_common_*.cpp) fire, show, pick up and absorb through
+// instead of naming a weapon by a constant (docs/shooters-edge.md § Weapons and armour).
 //
 // - **A weapon row** (`WeaponRow`): its slot (the number key, 1..8, and the order the best-weapon
 //   choice prefers); how it fires (`Fire`: a cut in front, pellets, a spike, a bouncing grenade,
@@ -29,7 +29,7 @@
 // ge:summary A game's weapons and armour as data rows our programs fire and absorb through
 // ge:keywords arsenal weapon-row armour-row weapon-slot armour-slot fire-kind ammunition
 // ge:keywords arsenal_lines weapon_text armour_text arsenal_weapon arsenal_armour kclassicarsenal
-// ge:skill shooter progs
+// ge:skill shooter quakec
 // ge:test tests/shooters_edge_game_profile_test.cpp
 #pragma once
 
@@ -44,16 +44,16 @@
 #include "shooters_edge/classic/told_shot.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
-#include "shooters_edge/q1/defs/q1_arms.hpp"
-#include "shooters_edge/q1/defs/q1_body.hpp"
+#include "shooters_edge/games/q1/defs/q1_arms.hpp"
+#include "shooters_edge/games/q1/defs/q1_body.hpp"
 #endif
 
 namespace shooters_edge::profiles {
 
 // How a weapon fires: the program's own code for each, the row's numbers in it; or one of Quake
 // II's weapons whole (`q2_*`: classic remix's `cr_items q2`), which the program fires by Quake II's
-// own hand and shots (games/shooters_edge/q2/defs/q2_arms.hpp), or one of Quake III Arena's
-// (`q3_*`: `cr_items q3`, games/shooters_edge/q3/defs/q3_arms.hpp), the row giving only the
+// own hand and shots (games/shooters_edge/games/q2/defs/q2_arms.hpp), or one of Quake III Arena's
+// (`q3_*`: `cr_items q3`, games/shooters_edge/games/q3/defs/q3_arms.hpp), the row giving only the
 // ammunition it takes and its models and sounds.
 enum class Fire : uint8_t {
   melee,
@@ -84,8 +84,9 @@ enum class Fire : uint8_t {
   q3_plasma,
   q3_bfg,
 };
-// The first of Quake II's (their order shooters_edge/q2/defs/q2_arms.hpp's `Q2ArmId`'s) and of
-// Quake III Arena's (its weapons' numbers from the gauntlet's, shooters_edge/q3/defs/q3_defs.hpp).
+// The first of Quake II's (their order shooters_edge/games/q2/defs/q2_arms.hpp's `Q2ArmId`'s) and
+// of Quake III Arena's (its weapons' numbers from the gauntlet's,
+// shooters_edge/games/q3/defs/q3_defs.hpp).
 inline constexpr Fire kFireQ2First = Fire::q2_blaster;
 inline constexpr Fire kFireQ3First = Fire::q3_gauntlet;
 constexpr bool fire_is_q2(Fire f) { return f >= kFireQ2First && f < kFireQ3First; }
@@ -133,10 +134,10 @@ struct ArmourRow {
   int32_t skin = 0;
   std::string_view model;
   std::string_view sound;
-  // Quake II's take rule (games/shooters_edge/q2/defs/q2_body.hpp): the most it holds, a picked-up
-  // one adding onto the worn one up to it; below 0, Quake III Arena's pooled rule: one count every
-  // armour adds onto up to -most, at the one share every armour takes; 0: Quake's, the better
-  // armour replacing the worn one outright.
+  // Quake II's take rule (games/shooters_edge/games/q2/defs/q2_body.hpp): the most it holds, a
+  // picked-up one adding onto the worn one up to it; below 0, Quake III Arena's pooled rule: one
+  // count every armour adds onto up to -most, at the one share every armour takes; 0: Quake's, the
+  // better armour replacing the worn one outright.
   int32_t most = 0;
   int32_t lift = 0;  // as a weapon row's: how far above the floor its model's origin stands
 };

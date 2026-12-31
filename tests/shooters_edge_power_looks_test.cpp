@@ -12,7 +12,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/classic/power_looks.hpp"
-#include "shooters_edge/q3/defs/q3_worn_powers.hpp"
+#include "shooters_edge/games/q3/defs/q3_worn_powers.hpp"
 
 namespace {
 

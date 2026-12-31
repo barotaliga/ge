@@ -6,11 +6,11 @@
 //
 // ge:summary The entity space over a brush tracer: the bounds, sweep and contents calls
 // ge:keywords collide brush-tracer brush-model turned-model collide-seam instantiate
-// ge:skill gen3 brush
+// ge:skill gen3 bsp
 // ge:test tests/shooters_edge_q3_space_test.cpp
 #pragma once
 
-#include "brush/trace.hpp"
+#include "bsp/trace.hpp"
 #include "gen3/brush_collide.hpp"
 #include "gen3/space_impl.hpp"
 #include "shooter/brush_contents.hpp"
@@ -19,7 +19,7 @@ namespace ge::gen3 {
 
 namespace brush_collide_detail {
 
-namespace br = ge::brush;
+namespace br = ge::bsp;
 
 inline void bounds(void* ctx, int32_t model, sh::Vec3f& mins, sh::Vec3f& maxs) {
   const br::Map& map = static_cast<br::BrushTracer*>(ctx)->map();
@@ -95,12 +95,12 @@ inline int32_t contents(void* ctx, sh::Vec3f point, int32_t model, sh::Vec3f ori
 }  // namespace brush_collide_detail
 
 template <class G>
-Collide<typename G::Trace> brush_collide(ge::brush::BrushTracer& tracer) {
+Collide<typename G::Trace> brush_collide(ge::bsp::BrushTracer& tracer) {
   namespace d = brush_collide_detail;
   Collide<typename G::Trace> c{&tracer,      d::bounds,   d::sweep<typename G::Trace>,
                                sweep_box<G>, d::contents, box_contents<G>};
   // A ladder is a brush bit of the version 38 family alone.
-  if (tracer.map().family == ge::brush::Family::v38) c.ladder = sh::kSqLadder;
+  if (tracer.map().family == ge::bsp::Family::v38) c.ladder = sh::kSqLadder;
   c.sweep_capsule = d::sweep_capsule<typename G::Trace>;
   return c;
 }

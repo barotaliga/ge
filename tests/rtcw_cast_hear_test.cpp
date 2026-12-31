@@ -11,7 +11,7 @@
 
 #include "check.hpp"
 #include "core/prng.hpp"
-#include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_cast_hear.hpp"
 
 namespace {
 

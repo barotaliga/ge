@@ -1,15 +1,15 @@
-// The first classic game's adapter (games/shooters_edge/client/game_adapter.hpp): its mods are the
-// folders beside the base that hold archives or a program; each mode finds its program through a
-// mod's folder over the base, passing over a program of the other mode's layout and a file of a
-// form this build has no runner for, each with its reason; a map's info and textures are read off
-// its file (the pictures the same views `read_map_pictures` gives, so the drawn map is unchanged);
-// the demos are listed and found by a bare name with the game's extensions; a model is read into
-// its form with a picture beside it standing in for a skin; a sound is read from `sound/`; the
-// menus' pictures are the packs' with a PNG or TGA of a picture's name standing in for it; a
-// config file in the packs runs through `exec` after the player's own; a map's place names are
-// read from its loc file; the game's own held weapons are its first-person models, all or none;
-// its menu, its modes and its HUD's pictures are its own; a missile fired up is drawn nose up in
-// either game, by the way each game's entities pitch.
+// The first classic game's adapter (games/shooters_edge/client/module/game_adapter.hpp): its mods
+// are the folders beside the base that hold archives or a program; each mode finds its program
+// through a mod's folder over the base, passing over a program of the other mode's layout and a
+// file of a form this build has no runner for, each with its reason; a map's info and textures are
+// read off its file (the pictures the same views `read_map_pictures` gives, so the drawn map is
+// unchanged); the demos are listed and found by a bare name with the game's extensions; a model is
+// read into its form with a picture beside it standing in for a skin; a sound is read from
+// `sound/`; the menus' pictures are the packs' with a PNG or TGA of a picture's name standing in
+// for it; a config file in the packs runs through `exec` after the player's own; a map's place
+// names are read from its loc file; the game's own held weapons are its first-person models, all or
+// none; its menu, its modes and its HUD's pictures are its own; a missile fired up is drawn nose up
+// in either game, by the way each game's entities pitch.
 //
 // ge:summary Tests Quake's adapter: mods, programs by form, map info, textures, demos
 // ge:keywords test shooters-edge game-adapter list_mods find_program program-form map_info
@@ -33,34 +33,34 @@
 #include "assets/test_model.hpp"
 #include "assets/tga.hpp"
 #include "audio/wav.hpp"
-#include "brush/pictures.hpp"
-#include "brush/read.hpp"
-#include "brush/wal.hpp"
-#include "brush/write.hpp"
+#include "bsp/pictures.hpp"
+#include "bsp/read.hpp"
+#include "bsp/wal.hpp"
+#include "bsp/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
 #include "lab/png.hpp"
 #include "morph/write.hpp"
-#include "progs/assembler.hpp"
-#include "progs/layout.hpp"
+#include "quakec/assembler.hpp"
+#include "quakec/layout.hpp"
 #include "shooters_edge/app/classic_models.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/locs.hpp"
-#include "shooters_edge/client/classic_pictures.hpp"
-#include "shooters_edge/client/files.hpp"
-#include "shooters_edge/client/game_adapter.hpp"
-#include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/client/remix.hpp"
-#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/content/classic_pictures.hpp"
+#include "shooters_edge/client/content/files.hpp"
+#include "shooters_edge/client/demos/timedemo.hpp"
+#include "shooters_edge/client/listen/listen.hpp"
+#include "shooters_edge/client/module/game_adapter.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu.hpp"
+#include "shooters_edge/games/q1/menu/q1_menu_art.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
+#include "shooters_edge/games/q2/server/q2_combat.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/q1/client/qw_adapter.hpp"
-#include "shooters_edge/q1/menu/q1_menu.hpp"
-#include "shooters_edge/q1/menu/q1_menu_art.hpp"
-#include "shooters_edge/q2/client/q2_adapter.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
@@ -69,7 +69,7 @@ namespace gc = ge::classic;
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;
-namespace pg = ge::progs;
+namespace pg = ge::quakec;
 namespace fs = std::filesystem;
 namespace as = ge::assets;
 
@@ -158,7 +158,7 @@ TEST(each_mode_finds_its_program_through_the_mod_folder) {
 TEST(a_maps_info_and_textures_are_read_off_its_file) {
   std::vector<uint8_t> map;
   std::string error;
-  CHECK_MSG(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &map, &error),
+  CHECK_MSG(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &map, &error),
             error);
   std::vector<uint8_t> pak;
   CHECK(ge::vfs::write_pak({{"maps/room.bsp", map}}, &pak, &error));
@@ -169,15 +169,15 @@ TEST(a_maps_info_and_textures_are_read_off_its_file) {
   CHECK(maps.size() == 1 && maps[0] == "room");
   cl::MapInfo info;
   CHECK_MSG(a.map_info(a, files, "room", info, error), error);
-  CHECK(info.name == "room" && info.title == ge::brush::sample_fixture().message);
-  CHECK(info.family == ge::brush::Family::v29 && info.textures > 0);
+  CHECK(info.name == "room" && info.title == ge::bsp::sample_fixture().message);
+  CHECK(info.family == ge::bsp::Family::v29 && info.textures > 0);
   CHECK(!a.map_info(a, files, "nowhere", info, error));
   CHECK(error.find("maps/nowhere.bsp") != std::string::npos);
 
   std::vector<uint8_t> store;
-  const std::vector<ge::brush::MapPicture> pics = a.map_textures(a, files, "room", map, store);
+  const std::vector<ge::bsp::MapPicture> pics = a.map_textures(a, files, "room", map, store);
   CHECK(pics.size() == info.textures);
-  const std::vector<ge::brush::MapPicture> direct = ge::brush::read_map_pictures(map);
+  const std::vector<ge::bsp::MapPicture> direct = ge::bsp::read_map_pictures(map);
   CHECK(pics.size() == direct.size());
   for (size_t i = 0; i < pics.size() && i < direct.size(); ++i) {
     CHECK(pics[i].name == direct[i].name && pics[i].width == 64 && pics[i].height == 64);
@@ -197,7 +197,7 @@ TEST(a_maps_info_and_textures_are_read_off_its_file) {
                             {"textures/" + direct[1].name + ".tga", {1, 2, 3}}},
                            &tga_pak, &error));
   CHECK_MSG(cl::add_archive(files, "pak1.pak", std::move(tga_pak), error), error);
-  const std::vector<ge::brush::MapPicture> swapped = a.map_textures(a, files, "room", map, store);
+  const std::vector<ge::bsp::MapPicture> swapped = a.map_textures(a, files, "room", map, store);
   CHECK(swapped[0].rgba_width == 4 && swapped[0].rgba_height == 2);
   CHECK(swapped[0].rgba == only_map.rgba && swapped[0].level[0] == direct[0].level[0]);
   CHECK(swapped[1].rgba.empty());  // a file that does not read: the map's own is drawn
@@ -208,20 +208,20 @@ TEST(a_maps_info_and_textures_are_read_off_its_file) {
   // Quake's folder draws too), a texture with no file a check (no pixels); Quake II's adapter
   // reads it the same.
   std::vector<uint8_t> v38;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v38, &v38, &error));
-  ge::brush::Map m38;
-  CHECK_MSG(ge::brush::read_bsp(v38, &m38, &error), error);
-  const std::vector<ge::brush::MapPicture> none = a.map_textures(a, files, "room", v38, store);
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v38, &v38, &error));
+  ge::bsp::Map m38;
+  CHECK_MSG(ge::bsp::read_bsp(v38, &m38, &error), error);
+  const std::vector<ge::bsp::MapPicture> none = a.map_textures(a, files, "room", v38, store);
   CHECK(none.size() == m38.textures.size() && none[0].width == 0);
-  ge::brush::WalHead head;
+  ge::bsp::WalHead head;
   head.name = m38.textures[0].name;
   std::vector<uint8_t> wal_pak;
-  CHECK(ge::vfs::write_pak({{ge::brush::wal_path(m38.textures[0].name),
-                             ge::brush::write_wal(head, 16, 8, std::vector<uint8_t>(128, 5))}},
+  CHECK(ge::vfs::write_pak({{ge::bsp::wal_path(m38.textures[0].name),
+                             ge::bsp::write_wal(head, 16, 8, std::vector<uint8_t>(128, 5))}},
                            &wal_pak, &error));
   CHECK_MSG(cl::add_archive(files, "pak2.pak", std::move(wal_pak), error), error);
   for (const cl::GameAdapter* g : {&a, &cl::q2_adapter()}) {
-    const std::vector<ge::brush::MapPicture> walls = g->map_textures(*g, files, "room", v38, store);
+    const std::vector<ge::bsp::MapPicture> walls = g->map_textures(*g, files, "room", v38, store);
     CHECK(walls.size() == m38.textures.size());
     CHECK(walls[0].width == 16 && walls[0].height == 8 && walls[0].level[0][0] == 5);
     CHECK(walls[0].name == m38.textures[0].name);
@@ -336,7 +336,7 @@ TEST(a_model_is_read_into_its_form_with_a_picture_standing_in_for_a_skin) {
   skin0.rgba[3] = 0;  // the first texel see-through
   std::vector<uint8_t> bsp, pak;
   std::string error;
-  CHECK(ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error));
+  CHECK(ge::bsp::write_bsp(ge::bsp::sample_fixture(), ge::bsp::Family::v29, &bsp, &error));
   CHECK(ge::vfs::write_pak(
       {{"progs/armor.mdl", ge::morph::write_model(sample)},
        {"progs/armor.mdl_0.tga", as::encode_tga(skin0, true)},

@@ -1,7 +1,7 @@
 ---
 title: A crowd joining at once finds the packet limit two players never do
 date: 2026-12-23
-scope: games/shooters_edge/q2/net
+scope: games/shooters_edge/games/q2/net
 concepts: [payload, 1400-bytes, overflow, dropped, join, reliable, splice, native-entities, max-block]
 ---
 
