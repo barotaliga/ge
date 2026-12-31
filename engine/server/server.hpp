@@ -414,6 +414,12 @@ struct ServerGame {
   // word of a recording's header so a hub files the recording under that game; may be null (one
   // game: no word written).
   std::string (*variant)(const void* game) = nullptr;
+  // The game a recording's header names (`quake2`, a word any program knows it by), for a program
+  // that serves several; null: `binary`, the program's own name.
+  std::string (*recorded_game)(const void* game) = nullptr;
+  // Whether a recording whose header names `game` is one of this program's, asked before it is
+  // played back; null: only one that names `binary`. Set with `recorded_game`.
+  bool (*plays_recording_of)(std::string_view game) = nullptr;
   uint32_t version = 0;  // the game's build in the status record and the master's list
   // The run's input log as bytes; false with `error` when there is none (may be null: no logs).
   bool (*save_log)(const void* game, std::vector<uint8_t>& bytes, std::string& error) = nullptr;
