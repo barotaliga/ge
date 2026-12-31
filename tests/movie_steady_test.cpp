@@ -37,7 +37,10 @@ struct Worst {
 Worst film(const Way& way, const Clear& clear, const std::string& cameras, double speed, int fps,
            const std::string& moves = "") {
   mv::Stage stage;
-  stage.clear = clear;
+  if (clear)
+    stage.clear = [clear](const Vec3& a, const Vec3& b, const mv::Footage* f) {
+      return f ? clear(a, b) : 0;  // the walls asked about are the recording's
+    };
   stage.footage = [&](const std::string& file, mv::Footage& f, std::string&) {
     f.file = file, f.map = "hall", f.seconds = 12;
     mv::FootagePlayer p{"Ada", 22, {}};

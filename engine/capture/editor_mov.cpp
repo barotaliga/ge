@@ -86,7 +86,8 @@ void animation_rows(const lab::Picture& p, std::vector<uint8_t>& out) {
 
 int64_t editor_mov_bytes(const EditorMovOptions& o, double seconds) {
   const int64_t row = 2 + int64_t{o.width} * 3 + (o.width + 126) / 127;
-  const double picture = static_cast<double>(row * o.height + 7);
+  const double picture = static_cast<double>(
+      o.prores ? prores_picture_bytes(*o.prores, o.width, o.height) : row * o.height + 7);
   return static_cast<int64_t>(seconds * (picture * o.fps + double(o.stems.size()) * o.rate * 6));
 }
 
@@ -97,6 +98,14 @@ bool EditorMov::open(const std::string& path, const EditorMovOptions& o, std::st
   }
   opt_ = o;
   stems_.assign(o.stems.size(), {});
+  prores_.reset();
+  if (o.prores && !o.coder) {
+    prores_ = std::make_unique<ProResEncoder>();
+    if (!prores_->open(*o.prores, o.width, o.height, o.fps, error)) return false;
+    opt_.coder = [this](const lab::Picture& p, std::vector<uint8_t>& out, std::string& e) {
+      return prores_->encode(p, out, e);
+    };
+  }
   if (!out_.open(path, error)) return false;
   std::vector<uint8_t> head;
   Boxes x{head};
@@ -117,6 +126,12 @@ bool EditorMov::frame(const lab::Picture& p, std::string& error) {
   if (p.width != opt_.width || p.height != opt_.height) {
     error = "a picture is not the film's size";
     return false;
+  }
+  if (opt_.prores) {
+    scratch_.clear();
+    if (!opt_.coder(p, scratch_, error)) return false;
+    pictures_.push_back({out_.written(), static_cast<uint32_t>(scratch_.size())});
+    return out_.emit(scratch_, error);
   }
   scratch_.assign(6, 0);  // the chunk's size, then flags: every row is here
   animation_rows(p, scratch_);
@@ -214,17 +229,19 @@ std::vector<uint8_t> EditorMov::movie() const {
     track(1, true, "Picture", ticks, uint64_t{count} * each, [&] {
       x.box("stsd", [&] {
         x.u32(0), x.u32(1);
-        x.box("rle ", [&] {
+        x.box(opt_.prores ? prores_four_cc(*opt_.prores) : "rle ", [&] {
           x.zero(6), x.u16(1);
           x.u16(0), x.u16(0), x.word("ge  ");
           x.u32(0), x.u32(1023);  // no loss, in time or in space
           x.u16(uint32_t(opt_.width)), x.u16(uint32_t(opt_.height));
           x.u32(72 << 16), x.u32(72 << 16), x.u32(0), x.u16(1);
-          std::string codec("\tAnimation");
+          std::string codec(opt_.prores ? prores_title(*opt_.prores) : "Animation");
+          codec.insert(codec.begin(), static_cast<char>(codec.size()));
           codec.resize(32, '\0');
           x.text(codec);
           x.u16(24), x.u16(0xFFFF);
           x.box("colr", [&] { x.word("nclc"), x.u16(1), x.u16(1), x.u16(1); });
+          if (opt_.prores) x.box("fiel", [&] { x.u8(1), x.u8(0); });  // whole pictures
           x.box("pasp", [&] { x.u32(1), x.u32(1); });
         });
       });
