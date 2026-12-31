@@ -273,6 +273,15 @@ inline constexpr double kPoolPace = 0.7;
 struct Atlas {
   uint32_t width = 0, height = 0, mips = 1;
   std::vector<Texels> levels;  // RGBA8 a level; alpha 255 a fullbright texel
+  uint32_t finer = 0;          // this many levels are finer than the map's own largest texels
+
+  // The four bytes at a texel of the finest level, off the finest one still held
+  // (free_finer_textures); `levels` holds one.
+  const uint8_t* texel(uint32_t x, uint32_t y) const {
+    size_t k = 0;
+    while (k + 1 < levels.size() && levels[k].empty()) ++k;
+    return &levels[k][(size_t(y >> k) * (width >> k) + (x >> k)) * 4];
+  }
 };
 
 // The classic sky texture's colours, the means of its texels in linear light (0..1): its cloud
@@ -409,6 +418,11 @@ struct Scene {
 // textures and the lightmaps stay whole: the streamed pages and the map from above read them.
 void free_uploaded(Scene& scene);
 
+// THE TEXTURES' LEVELS FINER THAN THE MAP'S OWN TEXELS given back too, when no page of them is
+// streamed (`BspDraw::pages`): an upscaled map's are hundreds of megabytes, and what still reads
+// colours off the atlas (`Atlas::texel`) reads them as the pack painted them.
+void free_finer_textures(Scene& scene);
+
 // The sky box's six faces in their order (Scene::sky_box): the way each is looked along from
 // inside, and the way its top edge points (engine axes, y up); its right edge points
 // cross(up, look). The first three are the atlas's top row, the last three its bottom.
@@ -478,6 +492,10 @@ struct TextureSource {
   // (material_scene.hpp's `brighten_picture`), for a game whose brightness works on its pictures;
   // 1 leaves every byte. Full-colour pictures alone, never their alpha, glow or shine.
   float picture_gamma = 1;
+  // THE MOST TEXELS the atlas's textures may ask for in all (0: what a GPU takes). Past it the
+  // most upscaled are halved, all of them, until the rest fits or none is larger than the map's:
+  // a page in a browser has little memory. A map's own textures are never made smaller.
+  uint64_t most_texels = 0;
 };
 // A texel of `Scene::surface` where a texture has no relief: flat, at the top, fairly rough.
 inline constexpr uint8_t kFlatSurface[4] = {128, 128, 255, 191};
