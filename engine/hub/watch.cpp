@@ -23,7 +23,6 @@
 #include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
-#include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/map_tiles.hpp"
 #include "hub/page_parts.hpp"
@@ -204,7 +203,7 @@ std::vector<std::string> viewer_packs(const Site& site) {
 
 // What the page's viewer is told of the files it gets: that they come locked (web/unlock.hpp), and
 // whose own copy the visitor may have here (web/own_files.hpp).
-// `content`: the pack it draws from, which its ticket names (lock.hpp).
+// `content`: the pack it draws from, which its tickets name (lock.hpp).
 std::string own_files_words(const Site& site, const HubSpec& spec,
                             const std::vector<std::string>& args, std::string_view content) {
   constexpr std::string_view kGame = "--game=";
@@ -212,11 +211,10 @@ std::string own_files_words(const Site& site, const HubSpec& spec,
   for (const std::string& a : args)
     if (a.rfind(kGame, 0) == 0) game = a.substr(kGame.size());
   const std::string_view name = content.substr(std::min(content.rfind('/') + 1, content.size()));
-  return std::string(site.locked ? ",geLocked:true" : "") +
-         (site.lock != nullptr
-              ? ",geTicket:\"" + site.lock->ticket(name.substr(0, 64), site.unix_s) + "\""
-              : "") +
-         ",geOwnGame:" + script_str(game);
+  std::string words = site.locked ? ",geLocked:true" : "";
+  words += ",geOwnGame:" + script_str(game);
+  if (site.locked) words += std::string(web::kDrawsFrom) + std::string(name.substr(0, 64)) + "\"";
+  return words;
 }
 
 // The picture's place: the viewer started with `args`, or the reason there is none.

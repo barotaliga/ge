@@ -47,6 +47,7 @@ struct Answer {
   std::string cookie;        // Set-Cookie's value ("" none; games.hpp's switch)
   bool vary_cookie = false;  // the page depends on the reader's cookie
   std::string lock;          // the body is this file of the game's (lock.hpp's id; "" none)
+  std::string ticket;        // X-Ge-Ticket: a drawing page's, for its files' keys (lock.hpp)
   bool own_page = false;     // for the hub's own pages alone: no CORS
   std::string game;          // the match's own, on the page of one match (the switch marks it)
 };

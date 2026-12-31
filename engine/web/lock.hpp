@@ -76,6 +76,9 @@ bool open_keys(std::string_view sealed, const net::Key& visit, std::string_view 
 inline constexpr std::string_view kUnlockPath = "/unlock/";
 inline constexpr std::string_view kVisitHeader = "x-ge-visit";
 inline constexpr std::string_view kTicketHeader = "x-ge-ticket";
+// What a page that draws says of the pack it draws from (its hash, or nothing it knows), in the
+// text the viewer starts on.
+inline constexpr std::string_view kDrawsFrom = ",geFrom:\"";
 // A refusal's body (429) that is a wait of the page's, then the seconds.
 inline constexpr std::string_view kWaitWord = "wait ";
 std::string visit_url();

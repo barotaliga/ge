@@ -6,9 +6,9 @@
 // kept copy is fetched anew. Without an archive it lasts as long as the hub runs. The files on the
 // hub's own disk stay plain: they are locked as they are sent, so `hub_lock 0` needs no other work.
 //
-// A TICKET stands in each page that draws (`geTicket`, watch.cpp): signed with the master key, good
-// for kTicketS and for one visit, and naming the pack the page draws from. A page whose ticket is
-// over reads its own address again for another (web/unlock.hpp).
+// A TICKET is what a page that draws asks its own address for (HEAD, web/unlock.hpp): in the head
+// of the answer (`X-Ge-Ticket`, http.cpp), signed with the master key, good for kTicketS and for
+// one visit, and naming the pack the page draws from. The page's text is the same for everyone.
 //
 // A VISIT is opened with a ticket by the hub's own pages alone: a browser says where a request
 // comes from (`Sec-Fetch-Site`), and the answers carry no CORS. It lasts kVisitS from its opening;
@@ -82,7 +82,7 @@ class Lock {
     bool decoy = false;
   };
   net::Key decoy_of(const net::Key& id) const;  // the same each time, and no file's
-  enum class Ticket { good, over, none };
+  enum class Ticket : uint8_t { good, over, none };
   Ticket take_ticket(const std::string& text, int64_t now_s, std::string& pack);
   std::string mac_of(std::string_view head) const;
   // Seconds until `pack`'s keys may be given on `v`; 0 at once, and it is noted as given.

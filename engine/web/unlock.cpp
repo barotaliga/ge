@@ -26,18 +26,11 @@ EM_JS(int, ge_unlock_ask, (const char* url, const char* visitor, int wait_s), {
   const j = {status : 0, bytes : new Uint8Array(0)};
   const v = UTF8ToString(visitor);
   const u = UTF8ToString(url);
-  // A visit is opened with the page's ticket, good once: later the page is read again for one.
-  const has = Module.geTicket;
-  if (v) Module.geTicket = "";
-  const ticket = !v    ? Promise.resolve("")
-                 : has ? Promise.resolve(has)
-                       : fetch(location.href, {cache : "no-store"})
-                             .then(function(r) { return r.text(); })
-                             .then(function(t) {
-                               const m = new RegExp("geTicket:\"([0-9a-f]+)\"").exec(t);
-                               if (!m) throw new Error("no ticket");
-                               return m[1];
-                             });
+  // A visit is opened with a ticket, good once: the page asks its own address for one.
+  const ticket = v ? fetch(location.href, {method : "HEAD", cache : "no-store"}).then(function(r) {
+    return r.headers.get("X-Ge-Ticket") || "";
+  })
+                   : Promise.resolve("");
   j.over =
       new Promise(function(done) { setTimeout(done, wait_s * 1000); })
           .then(function() { return ticket; })

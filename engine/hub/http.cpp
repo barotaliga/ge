@@ -291,6 +291,7 @@ std::string http_response(const Answer& a, bool head_only) {
                        : std::string("Cache-Control: no-store\r\n");
   if (a.vary_cookie) r += "Vary: Cookie\r\n";
   if (!a.cookie.empty()) r += "Set-Cookie: " + a.cookie + "\r\n";
+  if (!a.ticket.empty()) r += "X-Ge-Ticket: " + a.ticket + "\r\n";
   if (!a.own_page) r += "Access-Control-Allow-Origin: *\r\n";
   r += "Connection: close\r\n\r\n";
   if (!head_only) r += a.body;
@@ -479,10 +480,15 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         Answer a = hub_answer(
             p, spec, req.target, now_us,
             Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, s.lock});
+                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir});
         if (s.lock != nullptr) {
           s.lock->lock(a);
-          if (a.body.find("geTicket:") != std::string::npos) a.max_age_s = 0;  // one page's own
+          // A page that draws gives its ticket to itself, asked for its head alone
+          // (web/unlock.hpp).
+          if (const size_t from = a.body.find(web::kDrawsFrom);
+              req.method == "HEAD" && req.same_origin && from != std::string::npos)
+            a.ticket = s.lock->ticket(
+                std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64), s.unix_s);
         }
         dress_page(a, p, spec, s.stills, req.target);
         show_busy(a, shown_jobs());
