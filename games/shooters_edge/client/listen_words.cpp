@@ -355,12 +355,14 @@ bool listen_admin(Listen& l, const std::string& line, std::string& out) {
 }
 
 hud::LobbyView listen_lobby_view(const Listen& l) {
-  if (!l.room || l.server == nullptr) return {};
-  hud::LobbyView v = lobby_view(*l.room, l.server->sv.time, 0);
+  const sv::Lobby* seats = listen_seats(l);
+  if (seats == nullptr) return {};
+  hud::LobbyView v = lobby_view(*seats, l.server->sv.time, 0);
   v.map = l.map ? l.map->name : std::string();
+  if (l.room == nullptr) return v;  // rules of their own: they show the frags themselves
   size_t k = 0;
   for (int i = 0; i < sv::kLobbySeats; i++) {
-    if (!l.room->lobby.seats[static_cast<size_t>(i)].used) continue;
+    if (!seats->seats[static_cast<size_t>(i)].used) continue;
     if (i < sh::kMaxClients && l.server->clients[i].active)
       v.rows[k].frags = static_cast<int>(field_named(l, i + 1, "frags"));
     k++;

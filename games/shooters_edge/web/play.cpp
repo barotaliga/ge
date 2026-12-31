@@ -27,6 +27,7 @@
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
+#include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/listen_sound.hpp"
@@ -34,7 +35,9 @@
 #include "shooters_edge/client/page_letters.hpp"
 #include "shooters_edge/client/page_settings.hpp"
 #include "shooters_edge/client/present.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/scores.hpp"
+#include "shooters_edge/client/screen_2d.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/title.hpp"
 #include "shooters_edge/client/touch_play.hpp"
@@ -43,7 +46,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/hud/lobby_page.hpp"
-#include "shooters_edge/hud/lobby_panel.hpp"
+#include "shooters_edge/menu/lobby_screen.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
@@ -152,6 +155,10 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   const se::HudArt& art = pictures.hud.bar.empty() ? free_art : pictures.hud;
   se::Hud hud = se::make_hud();
   menu::BoardView board;
+  // A game that draws its own bar and screens (Quake II's).
+  const cl::GameScreens screens = cl::make_game_screens({.files = &files});
+  for (const auto& screen : screens) screen->pictures(pictures);
+  const cl::RemixFiles unmixed;  // the game's own things alone
 
   cl::FxState fx_state;
   {
@@ -241,8 +248,10 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       ge::web::say(told != 0 ? "" : "Click the picture to play. Escape lets the mouse go.");
     }
     // The lobby's keys: F1 ready or break, F2 the other team, F4 the warmup or the lobby's screen;
-    // on the screen F5 and F6 a bot more or less, ENTER the start.
+    // on the screen F5 and F6 a bot more or less, ENTER the start. TAB puts the scores up and away
+    // where the rules draw them (Quake II's own `score`); the others' are held (draw_scores).
     const auto tap = [&](uint16_t k) { return ge::input::key_pressed(in, k); };
+    if (cl::listen_own_screens(l) && tap(kTab)) cl::listen_command(l, "score");
     cl::lobby_keys(l, {.f1 = tap(kF1),
                        .f2 = tap(kF2),
                        .f4 = tap(kF4),
@@ -317,10 +326,17 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
 
     ge::ui::DrawList overlay;
     overlay.begin(iw, ih);
-    se::fill_hud(hud, cl::status_of(l, t), art);
-    hud.layout.draw(overlay, hud.layout.frame(iw, ih, se::hud_style(art)), se::hud_style(art));
-    view.shift_y = se::view_over_bars(hud, ih);
-    if (l.room != nullptr) se::draw_lobby(overlay, cl::listen_lobby_view(l), iw, ih);
+    const se::Status status = cl::status_of(l, t);
+    const se::HudArt* worn = nullptr;
+    if (cl::draw_listen_bar(screens, overlay, l.rules, files, unmixed, status, true,
+                            cl::shown_crosshair(hud), {}, t, iw, ih, worn) == nullptr) {
+      se::fill_hud(hud, status, art);
+      hud.layout.draw(overlay, hud.layout.frame(iw, ih, se::hud_style(art)), se::hud_style(art));
+      view.shift_y = se::view_over_bars(hud, ih);
+    }
+    if (cl::listen_seats(l) != nullptr)
+      menu::draw_lobby_in(overlay, !pictures.menu.glyphs.empty(), pictures.menu,
+                          cl::listen_lobby_view(l), iw, ih, false);
     cl::draw_touch(touch, overlay, iw, ih);
     cl::draw_scores(overlay, l, pictures.menu, iw, ih, ge::input::key_held(in, kTab), false, board);
 

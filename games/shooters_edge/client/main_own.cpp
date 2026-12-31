@@ -433,7 +433,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
       bar_chat_lines(*own_bar, hud_status);
     }
   }
-  if (listen.room && listen.server != nullptr) {
+  if (cl::listen_seats(listen) != nullptr) {
     // The warmup's banner in the packs' own menu pictures when they carry them, else modern.
     se::LobbyView lv = cl::listen_lobby_view(listen);
     // A classic game counts down in its own centre print (server/announce.hpp).

@@ -136,6 +136,9 @@ TEST(a_quake_ii_match_on_a_page_waits_for_the_players_ready) {
   CHECK(cl::listen_seats(l)->seats[0].used && !cl::listen_seats(l)->seats[0].ready);
   CHECK(cl::listen_seats(l)->seats[1].used && cl::listen_seats(l)->seats[1].ready);
   CHECK(phase() == Phase::warmup);  // the bot is ready, the player is not
+  const shooters_edge::hud::LobbyView shown = cl::listen_lobby_view(l);  // the page's banner
+  CHECK(shown.phase == shooters_edge::hud::LobbyShown::warmup && shown.rows.size() == 2);
+  CHECK(shown.rows[0].me && !shown.rows[0].ready && shown.rows[1].ready && !shown.screen);
 
   CHECK(cl::listen_lobby(l, "ready"));
   run(1);
