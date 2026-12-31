@@ -669,6 +669,17 @@ gc::Spec make() {
        "what recordings are of: map, mode, length, server, day, and the scoreboard "
        "each ended with",
        "demos show final.mvd", "shooters_edge", cmd_demos_show});
+  s.commands.push_back(
+      {"demos pictures", "<name>|<folder>",
+       "a picture of every match in a recording, or in all of a folder's and its sub-folders': the "
+       "map's intermission view with the final scores over it, beside the recording",
+       "demos pictures ~/demos --out=~/pictures", "shooters_edge", cmd_demos_pictures});
+  s.command_flags.push_back(
+      {"demos pictures",
+       {{"out", "<dir>", "the folder to put them in (default: beside each recording)"},
+        {"format", "jpeg|png", "the pictures' format (default: jpeg)"},
+        {"size", "<w>x<h>", "how large (default: 1280x1024)"},
+        {"again", "", "make the ones that are there already anew"}}});
   s.commands.push_back({"demos unpack", "<name>",
                         "a packed recording (.ged, .mvdz) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});

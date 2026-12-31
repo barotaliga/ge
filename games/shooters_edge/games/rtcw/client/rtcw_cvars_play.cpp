@@ -249,8 +249,46 @@ void add_rtcw_hud_cvars(con::Cvars& v, hud::RtcwHudSwitches& on) {
   spell_ours(v);
 }
 
+namespace {
+
+// What he last picked for a match, which the page of the sides opens on and a recording of his
+// controls joins with (menu::RtcwMatchPick).
+void add_picks(con::Cvars& v) {
+  v.add({.name = "mp_team",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help =
+             "The side you last played on in a multiplayer match: the page to pick one opens on "
+             "it.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 1,
+         .values = "0: Axis (the default); 1: Allies"});
+  v.add({.name = "mp_playerType",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "The class you last picked for a multiplayer match.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 3,
+         .values = "0: soldier (the default); 1: medic; 2: engineer; 3: lieutenant"});
+  v.add({.name = "mp_weapon",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "The weapon you last picked for a multiplayer match, where your class has a "
+                 "choice.",
+         .kind = con::CvarKind::integer,
+         .min = 0,
+         .max = 10,
+         .values = "0: your side's own (the default); 3: MP 40; 4: Thompson; 5: Sten; 6: Mauser; "
+                   "8: Panzerfaust; 9: Venom; 10: Flamethrower"});
+}
+
+}  // namespace
+
 void add_rtcw_view_cvars(con::Cvars& v, RtcwOwnView& view) {
   view = {};
+  add_picks(v);
   for (const Stride& s : kStrides)
     v.bind({.name = s.name,
             .fallback = s.fallback,
