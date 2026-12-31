@@ -187,7 +187,7 @@ const NetModule q1_net_module{
              .install_masters = &qw_install_masters,
              .shipped = q1::kShippedMasters},
     .remote_fetching = &q1_remote_fetching,
-    .listen = {.options = &listen, .commands = &add_admin_commands},
+    .listen = {.options = &listen, .commands = &add_admin_commands, .seats_host = true},
     .forward = {.port = kForwardPort,
                 .face_new = &q1_face_new,
                 .attach = &q1_face_attach,

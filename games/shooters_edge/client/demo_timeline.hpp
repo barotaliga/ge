@@ -62,6 +62,13 @@ struct ViewMarks {
   std::vector<uint8_t> alone;
 };
 
+// Whether a level's time starts (again) at a frame that reads `time`, `began` being its start so
+// far and `last_ms` where its last frame lies. Its opening blocks may state no time: they read
+// the clock of the level before, or 0 in a game that has gone on for long.
+constexpr bool level_starts_at(double time, double began, int64_t last_ms) {
+  return last_ms == 0 && (time < began || time > began + 1.0);
+}
+
 // A printed line's key: FNV-1a over its letters with the colour bit off and the line's end
 // trimmed, so the same line reads the same in every view.
 uint64_t print_key(std::string_view text);
