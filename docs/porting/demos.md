@@ -72,7 +72,8 @@ with sound. Each game's format is its own; what a player DOES with a demo is the
    or keeps in the file. Held to the schema by
    `shooters_edge_demo_metadata_test` and `shooters_edge_demo_metadata_games_test`.
    DEMOS lists what `metadata_words` reads, a `.ged`'s own description first
-   (`client/demo_facts.hpp`); `metadata_games` names the standard's ids the module plays.
+   (`client/demo_facts.hpp`), then the metadata file beside the demo or its folder's `demos.json`
+   (`client/demo_beside.hpp`); `metadata_games` names the standard's ids the module plays.
    A `.ged` packed from the game's demo describes itself (`client/demo_v2.hpp`), a server's recording
    by the game's `ServerGame::demo_match`, and a recording in the game's own format says when it began
    (`classic/recorded_start.hpp`).
