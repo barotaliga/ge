@@ -44,7 +44,7 @@ void draw_lobby(ui::DrawList& dl, const LobbyView& v, int w, int h) {
   const std::string title = counting ? "COUNTDOWN" : "WARMUP";
   const std::string state = std::to_string(ready) + " OF " + std::to_string(seated) + " READY";
   const std::string keys =
-      std::string(me_ready ? "F1 BREAK" : "F1 READY") + "   F4 BACK TO THE LOBBY";
+      std::string(me_ready ? "F1 BREAK" : "F1 READY") + (v.screen ? "   F4 BACK TO THE LOBBY" : "");
   const float bw = std::min(fw - 32, 560 * s), bh = 62 * s;
   const float bx = (fw - bw) / 2, by = 16 * s;
   dl.rect({bx, by, bw, bh}, kPanel, 8 * s);

@@ -32,9 +32,33 @@ bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error
 // its match did still tells its map and its players.
 void add_header(Demo& demo, const StreamHeader& header);
 
-// A match a server reported, added to the demo with its teams and players: `players` has the
-// report's, in its order. Somebody of an earlier match with the same name is the same player.
-Match& add_match(Demo& demo, const net::MatchReport& report);
+// A game's name in the plain letters the standard asks for (docs/demo-metadata § 6.1); null: its
+// names are plain already.
+using PlainName = std::string (*)(std::string_view raw);
+std::string plain_name(std::string_view raw, PlainName plain);
+
+// `raw`, a name as the game has it, given to a player, a team or a server (`name`, `raw_name`), and
+// asked of one: two whose plain letters are the same are still two.
+template <class T>
+void give_name(T& to, std::string_view raw, PlainName plain) {
+  std::string name = plain_name(raw, plain);
+  to.raw_name.reset();
+  if (plain != nullptr)
+    if (std::string bytes = raw_text(raw); bytes != name) to.raw_name = std::move(bytes);
+  to.name = std::move(name);
+}
+template <class T>
+bool is_named(const T& it, std::string_view raw, PlainName plain) {
+  if (plain == nullptr) return it.name == raw;
+  return it.raw_name.value_or(it.name) == raw_text(raw);
+}
+
+// A new player of the demo, with the next number.
+Player& add_player(Demo& demo, std::string_view raw, PlainName plain);
+
+// A match a server reported, added to the demo with its teams, players, mode and winner: `players`
+// has the report's, in its order. Somebody of the demo with the same name is the same player.
+Match& add_match(Demo& demo, const net::MatchReport& report, PlainName plain = nullptr);
 
 // The reader for a `.ged` of a game that brings none of its own: the last in a list of readers.
 const DemoReader& stream_reader();

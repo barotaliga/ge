@@ -16,6 +16,20 @@
 
 namespace ge::replay::metadata {
 
+std::string plain_name(std::string_view raw, PlainName plain) {
+  if (plain == nullptr) return std::string(raw);
+  std::string name = plain(raw);
+  return name.empty() ? "?" : name;
+}
+
+Player& add_player(Demo& demo, std::string_view raw, PlainName plain) {
+  std::vector<Player>& all = demo.players ? *demo.players : demo.players.emplace();
+  Player& p = all.emplace_back();
+  p.id = static_cast<int64_t>(all.size());
+  give_name(p, raw, plain);
+  return p;
+}
+
 namespace {
 
 std::pair<std::string_view, std::string_view> at_tab(std::string_view s) {
@@ -33,28 +47,37 @@ std::optional<int64_t> whole(std::string_view s) {
 
 Text text(std::string_view s) { return s.empty() ? Text() : Text(std::string(s)); }
 
+// A server's word for what is played: the standard's for it, and its own where that says more.
+void set_mode(Match& m, std::string_view word) {
+  static constexpr std::pair<std::string_view, std::string_view> kSaid[] = {
+      {"1on1", "duel"}, {"2on2", "team"}, {"3on3", "team"}, {"4on4", "team"}, {"tdm", "team"}};
+  m.mode = text(word);
+  for (const auto& [theirs, ours] : kSaid)
+    if (word == theirs) {
+      m.mode = ours;
+      m.mode_name = word;
+    }
+}
+
 struct Gather {
   Demo& d;
   Match match;
   size_t taken = 0;  // the match's rows a report has filled: two may bear one name
+  PlainName plain = nullptr;
 
   MatchPlayer& player(std::string_view name) {
     std::vector<MatchPlayer>& rows = match.players ? *match.players : match.players.emplace();
     std::vector<Player>& all = d.players ? *d.players : d.players.emplace();
     for (size_t i = taken; i < rows.size(); i++)
-      if (const Player* p = d.player(rows[i].player); p && p->name == name) return rows[i];
+      if (const Player* p = d.player(rows[i].player); p && is_named(*p, name, plain))
+        return rows[i];
     int64_t id = 0;
     for (const Player& p : all) {
       const bool here = std::any_of(rows.begin(), rows.end(),
                                     [&p](const MatchPlayer& r) { return r.player == p.id; });
-      if (p.name == name && !here) id = p.id;
+      if (!here && is_named(p, name, plain)) id = p.id;
     }
-    if (id == 0) {
-      Player p;
-      p.id = id = static_cast<int64_t>(all.size()) + 1;
-      p.name = name;
-      all.push_back(std::move(p));
-    }
+    if (id == 0) id = add_player(d, name, plain).id;
     MatchPlayer row;
     row.player = id;
     return rows.emplace_back(std::move(row));
@@ -62,9 +85,9 @@ struct Gather {
   Team& team(std::string_view name) {
     if (!match.teams) match.teams.emplace();
     for (Team& t : *match.teams)
-      if (t.name == name) return t;
+      if (is_named(t, name, plain)) return t;
     Team t;
-    t.name = name;
+    give_name(t, name, plain);
     return match.teams->emplace_back(std::move(t));
   }
 
@@ -75,7 +98,7 @@ struct Gather {
       if (k == "map") {
         match.map = v;
       } else if (k == "mode") {
-        match.mode = text(v);
+        set_mode(match, v);
       } else if (k == "server") {
         if (!v.empty()) d.server.emplace().name = v;
       } else if (k == "title") {
@@ -98,7 +121,7 @@ struct Gather {
     std::vector<MatchPlayer>& rows = match.players ? *match.players : match.players.emplace();
     std::vector<Player>& all = d.players ? *d.players : d.players.emplace();
     if (match.map.empty()) match.map = r.map;
-    if (!match.mode) match.mode = text(r.mode);
+    if (!match.mode) set_mode(match, r.mode);
     match.duration_ms = r.duration_ms;
     if (r.start_s > 0) match.start = date_text(r.start_s);
     match.end = r.ended == net::MatchEnd::limit     ? "limit"
@@ -110,7 +133,7 @@ struct Gather {
       MatchPlayer& found = player(p.name);
       MatchPlayer& row = rows[taken++];
       std::swap(found, row);
-      if (!p.team.empty()) row.team = p.team;
+      if (!p.team.empty()) row.team = plain_name(p.team, plain);
       row.score = p.score;
       row.deaths = p.deaths;
       row.played_ms = p.seconds * 1000;
@@ -127,6 +150,39 @@ struct Gather {
       }
       row.stats = std::move(s);
     }
+    if (r.ended == net::MatchEnd::limit) winner();
+  }
+
+  // Who had the most, where the most wins; level scores are a draw.
+  void winner() {
+    static constexpr std::string_view kOther[] = {"race", "objective", "coop", "single"};
+    if (match.mode &&
+        std::find(std::begin(kOther), std::end(kOther), *match.mode) != std::end(kOther))
+      return;
+    const auto best = [](const auto& rows) {
+      size_t at = 0;
+      bool level = false;
+      for (size_t i = 1; i < rows.size(); i++) {
+        if (rows[i].score == rows[at].score) level = true;
+        if (rows[i].score > rows[at].score) at = i, level = false;
+      }
+      return level ? rows.size() : at;
+    };
+    const auto known_scores = [](const auto& rows) {
+      return rows.size() > 1 && std::all_of(rows.begin(), rows.end(),
+                                            [](const auto& x) { return x.score.has_value(); });
+    };
+    Winner w;
+    if (const std::vector<Team>& teams = known(match.teams); !teams.empty()) {
+      if (!known_scores(teams)) return;
+      if (const size_t at = best(teams); at < teams.size()) w.team = teams[at].name;
+    } else {
+      const std::vector<MatchPlayer>& rows = known(match.players);
+      if (!known_scores(rows)) return;
+      if (const size_t at = best(rows); at < rows.size()) w.player = rows[at].player;
+    }
+    match.winner = std::move(w);
+    set_source(match.sources, "winner", kCalculated);
   }
 
   void trailer(const Trailer& t) {
@@ -186,18 +242,51 @@ void add_header(Demo& demo, const StreamHeader& header) {
   if (!demo.title) demo.title = plain.title;
   if (!demo.tags) demo.tags = plain.tags;
   // The match that was on, where none is told of: its map, its mode and who played it.
-  if (demo.matches || demo.players) return;
-  demo.players = std::move(plain.players);
+  if (demo.matches) return;
+  if (demo.players)
+    words.match.players.reset();  // these are known better than by the header's names
+  else
+    demo.players = std::move(plain.players);
   if (!words.match.map.empty() || words.match.players || words.match.teams)
     demo.matches.emplace().push_back(std::move(words.match));
 }
+
+namespace {
+
+// A recording that broke off, or is still being written: what it last said of itself on the way,
+// after each match (a `meta` track named as the final meta's word).
+bool told_so_far(StreamReader r, Demo& own) {
+  const int64_t reach = reach_ms(r);
+  const auto& tracks = r.header.tracks;
+  const auto t = std::find_if(tracks.begin(), tracks.end(), [](const TrackInfo& i) {
+    return i.kind == TrackKind::meta && i.name == kMetadataWord;
+  });
+  if (t == tracks.end()) return false;
+  const uint32_t id = t->id;
+  std::string why;
+  Block b;
+  bool any = false;
+  while (next_block(r, b, why))
+    for (const Chunk& c : b.chunks)
+      if (Demo d; c.track == id && unpack_own(c.bytes, d, why)) {
+        own = std::move(d);
+        any = true;
+      }
+  if (!any) return false;
+  own.recording.emplace().type = "ged";
+  own.recording->complete = false;
+  own.duration_ms = std::max(own.duration_ms.value_or(0), reach);
+  return true;
+}
+
+}  // namespace
 
 bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error) {
   StreamReader r;
   if (!read_stream_header(file, r, error)) return false;
   const std::optional<Trailer> end = read_trailer(file);
   Demo own;
-  if (end && take_own(end->meta, own)) {
+  if (end ? take_own(end->meta, own) : told_so_far(r, own)) {
     own.filename = std::move(out.filename);
     // Who wrote it into the file is not who reads it now.
     own.generator.reset();
@@ -220,8 +309,9 @@ bool demo_of_stream(std::span<const uint8_t> file, Demo& out, std::string& error
   return true;
 }
 
-Match& add_match(Demo& demo, const net::MatchReport& report) {
+Match& add_match(Demo& demo, const net::MatchReport& report, PlainName plain) {
   Gather g{demo, {}};
+  g.plain = plain;
   g.report(report);
   std::vector<Match>& all = demo.matches ? *demo.matches : demo.matches.emplace();
   return all.emplace_back(std::move(g.match));

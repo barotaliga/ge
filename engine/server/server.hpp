@@ -480,10 +480,15 @@ struct ServerGame {
   // game's columns); the server adds its own (the id, the game, the server's name and address,
   // the start). Null: the game reports no matches.
   bool (*match_report)(void* game, net::MatchReport& out) = nullptr;
+  // A player's or a team's name in plain letters, as a person would type it: colour codes gone, the
+  // game's own coloured or drawn letters as the plain ones they look like, in UTF-8. A recording
+  // keeps both (docs/demo-metadata § 6.1). Null: the game's names are plain already.
+  std::string (*plain_name)(std::string_view raw) = nullptr;
   // That match as a recording keeps it (docs/demo-metadata, record.hpp), asked in the frame it was
   // reported in: `match` has what the report says, its players in the report's order; the game
   // adds what its columns count under the standard's names, and to `demo` the standard's name of
-  // the game (`game`), the mod, and when each player came and left. Null: the report's part is all.
+  // the game (`game`) and the mod. The recorder itself keeps when each player came and left (off
+  // `fill_status`), the mode and the winner. Null: the report's part is all.
   void (*demo_match)(const void* game, const net::MatchReport& report, replay::metadata::Demo& demo,
                      replay::metadata::Match& match) = nullptr;
   // A match's recording that is whole on disk at `path` (`sv_autorecord`: the file just closed,

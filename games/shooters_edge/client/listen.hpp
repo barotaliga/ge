@@ -174,9 +174,10 @@ struct ListenHost {
 
   void* game = nullptr;  // the game's state, for the calls below
   sv::RulesRunner* rules = nullptr;
-  Room* room = nullptr;  // null: no lobby and no bots
-  int changes = 0;       // maps the game moved to (a lobby's restart too)
-  std::string asked;     // a map the mod asked for that the window reads (then `change`)
+  Room* room = nullptr;              // null: no lobby and no bots
+  const sv::Lobby* seats = nullptr;  // a lobby the game keeps with no room (null: none, or `room`)
+  int changes = 0;                   // maps the game moved to (a lobby's restart too)
+  std::string asked;  // a map the mod asked for that the window reads (then `change`)
   // A save of Quake II's game (q2/server/q2_save.hpp) the next map's rules load, then cleared,
   // and its name for a refusal.
   std::vector<uint8_t> load;
@@ -617,6 +618,9 @@ double listen_tic(const Listen& l);
 // a campaign the last two seat and let go a companion (coop on: `coopgame` starts one so). False
 // when the line is none of them, or when no lobby runs (a line saying so is printed).
 bool listen_lobby(Listen& l, std::string_view line);
+// The lobby the match runs, the room's or the game's own; null when none does. The player is seat
+// 0.
+const sv::Lobby* listen_seats(const Listen& l);
 // The player's chat line (`say "..."` or `say_team "..."`) on the window's own server, as slot 0
 // says it: false when no game is playing.
 bool listen_say(Listen& l, const std::string& line);
