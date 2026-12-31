@@ -109,7 +109,12 @@ TEST(several_at_once_write_what_one_at_a_time_does) {
     ce::Journal journal;
     journal.open(root / name, "set", "key", false);
     ce::Reports rep{o, ce::Stage::textures, &journal};
-    ce::TextureSet set{root / name, "walls", ge::classic::texture_file, textures, &pal, [&](const ce::PackTexture& t) {
+    ce::TextureSet set{root / name,
+                       "walls",
+                       ge::classic::texture_file,
+                       textures,
+                       &pal,
+                       [&](const ce::PackTexture& t) {
                          return ce::enhance_texture(t.name, ce::Material::stone, t.indexed, t.width,
                                                     t.height, pal, o.textures);
                        }};
@@ -167,14 +172,16 @@ TEST(those_someone_waits_for_are_made_first) {
     order += t.name;
     return ce::enhance_texture(t.name, t.indexed, t.width, t.height, pal, o.textures);
   };
-  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
+  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o,
+                            rep, r, &glowing, &error),
             error);
   CHECK_MSG(order == "bdac", order);
   // Those alone: no index yet.
   order.clear();
   o.only_sooner = true;
   CHECK_MSG(
-      ce::enhance_set({root / "alone", "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
+      ce::enhance_set({root / "alone", "walls", ge::classic::texture_file, textures, &pal, make}, o,
+                      rep, r, &glowing, &error),
       error);
   CHECK_MSG(order == "bd", order);
   CHECK(!fs::exists(root / "alone/walls/index.txt"));
@@ -196,7 +203,8 @@ TEST(a_picture_keeps_its_own_alpha) {
                ? ce::enhance_texture(t.name, ce::Material::metal, t.rgba, t.glow, options())
                : ce::enhance_texture(t.name, t.indexed, t.width, t.height, palette(), options());
   };
-  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o, rep, r, &glowing, &error),
+  CHECK_MSG(ce::enhance_set({root, "walls", ge::classic::texture_file, textures, &pal, make}, o,
+                            rep, r, &glowing, &error),
             error);
   const auto alpha = ge::lab::read_png((root / ge::classic::texture_file("grate")).string());
   CHECK(alpha && alpha->width == kSide * kScale && alpha->height == kSide * kScale);

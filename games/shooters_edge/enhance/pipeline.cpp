@@ -43,7 +43,8 @@ namespace {
 constexpr const char* kNotice =
     "This folder was made on this machine from your own copy of the classic packs. Everything\n"
     "here is read or derived from them, and a copy of the packs lies in it, so keep the folder on\n"
-    "this machine. What is upscaled is in upscaled/, under the names ezQuake looks for; to have it\n"
+    "this machine. What is upscaled is in upscaled/, under the names ezQuake looks for; to have "
+    "it\n"
     "in one file: secli upscale quake --out=quake-upscaled.pak. Delete the folder at any time: it\n"
     "is made again from the packs.\n";
 

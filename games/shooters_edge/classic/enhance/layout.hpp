@@ -28,7 +28,7 @@
 // over once, by renaming, when it is first found: `settle_layout`. Nothing is drawn again.
 //
 // ge:summary Where every enhanced file lies in a pack's cache: the drop-in folder and what is ours
-// ge:keywords cache layout upscaled drop-in ezquake textures luma _luma charsets wad external
+// ge:keywords cache layout upscaled drop-in ezquake textures luma charsets wad external
 // ge:keywords texture_file skin_file picture_file sound_file relief_file settle_layout migrate move
 // ge:keywords replacement-textures other-clients file-names
 // ge:skill classic enhance

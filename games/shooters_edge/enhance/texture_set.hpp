@@ -4,7 +4,8 @@
 // side by side; the files, the index and the counts are the same as one at a time gives.
 //
 // ge:summary A list of textures made, written, journaled and indexed, several at a time
-// ge:keywords texture-set enhance_set one_a_file write_skies sky-layers maker workers index journal resume alpha folder
+// ge:keywords texture-set enhance_set one_a_file write_skies sky-layers maker workers index
+// ge:keywords journal resume alpha folder
 // ge:skill enhance
 // ge:test tests/shooters_edge_enhance_texture_set_test.cpp
 #pragma once

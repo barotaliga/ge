@@ -4,7 +4,8 @@
 // new names, read back as before.
 //
 // ge:summary Tests the upscaled cache's file names and the move from the earlier layout
-// ge:keywords test layout texture_file skin_file picture_file sound_file settle_layout migrate ezquake
+// ge:keywords test layout texture_file skin_file
+// ge:keywords picture_file sound_file settle_layout migrate ezquake
 // ge:skill classic enhance testing
 #include "shooters_edge/classic/enhance/layout.hpp"
 
