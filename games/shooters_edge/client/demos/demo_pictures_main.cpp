@@ -76,7 +76,7 @@ ge::ui::Image PicturedGame::still(ge::gpu::Device& device, const std::string& ma
   error = "the game's files don't hold it";
   if (bytes.empty() ||
       !draw_map_still(device, *from, *adapter, bytes, map, width, height, image.rgba, error)) {
-    out::warn("demopictures: no picture of the map " + map + ": " + error +
+    out::status("demopictures: no picture of the map " + map + ": " + error +
               "; its scores stand on black");
     image.rgba.assign(size_t(width) * size_t(height) * 4, 0);
     for (size_t i = 3; i < image.rgba.size(); i += 4) image.rgba[i] = 255;
@@ -116,7 +116,7 @@ int demo_pictures_main(const Args& args, const SearchPath& open, const BaseGame&
     return 2;
   };
   if (args.format != "jpeg" && args.format != "jpg" && args.format != "png")
-    return refuse("--format=" + args.format + " is none it writes; next: jpeg or png");
+    return refuse("--format=" + args.format + " is none it writes: choose jpeg or png");
   const bool png = args.format == "png";
   std::vector<PicturedDemo> asked;
   std::string error;
@@ -143,13 +143,13 @@ int demo_pictures_main(const Args& args, const SearchPath& open, const BaseGame&
       std::string why;
       if (base.dir(id).empty()) return nullptr;  // said once a demo
       if (!check_game_folder(base.dir(id), &g->basedir, &why, content)) {
-        out::warn("demopictures: " + why);
+        out::status("demopictures: " + why);
         return nullptr;
       }
       g->folder = client::game_of(g->basedir, content);
       g->own = std::make_unique<SearchPath>();
       if (!open_game_dir(g->basedir, g->folder, *g->own, why, content)) {
-        out::warn("demopictures: " + why);
+        out::status("demopictures: " + why);
         return nullptr;
       }
       g->files = g->own.get();
@@ -161,12 +161,12 @@ int demo_pictures_main(const Args& args, const SearchPath& open, const BaseGame&
 
   size_t made = 0, kept = 0, failed = 0;
   const auto pass = [&](const fs::path& demo, const std::string& why) {
-    out::warn("demopictures: " + demo.string() + ": " + why);
+    out::status("demopictures: " + demo.string() + ": " + why);
     failed++;
   };
   const auto picture = [&](const PicturedDemo& demo, const ReadDemo& read) {
     if (!read.read) return pass(demo.demo, read.error);
-    if (!read.error.empty()) out::warn("demopictures: " + demo.demo.string() + ": " + read.error);
+    if (!read.error.empty()) out::status("demopictures: " + demo.demo.string() + ": " + read.error);
     for (size_t n = 0; n < read.matches.size(); n++) {
       const RecordingFacts& f = read.matches[n];
       const fs::path file = picture_file(demo, n, read.matches.size(), png ? ".png" : ".jpg");
