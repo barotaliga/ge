@@ -175,9 +175,11 @@ void run(ge::lab::Lab& lab) {
                    : "no DETAIL heading (its rows are both advanced); WINDOW keeps FULLSCREEN",
           m, view, image, main.w, main.h, 0);
   }
-  for (const auto& [id, size] : {std::pair{"full", MenuSize{}},
-                                 {"half-fill", MenuSize{.scale = 0.5f, .fill = true}},
-                                 {"half-bare", MenuSize{.scale = 0.5f, .fill = false}}}) {
+  for (const auto& [id, size] :
+       {std::pair{"full", MenuSize{}},
+        {"half-fill", MenuSize{.scale = 0.5f, .fill = true}},
+        {"half-bare", MenuSize{.scale = 0.5f, .fill = false}},
+        {"half-top", MenuSize{.scale = 0.5f, .fill = false, .top = true}}}) {
     Menu m = long_page();
     m.input({});
     st.size = size;
@@ -187,10 +189,11 @@ void run(ge::lab::Lab& lab) {
     const auto seen = std::ranges::count_if(L.items, [](const Rect& r) { return r.h > 0; });
     shoot(std::string("size-") + id, std::string("MENU SIZE, ") + id,
           "menu_scale " + std::to_string(size.scale).substr(0, 4) + ", menu_fill " +
-              (size.fill ? "1: " : "0: ") + std::to_string(seen) + " of " +
-              std::to_string(m.top().items.size()) + " rows in sight.",
+              (size.fill ? "1" : "0") + ", menu_align " + (size.top ? "1: " : "0: ") +
+              std::to_string(seen) + " of " + std::to_string(m.top().items.size()) +
+              " rows in sight.",
           "at half size with the fill every row fits in a column as wide as before; without it the "
-          "same page stands smaller in the middle",
+          "same page stands smaller in the middle, or at the top",
           m, view, image, main.w, main.h, 0);
     lab.metric(std::string("size.rows-") + id, static_cast<double>(seen), "count");
   }
