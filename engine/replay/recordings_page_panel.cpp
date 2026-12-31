@@ -32,7 +32,9 @@ const std::vector<ui::PageColumn> kScores = {
 std::string number(int32_t v) { return v == kNoFigure ? std::string("-") : std::to_string(v); }
 
 // Each team, the best first, with its players under it; then those in no team, then who watched.
-std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts& f) {
+// `players`: each row's place in the facts', -1 a team's.
+std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts& f,
+                                std::vector<int>& players) {
   std::vector<PageRow> out;
   std::vector<RecordedTeam> teams = f.teams;
   std::stable_sort(teams.begin(), teams.end(),
@@ -45,6 +47,7 @@ std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts
       const RecordedPlayer& p = f.players[i];
       if (told[i] || !wanted(p)) continue;
       told[i] = true;
+      players.push_back(static_cast<int>(i));
       if (p.spectator)
         out.push_back({.cells = {page.plain(p.name), "watched", "", "", ""}, .faded = true});
       else
@@ -54,6 +57,7 @@ std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts
     if (!out.empty()) out.back().rule = true;
   };
   for (const RecordedTeam& t : teams) {
+    players.push_back(-1);
     out.push_back({.cells = {page.plain(t.name), number(t.score), "", "", ""}, .lit = true});
     tell([&](const RecordedPlayer& p) { return !p.spectator && p.team == t.name; }, "  ");
   }
@@ -79,11 +83,20 @@ std::string map_line(const RecordingFacts& f) {
   return f.map_title.empty() ? f.map : f.map + "   " + f.map_title;
 }
 
-void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, const Rect& box) {
+// Which of the rows has the name under the pointer.
+size_t lit_row(const RecordingsPage& page, const std::vector<int>& players) {
+  const int lit = page.lit_player();
+  const auto row = std::find(players.begin(), players.end(), lit);
+  return lit < 0 || row == players.end() ? SIZE_MAX : static_cast<size_t>(row - players.begin());
+}
+
+void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, const Rect& box,
+            RecordingsPage::Boxes& boxes) {
   const float line = pen.letters.line;
   pen.words({box.x, box.y}, box.w, map_line(f), LetterRole::lit);
   const Rect under{box.x, box.y + 1.4f * line, box.w, box.h - 1.4f * line};
-  std::vector<PageRow> rows = score_rows(page, f);
+  std::vector<int> players;
+  std::vector<PageRow> rows = score_rows(page, f, players);
   std::vector<ui::PageColumn> columns = kScores;
   if (rows.empty()) {
     pen.words({under.x, under.y}, under.w, "This demo does not say who played.", LetterRole::faded);
@@ -93,7 +106,8 @@ void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, c
   const size_t fits = pen.table_fits(under), all = rows.size();
   if (fits == 0) return;
   if (all > fits) rows.resize(fits - 1);
-  const std::vector<Rect> at = pen.table(under, columns, rows);
+  const std::vector<Rect> at = pen.table(under, columns, rows, 0, lit_row(page, players));
+  take_names(at, 0, players, boxes);
   if (all > fits)
     pen.words({under.x + pen.em * 0.6f, at.empty() ? under.y + 1.2f * line : at.back().bottom()},
               under.w, "and " + std::to_string(all - rows.size()) + " more", LetterRole::faded);
@@ -189,10 +203,18 @@ void draw_recordings_panel(PagePen& pen, RecordingsPage& page, const Rect& box,
   boxes.scores = box;
   if (page.map_behind(pen.out, box, *f)) pen.out.rect(box, kDim, 0);
   const float pad = pen.em * 0.8f;
-  scores(pen, page, *f, {box.x + pad, box.y + pad, box.w - 2 * pad, box.h - 2 * pad});
+  scores(pen, page, *f, {box.x + pad, box.y + pad, box.w - 2 * pad, box.h - 2 * pad}, boxes);
 }
 
-void recordings_board(RecordingsPage& page, const RecordingsSetup& setup, ui::LookPage& look) {
+void take_names(const std::vector<Rect>& rows, size_t first, const std::vector<int>& players,
+                RecordingsPage::Boxes& boxes) {
+  for (size_t i = 0; i < rows.size() && first + i < players.size(); i++)
+    if (players[first + i] >= 0)
+      boxes.names.push_back({static_cast<size_t>(players[first + i]), rows[i]});
+}
+
+void recordings_board(RecordingsPage& page, const RecordingsSetup& setup, ui::LookPage& look,
+                      RecordingsPage::Boxes& boxes, std::vector<int>& players) {
   const RecordingFacts& f = *page.selection();
   look.title = map_line(f);
   look.check = true;
@@ -200,12 +222,20 @@ void recordings_board(RecordingsPage& page, const RecordingsSetup& setup, ui::Lo
     look.picture = [&setup, map = f.map](ui::DrawList& out, const Rect& box) {
       return !map.empty() && setup.map_picture(out, box, map);
     };
-  if (setup.board)
+  if (setup.named_board)
+    look.board = [&page, &setup, &f, &boxes](ui::DrawList& out, const Rect& box) {
+      const bool held = setup.named_board(out, box, f, page.lit_player(), boxes.names);
+      if (!held) boxes.names.clear();
+      return held;
+    };
+  else if (setup.board)
     look.board = [&setup, &f](ui::DrawList& out, const Rect& box) {
       return setup.board(out, box, f);
     };
   look.heads = kScores;
-  look.people = score_rows(page, f);
+  look.people = score_rows(page, f, players);
+  if (const size_t row = lit_row(page, players); row < players.size())
+    look.picked = static_cast<int>(row);
   drop_empty(look.heads, look.people);
   look.first = [&page, all = look.people.size()](size_t fits) {
     return page.first_line(all, fits);

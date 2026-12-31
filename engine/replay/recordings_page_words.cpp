@@ -26,6 +26,8 @@ void add(std::string& line, std::string_view part) {
 std::string RecordingsPage::foot() const {
   const State& st = *st_;
   const RecordingFacts* f = st.picked();
+  if (const int lit = st.lit(); lit >= 0)
+    return "Click to view " + plain(f->players[static_cast<size_t>(lit)].name) + "'s perspective";
   const RecordingFilm film = f != nullptr ? st.film_of(*f) : RecordingFilm{};
   if (film.state == RecordingFilm::State::waiting || film.state == RecordingFilm::State::making)
     return film.words;
@@ -62,9 +64,11 @@ std::string RecordingsPage::foot() const {
   };
   if (const size_t n = group(rows.groups.series_of); n > 0)
     add(out, "series of " + std::to_string(n));
-  if (const size_t n = group(rows.groups.copies_of); n > 0)
-    add(out, "recorded " + std::to_string(n) + " times");
-  if (const RecordingMark* m = st.mark(*f)) {
+  if (const size_t n = st.views(at); n > 1)
+    add(out, std::to_string(n) + " views");
+  else if (const size_t times = group(rows.groups.copies_of); times > 0)
+    add(out, "recorded " + std::to_string(times) + " times");
+  if (const auto m = st.mark(at)) {
     if (m->finished)
       add(out, "watched");
     else if (st.goes_on_at(*f) > 0)

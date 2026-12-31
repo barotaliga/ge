@@ -51,6 +51,7 @@ TEST(one_match_recorded_more_than_once_is_copies) {
                                      duel("keep", 2, 30, 12), duel("keep", 2, 30, 13)};
   all[0].recorder = "Anna";
   all[0].bytes = 900;
+  all[3].start_s = 0;  // another score, and no word of when
   all[2].bytes = 200;
   std::swap(all[1].players[0], all[1].players[1]);
   all[1].players[0].name = "BO";
@@ -74,6 +75,7 @@ TEST(the_same_scores_another_day_are_another_match) {
 TEST(a_recording_that_says_no_scores_is_nobodys_copy) {
   std::vector<RecordingFacts> all = {duel("keep", 0, kNoFigure, kNoFigure),
                                      duel("keep", 0, kNoFigure, kNoFigure)};
+  all[1].start_s = 0;
   CHECK(shelf(std::move(all))->groups.copies_of[0] == -1);
 }
 
@@ -109,6 +111,62 @@ TEST(teams_of_one_name_are_no_series_without_a_player_in_common) {
   CHECK(rows->groups.series_of[0] >= 0);
   CHECK(rows->groups.series_of[2] == -1);
   CHECK(rows->groups.all[0].won[0] + rows->groups.all[0].won[1] == 2);
+}
+
+// One player's own recording of the evening's first match, begun `late` minutes into it.
+RecordingFacts seen_by(const std::string& who, int64_t late, int32_t a, int32_t b) {
+  RecordingFacts f = duel("keep", late, a, b);
+  f.path += who;
+  f.recorder = who;
+  f.duration_ms -= late * 60'000;
+  return f;
+}
+
+TEST(a_recording_begun_late_is_of_the_same_match) {
+  const auto rows =
+      shelf({duel("keep", 0, 30, 12), seen_by("Bo", 2, 22, 11), duel("yard", 0, 3, 1)});
+  CHECK((rows->groups.all.size() == 1 && rows->groups.all[0].rows == Rows{0, 1}));
+  // Two that do not lie over one another, both within the whole one.
+  RecordingFacts begins = seen_by("Anna", 0, 9, 9), ends = seen_by("Bo", 6, 21, 3);
+  begins.duration_ms = 300'000;
+  CHECK((shelf({begins, ends, duel("keep", 0, 30, 12)})->groups.all[0].rows == Rows{2, 0, 1}));
+  CHECK(shelf({begins, ends})->groups.copies_of[0] == -1);
+}
+
+TEST(the_same_people_s_next_match_is_another) {
+  CHECK(shelf({duel("keep", 0, 30, 12), duel("keep", 10, 9, 14)})->groups.copies_of[0] == -1);
+  CHECK(shelf({duel("keep", 0, 30, 12), duel("keep", 60, 9, 14)})->groups.copies_of[0] == -1);
+  // Somebody who recorded both in one go joins no two of another's.
+  RecordingFacts long_one = seen_by("Bo", 0, 7, 7), first = seen_by("Anna", 0, 30, 12),
+                 next = first;
+  long_one.duration_ms = 1'200'000;
+  next.path += "2";
+  next.start_s += 600;
+  next.players[0].score = 5;
+  const auto rows = shelf({long_one, first, next});
+  CHECK(rows->groups.copies_of[1] == 0 && rows->groups.copies_of[2] == -1);
+}
+
+TEST(names_or_a_time_alone_join_nothing) {
+  RecordingFacts other = seen_by("Bo", 2, 22, 11);
+  other.players[0].name = "Carl";  // a duel needs both
+  CHECK(shelf({duel("keep", 0, 30, 12), other})->groups.all.empty());
+  RecordingFacts untold = seen_by("Bo", 2, 22, 11);
+  untold.written_s = std::exchange(untold.start_s, 0);
+  CHECK(shelf({duel("keep", 0, 30, 12), untold})->groups.all.empty());
+}
+
+TEST(of_many_players_one_may_have_come_late) {
+  RecordingFacts whole = duel("keep", 0, 30, 12), late = seen_by("Bo", 2, 22, 11);
+  whole.players.push_back(player("Carl", 4));
+  whole.players.push_back(player("Dora", 4));
+  late.players.push_back(player("Carl", 3));
+  late.players.push_back(player("Eve", 3));
+  late.players[3].spectator = true;
+  CHECK(shelf({whole, late})->groups.all.size() == 1);
+  whole.players[2].name = "Finn";
+  late.players[3].spectator = false;  // two of four
+  CHECK(shelf({whole, late})->groups.all.empty());
 }
 
 TEST(a_file_s_own_time_makes_no_series) {
