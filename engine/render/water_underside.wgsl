@@ -108,7 +108,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     var leg = 0.0;
     let m = mirror_along(in.rel, down, uv, dist, &leg);
     seen = mix(walls, m.rgb, max(m.a, 0.0) * body.sun.w);
-  } else if (body.view.x > -0.5) {
+  } else if (body.view.x > -0.5 && body.deep.w < 0.5) {
     var hit = 0.0;
     let m = march_scene(in.rel, down, max(0.02 * dist, 0.25), &hit);
     seen = mix(walls, m.rgb, m.a);
@@ -198,10 +198,11 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   }
   // Past the window the top mirrors the inside: the pool's own walls, marched from the top along
   // the mirrored ray where the screen holds them, fogged over that way too; else the water's own
-  // light (the hall far down through the bottom is lost in the water on the way).
+  // light (the hall far down through the bottom is lost in the water on the way), as everywhere
+  // where the water may not mirror the screen (WaterQuality::screen).
   let through = exp(-body.c.rgb * leg_in);
   var back = own;
-  if (refl_top.r > 0.02) {
+  if (refl_top.r > 0.02 && body.deep.w < 0.5) {
     let rt = reflect(tin, -top);
     var hit = 0.0;
     let m = march_scene(exit_rel, normalize(vec3f(rt.x, min(rt.y, -0.05), rt.z)), 0.25, &hit);

@@ -734,6 +734,7 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
     const float sunlit = b.sun[0], mirror = b.view[0];
     if (!water.quality.sunlight) b.sun[0] = 0;
     if (!water.quality.reflect) b.view[0] = -1;
+    b.deep[3] = water.quality.screen ? 0.0f : 1.0f;
     const int levels = static_cast<int>(b.grid[0]);
     const double half = kWaterGrid / 2.0;
     for (int i = 0; i < levels; ++i) {

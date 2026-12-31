@@ -179,12 +179,14 @@ fn fs_below(in: VertexOut) -> BelowOut {
     }
   }
 
-  // BACK DOWN: what the surface mirrors of the water below, fogged over its way through it.
+  // BACK DOWN: what the surface mirrors of the water below, fogged over its way through it: the
+  // game's mirror, else the screen where the water may mirror it (WaterQuality::screen), else the
+  // water's own light.
   var below = vec3f(0.0);
   var veil = refl;
   let r = reflect(d, -n);
   let mirror = select(0.0, body.sun.w, body.view.x > 1.5);
-  if (mirror < 1.0) {
+  if (mirror < 1.0 && body.deep.w < 0.5) {
     var hit = 0.0;
     let m = march_scene(in.rel, r, max(0.02 * dist, 0.25), &hit);
     if (m.a > 0.0) {

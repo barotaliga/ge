@@ -538,7 +538,11 @@ With no body shown both rows run empty. What it draws:
   pool with no mirror shows its room's walls and dark corners, never one flat tone. Looking
   down, where the water mirrors a twentieth or less, one look at the picture's top edge stands in for the
   six (`glance_room`). The view up
-  out of the water with no `up` view of its own falls back the same way. The
+  out of the water with no `up` view of its own falls back the same way. NOTHING OFF THE SCREEN
+  (`WaterQuality::screen` off, a competition's rules): the finished screen holds the players, the
+  rockets and the items, so neither the march nor the glance is read for what the water MIRRORS;
+  the room's cube (`set_water_probe`, the level alone) stands in, else the walls and the sky, and
+  from under the water, where the cube is not bound, its own light. What is seen through it stays. The
   water seen into is the scene behind, bent by the normal, dimmed over the view's path and the
   light's way down to the bed by the body's optics, over the light the water itself sends
   back. The sun's glitter is Beckmann over every slope the pixel cannot resolve (the components
