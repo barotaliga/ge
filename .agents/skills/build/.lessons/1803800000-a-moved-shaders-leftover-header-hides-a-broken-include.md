@@ -2,7 +2,7 @@
 title: After moving folders, build once from an empty folder: a leftover generated header hides a broken include
 date: 2026-12-31
 scope: cmake/Wgsl.cmake
-concepts: [move, rename, gen, generated-header, wgsl, leftover, clean-build, ge_embed_wgsl, merge-queue]
+concepts: [move, rename, gen, generated-header, wgsl, leftover, clean-build, embed-wgsl, merge-queue]
 ---
 
 `ge_embed_wgsl` names a shader's header in `build/<preset>/gen/` by the shader's path below `engine/`, `genres/`,
