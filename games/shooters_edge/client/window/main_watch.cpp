@@ -257,11 +257,15 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // the player's eyes, and the weapon in the hand is drawn. A server's clock waits for nobody.
   const double fly_rate = slm::watch_fly_step(live_map, wall);
   playback.rate = drawn_remote ? 1 : fly_rate;
-  const cl::PlaybackInput keys =
+  cl::PlaybackInput keys =
       keys_free ? cl::PlaybackInput{input.pressed, input.pointer_x * px_per_unit,
                                     input.pointer_y * px_per_unit,
                                     (input.pointer_buttons & 1u) != 0, zoom}
                 : cl::PlaybackInput{{}, playback.pointer_x, playback.pointer_y, false};
+  // Jump, whatever key it is on, once a press: the next player of a joined match.
+  const bool jump = controls.buttons.jump != nullptr && controls.buttons.jump->held != 0;
+  keys.jump = keys_free && jump && !playback.together.jump_held;
+  playback.together.jump_held = jump;
   // Action replays for a person watching, none by itself under a menu, the scores or the live map.
   playback.replays.watched = bench.paced && !drawn_remote && !attract;
   playback.replays.hold = !keys_free || live_map.fly.p < 1 || cl::scores_held(controls) ||

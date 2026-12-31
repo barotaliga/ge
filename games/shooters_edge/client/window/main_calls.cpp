@@ -358,7 +358,8 @@ bool open_folder(MainRun& r, const std::string& basedir) {
 void note_watched(MainRun& r, bool end) {
   auto& early = r.early;
   if (early.demo_up.empty()) return;
-  early.demos.watched(early.demo_up, early.bench.timeline.t, early.playback.scan.length_s, end);
+  const WatchedPlace at = picked_place(early.playback, early.bench);
+  early.demos.watched(early.demo_up, at.at_s, at.length_s, end);
 }
 
 bool loading_page_due(MainLate& late, const look::Picture& picture, const Args& args, bool opened,
@@ -414,6 +415,7 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
   cl::demo_event(console, chat, false, !by_player);  // ran out: the game's nextdemo
   cl::tv_watch_stop(tv_watch);
   cl::replays_reset(playback.replays);
+  cl::together_reset(playback.together);
   const std::string setup = std::to_string(w) + "x" + std::to_string(h) +
                             ", drawn offscreen, shown at 30 Hz, vid_classic " +
                             (picture.classic ? "1" : "0") + ", " + device->report.name + " on " +

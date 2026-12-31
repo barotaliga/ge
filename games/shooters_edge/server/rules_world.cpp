@@ -52,6 +52,7 @@ void pool_from_rows(const RulesWorld& w, sh::Server& sv) {
     e.absmax = row.absmax;
     e.flags = row.flags;
     e.waterlevel = row.waterlevel;
+    e.watertype = row.watertype;
     e.health = row.health;
     e.modelindex = row.modelindex;
     e.solid = sh::kSolidNot;

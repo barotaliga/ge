@@ -318,8 +318,9 @@ struct MainEarly {
   WindowCvars win;  // vid_fullscreen (followed each frame), vid_display, volume, ...
   // vid_vsync, cl_maxfps, cl_maxfps_hz, vid_lowlatency, scr_showfps and `framestats`.
   ge::platform::Pacing pacing;
-  std::string bench_ask;  // a demo the console asked to benchmark (`timedemo`) or play
-  bool play_ask = false;  // the demo asked for is played at its own pace (`playdemo`)
+  std::string bench_ask;              // a demo the console asked to benchmark (`timedemo`) or play
+  bool play_ask = false;              // the demo asked for is played at its own pace (`playdemo`)
+  std::vector<std::string> with_ask;  // more players' demos of its match (together_play.hpp)
   Timedemo bench;
   shooters_edge::net::Remote remote;                // `connect`: the window on a server elsewhere
   shooters_edge::client::BotChildren bot_children;  // `addbot`: sebot started beside the game

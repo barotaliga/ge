@@ -6,6 +6,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
+#include "shooter/hull.hpp"
 
 #include "replay/metadata.hpp"
 #include "shooters_edge/games/q3/client/q3_metadata.hpp"
@@ -566,12 +567,13 @@ Q3Serve& q3_dedicated_serve(void* game) { return of(game).serve; }
 
 namespace {
 
-// The player alive in `slot`, or null.
-server::Q3Ent* alive_in(server::Q3Game& g, int slot) {
+// The player playing in `slot`, alive or dead, or null.
+server::Q3Ent* playing_in(server::Q3Game& g, int slot) {
   if (slot < 0 || slot >= g.set.max_clients) return nullptr;
   const server::Q3Client* const c = server::q3_player(g, slot);
   return c != nullptr && c->pers.connected == server::Q3Connected::yes &&
-                 c->ps.move_type == ge::classic::kQ3MoveNormal
+                 (c->ps.move_type == ge::classic::kQ3MoveNormal ||
+                  c->ps.move_type == ge::classic::kQ3MoveDead)
              ? &g.ents[slot]
              : nullptr;
 }
@@ -579,20 +581,30 @@ server::Q3Ent* alive_in(server::Q3Game& g, int slot) {
 }  // namespace
 
 bool q3_served_player(void* game, int slot, server::PlayerPlace& out) {
+  namespace gc = ge::classic;
   server::Q3Game& g = *of(game).serve.game;
-  const server::Q3Ent* const e = alive_in(g, slot);
+  const server::Q3Ent* const e = playing_in(g, slot);
   if (e == nullptr) return false;
-  const ge::classic::Q3PlayerState& ps = g.client_of(*e).ps;
-  out.origin = ge::classic::q3_vec(ps.origin);
-  out.view = ge::classic::q3_vec(ps.view_angles);
-  out.velocity = ge::classic::q3_vec(ps.velocity);
+  const gc::Q3PlayerState& ps = g.client_of(*e).ps;
+  out.origin = gc::q3_vec(ps.origin);
+  out.view = gc::q3_vec(ps.view_angles);
+  out.velocity = gc::q3_vec(ps.velocity);
+  out.eye = static_cast<float>(ps.view_height);
+  out.health = static_cast<float>(ps.stats[gc::kQ3StatHealth]);
+  out.on_ground = ps.ground_entity != gc::kQ3EntityNone;
+  out.dead = ps.move_type == gc::kQ3MoveDead;
+  out.liquid = e->water_level <= 0                   ? 0
+               : (e->water_type & gc::kQ3Lava) != 0  ? ge::shooter::kContentsLava
+               : (e->water_type & gc::kQ3Slime) != 0 ? ge::shooter::kContentsSlime
+                                                     : ge::shooter::kContentsWater;
   return true;
 }
 
 bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at) {
   server::Q3Game& g = *of(game).serve.game;
-  server::Q3Ent* const e = alive_in(g, slot);
-  return e != nullptr && server::q3_stand_player(g, *e, at.origin, at.view, at.velocity);
+  server::Q3Ent* const e = playing_in(g, slot);
+  return e != nullptr && g.client_of(*e).ps.move_type != ge::classic::kQ3MoveDead &&
+         server::q3_stand_player(g, *e, at.origin, at.view, at.velocity);
 }
 
 }  // namespace shooters_edge::net
