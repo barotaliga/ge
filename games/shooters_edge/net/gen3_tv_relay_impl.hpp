@@ -225,6 +225,10 @@ void from_game(Gen3TvRelay<C>& r, int64_t now_us) {
       if (!e.text.starts_with("cs ")) r.eye_lines.push_back({-1, std::move(e.text)});
     } else if (e.kind == g3::ClientEvent::Kind::snapshot && end.stream.newest.valid) {
       const auto& snap = end.stream.newest;
+      r.last_bytes_us = now_us;
+      // Until the seat is in the game the server sends it empty snapshots: no match is in them, so
+      // a viewer shown one would see an empty level first.
+      if (snap.flags & g3::kSnapNotActive) continue;
       const int player = std::clamp(C::rider(snap.player), 0, int(r.eye_now.players.size()) - 1);
       C::eye(end.stream, snap, player, r.eye_now);
       std::vector<uint8_t> bytes;
@@ -241,7 +245,6 @@ void from_game(Gen3TvRelay<C>& r, int64_t now_us) {
       r.steps.push_back({now_ms, false, std::move(bytes)});
       r.eye_now.lines.clear();
       r.eye_last = r.eye_now;
-      r.last_bytes_us = now_us;
       r.eye_snapshots++;
       // Riding with nobody: ask for the next player, now and then.
       if (!C::riding(snap.player) && now_us - r.follow_asked_us >= 2'000'000) {
