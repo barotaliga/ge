@@ -1,9 +1,9 @@
 // A GAME'S LETTERS ALONE, DRAWN LARGE AS IT OPENS: where no cache is kept (a hub's page in a
 // browser, whose disk is gone with the page), the console's letters and the status bar's outlined
-// numbers are traced (letters.hpp) into a folder laid out as the cache's pictures are, and the
-// search path is told of it (`SearchPath::made_cache`), so every game's HUD, console and bar find
-// them where they already look. Nothing else is enhanced: tracing needs none of the grower's data,
-// which is larger than the page's whole program.
+// numbers are traced (classic/letters_traced.hpp) into a folder laid out as the cache's pictures
+// are, and the search path is told of it (`SearchPath::made_cache`), so every game's HUD, console
+// and bar find them where they already look. Nothing else is enhanced: tracing needs none of the
+// grower's data, which is larger than the page's whole program.
 //
 // ge:summary A game's letters traced into a small cache of their own as its files open (web pages)
 // ge:keywords letters_cache write_letters made_cache conchars bigchars num_ web viewer hub page

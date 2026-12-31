@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "assets/pcx.hpp"
-#include "shooters_edge/enhance/letters.hpp"
+#include "shooters_edge/classic/letters_traced.hpp"
 #include "vfs/pak.hpp"
 
 namespace ge::enhance {
@@ -140,8 +140,8 @@ assets::Image enhance_picture(const assets::Image& img, Lettering letters,
   if (img.width <= 0 || img.height <= 0) return {};
   const int scale = fitted_scale(img.width, img.height, o.scale);
   if (letters == Lettering::sheet && img.width % 16 == 0 && img.height % 16 == 0)
-    return trace_glyph_sheet(img, scale);
-  if (letters != Lettering::none) return trace_glyph(img, scale);
+    return classic::trace_glyph_sheet(img, scale);
+  if (letters != Lettering::none) return classic::trace_glyph(img, scale);
   return drawn_large(img, scale, o);
 }
 

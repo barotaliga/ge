@@ -84,7 +84,7 @@ void set_letters(const ClassicPen& pen, std::string_view text, float x, float y)
     if (text[i] == ' ') continue;
     const ui::Image& img = set.at(text[i]);
     ui::Box b;
-    b.rect = pen.at(x + xs[i], y, art.width_of(img), kCarvedLine);
+    b.rect = pen.at(x + xs[i], y, art.letter_width(img), kCarvedLine);
     b.image = &img;
     b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
     b.nearest = art.density <= 1;

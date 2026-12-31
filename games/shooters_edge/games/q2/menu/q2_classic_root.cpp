@@ -20,9 +20,12 @@ namespace ui = ge::ui;
 namespace {
 
 // The modern menu's row in the tags' capitals, or empty: "SINGLE PLAYER", where every letter is
-// cut; the rows the game's own plates say the same on keep them.
+// cut; the rows the game's own plates say the same on keep them
+// while the pictures are the pack's own size.
 std::string modern_tag(const ClassicArt& art, const ui::Item& it) {
-  if (!art.modern || it.id == "multi" || it.id == "quit") return {};
+  if (!art.modern) return {};
+  // The pack's own two say the same words; grown large, their letters are ragged beside ours.
+  if (art.density <= 1 && (it.id == "multi" || it.id == "quit")) return {};
   std::string caps = it.text;
   for (char& c : caps)
     if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
@@ -43,14 +46,17 @@ std::string_view plate_of(std::string_view id) {
   return {};
 }
 
-// The rows' pitch and the first one's classic y: 32 px apart (closer when they would not fit),
-// centred on the 240 px screen (classic y -20 to 220).
-float plate_pitch(int rows) {
-  return rows <= 0 ? kPlateTall : std::min(36.0f, std::floor(224.0f / static_cast<float>(rows)));
+// The rows' pitch and the first one's classic y: a few px between the plates (closer when they
+// would not fit), centred on the 240 px screen (classic y -20 to 220) and the `more` px a smaller
+// menu gives it.
+constexpr float kPitch = 36;
+float plate_pitch(int rows, float more) {
+  return rows <= 0 ? kPlateTall
+                   : std::min(kPitch, std::floor((224 + more) / static_cast<float>(rows)));
 }
-float plate_top(int rows) {
-  const float pitch = plate_pitch(rows);
-  return -20 + std::floor((240 - (pitch * static_cast<float>(rows - 1) + kPlateTall)) / 2);
+float plate_top(int rows, float more) {
+  const float tall = plate_pitch(rows, more) * static_cast<float>(rows - 1) + kPlateTall;
+  return -20 + std::floor((240 + more - tall) / 2);
 }
 
 // The way back is no plate, but RESUME on the modern menu's page in a match.
@@ -68,13 +74,14 @@ int plate_rows(const ui::Page& page) {
 }  // namespace
 
 ClassicLayout q2_root_layout(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
-  ClassicLayout l = classic_screen(art, width, height);
   const ui::Page& page = menu.top();
+  const int rows = plate_rows(page);
+  ClassicLayout l =
+      classic_page_screen(art, width, height, kPitch * static_cast<float>(rows) - 224);
   l.items.assign(page.items.size(), {});
   l.bands.assign(page.items.size(), -1);
-  const int rows = plate_rows(page);
-  const float pitch = plate_pitch(rows);
-  float y = plate_top(rows);
+  const float pitch = plate_pitch(rows, l.more_down);
+  float y = plate_top(rows, l.more_down);
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
     if (!plate(page, it)) continue;
@@ -94,7 +101,7 @@ ClassicLayout q2_root_layout(const ui::Menu& menu, const ClassicArt& art, int wi
 void draw_q2_root(const ClassicPen& pen, const ui::Page& page, double t) {
   const ClassicArt& art = pen.art;
   const ClassicLayout& l = pen.l;
-  const float top = plate_top(plate_rows(page));
+  const float top = plate_top(plate_rows(page), l.more_down);
   pen.picture(art.find("m_main_plaque"), kPlaqueX, top);
   if (const ui::Image* plaque = art.find("m_main_plaque"))
     pen.picture(art.find("m_main_logo"), kPlaqueX + 1, top + art.height_of(*plaque) + 4);

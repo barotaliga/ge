@@ -195,10 +195,11 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   // The metal is the banner's, shaded to GAME's tag (0x50 to 0x2c); the banner's frame with it.
   CHECK(pack.letters.at('_').rgba[0] == 0x2c);
   CHECK(std::abs(sm::banner_shade(pack) - 44.0f / 80.0f) < 1e-3f);
-  // The tag's ends, the space and the letters' cells edge to edge: 19 + 7 x 17 + 3 x 16 + 6 + 13.
+  // The tag's ends, the space and the letters' cells edge to edge: 19 + 7 x 17 + 3 x 16 + 6 + 13,
+  // less the bare px beside an S (1) and a T (2).
   std::vector<float> xs;
-  CHECK(sm::plate_layout(pack, "SELECT GAME", &xs) == 19 + 7 * 17 + 3 * 16 + 6 + 13);
-  CHECK(xs.size() == 13 && xs[0] == 0 && xs[1] == 19 && xs[2] == 36);
+  CHECK(sm::plate_layout(pack, "SELECT GAME", &xs) == 19 + 7 * 17 + 3 * 16 + 6 + 13 - 3);
+  CHECK(xs.size() == 13 && xs[0] == 0 && xs[1] == 19 && xs[2] == 35);
   CHECK(sm::plate_layout(pack, "Ab", nullptr) == 19 + 17 + 14 + 13);
   CHECK(sm::plate_layout(pack, "A!", nullptr) == 0);  // a letter no tag gives
   CHECK(sm::carved_width(art, "games") == 0 && sm::carved_width(pack, "games") == 205);
@@ -209,9 +210,9 @@ TEST(q2_s_menu_is_drawn_in_its_plates_and_banners) {
   // as wide as the pack's (196 px), the letters centred on it; wider for a longer title.
   std::vector<float> bx;
   CHECK(sm::banner_layout(pack, "DEMOS", &bx) == 275);
-  CHECK(bx.size() == 5 && bx[0] == 40 + std::floor((196 - (16 + 16 + 17 + 17 + 17)) / 2.0f));
+  CHECK(bx.size() == 5 && bx[0] == 40 + std::floor((196 - (16 + 16 + 17 + 17 + 17 - 1)) / 2.0f));
   CHECK(sm::banner_layout(pack, "TEXTURES AND MODELS", nullptr) ==
-        40 + 17 * 12 + 16 * 5 + 12 + 8 + 39);
+        40 + 17 * 12 + 16 * 5 + 12 + 8 + 39 - 6);
   CHECK(sm::banner_layout(art, "DEMOS", nullptr) == 0);  // no letters cut
 
   // A page under the root takes its banner; SELECT GAME's title is on a banner, its 10
