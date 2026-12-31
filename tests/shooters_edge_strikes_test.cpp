@@ -263,18 +263,30 @@ TEST(a_blast_by_a_curved_wall_is_thrown_into_the_room) {
   CHECK(off > 0 && off < 8 * br::kUnitM);
 }
 
-// The modern look turns the moment's lights down; a gun's flash and an explosion get theirs back.
+// The modern look turns the moment's lights down; a gun's flash, an explosion and
+// what flies from a gun get theirs back, a bolt's light reaching further.
 // The classic look's are the game's own.
-TEST(an_explosion_and_a_guns_flash_are_boosted_in_the_modern_look_alone) {
+TEST(what_a_shot_lights_is_boosted_in_the_modern_look_alone) {
   namespace fx = shooters_edge::effects;
-  fx::Light blast, gun, rocket;
+  fx::Light blast, gun, rocket, bolt, lamp;
   blast.group = fx::kLightExplosion, gun.group = fx::kLightMuzzle, rocket.group = fx::kLightRocket;
-  const std::vector<fx::Light> lights = {blast, gun, rocket};
+  bolt.group = fx::kLightShot;
+  const std::vector<fx::Light> lights = {blast, gun, rocket, bolt, lamp};
   std::vector<fx::Light> keep;
   const auto modern = cl::drawn_lights(lights, true, true, keep);
   CHECK(modern[0].boost == blast.boost * fx::kExplosionBoost);
   CHECK(modern[1].boost == gun.boost * fx::kMuzzleBoost);
-  CHECK(modern[2].boost == rocket.boost);
+  CHECK(modern[2].boost == rocket.boost * fx::kFlightBoost);
+  CHECK(modern[3].boost == bolt.boost * fx::kFlightBoost);
+  CHECK(modern[3].radius == bolt.radius * fx::kShotReach);
+  CHECK(modern[4].boost == lamp.boost && modern[4].radius == lamp.radius);
+  // r_fx_lights_reach 0: as bright, but no further than the games' own.
+  std::vector<fx::Light> far = lights;
+  for (fx::Light& l : far) l.radius = 50;
+  const auto held = cl::drawn_lights(far, true, true, keep, false);
+  CHECK(held[0].radius == fx::kGameBlastReachM && held[2].radius == fx::kGameShotReachM);
+  CHECK(held[3].radius == fx::kGameShotReachM && held[4].radius == 50);
+  CHECK(held[2].boost == rocket.boost * fx::kFlightBoost);
   const auto classic = cl::drawn_lights(lights, false, true, keep);
   CHECK(classic.data() == lights.data());
 }

@@ -237,19 +237,30 @@ bool set_knob(BlastLook& look, std::string_view name, double value) {
   return false;
 }
 
-double burn_time(const Blast& b) {
-  const BlastLook& k = look_of(b);
-  return k.fire > 0 ? kBurnOver * k.fire_s : 0;
+BlastLook made_look(const Blast& b) { return apply_nature(look_of(b), nature_of(b.seed, b.vary)); }
+
+namespace {
+
+double burn_of(const BlastLook& k) { return k.fire > 0 ? kBurnOver * k.fire_s : 0; }
+
+}  // namespace
+
+double blast_life(const Blast& b, const BlastLook& k) {
+  const double speed = std::clamp(b.smoke_speed, kSmokeSpeedMin, kSmokeSpeedMax);
+  return std::max(k.smoke_s * std::sqrt(b.scale) / speed, burn_of(k));
 }
 
-double blast_life(const Blast& b) {
-  const double speed = std::clamp(b.smoke_speed, kSmokeSpeedMin, kSmokeSpeedMax);
-  return std::max(look_of(b).smoke_s * std::sqrt(b.scale) / speed, burn_time(b));
-}
+double burn_time(const Blast& b) { return burn_of(made_look(b)); }
+
+double blast_life(const Blast& b) { return blast_life(b, made_look(b)); }
 
 Fireball fireball_at(const Blast& b, double now_s) {
-  const BlastLook& k = look_of(b);
-  const double t = age_of(b, now_s), life = blast_life(b);
+  const BlastNature nature = nature_of(b.seed, b.vary);
+  return fireball_at(b, nature, apply_nature(look_of(b), nature), now_s);
+}
+
+Fireball fireball_at(const Blast& b, const BlastNature& nature, const BlastLook& k, double now_s) {
+  const double t = age_of(b, now_s), life = blast_life(b, k);
   Fireball f{};
   f.age_s = t;
   f.alive = t >= 0 && t < life;
@@ -259,16 +270,34 @@ Fireball fireball_at(const Blast& b, double now_s) {
   f.radius_m = big * std::sqrt(-lm::expm1(-tc / (k.grow_s * std::sqrt(b.scale)))) -
                big * k.smoke_grow * lm::expm1(-tc / 1.6);
   f.radius_m = std::max(f.radius_m, 0.05 * big);
-  // Hot air rises: slowly at first, then steadily.
-  const double lift = big * k.rise * tc * tc / (tc + 0.7);
+  // Hot air rises: slowly at first, then steadily; and blows its own way as it does.
+  const double gone = big * tc * tc / (tc + 0.7);
   const double out = b.on_surface ? big / 3 : 0;
   for (int i = 0; i < 3; ++i) f.centre[i] = b.at[i] + out * b.normal[i];
-  f.centre[1] += lift;
+  f.centre[1] += k.rise * gone;
+  f.centre[0] += nature.drift[0] * gone;
+  f.centre[2] += nature.drift[1] * gone;
   // Thrown (a muzzle's puff): carried on, slowing in the air.
   const double carried = -kBlastDragS * lm::expm1(-tc / kBlastDragS);
   for (int i = 0; i < 3; ++i) f.centre[i] += b.v[i] * carried;
-  const double burnt = kBurnPace * tc - kFlashS * lm::expm1(-tc / kFlashOverS);
-  const double burn = burn_time(b);
+  // Among what is around it. Unfelt, that is the surface it went off against.
+  BlastRoom bare;
+  if (!b.room.felt) {
+    const double up[3] = {0, 1, 0}, any[3] = {1, 0, 0};
+    room_frame(b.on_surface ? b.normal : up, any, bare.axis);
+    for (int i = 0; i < 3; ++i) bare.from[i] = b.at[i];
+    if (b.on_surface) bare.wall[1] = 0;
+  }
+  const BlastRoom& room = b.room.felt ? b.room : bare;
+  const BallFit fit = fit_ball(room, f.centre, f.radius_m, nature.lean);
+  for (int i = 0; i < 3; ++i) {
+    f.centre[i] = fit.centre[i];
+    f.half[i] = fit.half[i];
+    for (int j = 0; j < 3; ++j) f.axis[i][j] = room.axis[i][j];
+  }
+  const double burnt =
+      kBurnPace * tc - kFlashS * lm::expm1(-tc / (kFlashOverS * nature.flash_long));
+  const double burn = burn_of(k);
   f.core_k = k.cool_k + (k.core_k - k.cool_k) * lm::exp(-burnt / k.cool_s);
   // What has gone cold is smoke's to show: the last of it is out by `burn`.
   f.fire =
@@ -278,8 +307,14 @@ Fireball fireball_at(const Blast& b, double now_s) {
 }
 
 Fireball fireball_among(std::span<const Blast> blasts, size_t which, double now_s) {
+  const BlastNature n = nature_among(blasts, which);
   const Blast& b = blasts[which];
-  Fireball f = fireball_at(b, now_s);
+  return fireball_among(blasts, which, fireball_at(b, n, apply_nature(look_of(b), n), now_s),
+                        now_s);
+}
+
+const Blast* whole_of(std::span<const Blast> blasts, size_t which) {
+  const Blast& b = blasts[which];
   const double own = look_of(b).radius_m * b.scale;
   const Blast* whole = nullptr;
   for (const Blast& o : blasts) {
@@ -292,6 +327,23 @@ Fireball fireball_among(std::span<const Blast> blasts, size_t which, double now_
     if (d2 > big * big) continue;
     whole = &o;
   }
+  return whole;
+}
+
+BlastNature nature_among(std::span<const Blast> blasts, size_t which) {
+  const Blast& b = blasts[which];
+  BlastNature n = nature_of(b.seed, b.vary);
+  if (b.vary > 0) {
+    if (const Blast* whole = whole_of(blasts, which)) {
+      made_of_the_same(n, nature_of(whole->seed, whole->vary));
+    }
+  }
+  return n;
+}
+
+Fireball fireball_among(std::span<const Blast> blasts, size_t which, Fireball f, double now_s) {
+  const Blast& b = blasts[which];
+  const Blast* whole = whole_of(blasts, which);
   if (!whole) return f;
   const Fireball w = fireball_at(*whole, now_s);
   f.core_k = std::min(f.core_k, w.core_k);
@@ -305,7 +357,7 @@ Flash flash_at(const Blast& b, double now_s) {
   const Fireball f = fireball_at(b, now_s);
   Flash out{};
   for (int i = 0; i < 3; ++i) out.at[i] = f.centre[i];
-  const BlastLook& k = look_of(b);
+  const BlastLook k = made_look(b);
   // As hot as the ball shows: the renderer's gas cools with its burning share too, so the room goes
   // orange and dark with the fire in it, not after it.
   const double left = k.fire > 0 ? f.fire / k.fire : 0;
@@ -324,11 +376,16 @@ Flash flash_at(const Blast& b, double now_s) {
 }
 
 size_t blast_births_max(const BlastLook& k, double scale) {
-  return size_t{scaled(k.sparks, scale)} + scaled(k.debris, scale);
+  // Rounded up at each step a nature rounds at.
+  const auto most = [&](uint32_t n) {
+    return n == 0 ? size_t{0}
+                  : size_t{scaled(static_cast<uint32_t>(std::ceil(n * kMostThrown)), scale)} + 1;
+  };
+  return most(k.sparks) + most(k.debris);
 }
 
 size_t blast_births(const Blast& b, std::span<Spark> out) {
-  const BlastLook& k = look_of(b);
+  const BlastLook k = made_look(b);
   core::Rng rng = core::make_rng(b.seed ^ kBirthSalt);
   const double big = k.radius_m * b.scale, root = std::sqrt(b.scale);
   size_t n = 0;

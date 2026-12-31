@@ -2582,6 +2582,11 @@ fn coarse_view() -> bool {
   return second_view() && frame.planes[4].x > 0.5;
 }
 
+// A mirror of the level alone (Options::mirror_level): none of the moment's lights in it.
+fn still_view() -> bool {
+  return second_view() && frame.planes[4].y > 0.5;
+}
+
 // THE FRAGMENT STAGE, AN ENTRY A LOOK. A pipeline's entry reaches only its own look's code, so the
 // source a GPU's compiler is handed for it holds nothing of another look (the shader compiler
 // emits what an entry reaches, and no more): `fs_lit` the modern look lit in real time (its usual
@@ -3467,7 +3472,10 @@ fn fs_modern(io: ModernIo) -> FsOut {
     return modern_fogged(in, f.out);
   }
   let c = carried(in, f);
-  let moment = modern_dynamic_light(in.world, c.n, c.own, disc_spin(in.clip.xy), in.clip.xy);
+  var moment = vec3f();
+  if (!still_view()) {
+    moment = modern_dynamic_light(in.world, c.n, c.own, disc_spin(in.clip.xy), in.clip.xy);
+  }
   return modern_fogged(in, carried_out(in, f, c, moment, carried_sky(in, f, c)));
 }
 @fragment
