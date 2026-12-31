@@ -524,6 +524,9 @@ TEST(quake_iis_player_is_stood_where_a_recording_began) {
   }
   const cl::PlayerState now = cl::player_state(l);
   CHECK(std::abs(now.origin.x - 200) < 0.2f && std::abs(now.origin.y + 200) < 0.2f);
+  const sh::Vec3f seen = shooters_edge::server::q2_of(*l.rules)->players[0].view_angles;
   CHECK_MSG(std::abs(l.view.x - 10) < 0.02f && std::abs(l.view.y - 45) < 0.02f,
             std::to_string(l.view.x) + " " + std::to_string(l.view.y));
+  CHECK_MSG(std::abs(seen.x - 10) < 0.02f && std::abs(seen.y - 45) < 0.02f,
+            std::to_string(seen.x) + " " + std::to_string(seen.y));
 }

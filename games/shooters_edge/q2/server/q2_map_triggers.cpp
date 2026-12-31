@@ -63,12 +63,12 @@ bool stand_player(Q2Server& s, int slot, sh::Vec3f origin, sh::Vec3f angles, sh:
   pack(p.move.velocity, velocity);
   p.move.flags &= static_cast<uint16_t>(~ge::classic::kSqTimeTeleport);
   p.move.time = 0;
-  // The client names the very view from here on: nothing between it and the player's, and no turn
-  // told (one told a step later would turn what the player has done meanwhile).
+  // The client names this very view from here on: the offset stays the one he has been told, and no
+  // turn is told (one told a step later would turn what he has done meanwhile).
   face(p, angles);
   for (int k = 0; k < 3; k++) {
-    p.cmd_angles[k] = p.forced_angles[k];
-    p.move.delta_angles[k] = p.told_delta[k] = 0;
+    p.move.delta_angles[k] = p.told_delta[k];
+    p.cmd_angles[k] = static_cast<int16_t>(p.forced_angles[k] - p.told_delta[k]);
   }
   p.forced = p.turned = false;
   p.ground = -1;  // the move finds the floor
