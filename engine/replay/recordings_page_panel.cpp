@@ -49,7 +49,9 @@ std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts
       told[i] = true;
       players.push_back(static_cast<int>(i));
       if (p.spectator)
-        out.push_back({.cells = {page.plain(p.name), "watched", "", "", ""}, .faded = true});
+        out.push_back({.cells = {page.plain(p.name), "watched", "",
+                                 p.ping == kNoFigure ? "" : number(p.ping), ""},
+                       .faded = true});
       else
         out.push_back({.cells = {in + page.plain(p.name), number(p.score), number(p.deaths),
                                  number(p.ping), number(p.minutes)}});

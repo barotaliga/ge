@@ -243,8 +243,10 @@ void cut_to(Demo& demo, int64_t from_ms, int64_t to_ms, std::vector<int>* places
   if (demo.players)
     std::erase_if(*demo.players, [&](Player& p) {
       if (!p.present) return false;
-      std::erase_if(*p.present,
-                    [&](Stretch& s) { return !into(s.from_ms, s.to_ms, from_ms, to_ms); });
+      std::erase_if(*p.present, [&](Stretch& s) {
+        if (s.to_ms > to_ms) s.ping_ms.reset();  // the last one was told later
+        return !into(s.from_ms, s.to_ms, from_ms, to_ms);
+      });
       if (!p.present->empty()) return false;
       for (const Match& m : known(demo.matches))
         for (const MatchPlayer& row : known(m.players))

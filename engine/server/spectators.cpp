@@ -18,6 +18,8 @@ void server_tv_open(ServerTv& t, const Server& s, net::Transport& transport) {
   tc.delay_ms = static_cast<int64_t>(core::num::round(c.tv_delay_s * 1000));
   tc.max_viewers = c.tv_max_viewers;
   tc.game = s.game != nullptr ? s.game->binary : "";
+  // A match that names its game itself is still this server's own.
+  if (s.game != nullptr) tc.shows = s.game->plays_recording_of;
   // Every link the net node takes: the TV node turns a viewer past the cap away with the reason.
   tv::tv_host_init(t.host, tc, transport, kMaxClients, uint64_t{c.seed} * 7919u + 11u);
   if (s.port != nullptr)

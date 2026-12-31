@@ -121,6 +121,10 @@ motion stays, so the mouse never goes dead). Because each event is
 stamped with its time on the backend's clock, a game that wants mouse input sampled at its own
 rate (a usercmd per server tick) can split the frame's events by time; the log keeps the stamps.
 
+On a Mac a program beside the game can hold every press, and the movement behind it, on its way to the
+window (a window snapper's event tap: 35 to 42 ms a click measured). `held_presses.hpp` tells that
+from the game's own long pictures, and the controls deck says it once in the console.
+
 **Who has the mouse** (`input/mouse_capture.hpp`): the look takes the pointer the moment its
 window gets the focus (a click on the window or on the app's icon in the Dock or the taskbar, an
 alt-tab back), with no second click in the window, and gives it back only for what the game's
