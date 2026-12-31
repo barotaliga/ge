@@ -188,7 +188,7 @@ void server_preview(const void* art, ui::DrawList& list, ServersPage& page,
 }
 
 ui::Rect figure(const OwnLookFrame& frame) {
-  return field_of(frame).place(rtcw_window_box(kFigure, frame.size));
+  return field_of(frame).place(rtcw_window_box(kFigure, frame));
 }
 
 const ClassicArt* lists(const void* art) {
