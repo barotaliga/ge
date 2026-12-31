@@ -155,17 +155,20 @@ TEST(one_answer_every_twenty_seconds) {
 TEST(a_classic_book_holds_the_window_settings) {
   gc::Console con{false};
   gc::Cvar& ce = con.cvars().add({.name = "r_enhance", .fallback = "1", .flags = gc::kArchive});
+  gc::Cvar& mirrors =
+      con.cvars().add({.name = "r_mirrors", .fallback = "1", .flags = gc::kArchive});
   gc::Rulesets r(con);
   r.set_book(cl::q2_rulesets());
   con.execute("ruleset duel");
   r.update();
-  CHECK(ce.value == "0");
+  CHECK(ce.value == "1");       // the modern picture is allowed,
+  CHECK(mirrors.value == "2");  // its mirrors showing the level alone
   con.clear_output();
-  con.execute("r_enhance 1");
-  CHECK(ce.value == "0");
+  con.execute("r_mirrors 1");
+  CHECK(mirrors.value == "2");
   bool said = false;
   for (const std::string& l : con.output())
-    said = said || l.find("r_enhance is locked by the duel ruleset.") != std::string::npos;
+    said = said || l.find("r_mirrors is locked by the duel ruleset.") != std::string::npos;
   CHECK(said);
 }
 
