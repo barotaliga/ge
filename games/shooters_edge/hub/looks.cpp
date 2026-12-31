@@ -78,11 +78,6 @@ Boards& boards() {
   return b;
 }
 
-const cl::HubBoard* board_of(std::string_view game) {
-  const auto* g = shooters_edge::profiles::find_game(game);
-  return g == nullptr ? nullptr : cl::adapter_of(*g).hub_board;
-}
-
 void read_board(std::string_view content, cl::SearchPath& files, std::string_view game,
                 ge::hub::GameSkin& out) {
   const cl::HubBoard* board = board_of(game);
@@ -110,6 +105,11 @@ void read_board(std::string_view content, cl::SearchPath& files, std::string_vie
 }
 
 }  // namespace
+
+const cl::HubBoard* board_of(std::string_view game) {
+  const auto* g = shooters_edge::profiles::find_game(game);
+  return g == nullptr ? nullptr : cl::adapter_of(*g).hub_board;
+}
 
 const HubLook* hub_look(std::string_view game) {
   for (const HubLook& l : kHubLooks)

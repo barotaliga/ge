@@ -20,6 +20,7 @@
 #include <string_view>
 
 #include "hub/skin.hpp"
+#include "shooters_edge/client/hub_board.hpp"
 
 namespace shooters_edge::hub {
 
@@ -27,5 +28,9 @@ namespace shooters_edge::hub {
 // `more`: something is still being made, so ask again.
 bool hub_fine_skin(std::string_view content, std::string_view game, ge::hub::GameSkin& skin,
                    bool& more);
+
+// Whether `board`'s picture `name` is a sheet of letters, by the board's word or its file's name: a
+// panel can be as large as a sheet, so its size does not tell.
+bool is_letters(const client::HubBoard& board, std::string_view name);
 
 }  // namespace shooters_edge::hub

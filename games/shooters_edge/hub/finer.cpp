@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 
 #include "assets/image.hpp"
@@ -176,12 +177,12 @@ void add_map(const client::SearchPath& files, const std::string& name, FinerName
     if (!t.sky && !t.name.empty()) texture(out, t.name);
 }
 
-// Every file of `at` that ends ".png", into `out` by its path below `dir`.
-void add_folder(const fs::path& dir, const fs::path& at, std::vector<std::string>& out) {
+// Every file of `at` that ends ".png", into `out` by its path below `dir`; one it has stays.
+void add_folder(const fs::path& dir, const fs::path& at, std::map<std::string, fs::path>& out) {
   std::error_code ec;
   for (fs::directory_iterator it(dir / at, ec), end; !ec && it != end; it.increment(ec))
     if (it->path().extension() == ".png")
-      out.push_back((at / it->path().filename()).generic_string());
+      out.try_emplace((at / it->path().filename()).generic_string(), dir);
 }
 
 }  // namespace
@@ -207,32 +208,44 @@ FinerNames finer_names(const client::SearchPath& files, std::span<const std::str
   return out;
 }
 
-std::vector<std::string> finer_paths(const fs::path& dir, const FinerNames& of) {
-  std::vector<std::string> out;
+std::vector<FinerPath> finer_paths(const fs::path& dir, const FinerNames& of) {
+  const std::vector<fs::path> dirs = ge::classic::program_dirs(dir);
+  std::map<std::string, fs::path> found;  // a path and the first folder that has it
   std::error_code ec;
+  // The first folder that holds `at`; null when none does.
+  const auto holds = [&](const fs::path& at) -> const fs::path* {
+    for (const fs::path& d : dirs)
+      if (fs::exists(d / at, ec)) return &d;
+    return nullptr;
+  };
   const fs::path pictures = fs::path("pictures") / "enhanced";
-  if (of.every_picture) add_folder(dir, pictures, out);
+  if (of.every_picture)
+    for (const fs::path& d : dirs) add_folder(d, pictures, found);
   for (const std::string& p : of.pictures)
-    if (const fs::path at = pictures / (p + ".png"); fs::is_regular_file(dir / at, ec))
-      out.push_back(at.generic_string());
+    if (const fs::path at = pictures / (p + ".png"); const fs::path* d = holds(at))
+      found.try_emplace(at.generic_string(), *d);
   for (const std::string& t : of.textures) {
     // The colours first: a relief or a glow without them is of no use.
     const fs::path at = fs::path("textures") / t;
-    if (!fs::is_regular_file(dir / at / "albedo.png", ec)) continue;
+    const fs::path* d = holds(at / "albedo.png");
+    if (d == nullptr) continue;
     for (const char* file : {"albedo.png", ge::classic::kReliefFile, "emissive.png"})
-      if (fs::is_regular_file(dir / at / file, ec)) out.push_back((at / file).generic_string());
+      if (fs::is_regular_file(*d / at / file, ec))
+        found.try_emplace((at / file).generic_string(), *d);
   }
-  for (const std::string& f : of.folders) add_folder(dir, f, out);
-  std::ranges::sort(out);
-  const auto twice = std::ranges::unique(out);
-  out.erase(twice.begin(), twice.end());
+  for (const std::string& f : of.folders)
+    if (const fs::path* d = holds(f)) add_folder(*d, f, found);
+  std::vector<FinerPath> out;
+  out.reserve(found.size());
+  for (auto& [path, under] : found) out.push_back({std::move(under), path});
   return out;
 }
 
-FinerFiles finer_of(const fs::path& dir, std::string_view id, std::span<const std::string> paths) {
+FinerFiles finer_of(std::string_view id, std::span<const FinerPath> paths) {
   FinerFiles out(paths.size());
-  ge::core::run_pieces(paths.size(), {.beside_a_game = true}, {},
-                       [&](size_t i) { out[i] = {short_name(paths[i]), kept(dir, id, paths[i])}; });
+  ge::core::run_pieces(paths.size(), {.beside_a_game = true}, {}, [&](size_t i) {
+    out[i] = {short_name(paths[i].path), kept(paths[i].under, id, paths[i].path)};
+  });
   std::erase_if(out, [](const auto& f) { return f.second.empty(); });
   return out;
 }
@@ -251,7 +264,7 @@ bool hub_finer_files(std::string_view content, std::string_view game,
   // Asked before the cache is read, so what is made in between is asked for again.
   more = hub_enhancer().making(g->id);
   if (const fs::path dir = ge::classic::content_cache(files); !dir.empty())
-    out = finer_of(dir, pf::content_of(*g).id, finer_paths(dir, of));
+    out = finer_of(pf::content_of(*g).id, finer_paths(dir, of));
   return more || !out.empty();
 }
 
