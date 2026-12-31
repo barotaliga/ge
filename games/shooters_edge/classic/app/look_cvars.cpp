@@ -68,6 +68,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
       "1");
   ge::classic::classic_mode(gr::add_blast_cvars(cv, picture.smoke_speed, gc::kArchive));
   bind(cv,
+       {.name = "r_explosions_bend",
+        .flags = gc::kArchive,
+        .help = "What the fire of an explosion bends to, with r_explosions on.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 2,
+        .values = "0: only the surface it went off against; 1: the walls, floors, roofs and doors "
+                  "round it (as every competition ruleset has it, so a blast tells nothing of who "
+                  "stands by it); 2: the players and monsters beside it too (the default)",
+        .related = "r_explosions r_explosions_smoke_speed"},
+       &picture.explosions_bend);
+  bind(cv,
        {.name = "scr_centertime",
         .flags = gc::kArchive,
         .help = "How long a message in the middle of the screen stays, in seconds.",

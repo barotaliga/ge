@@ -1,7 +1,8 @@
 // Recorded games opened and read frame by frame (demo.hpp): the wrappings peeled (a packed file, a
-// game's own archive (demo_archive.hpp), a series, the replay file), then each game module asked
-// whether the recording is of its format (client_module.hpp's demo_begin, then demo_begin_last for
-// the formats told only by their first bytes), and its reader asked for each frame.
+// game's own archive or packing (demo_archive.hpp), a series, the replay file), then each game
+// module asked whether the recording is of its format (client_module.hpp's demo_begin, then
+// demo_begin_last for the formats told only by their first bytes), and its reader asked for each
+// frame.
 //
 // ge:summary The demo file opened: wrappings peeled, the game's reader picked, its frames read
 // ge:keywords open_demo next_frame demo_series_next detect gzip dzip series ged demo_begin_last
@@ -82,6 +83,12 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
     bytes = std::move(plain);
     out.archive = archive->word;
     out.inner_name = std::move(name);
+  }
+  if (const DemoPacking* packing = demo_packing_of(bytes); packing != nullptr) {
+    std::vector<uint8_t> plain;
+    if (!packing->unpack(bytes, plain, error)) return false;
+    bytes = std::move(plain);
+    out.archive = packing->word;
   }
   if (ge::replay::is_series(bytes)) {  // a demo series (.geds): its first recording, the rest kept
     ge::replay::SeriesView view;

@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/sha256.hpp"
 #include "replay/demo_name.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
 #include "shooters_edge/client/demos/demo_board.hpp"
@@ -23,6 +24,7 @@
 #include "shooters_edge/games/q1/client/ktx_stats.hpp"
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 #include "shooters_edge/games/q1/client/qw_tables.hpp"
+#include "shooters_edge/games/q1/net/mvdz.hpp"
 #include "shooters_edge/profiles/words.hpp"
 
 namespace shooters_edge::client {
@@ -293,10 +295,10 @@ class QwWords final : public DemoWords {
   bool seen_ = false;  // the server's settings came
 };
 
-constexpr std::string_view kEndings[] = {".mvd", ".qwd", ".mvdv", ".qwdv", ".qwz"};
+constexpr std::string_view kEndings[] = {".mvd", ".qwd", ".mvdv", ".qwdv", ".mvdz", ".qwz"};
 
 bool mine(std::span<const uint8_t> bytes, std::string_view name) {
-  return demo_ending(name, kEndings) || is_multiview(bytes);
+  return demo_ending(name, kEndings) || is_multiview(bytes) || net::is_mvdz(bytes);
 }
 
 bool read(std::span<const uint8_t> bytes, std::string_view name, md::Demo& out,
@@ -311,6 +313,13 @@ bool read(std::span<const uint8_t> bytes, std::string_view name, md::Demo& out,
     }
     error = "it is packed by Qizmo, and only Qizmo unpacks it; unpack it to a .qwd first";
     return false;
+  }
+  if (net::is_mvdz(bytes)) {
+    std::vector<uint8_t> plain;
+    if (!net::mvdz_unpack(bytes, plain, error)) return false;
+    out.content_sha256 = ge::assets::sha256_hex(plain);  // the .mvd's, whichever way it is kept
+    if (name.ends_with('z')) name.remove_suffix(1);
+    return read_demo_metadata(plain, name, out, error);
   }
   return read_demo_metadata(bytes, name, out, error);
 }

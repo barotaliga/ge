@@ -1,6 +1,6 @@
 // LAB `se-demo-pack`: RECORDINGS PACKED, AND PLAYED OUT OF ARCHIVES. A team match of bots on the
 // fixture halls (bot/q1/match.hpp) is recorded twice, once plainly as a multiview recording and
-// once packed as it goes (`.mvdz`: games/q1/net/qw_record.hpp over engine/vfs/zstd.hpp); the packed
+// once packed as it goes (games/q1/net/qw_record.hpp over engine/vfs/zstd.hpp); the packed
 // file must unpack to the plain one's bytes exactly. The plain recording is then wrapped every way
 // a player may hand it over (gzip, zstd, xz, tar.gz, tar.xz, zip, zip of zstd, 7z, bzip2, tar.bz2,
 // LHA, Dzip, each with a readme beside it where an archive can hold two) and played by the demo
@@ -15,7 +15,7 @@
 // moved pin does not fail it).
 //
 // ge:summary Lab: recordings packed as they go, played out of every archive, the codecs measured
-// ge:keywords lab se-demo-pack packed-demo mvdz qwdz zstd xz 7z zip tar-gz codec ratio speed
+// ge:keywords lab se-demo-pack packed-demo qwdz zstd xz 7z zip tar-gz codec ratio speed
 // ge:keywords pack unpack long-window level choose archive bzip2 lha lzh rar dzip dz
 // ge:skill shooter vfs labs
 #include <algorithm>
@@ -157,14 +157,14 @@ void run(gl::Lab& lab) {
   const std::vector<uint8_t> readme = {'n', 'o', 't', 'e', 's'};
   const std::vector<std::pair<std::string, std::vector<uint8_t>>> wrapped = {
       {"plain .mvd", mvd},
-      {".mvdz (packed as recorded)", packed.mvd},
+      {".mvd.zst (packed as recorded)", packed.mvd},
       {".mvd.gz", vfs::write_gzip(mvd, "match.mvd")},
       {".mvd.zst", vfs::zstd_pack(mvd, {3, 0, false})},
       {".mvd.xz", vfs::xz_pack(mvd, 6)},
       {".tar.gz", vfs::write_gzip(vfs::write_tar({{"README", readme}, {"match.mvd", mvd}}))},
       {".tar.xz", vfs::xz_pack(vfs::write_tar({{"match.mvd", mvd}}), 6)},
       {".zip", vfs::write_stored_zip({{"readme.txt", readme}, {"demos/match.mvd", mvd}})},
-      {".zip of .mvdz", vfs::write_stored_zip({{"match.mvdz", packed.mvd}})},
+      {".zip of .mvd.zst", vfs::write_stored_zip({{"match.mvd.zst", packed.mvd}})},
       {".7z", vfs::write_7z("match.mvd", mvd, 6)},
       {".mvd.bz2", vfs::bzip2_pack(mvd)},
       {".tar.bz2", vfs::bzip2_pack(vfs::write_tar({{"match.mvd", mvd}}))},
@@ -310,7 +310,7 @@ void run(gl::Lab& lab) {
        "it unpacks.",
        "zstd long up and to the right of xz: as small or nearly, many times faster to unpack", in},
       gl::to_picture(gl::line_chart(scatter).plot), gl::Det::measured);
-  lab.attach("match.mvdz", packed.mvd, gl::Det::measured);
+  lab.attach("match.mvd.zst", packed.mvd, gl::Det::measured);
 }
 
 const gl::LabSpec kSpec{

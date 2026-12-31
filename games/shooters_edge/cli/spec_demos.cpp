@@ -15,6 +15,7 @@
 #include "shooters_edge/cli/hotspots.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -47,6 +48,7 @@
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
 #include "shooters_edge/client/demos/demo_export.hpp"
 #include "shooters_edge/client/demos/demo_facts.hpp"
@@ -64,7 +66,6 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/view/hand.hpp"
-#include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
 
 namespace shooters_edge::cli {
@@ -281,14 +282,10 @@ int cmd_demos_pack(gc::Ctx& ctx) {
   if (!read_bytes(file, bytes))
     return gc::refuse(ctx, 1, "cannot read " + file.string(), "check the file's permissions");
   const size_t on_disk = bytes.size();
-  if (ge::vfs::wrapping_of(bytes) != ge::vfs::Wrapping::none) {
-    ge::vfs::Unpacked u;
-    std::string error;
-    if (!ge::vfs::unpack_one(std::move(bytes), u, error))
-      return gc::refuse(ctx, 1, file.string() + " does not unpack: " + error,
-                        "secli demos (pick another)");
-    bytes = std::move(u.bytes);
-  }
+  std::string error;
+  if (!client::unwrap_recording(bytes, error))
+    return gc::refuse(ctx, 1, file.string() + " does not unpack: " + error,
+                      "secli demos (pick another)");
   if (ge::replay::is_stream(bytes))
     return gc::refuse(ctx, 1, file.string() + " is already a replay file",
                       "secli demos unpack " + ctx.words[0]);
@@ -297,7 +294,6 @@ int cmd_demos_pack(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, out.string() + " is already there",
                       "delete or rename it, then pack again");
   std::vector<uint8_t> packed, back;
-  std::string error;
   client::DemoPackReport rep;
   client::DemoPackOptions options;
   options.name = file.filename().generic_string();
@@ -459,6 +455,23 @@ int cmd_demos_timeline(gc::Ctx& ctx) {
                     "secli demos timeline " + ctx.words[0] + " --json gives every mark");
 }
 
+// The recording in `file` when it is of format `to` already, byte for byte: out of its packing, or
+// out of a replay file that holds one whole.
+bool recording_as_is(std::vector<uint8_t> file, client::DemoFormat to, std::vector<uint8_t>& out) {
+  std::string why;
+  if (!client::unwrap_recording(file, why)) return false;
+  if (ge::replay::is_stream(file)) {
+    std::vector<uint8_t> plain;
+    if (!client::unpack_demo(file, plain, why)) return false;
+    file = std::move(plain);
+  }
+  client::Demo d;
+  if (!client::open_demo(file, d, why) || d.state.format != to || !d.multiview_source.empty())
+    return false;
+  out = std::move(file);
+  return true;
+}
+
 int cmd_demos_convert(gc::Ctx& ctx) {
   if (ctx.words.size() != 2)
     return gc::refuse(ctx, 2, "demos convert takes a recording and the file to write",
@@ -483,17 +496,30 @@ int cmd_demos_convert(gc::Ctx& ctx) {
   std::vector<uint8_t> converted;
   client::ConvertNotes notes;
   std::string error;
-  if (!client::convert_demo(std::move(bytes), to, {}, converted, notes, error))
+  // A recording already of the format asked for is written as it is: only its packing changes.
+  if (!recording_as_is(bytes, to, converted) &&
+      !client::convert_demo(std::move(bytes), to, {}, converted, notes, error))
     return gc::refuse(ctx, 1, file.filename().string() + " does not convert: " + error,
                       "secli demos convert <a .dem> <name>.mvd");
-  const std::string ext = out.extension().string();
-  const bool packed = ext.size() == 5 && (ext.back() == 'z' || ext.back() == 'Z');
-  if (packed) converted = ge::vfs::zstd_pack(converted);
+  std::string ext = out.extension().string();
+  for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  if (const client::DemoPacking* packing =
+          client::demo_packing_by_ending(std::string_view(ext).substr(1));
+      packing != nullptr) {
+    std::vector<uint8_t> packed;
+    if (!packing->pack(converted, packed, error))
+      return gc::refuse(ctx, 1, file.filename().string() + " does not pack: " + error,
+                        "report it with the file; nothing was written");
+    converted = std::move(packed);
+  } else if (ext.size() == 5 && ext.back() == 'z') {
+    converted = ge::vfs::zstd_pack(converted);
+  }
   if (!write_bytes(out, converted))
     return gc::refuse(ctx, 1, "cannot write " + out.string(), "check the folder's permissions");
   std::vector<std::string> dropped, rewritten;
-  std::string text = out.string() + "  " + kib(converted.size()) + ", " +
-                     std::to_string(notes.frames) + " frames\n";
+  std::string text = out.string() + "  " + kib(converted.size()) +
+                     (notes.frames > 0 ? ", " + std::to_string(notes.frames) + " frames" : "") +
+                     "\n";
   for (const auto& [what, n] : notes.dropped) {
     dropped.push_back(
         json_obj({{"what", json_str(what)}, {"count", json_num(static_cast<long long>(n))}}));
@@ -518,17 +544,21 @@ int cmd_demos_convert(gc::Ctx& ctx) {
 
 int cmd_demos_unpack(gc::Ctx& ctx) {
   if (ctx.words.size() != 1)
-    return gc::refuse(ctx, 2, "demos unpack takes one replay file's name or file",
+    return gc::refuse(ctx, 2, "demos unpack takes one packed recording's name or file",
                       "secli demos (lists them)");
   if (!gc::need_places(ctx)) return 1;
   fs::path file = find_demo_file(ctx, ctx.words[0] + ".ged");
   if (file.empty()) file = find_demo_file(ctx, ctx.words[0]);
   std::vector<uint8_t> bytes;
-  if (file.empty() || !read_bytes(file, bytes) || !ge::replay::is_stream(bytes))
-    return gc::refuse(ctx, 1, "no replay file is called '" + ctx.words[0] + "'", "secli demos");
+  const client::DemoPacking* packing = nullptr;
+  if (!file.empty() && read_bytes(file, bytes)) packing = client::demo_packing_of(bytes);
+  if (packing == nullptr && !ge::replay::is_stream(bytes))
+    return gc::refuse(ctx, 1, "no packed recording is called '" + ctx.words[0] + "'",
+                      "secli demos");
   std::vector<uint8_t> plain;
   std::string cut;
-  if (!client::unpack_demo(bytes, plain, cut))
+  if (packing != nullptr ? !packing->unpack(bytes, plain, cut)
+                         : !client::unpack_demo(bytes, plain, cut))
     return gc::refuse(ctx, 1, file.string() + " does not open: " + cut, "pack the recording again");
   const char* ext = client::is_multiview(plain) ? ".mvd" : ".dem";
   const fs::path out = fs::path(file).replace_extension(ext);
@@ -553,15 +583,11 @@ bool as_series_part(const fs::path& file, std::vector<uint8_t>& bytes, std::stri
     return false;
   }
   if (ge::replay::is_stream(bytes) || ge::replay::is_series(bytes)) return true;
-  if (ge::vfs::wrapping_of(bytes) != ge::vfs::Wrapping::none) {
-    ge::vfs::Unpacked u;
-    if (!ge::vfs::unpack_one(std::move(bytes), u, error)) {
-      error = file.string() + " does not unpack: " + error;
-      return false;
-    }
-    bytes = std::move(u.bytes);
-    if (ge::replay::is_stream(bytes) || ge::replay::is_series(bytes)) return true;
+  if (!client::unwrap_recording(bytes, error)) {
+    error = file.string() + " does not unpack: " + error;
+    return false;
   }
+  if (ge::replay::is_stream(bytes) || ge::replay::is_series(bytes)) return true;
   std::vector<uint8_t> packed, back;
   client::DemoPackOptions options;
   options.name = file.filename().generic_string();
@@ -659,7 +685,7 @@ int cmd_demos_export(gc::Ctx& ctx) {
     std::string why;
     client::DemoPackOptions options;
     options.describe = false;  // packed only to be taken apart
-    if (!client::pack_demo(bytes, packed, why, options) ||
+    if (!client::unwrap_recording(bytes, why) || !client::pack_demo(bytes, packed, why, options) ||
         !ge::replay::export_demos(packed, ask, formats, made, why))
       return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
                         "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "

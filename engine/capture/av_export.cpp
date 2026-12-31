@@ -45,6 +45,7 @@ bool AvExport::open(const AvExportOptions& o, std::string& error) {
   opt_ = o;
   coded_ = !o.codec.empty();
   MatroskaOptions m;
+  m.edit_list = o.edit_list;
   VideoTrack v;
   v.width = o.width;
   v.height = o.height;
@@ -57,6 +58,7 @@ bool AvExport::open(const AvExportOptions& o, std::string& error) {
     a.crf = o.crf;
     a.speed = o.speed;
     a.threads = o.threads;
+    a.key_seconds = o.key_seconds;
     if (!video_.open(o.codec, a, error)) return false;
     v.codec = std::string(video_.matroska_codec());
     v.codec_private = video_.codec_private();

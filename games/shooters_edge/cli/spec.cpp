@@ -643,7 +643,8 @@ gc::Spec make() {
        "demos pack final", "shooters_edge", cmd_demos_pack});
   s.commands.push_back(
       {"demos convert", "<name> <file>",
-       "a recording converted to the format the file's name asks for (--pov=<player>: "
+       "a recording converted to the format the file's name asks for, or packed as an .mvdz "
+       "(--pov=<player>: "
        "whose eye of a server's replay file)",
        "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
   s.commands.push_back(
@@ -678,7 +679,8 @@ gc::Spec make() {
         {"format", "jpeg|png", "the pictures' format (default: jpeg)"},
         {"size", "<w>x<h>", "how large (default: 1280x1024)"},
         {"again", "", "make the ones that are there already anew"}}});
-  s.commands.push_back({"demos unpack", "<name>", "a replay file (.ged) back to the recording",
+  s.commands.push_back({"demos unpack", "<name>",
+                        "a packed recording (.ged, .mvdz) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
   s.commands.push_back({"demos split", "<series> [<n>...]",
                         "a demo series (.geds) split into its replay files (.ged) beside it",

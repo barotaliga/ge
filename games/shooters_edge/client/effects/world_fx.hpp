@@ -134,10 +134,11 @@ struct ThingsHead;
 // The enhanced effects asked for (all off: the classic effects).
 struct FxSwitches {
   bool muzzles = false, explosions = false, trails = false, beams = false, hits = false;
-  double smoke_speed = 1;  // r_explosions_smoke_speed: how fast a blast's smoke clears, 1 as made
-  float flakes = 1;        // the share of its flakes a body built at a dry pad throws (r_particles)
-  bool warps = false;      // r_warps: a player's teleport and spawn as dust (warps.hpp)
-  double arrival = 0;      // r_arrival under r_warps: the own arrival's warp of the view, 0 none
+  int explosions_bend = 2;  // r_explosions_bend: 0 the struck surface, 1 the level, 2 bodies too
+  double smoke_speed = 1;   // r_explosions_smoke_speed: how fast a blast's smoke clears, 1 as made
+  float flakes = 1;     // the share of its flakes a body built at a dry pad throws (r_particles)
+  bool warps = false;   // r_warps: a player's teleport and spawn as dust (warps.hpp)
+  double arrival = 0;   // r_arrival under r_warps: the own arrival's warp of the view, 0 none
   bool decals = false;  // r_decals: the marks the weapons leave (scorches, holes, the bolt's burns)
   // r_flares, r_bubbles: the pack's flare and bubble sprites drawn as the engine's (the models'
   // `prepare_models`, through classic-enhance's replacement table).
@@ -1348,8 +1349,9 @@ struct FxModule {
 };
 // A blast at `boom` (map units) burnt as the look of now burns one: its ball, its light, what it
 // throws and the crater it leaves; `says` what is left out and what it burns as.
+// `before` is where this level's blasts of its kind went off up to it (its seed: `sent_seed`).
 void burn_blast(const FxScene& l, FxState& s, const sh::Vec3f& boom, const BlastSays& says,
-                double t, FxFrame& out);
+                double t, FxFrame& out, std::span<const sh::Vec3f> before = {});
 std::span<const FxModule* const> fx_modules();
 // No game's own effects: every hook answers that the effect is not its own.
 const FxModule& no_fx();

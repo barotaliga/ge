@@ -3,8 +3,8 @@
 // runs rings round the hall firing a rocket every couple of seconds, for `--seconds`. Two recorders
 // (client/listen/listen_record.hpp) take every frame of the same server: one plain (`demo_pack 0`,
 // a
-// `.mvd`), one packed as it goes (the default, `.mvdz` at zstd 19). The packed file must unpack to
-// the plain one's bytes exactly, and play back (client/demos/demo.hpp) with the player where the
+// `.mvd`), one packed as it goes (the default, `.mvd.zst` at zstd 19). The packed file must unpack
+// to the plain one's bytes exactly, and play back (client/demos/demo.hpp) with the player where the
 // server had him, every frame.
 //
 // What it shows: the two files growing over the match (the packed one a thin line under the plain),
@@ -15,7 +15,7 @@
 // frame.
 //
 // ge:summary Lab: the listen game recorded plain and packed, the sizes over time, played back
-// ge:keywords lab se-record record listen-record mvdz packed sizes ratio playback from-above
+// ge:keywords lab se-record record listen-record packed sizes ratio playback from-above
 // ge:skill shooter replay labs
 #include <algorithm>
 #include <chrono>
@@ -84,7 +84,7 @@ void run(gl::Lab& lab) {
   std::vector<uint8_t> plain_file = plain.ready, packed_file = packed.ready;
   plain.ready.clear();
   packed.ready.clear();
-  gl::Trace plain_kib{"plain .mvd", {}, {}}, packed_kib{".mvdz (zstd 19)", {}, {}};
+  gl::Trace plain_kib{"plain .mvd", {}, {}}, packed_kib{".mvd.zst (zstd 19)", {}, {}};
   gl::Trace server_path{"the server", {}, {}};
   double record_s = 0;
   const double start = l.server->sv.time;
@@ -182,7 +182,7 @@ void run(gl::Lab& lab) {
   gl::LabTable t{"the two files", {"file", "KiB", "ratio", "record a frame"}, {}};
   t.rows.push_back({"match1.mvd (demo_pack 0)",
                     to_fixed(static_cast<double>(plain_file.size()) / 1024.0, 0), "1.00x", "-"});
-  t.rows.push_back({"match1.mvdz (demo_pack 1, level 19)",
+  t.rows.push_back({"match1.mvd.zst (demo_pack 1, level 19)",
                     to_fixed(static_cast<double>(packed_file.size()) / 1024.0, 0),
                     to_fixed(ratio, 2) + "x",
                     to_fixed(record_s / std::max(1, frames) * 1e6, 0) + " us"});
@@ -217,10 +217,10 @@ void run(gl::Lab& lab) {
   const gl::Chart ac = gl::line_chart(above);
   lab.shot({"from-above", ac.title,
             "The player's origin every tenth frame: the server's own, and the playback's off the "
-            ".mvdz. He spawns, takes the launcher and runs rings round the hall.",
+            ".mvd.zst. He spawns, takes the launcher and runs rings round the hall.",
             "the two lines lie on each other (they may differ by an eighth of a unit at most)", in},
            gl::to_picture(ac.plot));
-  lab.attach("match1.mvdz", packed_file, gl::Det::measured);
+  lab.attach("match1.mvd.zst", packed_file, gl::Det::measured);
   lab.attach("pak0.pak", pak);
 }
 
