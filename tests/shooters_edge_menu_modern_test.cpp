@@ -71,7 +71,7 @@ struct Window {
     if (it->choice < 0 || static_cast<size_t>(it->choice) >= it->choices.size()) return "(none)";
     return it->choices[static_cast<size_t>(it->choice)];
   }
-  void press(ge::ui::MenuInput in) {
+  void press(const ge::ui::MenuInput& in) {
     menu.update(in, false, host, 0.02);
     menu.update({}, false, host, 0.02);
   }
