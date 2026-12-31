@@ -729,6 +729,11 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   by level; the sync is lines of the series' meta (`level.<l>`, `view.<n>`, `sync.<n>`), read
   back by `read_views`. It lives in the meta and not in a track so a split still gives back the
   very files that went in.
+- **Watching it.** A game's window plays the views of such a series as one match, and joins the
+  demos themselves the same way without writing a file (`playdemo <demo> <demo> ...`): the first
+  plays at once while the others are read on a thread, jump goes to the next player whose demo
+  was running at that moment, and the match goes on in another's where one ends. The play bar runs
+  on the match's clock.
 - **Only the common part** (`--trim`): each level keeps the stretch every placed view covers, and
   the row says how many seconds each view lost at either end (`cut_start_ms`, `cut_end_ms` in the
   JSON). An unplaced view is kept whole, since nothing says what it shares; two views that share

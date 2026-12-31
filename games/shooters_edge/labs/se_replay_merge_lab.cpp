@@ -31,6 +31,7 @@
 #include "replay/merge.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/demos/demo_together.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 
@@ -109,6 +110,58 @@ void run_trimmed(gl::Lab& lab, std::vector<rp::MergeInput> inputs) {
                  " ms) was to go from each end of the whole views, and " + std::to_string(least) +
                  " to " + std::to_string(most) + " ms did",
              "next: read client/demos/demo_trim.cpp, then engine/replay/trim.hpp");
+}
+
+// The recordings joined as the window plays them (client/demos/demo_together.hpp): at each tenth of
+// the match every view that covers it is taken up, and must stand at that moment.
+void run_joined(gl::Lab& lab, const std::vector<rp::MergeInput>& inputs) {
+  std::vector<cl::TogetherFile> files;
+  files.reserve(inputs.size());
+  for (const rp::MergeInput& in : inputs)
+    files.push_back({in.name, {in.bytes.begin(), in.bytes.end()}});
+  const std::atomic<bool> stop{false};
+  cl::Together match;
+  std::string error;
+  const auto t_join = std::chrono::steady_clock::now();
+  if (!cl::join_demos(files, nullptr, stop, match, error)) {
+    lab.fail("se-replay-merge: the recordings do not play as one: " + error,
+             "next: run tests/shooters_edge_demo_together_test.cpp");
+    return;
+  }
+  const double join_s = seconds_since(t_join);
+  cl::Timedemo t = std::move(match.views[0].run);
+  cl::DemoScan scan = std::move(match.views[0].scan);
+  int on = 0, switches = 0;
+  double worst = 0, spent = 0;
+  for (int tenth = 1; tenth < 10; tenth++) {
+    const double at = match.length_s * tenth / 10;
+    for (size_t k = 0; k < match.views.size(); k++) {
+      const int to = cl::next_view(match, on, at);
+      if (to < 0) break;
+      const auto t_switch = std::chrono::steady_clock::now();
+      if (cl::take_view(match, on, to, at, t, scan, error) == cl::TimedemoStep::error) {
+        lab.fail("se-replay-merge: a view was not taken up: " + error,
+                 "next: read client/demos/demo_together.cpp's take_view");
+        return;
+      }
+      spent += seconds_since(t_switch);
+      on = to;
+      switches++;
+      worst = std::max(worst, std::abs(cl::match_at(match, on, t.timeline.t) - at));
+    }
+  }
+  lab.metric("joined.views", static_cast<double>(match.views.size()), "views");
+  lab.metric("joined.switches", switches, "switches");
+  lab.metric("joined.worst-ms", std::round(worst * 1000), "ms");
+  lab.metric("joined.seconds", join_s, "s", gl::Det::measured);
+  lab.metric("joined.switch-ms", switches > 0 ? spent * 1000 / switches : 0, "ms",
+             gl::Det::measured);
+  if (match.views.size() != inputs.size() || switches == 0 || worst > 0.1)
+    lab.fail("se-replay-merge: " + std::to_string(match.views.size()) + " of " +
+                 std::to_string(inputs.size()) + " recordings play as one, " +
+                 std::to_string(switches) + " switches, the worst " + to_fixed(worst * 1000, 0) +
+                 " ms off the moment",
+             "next: read client/demos/demo_together.cpp");
 }
 
 void run(gl::Lab& lab) {
@@ -239,8 +292,10 @@ void run(gl::Lab& lab) {
     lab.fail("se-replay-merge: views of one match were placed " + std::to_string(high - low) +
                  " ms apart",
              "next: read client/demos/demo_timeline.cpp's events and paths for a client recording");
-  else
+  else {
+    run_joined(lab, inputs);
     run_trimmed(lab, std::move(inputs));
+  }
 }
 
 const gl::LabSpec kSpec{
@@ -251,7 +306,8 @@ const gl::LabSpec kSpec{
     "replay/export.hpp and replay/merge.hpp",
     "replay",
     "Does a match file cut into every player's own recording, and do those recordings, merged, "
-    "land on one timeline at the same place, whole and with only their common part kept?",
+    "land on one timeline at the same place, whole and with only their common part kept, and play "
+    "as one?",
     {
         {"minutes", "1", "the match's length"},
     },

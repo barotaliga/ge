@@ -665,6 +665,10 @@ struct DemoSeries {
   std::vector<std::string> names;  // each entry's name
   std::vector<std::vector<uint8_t>> entries;
   std::string cut;  // "": whole; else where its last entry was cut or damaged
+  // The entries are several players' views of one match (a merge's): which of the match's levels
+  // each one shows. Empty for recordings that follow one another.
+  std::vector<int> level_of;
+  bool views() const { return !level_of.empty(); }
 };
 
 // A GAME MODULE'S OWN READER STATE on a demo (what its `demo_next` keeps between frames and the

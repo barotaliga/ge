@@ -18,6 +18,7 @@
 #include "shooters_edge/client/demos/demo_export.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_timeline.hpp"
+#include "shooters_edge/client/demos/demo_together.hpp"
 #include "shooters_edge/client/demos/demo_trim.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -296,21 +297,7 @@ bool view_read(Bytes file, std::vector<rp::ReadView>& out, std::string& error) {
       return false;
     }
     view.level = t.map;
-    view.timeline.player = t.player;
-    view.timeline.start_ms = t.start_ms;
-    view.timeline.end_ms = t.end_ms;
-    for (const client::TimelineClock& c : t.clock)
-      view.timeline.clock.push_back({c.local_ms, c.server_ms});
-    for (const client::TimelineEvent& e : t.events)
-      view.timeline.events.push_back({e.local_ms, e.key});
-    for (const client::TimelinePath& p : t.paths) {
-      rp::SyncPath& path = view.timeline.paths.emplace_back();
-      path.player = p.player;
-      path.step = t.step;
-      path.points.reserve(p.points.size());
-      for (const client::TimelinePoint& at : p.points)
-        path.points.push_back({at.local_ms, at.x, at.y, at.z});
-    }
+    view.timeline = client::view_timeline(t);
   }
   return true;
 }
