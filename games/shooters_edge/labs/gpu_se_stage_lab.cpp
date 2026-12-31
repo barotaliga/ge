@@ -346,6 +346,9 @@ bool play(const Stage& stage, const sl::StageHooks& hooks, cl::SearchPath& files
   if (stage.fall > 0)
     hooks.place(s.server.state, 0, stage.camera.at + sh::Vec3f{0, 0, stage.fall - hooks.eye},
                 stage.camera.yaw, stage.camera.pitch);
+  // A body aims where it was stood to: a game's client may keep its own pitch through the placing.
+  for (size_t i = 1; i < s.players.size() && i <= stage.bodies.size(); ++i)
+    s.players[i]->remote.view.x = stage.bodies[i - 1].pitch;
   const int64_t began = s.server.now_us;
   const int64_t until = began + static_cast<int64_t>(stage.seconds * 1e6);
   while (s.server.now_us < until) {

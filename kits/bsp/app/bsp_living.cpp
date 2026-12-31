@@ -617,7 +617,10 @@ static void sway_fires(BspDraw& d, const Options& o, double t_s) {
     const PointLight& fire = d.scene->lights[size_t(l.fires[i])];
     fire_stand(fire, l.light->world.scene.lights[i].pos, o.bonfires, l.stand[i].data());
     if (o.flicker) fire_sway(fire, t_s, look, l.sway[i].data());
-    for (size_t k = 0; k < 3; ++k) l.sway[i][k] += l.stand[i][k];
+    const auto which = size_t(l.fires[i]);
+    float lean[3] = {0, 0, 0};
+    if (which < d.fire_bends.size()) fire_lean(fire, look, d.fire_bends[which], lean);
+    for (size_t k = 0; k < 3; ++k) l.sway[i][k] += l.stand[i][k] + lean[k];
   }
   r::set_relight_sway(l.relight, l.sway);
 }

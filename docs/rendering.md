@@ -1669,6 +1669,16 @@ out at the pixel, every frame, from the lamps as they are now.
   7 cm wide to it (`kFireWide`), or a stick's shadow has no edge. A flame painted on a face (family 46)
   is a lamp that shines all round, unlike a panel, so what is under it is lit and casts. It is the level's: it falls with
   `r_shadows_live 0` too, and on no figure.
+- **A fire bends in the wind of what goes by** (`client/world/passing_flames.hpp`, M174). Each frame the
+  drawn boxes within 3.5 m of one of the map's fires (players, the viewer's own body, monsters, rockets,
+  grenades, gibs) go to the engine's passing air (`wind/passing.hpp`, `docs/water.md`) as a person, a creature
+  of their size or a ball, at the place the game says they are (a pose's swinging arms move the box, not
+  the place), and every fire asks for the air at the middle of its gas (`bend_fires`,
+  `kits/bsp/app/bsp_flames.hpp`). A blast blows it away from its heart (12 m/s a metre off, by the square of
+  the way, for half a second). A thing behind a wall moves nothing: the map is asked for a clear line. The
+  fire's shadows lean with it (`fire_lean`), a frame behind. With nobody by, the fires are drawn exactly as
+  without it. Off with `r_wind 0`, `r_flames 0`, below the modern look, and under `r_mirrors 2` (every
+  competition ruleset): a flame that bent would tell of somebody round its corner.
 - **Doors** (`RelightDoor`). The field is built without what moves. The game hands over the box each
   door, lift or train fills this frame, a lamp keeps those in its reach, and a lit pixel cuts its way
   to that lamp by them, a little softly at the edge. A lamp near no door asks nothing; one with doors
