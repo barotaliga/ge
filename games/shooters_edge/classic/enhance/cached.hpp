@@ -7,6 +7,7 @@
 // - `find_cache` (and `content_cache`, by a game's search path): the folder of the packs
 // (cache.hpp's `pack_dir` of their `set_key` under the root),
 //   when its textures' stage has finished there.
+//   In a browser, what the hub sent of that game (sent.hpp), its pictures packed small.
 // - `cached_texture`: textures/<name>/albedo.png at 1, 2, 4 or 8 times the pack's size, as sRGB
 //   RGBA with alpha 255 where emissive.png glows (the classic's fullbright texels: lit by nothing
 //   but themselves). The liquids' and the sky's textures are left to the pack: the renderers

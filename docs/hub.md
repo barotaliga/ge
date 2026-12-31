@@ -659,6 +659,22 @@ How much a visitor gets is the game's to say. A big game's whole set is far past
 hold (wasm memory ends at 2 GB, and `take` holds a pack twice for a moment), so the game hands over
 the map's files, not its cache.
 
+### Upscaled graphics
+
+Shooter's Edge's finer files are classic enhance's: the packs' textures, skins, letters and status
+bar drawn larger, with the relief and glow its light needs. The hub's computer makes them, once, in
+the cache the game itself keeps there: what the game made is found made, and what the hub makes the
+game finds.
+
+| Piece | What it does |
+| --- | --- |
+| `hub/enhancer.hpp` | Starts as the hub starts, for every game it shows: every game's letters and pictures first, then walls and figures, the map a visitor opened before the rest. One run at a time, giving way to the hub. It says what it does by the game's name, which the strip shows. `fs_enhance_auto 0` in the player's settings turns it off |
+| `hub/fine.hpp` | The pages' own letters, scoreboards and banner: letters traced at once, pictures from the cache |
+| `hub/finer.hpp` | What a map's pack gets: its textures, skins and pictures, packed small (`classic/enhance/sent.hpp`: JPEG, sharp edges by zstd, at most 1024 along a side) and kept packed |
+| `web/finer_look.hpp` | The page's half: lays them out as a cache in the page's memory, then makes the world and the bar again. That holds the picture for a moment, so no oftener than every 90 s |
+
+A build without classic enhance (`SE_MODULES`) upscales nothing and hands over what the cache holds.
+
 ## Playing in a browser
 
 The hub is a place to play, not only to watch (the maintainer's choice, 2026-11-12): a visitor
