@@ -83,6 +83,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `find_library`, `library_rules`, `mod_rules` | Community programs hosted |
 | `save_map`, `ask_load`, `keeps_campaign`, `pack_start_map` | Saves, the campaign from level to level, mission packs |
 | `match_phase`, `lobby_team`, `manual` | Its match's phase (recordings and server status read it), teams, its settings in the manual |
+| `place_player` | Its player stood where a recording of his controls began (`client/window/main_controls.cpp`). Null: a play-back starts where the map puts him |
 | `lends_things`, `lends_monsters` | What it lends the other games' rules. Null: only what the shared remix tables hold of it |
 
 ## Its network: `NetModule` (step 14)
@@ -99,6 +100,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `pitch_limit` | How far up or down its move lets a view look, when less than the window's own limit |
 | `record_ext`, `record_tail`, `record_stopped`, `record_warning`, `demo_convert`, `demo_export` | Its recordings written and converted |
 | `tv_port`, `tv_open`, `tv_watch_web`, `tv_own_masters` | Its matches on TV; whether the hub may watch any of its servers for a page; whether a TV node of it reports to masters of its own kind |
+| `served_player`, `serve_player_at` | The window's own player on its own server, read and stood somewhere for recorded controls. Null: the window's rules hold him (`GameModule::place_player`) |
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
