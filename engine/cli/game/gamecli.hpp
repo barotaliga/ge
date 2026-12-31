@@ -229,6 +229,9 @@ struct Spec {
   // The game's readers of its demos into metadata (replay/metadata_index.hpp), for `replay
   // metadata` and `replay index`.
   std::vector<replay::metadata::DemoReader> demo_readers;
+  // The game's readers of the players' controls in its demos (input/controls_demo.hpp), for
+  // `controls cut` and `controls find`, which are offered when `offers` lists "demo-controls".
+  std::vector<input::ControlsDemoReader> controls_readers;
   std::string notes;  // the game's paragraph in `skill`
 };
 

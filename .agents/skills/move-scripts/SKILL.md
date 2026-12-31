@@ -12,6 +12,26 @@ write: it does something UNTIL something is so, looking where the player is befo
 The formats are the head comments of `engine/input/controls_file.hpp` and
 `engine/input/move_script.hpp`; `docs/input.md` § Movement scripts has the rules.
 
+## First: has a player done it?
+
+A way across a real map (the quad to the red armour, up to a ledge, a strafe jump) is better taken
+from someone who runs it than written by hand: he moves naturally and nobody has to steer. With a
+demo of that map:
+
+1. `secli controls find match.ged --start=quad --end="red armor"` (or `x,y,z`; a wider `--near`)
+   lists who went that way and when, the quickest first. Take one that starts slowly (the `u/s`
+   column) when you will start from a standstill, or cut it from a second earlier.
+2. `secli controls cut match.ged way.controls --player=<number> --from=<s> --to=<s>`: `find` prints
+   this line for its first one. Its answer says whether the keys are his own or worked out.
+3. `controls_play way.controls log quit report=out.json` puts the player at its start and goes it;
+   in a running game `controls_play_here way.controls` goes it from where he stands, within 48 units
+   of the start. He is steered back to the way as he goes and stops, with a line, where something
+   blocks it: `last` in the report is how far from the way's end he came to, `lost` that he gave up.
+4. The file is text: trim it, or cut a shorter stretch. Several ways in a row are several files.
+
+Write a script (below) when no demo has it, when it must wait for something (`until`), or when it
+tests one thing.
+
 ## The loop
 
 1. **Know the place.** Stand where the move starts and read the position and the view; read the far
