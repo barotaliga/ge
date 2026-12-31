@@ -80,6 +80,12 @@ struct Speech {
   Loudness loudness;  // empty: made up
 };
 
+// Somewhere else at once: put there, through a teleporter, or back from the dead.
+struct Leap {
+  double at_s = 0;
+  bool reborn = false;
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -95,6 +101,7 @@ struct ActorTrack {
   std::vector<Held> held;
   std::vector<Seen> seen;
   std::vector<Speech> speech;
+  std::vector<Leap> leaps;  // in their order: no camera glides over one
 };
 
 // A camera's move: `amount` reached at `to_s`, kept after it.

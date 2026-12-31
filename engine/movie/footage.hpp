@@ -47,6 +47,8 @@ struct Footage {
 };
 
 // Where a player was, between two frames too; a leap (a teleporter, a new life) is not drawn out.
+// It was moved there, it did not run: a teleporter, or back from the dead somewhere else.
+bool leapt(const Taken& from, const Taken& to);
 Taken taken_at(const FootagePlayer& player, double at_s);
 
 // A scene's piece of a recording.

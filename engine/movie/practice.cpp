@@ -42,7 +42,7 @@ actor knox figure guard at table
 prop crate model crate at 560 60 0
 
 camera wide at 40 40 120 looks at rook lens 24
-camera low at 420 330 40 looks at knox lens 50 aperture 2
+camera low at 420 40 40 looks at knox lens 50 aperture 2
 camera chase behind rook 110 up 24 side 30
 camera close at 400 80 60 looks at rook and knox lens 24 handheld 0.6
 

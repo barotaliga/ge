@@ -49,6 +49,7 @@ struct Lens {
   double mm = 35;       // the focal length the picture is seen through
   double aperture = 0;  // 0: everything sharp
   double focus = 0;     // units
+  double open = 1;      // how much of a following camera's distance the walls leave it
 };
 
 // A happening (plan.hpp) that is under way.
@@ -73,7 +74,8 @@ struct Moment {
   int camera = 0;                   // -1: through the eyes of
   int eyes = -1;                    // this actor
   Source source;
-  camera::Pose pose;  // the eye in units
+  camera::Pose pose;    // the eye in units
+  camera::Pose steady;  // the same without the hand that holds it and its shakes
   Lens lens;
   double blur = 0;                     // the widest circle, DofSettings::strength
   double fade = 0;                     // 1: black
@@ -86,7 +88,8 @@ Moment moment_at(const Plan& plan, double t);
 
 // The pieces, for an editor and the lab.
 Vec3 actor_place(const Plan& plan, int actor, double t);
-camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens = nullptr);
+camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens = nullptr,
+                         camera::Pose* steady = nullptr);
 // The strength of the blur a lens gives something far behind its focus (render/dof.hpp).
 double lens_blur(const Lens& lens, double unit_m, double sensor_mm);
 
