@@ -317,18 +317,28 @@ size_t water_of(const WorldExtras& x, int slot) {
 }
 
 // A solid water holds back all light within a hair of its surface, so it shows its own colour and
-// what it mirrors, and nothing under it.
+// what it mirrors, and nothing under it. Its own colour is what so much of it would show over a
+// dark bed: a depth without end would leave the scattered blue alone, with nothing to grey it.
 void make_solid(WorldExtras& x) {
   constexpr float kHoldsBack = 2000;  // a metre's share: nothing past 2 mm
+  constexpr double kShownM = 1.5;
   size_t slot = 0;
   for (size_t i = 0; i < x.world.kinds.size() && slot < x.water.bodies.size(); ++i) {
     if (x.world.kinds[i] != ba::kWater) continue;
+    float* const deep = x.water.bodies[slot].staged.deep;
     float* const c = x.water.bodies[slot++].staged.c;
     const ge::water::Rgb& own = x.world.world.bodies[i].optics.c;
+    const ge::water::Rgb& scattered = x.world.world.bodies[i].optics.deep;
     const bool solid = is_solid(x, i);
     c[0] = solid ? kHoldsBack : float(own.r);
     c[1] = solid ? kHoldsBack : float(own.g);
     c[2] = solid ? kHoldsBack : float(own.b);
+    const auto shown = [solid](double full, double held_back) {
+      return float(solid ? full * (1 - std::exp(-held_back * kShownM)) : full);
+    };
+    deep[0] = shown(scattered.r, own.r);
+    deep[1] = shown(scattered.g, own.g);
+    deep[2] = shown(scattered.b, own.b);
   }
 }
 

@@ -53,6 +53,7 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_respawns", .value = "0"},
     RuleLock{.name = "r_wade", .value = "0"},
     RuleLock{.name = "r_shells", .value = "0"},
+    RuleLock{.name = "r_explosions_bend", .min = 0, .max = 1},  // not round a player by the blast
     RuleLock{.name = "r_burning", .value = "0"},
     RuleLock{.name = "r_warps", .value = "0"},
     RuleLock{.name = "s_acoustics", .value = "0"},

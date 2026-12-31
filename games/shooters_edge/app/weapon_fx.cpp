@@ -497,7 +497,7 @@ const gr::BeamLook& prong_arc_look() {
 }
 
 void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
-           std::vector<gr::Blast>* blasts, Particles* births, BlastOf of) {
+           std::vector<gr::Blast>* blasts, Particles* births, BlastOf of, const FeelBall& feel) {
   Rng r = ge::core::make_rng(seed);
   // Dealt off the seed, the same draws for every kind: which of its kind's looks, its size, how
   // many billows round it and how much it throws, so no two blasts look alike.
@@ -532,6 +532,7 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
   main.scale = size;
   main.seed = seed;
   main.born_s = now_s;
+  if (feel) feel(main, p);
   if (blasts) blasts->push_back(main);
   // The billows: smaller balls born round it a moment later, so the cloud is lobed.
   for (int i = 0; i < (varied ? billows : kKindBillows); ++i) {
@@ -548,6 +549,7 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
     b.seed = seed * 7919u + static_cast<uint32_t>(i) + 1u;
     b.born_s = now_s + kBillowsBy * (i + 1) / billows * rnd(r, 0.4, 1.0);
     for (int k = 0; k < 3; ++k) b.v[k] = d[k] * rnd(r, 0.8, 1.8) * size;
+    if (feel) feel(b, p);
     if (blasts) blasts->push_back(b);
   }
   if (!births || of == BlastOf::bare || of == BlastOf::void_ball) return;
