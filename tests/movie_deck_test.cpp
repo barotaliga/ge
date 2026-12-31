@@ -136,6 +136,13 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   for (int i = 0; i < 4; i++) g.deck->frame(0.1);
   CHECK(!g.deck->playing());
   CHECK(g.said.find("figure guard: ") != g.said.npos && g.said.find("gone") != g.said.npos);
+  g.said.clear();
+  g.film("demo first round.demo\nplayer ada \"Ada\"\nscene \"s\" from first 1 to 3\n");
+  g.type("movie_has night caught");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(g.said.find("demo first 0:04.50 Ada caught Bo at the door") != g.said.npos);
+  CHECK(g.said.find("figure") == g.said.npos);
+  g.film(kFilm, 2);
   g.type("movie_sheet night cuts");
   g.type("movie_then echo sheeted");
   for (int i = 0; i < 9; i++) g.deck->frame(0.1);

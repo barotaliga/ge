@@ -83,6 +83,9 @@ struct Stage {
   std::vector<Effect> effects;
   std::vector<std::string> things;  // what an actor can hold; empty: anything
 
+  // For whoever writes a film (`movie_has`): the files a film may name. All may be left empty.
+  std::vector<std::string> maps, models, sounds;
+
   // Every one may be left out. Places are the engine's (x, height, z).
   // Where a body standing nearest to `at` is; without it, `at` itself.
   std::function<Vec3(const Vec3& at)> stand;

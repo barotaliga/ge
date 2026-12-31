@@ -1,11 +1,16 @@
 ---
 name: movie
-description: "Use for engine/movie in gameengine2 and any film (machinima, a frag movie) made in a game: the .ges film file and its reader, the plan and the moment as a pure function of time, scenes cut from recorded demos with slow motion, cameras (follow, travel, orbit, dolly zoom, focal length, focus, aperture, handheld), a film's config files per film and scene, voices, sounds and music, subtitles and .srt, the movie_ console commands, the .gesz pack, saving as an .mp4 to upload or a lossless .mov for a video editor, the movie lab, title pages with figures, fonts and charsets, transitions (dissolve, wipe, flash), rolling credits, ge movie check, show and pack, and what a game hands in to play films; the M197 and M198 rows."
+description: "Use for engine/movie in gameengine2 and any film (machinima, a frag movie) made in a game: the .ges film file and its reader, the plan and the moment as a pure function of time, scenes cut from recorded demos with slow motion, cameras (follow, travel, orbit, dolly zoom, focal length, focus, aperture, handheld), a film's config files per film and scene, voices, sounds and music, subtitles and .srt, the movie_ console commands, the .gesz pack, saving as an .mp4 to upload or a lossless .mov for a video editor, the movie lab, title pages with figures, fonts and charsets, transitions (dissolve, wipe, flash), rolling credits, helping a player make a film from nothing to the video, ge movie guide, check, show and pack, and what a game hands in to play films; the M197 to M199 rows."
 ---
 
 # Films made in the game
 
 The guide, for makers and for a game that takes films in, is [`docs/movies.md`](../../../docs/movies.md).
+**To MAKE a film** (with a player, or for a test), read
+[`consumer-skills/movie/SKILL.md`](../../../consumer-skills/movie/SKILL.md): from an idea to the video, every word
+of the file with an example. `tests/movie_guide_test.cpp` fails when a word is not in it. `ge movie guide` and a
+game's CLI print it for a player's own agent.
+
 This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulation code).
 
 | File | What |
@@ -29,7 +34,7 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
   camera's move that builds on an earlier one asks for the pose at its own start.
 - **A new direction** is a `Verb` (script.hpp), its words in `actor_verb`, `camera_verb` or
   `direction` with the refusal that lists it, its time in plan.cpp, its effect in moment.cpp, a line
-  in docs/movies.md, and a use in a practice film so the lab sees it.
+  in docs/movies.md and an example in the guide, and a use in a practice film so the lab sees it.
 - **No `<cmath>` transcendentals** in script, plan, moment and footage: `core::libm`.
 - **A film is a stranger's file.** Nothing in it runs a command, names a file outside its folder or
   sets anything but the look.

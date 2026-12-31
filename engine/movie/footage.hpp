@@ -37,10 +37,18 @@ struct FootagePlayer {
   std::vector<Taken> frames;
 };
 
+// Something worth a scene in a recording, in the game's words: "Ada killed Bo with a rocket in the
+// air", "Bo took the quad".
+struct FootageEvent {
+  double at_s = 0;
+  std::string what;
+};
+
 struct Footage {
   std::string name, file, map;
   double seconds = 0;
   std::vector<FootagePlayer> players;
+  std::vector<FootageEvent> events;  // in order; may be left empty
 
   // By name in any case, or by number (`#3`, from 1); -1: nobody.
   int player(std::string_view named) const;

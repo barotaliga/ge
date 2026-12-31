@@ -142,6 +142,7 @@ page "The end" over black with dissolve 0.6
 void practice_recording(Footage& f) {
   f.map = "hall";
   f.seconds = 20;
+  f.events = {{4.5, "Ada caught Bo at the door"}, {13, "Bo fell"}};
   f.players = {{"Ada", 22, {}}, {"Bo", 22, {}}};
   for (int i = 0; i <= 20 * 30; i++) {
     const double t = i / 30.0;
@@ -181,6 +182,7 @@ Stage practice_stage() {
   f.run = {"run", 110, 200};
   f.eyes = 52;
   s.figures = {f};
+  s.sounds = {"bell.wav"};
   s.effects = {{"explosion", 0.8, 0}, {"rocket", 5, 900}};
   s.things = {"torch", "shotgun"};
   s.stand = [](const Vec3& at) { return Vec3{at.x, practice_floor(at.x, at.z), at.z}; };

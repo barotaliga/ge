@@ -7,4 +7,7 @@ file(GLOB GE_MOVIE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/
 add_library(ge_movie STATIC ${GE_MOVIE_SOURCES})
 target_link_libraries(ge_movie PUBLIC ge_core ge_camera ge_assets ge_audio ge_input ge_replay ge_ui ge_vfs ge_console)
 
+# The film maker's guide, which a player's CLI prints (`movie guide`) and `ge skills sync` writes.
+ge_embed_binary(ge_movie kMovieGuide consumer-skills/movie/SKILL.md)
+
 ge_module(ge_movie EXPORT movie SIMULATION)

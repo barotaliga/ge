@@ -1,7 +1,7 @@
 // The movie group's rows and bodies (movie.hpp).
 //
-// ge:summary The movie check, show and pack rows over engine/movie's reader and packer
-// ge:keywords toolkit movie movie_rows check show pack problems
+// ge:summary The movie guide, check, show and pack rows over engine/movie's reader and packer
+// ge:keywords toolkit movie movie_rows guide check show pack problems
 // ge:skill agent-interface movie
 // ge:test tests/toolkit_movie_test.cpp
 #include "cli/toolkit/movie.hpp"
@@ -112,7 +112,26 @@ Outcome run_pack(const Call& call) {
   return o;
 }
 
+// The guide for whoever writes films: the skill a game repository gets, for a player's agent.
+Outcome run_guide(const Call&) {
+  Outcome o;
+  o.text = movie::film_guide();
+  o.summary = "how a film is made, from nothing to the video: every word of a .ges file";
+  return o;
+}
+
 constexpr Row kRows[] = {
+    {"movie guide",
+     "",
+     0,
+     0,
+     "see",
+     "how to make a film in the game, and every word its file may have: a skill for a player's "
+     "agent",
+     {},
+     "movie guide",
+     "ge",
+     run_guide},
     {"movie check",
      "<film>",
      1,

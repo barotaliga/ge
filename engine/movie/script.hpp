@@ -338,6 +338,9 @@ struct Script {
 // Every line read; false when a line has an error (all of them are in `problems`).
 bool read_script(std::string_view text, Script& script, std::vector<Problem>& problems);
 
+// The guide to making films (consumer-skills/movie/SKILL.md), as text.
+std::string film_guide();
+
 // Seconds, or minutes and seconds (1:02.5); negative when `word` is no time.
 double read_time(std::string_view word);
 

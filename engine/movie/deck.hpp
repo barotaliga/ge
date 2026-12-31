@@ -14,10 +14,10 @@
 //   movie_scene <scene> [once]  that scene over and over while its lines are changed; `all`: on
 //   movie_still [time] [size]   a picture of now, or of a time, in movies/stills
 //   movie_sheet [film] [scene <scene>] [cuts|<n>]    many on one picture, labelled
-//   movie_has <file>            what the game has for it: figures, animations, effects, recordings
-//   movie_trace [film] [scene <scene>] [from] [to]    the camera and the models in numbers, and
-//   what
-//                               looks wrong in them (trace.hpp), in movies/traces
+//   movie_trace [film] [scene <scene>] [from] [to]
+//                               the camera and the models in numbers, and what looks wrong in them
+//                               (trace.hpp), in movies/traces
+//   movie_has <file> [word]     what the game has for it: figures, animations, effects, recordings
 //   movie_then <command>        once what was asked is done (a script: movie_then quit)
 //
 // A GAME makes one with its `MovieHost` and calls `frame` once a picture: what it returns is the
@@ -109,7 +109,7 @@ class MovieDeck {
   void scene(const console::Args& a);
   void still_of(const console::Args& a);
   void sheet(const console::Args& a);
-  void has() const;
+  void has(const std::string& about) const;
   void begin(const console::Args& a, const std::string& film);
   void take_sheet();
   void trace(const console::Args& a);
@@ -143,7 +143,7 @@ class MovieDeck {
   std::string trace_scene_;
   std::vector<double> trace_times_;
   std::unique_ptr<Trace> trace_;
-  std::string then_;
+  std::string then_, has_about_;
   Moment now_;
   Art art_;
   ui::Image held_;

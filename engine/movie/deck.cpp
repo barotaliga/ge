@@ -41,6 +41,8 @@ std::string words_of(const fs::path& p) {
 std::string word(const console::Args& a, size_t i) {
   return i < a.words.size() ? a.words[i] : std::string();
 }
+constexpr size_t kMostListed = 24;
+
 std::string clock(double t) {
   const int minutes = static_cast<int>(t) / 60;
   return words("%d:%05.2f", minutes, t - 60 * minutes);
@@ -95,14 +97,16 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       "picture, in a file, and what looks wrong: shakes, jerks, walls, sliding feet.",
       [this](const Args& a) { trace(a); });
   add("movie_has",
-      "<file>: what the game has for the film: figures and their animations, effects, "
-      "things to hold, and who is in its recordings.",
+      "<file> [word]: what the game has for the film: figures and their animations, effects, "
+      "things to hold, fonts, maps, models, sounds, and who is in its recordings and what "
+      "happened when. A word keeps the lines with it.",
       [this](const Args& a) {
         if (!word(a, 1).empty()) {
           begin(a, word(a, 1));
           has_asked_ = close_after_ = phase_ == Phase::loading;
+          has_about_ = word(a, 2);
         } else if (plan_) {
-          has();
+          has("");
         } else {
           console_.print("Say which film.");
         }
@@ -434,7 +438,11 @@ void MovieDeck::take_trace() {
     if (trace_times_.size() > 1) span.to_s = trace_times_[1];
     trace_ = std::make_unique<Trace>(*plan_, span.from_s, span.to_s, host_.drawn);
   }
-  for (int i = 0; i < 8 && !trace_->finished(); i++) trace_->next();
+  for (int i = 0; i < 8 && !trace_->finished(); i++) {
+    // A map it comes to is loaded first, as for a picture.
+    if (host_.ready && !host_.ready(moment_at(*plan_, trace_->time()))) return;
+    trace_->next();
+  }
   if (!trace_->finished()) return;
   const std::string out = words_of(free_name("movies/traces", files_.name(), ".tsv"));
   const std::string text = trace_->text();
@@ -445,21 +453,42 @@ void MovieDeck::take_trace() {
   trace_.reset();
 }
 
-void MovieDeck::has() const {
+void MovieDeck::has(const std::string& about) const {
   const Stage& s = plan_->stage;
-  const auto line = [&](const std::string& head, const auto& all, auto name) {
-    std::string out = head + ":";
-    for (const auto& x : all) out += " " + name(x);
-    if (!all.empty()) console_.print(out);
+  const auto lower = [](std::string t) {
+    for (char& c : t)
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return t;
   };
-  for (const Figure& f : s.figures)
-    line("figure " + f.name, f.clips,
-         [](const Clip& c) { return c.name + words("(%.1fs)", c.seconds); });
-  line("effects", s.effects, [](const Effect& e) { return e.name; });
-  line("things", s.things, [](const std::string& t) { return t; });
-  line("fonts", charset::fonts(), [](const charset::FontInfo& f) { return std::string(f.name); });
+  const std::string wanted = lower(about);
+  const auto say = [&](const std::string& line) {
+    if (wanted.empty() || lower(line).find(wanted) != line.npos) console_.print(line);
+  };
+  for (const Figure& f : s.figures) {
+    std::string line = "figure " + f.name + ":";
+    for (const Clip& c : f.clips) line += " " + c.name + words("(%.1fs)", c.seconds);
+    say(line);
+  }
+  // Many of a kind are counted until they are asked for.
+  const auto each = [&](const char* kind, const std::vector<std::string>& all) {
+    if (wanted.empty() && all.size() > kMostListed)
+      return console_.print(std::string(kind) + ": " + std::to_string(all.size()) +
+                            " of them; movie_has " + files_.name() + " " + kind +
+                            " lists them, or any word in their names");
+    for (const std::string& one : all) say(std::string(kind) + " " + one);
+  };
+  std::vector<std::string> effects, fonts;
+  for (const Effect& e : s.effects) effects.push_back(e.name + words(" (%.1fs)", e.seconds));
+  for (const charset::FontInfo& f : charset::fonts()) fonts.emplace_back(f.name);
+  each("effect", effects);
+  each("thing", s.things);
+  each("font", fonts);
+  each("map", s.maps);
+  each("model", s.models);
+  each("sound", s.sounds);
   for (const Footage& f : plan_->footage) {
-    console_.print("demo " + f.name + ": " + f.map + ", " + clock(f.seconds));
+    const std::string demo = "demo " + f.name;
+    say(demo + ": " + f.map + ", " + clock(f.seconds));
     for (const FootagePlayer& p : f.players) {
       // When each life began and ended, for a scene to be cut round.
       std::string lives;
@@ -469,8 +498,9 @@ void MovieDeck::has() const {
           lives += k.there ? " " + clock(k.at_s) + " to" : " " + clock(k.at_s) + ",";
         last = &k;
       }
-      console_.print("  " + p.name + ", alive" + (lives.empty() ? " never" : lives));
+      say(demo + ": " + p.name + ", alive" + (lives.empty() ? " never" : lives));
     }
+    for (const FootageEvent& h : f.events) say(demo + " " + clock(h.at_s) + " " + h.what);
   }
 }
 
@@ -609,7 +639,7 @@ const Moment* MovieDeck::frame(double dt) {
     }
     return &now_;
   }
-  if (has_asked_) has(), has_asked_ = false;
+  if (has_asked_) has(has_about_), has_asked_ = false;
   if (sheet_asked_ || sheet_) {
     if (track_) track_->silence(stems());
     take_sheet();

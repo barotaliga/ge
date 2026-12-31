@@ -6,7 +6,8 @@ recording, and is saved as a video. Its actors are the game's own figures walked
 film, or the players of recorded matches (`.ged` and every format the game reads), or both.
 
 `engine/movie` (`ge::movie`) does all of it but the drawing: each game hands in what its figures can
-do and draws a moment (§ What a game hands in). Rows: M197, M198 (pages, fonts, transitions, credits).
+do and draws a moment (§ What a game hands in). Rows: M197, M198 (pages, fonts, transitions, credits), M199.
+For an agent who makes films with a player: [`consumer-skills/movie/SKILL.md`](../consumer-skills/movie/SKILL.md).
 
 ## A first film
 
@@ -220,7 +221,7 @@ among the game's own.
 
 | `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
 
-Outside the game: `ge movie check|show|pack`. Films do not play on a server someone else runs or
+Outside the game: `ge movie guide|check|show|pack`. Films do not play on a server someone else runs or
 under a competition's rules.
 
 ## Looking at it
@@ -232,7 +233,8 @@ Pictures go in `movies/stills`, none over another.
   time, camera and lens under it; a number says how many. `movie_sheet scene 2 cuts` takes one as each
   shot begins and as each camera move is done, `movie_sheet` the same of the whole film.
 - `movie_has night` lists what the game has for a film: its figures with their animations, effects,
-  things to hold, and for each recording who is in it and when each life began and ended.
+  things to hold, fonts, maps, models, sounds, and for each recording who is in it, when each life began
+  and ended, and what happened when. `movie_has night quad` keeps the lines with a word.
 - `movie_save night rough scene 2` is a small quick video of one scene.
 
 Each takes a film by name too, plays none of it and ends: `movie_sheet night cuts`.
@@ -330,10 +332,12 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    alone) with no player, no monsters thinking and no status bar, and fill the `Stage` (stage.hpp):
    the axes and the unit; the `figures` with their animations named (from the model's own frame names:
    `stand`, `run`, `pain1`), lengths, a walk's and a run's stride, the height of the eyes; `effects` with
-   how long each lasts; `things` a figure can hold; `stand` (a body dropped to the floor), `way` (the
-   bots' way finder) and `clear` (a trace through the map it is asked about: a recording's, whatever was
-   drawn last, or the film's own); `footage`, which reads a recording through once and gives every
-   player's place, view and whether they are alive, 20 times a second or more.
+   how long each lasts; `things` a figure can hold; `maps`, `models` and `sounds` a film may name;
+   `stand` (a body dropped to the floor), `way` (the bots' way finder) and `clear` (a trace through the
+   map it is asked about: a recording's, whatever was drawn last, or the film's own); `footage`, which
+   reads a recording through once and gives every player's place, view and whether they are alive, 20
+   times a second or more, and the recording's `events` in words ("Ada killed Bo with a rocket in the
+   air"), as `movie_has` lists them.
 3. **Draw a `Moment`** in place of its own view when `frame(dt)` returns one: the actors by their
    clips (`legs`, `upper`, mixed with the last by its share), what each holds, `under` (the effects by
    their age, shots, the map's own things), the camera (`pose`, whose fov is vertical), `blur` and the

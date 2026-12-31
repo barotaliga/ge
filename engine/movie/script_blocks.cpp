@@ -6,10 +6,14 @@
 // ge:test tests/movie_page_test.cpp
 #include <algorithm>
 #include <charconv>
+#include <cstddef>
 #include <iterator>
 #include <utility>
 
 #include "movie/script_words.hpp"
+
+extern const unsigned char kMovieGuide[];
+extern const std::size_t kMovieGuide_size;
 
 namespace ge::movie {
 namespace {
@@ -73,6 +77,12 @@ void read_way(Words& w, Way& way, double& seconds) {
 }
 
 }  // namespace
+
+std::string film_guide() {
+  std::string text(reinterpret_cast<const char*>(kMovieGuide), kMovieGuide_size);
+  std::erase(text, '\r');  // a checkout on Windows
+  return text;
+}
 
 Words read_words(std::string_view line) {
   Words w;
