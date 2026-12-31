@@ -49,7 +49,8 @@ template <class Make>
 double pass(double speed, double seconds, const Make& make, se::PassingFlames& s) {
   const ba::Scene scene = torch();
   double most = 0;
-  for (double t = 0; t < seconds; t += 1.0 / 60) {
+  for (int frame = 0; frame < seconds * 60; ++frame) {
+    const double t = frame / 60.0;
     const std::vector<se::FigureBox> one{make(-2.5 + speed * t)};
     se::pass_flames(s, scene, {}, one, {}, 10 + t);
     if (s.bends.empty()) continue;
