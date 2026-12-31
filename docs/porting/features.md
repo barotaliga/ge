@@ -9,6 +9,9 @@ left out breaks no test: the player only finds a game with less in it than the o
 **How to go down it.** Read it on the first day beside [`hooks.md`](hooks.md) and copy both into the
 ledger: many rows are decided by the first map, figure or recording read ([README](README.md)
 § From the first day). Go down it again before the port is called done.
+`node tools/port-features.mjs --game=<id>` lists the row members named here that the game's module
+never fills, and `make agents-check` holds this page to the finished rows (M146 on), so one missing
+here fails.
 
 **How to read a row.**
 - *A game connects it by*: `Row::member` is a member of a row in [`hooks.md`](hooks.md), left null by
