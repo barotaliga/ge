@@ -168,7 +168,7 @@ void mount(console::Console& con, const ServerCfg& cfg) {
   std::vector<std::string> names = console::tokenize(cfg.scope_names);
   names.push_back(cfg.base);
   names.insert(names.end(), cfg.mods.begin(), cfg.mods.end());
-  con.cvars().set_scope_names(std::move(names));
+  con.cvars().set_scope_names(names);
 }
 
 // The layers read (config.hpp) with the command line kept in `cfg`. Reading sets what a restart
