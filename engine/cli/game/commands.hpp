@@ -67,6 +67,9 @@ int cmd_config_bind(Ctx& ctx);
 int cmd_config_alias(Ctx& ctx);
 int cmd_config_backups(Ctx& ctx);
 int cmd_config_restore(Ctx& ctx);
+int cmd_config_get(Ctx& ctx);  // config_file.cpp
+int cmd_config_set(Ctx& ctx);
+int cmd_config_remove(Ctx& ctx);
 
 int cmd_servers(Ctx& ctx);  // servers_find.cpp
 int cmd_servers_find(Ctx& ctx);

@@ -109,14 +109,48 @@ std::string shown_text(const con::Console& c, std::string_view text) {
 }
 
 std::string no_catalog_note(const Ctx& ctx) {
-  return "no catalog in this settings folder, so names and ranges are not checked; start " +
-         std::string(ctx.spec.title) + " once and quit it to write one";
+  const std::string program = window_path(ctx);
+  std::error_code ec;
+  const std::string unchecked =
+      "the game's own settings are not known here yet, so names and "
+      "ranges are not checked; ";
+  // Where the program is there and can say them, it has been asked and has not.
+  if (ctx.spec.report_words != nullptr && ctx.spec.window[0] != '\0' && !fs::exists(program, ec))
+    return unchecked + "pass --bin=<the folder holding " + std::string(ctx.spec.window) +
+           ">, or start " + std::string(ctx.spec.title) + " once and quit it";
+  return unchecked + "start " + std::string(ctx.spec.title) + " once and quit it";
+}
+
+int refuse_unknown(Ctx& ctx, const std::string& name, const std::string& near, bool have_catalog) {
+  const std::string next = std::string(ctx.spec.cli) + " settings search " + name + " --side=all";
+  if (!have_catalog)
+    return refuse(ctx, 1, "'" + name + "' cannot be looked up: " + no_catalog_note(ctx), next);
+  return refuse(ctx, 1,
+                "no setting is called '" + name + "'" +
+                    (near.empty() ? "" : "; the nearest is '" + near + "'"),
+                next);
 }
 
 con::Cvar* named(Player& p, const std::string& name) {
   if (con::Cvar* v = p.console->cvars().find(name); v != nullptr) return v;
   const con::Synonym* syn = p.console->cvars().synonym(name);
   return syn != nullptr && syn->parts.empty() ? syn->target : nullptr;
+}
+
+std::string value_fault(const con::Cvar& v, const std::string& value) {
+  double x = 0;
+  const bool number = con::parse_number(value, x);
+  if (v.kind == con::CvarKind::boolean) {
+    const std::string t = con::lower(value);
+    for (const char* word : {"true", "on", "yes", "false", "off", "no"})
+      if (t == word) return "";
+    return number ? "" : v.name + " takes 0 or 1, not '" + value + "'";
+  }
+  if (v.kind == con::CvarKind::text)
+    return value == v.fallback || value == v.game_default() || con::value_fits(v, value)
+               ? ""
+               : v.name + " takes " + v.values + ", not '" + value + "'";
+  return number ? "" : v.name + " takes a number, not '" + value + "'";
 }
 
 std::vector<fs::path> config_folders(const Ctx& ctx) {
@@ -286,7 +320,8 @@ int write_config(Ctx& ctx, const fs::path& file, const std::string& text,
   std::error_code ec;
   fs::create_directories(file.parent_path(), ec);
   const bool served = ctx.side == Side::server || ctx.side == Side::hub;
-  const bool own = served && (secret || !fs::exists(file, ec));
+  const bool there = fs::exists(file, ec);
+  const bool own = (served && (secret || !there)) || (secret && !there);
   if (!core::replace_file(file, text, nullptr,
                           own ? core::FileGuard::kOwnerOnly : core::FileGuard::kKeep))
     return refuse(ctx, 1, file.string() + " cannot be written",
