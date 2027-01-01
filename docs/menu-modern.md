@@ -372,7 +372,7 @@ A large preview stands at the top, over a bright and a dark background.
 | Taunts | Off, On | `cg_noTaunt`, reversed | A | W, multiplayer |
 | Voice Calls | Off, Sound, Sound and Text | `cg_noVoiceChats`, `cg_noVoiceText`, reversed | S | W, multiplayer |
 | Quick Chat Keys | Letters, Numbers | `cg_quickMessageAlt` | A | W, multiplayer |
-| Voice From | All, Team, Friends, Nobody | new | S | |
+| Voice From | All, Team, Friends, Nobody | `cl_voice_from` | S | |
 | Mute List | names | `ignore` command | A | |
 | Discord | Off, Show, Show and Join | `cl_discord` | S | |
 | Hide My Name | Off, On | `cl_anonymous` | A | Q3 W |
@@ -526,7 +526,7 @@ They leave the modern menu. Those marked * keep working in the console.
 | Hold or toggle for crouch, walk and zoom | shooter module | M189 |
 | Crosshair gap, thickness, outline, and a code to share it | engine HUD | M190 |
 | Microphone choice and a test of your own voice | engine sound and voice | M191 |
-| Mute everyone, the enemy team, or all but friends | shooter module | M192 |
+| Mute everyone, the enemy team, or all but friends | shooter module | built but for W, and Quake III has no voices yet (M192) |
 | Brightness page with a test picture | engine menu | M193 |
 | Connection warning only when it is poor | engine HUD | M194 |
 | Hit marker in every game | shooter module | built but for W (M195), off under rulesets that forbid it |

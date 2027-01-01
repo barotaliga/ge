@@ -22,6 +22,7 @@
 #include "shooters_edge/games/q2/defs/q2_limits.hpp"
 #include "shooters_edge/games/q2/defs/q2_look.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
+#include "shooters_edge/hud/mute_sign.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
@@ -275,6 +276,7 @@ bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds,
                           const ge::hud::CrosshairSettings* crosshair) {
   if (!bar.recorded) bar.recorded = std::make_shared<server::RulesWorld>();
   if (!q2_world_of(ds, *bar.recorded)) return false;
+  bar.muted = ds.muted;
   run_q2_bar(bar, *bar.recorded, ds.player, ds.frames, width, height);
   if (crosshair != nullptr)
     draw_q2_crosshair(dl, bar, *crosshair, width, height, ds.stats[kStatHealth]);
@@ -432,6 +434,7 @@ void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t f
   in.height = height / scale;
   in.frame = frame;
   in.self = slot;
+  in.muted = bar.muted;
   if (bar.cross) {
     in.scope_scale = static_cast<float>(bar.cross->size);
     in.scope_x = static_cast<int>(bar.cross->offset[0]);
@@ -602,6 +605,12 @@ bool draw_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, int scale) {
                 static_cast<float>(op.w) * f, static_cast<float>(op.h) * f};
       b.feather = 0;
       dl.box(b);
+      drew = true;
+      continue;
+    }
+    if (op.kind == hud::LayoutOp::Kind::muted) {
+      hud::draw_mute_sign(dl, {static_cast<float>(op.x) * f, static_cast<float>(op.y) * f,
+                               static_cast<float>(op.w) * f, static_cast<float>(op.h) * f});
       drew = true;
       continue;
     }

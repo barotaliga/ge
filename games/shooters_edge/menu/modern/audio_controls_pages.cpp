@@ -16,6 +16,7 @@ constexpr Choice kSounds[] = {{"Original", "0"}, {"Enhanced", "1"}};
 constexpr Choice kBackground[] = {{"Play", "0"}, {"Mute Minimised", "1"}, {"Mute", "2"}};
 constexpr Choice kChat[] = {{"Off", "0"}, {"All", "1"}, {"Team", "2"}};
 constexpr Choice kMicrophone[] = {{"Hold Key", "0"}, {"When Speaking", "1"}, {"Always", "2"}};
+constexpr Choice kVoiceFrom[] = {{"All", "0"}, {"Team", "1"}, {"Friends", "2"}, {"Nobody", "3"}};
 constexpr Choice kDevice[] = {{"Default", ""}};
 constexpr Choice kHold[] = {{"Hold", "0"}, {"Toggle", "1"}};
 constexpr Choice kZoom[] = {{"Same", "0"}, {"Matched", "1"}};
@@ -42,6 +43,8 @@ constexpr Entry kRows[] = {
          "The sound while another window is in front."),
     advanced(pick("audio", "s_chat", "Chat Sound", kChat, "The beep when a line comes in.")),
     pick("audio", "cl_voip", "Voice Chat", kOffOn, "Hear the others talk, and talk yourself."),
+    pick("audio", "cl_voice_from", "Voice From", kVoiceFrom,
+         "Whose voice you hear. Muted players stay muted."),
     percent("audio", "voice_volume", "Voice Volume", 0, 2, 0.1, "How loud the others talk."),
     pick("audio", "voice_mode", "Microphone", kMicrophone, "When your voice is sent."),
     also(advanced(dial("audio", "voice_threshold", "Mic Sensitivity", -80, 0, 5,

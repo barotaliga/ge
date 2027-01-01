@@ -628,7 +628,8 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   const bool fresh = d::read_kept<G>(r, q, said);
   for (const std::string& line : std::exchange(r.demo.stuffed, {})) G::stuffed(r, q, line);
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
-  remote_fair_step(r, st.prints, now_s);  // f_ruleset answered (remote_rulesets.hpp)
+  client::drop_ignored_chat(r.ignore, st);  // the ignore lists (client/chat/chat_ignore.hpp)
+  remote_fair_step(r, st.prints, now_s);    // f_ruleset answered (remote_rulesets.hpp)
   if (fresh) {
     q.frames++;
     gen3_keep_snapshot(r, q, st, now_s);

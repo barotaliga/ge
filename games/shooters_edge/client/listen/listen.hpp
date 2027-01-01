@@ -462,6 +462,7 @@ struct Listen {
   const void* events_sink = nullptr;
   int64_t bonuses = 0;  // the items he took (the server's `bf`), since the window opened
   int own_steps = 0;    // his footsteps the server sounded (is_footstep), since the window opened
+  uint32_t muted = 0;   // the places the player muted, a bit each (chat/voices_heard.hpp)
   int64_t hits = 0;     // the blows he dealt that the rules report (`kHitDealt`): hit markers
   // Quake II's rules frames in which he was hurt (not a mega health counting down), since the
   // window opened, and the last one counted.

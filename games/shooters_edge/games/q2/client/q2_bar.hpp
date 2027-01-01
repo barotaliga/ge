@@ -78,6 +78,7 @@ struct Q2Bar {
   double now = 0;  // the real time, s (the inventory's cursor blinks by it)
   std::shared_ptr<server::RulesWorld> recorded{};  // a recording's world (draw_recorded_q2_bar)
   const Q2Screen* screen = nullptr;                // the 2D settings; null: their defaults
+  uint32_t muted = 0;                   // the players he muted, a bit a place: marked on the board
   const Screen2D* shared_2d = nullptr;  // every game's 2D switch and graph; null: their defaults
   // A joined server's packets (the lag graph) and its moves not yet answered (128 and over: the
   // pack's `net` picture blinks in the graph's place); null and 0 when nothing is joined.

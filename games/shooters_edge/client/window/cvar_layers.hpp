@@ -39,6 +39,7 @@
 #include "hud/crosshair.hpp"
 #include "shooter/controls.hpp"
 #include "shooter/hit_marks.hpp"
+#include "shooter/voice_from.hpp"
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/app/q3_fx_switches.hpp"
 #include "shooters_edge/classic/sign_switches.hpp"
@@ -165,6 +166,8 @@ struct GameCvarValues {
   RulesView rules_view;
   // Every game's hit marks (shooter layer; drawn by client/hud/hit_mark.hpp).
   ge::shooter::HitMarkSettings hit_marks;
+  // Whose voice is heard in every game (shooter layer; client/chat/voices_heard.hpp).
+  ge::shooter::VoiceFromSettings voice_from;
   // The game modules' own screens (game_screen.hpp), made once by the window: their settings bound
   // while their game is loaded and set aside when another is.
   std::vector<std::unique_ptr<GameScreen>> screens;

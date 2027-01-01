@@ -146,6 +146,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `effects_missile`, `effects_frame`, `effects_mark`, `flash_ejection`, `shot_colour` | What an effect bit or a flash means | |
 | `listen_named`, `listen_blast`, `listen_puff`, `listen_point`, `listen_frame_fx`, `listen_team` | Its rules' events in a match of ours | |
 | `told_own`, `told_round` | Another game's shot drawn as its own, and its own shots' rounds | A borrowed weapon hits without its look |
+| `team_mates` | Whether two players are on one team, for whose voice is heard (M192) | The same `team` key while `teamplay` is on |
 | `held`, `status`, `sent_fov`, `joined_status`, `held_view_models` | The weapon in hand and the HUD's numbers under its rules | |
 | `demo_weapon`, `demo_lit`, `demo_frame`, `demo_fires`, `demo_reload` | The weapon in hand in a recording or on a server | |
 | `make_screen` | Its own 2D (`GameScreen`, below) | The classic HUD |

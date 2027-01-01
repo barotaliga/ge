@@ -366,6 +366,9 @@ struct ClientModule {
   // The colour its original lights the room with as the weapon in hand whose model is `model`
   // fires, into `rgb`; false: not one of its weapons, or no light.
   bool (*shot_colour)(std::string_view model, float rgb[3]) = nullptr;
+  // Whether the players of places `a` and `b` are on one team, on a server joined. Null: the same
+  // `team` key while the server's `teamplay` is on (client/chat/voices_heard.hpp).
+  bool (*team_mates)(const DemoState& s, int a, int b) = nullptr;
   // ITS SETTINGS (cvar_layers.cpp's add_game_cvars): its own layer on the console while it is the
   // game loaded, over the session's values and the window's structs.
   void (*add_cvars)(ge::console::Console& c, GameCvarValues& v, const GameBindings& b) = nullptr;

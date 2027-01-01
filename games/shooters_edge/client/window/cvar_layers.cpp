@@ -140,6 +140,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     add_screen_2d_cvars(c.cvars(), v.screen_2d);
     con::CvarLayer shooter(c.cvars(), kLayerShooter);
     ge::shooter::add_hit_mark_cvars(c.cvars(), v.hit_marks);
+    ge::shooter::add_voice_from_cvar(c.cvars(), v.voice_from);
   }
   con::CvarLayer layer(c.cvars(), v.layer);
   if (b.chat != nullptr) b.chat->named_sound.clear();  // only Quake II's cl_chat_sound sets it

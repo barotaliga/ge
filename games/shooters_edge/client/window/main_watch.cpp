@@ -8,6 +8,7 @@
 // ge:summary stepped, drawn and presented
 // ge:keywords watch-frame demo-frame timedemo joined-game frame-loop main-stages
 // ge:skill shooter
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 
 #include <algorithm>
@@ -424,7 +425,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     std::vector<std::string> lines;
     std::vector<cl::HeardLine> kinds;  // which are chat (cl_chat_notify, scr_chathud) or quiet
     cl::DemoHeard joined_heard;        // a game joined: what its frames read carried (remote_step)
-    if (drawn_remote) joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
+    if (drawn_remote) {  // the voices he wants to hear, and who is muted on the scoreboard
+      cl::drop_voices(remote.ignore, game_cvars.voice_from, remote.demo.state);
+      joined_heard = {ds.started, ds.stopped, ds.voice, ds.prints, ds.centre};
+    }
     cl::hear_fx(bench_fx, (drawn_remote ? joined_heard : bench.heard).started);  // r_shells
     if (hearing.frame(ds, drawn_remote ? joined_heard : bench.heard, static_cast<float>(wall),
                       lines, hud.centre, &kinds))

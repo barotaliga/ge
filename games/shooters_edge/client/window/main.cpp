@@ -97,6 +97,7 @@
 #include "shooters_edge/client/chat/place_names.hpp"
 #include "shooters_edge/client/chat/place_seen.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/content/cinematic.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
@@ -850,6 +851,7 @@ int run_main(int argc, char** argv) {
   const auto hear_here = [&](double dt) {
     set_faders();
     voice.own_hits = fx_state.own_hits;  // cr_hitsound where the rules report no hits
+    cl::drop_voices(remote.ignore, game_cvars.voice_from, listen);  // and who is muted
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   size_t printed = 0, centred = 0;
