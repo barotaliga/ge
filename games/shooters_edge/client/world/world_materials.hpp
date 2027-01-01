@@ -207,6 +207,12 @@ ge::bsp::app::MaterialView materials_view(const ge::render::FrameView& view, uin
 // distance, so at half the reach it left the walls and floor round a blast dark.)
 ge::bsp::app::DynamicLight things_light(const ge::bsp::app::MovingLight& light);
 
+// The frame's `lights` as `things_light` has them, into `out`: those that give light. One that
+// `darkens` is left out, as its colour is what it takes away: lit by it, a pool of gloom glows.
+// The modern light has no way to take light away, so there it shows nothing.
+void things_lit(std::span<const ge::bsp::app::MovingLight> lights,
+                std::vector<ge::bsp::app::DynamicLight>& out);
+
 // THE MODERN FRAME, in two halves. First, before the frame's lights are set: the portal `eye`
 // looks through, and the game's things of the frame whose scene `fx` carries (null: none), made
 // for that view. What it returns is the lights those things light, as the frame's own are
