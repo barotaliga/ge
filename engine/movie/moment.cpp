@@ -567,7 +567,7 @@ struct Filming {
     for (const LensMove& m : c.moves) {
       if (when < m.from_s) break;
       const double w = done(m, when);
-      Vec3 at;
+      Vec3 at{0, 0, 0};
       switch (m.verb) {
         case Verb::go:
           // From where it is, were that not quite where the way begins.
@@ -747,7 +747,7 @@ struct Filming {
       const Vec3 f = look_forward(pose.yaw, pose.pitch);
       return std::max(1.0, d.x * f.x + d.y * f.y + d.z * f.z);
     };
-    Vec3 at;
+    Vec3 at{0, 0, 0};
     double focus = 0;
     if (c.focus.any())
       focus = distance(c.focus);
