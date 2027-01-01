@@ -527,7 +527,7 @@ They leave the modern menu. Those marked * keep working in the console.
 | Crosshair gap, thickness, outline, and a code to share it | engine HUD | M190 |
 | Microphone choice and a test of your own voice | engine sound and voice | M191 |
 | Mute everyone, the enemy team, or all but friends | shooter module | M192 |
-| Brightness page with a test picture | engine menu (`ui/brightness.hpp`) | M193, the games' rows left |
+| Brightness page with a test picture | engine menu (`ui/brightness.hpp`) | M193 |
 | Connection warning only when it is poor | engine HUD | M194 |
 | Hit marker in every game | shooter module | M195, off under rulesets that forbid it |
 | Sound profile (Natural, Crisp, Smooth) | engine sound | later |

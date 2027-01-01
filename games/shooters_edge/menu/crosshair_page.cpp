@@ -43,6 +43,7 @@ void CrosshairPage::dress(ge::ui::Menu& menu, const Host& host) {
     row->disabled = !drawn;
     row->why = drawn ? "" : "Drawn Only";
   }
+  if (ge::ui::Item* outline = page->find("crosshair_outline")) outline->word = "Off";  // at 0
   for (const std::string_view id : {kCopyCode, kPasteCode}) {
     ge::ui::Item* row = page->find(id);
     const Entry* e = find_entry(kCrosshairPage, id, table_of(host));

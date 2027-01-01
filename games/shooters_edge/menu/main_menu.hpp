@@ -294,6 +294,8 @@ struct Host {
   std::function<std::vector<uint8_t>()> colours = {};
   std::function<bool(std::string_view)> copy = {};
   std::function<std::string()> paste = {};
+  // One colour as the game's picture shows it with the settings as they are (brightness_row.hpp).
+  std::function<void(float rgb[3])> tone = {};
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.
