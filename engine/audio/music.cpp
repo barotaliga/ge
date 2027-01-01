@@ -1,185 +1,287 @@
-// Music played from kept files: see music.hpp.
+// Music played from its files as they are read: see music.hpp.
 //
-// ge:summary The music player: decode on a worker, two hard-panned voices, pause by frame
-// ge:keywords music soundtrack player decode worker pause resume fade
+// THE THREADS. A `Track` is the file being read: its decoder, where it is, the ring it fills. Its
+// lock is held for one piece at a time (`kPiece` frames, well under a millisecond), by the
+// reader's thread or by `frame`. Opening a file, which may take long, is the reader's alone and
+// holds no lock: `ready` says when it is done.
+//
+// ge:summary The music player: the reader's thread, the pump that resamples and loops, the fades
+// ge:keywords music soundtrack player decode worker pause resume fade pump resample catmull-rom
 // ge:skill audio
 // ge:test tests/audio_music_test.cpp
 #include "audio/music.hpp"
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <utility>
 
-#include "audio/flac.hpp"
-#include "core/read_file.hpp"
+#include "audio/sound_file.hpp"
+#include "audio/voice.hpp"
 
 namespace ge::audio {
 
 namespace {
 
-constexpr float kFadeS = 0.1f;  // a track changed or stopped fades on this glide (gone in 0.75 s)
+constexpr float kFadeS = 0.1f;      // a track changed or stopped fades on this glide
+constexpr double kFadedS = 0.75;    // and is gone by then
+constexpr int kRingFrames = 65536;  // queued at most, 1.4 s
+constexpr int kPiece = 1024;        // frames decoded, and frames fed, at a time
+constexpr auto kLook = std::chrono::milliseconds(100);  // how often the reader tops the ring up
 
 }  // namespace
 
-bool music_from_flac(std::span<const uint8_t> bytes, const std::string& where, MusicTrack* out,
-                     std::string* error) {
-  std::vector<int32_t> s;
-  FlacInfo info;
-  if (!flac_decode(bytes, &s, &info, error)) {
-    *error = where + ": " + *error;
-    return false;
+struct MusicPlayer::Track {
+  // Set before the reader has it, or by the reader before `ready`.
+  std::string name;
+  core::FileBytes bytes;
+  bool given = false;  // the bytes came with the ask
+  std::unique_ptr<SoundStream> file;
+  std::string error;
+  std::atomic<bool> ready{false};
+  std::atomic<bool> ended{false};  // everything there is has been fed; written under the lock
+
+  std::mutex lock;  // for all below
+  std::shared_ptr<StreamRing> ring;
+  bool loop = false;
+  // Reading: the piece decoded, left and right, and where in the file it ends.
+  std::vector<float> raw, piece;
+  int piece_at = 0, piece_frames = 0;
+  int64_t at = 0;
+  int past = 0;  // silent frames read past the end: the curve below leaves through them
+  // The curve through four frames, as a sampled voice reads a recording (sample_voice.cpp).
+  std::array<std::array<float, 2>, 4> taps{};
+  bool primed = false;
+  uint32_t part = 0;  // between the second and the third, in 2^-32
+  uint64_t step = 0;
+
+  void open() {
+    if (!given && !core::share_file(name, bytes)) {
+      error = name +
+              ": the music file could not be opened; next: check that it is there, "
+              "or take the game in again";
+      return;
+    }
+    file = open_sound({bytes.data(), bytes.size()}, name, &error);
+    if (!file) return;
+    const SoundInfo& info = file->info();
+    step = (static_cast<uint64_t>(info.rate) << 32) / static_cast<uint64_t>(kRate);
+    raw.resize(static_cast<size_t>(kPiece) * static_cast<size_t>(info.channels));
+    piece.resize(size_t{kPiece} * 2);
   }
-  if (info.channels < 1 || info.rate <= 0 || info.bits < 4) {
-    *error = where + ": the FLAC file holds no playable audio (" + std::to_string(info.channels) +
-             " channels at " + std::to_string(info.rate) +
-             " Hz); next: take the music in again from its source";
-    return false;
+
+  // The file's next frame, going round where it loops.
+  std::array<float, 2> next() {
+    for (int tries = 0; piece_at == piece_frames; tries++) {
+      const SoundInfo& info = file->info();
+      const bool inner = loop && info.loop_start >= 0;
+      const int64_t end = inner ? info.loop_end : info.frames;
+      const auto want = static_cast<int>(std::clamp<int64_t>(end - at, 0, kPiece));
+      const int n = want > 0 ? file->read(raw.data(), want) : 0;
+      piece_at = 0;
+      piece_frames = n;
+      at += n;
+      if (n > 0) {
+        to_stereo(info, raw.data(), n, piece.data());
+        break;
+      }
+      // At the end (or where a damaged file stops): round again, unless nothing came of that.
+      const int64_t start = inner ? info.loop_start : 0;
+      if (!loop || tries > 0 || !file->seek(start)) {
+        past++;
+        return {0, 0};
+      }
+      at = start;
+    }
+    const auto k = static_cast<size_t>(piece_at++) * 2;
+    return {piece[k], piece[k + 1]};
   }
-  const size_t ch = static_cast<size_t>(info.channels), n = s.size() / ch;
-  const float scale = 1.0f / static_cast<float>(int64_t{1} << (info.bits - 1));
-  out->left.samples.resize(n);
-  out->right.samples.resize(n);
-  for (size_t i = 0; i < n; i++) {
-    out->left.samples[i] = static_cast<float>(s[i * ch]) * scale;
-    out->right.samples[i] = static_cast<float>(s[i * ch + (ch > 1 ? 1 : 0)]) * scale;
+
+  // Feed the ring until it holds `frames`. Under the lock.
+  void pump(int frames) {
+    std::array<float, size_t{kPiece} * 2> out;
+    while (ring && !ended) {
+      const int n = std::min({frames - ring->queued(), ring->room(), kPiece});
+      if (n <= 0) return;
+      if (!primed) {
+        taps[1] = next(), taps[2] = next(), taps[3] = next();
+        primed = true;
+      }
+      int made = 0;
+      for (; made < n && past < 3; made++) {  // three frames past the end: the last has gone by
+        const float t = static_cast<float>(part) * (1.0f / 4294967296.0f);
+        for (size_t c = 0; c < 2; c++) {
+          const float a = taps[0][c], b = taps[1][c], d = taps[2][c], e = taps[3][c];
+          out[static_cast<size_t>(made) * 2 + c] =
+              b + 0.5f * t * (d - a + t * (2 * a - 5 * b + 4 * d - e + t * (3 * (b - d) + e - a)));
+        }
+        const uint64_t to = part + step;
+        part = static_cast<uint32_t>(to);
+        for (uint64_t k = to >> 32; k > 0; k--) {
+          taps[0] = taps[1], taps[1] = taps[2], taps[2] = taps[3];
+          taps[3] = next();
+        }
+      }
+      ring->feed(out.data(), made);
+      ended = made < n;
+    }
   }
-  out->left.rate = out->right.rate = info.rate;
-  out->path = where;
-  return true;
-}
+};
+
+struct MusicPlayer::Reader {
+  std::mutex lock;
+  std::condition_variable wake;
+  std::shared_ptr<Track> track;  // the one wanted
+  bool quit = false;
+  std::thread thread;
+
+  void run() {
+    std::unique_lock hold(lock);
+    while (!quit) {
+      const std::shared_ptr<Track> t = track;
+      if (!t) {
+        wake.wait(hold);
+        continue;
+      }
+      hold.unlock();
+      if (!t->ready.load(std::memory_order_acquire)) {
+        t->open();
+        t->ready.store(true, std::memory_order_release);
+      }
+      // A piece at a time, so `frame` never waits for more than one.
+      for (bool more = true; more;) {
+        const std::lock_guard piece(t->lock);
+        const int queued = t->ring ? t->ring->queued() : kRingFrames;
+        more = queued < kRingFrames - kPiece && !t->ended;
+        if (more) t->pump(queued + kPiece);
+      }
+      hold.lock();
+      if (!quit && track == t) wake.wait_for(hold, kLook);
+    }
+  }
+  void want(std::shared_ptr<Track> t) {
+    {
+      const std::lock_guard hold(lock);
+      track = std::move(t);
+      if (!thread.joinable()) thread = std::thread([this] { run(); });
+    }
+    wake.notify_one();
+  }
+};
+
+MusicPlayer::MusicPlayer() : reader_(std::make_unique<Reader>()) {}
 
 MusicPlayer::~MusicPlayer() {
-  for (auto& j : jobs_)
-    if (j->worker.joinable()) j->worker.join();
+  {
+    const std::lock_guard hold(reader_->lock);
+    reader_->quit = true;
+  }
+  reader_->wake.notify_one();
+  if (reader_->thread.joinable()) reader_->thread.join();
 }
 
-void MusicPlayer::play(const std::string& path, bool loop) {
-  const bool same = path == want_ && !paused_;
+bool MusicPlayer::sounding() const { return now_ && now_->ready.load(std::memory_order_acquire); }
+
+// The track playing is no longer wanted: its stream is the next `frame`'s to fade.
+void MusicPlayer::let_go() {
+  if (now_) {
+    const std::lock_guard hold(now_->lock);
+    now_->ring = nullptr;  // fed no more: what is queued outlasts the fade
+  }
+  now_ = nullptr;
+  if (stream_.valid()) old_ = std::exchange(stream_, {});
+}
+
+void MusicPlayer::ask(const std::string& name, core::FileBytes bytes, bool given, bool loop) {
+  const bool same = name == want_ && now_;
   loop_ = loop;
-  if (same) return;  // asked again while it plays (a level restarted): it carries on
-  if (paused_ && path == want_) {
+  if (same) {  // asked again while it plays (a level restarted): it carries on
+    {
+      const std::lock_guard hold(now_->lock);
+      now_->loop = loop;
+      if (loop) now_->ended = false, now_->past = 0;
+    }
     resume();
     return;
   }
-  want_ = path;
-  paused_ = false;
-  cut_ = true;
-  auto job = std::make_unique<Job>();
-  job->path = path;
-  Job* j = job.get();
-  j->worker = std::thread([j] {
-    std::vector<uint8_t> bytes;
-    if (!core::read_file(j->path, bytes)) {
-      j->error = j->path +
-                 ": the music file could not be opened; next: check that it is there, "
-                 "or take the game in again";
-    } else {
-      auto t = std::make_unique<MusicTrack>();
-      if (music_from_flac(bytes, j->path, t.get(), &j->error)) j->track = std::move(t);
-    }
-    j->done.store(true, std::memory_order_release);
-  });
-  jobs_.push_back(std::move(job));
+  let_go();
+  want_ = name;
+  paused_ = held_ = false;
+  now_ = std::make_shared<Track>();
+  now_->name = name;
+  now_->bytes = std::move(bytes);
+  now_->given = given;
+  now_->loop = loop;
+  reader_->want(now_);
+}
+
+void MusicPlayer::play(const std::string& path, bool loop) { ask(path, {}, false, loop); }
+
+void MusicPlayer::play(const std::string& name, core::FileBytes bytes, bool loop) {
+  ask(name, std::move(bytes), true, loop);
 }
 
 void MusicPlayer::stop() {
   want_.clear();
   paused_ = false;
-  cut_ = true;
+  let_go();
+  const std::lock_guard hold(reader_->lock);
+  reader_->track = nullptr;
 }
 
 void MusicPlayer::pause() {
-  if (want_.empty() || paused_) return;
-  paused_ = true;
+  if (!want_.empty()) paused_ = true;
 }
 
 void MusicPlayer::resume() { paused_ = false; }
 
 std::string MusicPlayer::take_error() { return std::exchange(error_, {}); }
 
-int64_t MusicPlayer::position(const Synth& synth) const {
-  if (!now_) return 0;
-  const double played = (synth.now_s() - started_at_) * now_->left.rate;
-  int64_t at = started_frame_ + static_cast<int64_t>(played < 0 ? 0 : played);
-  const int64_t n = now_->left.frames();
-  if (n > 0 && voices_loop_) at %= n;
-  return at > n ? n : at;
-}
-
-void MusicPlayer::silence(Synth& synth, float fade_s) {
-  if (left_.valid()) synth.sample_stop(left_, fade_s);
-  if (right_.valid()) synth.sample_stop(right_, fade_s);
-  left_ = right_ = {};
-}
-
-void MusicPlayer::start(Synth& synth, int64_t from) {
-  SamplePlay p;
-  p.gain = gain_ * kMusicLevel;
-  p.loop = loop_ ? Loop::whole : Loop::once;
-  p.from = from;
-  p.keep = true;
-  p.pan = -1;
-  left_ = synth.sample(now_->left, p, bus_);
-  p.pan = 1;
-  right_ = synth.sample(now_->right, p, bus_);
-  started_at_ = synth.now_s();
-  started_frame_ = from;
-  sent_gain_ = gain_;
-  voices_loop_ = loop_;
-}
-
 void MusicPlayer::frame(Synth& synth) {
-  if (cut_) {  // another track asked, or stop: the one playing fades and is kept until unread
-    cut_ = false;
-    silence(synth, kFadeS);
-    if (now_) retired_.push_back(std::move(now_));
+  if (old_.valid()) {  // another track asked, or stop
+    synth.hold(old_, false, kFadeS);
+    synth.steer(old_, 0, 0, kFadeS);
+    fading_.push_back({std::exchange(old_, {}), synth.now_s() + kFadedS});
   }
-  for (size_t i = 0; i < jobs_.size();) {
-    Job& j = *jobs_[i];
-    if (!j.done.load(std::memory_order_acquire)) {
-      i++;
-      continue;
-    }
-    j.worker.join();
-    if (j.path == want_ && !now_ && i + 1 == jobs_.size()) {  // the latest ask: it plays
-      if (j.track) {
-        now_ = std::move(j.track);
-        paused_frame_ = 0;  // started below, or when it is resumed
-      } else {
-        error_ = j.error;
-        want_.clear();
-      }
-    }
-    jobs_.erase(jobs_.begin() + static_cast<std::ptrdiff_t>(i));
+  std::erase_if(fading_, [&](const Fading& f) {
+    if (synth.now_s() < f.until) return false;
+    synth.stop(f.stream);
+    return true;
+  });
+  if (!sounding()) return;
+  if (!now_->file) {
+    error_ = now_->error;
+    stop();
+    return;
   }
-  // What sounds against what is asked, so a pause and a resume between two frames, or either while
-  // the file still decodes, leave one pair of voices at the right place.
-  if (now_ && paused_ && left_.valid()) {
-    paused_frame_ = position(synth);
-    silence(synth, 0.05f);
-  } else if (now_ && !paused_ && !left_.valid()) {
-    start(synth, paused_frame_);
-  } else if (now_ && !paused_ && voices_loop_ != loop_) {  // the same file asked again, to loop now
-    const int64_t at = position(synth);
-    silence(synth, 0.05f);
-    start(synth, at);
+  if (!stream_.valid()) {
+    if (paused_) return;  // opened while paused: it starts when it is resumed
+    stream_ = synth.stream({.bus = bus_, .stereo = true, .frames = kRingFrames});
+    if (!stream_.valid()) return;  // every one in use: the next frame asks again
+    synth.steer(stream_, gain_ * kMusicLevel, 0, 0);
+    sent_gain_ = gain_;
+    held_ = false;
+    const std::lock_guard hold(now_->lock);
+    now_->ring = synth.ring(stream_);
   }
-  if (now_ && !paused_ && left_.valid() && gain_ != sent_gain_) {
-    synth.sample_set(left_, gain_ * kMusicLevel, -1, 0.05f);
-    synth.sample_set(right_, gain_ * kMusicLevel, 1, 0.05f);
+  if (synth.queued(stream_) < kMusicLeadFrames) {  // else the reader is well ahead: no wait for it
+    const std::lock_guard hold(now_->lock);
+    now_->pump(kMusicLeadFrames);
+  }
+  const bool ended = now_->ended && synth.queued(stream_) == 0;
+  if (paused_ != held_) {
+    held_ = paused_;
+    synth.hold(stream_, held_, 0.01f);
+  }
+  if (gain_ != sent_gain_) {
+    synth.steer(stream_, gain_ * kMusicLevel, 0, 0.05f);
     sent_gain_ = gain_;
   }
-  if (now_ && !loop_ && !paused_ && left_.valid() && !synth.sample_live(left_) &&
-      !synth.sample_live(right_)) {  // played to its end: done
-    left_ = right_ = {};
-    retired_.push_back(std::move(now_));
-    want_.clear();
-  }
-  for (size_t i = 0; i < retired_.size();) {
-    if (synth.reads(retired_[i]->left) || synth.reads(retired_[i]->right)) {
-      i++;
-    } else {
-      retired_.erase(retired_.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-  }
+  if (ended) stop();  // played to its end: done
 }
 
 }  // namespace ge::audio
