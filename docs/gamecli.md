@@ -87,6 +87,34 @@ what would be written.
 its name in `tests/gamecli_skills_test.cpp`, which fails one that points into the engine's tree. A guide the
 engine already carries (`movie`) needs the row alone.
 
+## Finding games on a disk
+
+`secli games find <folder>...` looks through a folder, and everything under it, for games to add:
+installs of any shop, copied discs, packs lying loose under another name, zips and disc images. A
+game is told by the maps and files inside its packs, never by a folder's name.
+
+```sh
+secli games                                # the games added
+secli games find ~/Downloads /Volumes/Old  # what is there, each pack checked
+secli games add ~/Downloads                # what would be copied, and from where; copies nothing
+secli games add ~/Downloads --only=quake2 --yes
+```
+
+- **Checked:** a released pack is known by its SHA-256. One with a released pack's size and other
+  bytes is read file by file, and the damaged files are named. Any other pack (a later release, a
+  repack) passes when every file in it reads. `--quick` skips the reading.
+- **Each game's status:** `ready`, `added`, `damaged`, `incomplete` (what is missing is named) or
+  `not_played` (this build has no such game). One game's packs found in two folders are put together
+  and said so; a second copy is a line under the first.
+- **Nothing found is changed.** `games add` copies into the data folder, prints its plan until
+  `--yes`, and leaves a game already there alone. A damaged pack the game plays without is left out.
+  One pack found later joins the game already added.
+- Links are followed once, a folder that cannot be opened is listed, and the system's own folders are
+  passed over.
+
+The code: `games/shooters_edge/cli/games.cpp` over `classic/content/find_games.hpp`. The player's
+skill (`secli skill`, `secli install-skills`) tells an agent the same.
+
 ## Settings
 
 - **The player's config** is the game's own `config.cfg`, read on a console of the CLI's own. A

@@ -56,10 +56,14 @@ plays. `<game's CLI> masters` names the lists. Evenings have more people on than
 ## Show a few
 
 Three to five rows, one line each, in their words: name, game, map, people of slots, ping, what is going on. In the
-JSON: `people` (not `players`, which has the bots in it; `UnnamedPlayer` or a ping of 999 is somebody who may not be playing), `max_players`, `free`, `ping_ms` (-1: it did not
+JSON: `people` (not `players`, which has the bots in it), `max_players`, `free`, `ping_ms` (-1: it did not
 answer), `phase`, `time_left_s`, `roster`. Say what stands in the way before they choose: `locked` (a password),
-`full`, `map_missing` (the game fetches it when it joins), `needs` (what else they lack). `other_ports`
-is the same match at other addresses of one machine, never more servers.
+`full`, `map_missing` (the game fetches it when it joins), `needs` (what else they lack). `also_at`
+is the same match at other addresses, never more servers.
+
+`named` counts the people who gave themselves a name. `people` 1 and `named` 0 ("1 unnamed") is often nobody at
+the keys, and no server says so: those rows come last, and you say it plainly: "somebody without a name is
+on, perhaps not at the keyboard". Never offer one as a person waiting to play.
 
 `<game's CLI> server info <address>` and `<game's CLI> players <address>` tell more of one: its rules and who is on.
 
