@@ -357,6 +357,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   cp::info_set(info, "handicap", "100");
   cp::info_set(info, "color1", std::to_string(j.colour));
   cp::info_set(info, "color2", "5");
+  if (!j.password.empty()) cp::info_set(info, "password", j.password);
   cp::info_set(info, cp::kInfoBotKey, "1");
   if (j.team == "red" || j.team == "blue") cp::info_set(info, "teampref", j.team);
   cc.info = info;

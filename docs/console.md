@@ -410,6 +410,8 @@ fov is "110", set by autoexec.cfg line 3.
   and the aliases (`engine/console/report.hpp`): what a player's CLI asks the game
   (docs/gamecli.md § The player's configs).
 - The last 32 sets of a setting and 256 configs are kept; a slider dragged is one set, counted.
+- A program that reads a config itself and runs its text says so with `Console::append_file`, or the list
+  leaves the file out.
 - A program whose own reader finds the files (`Console::set_files`) says where they lie with
   `Console::set_file_paths`. A dedicated server prints its settings' sources before it starts with
   `--explain` (docs/servers.md).

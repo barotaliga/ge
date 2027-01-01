@@ -413,6 +413,10 @@ class Console {
   void note_missing(std::string_view name) {
     trace_.read({.name = std::string(name), .path = {}, .from = {}, .found = false});
   }
+  // A config the host read itself and runs as `text`: appended, and listed by `cfg_trace` as `name`
+  // at `path`, its settings counted as an `exec`'d file's are.
+  void append_file(std::string_view name, std::string_view path, std::string_view text,
+                   Source source = Source::local);
   bool write_file(std::string_view name, std::string_view text) const;
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).

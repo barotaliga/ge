@@ -323,15 +323,8 @@ bool temp_entity(DemoState& s, DemoMsg& m, std::string& error) {
       point(DemoEffectKind::named);
       e.name = "ge_burning";
       break;
-    case 128: {  // damage dealt: the hit marker's (q2_bar.hpp) and its sound, heard everywhere
-      if (m.i16() > 0 && !m.bad) {
-        s.hits++;
-        DemoSound o;
-        o.name = "weapons/marker.wav";  // DemoSounds plays it only with cl_hit_markers 2
-        o.attenuation = 0;
-        o.origin = s.eye;
-        s.started.push_back(o);
-      }
+    case 128: {  // damage dealt: the hit marker's (client/hud/hit_mark.hpp)
+      if (m.i16() > 0 && !m.bad) s.hits++;
       keep = false;
       break;
     }

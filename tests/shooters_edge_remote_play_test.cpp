@@ -560,6 +560,47 @@ TEST(holding_backward_out_of_a_teleporter_goes_back_in_and_telefrags_the_followe
   CHECK_MSG(me.health > 0, "he has " + std::to_string(me.health));
 }
 
+// Our own rules tell the player whose shot landed, and nobody else: the window counts a hit when it
+// fires at the other player, none when it fires past him, and the other is told of none it dealt.
+TEST(the_server_tells_the_shooter_his_shot_landed) {
+  Rig r;
+  r.ours = true;
+  r.with_other = true;
+  CHECK(r.start());
+  CHECK(r.join());
+  for (int f = 0; f < 200 && r.other.stage != cn::ClientStage::active; f++) r.frame();
+  CHECK(r.other.stage == cn::ClientStage::active);
+  if (r.other.stage != cn::ClientStage::active) return;
+  const auto& q1 = shooters_edge::net::q1_join(r.remote);
+  CHECK(q1.end.ext.has(cn::ExtFamily::ge, cn::kGeHitReports));
+  CHECK(!r.server.clients[r.other.playernum].ext.has(cn::ExtFamily::ge, cn::kGeHitReports));
+  const int me = q1.end.playernum + 1, him = r.other.playernum + 1;
+  sv::QcServer& q = *r.qc;
+  const int health = q.q.layout->f.health;
+  // `aside`: how far he stands off the line the window fires along. The hits told in a second.
+  const auto fire = [&](float aside) {
+    r.remote.view = {0, 0, 0};
+    r.remote.hands.buttons = sh::kButtonAttack;
+    const int64_t before = r.remote.demo.state.hits;
+    for (int f = 0; f < 80; f++) {
+      for (const int e : {me, him}) {
+        sh::Edict& ed = q.sv.edicts[static_cast<size_t>(e)];
+        ed.origin = e == me ? sh::Vec3f{-416, 0, 25} : sh::Vec3f{-320, aside, 25};
+        ed.velocity = {};
+        *ge::quakec::entity_field(q.q.vm, e, health) = std::bit_cast<uint32_t>(100.0f);
+        ed.health = 100;
+        sh::link_edict(q.sv, e, false);
+      }
+      r.frame();
+    }
+    return r.remote.demo.state.hits - before;
+  };
+  fire(200);  // settled: nobody spawning, the shot of before gone
+  CHECK_MSG(fire(200) == 0, "a hit told for a shot past him");
+  const int64_t landed = fire(0);
+  CHECK_MSG(landed >= 1 && landed <= 4, std::to_string(landed) + " hits told");
+}
+
 // A spectator who joins presses nothing: from the first join the picture is the player's own eyes,
 // his place as drawn (never the spectator's body behind him) and his view, with no body of his in
 // the way, and it moves every frame he does.

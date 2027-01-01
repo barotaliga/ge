@@ -79,6 +79,16 @@ const profiles::RemixArms* lent_arms(std::string_view items) {
               .first->second;
 }
 
+// Two players on one side: the configstrings' teams, none in a free for all.
+bool team_mates(const DemoState& s, int a, int b) {
+  const auto team = [&](int k) -> std::string_view {
+    return k >= 0 && static_cast<size_t>(k) < s.teams.size()
+               ? std::string_view(s.teams[static_cast<size_t>(k)])
+               : std::string_view();
+  };
+  return !team(a).empty() && team(a) == team(b);
+}
+
 }  // namespace
 
 constexpr std::string_view kMetadataGames[] = {"quake3"};
@@ -90,6 +100,7 @@ const char* q3_demo_power(const DemoState& s, int slot);      // q3_demo_board.c
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
+    .beeps_on_hit = true,
     .demo_unwrap = &Q3DemoEyes::unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
@@ -103,6 +114,7 @@ const ClientModule q3_client_module{
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
     .effects_frame = &q3_effects_frame,
+    .missiles_at = &q3_missiles_at,
     .told_round = &q3_round_name,
     .adapter = &q3_adapter,
     .film_cast = &q3_film_cast,
@@ -115,6 +127,7 @@ const ClientModule q3_client_module{
     .view_between = &q3_view_between,
     .view_late = &q3_view_late,
     .make_screen = &make_q3_screen,
+    .team_mates = &team_mates,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,
     // Its figures carry the eye 26 over the origin and their head on a tag of its own, so only the

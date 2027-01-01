@@ -29,9 +29,11 @@ namespace shooters_edge::menu {
 // spectator, local), and one team as the teams' board lists it.
 using ScoreRow = ge::hud::ScoreRow;
 using TeamRow = ge::hud::TeamSummary;
-// A player's colours, 0..15, which only the classic games' boards draw.
+// A player's colours, 0..15, which only the classic games' boards draw, and whether the player
+// muted him (client/chat/voices_heard.hpp).
 struct RowColours {
   int top = 0, bottom = 0;
+  bool muted = false;
 };
 struct Scoreboard {
   std::vector<ScoreRow> rows;       // by slot

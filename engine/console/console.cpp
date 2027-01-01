@@ -830,6 +830,12 @@ bool Console::exec_file(std::string_view name, Source source, const Origin& from
   return true;
 }
 
+void Console::append_file(std::string_view name, std::string_view path, std::string_view text,
+                          Source source) {
+  trace_.read({.name = std::string(name), .path = std::string(path), .from = {}});
+  append(text, source, Origin{std::string(name), 1});
+}
+
 std::string game_file(std::string_view file, std::string_view scope) {
   if (scope.empty()) return {};
   const std::filesystem::path p{std::string(file)};

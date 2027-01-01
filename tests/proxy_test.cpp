@@ -229,6 +229,64 @@ TEST(repeats_cut_the_loss_a_game_sees_and_packing_halves_the_link) {
   CHECK(lost(coded_lossy) * 5 < lost(plain));
 }
 
+// Players join behind one near proxy, the server saying one large thing after another and each
+// again until it is answered: every size up to the largest datagram passes, whole, so no player is
+// held at one for good.
+TEST(several_players_join_at_once_whatever_the_size_of_what_they_are_told) {
+  const auto joins = [](double loss, int repeat, bool pack, bool code) {
+    px::JoinsConfig c;
+    c.loss = loss;
+    c.repeat = repeat;
+    c.pack = pack;
+    c.code = code;
+    return px::run_proxy_joins(c);
+  };
+  for (const px::JoinsResult& r : {joins(0, 1, false, false), joins(0, 1, true, false),
+                                   joins(0, 1, true, true), joins(0.10, 2, true, true)}) {
+    CHECK_MSG(r.joined == 6, std::to_string(r.joined) + " of 6, the first got to thing " +
+                                 std::to_string(r.heard[0]));
+    CHECK(r.wrong == 0);
+  }
+}
+
+// A frame too large for one datagram goes as two halves: in either order and doubled they make the
+// datagram once, and a half whose other never came is not joined to a newer frame's.
+TEST(the_largest_datagram_goes_as_two_halves) {
+  px::LinkEnd a, b;
+  std::vector<std::vector<uint8_t>> wire;
+  const px::FrameOut out = [&](std::span<const uint8_t> f) {
+    CHECK(f.size() <= net::kMaxDatagram);
+    wire.emplace_back(f.begin(), f.end());
+  };
+  std::vector<uint8_t> d;
+  const auto first = snapshot(1, net::kMaxDatagram), second = snapshot(2, net::kMaxDatagram);
+  px::link_send(a, first, 0, out);
+  CHECK(wire.size() == 2 && a.stats.halved == 1);
+  if (wire.size() != 2) return;
+  CHECK(px::link_receive(b, wire[1], d) == 0);
+  CHECK(px::link_receive(b, wire[1], d) == 0);
+  CHECK(px::link_receive(b, wire[0], d) == 1);
+  CHECK(d == first);
+  CHECK(px::link_receive(b, wire[0], d) == 0);
+  CHECK(px::link_receive(b, wire[1], d) == 0);  // the repeat, whole again, is dropped as one
+  CHECK(b.stats.duplicates == 1);
+  wire.clear();
+  px::link_send(a, second, 1000, out);  // its second half is lost
+  for (int k = 0; k < px::kHalved; k++) px::link_send(a, snapshot(3 + k, 1472), 2000, out);
+  CHECK(px::link_receive(b, wire[0], d) == 0);
+  for (size_t k = 2; k < wire.size(); k++) {
+    const int got = px::link_receive(b, wire[k], d);
+    CHECK(got == static_cast<int>(k % 2));
+    if (got == 1) CHECK(d == snapshot(static_cast<int>(3 + (k - 2) / 2), 1472));
+  }
+  CHECK(b.stats.datagrams_in == 9 && b.stats.broken == 0);
+  // Halves that make more than a datagram holds (no sender of ours writes them) are refused.
+  for (auto& f : wire) f.resize(net::kMaxDatagram);
+  px::LinkEnd fresh;
+  CHECK(px::link_receive(fresh, wire[0], d) == 0 && px::link_receive(fresh, wire[1], d) == 0);
+  CHECK(fresh.stats.broken == 1 && fresh.stats.datagrams_in == 0);
+}
+
 TEST(a_server_off_the_far_proxys_allow_list_is_refused_with_the_reason) {
   px::TrialConfig c;
   c.seconds = 2;

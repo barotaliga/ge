@@ -46,7 +46,8 @@ menu::Scoreboard scores_of(const Listen& l) {
     r.minutes = static_cast<int>(std::max(0.0, s.sv.time - c.entered_at) / 60);
     r.local = slot == 0;
     b.add(std::move(r), {number_of(sv::info_value(c.userinfo, "topcolor")),
-                         number_of(sv::info_value(c.userinfo, "bottomcolor"))});
+                         number_of(sv::info_value(c.userinfo, "bottomcolor")),
+                         slot < 32 && (l.muted >> slot & 1u) != 0});
   }
   return b;
 }
@@ -198,7 +199,7 @@ menu::Scoreboard scores_of(const DemoState& ds) {
     r.loss_pct = ds.loss[slot];
     r.minutes = static_cast<int>(std::max(0.0, ds.time - ds.entered[slot]) / 60);
     r.local = static_cast<int>(slot) == ds.player;
-    b.add(std::move(r), {ds.top[slot], ds.bottom[slot]});
+    b.add(std::move(r), {ds.top[slot], ds.bottom[slot], slot < 32 && (ds.muted >> slot & 1u) != 0});
   }
   return b;
 }
