@@ -58,7 +58,7 @@ TEST(the_choice_lets_in_everyone_the_team_friends_or_nobody) {
   cl::QwIgnore g;
   cl::DemoState s = room();
   cl::add_qw_ignore(c, g, s);
-  c.cvars().add({.name = "sb_friends", .fallback = "Nils; ANN"});
+  c.cvars().add({.name = "sb_friends", .fallback = "Nils; ANN", .kind = con::CvarKind::text});
   CHECK(heard(g, s, sh::VoiceFrom::all) == "0123");
   CHECK(heard(g, s, sh::VoiceFrom::team) == "01");
   CHECK(heard(g, s, sh::VoiceFrom::friends) == "02");
@@ -72,7 +72,7 @@ TEST(a_muted_player_is_silent_under_every_choice) {
   cl::QwIgnore g;
   cl::DemoState s = room();
   cl::add_qw_ignore(c, g, s);
-  c.cvars().add({.name = "sb_friends", .fallback = "bob"});
+  c.cvars().add({.name = "sb_friends", .fallback = "bob", .kind = con::CvarKind::text});
   c.execute("ignore bob");
   c.run();
   CHECK(heard(g, s, sh::VoiceFrom::all) == "023");

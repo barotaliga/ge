@@ -417,6 +417,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                    listen.blows.empty() ? ge::shooter::Vec3f{} : listen.blows.back().from);
     cl::overlay_frame(cl::game_hud(hud, *adapter.game), listen, places, t);  // feed, team
     // A game's own bar (its own, or over the classic status while wearing its things) or ours.
+    for (const auto& s : game_cvars.screens) s->muted = listen.muted;  // marked on its scoreboard
     const se::HudArt* worn_art = nullptr;
     cl::GameScreen* own_bar = cl::draw_listen_bar(
         game_cvars.screens, overlay, listen.rules, files, remix, hud_status, !listen.campaign_host,

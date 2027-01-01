@@ -35,6 +35,7 @@ void Q2GameScreen::pictures(const ClassicPictures& pics) { bar_pictures(bar, pic
 
 void Q2GameScreen::remix_reset(const RemixFiles& remix) {
   worn_hud_reset(worn, remix);
+  bar.muted = worn.bar.muted = muted;
   worn.bar.files = &remix.files;
 }
 
