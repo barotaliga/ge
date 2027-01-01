@@ -326,6 +326,11 @@ sesv --scale=/srv/se/scaling.cfg # the file somewhere else
   game here to join, the matches to watch and the recordings to play, with no server running too.
   A join from it wakes a server like any other. Its own settings are in `hub.cfg` beside
   `scaling.cfg`. Without that file it gives nobody the games' own files: a visitor uses their own copy.
+  The hub gives way to the game servers (the lowest priority), so the processor it takes never
+  refuses a join; its memory counts.
+- **A TV of recordings** (`scale_demo_tv_port`): one TV that always stands ready with every recording
+  the hub has, of every game, for game windows and, on `scale_demo_tv_web_port`, browsers. It starts
+  once the hub is up; with no recording yet it is tried again later, at most ten minutes apart.
 - **A TV, a forwarder and a proxy** (`engine/server/scale_beside.hpp`) for a game that has them, each
   when its port is set. A TV stands beside a server from the first person on it until it ends, so
   many can watch; the server that ends with only its TV left does end. The forwarder (for players
@@ -352,6 +357,7 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_close_after` | seconds a server stays with nobody on it | 60 |
 | `scale_keep_warm` | 1: one server of each game always runs; outside a scope every game's | 0 |
 | `scale_hub`, `scale_hub_port`, `scale_hub_args` | the hub beside them: 1 runs it, its web port, more words for it | 1, 28080, none |
+| `scale_demo_tv_port`, `scale_demo_tv_web_port`, `scale_demo_tv_args` | a TV of the hub's recordings: its port, its port for browsers, more words for it | 0 (none), 0, none |
 | `scale_ip` | the address to listen on | every one |
 | `scale_port`, in a game's scope | the game's one port | the game's usual port |
 | `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |
@@ -1053,7 +1059,9 @@ it reads the rules, not a network endpoint.
 `sv_tvport` set (`--tvport=N`), the dedicated server records its match and feeds the same bytes to
 a TV node of its own (engine/tv) on that port, which holds every block back by `sv_tvdelay`
 seconds (`--tvdelay=S`, 45 by default) and fans it out to up to `sv_tvmaxviewers` spectators: a
-viewer, a relay, a browser's page. A spectator who comes late starts at the newest keyframe out, and
+viewer, a relay, and over TCP on the same port number a browser's page (so a server behind a
+router forwards both). Its record says `views` `all`: a hub that also has one spectator's broadcast of the match opens this
+one, where any player can be followed. A spectator who comes late starts at the newest keyframe out, and
 watches any player's view through the game's watch hooks, as a recording is watched. The delay is
 what keeps a spectator from telling a player where his opponent is, so no vote may change it
 (`sv_tv*` is on the default deny list). A server beating to masters lists its TV beside it, as a

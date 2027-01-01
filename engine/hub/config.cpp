@@ -111,7 +111,8 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
           "A master run inside the hub on this UDP port (0: none).");
   integer(con, "hub_rendezvous", &o.rendezvous, 0, 65535,
           "A rendezvous run inside the hub on this UDP port (0: none).");
-  text(con, "hub_ip", &o.ip, "The address the hub's sockets bind.");
+  text(con, "hub_ip", &o.ip,
+       "The address the pages and services listen on; 127.0.0.1: this machine alone.");
   integer(con, "hub_port", &o.port, 0, 65535, "The UDP socket's port (0: any).");
   integer(con, "hub_http", &o.http, 0, 65535, "The web port (0: the game's own).");
   number(con, "hub_list_every", &o.list_s, 0.1, kAny, "Seconds between the masters' lists.");

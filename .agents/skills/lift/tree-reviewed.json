@@ -8,12 +8,6 @@
       "why": "struct, numbers: ours is the older side (2026-11-15; games/shooters_edge/labs/se_server_record_lab.cpp colour_of, 2026-11-15): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/ui/paint.cpp",
-      "name": "colour_from_text",
-      "level": "fail",
-      "why": "numbers: the eight ANSI terminal colours (black, red, green, yellow, blue, cyan, magenta, white) as their standard 0x000000..0xffffff RGB values, in the standard's order; any colour table of those names holds them"
-    },
-    {
       "file": "tests/fall_line_hud_test.cpp",
       "name": "TEST",
       "level": "fail",
@@ -162,6 +156,12 @@
       "name": "body",
       "level": "fail",
       "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/games/rtcw/client/rtcw_watched.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: the constants, the mouse settings every game of the generation starts a recording with and the fields of one WatchedRow filled in order, as games/shooters_edge/games/q3/client/q3_watched.cpp fills them; ours is the older side: the Quake III Arena module's row was in the tree first (M204), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     },
     {
       "file": "games/shooters_edge/games/rtcw/server/rtcw_space.cpp",

@@ -25,6 +25,8 @@ const ge::server::ServerGame& scaled_server_game(const ge::server::ServerGame& g
   out.scale_games = rows.data();
   out.scale_count = static_cast<int>(rows.size());
   out.scale_hub = "sehub --http={port} --cfg={cfg} --server={servers} --download={careful}";
+  out.scale_demo_tv =
+      "setv --port={port} --web={web} --source=hub:{hub} --source-refresh=600";
   return out;
 }
 

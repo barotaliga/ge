@@ -29,6 +29,7 @@ std::vector<std::string> beside_words(const std::string& words,
 struct Beside {
   std::string name;                // "q2 TV 1", as the log says it
   std::vector<std::string> words;  // what it runs on
+  bool gives_way = false;          // the machine's other programs go first
   std::string log, trouble;
   long pid = 0;  // 0: not running
   bool stopping = false;

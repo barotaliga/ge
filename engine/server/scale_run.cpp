@@ -151,7 +151,9 @@ struct Scaler {
   bool drain = false, ending = false;
   int64_t ending_us = 0;
   BesideHost beside;
-  Beside hub;
+  // The hub gives way to the servers, so what processor it takes (its maps' pictures, drawn once)
+  // is never held against a start.
+  Beside hub, demo_tv;
   double own_cpu = 0, own_cpu_s = -1;
   int64_t own_us = 0;
   cn::Console con{true};
@@ -160,7 +162,11 @@ struct Scaler {
   main_detail::TerminalLines* terminal = nullptr;
   bool edit_on = false;
 
-  explicit Scaler(const ServerGame& g) : game(g) {}
+  explicit Scaler(const ServerGame& g) : game(g) {
+    hub.name = "hub";
+    hub.gives_way = true;
+    demo_tv.name = "recordings TV";
+  }
 
   std::string name(const Game& g, int slot) const { return g.set.id + "#" + std::to_string(slot); }
   size_t running() const {
@@ -169,7 +175,7 @@ struct Scaler {
     return n;
   }
   double cores() const {
-    double v = own_cpu + hub.cpu;
+    double v = own_cpu + demo_tv.cpu;
     for (const auto& g : games) {
       v += g->forward.cpu + g->proxy.cpu;
       for (const Child& c : g->children) v += c.s.cpu;
@@ -177,7 +183,7 @@ struct Scaler {
     return v;
   }
   double megabytes() const {
-    double v = hub.memory_mb;
+    double v = hub.memory_mb + demo_tv.memory_mb;
     for (const auto& g : games) {
       v += g->forward.memory_mb + g->proxy.memory_mb;
       for (const Child& c : g->children) v += c.s.memory_mb;
@@ -229,6 +235,7 @@ bool Scaler::open_game(const ScaleGameSettings& s, std::string& error) {
   }
   front_begin(g->front, net::os_entropy(), net::os_entropy());
   g->front.sleep.talk = s.keep_warm != 0 ? nullptr : s.talk;
+  g->front.sleep.status_protocol = game.protocol;
   g->front.servers.resize(kMostSlots);
   say(stdout, "%s (%s): port %d\n", s.id.c_str(), s.title.c_str(), s.port);
   games.push_back(std::move(g));
@@ -476,6 +483,7 @@ void Scaler::run_hub(int64_t at) {
       ask(std::to_string(g->set.port));
       if (!g->set.tv_ports.empty()) ask(g->set.tv_ports);
     }
+    if (set.demo_tv != nullptr && set.demo_tv_port != 0) ask(std::to_string(set.demo_tv_port));
     std::error_code ec;
     const fs::path own = fs::path(folder) / "hub.cfg";
     const bool has = fs::exists(own, ec);
@@ -485,8 +493,22 @@ void Scaler::run_hub(int64_t at) {
                                    {"careful", has ? "" : "0"}});
     for (std::string& w : scale_words(set.hub_args)) words.push_back(std::move(w));
   }
-  hub.name = "hub";
   beside_step(hub, beside, words, at, said);
+
+  // Its TV of recordings reads the list as it starts, so the hub is given a moment to have one.
+  std::vector<std::string> tv;
+  const bool from_hub = set.hub != nullptr && set.hub_on != 0;
+  const bool hub_there = beside_up(hub) && at - hub.started_us > 10 * kSecond;
+  if (set.demo_tv != nullptr && set.demo_tv_port != 0 && !ending &&
+      (!from_hub || hub_there || beside_up(demo_tv))) {
+    tv = beside_words(
+        set.demo_tv,
+        {{"port", std::to_string(set.demo_tv_port)},
+         {"web", set.demo_tv_web_port != 0 ? std::to_string(set.demo_tv_web_port) : ""},
+         {"hub", from_hub ? "http://127.0.0.1:" + std::to_string(set.hub_port) : ""}});
+    for (std::string& w : scale_words(set.demo_tv_args)) tv.push_back(std::move(w));
+  }
+  beside_step(demo_tv, beside, tv, at, said);
   for (const std::string& line : said) say(stdout, "%s\n", line.c_str());
 }
 
@@ -507,6 +529,7 @@ void Scaler::measure(int64_t at) {
     if (b.pid != 0) step(b.pid, b.cpu, b.cpu_s, b.measured_us, &b.memory_mb);
   };
   step_beside(hub);
+  step_beside(demo_tv);
   for (auto& g : games) {
     step_beside(g->forward);
     step_beside(g->proxy);
@@ -560,8 +583,8 @@ void Scaler::plan(int64_t at) {
       who.push_back(g.get());
     }
     ScaleLimits l = limits;
-    l.cpu = std::max(0.0, l.cpu - own_cpu - hub.cpu);
-    l.memory_mb = std::max(0.0, l.memory_mb - hub.memory_mb);
+    l.cpu = std::max(0.0, l.cpu - own_cpu - demo_tv.cpu);
+    l.memory_mb = std::max(0.0, l.memory_mb - hub.memory_mb - demo_tv.memory_mb);
     for (const auto& g : games) {
       l.cpu = std::max(0.0, l.cpu - g->forward.cpu - g->proxy.cpu);
       l.memory_mb = std::max(0.0, l.memory_mb - g->forward.memory_mb - g->proxy.memory_mb);
@@ -665,6 +688,11 @@ std::string Scaler::status() const {
            text_of("%.1f", hub.cpu * 100) + "% of a core, " + text_of("%.0f", hub.memory_mb) +
            " MB";
   if (!hub.trouble.empty()) out += "\nhub: " + hub.trouble;
+  if (demo_tv.pid != 0)
+    out += "\nrecordings TV: port " + std::to_string(set.demo_tv_port) + ", " +
+           text_of("%.1f", demo_tv.cpu * 100) + "% of a core, " +
+           text_of("%.0f", demo_tv.memory_mb) + " MB";
+  if (!demo_tv.trouble.empty()) out += "\nrecordings TV: " + demo_tv.trouble;
   for (const auto& g : games) {
     out += "\n" + g->set.id + " (" + g->set.title + "), port " + std::to_string(g->set.port) + ":";
     if (g->children.empty())
@@ -737,18 +765,20 @@ void Scaler::write_state() const {
                   {"trouble", json_str(g->trouble)},
                   {"servers", json_arr(servers)}}));
   }
-  const std::string all = json_obj({{"pid", json_num(own_process())},
-                                    {"written", json_num(main_detail::wall_unix_us() / 1000000)},
-                                    {"cfg", json_str(cfg)},
-                                    {"draining", json_bool(drain)},
-                                    {"hub_port", json_num(hub.pid != 0 ? set.hub_port : 0)},
-                                    {"servers", json_num(static_cast<long long>(running()))},
-                                    {"max_servers", json_num(limits.most)},
-                                    {"cores", real(cores())},
-                                    {"max_cores", real(limits.cpu)},
-                                    {"memory_mb", real(megabytes())},
-                                    {"max_memory_mb", real(limits.memory_mb)},
-                                    {"games", json_arr(list)}});
+  const std::string all =
+      json_obj({{"pid", json_num(own_process())},
+                {"written", json_num(main_detail::wall_unix_us() / 1000000)},
+                {"cfg", json_str(cfg)},
+                {"draining", json_bool(drain)},
+                {"hub_port", json_num(hub.pid != 0 ? set.hub_port : 0)},
+                {"demo_tv_port", json_num(demo_tv.pid != 0 ? set.demo_tv_port : 0)},
+                {"servers", json_num(static_cast<long long>(running()))},
+                {"max_servers", json_num(limits.most)},
+                {"cores", real(cores())},
+                {"max_cores", real(limits.cpu)},
+                {"memory_mb", real(megabytes())},
+                {"max_memory_mb", real(limits.memory_mb)},
+                {"games", json_arr(list)}});
   core::replace_file(scale_state_path(cfg), all + "\n", nullptr, core::FileGuard::kOwnerOnly);
 }
 
@@ -831,8 +861,9 @@ int Scaler::loop() {
       const bool beside_left = std::any_of(games.begin(), games.end(), [](const auto& g) {
         return g->forward.pid != 0 || g->proxy.pid != 0;
       });
-      if (!beside_left && running() == 0 && !ending && hub.pid != 0) end("drained");
-      if (running() == 0 && !beside_left && hub.pid == 0) {
+      if (!beside_left && running() == 0 && !ending && (hub.pid != 0 || demo_tv.pid != 0))
+        end("drained");
+      if (running() == 0 && !beside_left && hub.pid == 0 && demo_tv.pid == 0) {
         for (auto& g : games) front_farewell(g->front, at);
         std::error_code ec;
         fs::remove(scale_state_path(cfg), ec);

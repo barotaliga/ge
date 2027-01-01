@@ -191,6 +191,7 @@ TEST(the_watch_page_says_why_there_is_no_picture) {
   CHECK(!has(a.body, "<canvas") && has(a.body, "takes no viewers in a browser"));
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.9:28000/2", 0, site, a));
   CHECK(!has(a.body, "<canvas") && has(a.body, "has not heard from this broadcast"));
+  CHECK(has(a.body, "http-equiv=\"refresh\""));  // and asks again until the node answers
   CHECK(watch_answer(sample(true), spec(), "/watch/nonsense", 0, site, a) && a.code == 404);
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.5:28000/x", 0, site, a) && a.code == 404);
   CHECK(!watch_answer(sample(true), spec(), "/demos", 0, site, a));
@@ -347,6 +348,8 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   CHECK(has(a.body, "/viewer/test_game_play.js") && has(a.body, "p&lt;0&gt;"));
   const std::string front = servers_page(p, spec(), "", 0);
   CHECK(has(front, "href=\"/join/" + to_string(server) + "\">Play here"));
+  // A hub without the page's player has nothing to play with: no card offers it.
+  CHECK(!has(servers_page(p, spec(), "", 0, nullptr, false, "", false), "Play here"));
   CHECK(!has(front, "href=\"/join/" + to_string(p.nodes[2].address) + "\""));
   CHECK(watch_answer(p, spec(), "/join/10.0.0.9:30000", 0, site, a) && a.code == 404);
   CHECK(watch_answer(p, spec(), "/join/nowhere", 0, site, a) && a.code == 404);

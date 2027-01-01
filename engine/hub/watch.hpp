@@ -50,6 +50,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "hub/api.hpp"
 #include "hub/pages.hpp"
@@ -77,6 +78,11 @@ std::string channels_html(const Poller& p);
 bool viewer_built(const Site& site, const HubSpec& spec);
 // True when `site.viewer_dir` holds `<id>_play.js`, the player.
 bool player_built(const Site& site, const HubSpec& spec);
+// The viewer alone, started with `args` and drawing from the pack at `content`: the Settings page's
+// preview of `game`'s `map` (settings_preview.hpp).
+std::string preview_viewer(const Site& site, const HubSpec& spec, std::vector<std::string> args,
+                           const std::string& game, const std::string& map,
+                           const std::string& content);
 // `/watch/...`, `/demo/...`, `/play...` or `/viewer/...` answered into `out`; false for any other
 // path.
 bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,

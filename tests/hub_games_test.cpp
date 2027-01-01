@@ -185,7 +185,9 @@ TEST(two_games_with_a_map_of_one_name_get_a_pack_each) {
   CHECK(content_answer("/content/map/beta/yard.files", f.site, out, &f.s) && out.code == 200);
   CHECK(has(out.body, b.sha) && !has(out.body, a.sha));
   CHECK(content_answer("/content/map/beta/tower.files", f.site, out, &f.s) && out.code == 404);
+  // A channel's page names no game: two games' map is refused, one game's is its.
   CHECK(content_answer("/content/map/yard.files", f.site, out, &f.s) && out.code == 404);
+  CHECK(content_answer("/content/map/tower.files", f.site, out, &f.s) && out.code == 200);
   CHECK(!map_content(f.site, f.s, "tower", b, error, "beta") && b.missing_maps.size() == 1);
   CHECK(!map_content(f.site, f.s, "yard", b, error, "gamma") && has(error, "no Gamma"));
 }

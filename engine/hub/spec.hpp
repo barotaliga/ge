@@ -135,6 +135,10 @@ struct HubGame {
   std::function<bool(std::string_view map, const vfs::SearchPath& files,
                      std::vector<std::string>& names, std::string& error)>
       map_files;
+  // As `HubSpec::preview_files`, for this game's maps.
+  std::function<bool(std::string_view map, const vfs::SearchPath& files,
+                     std::vector<std::string>& names, std::string& error)>
+      preview_files;
   std::function<bool(std::string_view map)> map_shown;
   // Whether a match of this game can be played in a page. False (only watched): the Play page and
   // its form for a visitor's own map leave the game out.
@@ -155,11 +159,9 @@ struct HubAlong {
   std::string was;
 };
 
-// A row of the Settings page (settings_page.hpp): one setting of the game's console. A `text` row
-// is a box to paste a line into (a code); its line goes last in the config, past the lines of the
-// settings the code sets.
+// A row of the Settings page (settings_page.hpp): one setting of the game's console.
 struct HubSetting {
-  enum class Kind : uint8_t { slider, toggle, choice, text };
+  enum class Kind : uint8_t { slider, toggle, choice };
   std::string name;   // the setting as the console knows it ("sensitivity")
   std::string label;  // what the page calls it
   Kind kind = Kind::slider;
@@ -169,6 +171,29 @@ struct HubSetting {
   std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
   std::string about;  // a few words beside the label ("" none)
   std::vector<HubAlong> along;
+  // The toggle row that turns this one off: while that one is on, this is dimmed, cannot be changed
+  // and keeps its own value, which the page goes on showing ("": none).
+  std::string off_by;
+  // A choice shown in a window over the page, a card for each with its picture
+  // (`HubSpec::setting_pictures`); the row says the one chosen.
+  bool pictures = false;
+  std::vector<std::string> games;  // the games it concerns (empty: all): whose pictures are shown
+};
+
+// THE PICTURES OF A SETTING'S CHOICES (pick_window.hpp): what `setting` at `value` looks like in
+// `game`, drawn by the game out of its own content (the hub's --content word, as HubStills has it).
+struct HubSettingPictures {
+  // The picture's cache key: a digest of everything that draws it. "" when there is none.
+  std::function<std::string(std::string_view content, std::string_view game,
+                            std::string_view setting, std::string_view value, int width,
+                            int height)>
+      key;
+  // Drawn into `rgba` at `width` x `height`, off the pages' thread and never beside a map's still
+  // (`HubStills::render`). False with the reason.
+  std::function<bool(std::string_view content, std::string_view game, std::string_view setting,
+                     std::string_view value, int width, int height, std::vector<uint8_t>& rgba,
+                     std::string& error)>
+      draw;
 };
 
 struct HubSpec {
@@ -241,6 +266,17 @@ struct HubSpec {
   // page's rows, and the console lines the buttons under a game played there send. Empty: no
   // Settings page, no such button.
   std::vector<HubSetting> page_settings;
+  HubSettingPictures setting_pictures;  // of the rows with `pictures`
+  // THE SETTINGS SEEN AS THEY CHANGE (settings_preview.hpp): the map the page draws beside its rows
+  // for a visitor who comes from none: a name among `game`'s maps ("" on a hub of one game), one
+  // that shows much at a small download. "": that game's viewer draws no preview. Unset: none does.
+  std::function<std::string(std::string_view content, std::string_view game)> preview_map;
+  // The content paths that preview draws from, named as `map_files` names a match's: the map and
+  // what stands in the picture, without the other players, their sounds and the rest. Unset: the
+  // match's own (`map_files`), which a visitor may find a long wait for a settings page.
+  std::function<bool(std::string_view map, const vfs::SearchPath& files,
+                     std::vector<std::string>& names, std::string& error)>
+      preview_files;
   std::string page_add_bot;            // adds a bot to the visitor's own match
   std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
@@ -272,7 +308,8 @@ struct HubSpec {
   // ANOTHER RELAY'S BROADCAST (relays.hpp): a server the browse reads may name relays carrying its
   // match on the game's own stream protocol. The game's TV node program (found beside the hub)
   // and its arguments for one, so the hub starts it when a visitor asks to watch; it must report
-  // the server's address as its record's `source`. Unset: no Watch for those.
+  // the server's address as its record's `source`, and take `--bind=<ip>`, where it listens (a hub
+  // kept to this machine keeps its nodes here too). Unset: no Watch for those.
   std::string relay_program;
   std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
   // Whether the TV node can watch this server itself, as a spectator (`RelayAsk::direct`): asked
