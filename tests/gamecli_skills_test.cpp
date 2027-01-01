@@ -3,7 +3,7 @@
 // tree; a second run changes nothing, an old one of ours is brought up to date, and a player's own
 // skill or change stays until --force. The movement scripts in the guide all read.
 //
-// ge:summary Tests the game CLI's install-skills: where, what, whose files, and the guide's examples
+// ge:summary Tests the game CLI's install-skills: where, what, whose files, the guide's examples
 // ge:keywords test gamecli install-skills agent-skills global path force dry-run move-scripts movie
 // ge:skill agent-interface testing
 #include <cstdlib>

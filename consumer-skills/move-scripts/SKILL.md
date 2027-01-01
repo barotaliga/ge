@@ -49,13 +49,15 @@ settings for the picture, not the recording's), `quit` (the game closes after it
 ## The loop
 
 1. **Know the place.** In the game `controls_record`, a step and `controls_stop` give a file whose head has
-   the map, the place (`start x y z look pitch yaw`), the rules and the binds: copy that head.
+   the game, the map, the place (`start x y z look pitch yaw`), the rules and the binds: copy that head. A
+   script without its `game:` line is refused as another game's.
 2. **Write the script**, one move in each. A long way is several scripts.
 3. **Read it through without the game**: `<game's CLI> controls show lava.moves` counts the steps or names
    the line that is wrong.
 4. **Run it**: `<game's program> -hidden -logfile out.log +controls_play lava.moves log fast nolook quit
    report=out.json`. A file is named by its path, or by its name in the folder `controls_folder` shows. On a
-   machine with no screen run it under `xvfb-run -a` with `SDL_AUDIO_DRIVER=dummy` set.
+   machine with no screen run it under `xvfb-run -a` with `SDL_AUDIO_DRIVER=dummy` set, and where there is no
+   graphics card put `+set r_quality 0` before `+controls_play`: the plain picture is many times quicker.
 5. **Read the log**: the lines that begin with `controls`. The last steps before it failed, and the lines between
    them, say what to change; `why` in the report is the line that failed, with the place, the view and the speed.
 6. **Change one thing, run again.** Done when the `check` lines at the end hold; then run it twice more, since
@@ -68,6 +70,7 @@ Quake's start map, the lava from y 890 to 1096:
 
 ```moves
 ge-moves 1
+game: q1
 map: start
 rules: deathmatch 0
 set m_accel 0
@@ -88,7 +91,7 @@ say across
 
 ## Every line
 
-The head comes first: `map: <map>`, `rules: <settings>`, `set <setting> <value>`, `bind <key> <command>`,
+The head comes first: `game: <game>` as a recording of that game writes it, `map: <map>`, `rules: <settings>`, `set <setting> <value>`, `bind <key> <command>`,
 `alias <name> <commands>` and `start <x> <y> <z> look <pitch> <yaw>` (without it, where the map puts him).
 
 | Step | What it does |
@@ -117,6 +120,7 @@ speed), `health`, `pitch` or `yaw` with `>` or `<` and a number; `near <x> <y> [
 
 ```moves
 ge-moves 1
+game: q1
 bind w +forward
 bind space +jump
 hold w

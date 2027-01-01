@@ -17,8 +17,8 @@
 // own by the same name, is left and named until `--force`.
 //
 // ge:summary install-skills: the player's agent skills written into a folder or the home folder
-// ge:keywords gamecli install-skills agent-skills player-skills global path skill movie move-scripts
-// ge:keywords cmd_install_skills agents-folder claude-folder
+// ge:keywords gamecli install-skills agent-skills player-skills global path skill movie
+// ge:keywords move-scripts cmd_install_skills agents-folder claude-folder
 // ge:skill agent-interface
 // ge:test tests/gamecli_skills_test.cpp
 #include <algorithm>
@@ -160,10 +160,11 @@ int cmd_install_skills(Ctx& ctx) {
 
   std::vector<Skill> all = skills(ctx);
   std::string names;
-  for (const Skill& s : all) names += (names.empty() ? "" : ", ") + s.name;
+  for (const Skill& s : all) names.append(names.empty() ? "" : ", ").append(s.name);
   for (const std::string& w : ctx.words)
     if (std::ranges::none_of(all, [&](const Skill& s) { return s.name == w; }))
-      return refuse(ctx, 2, "no skill is called '" + w + "'; there are: " + names, again);
+      return refuse(ctx, 2, std::string("no skill is called '").append(w).append("'; there are: ") += names,
+                    again);
   if (!ctx.words.empty())
     std::erase_if(all, [&](const Skill& s) {
       return std::ranges::find(ctx.words, s.name) == ctx.words.end();
@@ -223,6 +224,7 @@ int cmd_install_skills(Ctx& ctx) {
                 json_obj({{"folders",
                            [&] {
                              std::vector<std::string> v;
+                             v.reserve(places.size());
                              for (const std::string& p : places) v.push_back(json_str(p));
                              return json_arr(v);
                            }()},
