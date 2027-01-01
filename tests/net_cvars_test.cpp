@@ -90,6 +90,8 @@ TEST(voice_cvars_set_the_gate_the_codec_and_the_buffer) {
   CHECK(k.jitter_max == 5);  // 0.1 s of 20 ms frames
   CHECK(k.jitter_start <= k.jitter_max);
   CHECK(k.volume == 0.5f);
+  CHECK(cv.find("sv_voiceflood") == nullptr);  // the host's: a game with none of its own shows none
+  net::add_voice_server_cvars(cv, k);
   CHECK(cv.find("sv_voiceflood") && cv.find("sv_voiceflood")->value == "10");
 }
 
