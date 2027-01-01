@@ -172,6 +172,8 @@ struct RtcwRulesSettings {
   // on the two sides together (0: any number), and the line a joining player reads.
   int32_t force_limbo_s = 0, most_fighting = 0;
   std::string motd, web_page;
+  // What a recording of a player's controls joins as: his side, class and gun (`g_hostPlays`).
+  std::string host_plays;
   // The minutes a round lasts where the map's script sets none (0: no end); the server's own, in
   // place of the script's (0: the script's), as for the seconds between waves.
   double time_limit = 0;
