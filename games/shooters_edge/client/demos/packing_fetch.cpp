@@ -20,6 +20,8 @@ namespace {
 
 // Far over any of these archives, far under what would hurt.
 constexpr size_t kMostBytes = size_t{16} << 20;
+// What fits beside a game's plaque.
+constexpr size_t kLineChars = 28;
 
 std::vector<std::string> split(std::string_view text) {
   std::vector<std::string> out;
@@ -73,23 +75,36 @@ bool packing_fetch_step(PackingFetch& f, double now_s) {
   return false;
 }
 
+// The pages' lines are short: a game's letters are large, and its plaque stands beside them.
 menu::Question packing_question(const PackingFiles& files) {
   const std::string what = files.what;
   return {.title = "Download " + what + "?",
-          .lines = {"This recording was packed by " + what + ", an old",
-                    "program, and needs two of its files to play.", "",
-                    "They are fetched once, from a web archive."},
-          .answers = {{"yes", "Yes, download and play"}, {"no", "No"}},
+          .lines = {"This recording was packed by", what + ", an old program, and",
+                    "needs two of its files.", "", "They are fetched once, from", "a web archive."},
+          .answers = {{"yes", "Yes, download"}, {"no", "No"}},
           .back = "no"};
 }
 
 menu::Question packing_by_hand(const PackingFiles& files, const std::string& folder) {
-  return {.title = std::string("Copy ") + files.what + "'s files",
-          .lines = {"They could not be downloaded just now.", "",
-                    std::string("Put ") + files.files + ",",
-                    std::string("from ") + files.version + ", in this folder:", "", folder},
-          .answers = {{"yes", "Done, play the recording"}, {"no", "Close"}},
-          .back = "no"};
+  menu::Question q{
+      .title = std::string("Copy ") + files.what + "'s files",
+      .lines = {"They could not be downloaded", "just now. To play this, put", "", files.files, "",
+                std::string("from ") + files.version, "in this folder:", ""},
+      .answers = {{"yes", "Play it now"}, {"no", "Close"}},
+      .back = "no"};
+  // The folder in as many lines as it takes, broken at its slashes.
+  std::string line;
+  for (size_t at = 0; at < folder.size();) {
+    const size_t end = std::min(folder.find_first_of("/\\", at), folder.size() - 1) + 1;
+    if (!line.empty() && line.size() + (end - at) > kLineChars) {
+      q.lines.push_back(line);
+      line.clear();
+    }
+    line += folder.substr(at, end - at);
+    at = end;
+  }
+  q.lines.push_back(line);
+  return q;
 }
 
 void add_packing_cvars(ge::console::Cvars& cvars) {

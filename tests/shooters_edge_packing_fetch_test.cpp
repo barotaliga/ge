@@ -126,7 +126,10 @@ TEST(no_address_says_why_of_each_and_leaves_no_file) {
   const std::string folder = needs.files.folder();
   CHECK(fs::is_directory(folder));
   const shooters_edge::menu::Question q = cl::packing_by_hand(needs.files, folder);
-  CHECK(q.lines.back() == folder && q.back == "no");
+  CHECK(q.back == "no");
+  std::string shown;
+  for (const std::string& line : q.lines) shown += line;
+  CHECK(shown.ends_with(folder));
   for (const std::string& line : q.lines)
     CHECK(line.find("404") == std::string::npos && line.find("http") == std::string::npos);
   cl::packing_fetch_start(f, needs.files, " ", "", now);

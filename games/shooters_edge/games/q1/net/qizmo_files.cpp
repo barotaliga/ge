@@ -276,6 +276,18 @@ bool qizmo_take(std::span<const uint8_t> archive, std::string& where, std::strin
   if (!ge::vfs::unpack_layer(archive, tar, error, size_t{16} << 20) ||
       !ge::vfs::read_tar(tar, entries, error))
     return false;
+  constexpr std::string_view kNames[] = {"compress.dat", "qizmo"};
+  std::span<const uint8_t> files[std::size(kNames)];
+  for (size_t i = 0; i < std::size(kNames); ++i) {
+    const auto at = std::ranges::find_if(entries, [&](const ge::vfs::TarEntry& e) {
+      return fs::path(e.name).filename() == kNames[i];
+    });
+    if (at == entries.end()) {
+      error = "it holds no " + std::string(kNames[i]);
+      return false;
+    }
+    files[i] = std::span(tar).subspan(at->data, at->size);
+  }
   const std::scoped_lock lock(g_lock);
   if (g_folders.empty()) {
     error = "there is no folder to put it in";
@@ -284,15 +296,10 @@ bool qizmo_take(std::span<const uint8_t> archive, std::string& where, std::strin
   const fs::path folder = g_folders.back() / "qizmo";
   std::error_code ec;
   fs::create_directories(folder, ec);
-  for (const char* name : {"compress.dat", "qizmo"}) {
-    const auto at = std::ranges::find_if(
-        entries, [&](const ge::vfs::TarEntry& e) { return fs::path(e.name).filename() == name; });
-    if (at == entries.end()) {
-      error = std::string("it holds no ") + name;
-      return false;
-    }
+  for (size_t i = 0; i < std::size(kNames); ++i) {
+    const std::string_view name = kNames[i];
+    const std::span<const uint8_t> file = files[i];
     const fs::path to = folder / name;
-    const std::span<const uint8_t> file = std::span(tar).subspan(at->data, at->size);
     if (fs::exists(to, ec)) {
       if (std::ranges::equal(read_file(to), file)) continue;
       fs::rename(to, folder / (std::string(name) + ".old"), ec);

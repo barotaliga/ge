@@ -62,6 +62,12 @@ bool gen3_voice_up(std::span<const uint8_t> part, int& gen, int& seq,
   return read_voice_up(r, gen, seq, frames) && !frames.empty();
 }
 
+void gen3_voice_paced(ge::gen3::WordPace& pace) {
+  for (const char* word : {"voicetarg", "unmuteall", "muteall", "vignore"})
+    pace.free.emplace_back(word);
+  pace.free_starts_wait = false;
+}
+
 bool gen3_voice_words(Gen3VoiceDesk& desk, std::string_view info, int slot,
                       const std::vector<std::string_view>& words, int slots) {
   if (words.empty() || !gen3_says_voice(info)) return false;

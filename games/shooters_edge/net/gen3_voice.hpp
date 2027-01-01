@@ -72,6 +72,10 @@ struct Gen3VoiceDesk {
 // One voice message off a tail part; false when it is damaged or too long.
 bool gen3_voice_up(std::span<const uint8_t> part, int& gen, int& seq, std::vector<uint8_t>& frames);
 
+// Our client's talk words, which come with its info and each other, kept out of the pace typed
+// words are held to: one left out would leave him deaf, or talking to the wrong players.
+void gen3_voice_paced(ge::gen3::WordPace& pace);
+
 // A client's talk word taken (true: the rules never hear it), if he reads voice and it is one.
 bool gen3_voice_words(Gen3VoiceDesk& desk, std::string_view info, int slot,
                       const std::vector<std::string_view>& words, int slots);

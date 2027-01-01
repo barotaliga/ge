@@ -196,6 +196,8 @@ TEST(windows_talk_and_a_client_that_reads_no_voice_is_sent_none) {
 
   // One who mutes everybody hears nobody.
   remote_command(bob.remote, "muteall");
+  m.run(0.3);
+  bob.heard.clear();
   ann.all.held = 1;
   m.run(1);
   ann.all.held = 0;
