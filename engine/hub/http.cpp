@@ -41,6 +41,8 @@ const char* reason(int code) {
       return "OK";
     case 202:
       return "Accepted";
+    case 204:
+      return "No Content";
     case 304:
       return "Not Modified";
     case 401:
@@ -55,6 +57,8 @@ const char* reason(int code) {
       return "Not Found";
     case 405:
       return "Method Not Allowed";
+    case 413:
+      return "Content Too Large";
     case 431:
       return "Request Header Fields Too Large";
     case 503:
@@ -290,7 +294,7 @@ std::string http_response(const Answer& a, bool head_only) {
   std::string r = "HTTP/1.1 " + std::to_string(a.code) + " " + reason(a.code) + "\r\n";
   const bool text = a.type.rfind("text/", 0) == 0 || a.type == "application/json";
   r += "Content-Type: " + a.type + (text ? "; charset=utf-8\r\n" : "\r\n");
-  r += "Content-Length: " + std::to_string(a.body.size()) + "\r\n";
+  if (a.code != 204) r += "Content-Length: " + std::to_string(a.body.size()) + "\r\n";
   if (!a.encoding.empty()) r += "Content-Encoding: " + a.encoding + "\r\nVary: Accept-Encoding\r\n";
   if (a.whole > 0) r += "X-Ge-Size: " + std::to_string(a.whole) + "\r\n";
   if (!a.etag.empty()) r += "ETag: " + a.etag + "\r\n";

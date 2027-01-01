@@ -199,6 +199,7 @@ These reach a game by themselves once the steps before them are done. Open each 
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
+- The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the

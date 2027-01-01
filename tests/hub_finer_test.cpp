@@ -149,7 +149,7 @@ TEST(none_bad_names_and_other_paths) {
   Finer none(f.s, (f.dir / "archive").string(), false);
   f.list(none);
   none.ask_waiting();
-  CHECK(f.list(none, 1000).code == 404 && none.ask_waiting() == 0);
+  CHECK(f.list(none, 1000).code == 204 && none.ask_waiting() == 0);
 
   f.any = true;
   f.more = false;
@@ -166,7 +166,7 @@ TEST(none_bad_names_and_other_paths) {
   CHECK(!finer_answer("/content/" + f.sha + ".files", f.site, a));
   CHECK(!finer_answer("/content/../../" + f.sha + ".finer", f.site, a));
   f.site.finer = nullptr;
-  CHECK(finer_answer(gw::finer_url(f.sha), f.site, a) && a.code == 404);
+  CHECK(finer_answer(gw::finer_url(f.sha), f.site, a) && a.code == 204);
 }
 
 TEST(the_worker_asks_off_the_pages_thread) {

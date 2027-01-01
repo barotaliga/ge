@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -19,6 +20,7 @@
 #include "vfs/write_archive.hpp"
 #include "web/browser.hpp"
 #include "web/file_list.hpp"
+#include "web/file_pak.hpp"
 #include "web/finer.hpp"
 #include "web/unlock.hpp"
 
@@ -31,77 +33,76 @@ using ge::web::unlock;
 // page's Cache Storage; nothing elsewhere), or with `hub` fetched from the hub six at a time. 0
 // with one malloc'd block: each URL's 1 (its body follows: 4 bytes of length, little-endian, then
 // the bytes) or 0 (not had), in order; the HTTP status of the first fetch that failed; -1 when one
-// did not answer. With a label the status line counts the files fetched.
-EM_ASYNC_JS(int, ge_web_take_files,
-            (const char* urls, int hub, uint8_t** out, int* len, const char* label,
-             const char* kept_in),
-            {
-              const list =
-                  UTF8ToString(urls).split("\n").filter(function(u) { return u.length > 0; });
-              const said = UTF8ToString(label);
-              const line = document.getElementById("viewer-status");
-              let store = null;
-              try {
-                if (!hub && globalThis.isSecureContext && globalThis.caches)
-                  store = await caches.open(UTF8ToString(kept_in));
-              } catch (e) {
-                store = null;
-              }
-              const bodies = new Array(list.length);
-              let done = 0, failed = 0, next = 0;
-              async function one(i) {
-                const url = list[i];
-                if (!hub) {
-                  if (!store) return;
-                  try {
-                    const r = await store.match(url);
-                    if (r) bodies[i] = new Uint8Array(await r.arrayBuffer());
-                  } catch (e) {
-                  }
-                  return;
-                }
-                let got;
-                try {
-                  got = await fetch(url);
-                } catch (e) {
-                  failed = failed || -1;
-                  return;
-                }
-                if (!got.ok) {
-                  failed = failed || got.status;
-                  return;
-                }
-                bodies[i] = new Uint8Array(await got.arrayBuffer());
-                done++;
-                if (said && line)
-                  line.textContent = said + " " + done + " of " + list.length + " files";
-              }
-              async function worker() {
-                while (!failed && next < list.length) await one(next++);
-              }
-              const workers = [];
-              for (let w = 0; w < 6; w++) workers.push(worker());
-              await Promise.all(workers);
-              if (failed) return failed;
-              let total = 0;
-              for (const b of bodies) total += b ? 5 + b.length : 1;
-              const p = _malloc(total || 1);
-              let at = p;
-              for (const b of bodies) {
-                HEAPU8[at] = b ? 1 : 0;
-                at++;
-                if (!b) continue;
-                HEAPU8[at] = b.length & 255;
-                HEAPU8[at + 1] = (b.length >> 8) & 255;
-                HEAPU8[at + 2] = (b.length >> 16) & 255;
-                HEAPU8[at + 3] = (b.length >>> 24) & 255;
-                HEAPU8.set(b, at + 4);
-                at += 4 + b.length;
-              }
-              HEAPU32[out >> 2] = p;
-              HEAP32[len >> 2] = total;
-              return 0;
-            });
+// did not answer. With a label the status line counts the parts fetched.
+EM_ASYNC_JS(
+    int, ge_web_take_files,
+    (const char* urls, int hub, uint8_t** out, int* len, const char* label, const char* kept_in), {
+      const list = UTF8ToString(urls).split("\n").filter(function(u) { return u.length > 0; });
+      const said = UTF8ToString(label);
+      const line = document.getElementById("viewer-status");
+      let store = null;
+      try {
+        if (!hub && globalThis.isSecureContext && globalThis.caches)
+          store = await caches.open(UTF8ToString(kept_in));
+      } catch (e) {
+        store = null;
+      }
+      const bodies = new Array(list.length);
+      let done = 0, failed = 0, next = 0;
+      async function one(i) {
+        const url = list[i];
+        if (!hub) {
+          if (!store) return;
+          try {
+            const r = await store.match(url);
+            if (r) bodies[i] = new Uint8Array(await r.arrayBuffer());
+          } catch (e) {
+          }
+          return;
+        }
+        let got;
+        try {
+          got = await fetch(url);
+        } catch (e) {
+          failed = failed || -1;
+          return;
+        }
+        if (!got.ok) {
+          failed = failed || got.status;
+          return;
+        }
+        bodies[i] = new Uint8Array(await got.arrayBuffer());
+        done++;
+        if (said && line)
+          line.textContent =
+              said + " " + done + " of " + list.length + (list.length > 1 ? " parts" : " part");
+      }
+      async function worker() {
+        while (!failed && next < list.length) await one(next++);
+      }
+      const workers = [];
+      for (let w = 0; w < 6; w++) workers.push(worker());
+      await Promise.all(workers);
+      if (failed) return failed;
+      let total = 0;
+      for (const b of bodies) total += b ? 5 + b.length : 1;
+      const p = _malloc(total || 1);
+      let at = p;
+      for (const b of bodies) {
+        HEAPU8[at] = b ? 1 : 0;
+        at++;
+        if (!b) continue;
+        HEAPU8[at] = b.length & 255;
+        HEAPU8[at + 1] = (b.length >> 8) & 255;
+        HEAPU8[at + 2] = (b.length >> 16) & 255;
+        HEAPU8[at + 3] = (b.length >>> 24) & 255;
+        HEAPU8.set(b, at + 4);
+        at += 4 + b.length;
+      }
+      HEAPU32[out >> 2] = p;
+      HEAP32[len >> 2] = total;
+      return 0;
+    });
 
 // A checked file kept in the browser's store under its URL, for the next visit.
 EM_ASYNC_JS(void, ge_web_keep_file,
@@ -147,7 +148,8 @@ constexpr int kQuietPolls = 60;  // ... and one minute with nothing new come
 
 using Got = std::vector<std::optional<std::vector<uint8_t>>>;
 
-// `urls` taken from the store or the hub, one entry each (none when not had).
+// `urls` taken from the store (a file each) or the hub (a pak each), one entry each (none when not
+// had).
 bool take(const std::string& urls, size_t count, bool hub, Got& out, std::string& error,
           const std::string& progress) {
   uint8_t* data = nullptr;
@@ -274,7 +276,7 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
   }
 
   // The rest from the hub: the whole pack when it lacks most of it (one pack packs smaller than
-  // its files one by one), else each file it lacks.
+  // its files one by one), else only the files it lacks, in paks (web/file_pak.hpp).
   if (!lack.empty() && !list.pack.empty() && lack_bytes * 2 > all_bytes) {
     std::vector<uint8_t> packed;
     if (!fetch_bytes(pack_url(list.pack), packed, error, progress)) return false;
@@ -293,14 +295,25 @@ bool fetch_listed(const std::string& list_url, FileStore& store, std::vector<uin
       if (f != nullptr) ge::vfs::read(held, *f, &bytes[i], &why);  // checked by its hash below
     }
   } else if (!lack.empty()) {
+    std::vector<ListedFile> listed;  // as `want`, which a part names by place
+    for (const ListedFile* f : want) listed.push_back(*f);
+    const std::vector<PakAsk> paks = pak_asks(listed, lack);
     std::string lack_urls;
-    for (size_t i : lack) lack_urls += file_url(want[i]->sha) + "\n";
+    for (const PakAsk& p : paks) lack_urls += p.url + "\n";
     Got got;
-    if (!take(lack_urls, lack.size(), true, got, error, progress)) return false;
-    for (size_t k = 0; k < lack.size(); k++) {
+    if (!take(lack_urls, paks.size(), true, got, error, progress)) return false;
+    for (size_t k = 0; k < paks.size(); k++) {
+      std::vector<std::span<const uint8_t>> sent;
       if (!got[k]) continue;
+      if (!split_pak(*got[k], paks[k].shas, sent, error)) return false;
       store.from_hub += got[k]->size();
-      plain_file(*want[lack[k]], std::move(*got[k]), bytes[lack[k]]);
+      for (size_t n = 0; n < sent.size(); n++) {
+        std::vector<uint8_t> one(sent[n].begin(), sent[n].end());
+        const size_t i = paks[k].files[n];
+        if (!unlock(one, error)) return false;
+        plain_file(*want[i], std::move(one), bytes[i]);  // checked by its hash below
+      }
+      got[k].reset();
     }
   }
   for (size_t i : lack) {

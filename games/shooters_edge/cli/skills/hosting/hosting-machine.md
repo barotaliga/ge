@@ -80,7 +80,7 @@ restarts. Say that it changes what starts with the machine; then:
 
 ```sh
 secli host stop 27500
-secli service add qw -- sesv +set fs_basegame q1 --map=dm4
+secli service add qw --fs_basegame=q1 -- sesv --map=dm4         # the game before the --, as for every secli command
 secli service list
 ```
 
