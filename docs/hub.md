@@ -203,7 +203,8 @@ files the game makes for the film. It is worked out on a thread of its own, once
 games' files under `guests/<game>/` (`web::guest_prefix`). The rules on which game files a hub sends
 (`hub_download`, the lock, a map the hub fetches) hold for it as for a demo; the film's own pack is sent
 as the operator put it there. A film's own scenes stand on a level a server sets up; a page has none, so
-the hub sets the level up and sends it recorded, as `film-sets/<map>.ged`. A hub whose viewer plays no films says so on the page and offers the film
+the hub sets the level up and sends it recorded, as `film-sets/<map>.ged`; where it may send only free
+files, the page makes it from the visitor's own map, in the build that has the game's server. A hub whose viewer plays no films says so on the page and offers the film
 to take home. The packs made of `.ges` films lie in the archive's `films/`, so a hub with no archive
 shows only `.gesz` ones, and draws none.
 

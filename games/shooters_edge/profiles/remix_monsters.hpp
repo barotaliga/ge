@@ -13,7 +13,8 @@
 //   map's text is changed for it (`renames_monsters`).
 // - **As hard as the one replaced** (`monster_might`, classic/monster_might.hpp): a monster of
 //   another game in one's place has that one's health and its hits are worth that one's damage a
-//   second (`cr_monsters_match`); without the setting it keeps its own numbers.
+//   second, as much of it as reaches a player (monster_lands.hpp; `cr_monsters_match`); without the
+//   setting it keeps its own numbers.
 // - **Bosses** (each game's end-of-episode fights, which a map's own triggers drive) play none:
 //   they stay the map's own.
 //

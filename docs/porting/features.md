@@ -82,6 +82,7 @@ and another did not is on in its own game and off in the others
 | Crosshair, its colour, size, ten shared styles (`r_crosshair`) | `engine/hud/crosshair.hpp`, `hud/crosshair.hpp` | its own crosshair meaning (`own` in its cvars) and, for the other games, `GameAdapter::crosshairs` | `shooters_edge_menu_crosshair_test`; the preview on its page | the game's own |
 | Crosshair gap, thickness, outline, and a code to share it (M190) | `engine/hud/crosshair.hpp`, `engine/hud/crosshair_code.hpp` | nothing for the shape; for the code `add_crosshair_code_command` with its palette, and `plain_colour` when it colours the crosshair itself; the rows and the preview come with the modern menu (`menu/crosshair_page.hpp`) | `crosshair_gap 6` with `r_crosshair 2`; `crosshair_code`, then that code in another game | the style's own shape. every game is connected |
 | Speed, clock, frame rate, net graph (`scr_showspeed`, `scr_clock`, `scr_showfps`, `scr_netgraph`) | `engine/hud/corner_readouts.hpp`, `frame_graph.hpp`, `net_graph.hpp` | nothing | lab `se-hud` | off |
+| The connection's sign, only when it is poor (`scr_netgraph 2`, M194) | `engine/hud/net_sign.hpp` | a `NetWatch` beside its packets' record, `watch_net` a frame while it plays on a server, `draw_net_sign` beside the net graph; `net_choked` with the packets its server says it held back. Now: no game yet (the shared half is in) | `scr_netgraph 2` on a server with `net_fakeloss`; labs `net-link`, `hud-kit` | off |
 | The HUD's layout and looks (`hud_style`, `hud_` cvars) | `engine/hud/layout.hpp`, `hud/layout.hpp` | its status snapshot | lab `se-hud` | its classic bar |
 | Screenshots and the gallery | `engine/capture/screenshot.hpp`, `gallery.hpp` | a key and a folder | its test; a key press in the window | on |
 
@@ -220,6 +221,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
 - A live match reaches the page through the hub's own port, on http and https alike (M223).
+- Movies on the hub, in one folder whatever game they were made in (M236). A game hands in what a film needs of it (`HubSpec::film_files`) and plays `--film=` in its web viewer; **no game does yet**.
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
   console synonyms it registers. A name its players know that is no synonym goes in
   `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.
