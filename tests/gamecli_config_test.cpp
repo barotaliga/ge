@@ -291,6 +291,25 @@ TEST(a_key_is_bound_for_one_game) {
   CHECK_MSG(said("fov for q1 only") && said("q1:fov \"95\""), g_out);
 }
 
+TEST(a_key_for_one_game_goes_where_that_game_reads_it) {
+  fresh();
+  gc::Spec s = toy();
+  s.add_game_layer = [](const gc::Ctx&, Console& c) { c.cvars().set_scope("q1"); };
+  // The games' shared config is in another folder than this game's own, which is not there yet.
+  s.locate = [](const gc::Ctx& ctx, gc::Places& out, std::string& error) {
+    if (!locate(ctx, out, error)) return false;
+    out.series = (g_root / "settings/config.cfg").string();
+    out.settings = (g_root / "q1/settings").string();
+    return true;
+  };
+  CHECK(gc::run(s, {"config", "bind", "f6", "+zoom", "--one-game"}, g_out, ".") == 0);
+  CHECK_MSG(fs::exists(g_root / "q1/settings/config.q1.cfg"), g_out);
+  CHECK(gc::run(s, {"config", "bind", "f6"}, g_out, ".") == 0);
+  CHECK_MSG(said("f6 runs: +zoom"), g_out);
+  CHECK(gc::run(s, {"config", "alias", "zoom", "fov 30", "--one-game"}, g_out, ".") == 0);
+  CHECK(slurp(g_root / "q1/settings/config.q1.cfg").find("alias zoom") != std::string::npos);
+}
+
 TEST(lines_for_another_game_are_told_apart) {
   fresh();
   gc::Spec s = toy();
