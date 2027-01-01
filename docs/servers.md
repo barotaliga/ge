@@ -326,6 +326,11 @@ sesv --scale=/srv/se/scaling.cfg # the file somewhere else
   game here to join, the matches to watch and the recordings to play, with no server running too.
   A join from it wakes a server like any other. Its own settings are in `hub.cfg` beside
   `scaling.cfg`. Without that file it gives nobody the games' own files: a visitor uses their own copy.
+  The hub gives way to the game servers (the lowest priority), so the processor it takes never
+  refuses a join; its memory counts.
+- **A TV of recordings** (`scale_demo_tv_port`): one TV that always stands ready with every recording
+  the hub has, of every game, for game windows and, on `scale_demo_tv_web_port`, browsers. It starts
+  once the hub is up; with no recording yet it is tried again later, at most ten minutes apart.
 - **A TV, a forwarder and a proxy** (`engine/server/scale_beside.hpp`) for a game that has them, each
   when its port is set. A TV stands beside a server from the first person on it until it ends, so
   many can watch; the server that ends with only its TV left does end. The forwarder (for players
@@ -352,6 +357,7 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_close_after` | seconds a server stays with nobody on it | 60 |
 | `scale_keep_warm` | 1: one server of each game always runs; outside a scope every game's | 0 |
 | `scale_hub`, `scale_hub_port`, `scale_hub_args` | the hub beside them: 1 runs it, its web port, more words for it | 1, 28080, none |
+| `scale_demo_tv_port`, `scale_demo_tv_web_port`, `scale_demo_tv_args` | a TV of the hub's recordings: its port, its port for browsers, more words for it | 0 (none), 0, none |
 | `scale_ip` | the address to listen on | every one |
 | `scale_port`, in a game's scope | the game's one port | the game's usual port |
 | `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |

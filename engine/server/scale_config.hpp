@@ -14,6 +14,9 @@
 //   scale_hub 1              the hub runs beside them, its page on scale_hub_port (28080); 0: not.
 //                            Its own settings are hub.cfg's, in the same folder; scale_hub_args ""
 //                            more words for it
+//   scale_demo_tv_port 0     a TV that plays the hub's recordings, with no server running too (0:
+//                            none); scale_demo_tv_web_port its page for browsers,
+//                            scale_demo_tv_args "" more words for it
 //   scope qw {               one game's (console/scope.hpp); the same names, for it alone
 //     scale_port 27500       its one port
 //     scale_max_servers 4    the most servers of that game (0: only the limit for all)
@@ -38,6 +41,7 @@
 // ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
 // ge:keywords scale_tv_ports scale_tv_web_ports scale_forward_port scale_proxy_port scale_hub
+// ge:keywords scale_demo_tv_port scale_demo_tv_web_port recordings-tv
 // ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
 // ge:keywords config servers-folder
 // ge:skill net console
@@ -82,6 +86,9 @@ struct ScaleSettings {
   const char* hub = nullptr;  // how the hub is started (ServerGame::scale_hub)
   int hub_on = 1, hub_port = 28080;
   std::string hub_args;
+  const char* demo_tv = nullptr;  // how the recordings' TV is started (ServerGame::scale_demo_tv)
+  int demo_tv_port = 0, demo_tv_web_port = 0;
+  std::string demo_tv_args;
   std::vector<ScaleGameSettings> all;  // every game with settings, served or not
 };
 
