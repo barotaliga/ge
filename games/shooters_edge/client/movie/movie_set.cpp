@@ -310,7 +310,7 @@ void MovieSet::prepare(const gm::Plan& plan) {
 // of any moment knows what is gone by then.
 void MovieSet::find_taken(const gm::Plan& plan) {
   constexpr double kStepS = 0.05;            // 16 units of somebody running
-  constexpr double kReach = 32, kOver = 40;  // from the thing's middle to theirs
+  constexpr double kTouch = 32, kOver = 40;  // from the thing's middle to theirs
   taken_.clear();
   if (cast_.cast.taken == nullptr || lift_ != nullptr) return;
   const auto standing = [](const gm::ActorTrack& a, double t) {
@@ -328,14 +328,14 @@ void MovieSet::find_taken(const gm::Plan& plan) {
       const double x = q.x - p.x, z = q.z - p.z, long2 = x * x + z * z;
       const double k =
           long2 > 0 ? std::clamp(((e.x - p.x) * x + (e.z - p.z) * z) / long2, 0.0, 1.0) : 0;
-      near = std::hypot(p.x + k * x - e.x, p.z + k * z - e.z) <= kReach;
+      near = std::hypot(p.x + k * x - e.x, p.z + k * z - e.z) <= kTouch;
     }
     if (!near) return -1;
     const int actor = static_cast<int>(&a - plan.actors.data());
     for (double t = m.from_s;; t += kStepS) {
       const double at = std::min(t, m.to_s);
       const Vec3 who = gm::actor_place(plan, actor, at);
-      if (std::hypot(who.x - e.x, who.z - e.z) <= kReach && std::fabs(who.y - e.y) <= kOver &&
+      if (std::hypot(who.x - e.x, who.z - e.z) <= kTouch && std::fabs(who.y - e.y) <= kOver &&
           standing(a, at) && plan.page(at) == nullptr && plan.stretch(at) == nullptr)
         return at;
       if (t >= m.to_s) return -1;
