@@ -61,7 +61,9 @@ void hide(Blocks& b, std::span<const uint8_t> own) {
 
 }  // namespace
 
-bool q2_own_message(uint8_t id) { return id >= kGeMatch && id <= kGeAccountKey; }
+bool q2_own_message(uint8_t id) {
+  return id == kGeWatched || (id >= kGeMatch && id <= kGeAccountKey);
+}
 
 void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> spans,
                      std::span<const uint8_t> own, int protocol, std::vector<uint8_t>& out) {

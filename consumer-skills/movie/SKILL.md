@@ -17,10 +17,11 @@ pictures, change it, and save it as a video. The game does the acting and the fi
    effects, things to hold, models, sounds, fonts and, for each recording, who is in it, when they lived
    and what happened when. It needs a film to ask for: begin with the lines that name the `game`, the
    `map` or the `demo` files, one `camera` at any place and one empty scene. Ask one kind at a time
-   (`movie_has night figures`).
-   **Find the place** with a scouting film: two figures where the map's own stand (the game's CLI lists them:
-   `map ents <map>`), six or eight cameras round them, `cut to` and `wait 0.5` for each. Its `movie_map`
-   gives the ground with numbers to read places off, its sheet what each corner looks like.
+   (`movie_has night figures`): `figures`, `effects`, `things` (to hold), `fonts`, `maps`, `models`, `sounds`,
+   `demos`. A sound of the game's own is written as it is listed, `sound/misc/bell.wav`.
+   **Find the place** with a scouting film: two figures where the map's own stand (`<game's CLI> map ents <map>`
+   lists them; a place it prints can stand in the film as it is), six or eight cameras round them,
+   `cut to` and `wait 0.5` for each. Its `movie_map` gives the ground with numbers to read places off, its sheet what each corner looks like.
    A recorded match on the map you stage on ties the two together.
 3. **Write the outline first**: the scenes in order, each with one line of what it is for and how long.
    Show the player that, not the file.
@@ -55,14 +56,25 @@ The game's own program runs the console's commands and quits:
 ```
 
 What is asked for in a row is done one after the other, and `movie_then <command>` runs after all of it.
-The answers are in the log file. Pictures land in `movies/stills`. `<game's CLI> path` names the folders: `movies`
-lies beside the game's `settings`. On a machine with no screen run it under `xvfb-run -a` with
+`<game's CLI> path` names the folders, `settings` and `movies` among them; make the two yourself when they are
+missing. Name the game on the command line when the program plays several (`+set` and its words, before
+`+exec`).
+
+**Look in the log after ten seconds.** When it ends with `couldn't exec` or `no game yet`, the program opened
+another game or none, and it will wait for ever: stop it, and name the game. `no install of ... is set
+(<setting>)`: add `+set <setting> "<the game's folder>"`, which is `install` in `<game's CLI> path`; it is
+remembered from then on.
+The answers are the lines with `console:` in the log; the rest is the program's own. Pictures land in
+`movies/stills`. A second save or sheet does not write over the first: it is `night-2.mp4`, so look at
+the newest. Without a graphics card the first run on a map takes several minutes (the map's light is worked out
+once), later ones a minute or two before the first picture: run it in the background, and put all you want to
+know in one cfg. On a machine with no screen run it under `xvfb-run -a` with
 `SDL_AUDIO_DRIVER=dummy` set. How good the picture is, is the player's own setting, not the film's: for the
-last save name it on the command line (`+set r_quality 10`).
+last save name it on the command line (`+set r_quality 10`, the best; 0 is the plainest and by far the quickest).
 
 | Command | What it gives |
 | --- | --- |
-| `movie_has night [figures, demos, sounds or any word]` | what the game and the recordings have; a word keeps only the lines with it |
+| `movie_has night [a kind or any word]` | what the game and the recordings have; a word keeps only the lines with it |
 | `movie_sheet night scene 2 [12]` | that many pictures of a scene on one, evenly spread |
 | `movie_sheet night cuts` | one as each shot begins and as each camera move is done |
 | `movie_still 0:12.4 4k` | one picture, large, of the film that is playing |
@@ -70,7 +82,7 @@ last save name it on the command line (`+set r_quality 10`).
 | `movie_trace night [scene 2]` | what looks wrong as it moves, each with its time and who; and a file of the camera and every model, 60 rows a second |
 | `movie_save night rough scene 2` | a small quick video of one scene |
 | `movie_play night`, `movie_seek 1:05`, `movie_pause`, `movie_scene 2`, `movie_where` | in a window: played, one scene over and over as the file is saved again; where the camera is, as a film writes it |
-| `movie_save night` | an `.mp4` to send or put on a video site as it is; `4k60`, `1080p60`, `2560x1440@30` |
+| `movie_save night` | an `.mp4` to send or put on a video site as it is; `720p30`, `1080p60`, `4k60`, `2560x1440@30` |
 | `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it, for an editor on Windows or Linux; a Mac's own players cannot open it |
 | `movie_save night prores4444` | the same for a Mac, where it is made and plays everywhere; `prores` and `prores422` are smaller |
 | `movie_pack night` | `night.gesz`: the film with all its files, to pass on |
@@ -136,7 +148,8 @@ camera's name, or three numbers `x y z` as the game counts them (its own positio
 
 One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the next
 line until they are done, and so does an effect on its way `from` one place `to` another, so that what it
-does there is the next line; a cut, a camera's move, a look, a sound, an effect at a place do not. So a scene of
+does there is the next line; a cut, a camera's move, a look, a turn, a shot, a sound, an effect at a place do not. So
+after `turns to 90 over 0.5` and after `fires at` comes a `wait` before the cut, or nobody sees it. And a scene of
 nothing but cuts and camera moves lasts no time: give it a `wait`.
 
 ```ges
@@ -214,6 +227,7 @@ scene "Everything they do"
   rook looks ahead
   rook turns ahead                    # the body the way it goes, as it is when walking or jumping
   rook says "Hello there." voice hello.wav
+  rook says "Well?" for 1.6           # without a voice: how long it stays
   knox plays wave                     # an animation of its figure, once
   knox plays fall and stays           # and its last picture kept
   rook holds shotgun                  # or: holds nothing
@@ -277,6 +291,8 @@ aimed by `looks at <who>` (`and <who>`: the middle of them), or `facing <degrees
 `up` is counted from their eyes: `up -6` is a little under them, as most close shots want. `looks at` someone
 is at their eyes, at a mark as high as who would stand there, at `x y z` that very point. A figure that
 stoops has its face lower than its eyes are said to be: if the sheet shows it low in the picture, look at the point.
+A camera `ahead of` someone goes round with them when they turn, and goes on for a moment after: for a close-up
+just after a turn, one that stands `at` a place.
 
 ```ges
 map hall
@@ -392,7 +408,8 @@ game's own, or one of the engine's by name (`movie_has <film> fonts`).
 
 `config night.cfg` is a list of the game's own picture and sound settings, for the whole film above the
 scenes or for one scene in it; `set <setting> <value>` is one. Nothing of the player's own is changed: theirs
-are back when the film ends. Commands, binds and passwords in it are left out.
+are back when the film ends. Commands, binds and passwords in it are left out. `<game's CLI> settings list` names them.
+Faces too dark is the usual fault: in Quake `set gamma 0.8` (less is brighter), or stand them under one of the map's lamps.
 
 ## When it goes wrong
 
@@ -406,7 +423,8 @@ are back when the film ends. Commands, binds and passwords in it are left out.
   every phone plays before you send it: `ffmpeg -i night.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac
   -b:a 320k -movflags +faststart night-phone.mp4`. Films saved on macOS and Windows are so already.
 - A line that does not read is named with what may stand there. All are named at once: fix them all.
-- Black pictures: no `cut to` yet, a camera inside a wall, or a `fade out` with no `fade in` after it.
+- An arrival or an effect is not noticed: it is too small in the picture. Nearer, or a longer lens.
+- Black pictures: in a sheet of `cuts`, where a fade begins or ends, they are right. Else no `cut to` yet, a camera inside a wall, or a `fade out` with no `fade in` after it.
 - Someone is not there: `hidden` with no `appears`, or `leaves` before.
 - The film is shorter than meant: camera moves do not hold it up; `wait`.
 - A walk through a wall: name marks on the way with `via`.

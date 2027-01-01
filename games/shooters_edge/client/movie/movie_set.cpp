@@ -16,6 +16,7 @@
 
 #include "server/hosted.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -194,6 +195,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.read = all.read;
   out.cast.put = all.put;
   out.cast.outside = all.outside;
+  out.cast.face = all.face;
   out.cast.tell = all.tell;
   out.cast.pieces = all.pieces;
   out.cast.taken = all.taken;
@@ -420,6 +422,9 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
   body.origin.z += lift;
   body.angles = {0, static_cast<float>(90 - a.yaw * kDegrees), 0};
   body.scale = who != nullptr ? static_cast<float>(who->scale) : 1.0f;
+  if (f != nullptr && f->player)  // his body leans with his look, as in a match
+    body.angles =
+        player_sent(level_, {static_cast<float>(-a.look_pitch * kDegrees), body.angles.y, 0});
   if (f != nullptr) {
     body.model = model(f->model);
     body.skin = f->skin;
@@ -512,6 +517,8 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
     body.skin = static_cast<int>(k) | place << 8;
   }
   now_.players[k] = body;
+  if (slot - 1 == now_.player)  // the frame's own view is his too
+    now_.angles = {static_cast<float>(-a.look_pitch * kDegrees), body.angles.y, 0};
 }
 
 // What `f` was blown into, where it died: each piece an entity of its own.

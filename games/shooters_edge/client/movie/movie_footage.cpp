@@ -13,6 +13,7 @@
 
 #include "core/num_text.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_scan.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/movie/movie_reel.hpp"
@@ -214,7 +215,7 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
       }
       sh::Vec3f place, angles;
       bool there = e != nullptr && e->present && !e->dead && e->model > 0 && !s.spectator[k];
-      if (there) place = e->origin, angles = e->angles;
+      if (there) place = e->origin, angles = player_look(s, static_cast<int>(k), *e);
       if (!many && k == own && own_place(s, place, angles)) there = s.stats[kHealthStat] > 0;
       Seen& p = seen[k];
       if (!there && !p.ever) continue;

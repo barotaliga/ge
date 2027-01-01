@@ -354,6 +354,7 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
     return false;
   cfg.join_key = c.join_key;  // secure joins: the host key the server's accounts give it
   cfg.unix_us = c.unix_us;
+  cfg.demo_inputs = c.demo_inputs != 0;
   if (!endpoint_int(c, "sv_maxrate", 0, 1000000, cfg.maxrate, error) ||
       !endpoint_int(c, "sv_minrate", 0, 100000, cfg.minrate, error) ||
       !endpoint_int(c, "sv_lanrate", 0, 1, lan_rate, error) ||

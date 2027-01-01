@@ -6,6 +6,7 @@
 // ge:summary Test: a film's figures, shots and effects written into an empty level's frame
 // ge:keywords test movie set film actors movie_set film_clips missile blast eyes
 // ge:skill shooter testing
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"
 
@@ -22,6 +23,7 @@
 
 namespace cl = shooters_edge::client;
 namespace gm = ge::movie;
+namespace sh = ge::shooter;
 
 namespace {
 
@@ -107,6 +109,22 @@ TEST(figures_stand_where_the_film_has_them) {
   CHECK(heard.empty() && with_model(now, "progs/missile.mdl") == nullptr);
   // Through her eyes she is not in the picture.
   CHECK(players(set.frame(plan, gm::moment_at(plan, 0.5), 0.4, 0, {}, heard)) == 0);
+}
+
+TEST(a_staged_player_leans_with_the_look) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(
+      c,
+      "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  ann looks up 30\n  wait 3\n",
+      plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& now = set.frame(plan, gm::moment_at(plan, 2), 1.9, -1, {}, heard);
+  const sh::Vec3f turn = cl::player_turn(now, 0, now.players[0]);
+  CHECK(std::fabs(turn.x - 10) < 0.1f);  // a third of it, a model's pitch up positive
+  CHECK(std::fabs(cl::player_look(now, 0, now.players[0]).x + 30) < 0.1f);
 }
 
 TEST(a_rocket_flies_then_bursts_once) {

@@ -170,6 +170,9 @@ struct FilmCast {
   bool (*taken)(std::string_view model) = nullptr;
   // Whoever recorded the match shown as everyone else is: the camera is nobody's eyes.
   void (*outside)(DemoState& frame) = nullptr;
+  // The player in `slot` turned to look so (degrees, the pitch down), in its own scene of the
+  // frame.
+  void (*face)(DemoState& frame, int slot, const ge::shooter::Vec3f& look) = nullptr;
   // The figures and shots of `frame` its own scene draws, for a trace; asked in rising time.
   // `memory`: what it keeps from one to the next, empty after a cut.
   void (*tell)(const DemoState& frame, const ge::classic::content::SearchPath& files,

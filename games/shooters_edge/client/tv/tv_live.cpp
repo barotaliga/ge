@@ -52,6 +52,7 @@ TvLiveTake tv_live_take(TvLive& live, const ge::tv::Watch& watch, Timedemo& t, s
     error = cut;
     return TvLiveTake::failed;
   }
+  live.commands.more(watch.stream, live.eye.get(), live.unpacker.clock);
   if (live.open) return TvLiveTake::playing;
   const int64_t blocks = live.eye != nullptr ? live.eye->blocks() : live.unpacker.blocks;
   if (blocks < kLiveLead || live.opening.empty()) return TvLiveTake::waiting;

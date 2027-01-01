@@ -89,6 +89,26 @@ TEST(the_table_is_each_entry_through_grade_colour) {
   }
 }
 
+TEST(a_colour_goes_through_the_table_as_its_entries_say) {
+  std::vector<float> t = gr::identity_grade();
+  float same[3] = {0.03f, 0.5f, 0.97f};
+  gr::grade_through(t, same);
+  CHECK(std::abs(same[0] - 0.03f) < 1e-5f && std::abs(same[1] - 0.5f) < 1e-5f &&
+        std::abs(same[2] - 0.97f) < 1e-5f);
+  const gr::GradeKnobs k{.contrast = 1.1, .gamma = 1.6};
+  gr::apply_grade_knobs(t, k);
+  float ends[3] = {0, 1, 1};
+  gr::grade_through(t, ends);
+  CHECK(ends[0] == 0 && ends[1] == 1 && ends[2] == 1);
+  float mid[3] = {10.0f / 31, 20.0f / 31, 30.0f / 31}, want[3] = {mid[0], mid[1], mid[2]};
+  gr::grade_through(t, mid);
+  gr::grade_colour(k, want);
+  for (int c = 0; c < 3; ++c) CHECK(std::abs(mid[c] - want[c]) < 1e-4f);
+  float kept[3] = {0.2f, 0.3f, 0.4f};  // no cube: nothing to read
+  gr::grade_through(std::vector<float>(7), kept);
+  CHECK(kept[0] == 0.2f && kept[2] == 0.4f);
+}
+
 TEST(the_lens_dirt_is_the_same_for_a_seed_and_differs_between_seeds) {
   const std::vector<uint8_t> a = gr::lens_dirt(96, 54, 1), b = gr::lens_dirt(96, 54, 1);
   const std::vector<uint8_t> c = gr::lens_dirt(96, 54, 2);

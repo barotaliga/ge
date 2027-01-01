@@ -104,6 +104,9 @@ bool relative_mouse(const Window& window);
 // its own and, when it ends, leaves it as this last set it. True when the OS took the change.
 bool set_pointer_shown(Window& window, bool shown);
 bool pointer_shown(const Window& window);
+// Where the system's pointer is now, in the window's units from its top left corner; outside it
+// when it is over something else.
+void pointer_in_window(const Window& window, float& x, float& y);
 // Whether the window has the keyboard's (the input) focus now: what `input::CaptureFacts::focused`
 // reads at start, before any focus event (a window opened behind a terminal starts without it).
 bool has_focus(const Window& window);

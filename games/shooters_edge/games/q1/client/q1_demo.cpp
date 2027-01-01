@@ -147,11 +147,24 @@ void ride_tracked(Demo& d) {
   if (s.time - d.unmatched_since >= 0.3) s.player = d.recorder;
 }
 
+// The server sends everyone's command but the recorder's own, so his figure would face one fixed
+// way: it takes his recorded view, and fallen keeps the way it fell, as the server turns the rest.
+void face_recorder(Demo& d) {
+  DemoState& s = d.state;
+  if (d.recorder < 0 || static_cast<size_t>(d.recorder) >= s.players.size() || s.intermission)
+    return;
+  DemoEntity& me = s.players[static_cast<size_t>(d.recorder)];
+  if (!me.present || s.spectator[static_cast<size_t>(d.recorder)]) return;
+  const bool alive = !me.dead && !me.gib && s.stats[kStatHealth] > 0;
+  if (alive) d.recorder_yaw = s.angles.y;
+  me.angles = alive ? s.angles : sh::Vec3f{0, d.recorder_yaw, 0};
+}
+
 void finish_frame(Demo& d) {
   DemoState& s = d.state;
   s.frames++;
   if (s.format == DemoFormat::multiview) track_player(d);
-  if (s.format == DemoFormat::client) ride_tracked(d);
+  if (s.format == DemoFormat::client) ride_tracked(d), face_recorder(d);
   // A single-player demo's intermission views from the view entity's own origin and angles,
   // wherever the server puts it; the multiplayer formats' intermission message sets the eye.
   if (s.intermission && s.format == DemoFormat::single) {
