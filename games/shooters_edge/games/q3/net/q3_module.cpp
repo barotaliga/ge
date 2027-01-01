@@ -170,7 +170,7 @@ bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
 }
 
 bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
-  return q3_serve_player_at(served, own_slot(r), at);
+  return q3_serve_player_at(served, own_slot(r), at, q3_remote(r).move_time);
 }
 
 }  // namespace
@@ -205,7 +205,7 @@ const NetModule q3_net_module{
     .remote_end = &on_end,
     .remote_command = &on_command,
     .remote_foot = &on_foot,
-    .remote_live_mic = [](const Remote&) { return false; },
+    .remote_live_mic = [](const Remote& r) { return q3_remote(r).shared.voice_on; },
     .remote_spectator = &on_spectator,
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },

@@ -37,8 +37,8 @@ struct TalkMesh {
   uint32_t rest = 0;                      // the model whose skin it wears
   uint64_t picture = 0;
   uint32_t now = 1, last = 1;
-  WornFace worn;          // `front`'s
-  bool opened = false;    // and its mouth, drawn from place `kTalkingPlaces` further on
+  WornFace worn;      // `front`'s
+  bool hung = false;  // and its teeth and eye balls, drawn from place `kTalkingPlaces` further on
   ge::morph::Model body;  // the model's own triangles in this picture, for how it is shaded
   // Where its right hand has gone from where the animation has it: what it carries goes too.
   bool hand_moved = false;
@@ -47,8 +47,8 @@ struct TalkMesh {
 
 struct TalkPool {
   static constexpr uint32_t kNone = ~0u;
-  uint32_t first = kNone;  // kTalkingPlaces models, then as many mouths when `mouths`
-  bool mouths = false;
+  uint32_t first = kNone;  // kTalkingPlaces models, then as many of `inside_mesh` when `insides`
+  bool insides = false;
   uint32_t points = 0, indices = 0;
   std::vector<uint64_t> vertex_at, index_at, uv_at;
   std::vector<TalkMesh> mesh;
@@ -57,8 +57,8 @@ struct TalkPool {
   std::vector<uint32_t> packed;
   // The painted faces cut for a film, by the model they were asked of; null: it does not fit.
   std::unordered_map<uint32_t, std::shared_ptr<const ge::face::Face>> cut;
-  uint32_t models() const { return uint32_t(kTalkingPlaces) * (mouths ? 2 : 1); }
-  uint32_t mouth(int place) const { return first + uint32_t(kTalkingPlaces) + uint32_t(place); }
+  uint32_t models() const { return uint32_t(kTalkingPlaces) * (insides ? 2 : 1); }
+  uint32_t inside(int place) const { return first + uint32_t(kTalkingPlaces) + uint32_t(place); }
   bool there() const { return first != kNone; }
 };
 

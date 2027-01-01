@@ -20,6 +20,7 @@
 // ge:keywords series-config one-config
 // ge:skill agent-interface console
 // ge:test tests/gamecli_settings_test.cpp
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -32,6 +33,7 @@
 #include "console/catalog.hpp"
 #include "console/cfg.hpp"
 #include "console/cfg_edit.hpp"
+#include "console/cfg_lines.hpp"
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/words.hpp"
@@ -112,33 +114,11 @@ std::string value_by(const Player& p, const std::string& name) {
   return p.console->cvars().value_of(name).value_or("");
 }
 
-// A number or an integer setting refuses a value that is not wholly a number: the console reads
-// "abc" as 0 and clamps it into the range, which a command line must not do silently. Returns
-// the refusal's exit code, or 0 when the value may be set.
-int refuse_not_a_number(Ctx& ctx, const con::Cvar& v, const std::string& value,
-                        const std::string& next) {
-  if (v.kind != con::CvarKind::number && v.kind != con::CvarKind::integer) return 0;
-  double x = 0;
-  if (con::parse_number(value, x)) return 0;
-  return refuse(ctx, 2, v.name + " takes a number, not '" + value + "'", next);
-}
-
-// The same for a switch that is no switch's value and for a word none of a setting's words are: the
-// console reads the first as 0 and keeps the second, which then does nothing.
+// A value the setting does not take, refused; 0 when it may be set.
 int refuse_not_a_value(Ctx& ctx, const con::Cvar& v, const std::string& value) {
-  const std::string next = std::string(ctx.spec.cli) + " settings get " + v.name;
-  if (v.kind == con::CvarKind::boolean) {
-    const std::string t = con::lower(value);
-    double x = 0;
-    for (const char* word : {"true", "on", "yes", "false", "off", "no"})
-      if (t == word) return 0;
-    if (con::parse_number(value, x)) return 0;
-    return refuse(ctx, 2, v.name + " takes 0 or 1, not '" + value + "'", next);
-  }
-  if (v.kind == con::CvarKind::text && value != v.fallback && value != v.game_default() &&
-      !con::value_fits(v, value))
-    return refuse(ctx, 2, v.name + " takes " + v.values + ", not '" + value + "'", next);
-  return refuse_not_a_number(ctx, v, value, next);
+  const std::string fault = value_fault(v, value);
+  if (fault.empty()) return 0;
+  return refuse(ctx, 2, fault, std::string(ctx.spec.cli) + " settings get " + v.name);
 }
 
 // The cvar `name` for a change, or a refusal.
@@ -181,6 +161,37 @@ con::Cvar* settable(Ctx& ctx, Player& p, const std::string& name, int& rc) {
   return v;
 }
 
+// The one game's own lines of `v` that a change for every game took out of a config, told: they
+// would have stood over the new value.
+std::string taken_out(const con::Cvars& all, const con::Cvar* v, const std::string& before,
+                      const std::string& after) {
+  if (v == nullptr || before == after) return {};
+  const auto own = [&](const con::CfgLine& l) {
+    return l.name.kind == con::CfgKind::setting && !l.name.game.empty() && l.shared.empty() &&
+           all.find(l.name.name) == v;
+  };
+  std::vector<std::string> left;
+  for (const con::CfgLine& l : con::cfg_lines(after))
+    if (own(l)) left.push_back(con::cfg_name_text(l.name));
+  std::string out;
+  for (const con::CfgLine& l : con::cfg_lines(before)) {
+    if (!own(l)) continue;
+    const std::string name = con::cfg_name_text(l.name);
+    if (const auto at = std::find(left.begin(), left.end(), name); at != left.end()) {
+      left.erase(at);
+      continue;
+    }
+    out.append(out.empty() ? "taken out, as it would win for that game: line " : ", line ")
+        .append(std::to_string(l.line))
+        .append(", ")
+        .append(name)
+        .append(" \"")
+        .append(shown(v->name, l.value))
+        .append("\"");
+  }
+  return out;
+}
+
 // One setting changed: by the name it was asked for, with the value it had.
 struct Change {
   std::string name, before;
@@ -207,10 +218,10 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
   std::vector<std::string> was;
   was.reserve(p.files.size());
   for (const Player::File& f : p.files) was.push_back(f.text);
-  std::vector<std::string> rows(changes.size());
+  std::vector<std::string> rows(changes.size()), lines(changes.size());
   std::vector<size_t> where(changes.size());
   std::string said, next, note = p.have_catalog ? "" : no_catalog_note(ctx), typed, first_before,
-                          first_after;
+                          first_after, first_gone;
   bool secret = false, shared = false;
   for (size_t n = 0; n < changes.size(); ++n) {
     const std::string& name = changes[n].name;
@@ -234,6 +245,8 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
       for (size_t k = 0; k < at; ++k) still = still || con::cfg_sets(c, p.files[k].text, line);
       if (still) text = con::cfg_with(c, p.files[at].text, line, value);
     }
+    const std::string gone =
+        of_game ? std::string() : taken_out(c.cvars(), v, p.files[at].text, text);
     p.files[at].text = std::move(text);
     where[n] = at;
     secret = secret || secret_name(name) || (v != nullptr && secret_name(v->name));
@@ -241,7 +254,12 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     const std::string before = shown(key, changes[n].before), after = shown(key, value_by(p, name));
     if (n == 0) first_before = before;
     if (n == 0) first_after = after;
-    if (n == 0) typed = name + " " + (secret ? "<value>" : value.value_or(""));
+    // The line as written, for a change of one game's own value.
+    if (of_game) {
+      lines[n] = line;
+      if (!reset) lines[n].append(" \"").append(after).append("\"");
+    }
+    if (n == 0) typed = (one_game ? line : name) + " " + (secret ? "<value>" : value.value_or(""));
     if (!p.have_catalog && v != nullptr && (v->flags & con::kCreated) != 0) {
       const std::string near = p.console->suggest(name);
       if (!near.empty() && near != name) {
@@ -253,6 +271,8 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     const std::string file = p.files[at].path.string();
     if (n != 0) said += '\n';
     said += name;
+    if (of_game)
+      said.append(" for ").append(ctx.places.game.empty() ? game : ctx.places.game).append(" only");
     if (one_file && reset)
       said.append(" taken out of ");
     else if (one_file)
@@ -260,10 +280,16 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     else
       said.append(": \"").append(before).append("\" -> \"").append(after).append("\" in ");
     said += file;
+    if (of_game) said.append(reset ? ", the line " : ", as ").append(lines[n]);
+    if (!gone.empty()) said.append("\n").append(gone);
     rows[n] = json_obj({{"name", json_str(name)},
                         {"before", one_file ? "null" : json_str(before)},
                         {"value", json_str(after)},
+                        {"game", json_str(of_game ? game : "")},
+                        {"line", json_str(lines[n])},
+                        {"taken_out", json_str(gone)},
                         {"file", json_str(file)}});
+    if (n == 0) first_gone = gone;
     if (next.empty() && !one_file && autoexec_sets(ctx, p.dir, name))
       next.append("autoexec.cfg sets ")
           .append(name)
@@ -286,6 +312,9 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
     next = std::string(ctx.spec.cli) + " settings trace " + first + side_flag(ctx) +
            " shows what " + side_reader(ctx) + " ends up with";
   // Every game on one config: an agent asked about one of them must know.
+  if (shared && one_file && ctx.side == Side::client && !game.empty())
+    note += std::string(note.empty() ? "" : "; ") +
+            "every game that loads this config gets it; --one-game writes it for the one game only";
   if (shared && !one_file && ctx.side == Side::client && !game.empty())
     note += std::string(note.empty() ? "" : "; ") +
             "every game here reads this config; --one-game changes it for the one game only";
@@ -293,6 +322,8 @@ int save_player(Ctx& ctx, Player& p, const std::vector<Change>& changes, bool re
                 json_obj({{"name", json_str(first)},
                           {"before", one_file ? "null" : json_str(first_before)},
                           {"value", json_str(first_after)},
+                          {"line", json_str(lines[0])},
+                          {"taken_out", json_str(first_gone)},
                           {"settings", rows.size() > 1 ? json_arr(rows) : "null"},
                           {"file", json_str(p.files[where[0]].path.string())},
                           {"backup", json_str(backup)},
@@ -369,14 +400,8 @@ int cmd_settings_get(Ctx& ctx) {
   Player p;
   if (!load_player(ctx, p)) return 1;
   const con::Cvar* v = named(p, ctx.words[0]);
-  if (v == nullptr) {
-    const std::string near = p.console->suggest(ctx.words[0]);
-    return refuse(ctx, 1,
-                  "no setting is called '" + ctx.words[0] + "'" +
-                      (near.empty() ? "" : "; the nearest is '" + near + "'") +
-                      (p.have_catalog ? "" : " (" + no_catalog_note(ctx) + ")"),
-                  std::string(ctx.spec.cli) + " settings search " + ctx.words[0] + " --side=all");
-  }
+  if (v == nullptr)
+    return refuse_unknown(ctx, ctx.words[0], p.console->suggest(ctx.words[0]), p.have_catalog);
   const bool autoexec = autoexec_sets(ctx, p.dir, v->name);
   return answer(
       ctx, row_json(*v),

@@ -10,16 +10,17 @@
 #include <utility>
 
 #include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
 
 namespace shooters_edge::net {
 
 namespace {
 
-constexpr uint8_t kSvcServerData = 12, kSvcFrame = 20;
+constexpr uint8_t kSvcFrame = 20;
 constexpr int64_t kFrameUs = 100000;  // Quake II's server frame
 constexpr uint32_t kProtocol = 34;    // what the face serves
 
-uint32_t u32_at(const std::vector<uint8_t>& b, size_t at) {
+uint32_t u32_at(std::span<const uint8_t> b, size_t at) {
   return uint32_t(b[at]) | uint32_t(b[at + 1]) << 8 | uint32_t(b[at + 2]) << 16 |
          uint32_t(b[at + 3]) << 24;
 }
@@ -40,21 +41,23 @@ bool q2_tv_demo_open(Q2TvDemo& d, std::vector<uint8_t> bytes, bool loop, std::st
   d.loop = loop;
   std::span<const uint8_t> first = block_at(d.bytes, 0);
   // An older protocol (or a packed file) converted first: every stock client takes 34.
-  if (first.size() < 5 || first[0] != kSvcServerData || u32_at(d.bytes, 5) != kProtocol) {
+  const auto protocol_of = [](std::span<const uint8_t> block) {  // 0: no server data in it
+    const size_t at = client::q2_server_data_at(block);
+    return at == client::kNoServerData || at + 10 > block.size() ? 0u : u32_at(block, at + 1);
+  };
+  if (protocol_of(first) != kProtocol) {
     client::ConvertOptions options;
     options.no_end = true;
     client::ConvertNotes notes;
     std::vector<uint8_t> out;
     std::string why;
     if (client::convert_demo(d.bytes, client::DemoFormat::q2, options, out, notes, why)) {
-      d.from_protocol = first.size() >= 5 && first[0] == kSvcServerData
-                            ? static_cast<int>(u32_at(d.bytes, 5))
-                            : 0;
+      d.from_protocol = static_cast<int>(protocol_of(first));
       d.bytes = std::move(out);
       first = block_at(d.bytes, 0);
     }
   }
-  if (first.size() < 10 || first[0] != kSvcServerData) {
+  if (protocol_of(first) == 0) {
     error = "the file is not a recording of Quake II: its first block is not the server data";
     return false;
   }

@@ -308,6 +308,9 @@ int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   w.way = driven ? blow.way : e.r.origin;
   w.all_round = !driven;
   ps.persistant[kRtcwKeptAttacker] = blow.attacker;
+  // What his blows cost the living, kept as a match keeps it: his hit marker goes by it.
+  if (cast && !dead && rtcw_is_body(r, blow.attacker) && !by_cast)
+    state_of(r, blow.attacker).persistant[kRtcwKeptHits] += std::max(take, 0) + kept;
   if (take <= 0) return 0;
 
   int32_t& health = ps.stats[gc::kRtcwStatHealth];

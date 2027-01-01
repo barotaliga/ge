@@ -109,6 +109,9 @@ void pass(Game& g, int64_t now_us) {
     g.level->tracer->set_rules(sv::q3_trace_rules(g.serve.game->set));
     q3_serve_settings_told(g.serve);
   }
+  if (g.serve.running &&
+      std::exchange(g.serve.voice.told, g.serve.voice.set.on) != g.serve.voice.set.on)
+    q3_serve_settings_told(g.serve);
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   g.serve.bot_commands = g.bots.commands;
   q3_serve_frame(g.serve, now_us);
@@ -458,6 +461,7 @@ const gs::ServerGame& make() {
     s.default_map = kFirstMap;
     s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
+    s.scope_names = "q3";
     s.data_folder = shared_data;
     s.shared_game = "q3";
     s.rules = all_rules().data();
@@ -566,6 +570,8 @@ Q3Serve& q3_dedicated_serve(void* game) { return of(game).serve; }
 
 namespace {
 
+constexpr int32_t kSentAheadMs = 200;  // the furthest ahead of the level's clock a command counts
+
 // The player playing in `slot`, alive or dead, or null.
 server::Q3Ent* playing_in(server::Q3Game& g, int slot) {
   if (slot < 0 || slot >= g.set.max_clients) return nullptr;
@@ -599,11 +605,16 @@ bool q3_served_player(void* game, int slot, server::PlayerPlace& out) {
   return true;
 }
 
-bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at) {
+bool q3_serve_player_at(void* game, int slot, const server::PlayerPlace& at, int32_t sent_to) {
   server::Q3Game& g = *of(game).serve.game;
   server::Q3Ent* const e = playing_in(g, slot);
-  return e != nullptr && g.client_of(*e).ps.move_type != ge::classic::kQ3MoveDead &&
-         server::q3_stand_player(g, *e, at.origin, at.view, at.velocity);
+  if (e == nullptr || g.client_of(*e).ps.move_type == ge::classic::kQ3MoveDead ||
+      !server::q3_stand_player(g, *e, at.origin, at.view, at.velocity))
+    return false;
+  // What he sent before he stood here is still to come: it was made for where he was.
+  int32_t& ran_to = g.client_of(*e).ps.command_time;
+  ran_to = std::max(ran_to, std::min(sent_to, g.level.time + kSentAheadMs));
+  return true;
 }
 
 }  // namespace shooters_edge::net

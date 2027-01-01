@@ -20,7 +20,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views); `bug find/report` (§ Reporting a bug) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
-| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack` |
+| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack`, `demos fetch-files` |
 
 ### The toolkit
 
@@ -61,7 +61,7 @@ Text by default, a few lines; with `--json`, one object:
 ```
 
 Exit codes: 0 done, 1 refused (the error says why, `next` the step), 2 a usage error (an unknown
-command or flag is refused, never ignored). `help --json` is the catalog. `skill` prints a
+command or flag is refused, never ignored). `<command> --help` is `help <command>`. `help --json` is the catalog. `skill` prints a
 `SKILL.md` generated from the same rows (the loop, every command, the rules an agent keeps): a
 player's agent gets it as a topic of the skill `install-skills` writes.
 
@@ -235,13 +235,14 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 
 | Command | Answers |
 | --- | --- |
-| `settings search <words>` | the settings whose name, help, values or classic names hold the words |
-| `settings trace <name>...` | the value the game ends up with, every line that set it, the one in force, and why it has no effect; `--with=<config>` as if that one were loaded |
-| `config list` | the configs the game reads at its start, in order, and the others |
+| `settings search <words>` | the settings and commands whose name, help, values or classic names hold the words |
+| `settings trace <name>...` | the value the game ends up with, every line that set it, the one in force, and why it has no effect; `--with=<config>` as if that one were loaded; for a command, what it does and the configs' lines that run it |
+| `config list` | the configs the game reads at its start, in order, the ones it looks for in vain, and the others |
 | `config show [<name>]` | the active config as the game has it after its start, or one file |
-| `config try <name>` | what would change if it were loaded, and what it asks for in vain |
+| `config try <name>` | what would change if it were loaded, the commands it runs, and what it asks for in vain; nothing is saved, even by a `cfg_save` in it |
 | `config save <name>`, `config use <name>` | written by the game itself (`cfg_save`, `cfg_load`) |
 | `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
+| `config get`, `config set`, `config remove` with `--path=<file>` | any config file's own lines, by name (§ Any config file) |
 | `config backups`, `config restore <id>` | every config as it was before each change |
 
 - **Whose settings, and which game's** (`sides.hpp`). Every `settings` and `config` command takes
@@ -254,19 +255,31 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   `server check` and `server format` are the server's side of the same. A word that names one of
   the games picks it; where the game has a `--game` of its own (a mod's folder), any other word is that.
 - **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
-  the picked game's own value (`<scope>:<name>`). `settings set` and `server set` take several pairs, all or none.
-- **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a
+  the picked game's own value (`<scope>:<name>`), and a key or an alias to the game's own config beside the shared
+  one (`config.<scope>.cfg`, `duel.<scope>.cfg`). `settings set` and `server set` take several pairs, all or none.
+- **Any config file** (`config_file.cpp`, `console/cfg_lines.hpp`). `config get|set|remove --path=<file>` read and change
+  a file where it lies, a player's or a server's, with the game there or not; `settings set` and `config bind` find the
+  player's own file themselves. `--from=<file>` (`-`: the standard input) takes many lines in at once, `--dry-run` says
+  each value before and after with its line, `--create` makes the file. Everything is checked before the one write: a
+  setting the game or its server has (`--side`, `--game` pick whose) is held to its range (`--force` takes it anyway), any
+  other name is a mod's and is written as given. `q2:timelimit` is the line by that
+  name and the one inside `scope q2 { }`, by any name of the game; `timelimit` is neither (§ One game or all). A line
+  in a scope for several games is left, and the one game's own goes below it. A line that sets the same setting by
+  another name is left and named. Only the named lines change: the
+  word before the name, comments, order and line ends stay, and a line in another command's block is that command's.
+- **Passwords are never printed** (`secret_name`): an answer says `(set)` (only `config get` with the
+  name itself shows one). A new server.cfg or hub.cfg, one given a
   password, and every backup are their owner's alone to read.
 - **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
   `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
   (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
   what set it, the configs read, the keys, the aliases, as JSON: `engine/console/report.hpp`), the `cfg_load` being
   tried, and a second report. It also writes the
-  catalog, so a player's first `settings search`, before the game was ever started, knows every setting. `--args="+set fov 110"` adds the command line the player starts with. For a game
+  catalog, and the CLI keeps its commands (`<state>/commands-<game>.json`), so a player's first `settings search`, before the game was ever started, knows every setting and command. `--args="+set fov 110"` adds the command line the player starts with. For a game
   that gives no `report_words`, or whose program is not there, the CLI works it out from the files in the
   engine's order and says so in `note`.
 - **Nothing is lost by a change** (`player_config.hpp`). The file as it was is kept in `<state>/config-backups` (the
-  newest 200), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
+  newest 200; for a new one, that there was none), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
   game writes itself when it quits is refused while it runs, which the window tells by the lock it holds on
   `Places::running` (`engine/core/running_mark.hpp`); `--while-running` writes anyway.
 - **What a game hands in**: `server_game_of`, `hub` (its `HubSpec`; `Places::hub_cfg` when its hub.cfg has a place),
@@ -366,16 +379,36 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
 | Command | What it does |
 | --- | --- |
 | `demos find [words]` | Searches every added game (one by `--game=`), its folders and the sites in `demo_sources`. `a vs b` is who met, clans or players; `--player= --team= --map= --mode= --date= --event= --server= --score=` narrow it; `--source=<address>` asks one site this once, `--known` the ones the game knows of too, `--here` none. Each answer says how it fits (`fits`), and each source whether it answered |
-| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command |
+| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command. One player's view is joined by the others' of its match (below); `--one` leaves them, `--all` has no bound |
 | `demos fetch <number or name>` | Brings one from a site and says where it lies |
 | `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
+| `demos moments <number, name or file>` | The demo's best moments, the best first: from when to when, whose and what, and every player's slot |
+| `demos video <number, name or file> [<out>]` | The demo, or `--from= --to=` of it, as a video with sound (below) |
 
 - **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
   rung. A question nothing meets is answered with nothing, never with the nearest.
+- **Every view of a match** (`cli/demo_views.cpp`). An old archive keeps each player's own recording of a
+  match as a file of its own and says nothing of it but its name, and the names do not tell which are of one
+  match. So `demos play` of one player's view fetches what lies in the same folder at its source, one file at
+  a time, until every player's is here or nothing is left, has DEMOS' library group them by what they say
+  (`engine/replay/library_groups.hpp`), and starts the window with each (`-playdemo` once a view). A source
+  that says what its recordings are is asked only for those of the same map and day. Over 200 files or
+  300 MB nothing is fetched unless `--all` says so; `--dry-run` counts them. What was fetched stays; what
+  would not come (`<state>/demos-tried.json`) is not asked for again for a week. `demos find` shows one
+  match he has through several eyes once, `--each` every recording.
 - **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
   read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
   and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
 - **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
+- **A video** (`cli/demo_to_video.cpp`) is the game's own `-demovideo` (docs/shooters-edge.md § A demo as a
+  video) started without a window, with the demo found, `--player=` turned into the one followed (or the file
+  of the one who recorded the same match, beside it or joined in a `.geds`, with the times put on his clock),
+  and the answer read off its log. An `.mp4` holds H.264 and AAC,
+  which play on a phone: the system's encoders on macOS and Windows; on Linux, where the game writes AV1 and Opus,
+  `ffmpeg` makes it over when it is installed, and `plays_anywhere` is false when it is not.
+- **Converting and joining** are `demos convert`, `demos export`, `demos pack` and `replay merge`. What
+  goes into what, what is lost, and how to tell that demos are of one match stands in the player's skill
+  (`games/shooters_edge/cli/skills/demos/demos-convert.md`; videos in `demos-video.md`).
 - The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
   folder, where DEMOS lists it.
 

@@ -48,22 +48,6 @@ std::vector<Span> scoped_commands_of(std::string_view text) {
   return out;
 }
 
-// Where a new line for everybody may be added at the end: before a scope with no braces, whose
-// lines run to the end of the file.
-size_t end_for_all(std::string_view text) {
-  if (!may_have_scopes(text)) return text.size();
-  size_t at = text.size();
-  bool open = false;
-  for (const ScopePart& p : scope_parts(text)) {
-    if (p.open && !open) {
-      const size_t before = p.from == 0 ? std::string_view::npos : text.rfind('\n', p.from - 1);
-      at = before == std::string_view::npos ? 0 : before + 1;
-    }
-    open = p.open;
-  }
-  return open ? at : text.size();
-}
-
 bool blank(char ch) { return ch == ' ' || ch == '\t' || ch == '\r'; }
 
 std::vector<Span> commands_of(std::string_view text) {

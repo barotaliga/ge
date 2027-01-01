@@ -208,7 +208,11 @@ false`, so one row's golden failure shows alongside the others.
   compiles (`linux-gcc`'s build and each `se-alone` game) and saves it within minutes, because
   ci.yml's own runs on main wait for one another and lag several merges behind. Four runners share
   the whole tree's compile (`tools/queue-build.sh used`) and what they hand over is one tree's cache
-  exactly. Try a change to it by dispatching it on your branch, where it saves nothing. The caches share
+  exactly. **A queue run compiles only what no queue run has compiled yet**: `tools/queue-build.sh take
+  <artifact>` unpacks the entries the newest four queue runs handed over under that name (each
+  `linux-compile` share its own sixth, `se-alone` its game, `web` its own), since a group holds the
+  changes of those ahead of it and main's saved cache lacks them. A job that compiles in the queue
+  takes before its build and hands over after it. Try a change to `cache.yml` by dispatching it on your branch, where it saves nothing. The caches share
   the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
   (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
   raise it. `debug-objects.yml` compiles the debug preset for the

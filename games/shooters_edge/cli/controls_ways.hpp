@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_demo_controls_test.cpp
 #pragma once
 
+#include <string_view>
 #include <vector>
 
 #include "cli/game/gamecli.hpp"
@@ -16,5 +17,7 @@
 namespace shooters_edge::cli {
 
 std::vector<ge::gamecli::Command> controls_ways_commands();  // their flags are the toolkit's
+// The recordings they read, by their endings: every game's own, then the packed ones.
+std::vector<std::string_view> controls_demo_endings();
 
 }  // namespace shooters_edge::cli

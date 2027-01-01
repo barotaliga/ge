@@ -6,6 +6,7 @@
 //
 // ge:summary Asks the game what its settings end up as, by a report from its real start
 // ge:keywords gamecli ask_game have_catalog_written asked settings-report report_words
+// ge:keywords game_commands
 // ge:keywords effective-config
 // ge:skill agent-interface console
 // ge:test tests/gamecli_config_test.cpp
@@ -30,6 +31,11 @@ struct Asked {
 // refused rather than worked out by the CLI (the lines write the game's files). The exit code of a
 // refusal already made, or 0.
 int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out);
+
+// Every command the game `ctx` names has (`settings search`): kept in `Places::state` from the last
+// report the game gave, asked for when there is none or the program is newer. None where the game
+// cannot be asked.
+std::vector<console::ReportCommand> game_commands(Ctx& ctx);
 
 // The game asked once so that it writes its catalog (console/catalog.hpp), where a player's
 // commands find none: before its first start the CLI would know only the settings it links itself.

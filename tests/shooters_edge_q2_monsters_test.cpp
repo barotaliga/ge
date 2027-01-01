@@ -622,6 +622,23 @@ TEST(a_classic_zombie_gets_up_again_under_q2_rules) {
   CHECK(h->m().dead && h->e().gone);
 }
 
+// One standing for a monster of 100: once that much has been given back, the next hit ends it.
+TEST(a_classic_zombie_in_anothers_place_stays_down_once_that_ones_health_is_spent) {
+  Pairs ghoul = monster("monster_zombie", "-300 0 24", "180");
+  ghoul.emplace_back("match_health", "100");
+  auto h = open_hall({ghoul});
+  h->p().health = 100000;
+  run(*h, 2);
+  h->m().enemy = 0;
+  CHECK(h->e().health == 60 && h->m().mends_left == 100);
+  for (int i = 0; i < 4; i++) {
+    CHECK(sv::map_damage(h->s(), h->m().entity, 0, 20));
+    CHECK(h->e().health == 60 && !h->m().dead);
+  }
+  CHECK(sv::map_damage(h->s(), h->m().entity, 0, 20));
+  CHECK(h->m().dead);
+}
+
 // Quake's rifleman killed under Quake II's rules ends as at home: a hard blow leaves his own head
 // and three of Quake's pieces, none of Quake II's; a soft one a body that stops no shot once down.
 TEST(a_classic_rifleman_ends_as_in_his_own_game_under_q2_rules) {

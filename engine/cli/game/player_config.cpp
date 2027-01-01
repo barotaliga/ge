@@ -109,14 +109,48 @@ std::string shown_text(const con::Console& c, std::string_view text) {
 }
 
 std::string no_catalog_note(const Ctx& ctx) {
-  return "no catalog in this settings folder, so names and ranges are not checked; start " +
-         std::string(ctx.spec.title) + " once and quit it to write one";
+  const std::string program = window_path(ctx);
+  std::error_code ec;
+  const std::string unchecked =
+      "the game's own settings are not known here yet, so names and "
+      "ranges are not checked; ";
+  // Where the program is there and can say them, it has been asked and has not.
+  if (ctx.spec.report_words != nullptr && ctx.spec.window[0] != '\0' && !fs::exists(program, ec))
+    return unchecked + "pass --bin=<the folder holding " + std::string(ctx.spec.window) +
+           ">, or start " + std::string(ctx.spec.title) + " once and quit it";
+  return unchecked + "start " + std::string(ctx.spec.title) + " once and quit it";
+}
+
+int refuse_unknown(Ctx& ctx, const std::string& name, const std::string& near, bool have_catalog) {
+  const std::string next = std::string(ctx.spec.cli) + " settings search " + name + " --side=all";
+  if (!have_catalog)
+    return refuse(ctx, 1, "'" + name + "' cannot be looked up: " + no_catalog_note(ctx), next);
+  return refuse(ctx, 1,
+                "no setting is called '" + name + "'" +
+                    (near.empty() ? "" : "; the nearest is '" + near + "'"),
+                next);
 }
 
 con::Cvar* named(Player& p, const std::string& name) {
   if (con::Cvar* v = p.console->cvars().find(name); v != nullptr) return v;
   const con::Synonym* syn = p.console->cvars().synonym(name);
   return syn != nullptr && syn->parts.empty() ? syn->target : nullptr;
+}
+
+std::string value_fault(const con::Cvar& v, const std::string& value) {
+  double x = 0;
+  const bool number = con::parse_number(value, x);
+  if (v.kind == con::CvarKind::boolean) {
+    const std::string t = con::lower(value);
+    for (const char* word : {"true", "on", "yes", "false", "off", "no"})
+      if (t == word) return "";
+    return number ? "" : v.name + " takes 0 or 1, not '" + value + "'";
+  }
+  if (v.kind == con::CvarKind::text)
+    return value == v.fallback || value == v.game_default() || con::value_fits(v, value)
+               ? ""
+               : v.name + " takes " + v.values + ", not '" + value + "'";
+  return number ? "" : v.name + " takes a number, not '" + value + "'";
 }
 
 std::vector<fs::path> config_folders(const Ctx& ctx) {
@@ -126,9 +160,12 @@ std::vector<fs::path> config_folders(const Ctx& ctx) {
   return out;
 }
 
-fs::path find_config(const Ctx& ctx, const Player& p, const std::string& name) {
+namespace {
+
+// A config by exactly this file name (or path, `name` as it was given).
+fs::path find_file(const Ctx& ctx, const Player& p, const std::string& name,
+                   const std::string& file) {
   std::error_code ec;
-  const std::string file = con::cfg_file_name(name);
   if (!core::stays_inside(file) || name.find_first_of("/\\") != std::string::npos)
     for (const std::string& path : {name, file})
       if (fs::is_regular_file(path, ec)) return path;
@@ -141,9 +178,32 @@ fs::path find_config(const Ctx& ctx, const Player& p, const std::string& name) {
   return {};
 }
 
+// A name whose dot is no ending of a config's ("config.id1"), with the ".cfg" left out of it; ""
+// for any other.
+std::string dotted(const std::string& name) {
+  const std::string end = con::lower(fs::path(name).extension().string());
+  return end.empty() || end == ".cfg" || end == ".rc" || end == ".txt" ? "" : name + ".cfg";
+}
+
+}  // namespace
+
+fs::path find_config(const Ctx& ctx, const Player& p, const std::string& name) {
+  fs::path found = find_file(ctx, p, name, con::cfg_file_name(name));
+  if (const std::string file = dotted(name); found.empty() && !file.empty())
+    found = find_file(ctx, p, file, file);
+  return found;
+}
+
+std::string name_to_load(const Ctx& ctx, const Player& p, const std::string& name) {
+  const std::string file = dotted(name);
+  const bool as_given = !find_file(ctx, p, name, con::cfg_file_name(name)).empty();
+  return file.empty() || as_given ? name : file;
+}
+
 fs::path config_to_write(const Ctx& ctx, const Player& p, const std::string& name) {
   if (fs::path found = find_config(ctx, p, name); !found.empty()) return found;
-  const std::string file = con::cfg_file_name(name);
+  const std::string with_end = dotted(name);
+  const std::string file = with_end.empty() ? con::cfg_file_name(name) : with_end;
   if (fs::path(file).is_absolute()) return file;
   if (!core::stays_inside(file)) return {};
   if (file == con::kAutoexecFile) return p.dir / file;
@@ -198,7 +258,8 @@ std::pair<std::string, int> order_of(const std::string& id) {
 
 }  // namespace
 
-// A backup is two files: `<id>.cfg`, the config byte for byte, and `<id>.txt`, where it was.
+// A backup is two files: `<id>.cfg`, the config byte for byte, or `<id>.none` where there was no
+// file yet, and `<id>.txt`, where it was.
 std::vector<Backup> backups(const Ctx& ctx) {
   std::vector<Backup> out;
   std::error_code ec;
@@ -206,7 +267,9 @@ std::vector<Backup> backups(const Ctx& ctx) {
     if (e.path().extension() != ".txt") continue;
     Backup b;
     b.id = e.path().stem().string();
-    b.kept = e.path().parent_path() / (b.id + ".cfg");
+    b.kept = e.path().parent_path() / (b.id + ".none");
+    b.none = fs::exists(b.kept, ec);
+    if (!b.none) b.kept.replace_extension(".cfg");
     std::string where;
     if (!read_text(e.path(), where) || where.empty() || !fs::exists(b.kept, ec)) continue;
     b.file = fs::path(std::u8string(where.begin(), where.end()));
@@ -217,12 +280,13 @@ std::vector<Backup> backups(const Ctx& ctx) {
   return out;
 }
 
-bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::string& error) {
+bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::string& error,
+                 bool made) {
   id.clear();
   std::string text;
   std::error_code ec;
-  if (!read_text(file, text)) {
-    if (!fs::exists(file, ec)) return true;
+  const bool none = made || !fs::exists(file, ec);
+  if (!none && !read_text(file, text)) {
     error = file.string() + " cannot be read";
     return false;
   }
@@ -232,7 +296,8 @@ bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::str
   id = now;
   for (int n = 2; fs::exists(dir / (id + ".txt"), ec); ++n) id = now + "-" + std::to_string(n);
   const auto where = fs::absolute(file, ec).lexically_normal().u8string();
-  if (!core::replace_file(dir / (id + ".cfg"), text, nullptr, core::FileGuard::kOwnerOnly) ||
+  if (!core::replace_file(dir / (id + (none ? ".none" : ".cfg")), text, nullptr,
+                          core::FileGuard::kOwnerOnly) ||
       !core::replace_file(dir / (id + ".txt"), std::string(where.begin(), where.end()))) {
     error = "no backup could be kept in " + dir.string();
     return false;
@@ -255,7 +320,8 @@ int write_config(Ctx& ctx, const fs::path& file, const std::string& text,
   std::error_code ec;
   fs::create_directories(file.parent_path(), ec);
   const bool served = ctx.side == Side::server || ctx.side == Side::hub;
-  const bool own = served && (secret || !fs::exists(file, ec));
+  const bool there = fs::exists(file, ec);
+  const bool own = (served && (secret || !there)) || (secret && !there);
   if (!core::replace_file(file, text, nullptr,
                           own ? core::FileGuard::kOwnerOnly : core::FileGuard::kKeep))
     return refuse(ctx, 1, file.string() + " cannot be written",

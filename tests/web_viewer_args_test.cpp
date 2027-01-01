@@ -53,7 +53,7 @@ TEST(wrong_words_are_refused_with_what_the_viewer_takes) {
   ViewerArgs a;
   std::string error;
   CHECK(!parse({}, a, error) &&
-        error.find("none of --demo, --run, --tv, --play, --join and --preview") !=
+        error.find("none of --demo, --run, --film, --tv, --play, --join and --preview") !=
             std::string::npos);
   CHECK(!parse({"--demo=/d/x", "--tv=ws://h:1/", "--stream=1"}, a, error));
   CHECK(error.find("more than one") != std::string::npos);
@@ -66,6 +66,16 @@ TEST(wrong_words_are_refused_with_what_the_viewer_takes) {
   CHECK(!parse({"--demo=/d/x", "--fly"}, a, error));
   CHECK(error.find("--fly") != std::string::npos &&
         error.find("--pack=<url>") != std::string::npos);
+}
+
+TEST(a_movie_page_s_words_are_read) {
+  ViewerArgs a;
+  std::string error;
+  CHECK(parse({"--film=/movie-files/night.gesz", "--pack=/content/ab.pak.zst"}, a, error));
+  CHECK(a.film == "/movie-files/night.gesz" && a.demo.empty() && a.packs.size() == 1);
+  CHECK(!parse({"--film="}, a, error) && error.find("names no film") != std::string::npos);
+  CHECK(!parse({"--film=/x", "--demo=/d/x"}, a, error));
+  CHECK(ge::web::guest_prefix("q3") == "guests/q3/");
 }
 
 TEST(a_play_page_s_words_are_read) {
