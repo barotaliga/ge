@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "gen3/body_move.hpp"
+#include "gen3/server_list.hpp"
 #include "replay/stream.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
@@ -221,6 +222,7 @@ const NetModule q3_net_module{
              .master_port = kQ3MasterPort,
              .rcon = &pack_rcon,
              .read_rcon = &read_print_packet,
+             .plain = &ge::gen3::plain_listed_name,
              .watchable = [](const ge::net::ServerInfo&) { return true; },  // any may watch
              .plays = &q3_plays,
              .shipped = q3::kShippedMasters},

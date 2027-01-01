@@ -109,8 +109,6 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a);
 
 int cmd_demos(gc::Ctx& ctx);
 
-int cmd_demos_play(gc::Ctx& ctx);
-
 // The recording a name or a file names: one of `demos`' list, else a path.
 fs::path find_demo_file(const gc::Ctx& ctx, const std::string& word);
 
