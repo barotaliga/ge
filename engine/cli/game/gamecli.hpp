@@ -81,6 +81,12 @@ struct Places {
   // Configs the game reads before the series' one, in order (a file it keeps one kind of setting
   // in): read by `settings`, never written, since a line in a later config wins.
   std::vector<std::string> first;
+  // The folders `cfg_load <name>` and `exec` find configs in, the first also the one `cfg_save
+  // <name>` writes to (none: `settings`).
+  std::vector<std::string> configs;
+  // The file the running window holds its mark on (core/running_mark.hpp), so a config it writes
+  // as it quits is not changed under it ("": not known).
+  std::string running;
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
   std::vector<Place> more;           // the game's own folders and files beyond these (`path`)
 };
@@ -203,6 +209,12 @@ struct Spec {
   void (*join_words)(const Ctx& ctx, const std::string& address,
                      std::vector<std::string>& words) = nullptr;
   void (*listen_words)(const Ctx& ctx, const HostAsk& ask,
+                       std::vector<std::string>& words) = nullptr;
+  // The window's command line for its SETTINGS REPORT: the whole start a player's own start makes,
+  // no window shown, then `console::answer_lines` on the file `ask`, then its end with nothing
+  // saved and no running mark held. What `config` and `settings trace` answer from, so they say
+  // what the game really ends up with; null: they work it out from the configs in the CLI.
+  void (*report_words)(const Ctx& ctx, const std::string& ask,
                        std::vector<std::string>& words) = nullptr;
   // A hub's links (`link open`, hub/link.hpp): the window's command line to watch `address` as a
   // spectator, to watch a TV node's stream, and to play a replay file (version 2) kept at

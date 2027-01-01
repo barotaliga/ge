@@ -1,0 +1,222 @@
+// The player's configs, defined (player_config.hpp): read, found by name, backed up and written.
+//
+// ge:summary The player's configs' definitions: reading, finding by name, backups, writing
+// ge:keywords gamecli load_player write_config keep_backup find_config config_to_write
+// ge:skill agent-interface console
+// ge:test tests/gamecli_config_test.cpp tests/gamecli_settings_test.cpp
+#include "cli/game/player_config.hpp"
+
+#include <algorithm>
+#include <array>
+#include <ctime>
+#include <fstream>
+#include <sstream>
+#include <system_error>
+#include <utility>
+
+#include "cli/game/commands.hpp"
+#include "console/cfg.hpp"
+#include "core/replace_file.hpp"
+#include "core/running_mark.hpp"
+#include "core/safe_path.hpp"
+
+namespace ge::gamecli {
+
+namespace fs = std::filesystem;
+namespace con = ge::console;
+
+bool read_text(const fs::path& p, std::string& out) {
+  std::error_code ec;
+  if (fs::is_directory(p, ec)) return false;
+  std::ifstream f(p, std::ios::binary);
+  if (!f) return false;
+  std::ostringstream s;
+  s << f.rdbuf();
+  out = s.str();
+  return true;
+}
+
+bool load_player(Ctx& ctx, Player& p, bool run_config) {
+  if (!need_places(ctx)) return false;
+  p.dir = ctx.places.settings;
+  p.console->set_sink([](std::string_view) {});
+  if (ctx.spec.add_cvars != nullptr) ctx.spec.add_cvars(*p.console);
+  std::string text, error;
+  if (read_text(p.dir / con::kCatalogFile, text)) {
+    if (!con::read_catalog(text, p.catalog, error)) {
+      refuse(ctx, 1, (p.dir / con::kCatalogFile).string() + ": " + error,
+             "start " + std::string(ctx.spec.title) + " once and quit it");
+      return false;
+    }
+    con::add_catalog(p.console->cvars(), p.catalog);
+    p.have_catalog = true;
+  }
+  if (ctx.spec.add_game_layer != nullptr) ctx.spec.add_game_layer(ctx, *p.console);
+  p.console->set_search_path({p.dir});
+  for (const std::string& f : ctx.places.first) p.files.push_back({f, {}});
+  p.written = p.files.size();
+  if (!ctx.places.series.empty()) p.files.push_back({ctx.places.series, {}});
+  p.files.push_back({p.dir / con::kConfigFile, {}});
+  if (!ctx.places.own.empty()) p.files.push_back({ctx.places.own, {}});
+  for (Player::File& f : p.files) {
+    f.there = read_text(f.path, f.text);
+    if (f.path == p.dir / con::kConfigFile) p.have_config = f.there;
+    if (!f.there || !run_config) continue;
+    p.console->append(f.text, con::Source::local, con::Origin{f.path.string(), 1});
+    for (int n = 0; n < con::kMaxFrames && p.console->pending(); ++n) p.console->run();
+  }
+  p.console->run();
+  return true;
+}
+
+std::string no_catalog_note(const Ctx& ctx) {
+  return "no catalog in this settings folder, so names and ranges are not checked; start " +
+         std::string(ctx.spec.title) + " once and quit it to write one";
+}
+
+con::Cvar* named(Player& p, const std::string& name) {
+  if (con::Cvar* v = p.console->cvars().find(name); v != nullptr) return v;
+  const con::Synonym* syn = p.console->cvars().synonym(name);
+  return syn != nullptr && syn->parts.empty() ? syn->target : nullptr;
+}
+
+std::vector<fs::path> config_folders(const Ctx& ctx) {
+  std::vector<fs::path> out(ctx.places.configs.begin(), ctx.places.configs.end());
+  if (out.empty()) out.emplace_back(ctx.places.settings);
+  return out;
+}
+
+fs::path find_config(const Ctx& ctx, const Player& p, const std::string& name) {
+  std::error_code ec;
+  const std::string file = con::cfg_file_name(name);
+  if (!core::stays_inside(file) || name.find_first_of("/\\") != std::string::npos)
+    for (const std::string& path : {name, file})
+      if (fs::is_regular_file(path, ec)) return path;
+  if (!core::stays_inside(file)) return {};
+  for (const fs::path& dir : config_folders(ctx))
+    if (fs::is_regular_file(dir / file, ec)) return dir / file;
+  for (const Player::File& f : p.files)
+    if (f.there && f.path.filename() == fs::path(file)) return f.path;
+  if (fs::is_regular_file(p.dir / file, ec)) return p.dir / file;
+  return {};
+}
+
+fs::path config_to_write(const Ctx& ctx, const Player& p, const std::string& name) {
+  if (fs::path found = find_config(ctx, p, name); !found.empty()) return found;
+  const std::string file = con::cfg_file_name(name);
+  if (fs::path(file).is_absolute()) return file;
+  if (!core::stays_inside(file)) return {};
+  if (file == con::kAutoexecFile) return p.dir / file;
+  return config_folders(ctx).front() / file;
+}
+
+bool kept_by_the_game(const Ctx& ctx, const fs::path& file) {
+  const fs::path f = file.lexically_normal();
+  for (const fs::path& kept : {fs::path(ctx.places.settings) / con::kConfigFile,
+                               fs::path(ctx.places.series), fs::path(ctx.places.own)})
+    if (!kept.empty() && f == kept.lexically_normal()) return true;
+  return std::any_of(ctx.places.first.begin(), ctx.places.first.end(),
+                     [&](const std::string& k) { return f == fs::path(k).lexically_normal(); });
+}
+
+bool game_runs(const Ctx& ctx) {
+  return !ctx.places.running.empty() && core::is_running(ctx.places.running);
+}
+
+int refuse_while_running(Ctx& ctx, const fs::path& file, const std::string& instead) {
+  if (ctx.has("while-running") || !kept_by_the_game(ctx, file) || !game_runs(ctx)) return 0;
+  return refuse(ctx, 1,
+                std::string(ctx.spec.title) + " is running, and writes " + file.string() +
+                    " itself when it quits, so the change would be lost",
+                "quit the game and run this again" + (instead.empty() ? "" : ", or " + instead) +
+                    " (--while-running writes it anyway)");
+}
+
+namespace {
+
+fs::path backup_folder(const Ctx& ctx) { return fs::path(ctx.places.state) / "config-backups"; }
+
+std::string stamp() {
+  const std::time_t now = std::time(nullptr);
+  std::tm tm{};
+#ifdef _WIN32
+  localtime_s(&tm, &now);
+#else
+  localtime_r(&now, &tm);
+#endif
+  std::array<char, 32> text{};
+  std::strftime(text.data(), text.size(), "%Y%m%d-%H%M%S", &tm);
+  return text.data();
+}
+
+// A backup's place in time: the stamp, then its number among those of one second.
+std::pair<std::string, int> order_of(const std::string& id) {
+  const size_t stamp_end = std::min<size_t>(15, id.size());
+  return {id.substr(0, stamp_end), id.size() > 16 ? std::atoi(id.c_str() + 16) : 1};
+}
+
+}  // namespace
+
+// A backup is two files: `<id>.cfg`, the config byte for byte, and `<id>.txt`, where it was.
+std::vector<Backup> backups(const Ctx& ctx) {
+  std::vector<Backup> out;
+  std::error_code ec;
+  for (const auto& e : fs::directory_iterator(backup_folder(ctx), ec)) {
+    if (e.path().extension() != ".txt") continue;
+    Backup b;
+    b.id = e.path().stem().string();
+    b.kept = e.path().parent_path() / (b.id + ".cfg");
+    std::string where;
+    if (!read_text(e.path(), where) || where.empty() || !fs::exists(b.kept, ec)) continue;
+    b.file = fs::path(std::u8string(where.begin(), where.end()));
+    out.push_back(std::move(b));
+  }
+  std::sort(out.begin(), out.end(),
+            [](const Backup& a, const Backup& b) { return order_of(a.id) > order_of(b.id); });
+  return out;
+}
+
+bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::string& error) {
+  id.clear();
+  std::string text;
+  std::error_code ec;
+  if (!read_text(file, text)) {
+    if (!fs::exists(file, ec)) return true;
+    error = file.string() + " cannot be read";
+    return false;
+  }
+  const fs::path dir = backup_folder(ctx);
+  fs::create_directories(dir, ec);
+  const std::string now = stamp();
+  id = now;
+  for (int n = 2; fs::exists(dir / (id + ".txt"), ec); ++n) id = now + "-" + std::to_string(n);
+  const auto where = fs::absolute(file, ec).lexically_normal().u8string();
+  if (!core::replace_file(dir / (id + ".cfg"), text) ||
+      !core::replace_file(dir / (id + ".txt"), std::string(where.begin(), where.end()))) {
+    error = "no backup could be kept in " + dir.string();
+    return false;
+  }
+  const std::vector<Backup> all = backups(ctx);
+  for (size_t k = kMostBackups; k < all.size(); ++k) {
+    fs::remove(all[k].kept, ec);
+    fs::remove(dir / (all[k].id + ".txt"), ec);
+  }
+  return true;
+}
+
+int write_config(Ctx& ctx, const fs::path& file, const std::string& text,
+                 const std::string& instead, std::string& backup) {
+  if (const int rc = refuse_while_running(ctx, file, instead); rc != 0) return rc;
+  std::string error;
+  if (!keep_backup(ctx, file, backup, error))
+    return refuse(ctx, 1, error + ", so nothing was changed",
+                  "check the folder's permissions, or pass --state=<dir>");
+  std::error_code ec;
+  fs::create_directories(file.parent_path(), ec);
+  if (!core::replace_file(file, text))
+    return refuse(ctx, 1, file.string() + " cannot be written",
+                  "check the folder's permissions, or pass --settings=<dir>");
+  return 0;
+}
+
+}  // namespace ge::gamecli

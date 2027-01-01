@@ -175,6 +175,7 @@ and another did not is on in its own game and off in the others
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
+| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | nothing for the CLI itself; `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
 ## Nothing to connect: look, and tick it off

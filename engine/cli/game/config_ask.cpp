@@ -1,0 +1,144 @@
+// The ask, defined (config_ask.hpp): the game's window run to report, or the CLI's own working out.
+//
+// ge:summary The ask's definitions: the game run to report, and the CLI's own working out
+// ge:keywords gamecli ask_game settings-report report_words spawn timeout
+// ge:skill agent-interface console
+// ge:test tests/gamecli_config_test.cpp
+#include "cli/game/config_ask.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <string>
+#include <thread>
+
+#include "cli/game/commands.hpp"
+#include "cli/game/player_config.hpp"
+#include "console/cfg.hpp"
+#include "console/lex.hpp"
+#include "core/replace_file.hpp"
+#include "server/process.hpp"
+
+namespace ge::gamecli {
+
+namespace fs = std::filesystem;
+namespace con = ge::console;
+
+namespace {
+
+constexpr auto kMostWait = std::chrono::seconds(90);
+
+// The folder of one ask, gone with it.
+struct Scratch {
+  fs::path dir;
+  explicit Scratch(const Ctx& ctx) {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+    std::error_code ec;
+    dir = fs::absolute(fs::path(ctx.places.state) / ("ask-" + std::to_string(now)), ec);
+    fs::create_directories(dir, ec);
+  }
+  ~Scratch() {
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+  }
+  Scratch(const Scratch&) = delete;
+  Scratch& operator=(const Scratch&) = delete;
+};
+
+bool read_back(const fs::path& file, con::Report& out, std::string& error) {
+  std::string text;
+  if (!read_text(file, text)) {
+    error = "it wrote no report";
+    return false;
+  }
+  return con::read_report(text, out, error);
+}
+
+int ask_window(Ctx& ctx, const std::string& program, const std::vector<std::string>& lines,
+               Asked& out) {
+  const Scratch scratch(ctx);
+  const fs::path now = scratch.dir / "now.json", then = scratch.dir / "then.json",
+                 ask = scratch.dir / "ask.txt";
+  std::string text = "cfg_report " + quoted(now.generic_string()) + "\n";
+  for (const std::string& l : lines) text += l + "\n";
+  if (!lines.empty()) text += "cfg_report " + quoted(then.generic_string()) + "\n";
+  std::error_code ec;
+  fs::create_directories(ctx.places.logs, ec);
+  const std::string log = (fs::path(ctx.places.logs) / "settings-report.log").string();
+  fs::remove(log, ec);
+  const std::string read_log = "read " + log;
+  if (!core::replace_file(ask, text))
+    return refuse(ctx, 1, scratch.dir.string() + " cannot be written",
+                  "check the folder's permissions, or pass --state=<dir>");
+  std::vector<std::string> argv = {program};
+  ctx.spec.report_words(ctx, ask.generic_string(), argv);
+  for (const std::string& w : con::tokenize(ctx.flag("args"))) argv.push_back(w);
+  long pid = 0;
+  std::string error;
+  if (!server::spawn_detached(argv, "", log, pid, error)) return refuse(ctx, 1, error, read_log);
+  const auto start = std::chrono::steady_clock::now();
+  while (server::process_alive(pid)) {
+    if (std::chrono::steady_clock::now() - start > kMostWait) {
+      server::process_stop(pid, 2000, error);
+      return refuse(ctx, 1,
+                    std::string(ctx.spec.title) + " did not finish its start in " +
+                        std::to_string(kMostWait.count()) + " seconds",
+                    read_log);
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  }
+  if (!read_back(now, out.now, error) || (!lines.empty() && !read_back(then, out.then, error)))
+    return refuse(ctx, 1,
+                  std::string(ctx.spec.title) + " could not say what its settings are: " + error,
+                  read_log);
+  return 0;
+}
+
+int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
+  Player p;
+  if (!load_player(ctx, p, false)) return 1;
+  con::Console& c = *p.console;
+  std::vector<fs::path> dirs = config_folders(ctx);
+  dirs.push_back(p.dir);
+  c.set_search_path(dirs);
+  // The engine's own order (console/cfg.hpp § STARTUP) over the game's files.
+  std::vector<con::StartStep> order;
+  using Kind = con::StartStep::Kind;
+  order.push_back({Kind::file, std::string(con::kDefaultFile), {}});
+  order.push_back({Kind::keep_defaults, {}, {}});
+  for (const Player::File& f : p.files)
+    if (f.there) order.push_back({Kind::file, f.path.string(), {}});
+  order.push_back({Kind::file, std::string(con::kAutoexecFile), {}});
+  order.push_back({Kind::command_line, {}, {}});
+  con::start(c, order, con::tokenize(ctx.flag("args")));
+  out.now = con::make_report(c);
+  for (const std::string& l : lines) c.execute(l);
+  if (!lines.empty()) out.then = con::make_report(c);
+  out.from_game = false;
+  out.note = "worked out from the configs by " + std::string(ctx.spec.cli) +
+             ", not asked of the game: what " + ctx.spec.title +
+             " changes itself as it starts is not in it";
+  if (!p.have_catalog) out.note += "; " + no_catalog_note(ctx);
+  return 0;
+}
+
+}  // namespace
+
+std::string quoted(const std::string& name) { return "\"" + name + "\""; }
+
+int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out) {
+  if (!need_places(ctx)) return 1;
+  const std::string program = window_path(ctx);
+  std::error_code ec;
+  const bool can = ctx.spec.report_words != nullptr && ctx.spec.window[0] != '\0';
+  if (can && fs::exists(program, ec)) return ask_window(ctx, program, lines, out);
+  if (only_game)
+    return refuse(ctx, 1,
+                  can ? "the game writes its own configs, and " + program + " is not there"
+                      : std::string(ctx.spec.title) + " cannot do this from outside",
+                  can ? "pass --bin=<the folder holding " + std::string(ctx.spec.window) + ">"
+                      : "type `" + (lines.empty() ? std::string("cfg_save") : lines.back()) +
+                            "` in the game's console");
+  return work_out(ctx, lines, out);
+}
+
+}  // namespace ge::gamecli

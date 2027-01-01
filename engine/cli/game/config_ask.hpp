@@ -1,0 +1,36 @@
+// WHAT THE GAME ENDS UP WITH, asked of the game itself: its window started with no window shown,
+// making the start the player's own start makes (`Spec::report_words`), writes its settings report
+// (console/report.hpp) before and after the console lines a command hands it. A game without that,
+// or whose program is not there, is answered for by the CLI: the configs run in order on a console
+// of its own, and the answer says so (`Asked::note`).
+//
+// ge:summary Asks the game what its settings end up as, by a report from its real start
+// ge:keywords gamecli ask_game Asked settings-report report_words effective-config
+// ge:skill agent-interface console
+// ge:test tests/gamecli_config_test.cpp
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "cli/game/gamecli.hpp"
+#include "console/report.hpp"
+
+namespace ge::gamecli {
+
+struct Asked {
+  console::Report now;    // after the start
+  console::Report then;   // after `lines`, when there were any
+  bool from_game = true;  // else worked out by the CLI (`note` why)
+  std::string note;
+};
+
+// `lines`: console lines run between the two reports (none: `then` is left empty). `only_game`:
+// refused rather than worked out by the CLI (the lines write the game's files). The exit code of a
+// refusal already made, or 0.
+int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out);
+
+// `name` in quotes as a console line takes it.
+std::string quoted(const std::string& name);
+
+}  // namespace ge::gamecli
