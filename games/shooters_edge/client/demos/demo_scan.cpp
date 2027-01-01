@@ -149,11 +149,13 @@ void DemoScanner::frame(const Demo& d, double now, bool new_level, bool tracks) 
   }
   out.length_s = now;
   out.tracked = s.player;
-  if (tracks)
+  if (tracks) {
+    out.eyes.push_back({now, s.eye, s.angles.y, s.angles.x, s.stats[kStatHealth] <= 0});
     for (size_t k = 0; k < static_cast<size_t>(kSlots) && k < s.players.size(); k++) {
       const DemoEntity& p = s.players[k];
       if (p.present) out.tracks[k].push_back({now, p.origin, p.angles.y, p.angles.x, p.dead});
     }
+  }
   // The frame as the scan reads it: every player, and the rockets and grenades.
   frame_.t = now;
   frame_.players = static_cast<int>(std::min(s.players.size(), static_cast<size_t>(kSlots)));

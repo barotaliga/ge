@@ -98,6 +98,17 @@ void pictures_frame(MainRun& r, double t) {
   r.early.map_pictures.frame(t, level && !r.early.game_menu.open());
 }
 
+// The recordings that ended since the last frame, given their pictures (`demo_pictures`).
+void recordings_frame(MainRun& r, double t) {
+  cl::ListenRecorder& rec = r.early.recorder;
+  for (const std::string& file : std::exchange(rec.ended, {}))
+    if (r.early.playback.record.pictures != 0) r.early.picture_jobs.add(file);
+  if (const fs::path saved = std::exchange(rec.match.saved, {});
+      !saved.empty() && r.early.playback.record.pictures != 0)
+    r.early.picture_jobs.add(saved.string());
+  r.early.picture_jobs.frame(t, place_now(r));
+}
+
 void take_wish(MainRun& r) {
   cl::DemoPlayback& p = r.early.playback;
   const cl::VideoWish wish = std::exchange(p.video_wish, {});
@@ -222,6 +233,7 @@ void videos_frame(MainRun& r, double t) {
   cl::VideoSaver& videos = r.early.videos;
   ge::console::Console& con = r.early.console;
   pictures_frame(r, t);
+  recordings_frame(r, t);
   take_wish(r);
   for (const std::string& line : videos.frame(t)) con.print(line);
 }

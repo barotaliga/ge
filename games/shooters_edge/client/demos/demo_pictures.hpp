@@ -32,6 +32,13 @@
 #include "shooters_edge/client/hud/board_draw.hpp"
 #include "ui/image.hpp"
 
+namespace ge::console {
+class Console;
+}
+namespace ge::classic::look {
+struct Picture;
+}
+
 namespace shooters_edge::client {
 
 struct Args;
@@ -72,6 +79,10 @@ class MatchBoards {
 
 // `-demopictures`: 0, or 2 when nothing could be made, with the reason on the error log. `base`
 // names the installs of the other games whose demos are met.
-int demo_pictures_main(const Args& args, const SearchPath& files, const BaseGame& base);
+// `-embed`: the pictures put inside the recordings instead, with their best moments
+// (demo_own_pictures.hpp), in the look `console` and `look` give a video.
+int demo_pictures_main(const Args& args, const SearchPath& files, const BaseGame& base,
+                       ge::console::Console* console = nullptr,
+                       const ge::classic::look::Picture* look = nullptr);
 
 }  // namespace shooters_edge::client

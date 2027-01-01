@@ -30,6 +30,7 @@ std::string save_match(MatchAuto& m) {
   fs::rename(temp_file(m), to, ec);
   if (ec)
     return "Couldn't save the match's recording as " + to.string() + " (" + ec.message() + ").";
+  m.saved = to;
   return "Match recording saved to " + stem + "." + m.extension + ".";
 }
 

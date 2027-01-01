@@ -672,13 +672,15 @@ gc::Spec make() {
   s.commands.push_back(
       {"demos pictures", "<name>|<folder>",
        "a picture of every match in a recording, or in all of a folder's and its sub-folders': the "
-       "map's intermission view with the final scores over it, beside the recording",
+       "map's intermission view with the final scores over it, beside the recording; or, with "
+       "--embed, small ones and the best moments inside a .ged",
        "demos pictures ~/demos --out=~/pictures", "shooters_edge", cmd_demos_pictures});
   s.command_flags.push_back(
       {"demos pictures",
        {{"out", "<dir>", "the folder to put them in (default: beside each recording)"},
         {"format", "jpeg|png", "the pictures' format (default: jpeg)"},
         {"size", "<w>x<h>", "how large (default: 1280x1024)"},
+        {"embed", "", "put them inside each .ged and .geds, with up to three moments a match"},
         {"again", "", "make the ones that are there already anew"}}});
   s.commands.push_back({"demos unpack", "<name>",
                         "a packed recording (.ged, .mvdz) back to the recording",
