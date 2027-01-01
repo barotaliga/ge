@@ -368,7 +368,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp hub/enhancer.cpp hub/fine.cpp hub/finer.cpp
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/enhancer.cpp hub/films.cpp hub/fine.cpp hub/finer.cpp
                                      hub/installs.cpp hub/looks.cpp hub/map_fetch.cpp
                                      hub/plays.cpp hub/relay_names.cpp hub/settings.cpp
                                      hub/watch.cpp)
@@ -683,9 +683,9 @@ endif()
 if(TARGET shooters_edge_client_gpu)
   set(se_web_sources "")
   se_module_sources(se_web_sources web)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp ${se_web_sources}
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
-  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/play.cpp
+  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/play.cpp
                             web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_games
                     DEFINES SE_WEB_PLAY=1)

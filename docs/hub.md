@@ -202,9 +202,15 @@ files the game makes for the film. It is worked out on a thread of its own, once
 (`film_packs.hpp`), while the film's page waits. All of it is one content pack, made the first time and kept under `content/` like a demo's, the borrowed
 games' files under `guests/<game>/` (`web::guest_prefix`). The rules on which game files a hub sends
 (`hub_download`, the lock, a map the hub fetches) hold for it as for a demo; the film's own pack is sent
-as the operator put it there. A hub whose viewer plays no films says so on the page and offers the film
+as the operator put it there. A film's own scenes stand on a level a server sets up; a page has none, so
+the hub sets the level up and sends it recorded, as `film-sets/<map>.ged`. A hub whose viewer plays no films says so on the page and offers the film
 to take home. The packs made of `.ges` films lie in the archive's `films/`, so a hub with no archive
 shows only `.gesz` ones, and draws none.
+
+**Watched like a video.** The play bar comes with the pointer and stays while the film is held. Space or
+K holds it and lets it go on, Left and Right skip five seconds, Home starts it over; a press on the bar
+goes there. At its end it is held on its last picture. Its sound starts with the visitor's first press,
+as a demo's. It wears the visitor's picture quality and loudness, and the film's own settings over them.
 
 **What plays where.** H.264 or HEVC with AAC plays on every phone; AV1 with Opus, which a film saved on
 Linux is, does not on many iPhones. The hub reads each MP4's index, says so once on its terminal and

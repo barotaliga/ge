@@ -166,14 +166,16 @@ bool FilmPlayer::keep(ge::ui::Image& out) {
 }
 
 // The deck's moment with what lies over it, into the window.
-bool FilmPlayer::show(const gm::Moment& m, ReelTarget to, std::string& error) {
-  ge::ui::DrawList over;
-  over.begin(static_cast<int>(to.width), static_cast<int>(to.height));
-  deck_->draw(over);
+bool FilmPlayer::show(const gm::Moment& m, ReelTarget to, std::string& error,
+                      const std::function<void(ge::ui::DrawList&)>& on_top) {
+  ge::ui::DrawList list;
+  list.begin(static_cast<int>(to.width), static_cast<int>(to.height));
+  deck_->draw(list);
+  if (on_top) on_top(list);
   if (m.page != nullptr && m.actors.empty())
-    return reel().fill(*seat_.game()->device, over, to, error);
+    return reel().fill(*seat_.game()->device, list, to, error);
   to.page = behind(m);
-  return reel().draw(*seat_.game()->device, *deck_->plan(), m, eyes(m), over, to, error);
+  return reel().draw(*seat_.game()->device, *deck_->plan(), m, eyes(m), list, to, error);
 }
 
 // What the moment's picture would hold, for a trace (movie/trace.hpp).
@@ -239,7 +241,7 @@ bool FilmPlayer::shown(const gm::Moment& m, wgpu::TextureView view, ge::audio::S
                        std::string& error) {
   ReelTarget to = window;
   to.view = std::move(view);
-  if (!show(m, to, error)) return false;
+  if (!show(m, to, error, over)) return false;
   shown_ = m;
   reel().sound(m, synth, true);
   return true;

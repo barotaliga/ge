@@ -26,6 +26,7 @@
 #include "gpu/target.hpp"
 #include "movie/deck.hpp"
 #include "shooters_edge/client/movie/movie_reel.hpp"
+#include "ui/draw.hpp"
 
 namespace shooters_edge::client {
 
@@ -55,6 +56,8 @@ class FilmPlayer {
   ge::movie::MovieDeck& deck() { return *deck_; }
 
   ReelTarget window = {};  // what films are shown in: its size and format, no view of it
+  // Whoever shows films draws this over them, last (a play bar); no film holds it. Null: nothing.
+  std::function<void(ge::ui::DrawList&)> over = nullptr;
 
   // `dt` seconds on. Null: no film is up.
   const ge::movie::Moment* frame(double dt);
@@ -77,7 +80,8 @@ class FilmPlayer {
   const ge::ui::Image* behind(const ge::movie::Moment& m) const;
   bool ready(const ge::movie::Moment& m);
   bool keep(ge::ui::Image& out);
-  bool show(const ge::movie::Moment& m, ReelTarget to, std::string& error);
+  bool show(const ge::movie::Moment& m, ReelTarget to, std::string& error,
+            const std::function<void(ge::ui::DrawList&)>& on_top = nullptr);
   void things(const ge::movie::Moment& m, std::vector<ge::movie::Drawn>& out);
   void left();
 

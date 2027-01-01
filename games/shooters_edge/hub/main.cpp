@@ -44,6 +44,7 @@
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/hub/films.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/fine.hpp"
 #include "shooters_edge/hub/finer.hpp"
@@ -98,6 +99,7 @@ ge::hub::HubSpec spec() {
   s.watch_server = shooters_edge::hub::hub_watches;
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs_in = shooters_edge::client::content_needs;
+  s.film_files = shooters_edge::hub::hub_film_files;
   shooters_edge::hub::fill_page_settings(s);
   // The match cards (hub/cards.hpp): each match drawn over its map's intermission view, its board
   // in its game's own charset; the stills drawn where the GPU is built (hub/still.hpp).
