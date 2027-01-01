@@ -74,6 +74,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   host.quality_auto = quality_auto_.on;
   if (picked) refresh_main(host);
   options_.apply(main_);
+  if (open_) screen_page_.refresh();
   if (std::exchange(own_asked_, false)) open_own_screen();
   if (own_screen_) {  // the game's own screen has every key while it is up
     if (!game_table(*table_).own_screen->update(own_screen_.get(), in, dt)) hide();
@@ -215,12 +216,14 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   for (ui::MenuEvent& e : main_.input(asked, hits_)) events.push_back(std::move(e));
   dress_quit(host);
   cue(ui::menu_cue(events, moved()));
+  screen_page_.handle(events);
   for (const ui::MenuEvent& e : events) {
     if (ServerPage::owns(e.page) && host.console != nullptr) {  // OPTIONS > SERVER SETTINGS
       server_page_.event(e, main_, *host.console);
       if (e.kind != ui::EventKind::changed) fill_server(host);
       continue;
     }
+    if (screen_page_.owns(e)) continue;
     if (QuestionPage::owns(e.page)) {  // the window's question
       if (question_page_.event(e)) {
         hide();

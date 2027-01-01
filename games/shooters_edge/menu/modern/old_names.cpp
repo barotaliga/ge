@@ -21,7 +21,10 @@ constexpr OldNames kOldNames[] = {
     // Video
     {"r_quality", "r_detail r_lodbias r_subdivisions"},
     {"vid_ref", "gl_driver r_gldriver"},
-    {"vid_fullscreen", "r_fullscreen r_mode gl_mode vid_mode vid_width vid_height r_customwidth"},
+    {"vid_fullscreen", "r_fullscreen"},
+    {"vid_resolution",
+     "r_mode gl_mode sw_mode vid_mode vid_width vid_height r_customwidth r_customheight"},
+    {"vid_refresh", "r_displayrefresh vid_displayfrequency"},
     {"vid_noborder", "win_noborder win_notitle"},
     {"vid_display", "vid_displaynumber monitor"},
     {"gamma", "r_gamma vid_gamma gl_gamma r_overbrightbits intensity gl_modulate gl_contrast"},

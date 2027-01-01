@@ -120,6 +120,16 @@ modern::ModernMenu::Known GameMenu::known() const {
   };
 }
 
+void GameMenu::build_main() {
+  main_ = build_menu(*table_, select_game_, packs_);
+  screen_page_.build(main_, modern_built_);
+}
+
+void GameMenu::set_screen(ui::ScreenDesk* desk) {
+  screen_page_.set_desk(desk);
+  build_main();
+}
+
 bool GameMenu::pick_table(bool anew) {
   const bool wanted = modern_on_ && script_ == nullptr && game_table(*own_table_).modern != nullptr;
   if (!anew && wanted == modern_built_ && (!wanted || !modern_.stale(known()))) return false;
@@ -130,7 +140,7 @@ bool GameMenu::pick_table(bool anew) {
   table_ = built != nullptr ? built : own_table_;
   modern_built_ = wanted;
   art_.modern = built != nullptr;
-  main_ = build_menu(*table_, select_game_, packs_);
+  build_main();
   options_.apply(main_);
   if (anew) return true;
   for (size_t i = 1; i < up.size() && main_.page(up[i]) != nullptr; i++) main_.open(up[i]);
@@ -164,7 +174,7 @@ void GameMenu::set_upgrade(PictureUpgrade upgrade) {
 
 void GameMenu::set_select_game(bool on) {
   select_game_ = on;
-  main_ = build_menu(*table_, select_game_, packs_);
+  build_main();
 }
 
 const ClassicPages* GameMenu::own_classic_pages() const {
@@ -277,7 +287,7 @@ void GameMenu::show(Host& host, std::string_view page) {
           pack_rows ? installed_packs(nullptr, nullptr) : std::vector<std::string>();
       packs != packs_) {
     packs_ = std::move(packs);
-    main_ = build_menu(*table_, select_game_, packs_);
+    build_main();
   }
   main_.reset();
   quit_up_ = false;  // a quit box opened here picks a joke anew

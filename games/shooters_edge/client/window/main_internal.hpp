@@ -57,6 +57,7 @@
 #include "platform/menu_keys.hpp"
 #include "platform/pacing.hpp"
 #include "platform/reveal.hpp"
+#include "platform/screen_settings.hpp"
 #include "platform/window.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
@@ -336,6 +337,7 @@ struct MainEarly {
   // The window's sound (client/listen/listen_sound.hpp, client/demos/demo_heard.hpp), at `volume`.
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
+  ge::platform::WindowDesk desk{win, console};  // the screen, as the menu's rows ask it
   shooters_edge::menu::GameMenu game_menu;
   DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
   std::string demo_up;      // the demo being watched at its pace, as asked for; "" none
