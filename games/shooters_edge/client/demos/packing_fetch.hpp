@@ -8,8 +8,8 @@
 // SHA-256. The program in it is only ever read, never run.
 //
 // ge:summary The files a packed recording needs of another program, asked for once and fetched
-// ge:keywords packing-fetch PackingFetch packing_fetch_start packing_fetch_step packing_question
-// ge:keywords qizmo qwz download demo_qizmo_url missing-files PackingDesk add_packing_cvars
+// ge:keywords packing-fetch packing-fetch packing_fetch_start packing_fetch_step packing_question
+// ge:keywords qizmo qwz download demo_qizmo_url missing-files packing-desk add_packing_cvars
 // ge:skill shooter net
 // ge:test tests/shooters_edge_packing_fetch_test.cpp
 #pragma once
