@@ -97,15 +97,20 @@ bool mixed(std::string_view text, gf::Expression& e, std::string& wrong) {
         return wrong = word, false;
       word = word.substr(0, c);
     }
-    if (const gf::Named* n = gf::expression(word)) {
+    // "left lid", "right brow": one side of a part there are two of.
+    const int only = word.starts_with("left ") ? 0 : word.starts_with("right ") ? 1 : -1;
+    const std::string_view asked = word;
+    if (only >= 0) word.remove_prefix(word.find(' ') + 1);
+    if (const gf::Named* n = gf::expression(word); n && only < 0) {
       e = gf::add(e, n->full, k);
       continue;
     }
     const auto parts = gf::parts();
     const auto p =
         std::find_if(parts.begin(), parts.end(), [&](const gf::Part& q) { return q.name == word; });
-    if (p == parts.end()) return wrong = word, false;
-    for (int i = 0; double* d = p->of(e, i); i++) *d += k;
+    if (p == parts.end() || (only >= 0 && !p->pair)) return wrong = asked, false;
+    for (int i = 0; double* d = p->of(e, i); i++)
+      if (only < 0 || i == only) *d += k;
   }
   e = gf::held(e);
   return true;
