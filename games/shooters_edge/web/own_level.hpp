@@ -4,7 +4,7 @@
 // visitor's own copy, by the game's own server run for a moment in the page. Only the build with
 // that server has it (`shooters_edge_play`, SE_WEB_PLAY).
 //
-// ge:summary A staged film's empty level taken from the film's files, or made in the page by its server
+// ge:summary A staged film's empty level: the one sent with it, or made here by the page's server
 // ge:keywords own-level web film record_set free-hub visitor-files staged-scene page-server
 // ge:skill movie net
 // ge:test tests/shooters_edge_film_content_test.cpp
