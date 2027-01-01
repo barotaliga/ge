@@ -91,8 +91,11 @@ void wear_face(WornFace& worn, const gf::Face& face, const gf::Expression& on,
   const gf::Turned turned = gf::turned(face, frame);
   gf::pose(turned, worn.patch.at, frame, normals, worn.at, worn.normals);
   const size_t points = mouth_mesh().uv.size() / 2;
-  if (worn.patch.inside.size() == points) {
-    gf::pose(turned, worn.patch.inside, frame, normals, worn.mouth_at, worn.mouth_normals);
+  // The mouth's inside comes first, before any eye balls.
+  const bool open = face.marks.opens && (on.open > 0 || on.lip > 0);
+  if (open && worn.patch.inside.size() >= points) {
+    gf::pose(turned, std::span(worn.patch.inside).first(points), frame, normals, worn.mouth_at,
+             worn.mouth_normals);
     return;
   }
   worn.mouth_at.assign(points * 3, 0), worn.mouth_normals.assign(points * 3, 0);

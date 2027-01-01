@@ -94,6 +94,14 @@ TEST(a_smile_moves_it_and_an_open_mouth_has_an_inside) {
   const cl::MouthMesh& mouth = cl::mouth_mesh();
   CHECK(h.worn.mouth_at.size() / 3 == mouth.uv.size() / 2);
   CHECK(!all_in_one_place(h.worn.mouth_at));
+  // Wide eyes bring balls of their own: the mouth is the same with them, and shut without it.
+  const std::vector<float> mouth_open = h.worn.mouth_at;
+  open.lid[0] = open.lid[1] = -1;
+  h.wear(open);
+  CHECK(farthest(h.worn.mouth_at, mouth_open) < 1e-6f);
+  open.open = 0;
+  h.wear(open);
+  CHECK(all_in_one_place(h.worn.mouth_at));
   CHECK(std::ranges::max(mouth.tris) < mouth.uv.size() / 2);
   CHECK(cl::mouth_picture().rgba.size() ==
         size_t(cl::mouth_picture().width) * size_t(cl::mouth_picture().height) * 4);
