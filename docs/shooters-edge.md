@@ -156,6 +156,10 @@ again from the cache, behind the one drawn. Loading it sets `fs_basegame` and th
 `fs_basedir_<id>`, which are kept, so the next start opens it again
 (`client/content/installs.hpp`, `client/content/game_folder.hpp`). Then `map dm3` plays that map.
 
+**Or have them found**: `secli games find <folder>` looks through a folder for every game we play and
+checks its files, and `secli games add <folder> --yes` copies them in ([gamecli.md](gamecli.md)
+§ Finding games on a disk).
+
 **The game and its install** (`client/content/installs.hpp`). Two kinds of setting pick what the window
 plays and where its files go. The game played is kept in the series config
 (`<data folder>/settings/config.cfg`), and each game's folder in a small file of its own,
