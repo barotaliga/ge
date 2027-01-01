@@ -305,15 +305,12 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   }
 }
 
-// What the player says while a voice key is held, and to whom (gen3_voice.hpp).
+// What the player says, with a voice key held or by voice_mode, and to whom (gen3_voice.hpp).
 template <class G>
 void speak(Remote& r, typename G::State& q) {
   auto& end = q.join->end;
-  std::string target;
-  if (r.talk != nullptr)
-    if (const auto key = ge::console::talk_voice(*r.talk); key.on)
-      target = ge::console::chat_to_word(key.to);
-  const bool talking = q.shared.voice_on && !r.standing && remote_talking(r);
+  const bool talking = !r.standing && remote_talking(r);
+  const std::string target = talking ? remote_voice_route(r) : "";
   gen3_voice_step(q.voice, end, q.shared, talking, target, int(end.stream.game.client));
 }
 
