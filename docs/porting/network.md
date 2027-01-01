@@ -116,7 +116,8 @@ side and where players stand.
   changes on its console; it answers a server list's info and status asks and beats to the
   masters `sv_master1` to `sv_master5` name, `games/q3/net/q3_browse.hpp`; it tells clients its packs,
   holds them to a proof of the same packs under `sv_pure` (a client reads and proves the packs
-  the server names alone, so one of the player's own puts nobody out) and sends a pack a client
+  the server names alone, so one of the player's own puts nobody out, and proves them once nothing it
+  lacks is still to come; put out all the same, he is told which pack is missing) and sends a pack a client
   lacks down the connection, `kits/gen3/packs.hpp` (Quake III Arena's part in
   `games/q3/net/q3_packs.hpp`), and our client end proves itself and fetches the same
   way); open: their wiring into the window (a fetched pack written to the player's folder and
