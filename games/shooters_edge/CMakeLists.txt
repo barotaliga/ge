@@ -369,7 +369,7 @@ ge_add_server(shooters_edge_dedicated OUTPUT_NAME sesv SOURCES server/bin/main.c
 # The match cards' game half (hub/cards.cpp, docs/hub.md § Match cards): the game a record's match
 # is of, its content under the hub's --content, the board's look (the packs' glyph sheet), the
 # still's camera. No GPU; the stills themselves are drawn by `shooters_edge_hub_gpu` (below).
-add_library(shooters_edge_hub STATIC hub/cards.cpp hub/enhancer.cpp hub/fine.cpp hub/finer.cpp
+add_library(shooters_edge_hub STATIC hub/cards.cpp hub/enhancer.cpp hub/films.cpp hub/fine.cpp hub/finer.cpp
                                      hub/installs.cpp hub/looks.cpp hub/map_fetch.cpp
                                      hub/plays.cpp hub/relay_names.cpp hub/settings.cpp
                                      hub/watch.cpp)
@@ -504,7 +504,7 @@ file(GLOB SHOOTERS_EDGE_CLIENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_
 se_module_sources(SHOOTERS_EDGE_CLIENT_SOURCES client)
 se_drop_unbuilt(SHOOTERS_EDGE_CLIENT_SOURCES)
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX
-     "/client/([a-z]+/)?(main|main_watch|main_frame|main_setup|main_calls|main_controls|world_draw_lens|world_draw_grade|main_movie|movie_reel|movie_footage|movie_page|movie_hand|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_warm|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_room|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|demo_pictures_main|main_videos|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
+     "/client/([a-z]+/)?(main|main_watch|main_frame|main_setup|main_calls|main_controls|world_draw_lens|world_draw_grade|main_movie|movie_reel|movie_footage|movie_page|film_player|movie_hand|main_menu|main_asks|main_own|crash_note|window_cvars|window_frame_gen|install_ask|world_draw|world_held|world_held_classic|world_draw_read|world_debug_views|world_draw_build|world_draw_fog|world_draw_strikes|world_draw_casings|world_draw_shades|world_draw_strands|world_draw_orbs|world_draw_warm|world_draw_creatures|world_draw_light|world_extras|world_extras_acid|world_extras_mirror|world_extras_steps|acid_strikes|world_fx|world_fx_flights|world_fx_effects|world_fx_fire|world_fx_lights|world_fx_module|hook_cable|held_hook|world_fx_book|world_fx_blood|q2_world_fx_hits|q3_things|q3_things_lights|q3_things_lists|q3_things_meshes|q3_worn_things|q3_worn_effects|q3_burning_rocket|speck_size|q3_own_items|q3_worn_figure|q3_team_bases|q3_team_arena_looks|q3_effect_meshes|q3_effect_meshes_kept|q3_fallen|q3_effect_meshes_shapes|q3_marks|q3_model_meshes|world_fx_scene|world_fx_screen|world_fx_shells|world_fx_shot|world_fx_room|world_fx_portals|world_fx_strikes|world_fx_trails|world_fx_orbs|world_fx_creatures|world_fx_corpses|world_fx_wounds|world_lasers|world_materials|world_tele_view|world_films|world_models|world_models_items|world_models_read|world_models_enhanced|world_models_place|fallen[a-z_]*|own_skeleton|own_held|death_view|burning|demo_video|demo_video_main|demo_pictures_main|main_videos|main_discord|main_join|title|map_load|world_living|behind_sky|figures_living|things_living|figure_boxes)\.cpp$")
 # Every module's client files that need the GPU, by their names: `games/<id>/client/<id>_world_fx.cpp`
 # and `games/<id>/client/gpu_<anything>.cpp` go into shooters_edge_client_gpu (below), never in here.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0-9]+_world_fx|gpu_[^/]*)\\.cpp$")
@@ -639,7 +639,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/effects/burning.cpp
       client/view/death_view.cpp
       client/movie/movie_reel.cpp client/movie/movie_footage.cpp client/movie/movie_hand.cpp
-      client/movie/movie_page.cpp
+      client/movie/movie_page.cpp client/movie/film_player.cpp
       client/demos/demo_video.cpp client/demos/demo_video_main.cpp client/demos/demo_pictures_main.cpp client/window/title.cpp client/content/map_load.cpp
       client/content/map_still_draw.cpp)
 # A module's own, by the naming rule above.
@@ -687,9 +687,9 @@ endif()
 if(TARGET shooters_edge_client_gpu)
   set(se_web_sources "")
   se_module_sources(se_web_sources web)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp ${se_web_sources}
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
-  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp web/play.cpp
+  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/film.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp web/play.cpp web/own_level.cpp
                             web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_games
                     DEFINES SE_WEB_PLAY=1)

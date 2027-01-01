@@ -357,6 +357,7 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
       (delta <= 0 ? kQ2FrameNoDelta : 0) |
       (delta > 0 && !have_base ? (number - delta >= 16 ? kQ2FrameOld : kQ2FrameBad) : 0) |
       (held_back > 0 ? kQ2FrameSuppressed : 0));
+  s.q2_held_back = static_cast<uint8_t>(held_back);
   Q2View v = have_base ? d.views[base_slot] : Q2View{};
   player_info(m, v, ext_of(s.protocol));
   v.frame = number;

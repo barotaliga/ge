@@ -15,6 +15,7 @@
 // With `--play=<map>` the page plays a match against bots instead (play.hpp): only the player
 // build (`shooters_edge_play`, SE_WEB_PLAY) has the server for it. With `--join=<url>` it plays a
 // real server through the page's WebTransport session instead (join.hpp), in the same build.
+// With `--film=<url>` it plays a film (film.hpp).
 //
 // A LIVE BROADCAST (`--tv=ws://...`) is read off the TV node's WebSocket (tv/websocket.hpp): the
 // viewer says hello as a viewer, the node's messages are turned back into the replay file as it
@@ -76,6 +77,7 @@
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
 #include "shooters_edge/livemap/watch.hpp"
+#include "shooters_edge/web/film.hpp"
 #include "shooters_edge/web/finer_look.hpp"
 #include "shooters_edge/web/join.hpp"
 #include "shooters_edge/web/page_panel.hpp"
@@ -245,6 +247,7 @@ int main(int argc, char** argv) {
 #endif
   }
   if (args.preview) return shooters_edge::web::preview_in_page(args, files, kept, kCanvas);
+  if (!args.film.empty()) return shooters_edge::web::film_in_page(args, files, kCanvas);
   cl::Timedemo t;
   const bool live = !args.tv.empty();
   Live broadcast;

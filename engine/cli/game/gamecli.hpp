@@ -209,6 +209,7 @@ struct Spec {
   // What the game `ctx` names gives its own server browser page beyond how its servers are asked,
   // which is filled already (serverlist/server_browser.hpp): its filters, the words its servers and
   // maps are read by, whether the player has a map, what else a join takes, how a match is watched.
+  // The lists asked are not its to fill: the CLI sets `shipped` and the servers folder after it.
   // `servers find` and `servers join` then show and refuse what the page does. Its functions
   // outlive the call: they keep copies, never `ctx` itself. May be null.
   void (*browser_game)(const Ctx& ctx, serverlist::BrowserGame& game) = nullptr;

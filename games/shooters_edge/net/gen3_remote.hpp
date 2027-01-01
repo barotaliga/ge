@@ -257,8 +257,9 @@ void note_snapshot(Remote& r, typename G::State& q, int32_t now_ms,
     ge::hud::net_lost(q.shared.net, uint32_t(moved - read));
   q.net_sequence = end.channel.incoming_sequence;
   q.net_read = int64_t(end.messages_in);
-  ge::hud::net_arrived(q.shared.net, double(end.ping_ms));
   q.rate_delayed = (newest.flags & ge::gen3::kSnapRateDelayed) != 0;
+  if (q.rate_delayed) ge::hud::net_choked(q.shared.net, 1);
+  ge::hud::net_arrived(q.shared.net, double(end.ping_ms));
   q.rate_delayed_count += q.rate_delayed ? 1 : 0;
 }
 
