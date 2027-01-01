@@ -11,7 +11,6 @@
 // ge:skill labs movie
 // ge:test tests/face_test.cpp
 #include <algorithm>
-#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -92,9 +91,7 @@ bool mixed(std::string_view text, gf::Expression& e, std::string& wrong) {
     text.remove_prefix(std::min(word.size() + 1, text.size()));
     double k = 1;
     if (const size_t c = word.find(':'); c != word.npos) {
-      const std::string_view n = word.substr(c + 1);
-      if (std::from_chars(n.data(), n.data() + n.size(), k).ptr != n.data() + n.size())
-        return wrong = word, false;
+      if (!gf::read_number(word.substr(c + 1), k)) return wrong = word, false;
       word = word.substr(0, c);
     }
     // "left lid", "right brow": one side of a part there are two of.

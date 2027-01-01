@@ -33,6 +33,9 @@ struct FrontMarks {
   Marks rest;                                    // the shares; its places are not set
 };
 
+// One whole word as a number; false on anything else, `out` untouched.
+bool read_number(std::string_view word, double& out);
+
 // False with `error` naming the line and what may stand there.
 bool read_marks(std::string_view text, std::vector<FrontMarks>& out, std::string& error);
 
