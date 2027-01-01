@@ -52,13 +52,13 @@ struct Answer {
   std::vector<std::string> locks;  // the body is a pak of these files, in order, each locked alone
   std::string ticket;              // X-Ge-Ticket: a drawing page's, for its files' keys (lock.hpp)
   bool own_page = false;           // for the hub's own pages alone: no CORS
+  bool ranges = false;             // Accept-Ranges: a part of `file` may be asked for
   std::string game;  // the match's own, on the page of one match (the switch marks it)
   // A large file sent from the disk as the reader takes it (movies.hpp), in place of `body`: its
   // path ("" none), the part of it, and for a part its Content-Range.
   std::string file;
   int64_t file_at = 0, file_size = 0;
   std::string content_range;
-  bool ranges = false;  // Accept-Ranges: a part of it may be asked for
 };
 
 // The answer to GET `target` (a path with its query). `now_us` dates the ages in it.

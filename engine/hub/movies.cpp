@@ -550,6 +550,7 @@ std::string movies_json(const Movies& m) {
   std::vector<std::string> rows;
   for (const Movie& one : m.list) {
     std::vector<std::string> files;
+    files.reserve(one.files.size());
     for (const MovieFile& f : one.files)
       files.push_back(gc::json_obj({{"file", gc::json_str(file_path(f.name))},
                                     {"type", gc::json_str(type_of(f.name))},
