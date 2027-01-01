@@ -394,6 +394,12 @@ class Console {
   std::string answer_note(const Cvar& cvar) const {
     return answer_note_ ? answer_note_(cvar) : std::string();
   }
+  // A host's own reason a setting changes nothing now ("vid_classic is 1."), "" for none: what
+  // `cfg_trace` and the settings report (report.hpp) say beside its value. Null: no reasons.
+  void set_idle_note(std::function<std::string(const Cvar&)> note) { idle_note_ = std::move(note); }
+  std::string idle_note(const Cvar& cvar) const {
+    return idle_note_ ? idle_note_(cvar) : std::string();
+  }
   bool read_file(std::string_view name, std::string& text) const;
   // Where the file `read_file` finds lies on the disk, for `cfg_trace`; "" when only the host
   // knows and gave no `set_file_paths` (its own reader's, a pack's).
@@ -672,6 +678,7 @@ class Console {
   Reader fallback_;
   std::function<bool(const Args&)> unknown_;
   std::function<std::string(const Cvar&)> answer_note_;
+  std::function<std::string(const Cvar&)> idle_note_;  // set_idle_note
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
   std::map<std::string, std::shared_ptr<void>, std::less<>> named_;         // named_block

@@ -39,6 +39,7 @@ constexpr std::array kOurs{
     RuleLock{.name = "r_raytrace", .value = "0"},
     RuleLock{.name = "r_fx_lights", .min = 0, .max = 1},
     RuleLock{.name = "r_fx_lights_reach", .value = "0"},
+    RuleLock{.name = "r_fx_lights_bold", .value = "0"},
     RuleLock{.name = "r_wateralpha", .value = "1"},
     RuleLock{.name = "r_viewfrom", .value = "0"},
     // No lamp of his own in a dark corner.

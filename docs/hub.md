@@ -535,8 +535,19 @@ THE POINTER. A viewer says each frame whether the mouse's pointer shows (`web::s
 hides it with its playback bar, so nothing lies over a picture that is only watched. Full screen it is
 hidden over the black borders too; buttons and links keep theirs.
 
-THE PICTURE'S SIZE. Every page with a picture (Watch, Demo, Play and Play here) has two glyph
-buttons under it. THEATRE makes the picture as wide as the page with all of it in view, the scores
+THE CONTROLS OVER THE PICTURE (`engine/hub/picture_buttons.hpp`). Every page with a picture (Watch,
+Demo, Play and Play here) has its buttons on it, but for the link that opens the match in the installed game,
+which stands alone under it: a recording's map and file, a match's bot and ready, the sound, the settings (in a tab of their own,
+so the match goes on), the theatre and the whole screen. Where the game draws a playback bar they
+lie in the bar's row and come and go with it: the viewer says each paint whether a bar was drawn and
+where (`ui::play_bar_page`, the page's `playbar` event), and the bar keeps its clock, title and live
+button clear of the share of the row they take. Where it draws none they show for three seconds
+after the pointer moves. In a game played here they are at the top, clear of its status bar, and
+away while the game has the mouse; on a touch screen a tap near the top brings them. A picture under
+380 pixels high has them above the bar. Until the picture is drawn they stand at the loading
+screen's foot.
+
+THE PICTURE'S SIZE. THEATRE makes the picture as wide as the page with all of it in view, the scores
 below it; the browser remembers the choice for the next page. FULLSCREEN fills the screen, and
 Escape leaves it. The page says in the canvas's `data-w` and `data-h` how large the picture should
 be drawn: 1280 x 720 on the ordinary page, else the screen's own pixels up to 2560 x 1440's count.
@@ -668,8 +679,8 @@ IN THE THEATRE the panel takes what the picture leaves of the window's width (30
 is as high as the picture. FULLSCREEN is the picture alone: the game writes its last lines on it
 itself, and its scores are a key away. A window under 900 pixels has the panel below the picture.
 
-THE SOUND is under the picture with the other buttons (`engine/hub/picture_buttons.hpp`): a speaker and
-a slider, shown once the viewer has a context to play on (`web::audio_open`). They set a gain in the
+THE SOUND is with the other controls over the picture (`engine/hub/picture_buttons.hpp`): a speaker,
+and a slider while the pointer is on it, shown once the viewer has a context to play on (`web::audio_open`). They set a gain in the
 page, so the sound follows at once and stays in step while it is off; the browser keeps the choice
 (`volume`, `muted`). A browser plays nothing before a visitor's first press on the page, so the
 speaker says it waits until then, and a press that comes before the game is ready counts.
@@ -693,10 +704,12 @@ rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
 | --- | --- |
 | The config, as the game starts | `page_config`: run once through the console after the defaults; a name the game lacks is passed over |
 | A line changed on the Settings page in another tab | `page_commands`: asked once a frame |
-| Add a bot (`/play/{map}` only) and Ready, glyph buttons under the picture | `page_commands` too: the lines the game names (`HubSpec::page_add_bot`, `page_ready`, `page_break`) |
+| Add a bot (`/play/{map}` only) and Ready, glyph buttons on the picture | `page_commands` too: the lines the game names (`HubSpec::page_add_bot`, `page_ready`, `page_break`) |
 | The Ready button's look | The game says it: `show_ready` |
 
-A game that names no settings has no Settings page, and a button with no line is not shown.
+A game that makes finer files has one row more, the first: Upscaled graphics (§ Finer files). It is no
+line of the config but the browser's own choice, and a page open in another tab follows it at once.
+A game with neither has no Settings page, and a button with no line is not shown.
 
 ## Finer files
 
@@ -709,7 +722,7 @@ The work is the hub's computer's, done once; a visitor's browser only downloads 
 | `HubSpec::finer_files` | The game's word: the finer files it has by now for a plain pack's names, and whether more are being made. Asked on a thread of the hub's, again each minute while there is more and a page asks |
 | `/content/<plain pack's sha>.finer` (`engine/hub/finer.hpp`) | Their list, in the content list's form (`web/file_list.hpp`), with a `more` line while it grows; 202 with the wait answer before the first; 404 for none. Kept on disk, so a hub started again answers at once. The files lie with the plain ones (`/content/f/<sha>.zst`), as they are when zstd does not shrink them |
 | `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. Low priority, three at a time, hashed off the frame, kept in the browser's store (§ The lock). `kept`, before the first frame, gives all of it when the browser has it from before |
-| `--finer`, `web::page_finer` | Whether the visitor wants them: as the game starts, and now. The Finer pictures button stands beside Theatre; the choice is the browser's (`localStorage`, `finer`), and on when none was made, off when the browser is set to save data |
+| `--finer`, `web::page_finer` | Whether the visitor wants them: as the game starts, and now. The Settings page's Upscaled graphics row sets it; the choice is the browser's (`localStorage`, `finer`), and on when none was made, off when the browser is set to save data |
 | The strip (`engine/hub/busy_strip.hpp`, `/busy`) | What the hub is busy with (`core::busy_rows`), above every page's foot with a bar while it runs; no trace of it otherwise |
 
 How much a visitor gets is the game's to say. A big game's whole set is far past what a page can

@@ -436,7 +436,7 @@ void bar_pictures(Q2Bar& bar, const ClassicPictures& pics) {
   if (!pics.letters_swapped || pics.menu.glyphs.empty()) return;
   BarPicture& letters = bar.pictures["pics/conchars.pcx"];  // drawn before the pack's is read
   letters.image = pics.menu.glyphs;
-  letters.k = static_cast<int>(pics.menu.density);
+  letters.k = std::max(1, pics.menu.glyphs.width / 128);
 }
 
 }  // namespace shooters_edge::client

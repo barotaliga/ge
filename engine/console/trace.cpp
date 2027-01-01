@@ -1,7 +1,8 @@
 // The trace, defined: reads and sets kept, the set in force worked out, and `cfg_trace`'s words.
 //
 // ge:summary The trace's definitions: reads and sets kept, in_force, the cfg_trace command
-// ge:keywords cfg_trace trace in_force trace_reads trace_setting file_path register_trace_command
+// ge:keywords cfg_trace trace in_force idle_reason trace_reads trace_setting file_path
+// ge:keywords register_trace_command
 // ge:skill console
 // ge:test tests/console_trace_test.cpp
 #include "console/trace.hpp"
@@ -13,6 +14,7 @@
 
 #include "console/cfg.hpp"
 #include "console/console.hpp"
+#include "console/words.hpp"
 
 namespace ge::console {
 
@@ -69,6 +71,25 @@ std::string counted(int n, const char* one, const char* many) {
 }
 
 }  // namespace
+
+bool set_taken(const TraceSet& s) { return taken(s.result); }
+std::string set_place(const TraceSet& s) { return place(s); }
+
+std::string idle_reason(const Console& c, const Cvar& v) {
+  if (std::string note = c.idle_note(v); !note.empty()) return note;
+  for (size_t at = v.name.rfind('_'); at != std::string::npos && at > 0;
+       at = v.name.rfind('_', at - 1)) {
+    const Cvar* p = c.cvars().find(std::string_view(v.name).substr(0, at));
+    if (p == nullptr) continue;
+    const std::string means = lower(value_meaning(*p, p->value));
+    const bool off = means.empty() ? p->kind == CvarKind::boolean && !p->on()
+                                   : means == "off" || means.starts_with("off ") ||
+                                         means.starts_with("off,") || means.starts_with("off.") ||
+                                         means.starts_with("off:") || means.starts_with("off;");
+    if (off) return p->name + ", which it belongs to, is " + p->value + " (off).";
+  }
+  return {};
+}
 
 void Trace::read(TraceRead r) {
   reads_.push_back(std::move(r));
@@ -294,6 +315,8 @@ void trace_one(const Console& c, const Cvar& v, std::vector<std::string>& out) {
     out.push_back((static_cast<int>(i) == at ? "  > " : "    ") + std::to_string(++n) + ". " +
                   place(s) + ": " + in_quotes(s.value) + remarks(c, &v, s, waits));
   }
+  if (const std::string idle = idle_reason(c, v); !idle.empty())
+    out.push_back("It has no effect now: " + idle);
 }
 
 }  // namespace

@@ -747,6 +747,9 @@ the skill's lessons before the first edit.
   doubled there is a stripe, a piece's edge a stair. Draw each large from the pack's own pixels or
   from strokes of our own, in the pack's colours (`classic/letters_relief.hpp`), and look at every
   letter in both sizes (`se-attract`'s letter sheet).
+- A painting a few dozen texels wide (a plaque, a logo) stays soft however it is enlarged. Draw it from
+  outlines measured on it (`q1_plaque`, `q2_plaque`; `classic/carved_sheet.hpp`), only for the exact
+  picture measured (its print), never over a player's own; `ClassicPen::fine_picture` places it.
 - A menu's size is a default the game gives (`menu_scale`, `Overlap::same`): look at the main menu in a
   tall window, and start it smaller when its rows touch. The game's own menu (`menu_modern 0`) stays as it was made.
 

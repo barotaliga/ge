@@ -204,4 +204,31 @@ ge::classic::ReliefLetter copper_letter(char c) {
   return out;
 }
 
+std::vector<float> outline_cover(std::string_view path, int w, int h, float d) {
+  constexpr int kRows = 8;  // lines a pixel; along a line the cover is exact
+  std::vector<float> out(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
+  const std::vector<Outline> lines = outlines_of(path);
+  std::vector<float> cuts;
+  for (int s = 0; s < h * kRows; s++) {
+    const float py = (static_cast<float>(s) + 0.5f) / kRows / d;
+    cuts.clear();
+    for (const Outline& o : lines)
+      for (size_t k = 0; k < o.size(); k++) {
+        const Point a = o[k], b = o[(k + 1) % o.size()];
+        if ((a.y <= py) != (b.y <= py))
+          cuts.push_back((a.x + (b.x - a.x) * (py - a.y) / (b.y - a.y)) * d);
+      }
+    std::sort(cuts.begin(), cuts.end());
+    float* row = &out[static_cast<size_t>(s / kRows) * static_cast<size_t>(w)];
+    for (size_t k = 0; k + 1 < cuts.size(); k += 2) {
+      const float from = std::max(0.0f, cuts[k]), to = std::min(static_cast<float>(w), cuts[k + 1]);
+      for (int x = static_cast<int>(from); static_cast<float>(x) < to; x++)
+        row[x] += std::max(0.0f, std::min(to, static_cast<float>(x + 1)) -
+                                     std::max(from, static_cast<float>(x))) /
+                  kRows;
+    }
+  }
+  return out;
+}
+
 }  // namespace shooters_edge::menu

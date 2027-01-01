@@ -7,6 +7,7 @@
 // ge:test tests/console_console_test.cpp
 #include "console/console.hpp"
 #include "console/preset.hpp"
+#include "console/report.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -41,6 +42,7 @@ Console::Console(bool is_server) : cvars_(is_server) {
   register_undo_commands(*this);
   register_func_commands(*this);
   register_trace_command(*this);
+  register_report_command(*this);
   cvars_.set_trace(
       [this](const Cvars::SetNote& n) { trace_.set(n, cvars_.scope(), current_, current_via_); });
 }
