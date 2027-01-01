@@ -290,6 +290,34 @@ bool archive_open(Archive& a, const std::string& dir, std::string& error) {
   return true;
 }
 
+namespace {
+
+// A demo cut short whose whole file is the beginning of `whole` was taken while that one was still
+// being recorded: it goes, its tags to the row that holds all of it.
+void drop_beginnings(Archive& a, const std::string& sha, std::span<const uint8_t> whole) {
+  std::vector<std::string> tags;
+  const auto begins = [&](const DemoRow& r) {
+    if (r.run || r.duration_ms >= 0 || r.sha == sha || r.size >= static_cast<int64_t>(whole.size()))
+      return false;
+    const fs::path p = fs::path(a.dir) / row_path(r);
+    const std::optional<std::vector<uint8_t>> bytes = read_file(p);
+    if (!bytes || bytes->size() >= whole.size() ||
+        !std::equal(bytes->begin(), bytes->end(), whole.begin()))
+      return false;
+    std::error_code ec;
+    fs::remove(p, ec);
+    a.bytes -= r.size;
+    for (const std::string& t : r.tags) add_tag(tags, t);
+    return true;
+  };
+  if (a.dir.empty() || std::erase_if(a.rows, begins) == 0) return;
+  for (DemoRow& r : a.rows)
+    if (r.sha == sha)
+      for (const std::string& t : tags) add_tag(r.tags, t);
+}
+
+}  // namespace
+
 AddResult archive_add(Archive& a, std::span<const uint8_t> bytes, int64_t now_s,
                       const std::vector<std::string>& tags, std::string& error, DemoRow* row) {
   DemoRow r;
@@ -301,8 +329,9 @@ AddResult archive_add(Archive& a, std::span<const uint8_t> bytes, int64_t now_s,
   for (DemoRow& old : a.rows) {
     if (old.sha != r.sha) continue;
     for (const std::string& t : tags) add_tag(old.tags, t);
-    if (!a.dir.empty()) write_table(a);
     if (row) *row = old;
+    drop_beginnings(a, r.sha, bytes);  // `old` is no longer good after it
+    if (!a.dir.empty()) write_table(a);
     a.stats.duplicates++;
     return AddResult::duplicate;
   }
@@ -317,7 +346,9 @@ AddResult archive_add(Archive& a, std::span<const uint8_t> bytes, int64_t now_s,
   }
   a.bytes += r.size;
   if (row) *row = r;
+  const std::string sha = r.sha;
   a.rows.push_back(std::move(r));
+  drop_beginnings(a, sha, bytes);
   sort_rows(a);
   if (!a.dir.empty()) write_table(a);
   a.stats.added++;

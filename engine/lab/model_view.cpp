@@ -439,6 +439,16 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
         mid[i] += s.pos[size_t{k} * 3 + size_t(i)] / 3.0;
       }
     }
+    if (st.wound) {
+      const auto at = [&](uint32_t k, int i) { return double{s.pos[size_t{k} * 3 + size_t(i)]}; };
+      double a1[3], a2[3];
+      for (int i = 0; i < 3; ++i)
+        a1[i] = at(v[1], i) - at(v[0], i), a2[i] = at(v[2], i) - at(v[0], i);
+      for (int i = 0; i < 3; ++i) {
+        const int j = (i + 1) % 3, k = (i + 2) % 3;
+        nsum[i] = a1[j] * a2[k] - a1[k] * a2[j];
+      }
+    }
     double toward[3];
     if (b.ortho) {
       for (int i = 0; i < 3; ++i) toward[i] = -b.f[i];
