@@ -19,6 +19,7 @@
 #include "shooters_edge/classic/thing_picture.hpp"
 #include "shooters_edge/games/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
+#include "shooters_edge/hud/mute_sign.hpp"
 
 namespace shooters_edge::client {
 
@@ -144,6 +145,9 @@ void draw_q3_hud(ge::ui::DrawList& dl, Q3HudArt& art, std::span<const hud::Q3Hud
         dl.box(b);
         break;
       }
+      case hud::Q3HudOp::Kind::muted:
+        hud::draw_mute_sign(dl, fit({op.x, op.y, op.w, op.h}), op.tint.a);
+        break;
       case hud::Q3HudOp::Kind::fill:
         dl.rect(fit({op.x, op.y, op.w, op.h}), colour_of(op.tint));
         break;

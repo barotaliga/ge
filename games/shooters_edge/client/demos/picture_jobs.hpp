@@ -1,4 +1,4 @@
-// PICTURES PUT INTO A RECORDING WHEN IT ENDS, beside the game (`demo_pictures`, off as shipped):
+// PICTURES PUT INTO A RECORDING WHEN IT ENDS, beside the game (`demo_pictures`, on as shipped):
 // the game's own program started again with no window, at the lowest priority
 // (`-demopictures <file> -embed`, demo_own_pictures.hpp), one recording at a time. A match played
 // meanwhile keeps its frames, and a window closed does not stop the one at work: it is short, and

@@ -56,7 +56,10 @@ void add_qw_ignore(con::Console& c, QwIgnore& g, const DemoState& s) {
   g.chat.con = &c;
   g.levels = s.levels;
   const DemoState* st = &s;
-  g.lists.roster = [st] { return roster_of(*st); };
+  g.lists.roster = [st, &g] {
+    con::ChatRoster r = g.here ? g.here() : con::ChatRoster{};
+    return r.me >= 0 ? r : roster_of(*st);
+  };
 }
 
 con::ChatRoster roster_of(const DemoState& s) {
@@ -69,35 +72,48 @@ con::ChatRoster roster_of(const DemoState& s) {
   r.me = s.player;
   const std::string tp = info(s, "teamplay");
   r.teams_play = !tp.empty() && tp != "0";
+  // A third-generation game says its teams by the players' sides alone.
+  if (s.format == DemoFormat::q3 && r.me >= 0 && r.me < con::kChatPlaces)
+    r.teams_play = !r.teams[static_cast<size_t>(r.me)].empty();
   r.match_running = !lower_is(info(s, "status"), "standby");
   return r;
 }
 
-con::ChatLine chat_line_of(const DemoState& s, const DemoPrint& p) {
-  con::ChatLine line;
-  line.text = p.text;
-  if (p.level != kChatLevel) return line;
-  line.chat = true;
-  if (tv_line(p.text)) {
-    line.kind = con::ChatKind::tv;
-    return line;
+namespace {
+
+// A third-generation game's line or name without its colour marks (a caret and the character after
+// it) and the mark that sets a speaker's name off.
+std::string bare(std::string_view text) {
+  std::string out;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (text[i] == '^' && i + 1 < text.size() && text[i + 1] != '^')
+      ++i;
+    else if (text[i] != '\x19')
+      out += text[i];
   }
-  const con::ChatRoster r = roster_of(s);
+  return out;
+}
+
+// `line`'s speaker and kind among the players of `r`, their names and the line as written or
+// (`marks_off`) without colour marks.
+void find_speaker(const con::ChatRoster& r, con::ChatLine& line, bool marks_off) {
+  const std::string text = marks_off ? bare(line.text) : line.text;
   const bool watching =
       r.me >= 0 && r.me < con::kChatPlaces && r.spectator[static_cast<size_t>(r.me)];
   size_t best = 0;
   for (int k = 0; k < con::kChatPlaces; ++k) {
-    const std::string& n = r.names[static_cast<size_t>(k)];
+    const std::string& written = r.names[static_cast<size_t>(k)];
+    const std::string n = marks_off ? bare(written) : written;
     if (n.empty() || n.size() < best) continue;
     const bool spec = r.spectator[static_cast<size_t>(k)];
     con::ChatKind kind = con::ChatKind::none;
-    if (p.text.starts_with(n + ": ")) {
+    if (text.starts_with(n + ": ")) {
       kind = spec ? con::ChatKind::spectator : con::ChatKind::everyone;
-    } else if (p.text.starts_with("(" + n + "): ")) {
+    } else if (text.starts_with("(" + n + "): ")) {
       const bool mine =
           r.me >= 0 && r.teams[static_cast<size_t>(k)] == r.teams[static_cast<size_t>(r.me)];
       if (k == r.me || (r.teams_play && mine)) kind = con::ChatKind::team;
-    } else if (p.text.starts_with("[SPEC] " + n + ": ") && watching && spec) {
+    } else if (text.starts_with("[SPEC] " + n + ": ") && watching && spec) {
       kind = con::ChatKind::spectator_team;
     }
     if (kind == con::ChatKind::none) continue;
@@ -105,7 +121,44 @@ con::ChatLine chat_line_of(const DemoState& s, const DemoPrint& p) {
     line.place = k;
     best = n.size();
   }
+}
+
+con::ChatLine line_among(const con::ChatRoster& r, std::string_view text, int level) {
+  con::ChatLine line;
+  line.text = text;
+  if (level != kChatLevel) return line;
+  line.chat = true;
+  if (tv_line(line.text)) {
+    line.kind = con::ChatKind::tv;
+    return line;
+  }
+  find_speaker(r, line, false);
+  if (line.kind == con::ChatKind::none && text.find('^') != std::string_view::npos)
+    find_speaker(r, line, true);
   return line;
+}
+
+// A new map: the players' flags and the flood's memory go.
+void level_seen(QwIgnore& g, int levels) {
+  if (g.levels == levels) return;
+  g.levels = levels;
+  con::chat_new_level(g.lists);
+  if (g.con != nullptr) g.con->clear_trigger_match();  // $triggermatch is the map's
+}
+
+}  // namespace
+
+con::ChatLine chat_line_of(const DemoState& s, const DemoPrint& p) {
+  return line_among(roster_of(s), p.text, p.level);
+}
+
+void drop_ignored_chat(QwIgnore& g, DemoState& s) {
+  level_seen(g, s.levels);
+  if (s.prints.empty()) return;
+  const con::ChatRoster r = roster_of(s);
+  std::erase_if(s.prints, [&](const DemoPrint& p) {
+    return p.level == kChatLevel && con::chat_ignored(g.lists, r, line_among(r, p.text, p.level));
+  });
 }
 
 bool game_line(QwIgnore& g, std::string_view text, int level, double now_s) {
@@ -115,6 +168,10 @@ bool game_line(QwIgnore& g, std::string_view text, int level, double now_s) {
                    : at == 1 ? con::kReMedium
                    : at == 2 ? con::kReHigh
                              : con::kReChat;
+  if (at == kChatLevel && g.here) {
+    const con::ChatRoster r = g.here();
+    if (con::chat_ignored(g.lists, r, line_among(r, text, at))) return false;
+  }
   g.triggers.now = now_s;
   if (con::re_trigger_line(*g.con, g.triggers, text, kind, now_s).remove) return false;
   if (g.triggers.on) g.con->fire_triggers(text, at, false);
@@ -167,11 +224,7 @@ size_t game_lines_joined(QwIgnore& g, const std::vector<std::string>& lines,
 
 void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, double now_s,
                   std::string* centre, const ChatClock& clock) {
-  if (g.levels != s.levels) {  // a new map: the players' flags and the flood's memory go
-    g.levels = s.levels;
-    con::chat_new_level(g.lists);
-    if (g.con != nullptr) g.con->clear_trigger_match();  // $triggermatch is the map's
-  }
+  level_seen(g, s.levels);
   g.triggers.now = now_s;
   if (centre != nullptr && !centre->empty() && g.con != nullptr &&
       con::re_trigger_line(*g.con, g.triggers, *centre, con::kReCentre, now_s).remove)

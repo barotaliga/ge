@@ -35,7 +35,6 @@
 #include "hud/bottom_graph.hpp"
 #include "hud/crosshair.hpp"
 #include "hud/net_graph.hpp"
-#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
@@ -79,6 +78,7 @@ struct Q2Bar {
   double now = 0;  // the real time, s (the inventory's cursor blinks by it)
   std::shared_ptr<server::RulesWorld> recorded{};  // a recording's world (draw_recorded_q2_bar)
   const Q2Screen* screen = nullptr;                // the 2D settings; null: their defaults
+  uint32_t muted = 0;                   // the players he muted, a bit a place: marked on the board
   const Screen2D* shared_2d = nullptr;  // every game's 2D switch and graph; null: their defaults
   // A joined server's packets (the lag graph) and its moves not yet answered (128 and over: the
   // pack's `net` picture blinks in the graph's place); null and 0 when nothing is joined.
@@ -100,9 +100,6 @@ struct Q2Bar {
   // print to (null: none asked).
   std::vector<std::vector<std::string>> asked{};
   ge::console::Console* asked_by = nullptr;
-  // The hit marker (shooters_edge/classic/app/q2_fx_switches.hpp's `cl_hit_markers`): the switches
-  // (null: none drawn), the recording's hits last seen and the real time of the last new one, s.
-  const ge::classic::Q2FxSwitches* fx = nullptr;
   // The picture's brightness (`gamma`, below 1 brighter), laid on the pictures under
   // Q2Screen::gamma_pics (q2_view.hpp); null: 1. `pics_gamma` the one the
   // loaded pictures carry: a change reads them again.
@@ -112,8 +109,6 @@ struct Q2Bar {
   // a scope's picture follows them); none: their defaults. A copy, since the caller's settings may
   // not outlive the call.
   std::optional<ge::hud::CrosshairSettings> cross = std::nullopt;
-  int64_t hits_seen = 0;
-  double hit_at = -1e9;
   // The item names the last frame's world listed (Tab completes them after `use`, `drop` and
   // `give`: add_q2_bar_commands).
   std::vector<std::string> item_names{};
@@ -136,7 +131,7 @@ void add_q2_bar_commands(ge::console::Console& con, Q2Bar& bar);
 // carries no bar program (the window's own HUD is drawn instead).
 bool q2_world_of(const DemoState& ds, server::RulesWorld& out);
 // A recording's (or a joined server's) Quake II bar run and drawn on `dl` over a `width` x
-// `height` window, and its hit marker (`DemoState::hits`) at the centre in red, fading; false when
+// `height` window; false when
 // `ds` has none to draw (`q2_world_of`). `centre`: the centre print shown now ("" none), written
 // over it in the bar's letters (`add_q2_screen`); `crosshair` the crosshair as set (null: none),
 // drawn as on a map played here.
@@ -179,14 +174,11 @@ const ge::ui::Image* q2_font_image(Q2Bar& bar);
 // under it. Nothing when the settings hide it or the pack has no such picture.
 // It stands off the middle by crosshair_x and crosshair_y (its ch_x and ch_y) in bar pixels, and
 // takes the colour of `health` when ch_health asks.
-// The hit marker over `dl`: `hits` (DemoState::hits) more than last seen starts its fade at
-// `bar.now`; drawn while `bar.fx`'s cl_hit_markers and scr_hit_marker_time keep it.
 // scr_showturtle (the screen's `turtle`): a frame's troubles (`DemoState::q2_trouble`) as words
 // in the alternate colour, one a line from eleven lines over the bottom at the left: BADFRAME,
 // OLDFRAME, NODELTA, and at 2 SUPPRESSED. Into `bar.ops`, after `run_q2_bar`.
 void add_q2_turtle(Q2Bar& bar, uint8_t trouble, int width, int height);
 
-void draw_q2_hit_marker(ge::ui::DrawList& dl, Q2Bar& bar, int64_t hits, int width, int height);
 void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::CrosshairSettings& s,
                        int width, int height, int health = 100);
 

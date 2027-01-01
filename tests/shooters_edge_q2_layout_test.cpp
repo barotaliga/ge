@@ -25,6 +25,7 @@ struct Fixture {
   int width = 640, height = 480;
   int64_t frame = 0;
   int self = -1;
+  uint32_t muted = 0;
 
   std::vector<Op> run(std::string_view program) const {
     hud::LayoutInput in;
@@ -34,6 +35,7 @@ struct Fixture {
     in.height = height;
     in.frame = frame;
     in.self = self;
+    in.muted = muted;
     in.ctx = this;
     in.string = [](const void* ctx, int i) -> std::string_view {
       return static_cast<const Fixture*>(ctx)->strings[static_cast<size_t>(i)];
@@ -54,6 +56,22 @@ std::string names(const std::vector<Op>& ops) {
 }
 
 }  // namespace
+
+// A muted player's row has the sign on his face's corner, others' rows none.
+TEST(a_muted_players_row_carries_the_sign) {
+  Fixture f;
+  const std::string rows = "client 0 0 1 9 20 3 client 0 40 2 5 30 3 ctf 0 80 2 5 30 ";
+  const auto signs = [&] {
+    std::vector<Op> ops = f.run(rows);
+    std::erase_if(ops, [](const Op& o) { return o.kind != Op::Kind::muted; });
+    return ops;
+  };
+  CHECK(signs().empty());
+  f.muted = 1u << 2;
+  const std::vector<Op> ops = signs();
+  CHECK(ops.size() == 2);
+  if (ops.size() == 2) CHECK(ops[0].y == ops[1].y - 22 && ops[0].w == 14 && ops[1].w == 8);
+}
 
 TEST(the_cursor_words_place_from_each_edge_and_the_centred_field) {
   Fixture f;
