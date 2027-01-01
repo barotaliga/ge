@@ -90,7 +90,12 @@ void walk_to(Strands& s, Strands::Flying& f, const StrandPoint& p, float gap, fl
     l += d[k] * d[k];
   }
   l = std::sqrt(l);
-  for (int k = 0; k < 3; ++k) way[k] = l > 1e-6 ? static_cast<float>(d[k] / l) : 0.0f;
+  // The way it goes is its pace's, evened out: a place that comes in steps, or a hair behind the
+  // last, does not turn what it throws back.
+  const float pace = std::hypot(f.pace[0], f.pace[1], f.pace[2]);
+  for (int k = 0; k < 3; ++k) {
+    way[k] = pace > 1e-3f ? f.pace[k] / pace : l > 1e-6 ? static_cast<float>(d[k] / l) : 0.0f;
+  }
   const double from_s = f.t_s, from[3] = {f.at[0], f.at[1], f.at[2]};
   const StrandLook& look = strand_looks()[f.look];
   const bool seeps = look.every_s > 0;

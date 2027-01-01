@@ -728,11 +728,12 @@ if(TARGET ge_gamecli)
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
   add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/games.cpp cli/controls_ways.cpp
+                                           cli/side_settings.cpp
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp
                                            cli/archive_source.cpp)
-  target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_bsp_cli ge_quakec_cli
+  target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_bsp_cli ge_quakec_cli shooters_edge_hub
                                                      shooters_edge_classic shooters_edge_sim)
   # The game's own topics of a player's agent skill (docs/gamecli.md § The player's skill): a file
   # each under cli/skills/<topic>/, which nothing lists.

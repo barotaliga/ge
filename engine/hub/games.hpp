@@ -74,6 +74,8 @@ class Games {
   GameFiles files(std::string_view id) const;
   // The first game, in order, whose files hold `map` ("" none).
   std::string holding(std::string_view map) const;
+  // The one game whose files hold `map`; "" when none does, or more than one.
+  std::string only_holding(std::string_view map) const;
   // A line a game opened or refused since the last call, for the hub's log.
   std::vector<std::string> take_said();
   // The games a page offers a tab: files that opened, or a server of it heard from.

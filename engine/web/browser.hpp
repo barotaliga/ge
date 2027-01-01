@@ -49,6 +49,7 @@
 #include <vector>
 
 #include "net/transport.hpp"
+#include "web/follow.hpp"
 #include "web/match_log.hpp"
 
 namespace ge::net {
@@ -155,9 +156,14 @@ net::DatagramPipe wt_pipe(int session, const net::Address& peer);
 void say(const std::string& line);
 
 // The player the picture follows (the one who plays, when it is a game), by his name as the wire
-// has it: the page marks his row in the scores beside it (hub/watch.cpp's follow_script). "" when
+// has it: the page marks his row in the scores beside it (hub/follow.hpp). "" when
 // it follows nobody. Cheap to call every frame: the page hears only of a change.
 void page_following(const std::string& name);
+// Who chooses him (web/follow.hpp): whether auto tracking is on, which the page's Auto button
+// shows, and whether a name in the scores can be pressed to follow that player. Every frame too.
+void page_auto_track(AutoTrack state, bool names);
+// What the visitor asked for since the last call, the newest alone: once a frame.
+FollowAsk page_follow();
 
 // THE PANEL BESIDE THE PICTURE (hub/side_panel.hpp). `log`'s change since the last call, put in the
 // page's Log tab; once a frame. The tab shows from the first call on.

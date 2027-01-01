@@ -60,6 +60,23 @@ TEST(the_same_trail_at_any_frame_rate) {
   CHECK(std::abs(fast.ring[2].at[0] - fast.ring[1].at[0] - rocket().spacing_m) < 0.01f);
 }
 
+// A place that comes in steps with a little step back between them: what the rocket throws behind
+// it is still thrown behind it, at every picture.
+TEST(a_stepping_rocket_throws_its_smoke_behind_it) {
+  gr::Strands s;
+  gr::reset_strands(s, {.capacity = 256, .flying = 4});
+  const uint32_t id = gr::begin_strand(s, rocket(), 5);
+  for (int i = 0; i <= 60; ++i) {
+    const int packet = i / 2;
+    gr::StrandPoint p = at(0.38 * packet - (i % 2 ? 0.02 : 0.0), 10 + 0.01 * i);
+    p.at[2] = i % 2 ? 0.01 : 0.0;
+    gr::lay_strand(s, id, p);
+    if (i < 2) continue;
+    const gr::GpuStrandNode& head = s.ring[s.added - 1];
+    CHECK(head.drift[0] < -0.95f * rocket().kick_mps);
+  }
+}
+
 TEST(a_jump_leaves_a_gap) {
   gr::Strands s;
   gr::reset_strands(s, {.capacity = 256, .flying = 4});

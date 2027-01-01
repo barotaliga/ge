@@ -425,6 +425,7 @@ characters.
 | `window-recipes` | Driving a game's window with no one at the keyboard: a recipe cfg (`sleep`, `menu_press`, `menu_select`, `menu_list`, screenshots, `condump`), the runner, checking menus against live or local servers |
 | `engine/console/` | The console (`ge::console`, `docs/console.md`): cvars and their tiers, the console language, aliases, binds, cfg files, the drop-down console's model | `console` |
 | `engine/replay/` | Replays (`ge::replay`, `docs/replays.md`): a run watched again off its input log, the keyframes a seek starts from (the game's `Run::clone`), the player's seek in a step budget, the transport | `replay` |
+| `engine/face/` | Faces that act (`ge::face`, `docs/movies.md` § Faces and limbs): a face only painted on a few triangles cut fine and bent (smiles, lids, brows, a mouth that opens), its marks as text, a made-up head | `movie` |
 | `engine/movie/` | The movie maker (`ge::movie`, `docs/movies.md`): a film's text file (`.ges`) as a timeline, any moment a pure function of time; its look, sounds, words and files; played from the console, saved as a video | `movie` |
 | `engine/tv/` | TV (`ge::tv`, `docs/tv.md`): a match's replay file stream from a source, held by a delay in game time, fanned out to viewers and relays; chat up, the tree's count; over engine/net; the trial | `replay`, `net` |
 | `engine/account/` | Player accounts (`ge::account`, `docs/accounts.md`): the store a master keeps, names reserved by a key folded per game, Argon2id secrets, one-time login codes, the throttle, its log | `net` |

@@ -90,15 +90,6 @@ void send(HttpConn& c, const std::string& bytes) {
   feed(c);
 }
 
-bool loopback(const gn::Address& a) {
-  if (a.family == gn::Family::ipv4) return a.bytes[0] == 127;
-  if (a.family != gn::Family::ipv6) return false;
-  for (int i = 0; i < 15; i++) {
-    if (a.bytes[i] != 0) return false;
-  }
-  return a.bytes[15] == 1;
-}
-
 // A forwarded address, written with or without its port.
 bool forwarded_address(std::string_view text, gn::Address& out) {
   return gn::parse_address(text, out) || gn::parse_address(std::string(text) + ":0", out) ||
@@ -502,10 +493,10 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         s.stats.answered++;
         send(c, http_response(key, req.method == "HEAD"));
       } else {
-        Answer a = hub_answer(
-            p, spec, req.target, now_us,
-            Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, req.have});
+        Answer a = hub_answer(p, spec, req.target, now_us,
+                              Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills,
+                                   s.relays, s.relay_demos, s.games, s.finer, s.lock != nullptr,
+                                   s.free_dir, req.have, s.picks, s.content});
         if (s.lock != nullptr) {
           s.lock->lock(a);
           // A page that draws gives its ticket to itself, asked for its head alone
