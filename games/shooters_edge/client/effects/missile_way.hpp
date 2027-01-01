@@ -3,7 +3,8 @@
 // between them: it is read over a stretch long enough, and held while the missile stands still. Its
 // flame and its motor's light lie along it.
 //
-// ge:summary MissileWay: a missile's direction, steady in slow motion, from the places it is drawn at
+// ge:summary MissileWay: a missile's direction, steady in slow motion, from the places
+// ge:summary it is drawn at
 // ge:keywords missile rocket way direction flame exhaust slow-motion trail fly
 // ge:skill shooter render
 // ge:test tests/shooters_edge_trails_test.cpp

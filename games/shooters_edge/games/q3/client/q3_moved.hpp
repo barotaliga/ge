@@ -7,7 +7,7 @@
 //   on.moved = moved.wear(fig.entity, ...);                                         // each frame
 //
 // ge:summary Quake III's three-part figure with a film's expression and bent limbs, as vertices
-// ge:keywords q3 q3-moved moved-face head limbs film face expression Q3PartsMoved wear
+// ge:keywords q3 q3-moved moved-face head limbs film face expression q3_parts_moved wear
 // ge:skill shooter movie
 // ge:test tests/shooters_edge_moved_face_test.cpp
 #pragma once

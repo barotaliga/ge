@@ -1,7 +1,8 @@
 // See talking_draw.hpp.
 //
 // ge:summary Places each told face in the pool, poses it and writes it to the morph pass
-// ge:keywords talking-face talk-pool face_models moved-face ride_hand limbs give_face list_talk_pool morph buffers film
+// ge:keywords talking-face talk-pool face_models moved-face ride_hand limbs give_face
+// ge:keywords list_talk_pool morph buffers film
 // ge:skill render shooter movie
 // ge:test tests/shooters_edge_talking_face_test.cpp
 #include "shooters_edge/client/figures/talking_draw.hpp"
