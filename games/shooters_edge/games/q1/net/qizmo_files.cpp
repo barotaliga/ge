@@ -83,8 +83,9 @@ struct Program {
     const uint64_t table = u32_at(bytes, 28);
     const uint32_t each = u16_at(bytes, 42), count = u16_at(bytes, 44);
     for (uint64_t i = 0; each >= 32 && i < count; i++) {
-      const uint64_t h = table + i * each;
-      if (h + 32 > bytes.size()) return false;
+      const uint64_t from = table + i * each;
+      if (from + 32 > bytes.size()) return false;
+      const auto h = static_cast<size_t>(from);  // within the file, so it fits
       const Part p{u32_at(bytes, h + 8), u32_at(bytes, h + 4), u32_at(bytes, h + 16)};
       if (u32_at(bytes, h) == 1 && uint64_t{p.at} + p.size <= bytes.size()) parts.push_back(p);
     }
