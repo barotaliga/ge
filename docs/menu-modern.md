@@ -163,7 +163,7 @@ edges of a window. Reset leaves the screen as it is.
 | Lighting | Original, Live | `r_living`, `r_lamps` | S C |
 | Shadows | Off, Low, Medium, High | `r_shadows_live`, `_quality` | S C |
 | Shadow Lights | 4 to 16 | `r_shadows_lights` | A C |
-| Rocket Shadows | Off, 1 to 4 | `r_shadows_moving` | A C |
+| Rocket Shadows | Off, Soft, Bold | `r_fx_lights_bold` | A C |
 | Contact Shadows | Off, On | `r_ao` | A C |
 | Ray Tracing | Off, Shadows, Reflections, All | `r_raytrace` | A C |
 | Reflections | Off, On | `r_reflections` | S C |

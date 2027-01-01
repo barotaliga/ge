@@ -18,11 +18,15 @@
 // SIZES scale with the target's height (720 px is 1), so the bar reads the same in a lab's small
 // picture and on a 4K display.
 //
+// IN A WEB PAGE the page's own controls lie in the bar's row, at its right end (docs/hub.md § The
+// controls over the picture). `play_bar_page` is where the two meet: the page's side says what
+// share of the width to leave free, and reads back whether a bar was drawn and where.
+//
 // ge:summary The play bar: a seek bar with highlight markers, the playhead, clock, speed, drag
 // ge:keywords ui play-bar seek-bar scrubber timeline progress playhead markers highlights tooltip
 // ge:keywords clock play pause speed drag seek video-player draw_play_bar play_bar_layout
 // ge:keywords play_bar_time play_bar_marker_at play_bar_pointer play_clock demo replay
-// ge:keywords play_percent progress-percent live back-to-live play_bar_add_live
+// ge:keywords play_percent progress-percent live back-to-live play_bar_add_live play_bar_page
 // ge:skill ui replay
 // ge:test tests/ui_play_bar_test.cpp
 #pragma once
@@ -63,8 +67,20 @@ struct PlayBarLayout {
   Rect button;  // play / pause
   Rect live;    // the live button; no width: the bar is a recording's
   float scale = 1;
-  float text_y = 0;  // the row under the track's baseline
+  float text_y = 0;     // the row under the track's baseline
+  float row_right = 0;  // the row's right end: the track's, or short of it by the page's controls
 };
+
+// What a page around the picture and the bar drawn on it know of each other: one for the thread
+// that draws. Only a web build's page writes it (web/browser.cpp); elsewhere it stays as it
+// is here and changes nothing.
+struct PlayBarPage {
+  float keep = 0;      // the share of the width, from the right edge, the row leaves free (0..1)
+  bool drawn = false;  // a bar was drawn since this was last cleared
+  float row = 0;       // the row's middle over the picture's foot, a share of its height
+  float over = 0;      // the track's top over the picture's foot, a share of its height
+};
+PlayBarPage& play_bar_page();
 
 // Where the bar sits on a `width` x `height` target: at the bottom, or `bottom_px` above it (over
 // a HUD that keeps the bottom of the screen).

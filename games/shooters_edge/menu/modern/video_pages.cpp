@@ -52,7 +52,8 @@ constexpr Choice kShadows[] = {{"Off", "r_shadows_live 0"},
                                {"Low", "r_shadows_live 1;r_shadows_live_quality low"},
                                {"Medium", "r_shadows_live 1;r_shadows_live_quality medium"},
                                {"High", "r_shadows_live 1;r_shadows_live_quality high"}};
-constexpr Choice kMoving[] = {{"Off", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}};
+// How boldly what flies and flashes lights the room.
+constexpr Choice kMoving[] = {{"Off", "0"}, {"Soft", "0.5"}, {"Bold", "1"}};
 constexpr Choice kGlass[] = {{"Low", "1"}, {"Medium", "2"}, {"High", "3"}};
 constexpr Choice kWater[] = {{"Off", "r_water 0"},
                              {"Low", "r_water 1;r_water_quality low"},
@@ -126,8 +127,9 @@ constexpr Entry kRows[] = {
          "shadow"),
     advanced(dial(kGraphics, "r_shadows_lights", "Shadow Lights", 1, 16, 1,
                   "How many lamps near you cast shadows.")),
-    advanced(pick(kGraphics, "r_shadows_moving", "Rocket Shadows", kMoving,
-                  "How many flying lights, such as rockets, cast shadows.")),
+    advanced(pick(kGraphics, "r_fx_lights_bold", "Rocket Shadows", kMoving,
+                  "How boldly rockets, blasts, shots and powerups light the room and throw "
+                  "shadows.")),
     advanced(pick(kGraphics, "r_ao", "Contact Shadows", kOffOn,
                   "Soft shade in corners and under things.")),
     also(advanced(pick(kGraphics, "r_raytrace", "Ray Tracing", kRays,

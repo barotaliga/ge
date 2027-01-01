@@ -2298,7 +2298,7 @@ every pass, and judged by captioned screenshots:
   `make lab LAB=se-client ARGS="--game=<folder> --map=<name>"` draws a pack's map in
   both looks, for private pictures only. The `se-world` lab pictures every named view in both. The player sets the picture with
   cvars: `vid_classic` (classic mode: 1 the classic look, 0 the modern), and for the modern look `r_fx_lights` (the light the
-  effects throw, default 0.2 of the classic's; a gun's flash and an explosion are boosted over it), `r_fx_glow` (a spark's glow, default 0.15) and
+  effects throw, default 0.2 of the classic's; a gun's flash and an explosion are boosted over it), `r_fx_lights_bold` (how far each is raised again under the living light so it throws the shadows of whom it passes, by its kind, `effects::kBold*`), `r_fx_glow` (a spark's glow, default 0.15) and
   `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
   and `r_slime_glow` (the slime's faint green light, default 1), `r_lava_bright` (the lava's own glow, times its default) and
   `r_slime_fumes` (how high the fumes stand over the slime, times its default, 0 none); the modern's exposure and bloom
