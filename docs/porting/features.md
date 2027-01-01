@@ -209,6 +209,8 @@ These reach a game by themselves once the steps before them are done. Open each 
   play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
+- Values in any config file read and changed by its path (`secli config get`, `set`, `remove`, M238): checked by the
+  settings the game registers. To see it: `secli config set --path=<its server's config> <a setting> <value> --dry-run`.
 - An agent reports a bug to the engine's GitHub (`secli bug find`, `secli bug report`, M235): the game is
   named by its id in the report. To see it without sending: `secli bug report "try" --what=try
   --expected=try --game=<id>` shows the whole text and stops there.

@@ -168,3 +168,13 @@ TEST(one_setting_changed_in_a_file_with_scopes) {
   CHECK_TEXT(g.own("gamma", "baseq2"), std::string("4"));
   CHECK_TEXT(g.own("gamma", "baseq3"), std::string("3"));
 }
+
+TEST(a_game_named_before_a_setting_is_the_scopes_game) {
+  Games g;
+  g.files["a.cfg"] = "Q2:gamma 2\nq3:gamma 3\nother:gamma 4\n";
+  CHECK(g.c.exec_file("a"));
+  g.c.run();
+  CHECK_TEXT(g.own("gamma", "baseq2"), std::string("2"));
+  CHECK_TEXT(g.own("gamma", "baseq3"), std::string("3"));
+  CHECK_TEXT(g.own("gamma", "other"), std::string("4"));  // nobody's name stays as it is
+}

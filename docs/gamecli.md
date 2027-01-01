@@ -61,7 +61,7 @@ Text by default, a few lines; with `--json`, one object:
 ```
 
 Exit codes: 0 done, 1 refused (the error says why, `next` the step), 2 a usage error (an unknown
-command or flag is refused, never ignored). `help --json` is the catalog. `skill` prints a
+command or flag is refused, never ignored). `<command> --help` is `help <command>`. `help --json` is the catalog. `skill` prints a
 `SKILL.md` generated from the same rows (the loop, every command, the rules an agent keeps): a
 player's agent gets it as a topic of the skill `install-skills` writes.
 
@@ -242,6 +242,7 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 | `config try <name>` | what would change if it were loaded, the commands it runs, and what it asks for in vain; nothing is saved, even by a `cfg_save` in it |
 | `config save <name>`, `config use <name>` | written by the game itself (`cfg_save`, `cfg_load`) |
 | `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
+| `config get`, `config set`, `config remove` with `--path=<file>` | any config file's own lines, by name (§ Any config file) |
 | `config backups`, `config restore <id>` | every config as it was before each change |
 
 - **Whose settings, and which game's** (`sides.hpp`). Every `settings` and `config` command takes
@@ -256,7 +257,18 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 - **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
   the picked game's own value (`<scope>:<name>`), and a key or an alias to the game's own config beside the shared
   one (`config.<scope>.cfg`, `duel.<scope>.cfg`). `settings set` and `server set` take several pairs, all or none.
-- **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a
+- **Any config file** (`config_file.cpp`, `console/cfg_lines.hpp`). `config get|set|remove --path=<file>` read and change
+  a file where it lies, a player's or a server's, with the game there or not; `settings set` and `config bind` find the
+  player's own file themselves. `--from=<file>` (`-`: the standard input) takes many lines in at once, `--dry-run` says
+  each value before and after with its line, `--create` makes the file. Everything is checked before the one write: a
+  setting the game or its server has (`--side`, `--game` pick whose) is held to its range (`--force` takes it anyway), any
+  other name is a mod's and is written as given. `q2:timelimit` is the line by that
+  name and the one inside `scope q2 { }`, by any name of the game; `timelimit` is neither (§ One game or all). A line
+  in a scope for several games is left, and the one game's own goes below it. A line that sets the same setting by
+  another name is left and named. Only the named lines change: the
+  word before the name, comments, order and line ends stay, and a line in another command's block is that command's.
+- **Passwords are never printed** (`secret_name`): an answer says `(set)` (only `config get` with the
+  name itself shows one). A new server.cfg or hub.cfg, one given a
   password, and every backup are their owner's alone to read.
 - **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
   `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
