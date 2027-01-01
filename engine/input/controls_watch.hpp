@@ -17,8 +17,13 @@
 // bound in the file's own head (w, a, s, d, space, the left button...), with the mouse settings the
 // game names, so the file plays the same for everyone.
 //
+// A TELEPORTER'S TURN IS THE MAP'S, and the map gives it again when the file plays. The first jump
+// of the view at or soon after `at_once` is taken as that turn and no mouse counts are written for
+// it: with them he would come out turned twice.
+//
 // ge:summary The player watched in a demo recorded as controls: his own commands, or worked out
 // ge:keywords controls-watch demo watched-player record-from-demo usercmd commands-to-keys
+// ge:keywords teleporter-turn view-set-by-the-map
 // ge:keywords learn-jump controls-from-demo exact worked-out pause follow
 // ge:skill input
 // ge:test tests/input_controls_watch_test.cpp
@@ -106,9 +111,12 @@ class ControlsWatch {
     uint32_t held = 0;
     std::string also;
     std::optional<ControlsPlace> place;  // where he was before it
+    bool given = false;                  // the map turned him to this view, not his hand
   };
   void add_ways(const Watched& w);
   void picture(Picture p, const ControlsPlace* before);
+  // Whether the view's step to this, over `seconds`, is the one a teleporter just used gives.
+  bool turned_by_map(double pitch, double yaw, double seconds);
 
   ControlsStart start_;
   WatchHands hands_;
@@ -122,6 +130,8 @@ class ControlsWatch {
   double tick_t_ = 0;  // the demo's time of the last worked-out picture
   ControlsPlace way_;  // where he was then
   uint64_t us_ = 0, next_place_us_ = 0;
+  double pitch_ = 0, yaw_ = 0;  // the last picture's view
+  uint64_t turn_until_us_ = 0;  // a teleporter's turn may still come before this
 };
 
 }  // namespace ge::input

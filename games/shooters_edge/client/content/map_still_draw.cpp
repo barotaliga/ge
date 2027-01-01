@@ -36,7 +36,7 @@ bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const Game
                     std::vector<uint8_t>& rgba, std::string& error) {
   ge::bsp::Map read;
   if (!ge::bsp::read_bsp(bytes, &read, &error)) return false;
-  const StillView at = still_view(read);
+  const std::vector<StillView> views = still_views(read);
   std::vector<uint8_t> dressed(bytes.begin(), bytes.end());
   ge::classic::content::borrow_textures(files.vfs, map, dressed);
   auto loaded = map_from_bytes(dressed, map, error);
@@ -55,20 +55,30 @@ bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const Game
                         error, {}, adapter);
   if (!world) return false;
   ge::gpu::Target out = ge::gpu::create_target(device, "map.still", w, h);
-  ge::render::FrameView view;
-  const ge::camera::Vec3 eye = engine_point({at.origin[0], at.origin[1], at.origin[2]});
-  view.eye[0] = eye.x;
-  view.eye[1] = eye.y;
-  view.eye[2] = eye.z;
-  view.heading = engine_heading(at.yaw);
-  view.pitch = engine_pitch(at.pitch);
-  // The classic 90 degrees across, the height what the picture's shape leaves of it.
-  view.fov_y = 2 * std::atan(double(h) / double(w));
-  view.time_s = 1;
-  const FxFrame fx;
-  // Two frames: the first fills the history a frame reads (the sky's tables, the cull's depth).
-  for (int k = 0; k < 2; k++) draw_world(device, *world, view, fx, nullptr, 0, {}, out.view);
-  rgba = ge::gpu::read_now(device, out).rgba;
+  double best = -1;
+  for (const StillView& at : views) {
+    ge::render::FrameView view;
+    const ge::camera::Vec3 eye = engine_point({at.origin[0], at.origin[1], at.origin[2]});
+    view.eye[0] = eye.x;
+    view.eye[1] = eye.y;
+    view.eye[2] = eye.z;
+    view.heading = engine_heading(at.yaw);
+    view.pitch = engine_pitch(at.pitch);
+    // The classic 90 degrees across, the height what the picture's shape leaves of it.
+    view.fov_y = 2 * std::atan(double(h) / double(w));
+    view.time_s = 1;
+    const FxFrame fx;
+    // Two frames: the first fills the history a frame reads (the sky's tables, the cull's depth).
+    for (int k = 0; k < 2; k++) draw_world(device, *world, view, fx, nullptr, 0, {}, out.view);
+    std::vector<uint8_t> drawn = ge::gpu::read_now(device, out).rgba;
+    // The first view that shows something, else the one that shows most.
+    const double lit = still_lit(drawn);
+    if (lit > best) {
+      best = lit;
+      rgba = std::move(drawn);
+    }
+    if (best >= kStillBlack) break;
+  }
   return rgba.size() == size_t(w) * size_t(h) * 4;
 }
 

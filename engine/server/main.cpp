@@ -96,6 +96,10 @@ constexpr ServerFlag kServerFlags[] = {
      0},
     {"--tvdelay", "S", "sv_tvdelay", "how far behind the match they see it (default 45 s)", 0},
     {"--root", "PATH", nullptr, "where the game directories are (default here)", 1},
+    {"--keep", "PATH", nullptr,
+     "where the server's own files go, in folders named as --root's, and where its cfgs are read "
+     "after --root's (default --root)",
+     1},
     {"--base", "DIR", nullptr, "the base game directory, its server.cfg read first", 1},
     {"--mod", "A,B", nullptr, "mods over the base, lowest first: each one's server.cfg after it",
      1},
@@ -140,12 +144,19 @@ std::string flag_default(const ServerFlag& f, const ServerGame& game) {
 
 // Files are named from the root (the layers' own paths: `mymod/server.cfg`); a name the root does
 // not have is looked for the way the game looks: in the top mod's directory, the mods under it,
-// then the base game's (a mod's server.cfg that runs `exec mymod.cfg`). `sv_mod` says which mods.
-void mount(console::Console& con, const std::string& dir, const ServerCfg& cfg) {
-  const std::filesystem::path root = dir.empty() ? std::string(".") : dir;
-  std::vector<std::filesystem::path> search{root};
-  for (auto m = cfg.mods.rbegin(); m != cfg.mods.rend(); ++m) search.push_back(root / *m);
-  search.push_back(root / cfg.base);
+// then the base game's (a mod's server.cfg that runs `exec mymod.cfg`). With `--keep` each of
+// those is looked for there first, and the console writes there (its search path's first).
+// `sv_mod` says which mods.
+void mount(console::Console& con, const ServerCfg& cfg) {
+  std::vector<std::filesystem::path> roots;
+  if (!cfg.keep.empty()) roots.emplace_back(cfg.keep);
+  roots.emplace_back(cfg.root.empty() ? "." : cfg.root);
+  std::vector<std::filesystem::path> search = roots;
+  const auto add = [&](const std::string& dir) {
+    for (const std::filesystem::path& r : roots) search.push_back(r / dir);
+  };
+  for (auto m = cfg.mods.rbegin(); m != cfg.mods.rend(); ++m) add(*m);
+  add(cfg.base);
   con.set_search_path(std::move(search));
   con.cvars().set("sv_mod", joined(cfg.mods), console::Source::code);
 }
@@ -463,8 +474,7 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
   cfg.base = game.base_dir;
   std::vector<std::string> line;  // the command line as `+commands`, flags first
   std::vector<std::string> rest;  // the `+commands` given, after the flags
-  std::string dir;
-  bool timed = false;  // --for given
+  bool timed = false;             // --for given
   for (size_t i = 0; i < args.size(); i++) {
     const std::string& a = args[i];
     if (a.rfind("--", 0) != 0) {
@@ -515,8 +525,9 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
     } else if (key == "--commands") {
       c.commands = val;
     } else if (key == "--root") {
-      dir = val;
       c.root = val;
+    } else if (key == "--keep") {
+      c.keep = val;
     } else if (key == "--base") {
       cfg.base = val;
     } else if (key == "--mod") {
@@ -549,7 +560,13 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
   }
   line.insert(line.end(), rest.begin(), rest.end());
   cfg.line = std::move(line);
-  mount(con, dir, cfg);
+  // The same folder twice is one: its files are read once.
+  std::error_code same;
+  if (!c.keep.empty() && std::filesystem::equivalent(c.keep, c.root.empty() ? "." : c.root, same))
+    c.keep.clear();
+  cfg.root = c.root;
+  cfg.keep = c.keep;
+  mount(con, cfg);
   // `map dm2` in a cfg or on the command line, before the game that has the word is there: the map
   // the server starts on. Gone after, so the game's own `map` takes its place.
   const bool lent = !con.has_command("map");
@@ -570,12 +587,14 @@ bool server_switch_mods(console::Console& con, ServerCfg& cfg, const ServerConfi
                         const std::vector<std::string>& mods, std::string& error) {
   const std::vector<std::string> was = cfg.mods;
   cfg.mods = mods;
-  mount(con, config.root, cfg);
+  cfg.root = config.root;
+  cfg.keep = config.keep;
+  mount(con, cfg);
   if (config.fs_autoexec == 0) return true;  // the folders switched, no config run again
   if (read_layers(con, cfg, true, error)) return true;
   std::string ignored;
   cfg.mods = was;
-  mount(con, config.root, cfg);
+  mount(con, cfg);
   read_layers(con, cfg, true, ignored);
   error += "; the mods stay " + (was.empty() ? std::string("none") : joined(was));
   return false;
@@ -616,6 +635,11 @@ std::vector<console::FlagDoc> server_flag_docs(const ServerGame& game) {
     out.push_back({std::string(f.flag) + (arg.empty() || arg[0] == '[' ? "" : "="), arg, help});
   }
   return out;
+}
+
+std::filesystem::path kept_dir(const ServerConfig& c, const std::string& base) {
+  const std::string& dir = c.keep.empty() ? c.root : c.keep;
+  return std::filesystem::path(dir.empty() ? "." : dir) / base;
 }
 
 int server_main(int argc, char** argv, const ServerGame& game, const console::ManualInfo& manual) {

@@ -238,7 +238,16 @@ fs::path find_cache(std::span<const std::span<const uint8_t>> packs, const fs::p
 
 fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
                     std::span<const std::string> paths, const fs::path& root) {
-  const fs::path base = root.empty() ? default_cache_root() : root;
+  if (root.empty()) {
+    // The install's own cache, else the shared one while the first is not made yet.
+    const fs::path own = cache_root_for(paths.empty() ? "" : paths[0]),
+                   shared = shared_cache_root();
+    if (own.empty()) return {};
+    fs::path found = find_cache(packs, paths, own);
+    return found.empty() && own != shared && !shared.empty() ? find_cache(packs, paths, shared)
+                                                             : found;
+  }
+  const fs::path& base = root;
   if (base.empty() || packs.empty() || packs[0].empty() || !any_enhanced(base)) return {};
   // A pack whose file is as it was when its digest was kept takes the kept digest.
   std::vector<std::string> digests(packs.size());

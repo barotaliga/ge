@@ -103,6 +103,10 @@ bool VideoDecoder::open(std::string_view codec, std::span<const uint8_t> codec_p
 
 bool VideoDecoder::decode(std::span<const uint8_t> packet, std::vector<uint8_t>& i420, int& width,
                           int& height, bool& got, std::string& error) {
+  if (codec_ == VideoCodec::kAv1 && packet.empty()) {
+    got = false;  // it gives each picture with its packet
+    return true;
+  }
   return codec_ == VideoCodec::kAv1 ? av1_.decode(packet, i420, width, height, got, error)
                                     : platform_.decode(packet, i420, width, height, got, error);
 }

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <deque>
 #include <numeric>
 #include <string>
 #include <thread>
@@ -474,6 +475,8 @@ struct PlatformDecoder::Impl {
   Com<IMFTransform> transform;
   std::vector<uint8_t> head;  // the parameter sets, fed before the first packet
   int width = 0, height = 0;
+  std::deque<std::vector<uint8_t>> ready;  // pictures decoded and not given yet, as I420
+  bool ended = false;                      // told that no more packets come
 
   ~Impl() {
     transform.reset();
@@ -532,7 +535,8 @@ bool PlatformDecoder::open(PlatformCodec c, std::span<const uint8_t> config, int
     error = mf_failed("the decoder's ActivateObject", hr);
     return false;
   }
-  // Every packet's picture out with it: nothing is reordered.
+  // Every packet's picture out with it, nothing reordered. It is a wish: on a busy machine the
+  // decoder's own threads now and then finish a picture after its call, so `ready` holds them.
   Com<IMFAttributes> attributes;
   if (SUCCEEDED(impl->transform->GetAttributes(attributes.put())) && attributes) {
     attributes->SetUINT32(MF_LOW_LATENCY, TRUE);
@@ -563,16 +567,26 @@ bool PlatformDecoder::decode(std::span<const uint8_t> packet, std::vector<uint8_
     return false;
   }
   Impl& im = *impl_;
-  std::vector<uint8_t> annex_b = std::move(im.head);
-  im.head.clear();
-  const std::vector<uint8_t> units = track_to_annex_b(packet);
-  annex_b.insert(annex_b.end(), units.begin(), units.end());
-  Com<IMFSample> sample;
-  HRESULT hr = mf_sample(*im.mf, annex_b.size(), 0, 0, sample, [&](BYTE* p) {
-    std::copy(annex_b.begin(), annex_b.end(), p);
-    return annex_b.size();
-  });
-  if (SUCCEEDED(hr)) hr = im.transform->ProcessInput(0, sample.get(), 0);
+  HRESULT hr = S_OK;
+  if (packet.empty()) {
+    if (!im.ended) {
+      im.transform->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0);
+      hr = im.transform->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0);
+      im.ended = true;
+    }
+  } else {
+    im.ended = false;
+    std::vector<uint8_t> annex_b = std::move(im.head);
+    im.head.clear();
+    const std::vector<uint8_t> units = track_to_annex_b(packet);
+    annex_b.insert(annex_b.end(), units.begin(), units.end());
+    Com<IMFSample> sample;
+    hr = mf_sample(*im.mf, annex_b.size(), 0, 0, sample, [&](BYTE* p) {
+      std::copy(annex_b.begin(), annex_b.end(), p);
+      return annex_b.size();
+    });
+    if (SUCCEEDED(hr)) hr = im.transform->ProcessInput(0, sample.get(), 0);
+  }
   if (FAILED(hr)) {
     error = mf_failed("the decoder's ProcessInput", hr);
     return false;
@@ -581,7 +595,7 @@ bool PlatformDecoder::decode(std::span<const uint8_t> packet, std::vector<uint8_
     std::vector<uint8_t> nv12;
     int64_t time = 0;
     hr = mf_output(*im.mf, *im.transform.get(), nv12, time);
-    if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT) return true;
+    if (hr == MF_E_TRANSFORM_NEED_MORE_INPUT) break;
     if (hr == MF_E_TRANSFORM_STREAM_CHANGE) hr = im.take_type();
     if (FAILED(hr)) {
       error = mf_failed("the decoder's ProcessOutput", hr);
@@ -594,11 +608,16 @@ bool PlatformDecoder::decode(std::span<const uint8_t> packet, std::vector<uint8_
       error = "the decoder's picture is smaller than its track's";
       return false;
     }
-    nv12_to_i420(nv12.data(), w, nv12.data() + w * h, w, im.width, im.height, i420);
-    width = im.width;
-    height = im.height;
-    got = true;
+    nv12_to_i420(nv12.data(), w, nv12.data() + w * h, w, im.width, im.height,
+                 im.ready.emplace_back());
   }
+  if (im.ready.empty()) return true;
+  i420 = std::move(im.ready.front());
+  im.ready.pop_front();
+  width = im.width;
+  height = im.height;
+  got = true;
+  return true;
 }
 
 }  // namespace ge::capture

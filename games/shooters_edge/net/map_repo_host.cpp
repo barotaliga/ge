@@ -5,6 +5,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_map_repo_test.cpp
 #include "shooters_edge/net/map_repo_host.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -83,12 +84,13 @@ bool repo_holds(sh::MapRepoHost& repo, const cl::SearchPath& files, const std::s
   const std::string file = "maps/" + name + ".bsp";
   if (repo.repos.empty() || files.folder.empty() || name == "arena") return false;
   if (repo.map.empty() && !cl::find_file(files, file, store).empty()) {
-    sh::map_repo_played(files.folder, name, static_cast<int64_t>(std::time(nullptr)));
+    sh::map_repo_played(ge::classic::content::kept_path(files.folder), name,
+                        static_cast<int64_t>(std::time(nullptr)));
     return false;
   }
   std::string kept;
-  const sh::MapRepoHold hold =
-      sh::map_repo_hold(repo, repo.folder, name, files.folder, now_s, say, &kept);
+  const sh::MapRepoHold hold = sh::map_repo_hold(
+      repo, repo.folder, name, ge::classic::content::kept_path(files.folder), now_s, say, &kept);
   if (hold == sh::MapRepoHold::failed) failed = kept;
   if (hold == sh::MapRepoHold::kept) cl::refresh_map_pack(files, file);
   return hold != sh::MapRepoHold::kept;

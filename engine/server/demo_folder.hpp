@@ -7,7 +7,7 @@
 // grows past `sv_demo_maxsize` kilobytes is ended there, the file kept.
 //
 //   const DemoFolder f = demo_folder(server.config);
-//   path dir;  if (!demo_dir(root / base, f, dir, said)) refuse;   // a name with .. refused
+//   path dir;  if (!demo_dir(kept_dir(c, base), f, dir, said)) refuse;   // a name with .. refused
 //   if (!demo_room(dir, f, said)) refuse;  else write demo_name(f, "<map>-<date>-<time>")
 //   each write: if (demo_full(f, bytes_so_far)) end the recording
 //

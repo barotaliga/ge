@@ -23,6 +23,16 @@
 // choice stays, the player is told (`folders_note`), and nothing is taken in for the games it
 // holds until it is back.
 //
+// WHAT IS WRITTEN FOR A GAME in a folder of its own outside the data folder goes in `se/` inside
+// that folder (classic/content/game_homes.hpp; client/content/game_home_setup.hpp makes it), so the
+// player's own files there are only read.
+//
+// STARTED IN SUCH A FOLDER (the folder it is run from, or the one it is placed in, is a game's
+// install and has an `se/`), a program plays that game alone and keeps everything there: that `se/`
+// is the data folder (`only` names the game), `folders.cfg` is not read, and the usual data folder
+// is not looked for. A command line that names a data folder, an install or another game is
+// followed instead.
+//
 // IN THE CONSOLE (`add_data_settings`) the settings hold the folders in use. Setting one changes
 // nothing until `cfg_save` (`watch_saves`): then the window asks whether to move what is there
 // (client/content/data_switch.hpp).
@@ -53,6 +63,8 @@ struct FolderWords {
   std::string data;                                       // `fs_data`, "" the library's
   std::map<std::string, std::string, std::less<>> games;  // `fs_data_<id>` by profile id
   std::string game;                                       // the command line's `fs_data_game`
+  std::string plays;                                      // the command line's `fs_basegame`
+  bool install = false;  // it names an install itself (`fs_basedir_<id>`, `--root`)
 };
 
 // The file the choice is remembered in: `<prefs>/folders.cfg`, "" with no settings folder.
@@ -60,7 +72,8 @@ std::string folders_file(const std::string& prefs);
 FolderWords read_folders(const std::string& file);
 // Written whole or not at all; the file goes when nothing is chosen. False when it cannot be.
 bool write_folders(const std::string& file, const FolderWords& words);
-// The command line's, taken out of `*plus` (the settings show them once the game runs).
+// The command line's, taken out of `*plus` (the settings show them once the game runs); the game
+// and the install it names are noted and left there.
 FolderWords take_folder_words(std::vector<std::string>* plus);
 
 // The folders this run uses.
@@ -71,6 +84,8 @@ struct DataFolders {
   std::map<std::string, std::string, std::less<>> games;
   std::string missing;  // `fs_data`'s folder when it is not there: `root` is the library's
   std::string file;     // `folders_file`
+  // The one game played, in a program started in its folder (§ Started in such a folder); "" every.
+  std::string only;
 
   DataFolders() = default;
   // One data folder and no game apart (a test's, a tool's).
@@ -91,6 +106,13 @@ struct DataFolders {
 // when the settings folder cannot be written). `said.game` is not placed yet: `place_game`.
 DataFolders open_folders(const std::string& placed, const std::string& prefs,
                          const FolderWords& said = {});
+// The folder the program keeps what is its own in (the account signed in, the recordings' index):
+// the `se/` it was started beside (§ Started in such a folder), "" when it was started elsewhere,
+// and then the player's settings folder is the one.
+std::string carried_home(const std::string& placed, const std::string& prefs,
+                         const FolderWords& said);
+// Whether files can be made in `dir`, or in the nearest folder above it that is there. Makes none.
+bool can_write(const std::string& dir);
 // The command line's `fs_data_game` given to the game this run starts.
 void place_game(DataFolders& folders, const FolderWords& said, const std::string& game,
                 const std::string& placed);

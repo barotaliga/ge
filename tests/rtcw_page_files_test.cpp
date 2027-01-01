@@ -24,8 +24,10 @@ bool holds(const std::vector<std::string>& names, std::string_view n) {
   return std::ranges::find(names, n) != names.end();
 }
 
-std::vector<std::string> named(std::initializer_list<const char*> figures) {
+std::vector<std::string> named(std::initializer_list<const char*> figures,
+                               std::string_view map = {}) {
   const auto s = std::make_unique<cl::DemoState>();
+  s->map = map;
   std::copy(figures.begin(), figures.end(), s->figure_keys.begin());
   std::vector<std::string> out;
   cl::kRtcwPageFiles.recorded(*s, out);
@@ -62,6 +64,15 @@ TEST(the_campaign_names_its_own_bar_and_no_match_gear) {
   CHECK(holds(names, "models/players/bj2/"));
 }
 
+// A level's spoken lines are heard by names its recording never turns into files.
+TEST(a_campaigns_level_brings_the_lines_spoken_in_it) {
+  const std::vector<std::string> level = named({"single"}, "escape1");
+  CHECK(holds(level, "sound/scenaric/escape1/") && holds(level, "sound/scenaric/general/"));
+  CHECK(holds(named({"single"}, "cutscene6"), "sound/scenaric/cs6/"));
+  CHECK(!holds(named({"multi"}, "mp_beach"), "sound/scenaric/mp_beach/"));
+  CHECK(!holds(named({"single"}), "sound/scenaric//"));  // before the level is known
+}
+
 // Nobody knows who will join a match being played: both sides' men and the match's gear go along.
 TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
   const auto men = cl::kRtcwPageFiles.figures;
@@ -77,11 +88,17 @@ TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
 // map: a recording lists the ones its server took up, a live match's page has to bring them all.
 TEST(a_live_match_brings_what_a_map_places_without_naming_its_file) {
   const auto live = cl::kRtcwPageFiles.match;
-  const std::vector<std::string> recorded = named({"multi"});
+  const auto heard = cl::kRtcwPageFiles.heard;
+  const std::vector<std::string> recorded = named({"multi"}, "mp_assault");
   for (const char* n :
-       {"models/mapobjects/weapons/", "models/furniture/barrel/", "models/furniture/chair/",
-        "sound/movers/", "sound/world/glassbreak.wav", "sound/scenaric/assault/big_gate2.wav"}) {
+       {"models/mapobjects/weapons/", "models/furniture/barrel/", "models/furniture/chair/"}) {
     CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
     CHECK_MSG(!holds(recorded, n), n);
   }
+  for (const char* n : {"sound/movers/", "sound/world/glassbreak.wav", "sound/props/chair/",
+                        "sound/scenaric/assault/big_gate2.wav"}) {
+    CHECK_MSG(std::ranges::find(heard, n) != heard.end(), n);
+    CHECK_MSG(!holds(recorded, n), n);
+  }
+  CHECK(std::ranges::find(heard, "sound/multiplayer/") != heard.end());  // the calls and blasts
 }

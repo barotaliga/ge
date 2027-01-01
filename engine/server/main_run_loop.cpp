@@ -146,9 +146,7 @@ void ServerRun::print_lines() {
 void ServerRun::log_check() {
   std::string said;
   const std::string folder =
-      con.search_path().empty()
-          ? (std::filesystem::path(c.root.empty() ? "." : c.root) / game.base_dir).string()
-          : con.search_path().front().string();
+      con.search_path().empty() ? game_dir.string() : con.search_path().front().string();
   console_log_update(g_log, c.con_logfile, folder, c.con_logfile_name, 0, said);
   if (!gn::packet_log_update(g_netlog, c.net_log, folder, c.net_log_name, 0, said)) {
     con.cvars().set("net_log", "0", console::Source::code);
@@ -167,9 +165,7 @@ void ServerRun::loop_begin() {
   commands = console::commands_file_open(c.commands);
   terminal = hosted || c.offline || !terminal_ours() ? nullptr : &terminal_lines();
   // The editor over a raw terminal, its history read from the base game folder.
-  history_file =
-      (std::filesystem::path(c.root.empty() ? "." : c.root) / game.base_dir / ".syshistory")
-          .string();
+  history_file = (game_dir / ".syshistory").string();
   // A host's servers share one editor, read by whichever of them reads the terminal now.
   edit_at = g_host != nullptr ? &g_host->edit : &own_edit;
   TermEdit& edit = *edit_at;
@@ -249,10 +245,7 @@ int ServerRun::frame() {
   }
   s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
   s.config.speed = c.speed;          // the status record's `timescale` (server_public_status)
-  if (const std::string said =
-          pov_sync(s, c.demo_pov, std::filesystem::path(c.root) / game.base_dir);
-      !said.empty())
-    con.print(said);
+  if (const std::string said = pov_sync(s, c.demo_pov, game_dir); !said.empty()) con.print(said);
   const bool was_resting = s.resting;
   server_frame(s);
   print_lines();

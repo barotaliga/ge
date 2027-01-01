@@ -19,6 +19,7 @@
 #include "core/read_file.hpp"
 #include "save/file.hpp"
 #include "shooters_edge/classic/content/fs_words.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/map_pack.hpp"
@@ -60,6 +61,16 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   }
   std::string why;
   const LoadOrder& order = load_order_of(content, multiplayer);
+  // A game's folder, then what we keep of it apart from the install (game_homes.hpp): downloads,
+  // recordings and the rest answer over the install's own.
+  const auto add_folder = [&](const std::string& name) {
+    if (!ge::vfs::add_game(&out.vfs, root.string(), name, &why, order.layout)) return false;
+    const fs::path at = root / name, kept = kept_path(at.string());
+    if (kept == at) return true;
+    fs::create_directories(kept, ec);  // what this run writes there is found too
+    return !fs::is_directory(kept, ec) ||
+           ge::vfs::add_game(&out.vfs, kept.parent_path().string(), name, &why, order.layout);
+  };
   out.loose_first = !order.layout.archives_over_loose;
   // The archive at the install's root, under everything (Quake II's rerelease keeps one).
   if (const fs::path at = root / std::string(order.root_archive);
@@ -69,20 +80,18 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
       return false;
   }
   // The base game under a mod: its files are the mod's unless the mod has its own.
-  if (game != base && fs::is_directory(root / base, ec) &&
-      !ge::vfs::add_game(&out.vfs, root.string(), base, &why, order.layout)) {
+  if (game != base && fs::is_directory(root / base, ec) && !add_folder(base)) {
     error =
         why + ". Replace the damaged archive, or move it out of " + (root / base).string() + ".";
     return false;
   }
   // The bundled client's folder between them, as its client plays it.
   if (const fs::path client = client_folder(root, content);
-      !client.empty() && client.filename() != game &&
-      !ge::vfs::add_game(&out.vfs, root.string(), client.filename().string(), &why, order.layout)) {
+      !client.empty() && client.filename() != game && !add_folder(client.filename().string())) {
     error = why + ". Replace the damaged archive, or move it out of " + client.string() + ".";
     return false;
   }
-  if (!ge::vfs::add_game(&out.vfs, root.string(), game, &why, order.layout)) {
+  if (!add_folder(game)) {
     error =
         why + ". Replace the damaged archive, or move it out of " + (root / game).string() + ".";
     return false;
@@ -258,7 +267,7 @@ std::span<const uint8_t> find_mounted(const SearchPath& path, std::string_view n
 }
 
 ge::shooter::MapPackPlaces places_of(const SearchPath& path) {
-  return {&path.vfs, path.folder, ".bsp"};
+  return {&path.vfs, path.folder.empty() ? "" : kept_path(path.folder), ".bsp"};
 }
 
 // A name nothing mounted holds, from the map pack.

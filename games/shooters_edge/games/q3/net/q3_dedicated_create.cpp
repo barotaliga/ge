@@ -6,6 +6,7 @@
 // ge:keywords q3 dedicated create-server server-config sv_mapstart map-start-lines
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/games/q3/net/q3_packs.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -87,7 +88,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       for (std::string& name : names) name.erase(0, folder.size() + 1);
       return names;
     };
-    host.folder = c.root + "/" + mod;
+    host.folder = ge::classic::content::kept_path(c.root + "/" + mod);
     Game* held = g.get();  // its bots sit in slots no client is given
     host.seat_bot = [held]() -> int32_t {
       Q3ServerEnd& end = held->serve.host.end;
@@ -112,7 +113,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
         [files = &g->files](std::string_view dir, std::string_view ext) {
           return gc::content::files_as_listed(*files, dir, ext);
         },
-        c.root + "/" + (mod.empty() ? std::string(g->content->base_dir) : mod));
+        ge::classic::content::kept_path(c.root + "/" +
+                                        (mod.empty() ? std::string(g->content->base_dir) : mod)));
     g->own_bots = true;
   }
   bind_server_settings(*g);
@@ -120,7 +122,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->desk.bot_name = [held = g.get()](int n) {
     return ge::gen3::info_get(held->serve.game->user_info[n], "name");
   };
-  g->log.folder = c.root + "/" + std::string(g->content->base_dir);
+  g->log.folder = ge::classic::content::kept_path(c.root + "/" + std::string(g->content->base_dir));
   g->pov.files.name_template = c.demo_name_pov;
   g->pov.map_name = [held = g.get()] { return held->serve.map_name; };
   g->pov.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };

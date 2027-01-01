@@ -28,6 +28,7 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/map_versions.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/chat/team_point.hpp"
@@ -321,6 +322,7 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
     why = "it is no pack of this game's folder";
     return false;
   }
+  home = ge::classic::content::kept_path(home.string());
   const fs::path at = map_pack ? home / "maps" / file : home / file;
   std::error_code ec;
   if (fs::exists(at, ec)) {
@@ -405,16 +407,17 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                               std::string& why) {
     return keep_fetched_pack(files, name, bytes, why);
   };
-  remote.held = ge::classic::content::held_in_folder([&files] { return files.folder; });
+  remote.held = ge::classic::content::held_in_folder(
+      [&files] { return ge::classic::content::kept_path(files.folder); });
   // A map's other versions, kept hidden in the window's game folder (map_versions.hpp).
   namespace cc = ge::classic::content;
   remote.map_versions = [&files](const std::string& map) {
-    return cc::stored_versions(files.folder, map);
+    return cc::stored_versions(cc::kept_path(files.folder), map);
   };
   remote.keep_version = [&files](const std::string& map, uint32_t sum,
                                  const std::vector<uint8_t>& bytes) {
     std::string why;
-    const std::string path = cc::keep_version(files.folder, map, sum, bytes, why);
+    const std::string path = cc::keep_version(cc::kept_path(files.folder), map, sum, bytes, why);
     if (path.empty()) ge::core::output::status("shooters_edge: " + why);
     return path;
   };
@@ -422,10 +425,10 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
     cc::choose_version(files, map, version);
   };
   remote.remembered = [&files](const std::string& server, const std::string& map) {
-    return cc::remembered_key(files.folder, server, map);
+    return cc::remembered_key(cc::kept_path(files.folder), server, map);
   };
   remote.keep_choice = [&files](const std::string& server, const std::string& map, uint32_t sum) {
-    cc::keep_choice(files.folder, server, map, sum);
+    cc::keep_choice(cc::kept_path(files.folder), server, map, sum);
   };
   // A map fetched file by file kept as its map pack (`cl_map_pack`): the keeper knows the map
   // being joined and whether its own file was fetched.

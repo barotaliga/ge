@@ -26,6 +26,7 @@
 #include "console/cfg_tidy.hpp"
 #include "core/num_text.hpp"
 #include "core/output.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/content/kept_games.hpp"
@@ -34,15 +35,17 @@
 namespace shooters_edge::client {
 
 std::filesystem::path settings_dir(const std::string& basedir, const std::string& game) {
-  return std::filesystem::path(basedir.empty() ? "." : basedir) / game / "settings";
+  return std::filesystem::path(ge::classic::content::kept_path(
+             (std::filesystem::path(basedir.empty() ? "." : basedir) / game).string())) /
+         "settings";
 }
 
 std::vector<std::filesystem::path> game_config_files(const std::string& basedir) {
   namespace fs = std::filesystem;
   std::vector<fs::path> out;
   std::error_code ec;
-  for (const fs::directory_entry& game :
-       fs::directory_iterator(basedir.empty() ? "." : basedir, ec)) {
+  for (const fs::directory_entry& game : fs::directory_iterator(
+           ge::classic::content::kept_path(basedir.empty() ? "." : basedir), ec)) {
     if (!game.is_directory(ec)) continue;
     for (const fs::directory_entry& f : fs::directory_iterator(game.path() / "settings", ec)) {
       const std::string name = f.path().filename().string();
@@ -57,6 +60,9 @@ std::vector<std::filesystem::path> game_config_files(const std::string& basedir)
 bool remove_player_configs(const std::vector<std::filesystem::path>& series,
                            const std::string& basedir, const std::string& game) {
   std::vector<std::filesystem::path> all = with_game_files(series);
+  for (const std::filesystem::path& f : series)  // a game's own folder's: the shared ones too
+    if (const std::filesystem::path shared = shared_config_of(f); !shared.empty() && shared != f)
+      all.push_back(shared);
   all.push_back(settings_dir(basedir, game) / ge::console::kConfigFile);
   for (std::filesystem::path& f : game_config_files(basedir)) all.push_back(std::move(f));
   bool ok = true;
@@ -174,6 +180,10 @@ bool write_settings(ge::console::Console& con, const std::filesystem::path& seri
                              " cannot be written; next: check the data folder's permissions");
     return false;
   }
+  // The next start opens the game played now by what the shared config says, not this folder's own.
+  if (const std::filesystem::path shared = shared_config_of(series);
+      split && !shared.empty() && shared != series && con.cvars().find(kBaseGame) != nullptr)
+    with_series_config(con, shared, [&con] { con_::keep_setting(con, kBaseGame); });
   // Each game's folder in its own file, and nowhere else (kept_games.hpp).
   if (std::filesystem::path failed;
       split && !save_game_files(con.cvars(), series, game_own, &failed)) {

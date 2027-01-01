@@ -8,6 +8,7 @@
 #include "server/config.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <functional>
 
 #include "console/cfg.hpp"
@@ -34,6 +35,20 @@ void run_file(cn::Console& con, ServerCfg& cfg, const std::string& name, Layer l
   cfg.read.push_back(name);
   con.exec_file(name);
   drain(con);
+}
+
+// `name` ("base/server.cfg") run from the root, then from the second folder when there is one.
+void run_both(cn::Console& con, ServerCfg& cfg, const std::string& name, Layer layer) {
+  if (cfg.keep.empty()) {
+    run_file(con, cfg, name, layer);
+    return;
+  }
+  // Whole paths: the console's search would find the second folder's for both.
+  for (const std::string& dir : {cfg.root, cfg.keep}) {
+    const std::filesystem::path at(dir.empty() ? "." : dir);
+    run_file(con, cfg, (std::filesystem::absolute(at) / name).lexically_normal().generic_string(),
+             layer);
+  }
 }
 
 bool first_error(const cn::Console& con, std::string& error) {
@@ -143,12 +158,12 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
   };
   std::vector<cn::StartStep> order;
   order.push_back(layer([&] {
-    run_file(con, cfg, cfg.base + "/server.cfg", Layer::base);
+    run_both(con, cfg, cfg.base + "/server.cfg", Layer::base);
     return true;
   }));
   for (const std::string& mod : cfg.mods)
     order.push_back(layer([&con, &cfg, mod] {
-      run_file(con, cfg, mod + "/server.cfg", Layer::mod);
+      run_both(con, cfg, mod + "/server.cfg", Layer::mod);
       return true;
     }));
   if (!cfg.profile.empty())
@@ -181,9 +196,9 @@ bool load_server_cfg(cn::Console& con, ServerCfg& cfg, const std::vector<std::st
     const int port = port_of(con, line);
     if (port <= 0) return true;
     const std::string file = "servers/" + std::to_string(port) + ".cfg";
-    run_file(con, cfg, cfg.base + "/" + file, Layer::port);
+    run_both(con, cfg, cfg.base + "/" + file, Layer::port);
     for (const std::string& mod : cfg.mods)
-      run_file(con, cfg, std::string(mod).append("/").append(file), Layer::port);
+      run_both(con, cfg, std::string(mod).append("/").append(file), Layer::port);
     return true;
   }));
   order.push_back(layer([&] {

@@ -77,7 +77,10 @@ double band(const Spectrum& s, double lo, double hi) {
 Rgb bands(const Spectrum& s) { return {band(s, 580, 700), band(s, 490, 580), band(s, 400, 490)}; }
 
 constexpr double kSunInWater = 1.07;  // 1 / cos of the sun's refracted angle, 30 degrees up
-constexpr double kVeil = 2;           // the veil's brightness over the upwelling's
+// About a quarter of a clear water's attenuation is scattering, and of what it scatters into a
+// shaft's pattern (over the mean the veil carries) the eye takes about two thirds.
+constexpr double kShaft = 0.15;
+constexpr double kVeil = 2;  // the veil's brightness over the upwelling's
 
 }  // namespace
 
@@ -198,6 +201,9 @@ Optics optics(const Constituents& c) {
     v += w;
   }
   o.visibility = 4.8 / (cv / v);
+  const auto luma = [](const Rgb& x) { return 0.2126 * x.r + 0.7152 * x.g + 0.0722 * x.b; };
+  const double turned = kShaft * luma(o.c) / luma(o.b);
+  o.shaft = {turned * o.b.r, turned * o.b.g, turned * o.b.b};
   return o;
 }
 

@@ -337,6 +337,10 @@ he dies.
 | His commands: our recordings and TV streams (`docs/tv.md` § Players' input), our servers (`docs/servers.md` § A watched player's commands), a demo a player recorded himself where its format keeps them | what he did, command by command. Commands lost on the way are filled in with the one before and counted |
 | Where he was, and where he looked | the keys worked out: of every way to hold the keys, the one whose steps in the game's own movement stay nearest his way (`controls_fit.hpp`). A blast, a lift or a teleporter is no key's doing: the walk goes on from where he is then, and is counted |
 
+A teleporter's turn is the map's and comes again by itself, so the view's first jump within 0.3 s of
+one (20 degrees or more in a step) is written as no mouse movement. A game says `Watched::at_once`
+for the moment he arrives.
+
 The console and the file say which of the two it is, and how far worked-out keys stray. The binds and
 the mouse's settings in the file are its own, so it plays the same under anyone's settings. A game
 hands in `ControlsHost::watched` (every moment since it was last asked), `hands` and `moves`; a
@@ -370,6 +374,8 @@ where the recording was then. Beside the way, his view is turned up to 10 degree
 keys bring him back; behind it, the recording waits a picture, so that a jump comes at the edge and
 not at its old time; ahead of it, two pictures go together. More than 64 units off for a quarter of
 a second and it stops and says where: a door was shut, a lift was away, someone stood there.
+What keeps drifting him to one side (a server that rounds places down) is summed up and steered
+against, so he goes on the way and not beside it: a window with two units of room is passed.
 `report=` tells it as `followed`, `lost`, `worst` and `last` (how far from the way's end he came to).
 
 `controls_play_here` starts such a way only on its own map and within 48 units of its start, and

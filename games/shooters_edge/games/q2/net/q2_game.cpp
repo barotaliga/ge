@@ -8,6 +8,7 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/games/q2/net/q2_game.hpp"
 
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/games/q2/server/q2_ctf.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -496,7 +497,9 @@ bool console_line(void* g, const std::string& line) {
       return true;
     }
     if (name.size() < 4 || !iequal_tail(name, ".ent")) name += ".ent";
-    const std::filesystem::path path = std::filesystem::path(game.files.folder) / "entdumps" / name;
+    const std::filesystem::path path =
+        std::filesystem::path(ge::classic::content::kept_path(game.files.folder)) / "entdumps" /
+        name;
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
     std::FILE* f = std::fopen(path.string().c_str(), "wb");

@@ -191,6 +191,7 @@ int host_dedicated(Ctx& ctx, const HostAsk& ask) {
   server::SpawnAsk sp;
   sp.program = program_path(bin_dir(ctx), ctx.spec.server);
   sp.root = ctx.places.install;
+  sp.keep = ctx.places.keep;
   sp.state = ctx.places.state;
   sp.logs = ctx.places.logs;
   sp.port = ask.port;

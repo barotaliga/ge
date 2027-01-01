@@ -7,6 +7,8 @@
 // ge:summary Test: server.cfg in layers: base, mods, a profile, the command line, --explain
 // ge:keywords test server-cfg layers base mod profile command-line explain history
 // ge:skill net testing
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -314,4 +316,66 @@ TEST(server_cfg_the_port_server_cfg_sets_picks_the_ports_file) {
   configure(d, {}, f);
   CHECK(d.ok);
   CHECK(d.config.hostname == "from the default");  // the sample game's 27600
+}
+
+// A game in a folder of the player's own (`--keep`): the server.cfg, a mod's and the port's file
+// beside the game are read, then ours over each; `exec` finds ours first and theirs still; the
+// console writes into ours; a mod switch keeps both.
+TEST(server_cfg_a_second_folder_is_read_after_the_players_and_written_to) {
+  namespace fs = std::filesystem;
+  const fs::path top = fs::temp_directory_path() / "ge_server_cfg_keep";
+  std::error_code ec;
+  fs::remove_all(top, ec);
+  const fs::path root = top / "game", keep = top / "game" / "se";
+  const auto write = [](const fs::path& p, const std::string& text) {
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+  };
+  write(root / "base" / "server.cfg",
+        "sv_hostname theirs\nsv_motd theirs\nsv_maxclients 6\nexec both.cfg\nexec lone.cfg\n");
+  write(root / "base" / "both.cfg", "sv_description theirs\n");
+  write(root / "base" / "lone.cfg", "sv_admin theirs\n");
+  write(root / "base" / "servers" / "27650.cfg", "sv_maxclients 8\nsv_map theirs\n");
+  write(root / "arena" / "server.cfg", "sv_motd arena\n");
+  write(keep / "base" / "server.cfg", "sv_hostname ours\n");
+  write(keep / "base" / "both.cfg", "sv_description ours\n");
+  write(keep / "base" / "servers" / "27650.cfg", "sv_map ours\n");
+  write(keep / "arena" / "server.cfg", "sv_password ours\n");
+  const auto value = [](Run& r, const char* name) { return r.con.cvars().find(name)->value; };
+  const auto both = [&](Run& r) {
+    r.ok = server_configure(r.con,
+                            {"--root=" + root.string(), "--keep=" + keep.string(), "--port=27650"},
+                            r.config, r.cfg, sample_game(), r.error);
+  };
+  Run r;
+  both(r);
+  CHECK_MSG(r.ok, r.error);
+  CHECK(value(r, "sv_hostname") == "ours" && r.config.motd == "theirs");
+  CHECK(value(r, "sv_description") == "ours" && value(r, "sv_admin") == "theirs");
+  CHECK(value(r, "sv_maxclients") == "8" && value(r, "sv_map") == "ours");
+  CHECK(r.cfg.read.size() == 4);
+  // `explain` tells the two files apart.
+  const std::string row = line_of(explain(r.con, r.cfg), "sv_hostname");
+  const size_t ours = row.find("game/se/base/server.cfg:1");
+  const size_t theirs = row.find("game/base/server.cfg:1");
+  CHECK_MSG(ours != std::string::npos && theirs != std::string::npos && ours < theirs, row);
+  CHECK(kept_dir(r.config, "base") == keep / "base");
+  CHECK(r.con.write_file("bans.cfg", "x\n"));
+  CHECK(fs::exists(keep / "bans.cfg") && !fs::exists(root / "bans.cfg"));
+  // A mod's pair, and both folders still there after the switch.
+  CHECK_MSG(server_switch_mods(r.con, r.cfg, r.config, {"arena"}, r.error), r.error);
+  CHECK(value(r, "sv_motd") == "arena" && value(r, "sv_password") == "ours");
+  CHECK(value(r, "sv_hostname") == "ours");
+  // No file of the player's, or none of ours: the other alone.
+  fs::remove(root / "base" / "server.cfg");
+  Run mine;
+  both(mine);
+  CHECK_MSG(mine.ok && value(mine, "sv_hostname") == "ours", mine.error);
+  // The same folder named twice is one.
+  Run one;
+  one.ok = server_configure(one.con, {"--root=" + keep.string(), "--keep=" + keep.string()},
+                            one.config, one.cfg, sample_game(), one.error);
+  CHECK(one.ok && one.config.keep.empty() && one.cfg.read.size() == 1);
+  CHECK(kept_dir(one.config, "base") == keep / "base");
+  fs::remove_all(top, ec);
 }

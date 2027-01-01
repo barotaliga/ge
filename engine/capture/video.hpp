@@ -83,6 +83,8 @@ class VideoDecoder {
   // A track with Matroska codec id `codec`, its codec private and its size.
   bool open(std::string_view codec, std::span<const uint8_t> codec_private, int width, int height,
             std::string& error);
+  // The next picture, in the packets' order; it may come a call late. After the last packet, an
+  // empty one asks for what is left until `got` is false.
   bool decode(std::span<const uint8_t> packet, std::vector<uint8_t>& i420, int& width, int& height,
               bool& got, std::string& error);
 

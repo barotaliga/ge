@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 
+namespace cl = shooters_edge::client;
 namespace sh = shooters_edge::hub;
 
 namespace {
@@ -55,6 +56,30 @@ TEST(still_view_prefers_the_intermission_spot) {
   v = sh::still_view(q2);
   CHECK(v.from == "info_player_intermission" && v.pitch == 20 && v.yaw == 270 && v.origin[2] == 7);
   CHECK(sh::still_view(ge::bsp::Map{}).from.empty());
+}
+
+TEST(a_spot_that_shows_nothing_has_the_spawns_behind_it) {
+  ge::bsp::Map m;
+  m.entities.push_back(entity({{"classname", "info_player_start"}, {"origin", "1 0 0"}}));
+  m.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "2 0 0"}}));
+  m.entities.push_back(entity({{"classname", "info_player_intermission"}, {"origin", "3 0 0"}}));
+  m.entities.push_back(entity({{"classname", "item_health"}, {"origin", "4 0 0"}}));
+  const std::vector<cl::StillView> v = cl::still_views(m);
+  CHECK(v.size() == 3 + 3 * 3 + 2);
+  CHECK(v[0].origin[0] == 3 && v[1].origin[0] == 2 && v[2].origin[0] == 1);
+  CHECK(v[1].origin[2] == 22);
+  // Then the same places turned round, then over what lies in the map.
+  CHECK(v[3].origin[0] == 3 && v[3].yaw == 180);
+  CHECK(v.back().origin[0] == 4 && v.back().from == "item_health");
+  CHECK(!cl::still_views(ge::bsp::Map{}).empty());
+
+  // An even dark wall is as good as black though every pixel has a little light; a dark hall with a
+  // lamp in it is not.
+  std::vector<uint8_t> picture(400, 12);
+  CHECK(cl::still_lit(picture) < cl::kStillBlack);
+  for (int i = 0; i < 20; i++) picture[size_t(i)] = 90;
+  CHECK(cl::still_lit(picture) >= cl::kStillBlack);
+  CHECK(cl::still_lit({}) == 0);
 }
 
 TEST(of_a_map_s_spots_for_each_side_s_win_the_plain_one_is_the_still_s) {

@@ -59,6 +59,9 @@ std::vector<Place> rows(const Ctx& ctx) {
        {},
        {}},
   };
+  if (!p.keep.empty())
+    out.insert(out.begin() + 1,
+               {"keep", p.keep, "what the game's servers write, beside the install", {}, {}});
   if (!p.series.empty())
     out.push_back({"series", p.series, "the series' config, read before config.cfg", {}, {}});
   for (const Place& m : p.more) out.push_back(m);

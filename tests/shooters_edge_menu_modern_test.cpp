@@ -285,7 +285,8 @@ TEST(search_finds_a_row_and_opens_it) {
   const Item* hit = w.menu.main().page("search")->find("hit0");
   CHECK(hit != nullptr);
   if (hit == nullptr) return;
-  check_same(hit->text, "Brightness - Video");
+  check_same(hit->text, "Brightness");
+  CHECK(hit->choices == std::vector<std::string>{"Video"});
   CHECK(w.menu.main().focus("hit0"));
   w.press({.accept = true});
   check_same(w.menu.main().top().id, "video");

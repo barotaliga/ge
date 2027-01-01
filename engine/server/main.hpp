@@ -4,7 +4,7 @@
 // THE SETTINGS, later winning (config.hpp, docs/servers.md § The settings):
 // 1. each cvar's fallback (server.hpp's ServerConfig, the game's default port and map);
 // 2. the base game directory's `server.cfg` (`<root>/<base>/server.cfg`: `--root`, default the
-//    working directory; `--base`, default the game's);
+//    working directory; `--base`, default the game's), then the one under `--keep`;
 // 3. each mod's `server.cfg`, lowest first (`--mod=a,b`);
 // 4. a profile (`--cfg=duel`: duel.cfg from the highest directory that has one);
 // 5. the port's own file, `servers/<port>.cfg`, the base game's then each mod's;
@@ -14,8 +14,9 @@
 // exits.
 //
 // THE FLAGS (each a cvar, server.hpp): --name --description --ip --port --maxclients --map
-// --seed --password --visibility --motd --admin; where the settings are read: --root --base --mod
-// --cfg --explain; and how the process runs: --for --status --realtime --offline --log --replay
+// --seed --password --visibility --motd --admin; where the settings are read: --root --keep --base
+// --mod --cfg --explain; and how the process runs: --for --status --realtime --offline --log
+// --replay
 // --record --commands --ports --manual --help (`--manual=PATH`: every setting, command and flag
 // written for the reference manual, console/manual.hpp, then quit).
 //
@@ -55,6 +56,7 @@
 // ge:summary A dedicated server's process: flags, server.cfg, the run loop, status, digest, replay
 // ge:keywords server_main dedicated-server server-cfg flags command-line port ip name description
 // ge:keywords maxclients bots realtime offline replay input-log status digest server_configure
+// ge:keywords keep kept_dir
 // ge:keywords root base mod profile explain mod-switch server_switch_mods commands-file
 // ge:keywords sync_created server_follow_console setting-changed game-told set-at-run-time
 // ge:skill net
@@ -63,6 +65,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
@@ -73,6 +76,10 @@
 #include "server/server.hpp"
 
 namespace ge::server {
+
+// The folder everything the server writes for its game goes in: `<keep>/<base>`, or `<root>/<base>`
+// when `--keep` names none.
+std::filesystem::path kept_dir(const ServerConfig& c, const std::string& base);
 
 // The settings worked out for `game`: the cvars bound to `config` on `console`, the layers read
 // (config.hpp: through the console's reader, `--root` setting its search path) with every value's
