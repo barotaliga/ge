@@ -48,7 +48,7 @@ Stamp stamp_of(const fs::path& dir, const std::string& name,
             std::chrono::milliseconds(500))
             .count();
     out.words += file + " " + std::to_string(size) + " " +
-                 std::to_string(time.time_since_epoch().count()) + "\n";
+                 std::to_string(static_cast<long long>(time.time_since_epoch().count())) + "\n";
     out.newest_s = std::max(out.newest_s, at);
   };
   add(name);
