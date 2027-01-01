@@ -20,6 +20,9 @@
 //   Arena's, with each game's mask), a ball the size of each limb swept through it. One that died
 //   on something that moves (a lift, a bridge: FallenWorld::movers) lies on a level ground at its
 //   feet's height and rides it.
+// - A DEATH A FILM TELLS (`lay_told`, `step_told`; told_death.hpp) is worked out from what is told
+//   alone: every step since it, whatever pictures were drawn, and drawn between two of them, so
+//   slow motion is smooth. Nobody else falls in such a scene, and no blow reaches the body.
 // - WHAT IS HEARD AND SEEN of it (`FallenEvent`): a joint torn or opened, a part that struck
 //   something, a weapon let go. Blood and marks hang on those (world_fx_corpses.cpp).
 //
@@ -43,6 +46,7 @@
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/figures/fallen_blows.hpp"
 #include "shooters_edge/client/figures/fallen_makeup.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 
 namespace ge::bsp {
 class BrushTracer;
@@ -50,7 +54,6 @@ class BrushTracer;
 
 namespace shooters_edge::client {
 
-inline constexpr int32_t kFallenPlaces = 24;
 // The classic games' gravity, units/s^2 (their sv_gravity's default), and the share of it a dead
 // body falls under: their worlds are drawn a little large for it.
 inline constexpr double kGravityUnits = 800;
@@ -79,6 +82,12 @@ struct FallenWorld {
   // game whose rules gib their own dead says when).
   double burst_damage = 0;
   bool there() const { return hull != nullptr || brushes != nullptr; }
+};
+
+// A told death's body: which death, and the two steps its moment is between.
+struct ToldBody {
+  uint32_t seed = 0;
+  ge::ragdoll::Corpse was, now;
 };
 
 // One body.
@@ -112,6 +121,7 @@ struct Fallen {
   uint32_t moved = 1;               // counts up each time its pose changes
   uint32_t cut = 0;  // which joints are torn, and which hang: changes when its triangles do
   uint32_t hangs = 0;
+  std::unique_ptr<ToldBody> told;  // `corpse` is then the moment between its steps; null: no film's
 };
 
 struct FallenEvent {
@@ -180,6 +190,7 @@ struct Born {
   double dt = 0;
   ge::core::Vec3 velocity{0, 0, 0};  // m/s
   bool blows = true;  // the last moments' blows push it (not when `velocity` holds them already)
+  uint32_t seed = 0;  // what its chances are drawn from; 0: its own number
 };
 // Laid down at `t`: its place. -1 when it cannot be (no map, a mesh its makeup does not fit).
 int32_t lay_down(FallenBodies& f, const FallenWorld& world, const Born& born, const double eye[3],
@@ -191,6 +202,19 @@ void burst_fallen(FallenBodies& f, const FallenWorld& world, int32_t place, doub
 
 // Every body taken on to `t`: its new blows, its steps, what it tears into, its events.
 void step_fallen(FallenBodies& f, const FallenWorld& world, const double eye[3], double t);
+
+// THE DEATHS A FILM TELLS, in a frame of their own: `begin_told`, a `told_body` for each told dead
+// (and `lay_told` when it has no body yet), each brought to `t` by `step_told`, then `end_told`.
+void begin_told(FallenBodies& f, double t);
+// The place of the body `entity` left in the death `d`; -1: to be laid down.
+int32_t told_body(FallenBodies& f, int entity, const ToldDeath& d, double t);
+// `born` (its speed is the death's own) laid down as it fell, so long before `t`, and torn apart
+// when it was gibbed.
+int32_t lay_told(FallenBodies& f, const FallenWorld& world, Born born, const ToldDeath& d,
+                 double t);
+void step_told(FallenBodies& f, const FallenWorld& world, int32_t place, double t);
+// One not asked for since `begin_told` is gone.
+void end_told(FallenBodies& f);
 
 // The world as drawn (m) in a body's own frame, and back.
 ge::core::Vec3 into_body(const Fallen& b, const ge::core::Vec3& world);

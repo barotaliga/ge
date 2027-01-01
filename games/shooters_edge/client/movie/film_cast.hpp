@@ -38,6 +38,19 @@ struct FilmFigure {
   int skin = 0;
   std::string idle{};       // the clip it stands in; "": the first `stand`
   bool upper_free = false;  // its body does one thing while its legs do another
+  // How it can die (read_cast fills both, or the game's own `read`): as a limp body, its bones
+  // known (corpse marks); blown to pieces.
+  bool limp = false, gibs = false;
+  ge::shooter::Vec3f lo{-16, -16, -24}, hi{16, 16, 32};  // its box: where its pieces start
+  const char* torn = nullptr;                            // heard as it is blown to pieces
+};
+
+// One of the pieces a figure comes apart into, as its game throws it.
+struct FilmPiece {
+  std::string model{};
+  int bits = 0;                                     // its effect bits
+  ge::shooter::Vec3f offset{}, velocity{}, spin{};  // from its place; degrees a second
+  bool bounces = false;                             // else it lies where it lands
 };
 
 // Where a figure's face is over its place, units. Measured on the model as it stands: a body's box
@@ -96,6 +109,7 @@ struct FilmBody {
   float yaw = 0, look_yaw = 0, look_pitch = 0;  // the look's pitch up from level
   int legs = -1, upper = -1;                    // its clips
   double upper_s = 0;                           // into the upper's
+  ToldDeath death{};                            // dead as a limp body or in pieces
   bool moving = false;
   const FilmShot* held = nullptr;
   double fired_s = -1;  // since its last shot; -1: none
@@ -139,6 +153,8 @@ struct FilmCast {
   void (*read)(const ge::classic::content::SearchPath& files, std::vector<FilmFigure>& figures,
                std::vector<std::vector<FilmClip>>& clips) = nullptr;
   void (*put)(const FilmScene& scene, DemoState& frame) = nullptr;
+  // What `figure` is blown into, the chances drawn from `seed`; none: it never is.
+  std::vector<FilmPiece> (*pieces)(const FilmFigure& figure, uint32_t seed) = nullptr;
   // Whoever recorded the match shown as everyone else is: the camera is nobody's eyes.
   void (*outside)(DemoState& frame) = nullptr;
   // The figures and shots of `frame` its own scene draws, for a trace; asked in rising time.
@@ -157,6 +173,8 @@ std::vector<FilmClip> film_clips(const ge::morph::Model& model);
 // The place in `clips` of the one `frame` is in, or of the first whose name begins with `named`;
 // -1: none.
 int film_clip(const std::vector<FilmClip>& clips, float frame, std::string_view named);
+// Whether a clip so named is a death.
+bool death_clip(std::string_view name);
 // The figure as the film's stage has it.
 ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& clips);
 

@@ -48,7 +48,7 @@ and another did not is on in its own game and off in the others
 | A view that turns freely after a teleporter (M157) | `client/window/`, `classic/teleporters.hpp` | `NetModule::pitch_limit`, when its move lets a view look less far than the window does; `NetModule::remote_teleporters` | `shooters_edge_view_turns_test` | always |
 | Remixed monsters as hard as those they replace (`cr_monsters_match`, M159) | `classic/monster_might.hpp` | its monsters' health and attack tables; the sum is counted off them, never written by hand | `shooters_edge_monster_might_test`; a level with `cr_monsters <id>` | on |
 | Controls recorded, played back and written as scripts (`controls_record`, `controls_play`, M186) | `engine/input/controls_*`, `engine/input/move_script.hpp`, `client/window/main_controls.cpp` | `GameModule::place_player`; on its own server `NetModule::served_player`, `NetModule::serve_player_at`; levels that open with a briefing or a scene, `NetModule::serve_past_opening` | `controls_play <file> log fast quit report=` of a recording made in it (`move-scripts` skill); lab `input-controls` | a command |
-| Films from recordings and staged scenes (`movie_play`, FILMS in the menu, M197) | `engine/movie/`, `client/movie/`, `client/window/main_movie.cpp`, `menu/films_page.*` | `ClientModule::film_cast`: its figures with their paces and firing frames, its weapons' shots, its effects; figures of several models hand in `read` and `put`, a recorder's own view `outside`. Who can die how: `Figure::deaths`, `limp` and `gibs`, and `ActorMoment::dead` drawn by its ragdoll and its gibs. Title pages, transitions, `movie_has`' lists and the map from above (`movie_map`; M198, M199, M206) need nothing more. | `movie_has <film>`, then `movie_sheet` of a staged scene, a demo from outside and through a player's eyes; `shooters_edge_movie_set_test` | a command |
+| Films from recordings and staged scenes (`movie_play`, FILMS in the menu, M197) | `engine/movie/`, `client/movie/`, `client/window/main_movie.cpp`, `menu/films_page.*` | `ClientModule::film_cast`: its figures with their paces and firing frames, its weapons' shots, its effects; figures of several models hand in `read` and `put`, a recorder's own view `outside`. Who can die how: `Figure::deaths`, `limp` and `gibs`, and `ActorMoment::dead` drawn: a game whose figures are models hands in `FilmCast::pieces` (what it throws of one blown apart) and `FilmFigure::lo`, `hi`, `torn`, its bodies with marks fall limp and tear by themselves; one with a `put` of its own draws `FilmBody::death`. Title pages, transitions, `movie_has`' lists and the map from above (`movie_map`; M198, M199, M206) need nothing more. | `movie_has <film>`, then `movie_sheet` of a staged scene, a demo from outside and through a player's eyes; `shooters_edge_movie_set_test` | a command |
 
 ## Seeing
 
@@ -181,6 +181,8 @@ and another did not is on in its own game and off in the others
 
 These reach a game by themselves once the steps before them are done. Open each once in the new game.
 
+- The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
+  see it: `secli install-skills --path=<an empty folder>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws

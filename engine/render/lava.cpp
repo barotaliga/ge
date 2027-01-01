@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "render/lava.wgsl.hpp"
+#include "render/lava_air.hpp"
 #include "render/lava_field.wgsl.hpp"
 #include "render/lava_skin.wgsl.hpp"
 
@@ -23,6 +24,9 @@ constexpr int kWarmSteps = 14;                     // the coarse steps a cold he
 constexpr double kWarmStep = 0.3;                  // s: each of them
 constexpr int kStepsMost = 12;                     // steps a frame runs, the rest let go
 constexpr int64_t kMotionEvery = 6;                // steps between two uploads of the melt's motion
+constexpr double kFlightStep = 1.0 / 60;           // s: between two looks at the room over a drop
+constexpr double kDropSeen = 2000;                 // radii off: farther a drop is under a pixel
+constexpr double kDropStands = 1.5;                // a drop's reach over its middle, of its radius
 enum StepKind : uint8_t { kFirst, kRest, kWarm };  // `Lava::Lake::step_groups`
 
 struct GpuRaft {
@@ -152,13 +156,26 @@ void each_copy(const LavaPool& p, const FrameView& view, double x, double z, F&&
     for (int k = least(z0, wz); wz + k * kTile < z1; ++k) f(wx + i * kTile, wz + k * kTile);
 }
 
+// Whether a bubble of radius `size` at (x, z) has the room to swell: over its middle, and
+// where a floor's edge would cut its flank.
+bool swells_free(const LavaPool& p, double x, double z, double size) {
+  if (lava_room(p, x, z) < size) return false;
+  const double off = 0.7 * size;
+  const double ways[4][2] = {{off, 0}, {-off, 0}, {0, off}, {0, -off}};
+  return std::none_of(ways, ways + 4, [&](const double(&w)[2]) {
+    const double room = lava_room(p, x + w[0], z + w[1]);
+    return room > 0 && room < off;  // no room at all is a bank, which hides what is in it
+  });
+}
+
 void gather_blobs(const Lava::Lake& l, const FrameView& view, double now, LavaPool& p,
                   std::vector<LavaGpuBlob>& out) {
   p.first = static_cast<uint32_t>(out.size());
   for (const water::LavaBubble& b : l.lake.bubbles) {
     const double u = std::clamp((now - b.born) / b.swell, 0.0, 1.0);
     each_copy(p, view, b.x, b.z, [&](double x, double z) {
-      if (out.size() >= kLavaBlobsMost || !open_at(p, x, z)) return;
+      if (out.size() >= kLavaBlobsMost || !open_at(p, x, z) || !swells_free(p, x, z, b.size))
+        return;
       // It breathes as it swells: gas coming up under it in gulps.
       const double r = b.size * std::sqrt(u) * (1 + 0.05 * std::sin(9 * u * b.swell));
       LavaGpuBlob g{};
@@ -173,7 +190,11 @@ void gather_blobs(const Lava::Lake& l, const FrameView& view, double now, LavaPo
     const double fx = d.vx * s, fz = d.vz * s;
     const double y = d.vy * s - 0.5 * water::kLavaGravity * s * s;
     each_copy(p, view, d.x, d.z, [&](double x, double z) {
-      if (out.size() >= kLavaBlobsMost || !open_at(p, x, z) || !open_at(p, x + fx, z + fz)) return;
+      if (out.size() >= kLavaBlobsMost || !open_at(p, x, z) || !open_at(p, x + fx, z + fz) ||
+          !lava_drop_flies(p, d, x, z, s))
+        return;
+      const double to[3] = {x + fx - view.eye[0], p.level + y - view.eye[1], z + fz - view.eye[2]};
+      if (std::hypot(to[0], to[1], to[2]) > kDropSeen * d.size) return;
       LavaGpuBlob g{};
       put(g.at, x + fx, p.level + y, z + fz, d.size);
       put(g.go, d.vx, d.vy - water::kLavaGravity * s, d.vz, 1);
@@ -199,6 +220,30 @@ void make_skins(const Lava& lava, const gpu::PipelineSet& pipelines, wgpu::Compu
 }
 
 }  // namespace
+
+double lava_room(const LavaPool& p, double x, double z) {
+  constexpr double kOpen = 1e9;
+  if (p.tops == nullptr || p.tops_x <= 0 || p.tops_z <= 0) return kOpen;
+  const auto cell = [](double at, double low, double high, int n) {
+    return std::clamp(static_cast<int>((at - low) / (high - low) * n), 0, n - 1);
+  };
+  const int i = cell(x, p.box[0], p.box[2], p.tops_x), k = cell(z, p.box[1], p.box[3], p.tops_z);
+  const uint8_t top =
+      p.tops[static_cast<size_t>(k) * static_cast<size_t>(p.tops_x) + static_cast<size_t>(i)];
+  return top == kAirOpen ? kOpen : top * kAirTopStep;
+}
+
+bool lava_drop_flies(const LavaPool& p, const water::LavaDrop& d, double x, double z, double s) {
+  if (p.tops == nullptr) return true;
+  // At moments of its own clock, the one just ahead included, so every frame agrees.
+  const int last = static_cast<int>(std::ceil(std::min(s, d.down - d.t0) / kFlightStep));
+  for (int k = 0; k <= last; ++k) {
+    const double t = k * kFlightStep;
+    const double y = d.vy * t - 0.5 * water::kLavaGravity * t * t;
+    if (lava_room(p, x + d.vx * t, z + d.vz * t) < y + kDropStands * d.size) return false;
+  }
+  return true;
+}
 
 wgpu::Buffer make_grid_indices(gpu::Device& device, const char* label, uint32_t side) {
   std::vector<uint32_t> idx;

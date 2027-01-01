@@ -36,7 +36,9 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 // How many of each a frame has room for; what does not fit is left out, the newest first.
 constexpr uint32_t kEffectRoom = 48, kKeptRoom = 512, kLineRoom = 16;
 constexpr uint32_t kGibRoom = 6 * kQ3GibPieces, kPlumRoom = 8;
-constexpr uint32_t kShellRoom = 48;  // shells in flight or lying; the oldest make way
+constexpr uint32_t kShellRoom = 48;    // shells in flight or lying; the oldest make way
+constexpr int32_t kToldStepMs = 16;    // a film's pieces are stepped so far at a time
+constexpr int32_t kSplatLateMs = 250;  // and not heard of a strike longer ago than this
 constexpr int32_t kBurstMs = 600, kHalfSecondMs = 500;
 constexpr float kBallOff = 16;      // a ball of fire stands this far off its wall
 constexpr float kBloodRadius = 24;  // blood's picture, half its side
