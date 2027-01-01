@@ -89,6 +89,10 @@ constexpr float kFilmsTop = 100, kFilmsPitch = 30;
 // GAME SERVER: the rows' middle, and the maps' pictures two by two with a name under each.
 constexpr float kMapW = 128, kMapH = 96;
 constexpr double kFlamesRate = 30;  // the banner's pictures a second
+// How many times the game's own size they are at most, by the threads there are to fill them:
+// about 8 ms a picture either way.
+constexpr int kFlamesFine = 2, kFlamesFinest = 3;
+constexpr size_t kFlamesCrew = 8;
 // The player pages' figure: where the game's own stands, about 280 px tall (the figure is fitted
 // to the box's height, 64 units).
 constexpr ui::Rect kFlames{0, 0, 640, 120}, kFigure{395, 80, 240, 320};

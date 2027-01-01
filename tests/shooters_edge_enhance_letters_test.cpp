@@ -47,6 +47,26 @@ int side(const Image& img, int x, int end, int y) {
 
 }  // namespace
 
+TEST(the_cursor_is_an_arrowhead_with_straight_sides) {
+  // Quake's: seven rows that step out to a point and back, in the cell of the sheet's 13th sign.
+  Image sheet = clear(kSheet, kSheet);
+  const int cx = 13 * kCell, ends[] = {3, 5, 7, 7, 7, 5, 3};
+  for (int y = 0; y < 7; y++)
+    for (int x = 1; x < ends[y]; x++) put(sheet, cx + x, 1 + y);
+  const Image big = ge::classic::trace_glyph_sheet(sheet, 8);
+  const auto run = [&](int y) {
+    int n = 0;
+    for (int x = 0; x < kCell * 8; x++) n += alpha(big, cx * 8 + x, y) > 127;
+    return n;
+  };
+  for (int y = 10; y < 32; y++) CHECK(run(y + 1) >= run(y) && run(y + 1) <= run(y) + 3);
+  CHECK(run(32) > 40);
+  // Anything else there is a letter like the rest.
+  Image bar = clear(kSheet, kSheet);
+  for (int y = 1; y < 7; y++) put(bar, cx + 3, y);
+  CHECK(alpha(ge::classic::trace_glyph_sheet(bar, 8), (cx + 3) * 8 + 4, 24) == 255);
+}
+
 TEST(a_straight_stroke_stays_where_it_was) {
   // An upright stroke one texel wide in the cell of `I`.
   Image sheet = clear(kSheet, kSheet);
@@ -125,6 +145,43 @@ TEST(a_glyph_keeps_clear_of_its_neighbours) {
   }
   CHECK_MSG(alpha(big, c, y0 + side / 2) == 255 && alpha(big, c + side - 1, y0 + side / 2) == 255,
             "a rule meets the next one with no gap");
+}
+
+TEST(a_brown_letter_is_parted_as_its_white_twin) {
+  // A block of a letter with its shadow right of it, in both sets; the second's has a texel half
+  // way between the two, which alone would hide the gap they are parted at, and a stain.
+  Image sheet = clear(kSheet, kSheet);
+  const auto ink = [&sheet](int x, int y, int r, int g, int b) {
+    put(sheet, x, y);
+    uint8_t* p = &sheet.rgba[(size_t(y) * kSheet + size_t(x)) * 4];
+    p[0] = uint8_t(r), p[1] = uint8_t(g), p[2] = uint8_t(b);
+  };
+  for (const int set : {0, 128}) {
+    const int code = 'Q' + set, cx = (code % 16) * kCell, cy = (code / 16) * kCell;
+    for (int y = 1; y < 7; y++)
+      for (int x = 1; x < 7; x++) {
+        const bool letter = x < 5;
+        if (set == 0)
+          letter ? ink(cx + x, cy + y, 190, 190, 190) : ink(cx + x, cy + y, 50, 50, 50);
+        else
+          letter ? ink(cx + x, cy + y, 120, 70, 40) : ink(cx + x, cy + y, 40, 20, 10);
+      }
+    if (set != 0) ink(cx + 4, cy + 3, 78, 44, 24), ink(cx + 2, cy + 4, 70, 110, 40);
+  }
+  const Image big = ge::classic::trace_glyph_sheet(sheet, kScale);
+  const int code = 'Q' + 128, cx = (code % 16) * kCell * kScale, cy = (code / 16) * kCell * kScale;
+  const auto red = [&](int x, int y) {
+    return int(big.rgba[(size_t(cy + y) * size_t(big.width) + size_t(cx + x)) * 4]);
+  };
+  const auto green = [&](int x, int y) {
+    return int(big.rgba[(size_t(cy + y) * size_t(big.width) + size_t(cx + x)) * 4 + 1]);
+  };
+  for (int y = 2 * kScale; y < 6 * kScale; y++) {
+    int between = 0;  // pixels that are neither the letter nor its shadow
+    for (int x = 2 * kScale; x < 6 * kScale; x++) between += red(x, y) > 55 && red(x, y) < 90;
+    CHECK(between <= 2);
+  }
+  CHECK(red(2 * kScale + 2, 4 * kScale + 2) > green(2 * kScale + 2, 4 * kScale + 2));  // no stain
 }
 
 TEST(a_pattern_in_a_letter_stays) {

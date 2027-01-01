@@ -22,7 +22,8 @@ endif()
 add_library(ge_web STATIC ${GE_WEB_SOURCES})
 target_link_libraries(ge_web PUBLIC ge_core ge_input ge_net ge_vfs ge_mod)  # files by hash, packed
 if(GE_WEB)
-  target_link_libraries(ge_web PUBLIC ge_audio)  # the page's sound: the synth heard (page_audio)
+  # The page's sound: the synth heard (page_audio); the play bar the page's controls lie in.
+  target_link_libraries(ge_web PUBLIC ge_audio ge_ui)
 endif()
 
 ge_module(ge_web EXPORT web)

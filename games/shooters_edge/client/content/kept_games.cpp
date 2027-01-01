@@ -38,14 +38,15 @@ bool put_text(const fs::path& file, const std::string& text) {
   return out && (out << text) && out.flush();
 }
 
-// Whether a config's line sets one of the games' folders.
-bool sets_a_folder(std::string_view line) {
+// Whether a config's line sets one of the games' folders (`id` "": any game's).
+bool sets_a_folder(std::string_view line, std::string_view id) {
   std::vector<std::string> w = ge::console::tokenize(line);
   if (w.size() >= 2 && (w[0] == "set" || w[0] == "seta")) w.erase(w.begin());
-  return w.size() >= 2 && w[0].starts_with(basedir_setting(""));
+  return w.size() >= 2 &&
+         (id.empty() ? w[0].starts_with(basedir_setting("")) : w[0] == basedir_setting(id));
 }
 
-std::string without_folders(const std::string& text) {
+std::string without_folders(const std::string& text, std::string_view id = "") {
   std::string out;
   out.reserve(text.size());
   for (size_t at = 0; at < text.size();) {
@@ -53,9 +54,16 @@ std::string without_folders(const std::string& text) {
     const size_t end = nl == std::string::npos ? text.size() : nl + 1;
     const std::string_view line(text.data() + at, end - at);
     at = end;
-    if (!sets_a_folder(line)) out += line;
+    if (!sets_a_folder(line, id)) out += line;
   }
   return out;
+}
+
+// What a game's file says.
+std::string folder_text(const ge::classic::content::Profile& p, const std::string& folder) {
+  return "// The folder " + std::string(p.what) +
+         " is installed in. SELECT GAME and ADD GAME set it.\n" + basedir_setting(p.id) + " \"" +
+         folder + "\"\n";
 }
 
 }  // namespace
@@ -93,9 +101,7 @@ bool save_game_files(const ge::console::Cvars& cvars, const fs::path& series, bo
     const ge::console::Cvar* v = cvars.find(basedir_setting(p.id));
     // A game taken away keeps its file, saying so: an older config's line would bring it back.
     if (v == nullptr || (v->value.empty() && !fs::is_regular_file(files[i], ec))) continue;
-    if (!put_text(files[i], "// The folder " + std::string(p.what) +
-                                " is installed in. SELECT GAME and ADD GAME set it.\n" + v->name +
-                                " \"" + v->value + "\"\n")) {
+    if (!put_text(files[i], folder_text(p, v->value))) {
       *failed = files[i];
       return false;
     }
@@ -104,6 +110,21 @@ bool save_game_files(const ge::console::Cvars& cvars, const fs::path& series, bo
   if (put_text(series, without_folders(read_whole(series)))) return true;
   *failed = series;
   return false;
+}
+
+bool set_game_folder(const fs::path& series, std::string_view id, const std::string& folder,
+                     fs::path* failed) {
+  const std::vector<fs::path> files = game_files(series);
+  for (size_t i = 0; i < files.size(); i++) {
+    const ge::classic::content::Profile& p = ge::classic::content::kProfiles[i];
+    if (p.id != id) continue;
+    *failed = files[i];
+    if (!put_text(files[i], folder_text(p, folder))) return false;
+  }
+  std::error_code ec;
+  *failed = series;
+  return !fs::is_regular_file(series, ec) ||
+         put_text(series, without_folders(read_whole(series), id));
 }
 
 }  // namespace shooters_edge::client

@@ -23,6 +23,8 @@ places the pieces.
 | Classic plugin | `games/shooters_edge/classic/content/open.hpp` | The open calls every game shares: models by kind, sounds, map textures, maps, a full-colour picture by the kind its name ends in (`open_picture`); each takes the game's content row |
 | Brush plugin | `kits/bsp/jpeg.hpp` | The JPEG reader: sequential Huffman pictures to RGBA with fixed numbers, so a texel is the same byte on every machine |
 | Classic plugin | `games/shooters_edge/classic/content/import.hpp` | An install, mounted disc or disc image copied into `data/<id>/` |
+| Classic plugin | `games/shooters_edge/classic/content/known_packs.hpp` | Every released pack by size and SHA-256, and the parts of each game: which file, how badly it is needed, the maps that tell it |
+| Classic plugin | `games/shooters_edge/classic/content/find_games.hpp` | The games under any folder by what their files hold, each pack checked; the found ones copied in through the import |
 | Classic plugin | `games/shooters_edge/classic/content/soundtrack.hpp` | `music/trackNN.flac`, the manifest, tracks known by the SHA-256 of their samples |
 | Classic plugin | `games/shooters_edge/classic/content/downloads.hpp` | The two ends of a download: `served_origin` on the server, `keep_download` on the client |
 | Classic enhance | `games/shooters_edge/classic/content/profile.hpp` | THE CONTENT ROW: base and multiplayer folders, packs, asset kinds, palette, wad, start map, the full game's file, material words |
@@ -65,7 +67,10 @@ places the pieces.
 6. Downloads: the game's protocol keeps one message id for the origin, sends it only to a client
    that agreed (`download-origin` bit), and its client calls `keep_download`
    (`network.md` § Our extensions).
-7. Run every classic-enhance stage on the row and count each stage's files against the packs:
+7. The game's packs in `known_packs.cpp`: a row a released file (name, release, size, SHA-256, off
+   real installs) and a row a part (what the game lacks without it, its maps, a file only it has),
+   the mission packs' too. `secli games find` then tells the game, its version and what is missing.
+8. Run every classic-enhance stage on the row and count each stage's files against the packs:
    a stage that reports zero is a gap.
 
 ## Brought and left behind

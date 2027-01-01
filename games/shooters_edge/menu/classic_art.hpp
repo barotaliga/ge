@@ -131,6 +131,12 @@ struct ClassicArt {
   mutable int player_colours = -1;
 
   // A picture's size in classic pixels.
+  // A glyph sheet's cell, its texels across: the sheet tells its own scale, which an enhanced set's
+  // is finer than its pictures' `density`.
+  static float cell_of(const ge::ui::Image& sheet) { return static_cast<float>(sheet.width) / 16; }
+  // The density of a set whose sheet's copy is `sheet` times the pack's: the sheet's own up to 4,
+  // what the other pictures are enhanced to. 0 (no copy): the first picture's says.
+  static uint32_t density_beside(uint32_t sheet) { return sheet < 4 ? sheet : 4; }
   float width_of(const ge::ui::Image& img) const { return static_cast<float>(img.width) / density; }
   float height_of(const ge::ui::Image& img) const {
     return static_cast<float>(img.height) / density;

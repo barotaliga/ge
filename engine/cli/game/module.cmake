@@ -12,6 +12,7 @@ if(NOT DEFINED GE_HOST_TOOLS OR GE_HOST_TOOLS)
   target_link_libraries(ge_gamecli PUBLIC ge_core ge_console ge_net ge_server ge_hub ge_forward ge_account ge_toolkit ge_mod)
   # The skills `install-skills` carries (skills.cpp's table names each; the film guide is ge_movie's).
   ge_embed_binary(ge_gamecli kMoveScriptsSkill consumer-skills/move-scripts/SKILL.md)
+  ge_embed_binary(ge_gamecli kPlayerConfigSkill consumer-skills/player-config/SKILL.md)
 endif()
 
 ge_module(ge_gamecli EXPORT gamecli)
