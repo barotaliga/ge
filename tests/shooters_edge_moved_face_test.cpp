@@ -1,7 +1,7 @@
 // games/shooters_edge/client/figures/moved_face.hpp, on the engine's made-up head and man: a face a
-// film leaves alone is the model to the last point; a smile moves it and the mouth's inside is there
-// only while the lips are open; a bent arm takes what its hand holds along and leaves the other. And
-// each game's marks by file: every line reads, and stands for a file the game asks for.
+// film leaves alone is the model to the last point; a smile moves it and the mouth's inside is
+// there only while the lips are open; a bent arm takes what its hand holds along and leaves the
+// other. And each game's marks by file: every line reads, and stands for a file the game asks for.
 //
 // ge:summary Test: a film's expression worn on a figure, its bent arm, and each game's face marks
 // ge:keywords test moved-face wear_face bend_limbs hand_way front-face face-marks smile elbow
@@ -127,7 +127,8 @@ TEST(what_a_hand_holds_goes_with_the_bent_arm) {
   // Nothing asked, nothing touched.
   at = stood;
   CHECK(!cl::bend_limbs(body, {}, at, normals));
-  CHECK(std::ranges::equal(at, stood, [](const Vec3& a, const Vec3& b) { return apart(a, b) == 0; }));
+  CHECK(
+      std::ranges::equal(at, stood, [](const Vec3& a, const Vec3& b) { return apart(a, b) == 0; }));
 }
 
 TEST(every_games_marks_read) {
@@ -140,8 +141,8 @@ TEST(every_games_marks_read) {
     if (ok) CHECK(read[0].eye[0][1] > read[0].mouth[0][1] && read[0].mouth[0][1] > read[0].chin[1]);
   };
   for (const char* m : {"progs/player.mdl", "progs/soldier.mdl"}) reads(cl::q1_front_face(m));
-  for (const char* m : {"players/male/tris.md2", "players/female/tris.md2",
-                        "models/monsters/gunner/tris.md2"})
+  for (const char* m :
+       {"players/male/tris.md2", "players/female/tris.md2", "models/monsters/gunner/tris.md2"})
     reads(cl::q2_front_face(m));
   for (const char* m : {"sarge", "major", "grunt"})
     reads(cl::q3_front_face("models/players/" + std::string(m) + "/head.md3"));

@@ -52,7 +52,7 @@ struct WornFace {
   const ge::face::Face* face = nullptr;
   ge::face::Expression on;
   ge::face::Patch patch;
-  std::vector<float> at, normals;                // three each, a corner of `patch`
+  std::vector<float> at, normals;              // three each, a corner of `patch`
   std::vector<float> mouth_at, mouth_normals;  // of `mouth_mesh`; all in one place while shut
 };
 void wear_face(WornFace& worn, const ge::face::Face& face, const ge::face::Expression& on,

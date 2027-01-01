@@ -191,7 +191,7 @@ struct Figure {
   cc::Q3FigureFiles files;
   ca::Q3FigureLook look;
   Size size;
-  uint32_t fallen = 0;  // its row of the fallen's looks
+  uint32_t fallen = 0;              // its row of the fallen's looks
   std::unique_ptr<Q3HeadCut> head;  // its face cut for a film; null: none marked
 };
 

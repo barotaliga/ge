@@ -167,7 +167,8 @@ bool Q3Things::read(const ThingsRead& r) {
     if (!lent_) {
       const cc::Q3FigureAsk ask = cc::q3_figure_ask_of(fig.key);
       const std::string head = ask.head_model.empty() ? ask.model : ask.head_model;
-      fig.head = moved_figures_.read(r, fig.files, fig.look, "models/players/" + head + "/head.md3");
+      fig.head =
+          moved_figures_.read(r, fig.files, fig.look, "models/players/" + head + "/head.md3");
     }
     fig.size += q3_size_of(fig.head != nullptr ? fig.head->model : fig.files.head);
     figure_size_ = figure_size_.larger(fig.size);

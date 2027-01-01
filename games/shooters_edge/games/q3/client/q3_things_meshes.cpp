@@ -269,8 +269,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     return;
   }
   looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
-  add_held(f, fig, on, fig.moved != nullptr ? gun : at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
-           pose.torso_back, memory, scene.time_ms);
+  add_held(f, fig, on, fig.moved != nullptr ? gun : at.torso, look->files.torso, pose.torso_before,
+           pose.torso_frame, pose.torso_back, memory, scene.time_ms);
   casts(at.legs);
 }
 

@@ -89,8 +89,7 @@ void pack(std::span<const float> at, std::span<const float> normal, std::vector<
 void write(ge::gpu::Device* d, WorldModels& m, size_t place, uint32_t frame) {
   TalkPool& pool = m.talking;
   if (d == nullptr || !m.has_morph || !m.morph.vertices) return;
-  const uint64_t points =
-      place < size_t(kTalkingPlaces) ? pool.points : mouth_mesh().uv.size() / 2;
+  const uint64_t points = place < size_t(kTalkingPlaces) ? pool.points : mouth_mesh().uv.size() / 2;
   d->queue.WriteBuffer(m.morph.vertices, (pool.vertex_at[place] + points * frame) * kVertexBytes,
                        pool.packed.data(), pool.packed.size() * sizeof(uint32_t));
 }

@@ -24,9 +24,7 @@ using ge::detail::sub;
 
 namespace {
 
-bool same(const gf::Expression& a, const gf::Expression& b) {
-  return gf::still(gf::add(a, b, -1));
-}
+bool same(const gf::Expression& a, const gf::Expression& b) { return gf::still(gf::add(a, b, -1)); }
 
 // What every opened mouth holds: taken from the engine's own head, as they are all hung alike.
 struct Mouth {
@@ -103,9 +101,7 @@ void wear_face(WornFace& worn, const gf::Face& face, const gf::Expression& on,
   }
 }
 
-Vec3 HandWay::at(const Vec3& p) const {
-  return add(to, ge::core::rotate(turn, sub(p, from)));
-}
+Vec3 HandWay::at(const Vec3& p) const { return add(to, ge::core::rotate(turn, sub(p, from))); }
 Vec3 HandWay::way(const Vec3& d) const { return ge::core::rotate(turn, d); }
 
 bool bend_limbs(const Makeup& body, std::span<const rd::Bent> limbs, std::vector<Vec3>& at,

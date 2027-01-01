@@ -18,8 +18,8 @@
 #include <vector>
 
 #include "gpu/device.hpp"
-#include "render/morph.hpp"
 #include "morph/model.hpp"
+#include "render/morph.hpp"
 #include "shooters_edge/client/figures/moved_face.hpp"
 #include "shooters_edge/client/figures/talking_face.hpp"
 
@@ -31,10 +31,10 @@ struct WorldModels;
 
 // Whose face is in a place, and the frames that hold it now and in the picture before.
 struct TalkMesh {
-  int entity = 0;                          // 0: nobody's
-  const FaceMesh* face = nullptr;          // what its triangles are: these, or
+  int entity = 0;                         // 0: nobody's
+  const FaceMesh* face = nullptr;         // what its triangles are: these, or
   const ge::face::Face* front = nullptr;  // its painted face's own, or with neither the model's
-  uint32_t rest = 0;                       // the model whose skin it wears
+  uint32_t rest = 0;                      // the model whose skin it wears
   uint64_t picture = 0;
   uint32_t now = 1, last = 1;
   WornFace worn;          // `front`'s
