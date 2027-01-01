@@ -49,7 +49,8 @@ void take_server_files(const fs::path& install, const fs::path& home) {
                                                          "friends.log", "account.key"};
   std::error_code ec;
   for (const fs::directory_entry& game : fs::directory_iterator(install, ec)) {
-    const fs::path from = game.path(), to = home / from.filename();
+    const fs::path& from = game.path();
+    const fs::path to = home / from.filename();
     if (from.filename() == content::kHomeFolder) continue;
     std::error_code no;
     if (!fs::exists(to / "server.key", no)) copy_missing(from / "server.key", to / "server.key");

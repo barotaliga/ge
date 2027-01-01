@@ -18,7 +18,8 @@
 // Each program fills the list once its folders are known (client/content/game_home_setup.hpp).
 //
 // ge:summary Where what is written for a game goes: the se/ folder in a player's own install
-// ge:keywords game-homes se-folder kept_path kept_root cache_root_for portable carried install-folder writes
+// ge:keywords game-homes se-folder kept_root
+// ge:keywords kept_path cache_root_for portable carried install-folder writes
 // ge:skill classic
 // ge:test tests/shooters_edge_game_homes_test.cpp
 #pragma once
