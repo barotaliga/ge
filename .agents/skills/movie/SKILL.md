@@ -28,6 +28,8 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 | `soundtrack`, `words` | Cues on the synth; the fade, bars and text over the picture, `.srt` |
 | `film`, `pack`, `pack_list`, `deck` | Saved as a video; the `.gesz`; its `files.sha256`; the console commands |
 | `shots` | Which times to look at; stills and the labelled sheet |
+| `lens` | The field of view, turned for an upright picture; a shot of several kept whole |
+| `hits` | Deaths by a shot that never came near whoever died |
 | `practice` | A made-up hall, a film and a recording, for the lab and the tests |
 
 ## Rules
@@ -59,3 +61,7 @@ lines come from `moment_at`, the recording's players and `drawn` (what goes off 
 
 `movie_save` on Linux makes AV1 with Opus, which many phones do not open: before sending such a film to
 a person, turn it into H.264 with AAC by the `ffmpeg` line in docs/movies.md § Saving it.
+
+**Upright** (`Script::upright`, sizes from `capture/phone.hpp`) is the same film with the camera turned
+on its side. After a change to cameras or words, draw a film's cuts both ways (`movie_sheet <film> cuts`
+and with `upright`) and run `movie_trace` both ways. Text there is a share of the WIDTH.

@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "capture/phone.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
 
@@ -69,6 +70,8 @@ Frame frame_of(double picture, int width, int height) {
 
 namespace {
 
+constexpr auto kClearWide = static_cast<float>(1 - 2 * capture::kCovered.side);
+
 ui::Color color_of(const Tint& t, double alpha) {
   return {t.r, t.g, t.b, static_cast<float>(alpha)};
 }
@@ -87,6 +90,10 @@ struct Painter {
   ui::DrawList& list;
   Frame f;
   const Over& over;
+  // For a phone: sizes are shares of its width (what was the height, the camera being turned), and
+  // all stays clear of what the sites lay over the picture (capture/phone.hpp).
+  bool up = f.h > f.w;
+  float unit = up ? f.w : f.h;
 
   // `x` the row's left edge.
   void row(const Letters& font, float x, float baseline, const std::string& text, float size,
@@ -107,8 +114,9 @@ struct Painter {
     const ui::Image* image = over.art ? over.art->picture(flat.block->what->picture) : nullptr;
     if (!image) return;
     const double size = flat.block->what->style.size > 0 ? flat.block->what->style.size : 0.5;
-    const float h = f.h * static_cast<float>(size * flat.scale);
-    const float w = h * static_cast<float>(image->width) / static_cast<float>(image->height);
+    float h = unit * static_cast<float>(size * flat.scale);
+    float w = h * static_cast<float>(image->width) / static_cast<float>(image->height);
+    if (const float most = f.w * kClearWide; up && w > most) h *= most / w, w = most;
     const Align align = flat.block->what->align;
     ui::Box box;
     box.rect = {align == Align::left    ? x
@@ -121,10 +129,30 @@ struct Painter {
     list.box(box);
   }
 
+  // What a title's size is taken by so that its longest row fits an upright picture: down to 0.6,
+  // past which it is broken into rows, and then as far as its longest word needs.
+  float fitting(const BlockLine& b, const Letters& font, float size) const {
+    const float most = f.w * kClearWide;
+    float row = 0, word = 0;
+    for (const TextRow& r : b.rows) {
+      for (const std::string* text : {&r.text, &r.right}) {
+        row = std::max(row, font.advance(*text, size));
+        for (size_t i = 0; i < text->size();) {
+          const size_t end = std::min(text->find(' ', i), text->size());
+          word = std::max(word, font.advance(text->substr(i, end - i), size));
+          i = end + 1;
+        }
+      }
+    }
+    const float whole = row > most ? std::max(0.6f, most / row) : 1;
+    return word * whole > most ? most / word : whole;
+  }
+
   void flat(const Flat& flat) const {
     const BlockLine& b = *flat.block->what;
     const float x = f.x + f.w * static_cast<float>(b.x + flat.dx);
-    float y = f.y + f.h * static_cast<float>(b.y + (b.rolls ? 0 : flat.dy));
+    float y = f.y + f.h * static_cast<float>((up ? capture::clear_y(b.y) : b.y) +
+                                             (b.rolls ? 0 : flat.dy));
     if (!b.picture.empty()) return picture(flat, x, y);
     const TextStyle film = over.art ? over.art->titles() : TextStyle{};
     const Letters font = letters(b.style, film);
@@ -133,18 +161,31 @@ struct Painter {
                          : b.rolls        ? 0.055
                          : film.size > 0  ? film.size
                                           : 0.11;
-    const float size = f.h * static_cast<float>(share * flat.scale);
+    const float whole = unit * static_cast<float>(share);
+    const float size = whole * static_cast<float>(flat.scale) * (up ? fitting(b, font, whole) : 1);
     const float gap = size * 0.4f, line = b.rolls ? size * 1.35f : size;
     struct Set {
       std::string left, right;
+      double shown = 1;
     };
     std::vector<Set> rows;
+    const auto blank = [&] { return !rows.empty() && rows.back().left.empty(); };
+    const float room = f.w * (up ? kClearWide * static_cast<float>(flat.scale) + 0.01f : 0.9f);
     for (const TextRow& r : b.rows) {
+      if (up && !r.right.empty()) {  // no room for two columns: one under the other
+        for (std::string& part : rows_of(font, r.text, size, room))
+          rows.push_back({std::move(part), "", 0.75});
+        for (std::string& part : rows_of(font, r.right, size, room))
+          rows.push_back({std::move(part), ""});
+        rows.push_back({});
+        continue;
+      }
       if (!r.right.empty()) {
         rows.push_back({r.text, r.right});
         continue;
       }
-      for (std::string& part : rows_of(font, r.text, size, f.w * 0.9f))
+      if (up && r.text.empty() && blank()) continue;
+      for (std::string& part : rows_of(font, r.text, size, room))
         rows.push_back({std::move(part), ""});
     }
     const float tall = line * static_cast<float>(rows.size());
@@ -165,7 +206,7 @@ struct Painter {
               b.align == Align::left    ? x
               : b.align == Align::right ? x - w
                                         : x - w / 2,
-              baseline, left, size, tint, flat.alpha);
+              baseline, left, size, tint, flat.alpha * r.shown);
         }
       }
       baseline += line;
@@ -209,11 +250,12 @@ struct Painter {
   void subtitles(const std::vector<const Subtitle*>& words) const {
     const TextStyle film = over.art ? over.art->subtitles() : TextStyle{};
     const Letters font = letters({}, film);
-    const float size = f.h * static_cast<float>(film.size > 0 ? film.size : 0.058);
-    float foot = f.y + f.h * 0.94f;
+    const float size = unit * static_cast<float>(film.size > 0 ? film.size : 0.058);
+    float foot = f.y + f.h * (up ? static_cast<float>(1 - capture::kCovered.foot) : 0.94f);
+    const float room = f.w * (up ? static_cast<float>(1 - 2 * capture::kCovered.buttons) : 0.86f);
     // The newest lowest, each on its own rows.
     for (size_t i = words.size(); i-- > 0;) {
-      const std::vector<std::string> rows = rows_of(font, words[i]->text, size, f.w * 0.86f);
+      const std::vector<std::string> rows = rows_of(font, words[i]->text, size, room);
       float baseline = foot - static_cast<float>(rows.size() - 1) * size;
       foot = baseline - size * 1.15f;
       for (const std::string& r : rows) {
