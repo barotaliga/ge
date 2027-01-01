@@ -138,6 +138,7 @@ TEST(a_seat_is_not_lost_to_a_light_hardly_brighter) {
   // stays until the other is well past it.
   const auto round = [&](GuestSeats& seats, double a, double b) {
     std::vector<DynamicLight> l;
+    l.reserve(ge::render::kRelightGuests + 1);
     for (int i = 0; i < int(ge::render::kRelightGuests) - 1; i++)
       l.push_back(light_at(i * 0.1, 50, 100 + i));
     l.push_back(light_at(2, a, 1));
