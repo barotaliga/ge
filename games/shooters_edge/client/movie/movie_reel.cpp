@@ -516,6 +516,15 @@ bool MovieReel::things(const gm::Plan& plan, const gm::Moment& moment, int eyes,
         unheard);
   }
   o.trace.take(*at.seen, *at.read, at.at_s, at.slot, cast().cast, *game_.adapter, *o.from, out);
+  DemoFx staged;
+  if (o.set != nullptr)
+    demo_fx_frame(*at.seen, staged);
+  else
+    demo_missiles_at(*at.seen, o.demo_fx);
+  std::vector<ThingsTrace::Flying> flying;
+  for (const Missile& m : o.set != nullptr ? staged.missiles : o.demo_fx.missiles)
+    flying.push_back({.entity = m.entity, .at = m.origin});
+  o.trace.tails(flying, out);
   o.shown_s = at.at_s;
   return true;
 }

@@ -221,6 +221,25 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
 }
 
+// A missile's tail starts where it is drawn and points along its way, up as well.
+TEST(a_trace_tells_where_a_missile_trails) {
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> out;
+  cl::ThingsTrace::Flying m{.entity = 7, .at = {}};
+  for (int i = 0; i < 3; i++) {
+    m.at = {float(i) * 6, 0, float(i) * 8};
+    out.assign(1, {});
+    out[0].name = "#7 missile";
+    trace.tails(std::span(&m, 1), out);
+    CHECK(out[0].tail.has_value() == (i > 0));
+  }
+  CHECK(out[0].tail->pos.x == 12 && out[0].tail->pos.y == 16);
+  CHECK(std::fabs(out[0].tail->yaw - ge::core::kPi / 2) < 1e-5);
+  CHECK(std::fabs(std::sin(out[0].tail->pitch) - 0.8) < 1e-5);
+  trace.cut();
+  trace.tails(std::span(&m, 1), out);
+}
+
 TEST(a_trace_knows_what_has_feet) {
   cl::DemoState s = level();
   s.models.insert(s.models.end(), {"progs/ogre.mdl", "progs/missile.mdl"});
