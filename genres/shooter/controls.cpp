@@ -396,6 +396,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
 
 namespace {
 
+constexpr int64_t kPartsBackNs = 1'000'000'000;  // longer than a frame (Controls::parts_back_ns)
+
 // Each move and turn key's share of the time since the last read (Controls::held_parts).
 void take_parts(Controls& c, Moves& m, int64_t now_ns) {
   const int64_t now = c.played_at_ns != 0 ? c.played_at_ns
@@ -403,6 +405,11 @@ void take_parts(Controls& c, Moves& m, int64_t now_ns) {
                                           : console::steady_now_ns();
   const int64_t since = c.parts_read_ns > 0 ? now - c.parts_read_ns : 0;
   c.parts_read_ns = now;
+  // A played frame's key times count back from its end, and it is as long as it was recorded: a
+  // key held into it had been down for that long less what it was let go before the end.
+  const bool played = c.played_at_ns != 0 && c.played_long_ns > 0;
+  const int64_t of = played ? c.played_long_ns : since;
+  const int64_t back = std::exchange(c.parts_back_ns, played ? kPartsBackNs : 0);
   const ControlButtons& b = c.buttons;
   size_t key = 0;
   const auto part = [&](console::Button* p, bool& held, float& share) {
@@ -410,14 +417,9 @@ void take_parts(Controls& c, Moves& m, int64_t now_ns) {
     if (p == nullptr) return;
     int64_t ns = p->take_held_ns(now);
     const bool from_the_start = std::exchange(was, p->down());
+    if (p->down()) p->down_at_ns = now - c.parts_back_ns;
     if (since <= 0) return;  // the first read: what is held reads whole
-    int64_t of = since;
-    if (c.played_at_ns != 0 && c.played_long_ns > 0) {
-      // A key's times count back from the frame's end; one held into the frame is short by what
-      // it was let go before that.
-      of = c.played_long_ns;
-      if (from_the_start) ns += of - since;
-    }
+    if (from_the_start) ns += of - since - back;
     share =
         static_cast<float>(std::clamp(static_cast<double>(ns) / static_cast<double>(of), 0.0, 1.0));
     held = share > 0;
@@ -645,6 +647,7 @@ MoveCmd read_controls(const Moves& m, const input::InputState& in, const Control
   // is bound to +speed.
   const bool run = c.run != m.speed;
   const auto speed = [&](int walk) {
+    if (c.whole_key > 0) return run ? c.whole_key : c.whole_key / 2;
     const double v = run ? walk * c.move_speed_key : walk;
     return static_cast<int>(std::clamp(v, -32767.0, 32767.0));
   };

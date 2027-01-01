@@ -25,6 +25,7 @@
 #include "shooters_edge/games/q3/client/q3_music.hpp"
 #include "shooters_edge/games/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/games/q3/hud/q3_roster.hpp"
+#include "shooters_edge/games/q3/net/q3_remote.hpp"
 
 namespace shooters_edge::client {
 namespace con = ge::console;
@@ -34,8 +35,8 @@ using hud::kQ3FieldWidth;
 extern const ClientModule q3_client_module;
 
 // The game's mouse move a step (m_forward, m_side) is in its command's unit, a 127th of a held
-// key; the move's own setting is in the hands' unit, a held key 320 (games/q3/net/q3_remote.cpp).
-inline constexpr double kQ3MouseMoveScale = 320.0 / 127.0;
+// key; the move's own setting is in the hands' unit, a held key `kQ3WholeKey`.
+inline constexpr double kQ3MouseMoveScale = net::kQ3WholeKey / 127.0;
 // m_forward and m_side in the game's unit, written to the move's settings in theirs.
 void add_q3_mouse_moves(con::Cvars& v);
 

@@ -51,11 +51,21 @@ template <class Says, class With>
 int change_line(Ctx& ctx, Player& p, Says says, With with, const std::string& what,
                 const std::string& instead) {
   Player::File file;
-  if (ctx.has("file")) {
-    file.path = config_to_write(ctx, p, ctx.flag("file"));
+  const std::string& game = p.console->cvars().scope();
+  const bool one_game = ctx.has("one-game");
+  if (one_game && game.empty())
+    return refuse(ctx, 2, "--one-game is for where several games share a config", "leave it out");
+  if (ctx.has("file") || one_game) {
+    if (ctx.has("file"))
+      file.path = config_to_write(ctx, p, ctx.flag("file"));
+    else
+      file.path = ctx.places.own.empty() ? p.files[p.written].path : fs::path(ctx.places.own);
     if (file.path.empty())
       return refuse(ctx, 2, "--file=" + ctx.flag("file") + " leads out of the configs' folder",
                     "name a config (--file=duel), or give its whole path");
+    // The game's own beside a shared one (console/cfg.hpp, `game_file`), read with it by that game.
+    if (const std::string own = con::game_file(file.path.string(), game); one_game && !own.empty())
+      file.path = own;
     file.there = read_text(file.path, file.text);
   } else {
     size_t at = p.written;
@@ -72,12 +82,24 @@ int change_line(Ctx& ctx, Player& p, Says says, With with, const std::string& wh
   if (ctx.side == Side::client && !ctx.has("file") &&
       read_text(p.dir / con::kAutoexecFile, autoexec) && says(autoexec))
     next = "autoexec.cfg says it too and wins at the start: change it there (--file=autoexec)";
+  if (next.empty() && ctx.side == Side::client && !game.empty() && !one_game &&
+      !con::game_file(file.path.string(), game).empty())
+    next = "every game here that reads this config gets it; --one-game is for the one game only";
+  const std::string title = ctx.places.game.empty() ? game : ctx.places.game;
+  // The game's own saves go to its own config once it has one (docs/console.md § Startup).
+  if (next.empty() && one_game && !ctx.has("file") && !file.there)
+    next = title + " has a config of its own now: what the player changes in it is saved there";
   return answer(ctx,
                 json_obj({{"file", json_str(file.path.string())},
+                          {"game", json_str(one_game ? game : "")},
                           {"changed", core::json_bool(text != file.text)},
                           {"backup", json_str(backup)}}),
-                what + " in " + file.path.string(),
-                text == file.text ? "it said so already" : side_takes(ctx, ""), next);
+                what + (one_game ? ", for " + title + " only," : "") + " in " + file.path.string(),
+                text == file.text ? "it said so already"
+                : ctx.has("file") && ctx.side == Side::client
+                    ? "the game reads it when it runs this config"
+                    : side_takes(ctx, ""),
+                next);
 }
 
 // How a server or the hub is started on a config of its own.
@@ -136,20 +158,23 @@ int cmd_config_save(Ctx& ctx) {
     return refuse(ctx, 2, file + " is read at every start; a saved config takes a name of its own",
                   cli(ctx) + " config save duel");
   std::string backup, error;
-  if (!there.empty()) {
-    if (!ctx.has("force"))
-      return refuse(ctx, 1, there.string() + " is there already",
-                    "take another name, or --force writes over it (a backup is kept)");
-    if (!keep_backup(ctx, there, backup, error))
-      return refuse(ctx, 1, error + ", so nothing was changed", "check the folder's permissions");
-  }
-  if (ctx.side != Side::client) return save_side(ctx, config_to_write(ctx, p, name), backup);
+  if (!there.empty() && !ctx.has("force"))
+    return refuse(ctx, 1, there.string() + " is there already",
+                  "take another name, or --force writes over it (a backup is kept)");
+  const fs::path goes = config_to_write(ctx, p, name);
+  if ((!there.empty() || ctx.side != Side::client) && !keep_backup(ctx, goes, backup, error))
+    return refuse(ctx, 1, error + ", so nothing was changed", "check the folder's permissions");
+  if (ctx.side != Side::client) return save_side(ctx, goes, backup);
   Asked a;
-  if (const int rc = ask_game(ctx, {"cfg_save " + quoted(name)}, true, a); rc != 0) return rc;
+  if (const int rc = ask_game(ctx, {"cfg_save " + quoted(goes.filename().string())}, true, a);
+      rc != 0)
+    return rc;
   const fs::path written = find_config(ctx, p, name);
   if (written.empty())
     return refuse(ctx, 1, std::string(ctx.spec.title) + " wrote no config called " + name,
                   cli(ctx) + " logs settings-report");
+  // A new one is undone by taking it away again; one that could not be noted is saved all the same.
+  if (there.empty()) keep_backup(ctx, written, backup, error, true);
   return answer(ctx, json_obj({{"file", json_str(written.string())}, {"backup", json_str(backup)}}),
                 "the active config is saved as " + written.string(),
                 "`cfg_load " + name + "` in the game's console loads it",
@@ -178,7 +203,9 @@ int cmd_config_use(Ctx& ctx) {
   std::vector<std::string> ids;
   if (const int rc = keep_all(ctx, p, ids); rc != 0) return rc;
   Asked a;
-  if (const int rc = ask_game(ctx, {"cfg_load " + quoted(name), "cfg_save"}, true, a); rc != 0)
+  if (const int rc =
+          ask_game(ctx, {"cfg_load " + quoted(name_to_load(ctx, p, name)), "cfg_save"}, true, a);
+      rc != 0)
     return rc;
   std::string next =
       ids.empty() ? "" : cli(ctx) + " config backups, then config restore, puts it back";
@@ -268,8 +295,9 @@ int cmd_config_backups(Ctx& ctx) {
   for (const Backup& b : backups(ctx)) {
     rows.push_back(json_obj({{"id", json_str(b.id)},
                              {"file", json_str(b.file.string())},
+                             {"there_was_none", core::json_bool(b.none)},
                              {"backup", json_str(b.kept.string())}}));
-    text += b.id + "  " + b.file.string() + "\n";
+    text += b.id + "  " + b.file.string() + (b.none ? "  (not there yet)" : "") + "\n";
   }
   return answer(
       ctx, json_obj({{"backups", json_arr(rows)}}), text,
@@ -284,6 +312,20 @@ int cmd_config_restore(Ctx& ctx) {
   for (const Backup& b : backups(ctx)) {
     if (b.id != ctx.words[0]) continue;
     std::string text, backup;
+    if (b.none) {
+      if (const int rc = refuse_while_running(ctx, b.file, ""); rc != 0) return rc;
+      std::error_code ec;
+      std::string error;
+      if (!keep_backup(ctx, b.file, backup, error))
+        return refuse(ctx, 1, error + ", so nothing was changed", "check the folder's permissions");
+      fs::remove(b.file, ec);
+      if (ec)
+        return refuse(ctx, 1, b.file.string() + " cannot be taken away", "check its permissions");
+      return answer(ctx,
+                    json_obj({{"file", json_str(b.file.string())}, {"backup", json_str(backup)}}),
+                    b.file.string() + " is gone again, as it was at " + b.id,
+                    "what it held until now is backup " + backup, "");
+    }
     if (!read_text(b.kept, text))
       return refuse(ctx, 1, b.kept.string() + " cannot be read", cli(ctx) + " config backups");
     if (const int rc = write_config(ctx, b.file, text, "", backup); rc != 0) return rc;

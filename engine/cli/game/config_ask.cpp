@@ -6,6 +6,7 @@
 // ge:test tests/gamecli_config_test.cpp
 #include "cli/game/config_ask.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <string>
@@ -53,12 +54,21 @@ bool read_back(const fs::path& file, con::Report& out, std::string& error) {
   return con::read_report(text, out, error);
 }
 
+// The commands of the last report of this game: a report that holds nothing else.
+fs::path commands_file(const Ctx& ctx) {
+  std::string name = "commands-";
+  for (const char c : ctx.places.game.empty() ? std::string(ctx.spec.game) : ctx.places.game)
+    name += std::isalnum(static_cast<unsigned char>(c)) != 0 ? c : '-';
+  return fs::path(ctx.places.state) / (con::lower(name) + ".json");
+}
+
 int ask_window(Ctx& ctx, const std::string& program, const std::vector<std::string>& lines,
-               Asked& out) {
+               bool writes, Asked& out) {
   const Scratch scratch(ctx);
   const fs::path now = scratch.dir / "now.json", then = scratch.dir / "then.json",
                  ask = scratch.dir / "ask.txt";
   std::string text = "cfg_report " + quoted(now.generic_string()) + "\n";
+  if (!lines.empty() && !writes) text += std::string(con::kNothingSaved) + "\n";
   for (const std::string& l : lines) text += l + "\n";
   if (!lines.empty()) text += "cfg_report " + quoted(then.generic_string()) + "\n";
   std::error_code ec;
@@ -90,6 +100,9 @@ int ask_window(Ctx& ctx, const std::string& program, const std::vector<std::stri
     return refuse(ctx, 1,
                   std::string(ctx.spec.title) + " could not say what its settings are: " + error,
                   read_log);
+  con::Report commands;
+  commands.commands = out.now.commands;
+  core::replace_file(commands_file(ctx), con::report_json(commands));
   return 0;
 }
 
@@ -114,6 +127,7 @@ int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
   order.push_back({Kind::command_line, {}, {}});
   con::start(c, order, con::tokenize(ctx.flag("args")));
   out.now = con::make_report(c);
+  con::hold_saves(c);
   for (const std::string& l : lines) c.execute(l);
   if (!lines.empty()) out.then = con::make_report(c);
   out.from_game = false;
@@ -132,6 +146,7 @@ int ask_side(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
   out.now = con::make_report(c);
   if (lines.empty()) return 0;
   c.set_search_path(config_folders(ctx));
+  con::hold_saves(c);
   for (const std::string& l : lines) c.execute(l);
   c.cvars().apply_latched();  // as if started on it: nothing waits for a new map
   out.then = con::make_report(c);
@@ -149,8 +164,22 @@ void have_catalog_written(Ctx& ctx) {
     return;
   const std::string said = ctx.out;
   Asked a;
-  ask_window(ctx, program, {}, a);
+  ask_window(ctx, program, {}, false, a);
   ctx.out = said;
+}
+
+std::vector<con::ReportCommand> game_commands(Ctx& ctx) {
+  const std::string program = window_path(ctx);
+  std::error_code ec;
+  if (!need_places(ctx) || ctx.spec.report_words == nullptr || ctx.spec.window[0] == '\0' ||
+      !fs::exists(program, ec))
+    return {};
+  const fs::path file = commands_file(ctx);
+  if (!fs::exists(file, ec) || fs::last_write_time(file, ec) < fs::last_write_time(program, ec))
+    have_catalog_written(ctx);
+  con::Report kept;
+  std::string error;
+  return read_back(file, kept, error) ? kept.commands : std::vector<con::ReportCommand>();
 }
 
 namespace {
@@ -161,7 +190,7 @@ int ask(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& 
   const std::string program = window_path(ctx);
   std::error_code ec;
   const bool can = ctx.spec.report_words != nullptr && ctx.spec.window[0] != '\0';
-  if (can && fs::exists(program, ec)) return ask_window(ctx, program, lines, out);
+  if (can && fs::exists(program, ec)) return ask_window(ctx, program, lines, only_game, out);
   if (only_game)
     return refuse(ctx, 1,
                   can ? "the game writes its own configs, and " + program + " is not there"
@@ -180,6 +209,12 @@ void put_over(std::string& text, const std::string& value) {
 
 // The passwords of a report hidden (player_config.hpp § PASSWORDS).
 void hide_passwords(con::Report& r) {
+  for (con::ReportRan& x : r.ran)
+    for (const std::string& w : con::tokenize(x.text))
+      if (secret_name(w)) {
+        x.text = x.name + " (hidden)";
+        break;
+      }
   for (con::ReportSetting& s : r.settings) {
     if (!secret_name(s.name)) continue;
     std::vector<std::string*> values = {&s.value, &s.waiting};
