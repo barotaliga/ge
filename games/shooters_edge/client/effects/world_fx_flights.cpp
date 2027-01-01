@@ -112,6 +112,8 @@ constexpr double kHeldS = 0.3;   // a piece still longer than this has come to r
 
 // A shot this many units back from its last place, against its way, is another shot in its number.
 constexpr float kNextShotU = 24;
+constexpr float kWayU = 4;           // a missile's way is read over this much of its flight
+constexpr float kFirstWayU = 0.5f;   // ... and over this much the first time, to know one at all
 constexpr double kGlobBack = 1.25;   // a glob's back behind its middle, its radii
 constexpr double kNozzleM = 0.35;    // a rocket's nozzle behind its middle
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own
@@ -501,14 +503,24 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       next_shot =
           !m.grenade && len > kNextShotU && d.x * was_dir.x + d.y * was_dir.y + d.z * was_dir.z < 0;
       if (next_shot) s.orbs.erase(m.entity);
-      s.flights_next[m.entity] = {m.origin,
-                                  next_shot    ? sh::Vec3f{0, 0, 0}
-                                  : len > 0.5f ? sh::Vec3f{d.x / len, d.y / len, d.z / len}
-                                               : was_dir,
-                                  !m.rocket && !m.bolt && !m.bfg, m.grenade, m.plasma};
+      // Its way, read over a stretch long enough for it: the last frame's step alone is a few
+      // hundredths of a unit in slow motion, and turned by whatever a place is rounded to.
+      FxState::Flight now{m.origin,  was_dir,  !m.rocket && !m.bolt && !m.bfg,
+                          m.grenade, m.plasma, f->second.from};
+      const sh::Vec3f flown = m.origin - now.from;
+      const float far = ge::shooter::length(flown);
+      const bool known = was_dir.x != 0 || was_dir.y != 0 || was_dir.z != 0;
+      if (next_shot) {
+        now.dir = {0, 0, 0};
+        now.from = m.origin;
+      } else if (far > (known ? kWayU : kFirstWayU)) {
+        now.dir = flown * (1 / far);
+        now.from = m.origin;
+      }
+      s.flights_next[m.entity] = now;
     } else {
-      s.flights_next[m.entity] = {
-          m.origin, {0, 0, 0}, !m.rocket && !m.bolt && !m.bfg, m.grenade, m.plasma};
+      s.flights_next[m.entity] = {m.origin,  {0, 0, 0}, !m.rocket && !m.bolt && !m.bfg,
+                                  m.grenade, m.plasma,  m.origin};
     }
     double to[3];
     put(at, to);
@@ -579,11 +591,11 @@ void step_fx_flights(const FxScene& l, FxState& s, double t, double dt, FxFrame&
       } else if (!m.grenade && !lit) {  // out of the tube, the motor not yet lit
         continue;
       } else if (!m.grenade) {
-        const double d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
-        const double len = ge::core::hypot3(d[0], d[1], d[2]);
+        // Out of its motor along its own way: held while the world stands still.
+        const sh::Vec3f& way = s.flights_next[m.entity].dir;
         double dir[3] = {0, 0, 0};
-        if (len > 1e-4) {
-          for (int k = 0; k < 3; ++k) dir[k] = d[k] / len;
+        if (way.x != 0 || way.y != 0 || way.z != 0) {
+          engine_dir(way, dir);
           out.flames.push_back(fx::exhaust(to, dir, static_cast<uint32_t>(m.entity), t));
         }
         // The motor's fire lights the world round it (the classic rocket's steady light below).

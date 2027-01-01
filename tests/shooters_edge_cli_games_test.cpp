@@ -109,7 +109,7 @@ TEST(a_folder_is_searched_and_its_games_added) {
   CHECK(fs::exists(p.data / "q1/id1/pak1.pak") && fs::exists(p.data / "q1/hipnotic/pak0.pak"));
   // The games' own folder is passed over, unless it is the one named.
   CHECK(p.run({"games", "find", p.data.parent_path().string(), "--json"}) == 0);
-  CHECK(!p.says(p.data.string() + "/q1"));
+  CHECK(!p.says(p.data.generic_string() + "/q1"));
   CHECK(p.run({"games", "find", (p.data / "q1").string(), "--json"}) == 0);
   CHECK(p.says("\"status\":\"added\""));
 }

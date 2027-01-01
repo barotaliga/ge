@@ -289,6 +289,11 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   ask.frag_limit = ge::gen3::packet_number(info_get(info, "fraglimit"));
   ask.top_score = ge::gen3::packet_number(words[size_t(kQ3CsScores1)]);
   if (known) q3_announce(ask, p.announced, cues);
+  // The hit marker's count: the player's own row of hits, up by one a hit on an enemy (down for one
+  // on a teammate). A mod's own client game may keep another number there: none told.
+  const auto hits = [](const auto& stood) { return stood.counts[size_t(gc::kQ3PersHits)]; };
+  if (known && !p.hosted && hits(ask.now) > hits(ask.before))
+    s.hits += hits(ask.now) - hits(ask.before);
   std::vector<Q3SoundCue> fresh = std::move(cues);
   cues.clear();
   q3_speak(p.line, std::move(fresh), time, cues);

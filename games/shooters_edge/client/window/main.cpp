@@ -97,6 +97,7 @@
 #include "shooters_edge/client/chat/place_names.hpp"
 #include "shooters_edge/client/chat/place_seen.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/content/cinematic.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
@@ -374,7 +375,8 @@ int run_main(int argc, char** argv) {
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";
   cl::add_save_global_command(console, series);  // the player's own config, not this copy's
   cl::add_auto_save_setting(console, series);
-  const auto saves = [&console, &series, &con_view](const auto& save) {
+  const auto saves = [&console, &series, &con_view, &early](const auto& save) {
+    cl::let_go_keys(early.controls);  // a toggled zoom's view and mouse are not the player's own
     save(console, series.empty() ? std::filesystem::path() : series.back());
     con_view.save_history();  // the typed lines, beside the config
   };
@@ -851,6 +853,7 @@ int run_main(int argc, char** argv) {
   const auto hear_here = [&](double dt) {
     set_faders();
     voice.own_hits = fx_state.own_hits;  // cr_hitsound where the rules report no hits
+    cl::drop_voices(remote.ignore, game_cvars.voice_from, listen);  // and who is muted
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   size_t printed = 0, centred = 0;

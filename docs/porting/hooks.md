@@ -144,13 +144,16 @@ The build finds a row by its file and its name (`se_module_table` in
 | `caption_glyphs` | Its letters in a video's captions | The engine's letters |
 | `modelless_is_hidden`, `frame_things`, `view_between`, `view_late` | Who and what stands in a frame, and the picture between two | The view jumps from frame to frame |
 | `effects_missile`, `effects_frame`, `effects_mark`, `flash_ejection`, `shot_colour` | What an effect bit or a flash means | |
+| `missiles_at` | Beside `effects_frame`: its shots put where a picture between two frames of a recording draws them | In films and saved recordings its smoke and flames step beside models that glide |
 | `listen_named`, `listen_blast`, `listen_puff`, `listen_point`, `listen_frame_fx`, `listen_team` | Its rules' events in a match of ours | |
 | `told_own`, `told_round` | Another game's shot drawn as its own, and its own shots' rounds | A borrowed weapon hits without its look |
+| `team_mates` | Whether two players are on one team, for whose voice is heard (M192) | The same `team` key while `teamplay` is on |
 | `held`, `status`, `sent_fov`, `joined_status`, `held_view_models` | The weapon in hand and the HUD's numbers under its rules | |
 | `demo_weapon`, `demo_lit`, `demo_frame`, `demo_fires`, `demo_reload` | The weapon in hand in a recording or on a server | |
 | `make_screen` | Its own 2D (`GameScreen`, below) | The classic HUD |
 | `obituaries` | Its death lines for the frag feed | The profile's `words` are read, and with none the feed stays empty |
 | `voice_standing` | Where its match stands, for the announcer, the awards and the hit beep | The shared reading, right for the first games only |
+| `beeps_on_hit` | Whether it sounds every hit its server tells of itself, so the shared hit tick (`client/hud/hit_mark.hpp`) stays away | The shared tick plays at `cl_hit_markers 2` |
 | `map_sky`, `sky_rows`, `window_rows` | Its skies; its better skies and real glass above quality 0 | Its maps' own |
 | `watched` | What the player being watched does, for `controls_record` (`client/module/watched_row.hpp`): where he is, his commands as keys, the move over the map, the rules | The player you watch cannot be recorded in it; your own still can |
 | `film_cast` | Who and what a film made in it can show (`client/movie/film_cast.hpp`): figures, shots, effects | A film of it is cut from its recordings alone |
@@ -195,6 +198,7 @@ and light for every game; the row says what this game's events mean to it.
 | `direct_music`, `demo_fov_y` | Its music's director, its field of view |
 | `pictures`, `remix_reset`, `set_aside` | Told when pictures, the remix or the game loaded change |
 | `module` | Whose screen it is |
+| `muted` | Told who the player muted in the match played here: its scoreboard puts the sign on their rows (`hud/mute_sign.hpp`) |
 | `pointer_worn` | Told while the system's pointer wears a picked picture: a page then draws no pointer of its own |
 
 ## Its menus: `OwnLook` and `ClassicPages` (step 9)

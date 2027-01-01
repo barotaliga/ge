@@ -55,11 +55,13 @@ using ge::shooter::ControlButtons;
 using ge::shooter::drift_pitch;
 using ge::shooter::key_moves;
 using ge::shooter::kSpringSpeed;
+using ge::shooter::let_go_keys;
 using ge::shooter::Moves;
 using ge::shooter::PitchDrift;
 using ge::shooter::read_controls;
 using ge::shooter::release_buttons;
 using ge::shooter::spring_view;
+using ge::shooter::stand_keys;
 using ge::shooter::turn_view;
 
 // The shooter's controls with this game's quick weapon and weapon groups beside them.
@@ -77,6 +79,13 @@ struct ControlSettings : ge::shooter::Controls {
 // (weapon_groups.hpp), then the quick weapon (quick_fire.hpp).
 void weapon_moves(ControlSettings& c, std::span<const std::string_view> game_groups,
                   const hud::Status& s, double t, Moves& m);
+
+// What the player stands on and in for the keys set to toggle (shooter/controls.hpp § HOLD OR
+// TOGGLE): `s` is what the HUD last showed of him, `game` the game played and `body` the server's
+// `sv_body` ("" the game's own), which say whether he can crouch; `watching` one who only
+// watches; `level` another number for each level.
+ge::shooter::KeyFooting key_footing(const hud::Status& s, std::string_view game,
+                                    std::string_view body, bool watching, int level);
 
 // The fire key (+attack) is down.
 bool fire_held(const ControlSettings& c);

@@ -344,7 +344,6 @@ padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(-
 .prefs form{max-width:none}.prefs label{grid-template-columns:minmax(0,1fr) minmax(0,220px) 48px;align-items:center;
 gap:14px;color:var(--ink);font-size:15px}.prefs label small{display:block}.prefs input[type=checkbox]{justify-self:start}
 .prefs input[type=range],.prefs .pick,.prefs select{width:100%}
-.prefs input[type=text]{grid-column:2/-1;font:14px var(--mono)}
 .prefs output{font-variant-numeric:tabular-nums;text-align:right}.prefs .act{margin:12px 0}
 .prefs textarea{width:100%;font:13px/1.5 var(--mono);padding:12px;border-radius:12px;border:1px solid var(--rail);
 background:var(--field);color:var(--ink);resize:vertical}
@@ -361,7 +360,7 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 @media (max-width:900px){main.watch:has(aside .board),main.watch.theatre{grid-template-columns:1fr}
 .log .lines{height:340px}.theatre>aside{height:auto}}
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
-@media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span,.prefs input[type=text],.prefs .pick{grid-column:1/-1}
+@media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span,.prefs .pick{grid-column:1/-1}
 .prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}

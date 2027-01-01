@@ -34,8 +34,9 @@ bool goes_along(const Profile& p, std::string_view name) {
 bool lay_out(const FoundGame& found, Tree* out, std::string* error) {
   const Profile& p = *found.game;
   const std::string folder(found.pack != nullptr ? found.pack->folder : p.base_dir);
-  const std::string own = found.inside.empty() ? lower(fs::path(found.source).filename().string())
-                                               : lower(last_part(found.inside));
+  const std::string own = found.inside.empty()
+                              ? lower(fs::path(found.source).filename().generic_string())
+                              : lower(last_part(found.inside));
   const bool installed = found.pack == nullptr && own == p.base_dir;
   const auto take = [&](const Tree& t, const std::string& under, const std::string& as,
                         bool packs) {
@@ -77,10 +78,10 @@ bool lay_out(const FoundGame& found, Tree* out, std::string* error) {
   std::error_code ec;
   const fs::path above = fs::path(found.source).parent_path();
   for (const fs::directory_entry& e : fs::directory_iterator(above, ec)) {
-    const std::string name = e.path().filename().string();
+    const std::string name = e.path().filename().generic_string();
     if (e.is_directory(ec) && goes_along(p, lower(name))) {
       Tree b;
-      if (open_tree(e.path().string(), &b, error)) take(b, "", name + "/", true);
+      if (open_tree(e.path().generic_string(), &b, error)) take(b, "", name + "/", true);
     } else if (ext_of(name) == ".kpf" && e.is_regular_file(ec)) {
       const fs::path& file = e.path();
       out->files.push_back(

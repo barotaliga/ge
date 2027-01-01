@@ -35,6 +35,7 @@
 #include "console/ruleset.hpp"
 #include "console/view.hpp"
 #include "core/json_write.hpp"
+#include "net/local_pipe.hpp"
 #include "quakec/cli/commands.hpp"
 #include "replay/series.hpp"
 #include "replay/stream.hpp"
@@ -71,6 +72,10 @@
 #include "shooters_edge/view/hand.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
+
+namespace ge::gamecli {
+std::vector<std::string> shooters_edge_topics();  // cli/skills/, compiled in (ge_embed_topics)
+}
 
 namespace shooters_edge::cli {
 
@@ -216,9 +221,10 @@ namespace {
 // refuses a typo the same way as for its own commands.
 const std::vector<gc::Flag>& bot_flags() {
   static const std::vector<gc::Flag> flags = {
-      {"game", "<id>", "the game the server plays (q1, q2, q3)"},
+      {"game", "<id>", "the game the server plays (q1, q2, q3, rtcw)"},
       {"config", "<bot.cfg>", "the bots' settings file"},
       {"count", "<n>", "how many bots join"},
+      {"password-file", "<file>", "its first line is the password the server asks of players"},
       {"team", "<name>", "the bots' team"},
       {"colour", "<n>", "the bots' colour"},
       {"basedir", "<folder>", "the folder holding the game's folder"},
@@ -270,11 +276,25 @@ int cmd_bot(gc::Ctx& ctx) {
   for (const gc::Flag& f : bot_flags())
     if (const auto it = ctx.flags.find(f.name); it != ctx.flags.end())
       command += " " + word("--" + it->first + (it->second.empty() ? "" : "=" + it->second));
+  // The bots leave when this program ends, however it ends.
+  if (!ctx.words.empty() && ctx.words[0] == "connect")
+    command += " " + word("--parent=" + std::to_string(ge::net::local_process_id()));
+  // The game and its folder, as every other command here finds them; `--game` names the game
+  // itself for sebot, never a mod's folder.
+  if (!ctx.words.empty() && ctx.words[0] == "connect") {
+    gc::Ctx of = ctx;
+    if (ctx.has("game")) of.flags[std::string(cl::kBaseGame)] = ctx.flag("game");
+    of.flags.erase("game");
+    if (const std::string id = base_game(of).game; !id.empty()) {
+      if (!ctx.has("game")) command += " " + word("--game=" + id);
+      if (!ctx.has("basedir")) command += " " + word("--basedir=" + folders(of).basedir);
+    }
+  }
   std::fflush(stdout);
   std::fflush(stderr);
   if (std::system(command.c_str()) != 0)
     return gc::refuse(ctx, 1, "sebot ended with an error (" + command + ")",
-                      "run " + program + " --help");
+                      "read its last lines above; a locked server takes --password-file=<file>");
   return gc::answer(ctx, json_obj({{"program", json_str(program)}, {"code", json_num(0)}}), "",
                     "sebot ran");
 }
@@ -455,6 +475,8 @@ gc::Asks asks_of(const gc::Ctx& ctx) {
 
 // Which game `sesv` serves; its folder is the CLI's `--root`.
 void dedicated_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
+  // `--game=<folder>`: the mod (or mission pack) the server runs over its base game.
+  if (const std::string mod = ctx.flag("game"); !mod.empty()) w.push_back("--mod=" + mod);
   if (const net::NetModule* m = served(ctx); m != nullptr)
     w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(m->id)});
 }
@@ -625,6 +647,7 @@ gc::Spec make() {
   s.add_script = add_script;
   s.add_game_layer = add_game_layer;
   s.rulesets = rulesets_of;
+  s.topics = ge::gamecli::shooters_edge_topics();
   s.locate = locate;
   s.join_words = join_words;
   s.listen_words = listen_words;
@@ -746,22 +769,27 @@ gc::Spec make() {
   s.command_flags.push_back(map_pack_flags());
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
-  s.flags = {{"fs_basegame", "q1|q2|q3",
-              "the game: Quake, Quake II or Quake III Arena (default: the window's)"},
-             {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
-             {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
-             {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
-             {"fs_data", "<dir>",
-              "the data folder: settings, and a folder for each game (default: the window's)"},
-             {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
-             {"fs_artifacts_basedir", "0|1",
-              "1: the player's saves and recordings in the install (default: the window's)"},
-             {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
-  s.game_words = {{"quake", "fs_basegame", "q1"},       {"q1", "fs_basegame", "q1"},
-                  {"quakeworld", "fs_basegame", "q1"},  {"qw", "fs_basegame", "q1"},
-                  {"quake2", "fs_basegame", "q2"},      {"q2", "fs_basegame", "q2"},
-                  {"quake3", "fs_basegame", "q3"},      {"q3", "fs_basegame", "q3"},
-                  {"shooters_edge", "fs_basegame", ""}, {"se", "fs_basegame", ""}};
+  s.flags = {
+      {"fs_basegame", "q1|q2|q3|rtcw",
+       "the game: Quake, Quake II, Quake III Arena or Return to Castle Wolfenstein (default: "
+       "the window's)"},
+      {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
+      {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
+      {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
+      {"fs_basedir_rtcw", "<dir>",
+       "Return to Castle Wolfenstein's install (default: the window's)"},
+      {"fs_data", "<dir>",
+       "the data folder: settings, and a folder for each game (default: the window's)"},
+      {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
+      {"fs_artifacts_basedir", "0|1",
+       "1: the player's saves and recordings in the install (default: the window's)"},
+      {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
+  s.game_words = {{"quake", "fs_basegame", "q1"},         {"q1", "fs_basegame", "q1"},
+                  {"quakeworld", "fs_basegame", "q1"},    {"qw", "fs_basegame", "q1"},
+                  {"quake2", "fs_basegame", "q2"},        {"q2", "fs_basegame", "q2"},
+                  {"quake3", "fs_basegame", "q3"},        {"q3", "fs_basegame", "q3"},
+                  {"wolfenstein", "fs_basegame", "rtcw"}, {"rtcw", "fs_basegame", "rtcw"},
+                  {"shooters_edge", "fs_basegame", ""},   {"se", "fs_basegame", ""}};
   s.notes =
       "Shooter's Edge plays the player's own classic packs: `--fs_basedir_q1` and "
       "`--fs_basedir_q2` are their installs and `--fs_basegame` the game (the window's settings "

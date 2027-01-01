@@ -36,7 +36,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | On the ambience bus | the water's and the sky's beds, the level's static loops | the entities' loops (`s_ambient`) | entity loops | sector sounds |
 | Looped sounds of one kind | the level's loops of one file merged into one, always | entity loops merged into one (`al_merge_looping`) | merged | none |
 | The music switched off | stops (`cd off`) | pauses where it is (`ogg_enable`, the console's `off_pauses`) | | |
-| Voice on our server | `*ge_ext` voice bit, `sv_voip` off by default | the same route, its own message id | the same route | the same route |
+| Voice on our server | `*ge_ext` voice bit, `sv_voip` off by default | the same route, its own message id | none yet: players cannot speak | none yet |
 
 ## Adding a game
 

@@ -159,11 +159,9 @@ struct HubAlong {
   std::string was;
 };
 
-// A row of the Settings page (settings_page.hpp): one setting of the game's console. A `text` row
-// is a box to paste a line into (a code); its line goes last in the config, past the lines of the
-// settings the code sets.
+// A row of the Settings page (settings_page.hpp): one setting of the game's console.
 struct HubSetting {
-  enum class Kind : uint8_t { slider, toggle, choice, text };
+  enum class Kind : uint8_t { slider, toggle, choice };
   std::string name;   // the setting as the console knows it ("sensitivity")
   std::string label;  // what the page calls it
   Kind kind = Kind::slider;

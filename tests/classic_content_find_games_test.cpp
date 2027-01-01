@@ -149,7 +149,7 @@ TEST(a_game_is_known_by_what_its_packs_hold) {
   const content::FoundGame* q1 = row(r, "q1");
   CHECK(q1 != nullptr && q1->sound() && q1->edition == content::Edition::full);
   CHECK(q1 != nullptr && q1->missing.empty() && q1->files.size() == 2);
-  CHECK(q1 != nullptr && q1->place == (d / "Old Stuff/some GAME").string());
+  CHECK(q1 != nullptr && q1->place == (d / "Old Stuff/some GAME").generic_string());
   CHECK(row(r, "q1", "hipnotic") != nullptr && row(r, "q1", "hipnotic")->sound());
   CHECK(row(r, "q2") != nullptr && row(r, "q2")->sound());
   CHECK(r.games.size() == 3);
@@ -231,7 +231,7 @@ TEST(links_never_lead_a_search_round) {
   o.skip = {(d / "skipped").string()};
   const content::FindReport r = content::find_games({d.string()}, o);
   CHECK(rows(r, "q1") == 1 && r.games[0].copies.empty());
-  CHECK(r.games[0].place == (d / "games/id1").string());  // not through the link
+  CHECK(r.games[0].place == (d / "games/id1").generic_string());  // not through the link
   CHECK(rows(r, "q2") == 1 && rows(r, "q3") == 0);
   CHECK(r.folders < 10 && !r.stopped);
   o.most_folders = 2;

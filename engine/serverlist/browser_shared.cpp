@@ -49,11 +49,17 @@ std::vector<std::string> words_of(std::string_view text) {
 
 }  // namespace
 
+std::filesystem::path ServerBrowser::State::servers_folder() const {
+  return game.servers_folder.empty() ? net::shared_servers_folder(game.folder)
+                                     : std::filesystem::path(game.servers_folder);
+}
+
 void ServerBrowser::State::open_shared() {
   shared = net::read_shared_servers({}, game.shipped);
-  const std::filesystem::path folder = net::shared_servers_folder(game.folder);
+  const std::filesystem::path folder = servers_folder();
   if (folder.empty()) return;
   for (const Moved& m : kMoved) {
+    if (!game.moves_lists) break;
     const console::Cvar* v = other(m.setting);
     // A default (the game's or a settings pack's) is not the player's own list.
     if (v == nullptr || v->value.empty() || v->is_default()) continue;

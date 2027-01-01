@@ -22,7 +22,7 @@ inline constexpr int kDefaultPackLevel = 19;
 struct RecordSettings {
   int pack = 1;                   // demo_pack: 1 packed as written, 0 plain
   int level = kDefaultPackLevel;  // demo_pack_level: zstd's 1 (fastest) .. 22 (smallest)
-  int pictures = 0;  // demo_pictures: 1 given pictures when they end (picture_jobs.hpp)
+  int pictures = 1;  // demo_pictures: 1 given pictures when they end (picture_jobs.hpp)
 };
 
 // The cvars bound to `s` on `console`.

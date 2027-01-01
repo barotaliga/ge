@@ -773,15 +773,11 @@ One that says nothing (a match the visitor plays) has no button, and its names a
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
 config for every game, plain cfg text kept by the visitor's browser (`localStorage`, `ge-config`); the hub never
 sees it. The page has a row for each setting the game names (`HubSpec::page_settings`: a slider, a
-switch, a choice, or a box to paste a line into), the text itself, Upload (up to 256 KB), Download
+switch or a choice), the text itself, Upload (up to 256 KB), Download
 (`<id>.cfg`) and Reset. A row writes the last line that sets its name, or a new one, and leaves the
-rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
-
-- **A text row** (`Kind::text`: a code that sets several settings at once) puts its line last, since a
-  later line wins; emptied, its line goes. A setting changed after the code goes past it in turn.
-- **A row that moves another** names the lines to write along with its own (`HubSetting::along`): "when I
-  am put to 1, put that one to 0", "when I am put to anything but 0, put that one to 0", and, with
-  `was`, only if the other stood at that value.
+rest of the config alone. A row that moves another (`engine/hub/page_config.hpp`) names the lines to
+write along with its own (`HubSetting::along`): "when I am put to 1, put that one to 0", "when I am put
+to anything but 0, put that one to 0", and, with `was`, only if the other stood at that value.
 
 - **A row another turns off** (`HubSetting::off_by`) is dimmed while that toggle is on, says so, and
   keeps its own value, which is back in use the moment the toggle goes off.

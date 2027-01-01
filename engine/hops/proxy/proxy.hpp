@@ -17,6 +17,12 @@
 // the other end has as their low 16 bits (each widened to the nearest the reader knows), and for
 // a packed or coded frame its reference as a distance back: ten bytes on a coded frame.
 //
+// THE LARGEST DATAGRAMS. The link takes every datagram a socket can hand it (kMaxDatagram). One so
+// large that its frame would not fit in a datagram goes as the frame's two halves, each a part
+// frame (the frame's number and which half), put together at the far end before it is read; a
+// lost half loses the frame, which its repeats may make good. Dropping it instead would stop a
+// game for good where it says one large thing again until it is answered, as it does on joining.
+//
 // Both are chosen per direction at the sending end (`LinkConfig`), the classic proxies' rule: only
 // the slow hop needs them. The game's datagrams to and from the client and the server stay as the
 // game sent them. Each end tells the other the newest datagram it received in every frame (and in
@@ -63,7 +69,10 @@ namespace ge::proxy {
 
 inline constexpr size_t kOpenSize = 128;  // an open request, padded: no answer is bigger
 inline constexpr int kKept = 64;          // datagrams each end keeps to pack against
-inline constexpr size_t kMostDatagram = net::kMaxDatagram - 32;  // a game datagram the link takes
+inline constexpr size_t kMostDatagram = net::kMaxDatagram;  // a game datagram the link takes
+inline constexpr size_t kFrameHeader = 10;                  // the most a frame adds to one
+inline constexpr size_t kMostFrame = kMostDatagram + kFrameHeader;
+inline constexpr int kHalved = 8;  // halved frames the receiving end puts together at once
 
 // One direction's choices, at its sending end.
 struct LinkConfig {
@@ -91,7 +100,15 @@ struct Kept {
 struct LinkStats {
   uint64_t datagrams_out = 0, frames_out = 0, bytes_out = 0, payload_out = 0, packed = 0;
   uint64_t coded = 0;
+  uint64_t halved = 0;  // frames sent as two halves
   uint64_t datagrams_in = 0, frames_in = 0, duplicates = 0, late = 0, no_ref = 0, broken = 0;
+};
+
+// A frame of two halves being put together, by its number.
+struct Halves {
+  uint32_t seq = 0;
+  std::array<bool, 2> have{};
+  std::array<std::vector<uint8_t>, 2> half;
 };
 
 // ONE END OF THE LINK: what it sent (to pack against) and what it received (the window, the
@@ -112,6 +129,7 @@ struct LinkEnd {
     std::array<uint8_t, net::kMaxDatagram> bytes{};
   };
   std::vector<Copy> copies;  // repeats waiting their turn
+  std::array<Halves, kHalved> halves;
   int64_t last_out_us = 0;
   LinkStats stats;
 };
