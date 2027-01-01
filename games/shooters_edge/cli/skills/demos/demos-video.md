@@ -18,7 +18,9 @@ The demo is a number of the last `secli demos find`, a demo's name or a file.
 1. **Which part.** He named a time: use it. He said "the best part" or "his quad run": `secli demos moments
    <demo>` lists them, the best first, with `from` and `to` ready for the command, `at` the moment itself, and
    whose it is. `--player=<name>` lists one player's alone: use it whenever he asked for somebody's. A change of
-   the lead is a team's (`side`) and little to look at; a kill, a streak or a power run films better. For a
+   the lead is a team's (`side`) and little to look at; a kill, a streak or a power run films better
+   (an air kill is a rocket or grenade that hits a player in the air: rare, so it ranks high). Ask the demo the
+   player recorded: one converted from it may list none. For a
    shorter video keep `at` inside: two seconds before it, two after. Times are minutes and seconds from the start
    of the demo you named, also when `--player` is seen in another's demo. No `--from` and no `--to` is the whole
    demo, which takes long and makes a big file: ask first.

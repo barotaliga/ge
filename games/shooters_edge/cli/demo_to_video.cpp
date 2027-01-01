@@ -344,7 +344,7 @@ int cmd_demos_video(gc::Ctx& ctx) {
         json_obj({{"file", json_str(made)},
                   {"bytes",
                    json_num(made.empty() ? 0LL : static_cast<long long>(fs::file_size(made, ec)))},
-                  {"plays_anywhere", json_bool(anywhere)},
+                  {"plays_anywhere", made.empty() ? "null" : json_bool(anywhere)},
                   {"demo", json_str(file)},
                   {"map", json_str(f.map)},
                   {"player", json_str(eyes.player)},
@@ -352,7 +352,12 @@ int cmd_demos_video(gc::Ctx& ctx) {
         text, summary, next);
   };
   if (ctx.has("dry-run"))
-    return answer("", false, line + "\n", "would make the video (--dry-run: nothing started)",
+    return answer("", false, line + "\n",
+                  "would make the video (--dry-run: nothing started)" +
+                      std::string(times.empty() || eyes.clock.empty()
+                                      ? ""
+                                      : "; the times above are the same moment on the clock of " +
+                                            eyes.player + "'s own demo"),
                   "the same without --dry-run");
   if (!fs::exists(program, ec))
     return gc::refuse(ctx, 1, program + " is not there",
@@ -454,7 +459,8 @@ int cmd_demos_moments(gc::Ctx& ctx) {
                 {"length", json_str(clock(story.length_s))},
                 {"moments", json_arr(rows)},
                 {"players", json_arr(players)}}),
-      text, std::to_string(count) + " moments, the best first",
+      text,
+      count == 0 ? "no moments found in it" : std::to_string(count) + " moments, the best first",
       "secli demos video " + ctx.words[0] + " <out>.mp4 --from=<m:ss> --to=<m:ss> --player=<name>");
 }
 

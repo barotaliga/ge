@@ -216,6 +216,7 @@ int cmd_demos_show(gc::Ctx& ctx) {
     std::vector<std::string> teams, players;
     text += file.filename().string() + "\n  " + f.map + "  " + f.mode + "  " + minutes +
             (f.server.empty() ? "" : "  " + f.server) + "\n";
+    if (!f.recorder.empty()) text += "  seen by " + plain(f.recorder) + "\n";
     for (const ge::replay::RecordedTeam& t : f.teams) {
       teams.push_back(
           json_obj({{"name", json_str(plain(t.name))}, {"score", score(t.score, "null")}}));

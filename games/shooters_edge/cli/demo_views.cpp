@@ -152,7 +152,8 @@ std::vector<MatchView> views_here(GameDemos& g, const Picked& p, const gr::Recor
     list.push_back(
         gr::make_recording(std::move(mine), [](std::string_view s) { return plain(s); }, 0));
     at = list.end() - 1;
-    add_folder(g, p.file, list);
+    // A joined demo has the others in it.
+    if (fs::path(p.file).extension() != ".geds") add_folder(g, p.file, list);
     at = std::ranges::find_if(list, [&](const auto& r) { return r->facts.path == p.file; });
   }
   const auto row = static_cast<uint32_t>(at - list.begin());
