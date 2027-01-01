@@ -84,6 +84,17 @@ TEST(the_configs_are_listed_in_the_order_they_ran) {
        "cfg_trace <name> shows every place that set a setting.");
 }
 
+// A game that finds its configs itself and runs their text.
+TEST(a_config_the_host_runs_itself_is_listed) {
+  Fixture f;
+  f.con.append_file("shared.cfg", "/data/shared.cfg", "fov 105\nr_scale 1\n");
+  f.con.run();
+  SAYS(f, "cfg_trace",
+       "Configs read, in this order (a later one wins):\n"
+       "  1. shared.cfg: 2 settings (/data/shared.cfg)\n"
+       "cfg_trace <name> shows every place that set a setting.");
+}
+
 TEST(a_startup_config_that_is_not_there_is_said) {
   Fixture f;
   f.begin();
