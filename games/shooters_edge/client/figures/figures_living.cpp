@@ -325,17 +325,20 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   } else if (f.time_s - k.asked_s > kLongUnseenS || f.time_s < k.asked_s) {
     for (rl::BodyMemory::Part& part : k.memory.part) part.turn = k.memory.turn - kLongAgo;
   }
+  // The guests but his own (a powerup's glow on him): put out before his lamps are chosen, or a
+  // glow so near him outshone a blast or a torch and took its shadow of him with it.
+  std::array<ge::bake::Light, gr::kRelightGuests> apart;
+  const size_t guests = f.shadows ? std::min(f.guests.lights.size(), apart.size()) : 0;
+  for (size_t s = 0; s < guests; ++s) {
+    apart[s] = f.guests.lights[s];
+    if (carries(f.guests, s, entity, g.radius, at)) std::fill_n(apart[s].colour, 3, 0.0);
+  }
   {
     // Every frame: the memory has only what is due looked at.
     GE_ZONE("living.body");
     k.now = rl::light_body(light.field, light.world.scene, light.tree, at, half, f.world->levels,
-                           f.shadows ? std::span<const ge::bake::Light>(f.guests.lights)
-                                     : std::span<const ge::bake::Light>(),
+                           std::span<const ge::bake::Light>(apart).first(guests),
                            sky_seen(*f.world), &k.memory);
-  }
-  for (uint16_t& l : k.now.lamp) {
-    if (l == rl::kNoLamp || l < still || l - still >= f.guests.lights.size()) continue;
-    if (carries(f.guests, l - still, entity, g.radius, at)) l = rl::kNoLamp;
   }
   std::copy_n(at, 3, k.at);
   k.asked_s = f.time_s;

@@ -266,6 +266,22 @@ TEST(a_flash_takes_a_place_among_a_figures_lamps_at_once) {
   CHECK(named(4.0, 0) == 0);
 }
 
+// The glow of a powerup he carries, far brighter on him than a blast across the room, is no lamp of
+// his and takes none of the blast's place among the lamps that throw his shadow.
+TEST(a_figures_own_glow_leaves_a_blast_his_shadow) {
+  const ge::bsp::app::BspLiving world = two_ends();
+  const auto still = uint16_t(world.light->world.scene.lights.size());
+  const float lo[3] = {1.35f, 0, 1.6f}, hi[3] = {2.15f, 1.8f, 2.4f};
+  FiguresLiving f;
+  f.guests.lights = {guest_of(light_at(1.9, 40), 50, false), guest_of(light_at(4.5, 40), 1, false)};
+  f.guests.entity = {7, 0};
+  begin_living_figures(f, &world, 1.0);
+  CHECK(living_figure(f, 7, lo, hi) == 0);
+  const auto& lamps = f.figures[0].light->lamp;
+  CHECK(std::ranges::count(lamps, still) == 0);
+  CHECK(std::ranges::count(lamps, uint16_t(still + 1)) == 1);
+}
+
 // Without figures' shadows (a ruleset's r_shadows_live 0) a flash still lights the figure beside
 // it, but takes no place among the lamps that throw its shadow, and the figure throws none.
 TEST(without_shadows_a_flash_lights_a_figure_and_throws_none) {
