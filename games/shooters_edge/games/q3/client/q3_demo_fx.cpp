@@ -497,4 +497,17 @@ void q3_effects_frame(const DemoState& s, DemoFx& fx) {
   if (const Q3DemoView* view = q3_demo_view(s); view != nullptr) q3_scene_fx(view->scene, fx);
 }
 
+void q3_missiles_at(const DemoState& drawn, std::span<Missile> missiles) {
+  const Q3DemoView* view = q3_demo_view(drawn);
+  if (view == nullptr) return;
+  for (Missile& m : missiles)
+    for (const Q3SceneShot& shot : view->scene.shots) {
+      if (shot.entity != m.entity || shot.hook) continue;
+      m.origin = shot.origin;
+      m.yaw = shot.angles.y;
+      if (m.fuse) m.fuse_at = fuse_end(shot.origin, shot.angles, false);
+      break;
+    }
+}
+
 }  // namespace shooters_edge::client
