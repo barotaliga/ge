@@ -1,7 +1,7 @@
 // What the demo commands share between their files: one game's recordings opened without a window,
 // a recording picked, and the other views of its match.
 //
-// ge:summary secli's demo commands between their files: a game's recordings open, one picked, its views
+// ge:summary what secli's demo commands share: a game's recordings open, one picked, its views
 // ge:keywords game-demos kept picked match-views whole-match find_views secli demos-play
 // ge:skill replay agent-interface
 // ge:test tests/shooters_edge_cli_demos_find_test.cpp

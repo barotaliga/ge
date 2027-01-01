@@ -25,7 +25,7 @@ namespace {
 constexpr size_t kMostFiles = 200;  // fetched unasked
 constexpr uint64_t kMostBytes = 300ull << 20;
 constexpr int64_t kSameDayS = 86400;  // one may say its day alone, or a clock of elsewhere
-constexpr int64_t kTriedS = 7 * 86400;
+constexpr int64_t kTriedS = int64_t{7} * 86400;
 constexpr const char* kTriedFile = "demos-tried.json";
 
 int64_t clock_s() {

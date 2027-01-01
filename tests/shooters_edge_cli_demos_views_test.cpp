@@ -34,6 +34,7 @@ std::vector<std::string> own_views(const std::string& map) {
   rp::ExportResult made;
   CHECK_MSG(rp::export_demos(ged, {}, shooters_edge::cli::se_demo_formats(), made, error), error);
   std::vector<std::string> out;
+  out.reserve(made.files.size());
   for (const rp::ExportFile& f : made.files) out.emplace_back(f.bytes.begin(), f.bytes.end());
   return out;
 }
