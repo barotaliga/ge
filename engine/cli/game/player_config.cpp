@@ -16,7 +16,9 @@
 
 #include "cli/game/commands.hpp"
 #include "cli/game/config_ask.hpp"
+#include "cli/game/sides.hpp"
 #include "console/cfg.hpp"
+#include "console/lex.hpp"
 #include "core/replace_file.hpp"
 #include "core/running_mark.hpp"
 #include "core/safe_path.hpp"
@@ -39,6 +41,7 @@ bool read_text(const fs::path& p, std::string& out) {
 
 bool load_player(Ctx& ctx, Player& p, bool run_config) {
   if (!need_places(ctx)) return false;
+  if (ctx.side != Side::client) return load_side(ctx, p, run_config);
   p.dir = ctx.places.settings;
   p.console->set_sink([](std::string_view) {});
   if (ctx.spec.add_cvars != nullptr) ctx.spec.add_cvars(*p.console);
@@ -72,6 +75,39 @@ bool load_player(Ctx& ctx, Player& p, bool run_config) {
   return true;
 }
 
+bool secret_name(std::string_view name) {
+  const std::string n = con::lower(name);
+  return n.find("password") != std::string::npos || n.find("passwd") != std::string::npos ||
+         n.find("secret") != std::string::npos || n.ends_with("_token");
+}
+
+std::string shown(std::string_view name, const std::string& value) {
+  return value.empty() || !secret_name(name) ? value : "(set)";
+}
+
+std::string shown_text(const con::Console& c, std::string_view text) {
+  std::string out;
+  while (!text.empty()) {
+    const size_t end = std::min(text.find('\n'), text.size());
+    const std::string_view line = text.substr(0, end);
+    std::string_view name;
+    for (const std::string& w : con::tokenize(line)) {
+      const con::Synonym* syn = c.cvars().synonym(w);
+      if (secret_name(w) ||
+          (syn != nullptr && syn->target != nullptr && secret_name(syn->target->name)))
+        name = line.substr(0, std::min(line.find(w), line.size()) + w.size());
+      if (!name.empty()) break;
+    }
+    if (name.empty())
+      out += line;
+    else
+      out.append(name).append(" (hidden)");
+    if (end < text.size()) out += '\n';
+    text.remove_prefix(std::min(end + 1, text.size()));
+  }
+  return out;
+}
+
 std::string no_catalog_note(const Ctx& ctx) {
   return "no catalog in this settings folder, so names and ranges are not checked; start " +
          std::string(ctx.spec.title) + " once and quit it to write one";
@@ -84,6 +120,7 @@ con::Cvar* named(Player& p, const std::string& name) {
 }
 
 std::vector<fs::path> config_folders(const Ctx& ctx) {
+  if (ctx.side != Side::client) return side_folders(ctx);
   std::vector<fs::path> out(ctx.places.configs.begin(), ctx.places.configs.end());
   if (out.empty()) out.emplace_back(ctx.places.settings);
   return out;
@@ -114,6 +151,7 @@ fs::path config_to_write(const Ctx& ctx, const Player& p, const std::string& nam
 }
 
 bool kept_by_the_game(const Ctx& ctx, const fs::path& file) {
+  if (ctx.side != Side::client) return false;  // only the player's are written at the game's quit
   const fs::path f = file.lexically_normal();
   for (const fs::path& kept : {fs::path(ctx.places.settings) / con::kConfigFile,
                                fs::path(ctx.places.series), fs::path(ctx.places.own)})
@@ -194,7 +232,7 @@ bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::str
   id = now;
   for (int n = 2; fs::exists(dir / (id + ".txt"), ec); ++n) id = now + "-" + std::to_string(n);
   const auto where = fs::absolute(file, ec).lexically_normal().u8string();
-  if (!core::replace_file(dir / (id + ".cfg"), text) ||
+  if (!core::replace_file(dir / (id + ".cfg"), text, nullptr, core::FileGuard::kOwnerOnly) ||
       !core::replace_file(dir / (id + ".txt"), std::string(where.begin(), where.end()))) {
     error = "no backup could be kept in " + dir.string();
     return false;
@@ -208,7 +246,7 @@ bool keep_backup(const Ctx& ctx, const fs::path& file, std::string& id, std::str
 }
 
 int write_config(Ctx& ctx, const fs::path& file, const std::string& text,
-                 const std::string& instead, std::string& backup) {
+                 const std::string& instead, std::string& backup, bool secret) {
   if (const int rc = refuse_while_running(ctx, file, instead); rc != 0) return rc;
   std::string error;
   if (!keep_backup(ctx, file, backup, error))
@@ -216,7 +254,10 @@ int write_config(Ctx& ctx, const fs::path& file, const std::string& text,
                   "check the folder's permissions, or pass --state=<dir>");
   std::error_code ec;
   fs::create_directories(file.parent_path(), ec);
-  if (!core::replace_file(file, text))
+  const bool served = ctx.side == Side::server || ctx.side == Side::hub;
+  const bool own = served && (secret || !fs::exists(file, ec));
+  if (!core::replace_file(file, text, nullptr,
+                          own ? core::FileGuard::kOwnerOnly : core::FileGuard::kKeep))
     return refuse(ctx, 1, file.string() + " cannot be written",
                   "check the folder's permissions, or pass --settings=<dir>");
   return 0;

@@ -67,7 +67,9 @@ int cmd_masters(Ctx& ctx) {
   const gn::SharedServers all = gn::read_shared_servers(folder, ctx.spec.masters.shipped);
   std::vector<std::string> rows, faults;
   std::string text;
+  const std::string game = ctx.flag("game");
   for (const gn::SharedServer& s : all.all) {
+    if (!game.empty() && !s.game.empty() && s.game != game) continue;
     rows.push_back(row_json(s));
     text += row_text(s);
   }
@@ -107,7 +109,7 @@ int cmd_masters_add(Ctx& ctx) {
     if (o.kind != s.kind || o.address != s.address || o.community != s.community || s.announce ||
         !s.name.empty() || (o.game != s.game && !s.game.empty()) || (o.ask && !o.shipped))
       continue;
-    if (!o.ask) {
+    if (!o.ask && !ctx.has("dry-run")) {
       std::error_code ec;
       if (!fs::remove(o.file, ec))
         return refuse(ctx, 1, "could not remove " + o.file.string(), "delete the file by hand");
@@ -127,6 +129,8 @@ int cmd_masters_add(Ctx& ctx) {
   if (!gn::read_shared_server(gn::shared_server_text(s), read, error))
     return refuse(ctx, 1, s.address + ": " + error.substr(0, error.find("; next:")),
                   "write host:port");
+  if (ctx.has("dry-run"))
+    return answer(ctx, row_json(s), row_text(s), "would be kept (--dry-run: nothing written)", "");
   if (!gn::write_shared_server(folder, s, error))
     return refuse(ctx, 1, error.substr(0, error.find("; next:")),
                   "check --name, and that the folder can be written");
