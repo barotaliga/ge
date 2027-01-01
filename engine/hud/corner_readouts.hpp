@@ -27,7 +27,8 @@ namespace ge::hud {
 struct ReadoutSettings {
   int32_t speed = 0;  // scr_showspeed: 0 off, 1 over the ground, 2 the whole speed
   int32_t clock = 0;  // scr_clock: 0 off, 1 the time of day, 2 the game's time
-  int32_t net = 0;    // scr_netgraph: 0 off, 1 the net graph (net_graph.hpp)
+  int32_t net = 0;    // scr_netgraph: 0 off, 1 the net graph (net_graph.hpp), 2 the poor
+                      // connection's sign (net_sign.hpp)
   // The player's draw strings (draw_strings.hpp) and the console whose values they show (null:
   // none drawn); a game drawing its corners draws them too.
   DrawStrings draws;

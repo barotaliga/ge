@@ -22,6 +22,7 @@
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_info.hpp"
 #include "shooters_edge/client/demos/demo_matches.hpp"
+#include "shooters_edge/client/demos/packing_fetch.hpp"
 #include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
 #include "shooters_edge/hud/layout.hpp"
@@ -185,6 +186,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
   {
     ge::console::CvarLayer shell(console.cvars(), kLayerShell);
     bind_record_cvars(console, p.record);
+    add_packing_cvars(console.cvars());  // demo_qizmo_url
   }
   {
     ge::console::CvarLayer engine(console.cvars(), kLayerEngine);

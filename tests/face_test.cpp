@@ -93,10 +93,24 @@ std::array<int, 3> seen(const Posed& p, double x, double y) {
 
 }  // namespace
 
+namespace {
+
+// How many of the triangles laid over the paint have any size: what does not show is folded up.
+int shown(const Posed& p) {
+  int n = 0;
+  const std::vector<uint32_t>& t = p.patch.inside_indices;
+  for (size_t i = 0; i + 2 < t.size(); i += 3)
+    n += apart(at(p.inside, t[i]), at(p.inside, t[i + 1])) > 1e-4 &&
+         apart(at(p.inside, t[i]), at(p.inside, t[i + 2])) > 1e-4;
+  return n;
+}
+
+}  // namespace
+
 TEST(at_rest_it_is_the_model_itself) {
   const Posed& p = rest();
   CHECK(p.patch.indices.size() > 4 * head().indices.size());
-  CHECK(p.patch.inside.empty() && p.patch.inside_indices.empty());
+  CHECK(shown(p) == 0);
   for (size_t c = 0; c < p.patch.at.size(); c++) {
     const gf::Landing& l = p.patch.at[c];
     double sum = 0;
@@ -183,7 +197,7 @@ TEST(a_smiles_corner_goes_up_and_the_mouth_opens_on_teeth) {
   gf::Expression open;
   open.open = 0.6;
   const Posed p = posed(open);
-  CHECK(!p.patch.inside.empty() && p.patch.inside_rgb.size() == p.patch.inside.size() * 3);
+  CHECK(shown(p) > 100 && p.patch.inside_rgb.size() == p.patch.inside.size() * 3);
   int white = 0;
   for (size_t i = 0; i < p.patch.inside_rgb.size(); i += 3) white += p.patch.inside_rgb[i] > 180;
   CHECK(white > 10);
@@ -207,13 +221,52 @@ TEST(eyes_opened_wide_show_their_whites) {
   gf::Expression wide;
   wide.lid[0] = wide.lid[1] = -1;
   const Posed p = posed(wide);
-  CHECK(!p.patch.inside.empty());
+  CHECK(shown(p) > 100);
   CHECK(spot(p, 1.1 + 0.3, 0.72) > 100 && spot(p, -1.1 - 0.3, 0.72) > 100);
   CHECK(spot(p, 1.1, 0.72) < 60);
   wide.look = 1;  // the iris goes to his left
   CHECK(spot(posed(wide), 1.1 - 0.2, 0.72) > 100);
-  wide.lid[0] = 1, wide.lid[1] = -0.3;
-  CHECK(posed(wide).patch.inside.empty());
+  wide.look = 0, wide.lid[0] = 0.4, wide.lid[1] = -0.3;
+  CHECK(shown(posed(wide)) == 0);
+}
+
+TEST(a_glance_and_a_wink_are_told) {
+  // Each way is a picture of its own, and a small turn leaves the paint alone.
+  gf::Expression e;
+  e.look = 0.2;
+  CHECK(shown(posed(e)) == 0);
+  e.look = 1;
+  const Posed left = posed(e);
+  e.look = -1;
+  const Posed right = posed(e);
+  CHECK(shown(left) > 100 && shown(right) == shown(left));
+  // A wink: his left eye's lashes, and a ball in the right one alone; both shut, lashes alone.
+  gf::Expression wink, sleep;
+  wink.lid[0] = sleep.lid[0] = sleep.lid[1] = 1;
+  const Posed winks = posed(wink), sleeps = posed(sleep);
+  CHECK(shown(sleeps) > 0 && shown(winks) > shown(sleeps) && shown(winks) < shown(left));
+  // The cheek goes up over the winking eye.
+  const gf::Face& f = face();
+  size_t corner = 0;
+  double best = 1e9;
+  for (size_t c = 0; c < f.rest.at.size(); c++) {
+    Vec3 under = head().marks.eye[0];
+    under.y -= 1.2 * f.marks.eye_high * f.unit;
+    const double d = apart(at(rest().at, c), under);
+    if (d < best) best = d, corner = c;
+  }
+  CHECK(at(winks.at, corner).y > at(sleeps.at, corner).y + 0.01);
+}
+
+TEST(what_is_laid_over_the_paint_keeps_its_layout) {
+  // A game takes the corners' order, colours and triangles once.
+  const gf::Patch& r = rest().patch;
+  CHECK(!r.inside.empty());
+  for (const gf::Named& n : gf::expressions()) {
+    const Posed p = posed(n.full);
+    CHECK(p.patch.inside.size() == r.inside.size());
+    CHECK(p.patch.inside_rgb == r.inside_rgb && p.patch.inside_indices == r.inside_indices);
+  }
 }
 
 TEST(what_is_worn_is_carried_whole) {

@@ -209,6 +209,38 @@ TEST(scale_a_game_that_sleeps_starts_for_somebody_and_ends_empty) {
   CHECK(plan({sleeper({going}, true)}, late).empty());  // its name and place first
 }
 
+TEST(scale_a_server_counts_with_the_places_it_offers) {
+  ScaleLimits l;
+  l.most_players = 12;
+  ScalePlan p;
+  bool never = false;
+  const ScaleGameState team = sleeper({up(1, 1)}, false, "q2");  // 8 places, one taken
+  ScaleGameState duel = sleeper({up(1, 2, kS, 2)}, true);
+  duel.cost.seats = 2;
+  CHECK(plan({duel, team}, 30 * kS, l, false, {}, &p) == "+qw2");  // 2 + 8 + 2
+  duel.servers.push_back(up(2, 2, kS, 2));
+  CHECK(plan({duel, team}, 30 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.refused[0], "12 of 12 in all are offered"), p.refused[0]);
+  CHECK(scale_no_places(p.refused[0], never) && !never);
+  // An empty server's places are given up for somebody who waits.
+  CHECK(plan({duel, sleeper({up(1, 0)}, false, "q2")}, 30 * kS, l, false, {}, &p) == "-q21");
+  CHECK(p.refused[0].empty());
+  // One that is over the limit alone never starts, and nothing makes room for it.
+  ScaleGameState big = sleeper({}, true);
+  big.cost.seats = 16;
+  CHECK(plan({big, sleeper({up(1, 0)}, false, "q2")}, 30 * kS, l, false, {}, &p).empty());
+  CHECK(scale_no_places(p.refused[0], never) && never);
+  // A game's own limit, whatever the host has left.
+  duel.most_players = 4;
+  CHECK(plan({duel}, 30 * kS, {}, false, {}, &p).empty());
+  CHECK_MSG(has(p.refused[0], "4 of 4 for the game"), p.refused[0]);
+  // A size not known yet counts as one place: the first server starts and says it.
+  l.most_players = 9;
+  CHECK(plan({sleeper({}, true), team}, 30 * kS, l) == "+qw1");
+  l.most_players = 8;
+  CHECK(plan({sleeper({}, true), team}, 30 * kS, l).empty());
+}
+
 TEST(scale_what_a_port_answers_is_learned_one_game_at_a_time) {
   ScaleGameState a = sleeper({}, false), b = sleeper({}, false, "q2");
   a.learn = b.learn = true;

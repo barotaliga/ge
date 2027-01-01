@@ -397,6 +397,9 @@ struct ServerGame {
   // `{cfg}` the hub.cfg beside scaling.cfg, and `{careful}` 0 when there is none: it then
   // sends none of the games' files, and a visitor uses his own (hub_download). Null: none.
   const char* scale_hub = nullptr;  // "sehub --http={port} --server={servers} --cfg={cfg} ..."
+  // The TV that plays recordings with nobody on a server: `{port}`, `{web}`, and `{hub}` the hub's
+  // address, whose recordings of every game it then offers ("": no hub). Null: none.
+  const char* scale_demo_tv = nullptr;      // "setv --port={port} --web={web} --source=hub:{hub}"
   const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).

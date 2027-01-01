@@ -35,7 +35,14 @@ bool talk_near(const sv::RulesCommon* game, int earshot, int talker, int listene
 
 bool talk_route(const sv::RulesCommon* game, int earshot, int talker, int listener, VoiceTo to,
                 int one, const TalkPair& p) {
-  if (p.talker_spectator && !p.listener_spectator && !talk_spectalk(game)) return false;
+  const bool asks_spectalk = p.talker_spectator && !p.listener_spectator;
+  return talk_route(!asks_spectalk || talk_spectalk(game),
+                    to == VoiceTo::near && talk_near(game, earshot, talker, listener), listener, to,
+                    one, p);
+}
+
+bool talk_route(bool spectalk, bool near_by, int listener, VoiceTo to, int one, const TalkPair& p) {
+  if (p.talker_spectator && !p.listener_spectator && !spectalk) return false;
   switch (to) {
     case VoiceTo::all:
       return true;
@@ -44,7 +51,7 @@ bool talk_route(const sv::RulesCommon* game, int earshot, int talker, int listen
       if (p.talker_spectator) return p.listener_spectator;
       return !p.listener_spectator && p.same_team;
     case VoiceTo::near:
-      return talk_near(game, earshot, talker, listener);
+      return near_by;
     case VoiceTo::one:
       return listener == one;
   }

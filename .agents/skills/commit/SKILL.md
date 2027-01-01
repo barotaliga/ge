@@ -67,7 +67,10 @@ squash-merged). The body contains:
 merge `origin/main` into the branch (`build/<preset>/ge merge-main`: it settles retired files and
 clashing lab digests and names the rest; no conflicts left), run `make precheck`, push, and only then
 mark it ready (`gh pr ready <pr>`, or `POST .../pulls/<n>/ccr/ready_for_review`): that starts CI;
-arm auto-merge after it. A PR that goes back to work in progress goes back to draft.
+arm auto-merge after it. A PR that goes back to work in progress goes back to draft, **unless it is
+in the merge queue**: leaving the queue (to draft, disarmed, closed) throws away the runs of every
+entry behind it, 40 minutes of all 20 runners once. Let a queued PR land and fix the rest in the next
+one; take it out only when it would break main.
 
 CI is the gate. **After the push, check the PR every 15 minutes until it is merged**: schedule
 the check-in (never a sleep loop), and on each one look at both its checks and whether it still
