@@ -75,8 +75,8 @@ An engine skill (one listed in the `ge:skills` block of `AGENTS.md`) is rewritte
 ## An engine bug
 
 Never patch `build/*/_deps/`: the next build overwrites it. Reduce it to the smallest repro (a
-test or a lab with a seed), and open an issue on the engine's repository with the release, the
-repro and what it printed. Work around it in the game, with a comment naming the issue, until a
+test or a lab with a seed), and report it with `ge bug report` (skill: `bug-report`): it looks for the
+same bug first, shows the public text, and sends it on your user's yes. Work around it in the game, with a comment naming the issue, until a
 release fixes it.
 
 To work on the engine and the game at once, point the build at a local engine checkout:

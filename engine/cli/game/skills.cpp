@@ -236,7 +236,9 @@ std::string index_text(const Ctx& ctx, const std::vector<Topic>& all) {
       cli + " help` lists the commands and `" + cli +
       " help <command>` one's flags. Every command takes `--json`: `ok`, `summary` and `next`, the "
       "step to take when it was refused.\n"
-      "- Tell the player what changed in their words, not the program's.\n";
+      "- Tell the player what changed in their words, not the program's.\n"
+      "- When something of the game itself is broken, offer to report it to the people who make it "
+      "(`topics/bug-report.md`). Never send a report they have not seen.\n";
   text += "\n## Where the programs are\n\n`" + cli + "`" +
           (window.empty() ? std::string() : " and `" + window + "` (the game)") + " were in `" +
           folder_words(ctx.self_dir) +
