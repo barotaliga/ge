@@ -16,8 +16,8 @@ Two rules before anything else:
   in a public server list) or changes the machine (a service, a package, a user). One sentence each, then wait
   for their yes. The rest (starting a server, editing its settings) just do, and tell them.
 - **A password never leaves this machine.** It goes in the server's own `server.cfg`, readable by its owner
-  alone, never on a command line, in a file they share, in a repository, or in your summary. Make one up for
-  them (`openssl rand -hex 12`) and say which file holds it.
+  alone, never on a command line (so not `secli host --password=` either), in a file they share, in a repository,
+  or in your summary. Make one up for them (`openssl rand -hex 12`) and say which file holds it.
 
 The other files of this topic, each read when you get there:
 
@@ -61,9 +61,9 @@ A server needs the game's own packs (`id1/pak0.pak`, `baseq2/`, `baseq3/`, `main
 never fetch them for the user from anywhere but a shop or the free release.
 
 ```sh
-secli path quake --path-only                      # an install that is there is used
+secli path quake                                  # "install" is where it is; (missing): none is there
 secli games find ~/Games                          # look for games in a folder, and what each lacks
-secli games add ~/Games --only=quake --yes        # take it in; the commands then find it by themselves
+secli games add ~/Games --only=q1 --yes           # copied in (several hundred MB); the commands then find it
 ```
 
 For one run with a folder you know, `--fs_basedir_q1=<the folder holding id1>` (`_q2`, `_q3`, `_rtcw`) does it too,
@@ -72,23 +72,27 @@ server sends. Quake's deathmatch maps (`dm1` to `dm6`) are in `pak1.pak`, the fu
 
 ## 3. Its settings
 
-They live in one file, which the server reads when it starts. Write it before the first start:
+They live in one file, `server.cfg`, which the server reads when it starts. `secli server settings --fs_basegame=q1` ends with its
+path. Close it to others BEFORE a password goes in (not needed on Windows: the user's own folder is private), then
+write all of it at once:
 
 ```sh
-secli server set sv_hostname "Ann's Friday frags" --fs_basegame=q1
+touch <that server.cfg> && chmod 600 <that server.cfg>
 ```
 
-names the file it wrote. Put the passwords in by editing that file, then close it to others:
-
 ```
+sv_hostname "Ann's Friday frags"
 rcon_password "..."     // yours: runs any command on the server
 sv_password "..."       // the players' to join; leave it out for an open server
+// and the play, from the table below, a setting a line
 ```
 
 ```sh
-chmod 600 <that server.cfg>       # not needed on Windows: the user's own folder is private
-secli server check --fs_basegame=q1
+secli server check --fs_basegame=q1                        # a wrong name or value, and its line
+secli server settings sv_ --fs_basegame=q1                 # what each ends as, and which file says so
 ```
+
+One setting later: `secli server set timelimit 10 --fs_basegame=q1`. The user's file is theirs: change lines, never start it over.
 
 **Always set an rcon password or leave it empty. Never a guessable one.** Empty means nobody has it.
 
@@ -96,20 +100,23 @@ Start from these. They are starting points: the words of the user win.
 
 | Play | Quake | Quake II | Quake III |
 | --- | --- | --- | --- |
-| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_maprotation "dm2 dm3 dm4 dm6"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q2dm1 q2dm3 q2dm8"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30` |
-| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `q3dm6` |
+| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_maprotation "dm2 dm3 dm4 dm6"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q2dm1 q2dm3 q2dm8"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q3dm6 q3dm7 q3dm17"` |
+| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `sv_maprotation "q3dm6 q3tourney2 q3tourney4"` |
 | Teams of four | `sv_maxclients 8`, `teamplay 2`, `deathmatch 1`, `timelimit 20`, `sv_lobby 1`, maps `dm2 dm3` | `sv_maxclients 8`, `dmflags 64` (one skin, one team), `timelimit 20`, `sv_lobby 1`, `q2dm8` | `sv_maxclients 8`, `g_gametype 3`, `timelimit 20`, `g_dowarmup 1`, `q3dm7` |
 | Capture the flag | the mod, § Mods | the mod `ctf` | `g_gametype 4`, `capturelimit 8`, `q3ctf1` |
 
 Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxclients 16`; `mp_beach` is the map everyone
 knows, and `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`. Set a `timelimit` everywhere: with none and no `fraglimit`, a match never ends and the map never changes.
 
-- Room to watch: `sv_maxspectators 8`. A TV needs a seat there as well.
-- A competition's rules, in Quake and Quake II: `sv_ruleset competition` (Quake also `smackdown`, Quake II also `duel`).
+- `sv_lobby 1` opens every map in warmup: each player types `ready`, a countdown, then the match. Until then the server shows a
+  `timelimit` of 0. Tell the user, or their friends stand there waiting.
+- Room to watch: `sv_maxspectators 8`. A TV needs a seat there as well. In Quake II a watcher counts as a player in the server's list.
+- Only for a competition, in Quake and Quake II: `sv_ruleset competition` (Quake also `smackdown`, Quake II also `duel`). It shuts out everyone
+  who has not picked the same rules in their own game (`ruleset duel` in its console), so never for an evening with friends.
 - Every match recorded: `sv_autorecord 1`, into `demos/` in the game's folder. Cap it: `sv_demo_maxdirsize` (kilobytes)
   with `sv_demo_clearold`.
 - A name the server does not know is taken in silence: `secli server check` is what finds it. Search, never guess. `secli settings search <words> --side=server --fs_basegame=q1`, and
-  why one has its value: `secli settings trace <name> --side=server`. `player-config.md` has the rest.
+  why one has its value: `secli settings trace <name> --side=server`. The topic on players' configs has the rest.
 
 ## 4. Start it
 
@@ -122,9 +129,12 @@ secli server info 127.0.0.1:27500 --fs_basegame=q1               # it answers, w
 If it stopped as it started, its last lines are in the answer and say why. It runs on when the terminal closes,
 not after a reboot: for that, `hosting-machine.md` § After a reboot, now or when they say it should stay.
 
-While it runs: `secli host send 27500 "map dm6"` types a line on its console, `secli logs dedicated-27500` reads it,
+While it runs: `secli host send 27500 "map dm6"` types a line on its console (no password: it is this machine's own), `secli logs dedicated-27500` reads it,
 `secli host stop 27500` ends it. A changed `server.cfg` is read at the next start, so stop it and start it; a single
 setting can be sent at once with `host send` and written with `server set` as well.
+
+**From their own game**, on the server: `rcon_password <yours>` in the console once, then `rcon map dm6`, `rcon kick <name>`, `rcon status`. Give them
+this; nobody wants to go back to a terminal to change the map.
 
 **Several servers**: give each its `--port`, and what differs goes in `servers/<port>.cfg` beside `server.cfg`
 (`sv_hostname "Duel"`, `sv_maxclients 2`).
@@ -133,16 +143,18 @@ setting can be sent at once with `host send` and written with `server set` as we
 
 | Where they are | What it takes |
 | --- | --- |
-| The same home network | Nothing. They join this machine's address there (`192.168...`), or find it in the server list |
+| The same home network | Nothing. They join this machine's address there (`hostname -I`; on a Mac `ipconfig getifaddr en0`), or find it in the server list |
 | The internet, a server at home | The router must send the UDP port to this machine: `hosting-machine.md` § At home |
 | The internet, a rented machine | Its firewall and the provider's must let the UDP port in: `hosting-machine.md` § A rented machine |
 
 **In the public lists?** Only when they want strangers. Nothing is announced until you say so:
 
 ```sh
-secli masters --fs_basegame=q1                                             # the game's lists
+secli masters                                                              # every game's lists, the game in the fourth column
 secli masters add master.quakeservers.net:27000 --game=q1 --announce       # announced there from its next start
 ```
+
+Quake II: `master.quakeservers.net:27900 --game=q2`. Quake III: `master.quake3arena.com:27950 --game=q3`.
 
 ## 6. Prove it
 
@@ -158,8 +170,12 @@ It is done when someone OUTSIDE has joined, not when it answers here. In this or
 
 You cannot do step 3 from this machine. Say so, give the user the exact line to send a friend, and wait:
 
-> Join with: `se +set fs_basegame q1 +connect 203.0.113.7:27500`, or in any QuakeWorld client `connect 203.0.113.7:27500`.
-> The password is the one you got from me.
+> Start `se +set fs_basegame q1`, or any QuakeWorld client. In the console: `password <the one I sent you>`, then
+> `connect 203.0.113.7:27500`.
+
+The same two words work in every game (Quake II, Quake III, Wolfenstein), in ours and in the original programs. The user sends the password
+themselves, in a private message; no password on the server, no first line. The public address is what the router answered (`hosting-machine.md` § At
+home) or the one of the rented machine; with neither, the user reads it on a page such as their provider's.
 
 Nobody gets in? Work outward: step 1, step 2, the router's forward, the provider's firewall, then whether the
 provider of the home connection gives a public address at all (`hosting-machine.md` § At home).
@@ -184,8 +200,16 @@ The game's own packs are never sent: those are what each player has to own.
 
 ## Bots
 
-`secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3` fills an empty server with players that leave when you stop it.
-Quake III has its own: `bot_minplayers 4` in its settings.
+```sh
+secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3
+secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3 --password-file=<file>     # a server with a password
+```
+
+They are players like others: each takes one of `sv_maxclients`, so leave room for the people. They learn a new map first (seconds to a minute), and
+leave when the command is stopped or after `--seconds=`. The file's first line is the `sv_password`; `chmod 600` it too.
+
+Quake III has its own as well, and for it they are the better ones: `bot_minplayers 4` in `server.cfg` keeps that many in the match, people counted
+(in team play it is per team). They rest while nobody is on, so an empty server shows none: `sv_bots_rest 0` keeps them playing.
 
 ## Tell them
 

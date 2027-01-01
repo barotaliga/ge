@@ -17,7 +17,8 @@ They print what they do every ten seconds; `--status=60` is quieter for good.
 
 ## TV
 
-The server needs a seat for it: `sv_maxspectators` at least 1 more than the people who watch there.
+The server needs a seat for it: `sv_maxspectators` at least 1 more than the people who watch there. Quake II's server list counts the TV as a player
+(`1/8` on an empty server).
 
 **Quake**, any server, yours or another's with its owner's leave:
 
@@ -32,16 +33,19 @@ Viewers: `se -tv <host>:27950`. `--web` is the TCP port browsers and a hub use. 
 ```sh
 setv +set fs_basegame q2 --port=27911 --server=127.0.0.1:27910 --name="Ann's TV"
 setv +set fs_basegame q3 --port=27961 --server=127.0.0.1:27970 --name="Ann's TV"     # the server's sv_tvport, set to 27970
+secli server info 127.0.0.1:27911 --fs_basegame=q2                                  # the TV answers, with the server's map
 ```
 
-For browsers and a hub: `--watch=<server>` with `--web=<port>` in place of `--server`, in those two games as well. Quake III's `--watch` needs `--content=<the folder
+Viewers, in Quake II or III, ours or the original: `connect <host>:27911`, as to a server.
+
+`--server` is for people with the game; for browsers and a hub: `--watch=<server>` with `--web=<port>` in its place, in those two games as well. Quake III's `--watch` needs `--content=<the folder
 holding baseq3>`, since most servers check a watcher's files.
 
 - The delay: `--delay=<seconds>`. Less than 45 on a match that counts lets a viewer help a player: say so when they ask for 0.
 - A server with a password: the TV reads it from a file, `--server-password-file=<file>` (its first line, `chmod 600`). Make it the
   watchers' own (`sv_spectatorpassword` on the server), never the players'. `--password-file=` locks the TV itself the same way.
 - A channel of recordings in place of a match: `--playlist=<a file naming a recording a line>`.
-- Ports to open: UDP 27950 for the game, TCP 27951 for browsers.
+- Ports to open: its `--port` as UDP for the game (27950, 27911, 27961 above), its `--web` as TCP for browsers.
 
 Quake servers record every match for the demo page with `sv_autorecord 1`; the TV is for live.
 

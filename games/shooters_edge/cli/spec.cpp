@@ -218,6 +218,7 @@ const std::vector<gc::Flag>& bot_flags() {
       {"game", "<id>", "the game the server plays (q1, q2, q3)"},
       {"config", "<bot.cfg>", "the bots' settings file"},
       {"count", "<n>", "how many bots join"},
+      {"password-file", "<file>", "its first line is the password the server asks of players"},
       {"team", "<name>", "the bots' team"},
       {"colour", "<n>", "the bots' colour"},
       {"basedir", "<folder>", "the folder holding the game's folder"},
@@ -269,11 +270,22 @@ int cmd_bot(gc::Ctx& ctx) {
   for (const gc::Flag& f : bot_flags())
     if (const auto it = ctx.flags.find(f.name); it != ctx.flags.end())
       command += " " + word("--" + it->first + (it->second.empty() ? "" : "=" + it->second));
+  // The game and its folder, as every other command here finds them; `--game` names the game
+  // itself for sebot, never a mod's folder.
+  if (!ctx.words.empty() && ctx.words[0] == "connect") {
+    gc::Ctx of = ctx;
+    if (ctx.has("game")) of.flags[std::string(cl::kBaseGame)] = ctx.flag("game");
+    of.flags.erase("game");
+    if (const std::string id = base_game(of).game; !id.empty()) {
+      if (!ctx.has("game")) command += " " + word("--game=" + id);
+      if (!ctx.has("basedir")) command += " " + word("--basedir=" + folders(of).basedir);
+    }
+  }
   std::fflush(stdout);
   std::fflush(stderr);
   if (std::system(command.c_str()) != 0)
     return gc::refuse(ctx, 1, "sebot ended with an error (" + command + ")",
-                      "run " + program + " --help");
+                      "read its last lines above; a locked server takes --password-file=<file>");
   return gc::answer(ctx, json_obj({{"program", json_str(program)}, {"code", json_num(0)}}), "",
                     "sebot ran");
 }

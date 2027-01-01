@@ -182,7 +182,10 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
              std::to_string(s.cfg.offered[ExtFamily::ge] | (s.pov != nullptr ? kGeClock : 0u)),
              kServerInfoBytes);
   info_set(s.serverinfo, "hostname", s.cfg.hostname, kServerInfoBytes);
-  info_set(s.serverinfo, "maxclients", std::to_string(qc.sv.set.maxclients), kServerInfoBytes);
+  // The seats to play: the watchers' are told beside them (maxspectators).
+  const int seats =
+      qc.sv.set.maxclients - s.cfg.max_spectators - std::max(0, s.cfg.max_vip_spectators);
+  info_set(s.serverinfo, "maxclients", std::to_string(std::max(1, seats)), kServerInfoBytes);
   info_set(s.serverinfo, "maxfps", std::to_string(s.cfg.maxfps), kServerInfoBytes);
   if (!s.cfg.ruleset.empty()) info_set(s.serverinfo, "ruleset", s.cfg.ruleset, kServerInfoBytes);
   info_set(s.serverinfo, "sv_antilag", std::to_string(s.cfg.antilag), kServerInfoBytes);

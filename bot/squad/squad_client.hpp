@@ -125,6 +125,7 @@ struct SeatJoin {
   gn::Transport* transport = nullptr;
   gn::Address server;
   std::string name, team;
+  std::string password;  // the one a locked server asks of its players ("": none)
   int colour = 4;
   uint16_t qport = 1;
   int seed = 1;

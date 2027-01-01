@@ -38,6 +38,7 @@ The router keeps the internet out until the port is forwarded to this machine. S
 let game traffic on UDP port 27500 through to this machine. Nothing else is opened, and it closes when the server stops." With their yes:
 
 ```sh
+secli host stop 27500                                             # when it runs already: it is asked at the start
 secli host --dedicated --fs_basegame=q1 --map=dm4 --open-port
 ```
 

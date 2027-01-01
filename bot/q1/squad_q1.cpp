@@ -97,6 +97,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   cc.team = j.team;
   cc.topcolor = cc.bottomcolor = j.colour;
   cc.extra_info.emplace_back(ge::classic::protocol::kInfoBotKey, "1");
+  if (!j.password.empty()) cc.extra_info.emplace_back("password", j.password);
   cc.qport = j.qport;
   cc.seed = j.seed;
   cc.files = {"skins/base.pcx"};  // a bot needs no skin: never wait on its download
