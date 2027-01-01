@@ -529,6 +529,51 @@ TEST(a_body_is_lit_by_the_lamps_it_sees) {
   CHECK(near(shown.cube[2][0], c.cube[2][0], 1e-4));
 }
 
+// The flash at a player's own gun gives him far more than a blast across the room does; on the
+// floor behind him the blast is no little thing, so he keeps it and throws its shadow.
+TEST(a_flash_at_hand_does_not_put_out_a_blast) {
+  const b::Scene s = room();
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double at[3] = {-2, 0.9, 0};
+  std::vector<b::Light> guests(2);
+  for (b::Light& l : guests)
+    for (double& c : l.colour) c = 12;
+  guests[0].pos[0] = -1.35, guests[0].pos[1] = 0.9;
+  guests[1].pos[0] = -2, guests[1].pos[1] = 0.9, guests[1].pos[2] = -2.9;
+  for (double& c : guests[1].colour) c *= 1.2;
+  const auto still = static_cast<uint16_t>(s.lights.size());
+  const rl::BodyLight l = rl::light_body(f, s, tree, at, 0.9, {}, guests);
+  const auto names = [&](uint16_t who) {
+    return std::find(std::begin(l.lamp), std::end(l.lamp), who) != std::end(l.lamp);
+  };
+  CHECK(names(still));
+  CHECK(names(static_cast<uint16_t>(still + 1)));
+}
+
+// Among more bright lamps than a figure has places for, the rocket that goes by is named.
+TEST(a_rocket_going_by_has_a_place_among_the_torches) {
+  b::Scene s = room();
+  s.lights.clear();
+  for (const double x : {-0.5, -3.5, -0.5, -3.5, -0.5, -3.5}) {
+    b::Light torch;
+    torch.pos[0] = x;
+    torch.pos[1] = 1.5;
+    torch.pos[2] = -0.8 + 0.4 * static_cast<double>(s.lights.size() - s.lights.size() % 2);
+    for (double& c : torch.colour) c = 12;
+    s.lights.push_back(torch);
+  }
+  const b::Bvh tree = b::build_bvh(s);
+  const rl::Field f = rl::build_field(s, lamps_alone());
+  const double at[3] = {-2, 0.9, 0};
+  b::Light rocket;
+  rocket.pos[0] = -2, rocket.pos[1] = 1.2, rocket.pos[2] = -2.5;
+  for (double& c : rocket.colour) c = 8;
+  const rl::BodyLight l = rl::light_body(f, s, tree, at, 0.9, {}, std::vector<b::Light>{rocket});
+  CHECK(std::find(std::begin(l.lamp), std::end(l.lamp), 6) != std::end(l.lamp));
+  CHECK(std::find(std::begin(l.lamp), std::end(l.lamp), rl::kNoLamp) == std::end(l.lamp));
+}
+
 // Asked again and again with a memory, a figure at rest is lit as one asked once for all of it; one
 // that has jumped is so at once, and a guest is seen the first time it is there.
 TEST(a_body_with_a_memory_is_lit_the_same) {

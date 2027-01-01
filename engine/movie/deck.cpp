@@ -90,7 +90,7 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       [this](const Args&) { where(); });
   make("movie_save",
        "<file> [upload|editor|prores] [size] [from] [to]: saves a film as an .mp4 to upload, "
-       "or a lossless .mov for a video editor. Sizes: 1080p60, 4k60, 2560x1440@30.",
+       "or a lossless .mov for a video editor. Sizes: 720p30, 1080p60, 4k60, 2560x1440@30.",
        [this](const Args& a) { save(a); });
   add("movie_pack", "<file>: the film with its voices, music and models as one .gesz to pass on.",
       [this](const Args& a) { pack(word(a, 1)); });
@@ -557,6 +557,7 @@ void MovieDeck::has(const std::string& about) const {
     return t;
   };
   std::string wanted = lower(about);
+  if (wanted == "hold" || wanted == "holds") wanted = "thing";
   // A kind may be asked for as one or as many.
   for (const char* kind : {"figure", "effect", "thing", "font", "map", "model", "sound", "demo"})
     if (wanted == std::string(kind) + "s") wanted = kind;
@@ -604,7 +605,10 @@ void MovieDeck::has(const std::string& about) const {
     }
     for (const FootageEvent& h : f.events) say(demo + " " + clock(h.at_s) + " " + h.what);
   }
-  if (!wanted.empty() && !any) console_.print("Nothing here has " + about + " in its name.");
+  if (!wanted.empty() && !any)
+    console_.print("Nothing here has " + about +
+                   " in its name. The kinds are figures, effects, things (to hold), fonts, maps, "
+                   "models, sounds and demos.");
 }
 
 bool MovieDeck::busy() const {
