@@ -341,6 +341,8 @@ Picture by picture: movies/traces/night.tsv
 | `whips round` | Someone passes close by the lens: stand it farther off, or cut before |
 | `stands in a wall`, `is pressed by a wall` | Give the camera another place, or `behind` a shorter distance |
 | `leaps`, `whirls` | An actor put somewhere else in view: cut first |
+| `goes by fits and starts` | A missile is drawn where the recording last said, not evenly between: the game's to mend |
+| `does not keep its trail`, `swings its flame` | The trail or flame is placed by another clock than its missile: the game's to mend |
 | `never turns` | The recording does not say where they look: `<player> turns ahead`, or say where with `turns to` and `looks` |
 | `slides`, `skips`, `goes back`, `is gone for` | The model or the recording, not the film: show another moment of it |
 
@@ -465,7 +467,8 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    console letters, `Stage::tall` says how tall a model stands.
 7. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
 8. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
-   animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing; what another
+   animation and frames (`Drawn`, trace.hpp), nothing drawn. A missile says too where its flame
+   or smoke starts and points (`tail`), as the renderer was told. A name stays with one thing; what another
    thing carries (a torso, a weapon) says so. Asked in rising time, 60 a second.
 9. **`above`** for `movie_map`: the map from above as `overview::Picture` (engine/overview), for the
    part `MapAsk` names or more; floors over its `hi[2]` left out, or a roof hides the scene; `roof` filled, for
