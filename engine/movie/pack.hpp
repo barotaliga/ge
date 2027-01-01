@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,10 +43,13 @@ struct PackCheck {
 class FilmFiles {
  public:
   bool open(const std::filesystem::path& file, std::string& error);
+  // A pack already in memory (one a page fetched), `name` the film's. `changed` is never true.
+  bool open(std::string name, std::vector<uint8_t> pack, std::string& error);
 
   const std::string& text() const { return text_; }  // the .ges
   const std::string& name() const { return name_; }  // its name without the ending
   bool packed() const { return !bytes_.empty(); }
+  std::span<const uint8_t> pack() const { return bytes_; }  // the .gesz; empty for a .ges
   // The name `file` is kept under: itself, or a sound of the same name with another ending (the
   // film says `theme.wav`, theme.flac is there); "" when there is neither.
   std::string kept_as(std::string_view file) const;

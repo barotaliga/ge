@@ -7,6 +7,7 @@
 //   - a SHOOTER's, in the square charset: health and armour as big numbers over bars, the
 //     ammunition as a number over its reserve, hearts for lives, a kill feed, a crosshair, the
 //     death banner;
+//   - THE POOR CONNECTION'S SIGN over the shooter's, and every sign it can show enlarged;
 //   - every CHARSET as a HUD face: one readout a font, so a game sees each look before it picks.
 //
 // The backdrops are painted here (a bright snowfield and a dark corridor), the two lights a HUD's
@@ -14,6 +15,7 @@
 //
 // ge:summary Lab: the HUD kit's widgets in a racer's and a shooter's HUD, every charset as a face
 // ge:keywords lab hud hud-kit widgets racer shooter health ammo armour lives kill-feed crosshair
+// ge:keywords connection-sign net-sign poor-connection
 // ge:keywords charset faces truetype viewports layout-problems screenshot
 // ge:skill ui labs
 // ge:test tests/hud_hud_test.cpp
@@ -28,6 +30,7 @@
 #include "hud/crosshair.hpp"
 #include "hud/feed.hpp"
 #include "hud/hud.hpp"
+#include "hud/net_sign.hpp"
 #include "lab/lab.hpp"
 #include "ui/raster.hpp"
 
@@ -236,6 +239,45 @@ ui::Image crosshairs() {
   return img;
 }
 
+// Every sign the poor connection can show, in the built-in face, the square charset and the rounded
+// one, on both lights.
+ui::Image net_signs() {
+  NetWatch signs[6];
+  const auto set = [&](int i, NetTrouble t, double amount, bool severe) {
+    signs[i].trouble = t;
+    signs[i].amount = amount;
+    signs[i].severe = severe;
+  };
+  set(0, NetTrouble::loss, 6, false);
+  set(1, NetTrouble::loss, 18, true);
+  set(2, NetTrouble::delay, 240, false);
+  set(3, NetTrouble::jumps, 45, false);
+  set(4, NetTrouble::choked, 25, true);
+  set(5, NetTrouble::silent, 3, true);
+  constexpr int kW = 1080, kH = 420;
+  ui::Image img = ui::make_image(kW, kH, ui::hex(0x000000));
+  const Face kFaces[3] = {Face::truetype(ui::ui_font()), Face::bitmap(cs::FontId::square),
+                          Face::bitmap(cs::FontId::rounded)};
+  for (int col = 0; col < 3; col++) {
+    Style st;
+    st.caption_face = kFaces[col];
+    st.caption_size = 26;
+    constexpr int kWide = kW / 3;
+    Frame f = frame_for(kWide, kH, st);
+    f.scale = 1;
+    ui::DrawList dl;
+    dl.begin(kWide, kH);
+    float top = 0;
+    for (const NetWatch& w : signs) top += draw_net_sign(dl, f, st, w, 2, top) + 14;
+    ui::Image part = backdrop(kWide, kH, col == 1);
+    ui::render(dl, part);
+    for (int y = 0; y < kH; y++)
+      std::copy_n(&part.rgba[size_t(y) * size_t(kWide) * 4], size_t(kWide) * 4,
+                  &img.rgba[(size_t(y) * size_t(kW) + size_t(col) * size_t(kWide)) * 4]);
+  }
+  return img;
+}
+
 void run(ge::lab::Lab& lab) {
   const std::vector<Viewport> viewports{{1280, 720}, {390, 844}, {844, 390}};
   const double t = 10;
@@ -304,6 +346,34 @@ void run(ge::lab::Lab& lab) {
         false, [&](ui::DrawList& dl, const Frame& f) { return shooter(dl, f, shoot, kills, t); },
         shoot);
   }
+  {
+    ui::Image img = net_signs();
+    ge::lab::Picture pic;
+    pic.width = img.width, pic.height = img.height, pic.rgba = std::move(img.rgba);
+    lab.shot({"net-sign",
+              "THE SIGN OF A POOR CONNECTION",
+              "Everything scr_netgraph 2 can say, in three faces on a dark and a bright picture: "
+              "yellow past its limit, red at twice the limit or when the server is silent.",
+              "the words inside their plate, clear of the bars, and readable on both lights",
+              {}},
+             pic);
+  }
+  {
+    NetWatch poor;
+    poor.trouble = NetTrouble::loss;
+    poor.amount = 8;
+    shoot_one(
+        "net-sign-hud", "THE SIGN IN A SHOOTER'S HUD",
+        "The sign in its corner while the connection is poor; on a good one nothing is there.",
+        "small, in the corner, and the only thing there", viewports[0], false,
+        [&](ui::DrawList& dl, const Frame& f) {
+          const Feed none(4);
+          std::vector<Placed> placed = shooter(dl, f, shoot, none, t);
+          draw_net_sign(dl, f, shoot, poor, 2);
+          return placed;
+        },
+        shoot);
+  }
   shoot_one(
       "faces", "EVERY CHARSET AS A HUD FACE",
       "One readout in each of the engine's ten bitmap charsets, its name as the caption, over "
@@ -332,7 +402,7 @@ const ge::lab::LabSpec kSpec{
     "hud-kit",
     ge::lab::LabKind::picture,
     "engine",
-    "engine/hud/hud.hpp, engine/hud/feed.hpp, engine/hud/face.hpp",
+    "engine/hud/hud.hpp, engine/hud/feed.hpp, engine/hud/face.hpp, engine/hud/net_sign.hpp",
     "ui",
     "Do the HUD kit's widgets build a racer's and a shooter's HUD that read over bright and dark "
     "scenes and lay out clean at a desktop's and a phone's sizes, in TrueType and in every "

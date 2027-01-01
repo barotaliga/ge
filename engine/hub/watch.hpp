@@ -56,6 +56,7 @@
 #include "hub/pages.hpp"
 #include "hub/poller.hpp"
 #include "hub/spec.hpp"
+#include "hub/waiting.hpp"
 
 namespace ge::hub {
 
@@ -78,6 +79,14 @@ std::string channels_html(const Poller& p);
 bool viewer_built(const Site& site, const HubSpec& spec);
 // True when `site.viewer_dir` holds `<id>_play.js`, the player.
 bool player_built(const Site& site, const HubSpec& spec);
+// The picture's place on a page (film_page.hpp's too): the viewer started with `args`, or
+// `no_viewer`, the reason there is none (HTML). `content`: the only pack handed on (what a demo or
+// a map needs, content.hpp); else every pack beside the viewer, then `last` ("" none) over them all
+// (a live match's map from a folder). `play`: the player build.
+std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector<std::string>& args,
+                        const LoadingLook& look, const std::string& no_viewer,
+                        const std::string& content = "", bool play = false,
+                        const std::string& last = "");
 // The viewer alone, started with `args` and drawing from the pack at `content`: the Settings page's
 // preview of `game`'s `map` (settings_preview.hpp).
 std::string preview_viewer(const Site& site, const HubSpec& spec, std::vector<std::string> args,
