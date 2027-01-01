@@ -10,7 +10,8 @@
 // here ranks files by itself. Nothing but what `add` wrote is ever changed or removed.
 //
 // ge:summary secli files: a game's sources of files, which file wins, packs checked, added, removed
-// ge:keywords secli files which check add remove texture-pack charset hud install-pack which-file-wins
+// ge:keywords secli files which check add remove texture-pack charset hud install-pack
+// ge:keywords which-file-wins
 // ge:skill shooter agent-interface
 // ge:test tests/shooters_edge_cli_files_test.cpp
 #pragma once
