@@ -289,7 +289,9 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   // The classic look's grade to the palette (look.hpp's palette_grade; none: the identity), worked
   // once on the read's thread.
   std::vector<float> classic_grade;
-  double gamma = 1;    // the gamma the grades were last made with
+  double gamma = 1;  // the gamma the grades were last made with
+  // The tables last handed to the post passes: the classic look's, the modern one's (hand_grades).
+  std::vector<float> graded[2];
   double sharpen = 1;  // the post passes' live sharpen strength (create_post starts them at 1)
   double hdr_white = 0, hdr_room = 1;  // the HDR the post passes were last set to (set_world_hdr)
   double wave_clock = -1;  // the GL look's sky and ripple clock when 0 or more (else the view's)
@@ -332,6 +334,7 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   BehindSky behind_sky;                 // Quake II's things its sky stands before
   std::vector<Placed> lamp_models;      // scratch: the frame's models with the lamps hung
   std::vector<Placed> torch_models;     // scratch: and with the map's own torches stood
+  std::vector<Placed> face_models;      // with the places of those who speak in a film
   std::vector<Placed> kept_models;      // this frame's models less those the player hides
   std::vector<Placed> rules_models;     // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
@@ -578,6 +581,8 @@ look::Look world_look(const WorldDraw& f);
 // anything of it is staged. Gives the post pass to draw with: `p`, or the one with the lens.
 inline constexpr int kPostLens = 2;
 void bind_film_lens(ge::gpu::Device& d, WorldDraw& f, const wgpu::TextureView inputs[2]);
+// The post passes' tables made by `f.gamma` and `f.grade_software` (world_draw_grade.cpp).
+void hand_grades(ge::gpu::Device& d, WorldDraw& f);
 int prepare_film_lens(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx, int p);
 
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {

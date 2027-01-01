@@ -72,14 +72,35 @@ ToldDeath told(const gm::Plan& plan, const gm::ActorMoment& a, bool bodies) {
   return d;
 }
 
-// One of the film's fires: where from, where to and how long it flies.
+// Its mouth, and its head turned from the way its body goes to whoever it looks at; a small nod
+// goes with the words, never the same twice.
+ToldFace face(const gm::Plan& plan, const gm::ActorMoment& a, double t) {
+  constexpr double kNod = 3.2, kEase = 0.35;  // degrees; s into the words and out of them
+  ToldFace f;
+  const double turn = std::remainder((a.yaw - a.look_yaw) * kDegrees, 360.0);
+  const double up = a.look_pitch * kDegrees;
+  f.mouth = static_cast<float>(a.mouth);
+  f.looks = std::abs(turn) > 0.05 || std::abs(up) > 0.05;
+  f.yaw = static_cast<float>(turn), f.pitch = static_cast<float>(up);
+  for (const gm::Speech& s : plan.actors[static_cast<size_t>(a.actor)].speech) {
+    const double from = plan.clock.at(s.from_s), to = plan.clock.at(s.to_s);
+    if (t <= from || t >= to) continue;
+    const double in = std::min({1.0, (t - from) / kEase, (to - t) / kEase});
+    const double wave = 0.6 * std::sin((t - from) * 5.1) + 0.4 * std::sin((t - from) * 8.3 + 1);
+    f.nod = static_cast<float>(kNod * in * in * (3 - 2 * in) * wave);
+  }
+  f.told = f.looks || f.mouth > 0 || f.nod != 0;
+  return f;
+}
+
+// One of the film's fires, the `nth` of what it throws: where from, where to and how long it flies.
 struct Fired {
   const FilmShot* shot = nullptr;
   Vec3 from{0, 0, 0}, to{0, 0, 0};
-  double flight_s = 0;
+  double leaves_s = 0, flight_s = 0;  // after the fire; from then until it lands
 };
 
-Fired fired(const FilmCast& cast, const gm::Plan& plan, const gm::Happening& h,
+Fired fired(const FilmCast& cast, const gm::Plan& plan, const gm::Happening& h, size_t nth,
             const MovieSet::Trace& clear) {
   Fired f;
   f.shot = cast.shot(h.name);
@@ -96,6 +117,13 @@ Fired fired(const FilmCast& cast, const gm::Plan& plan, const gm::Happening& h,
   const double eyes = fig != nullptr ? fig->eyes : 22;
   Vec3 way{std::sin(who->yaw), 0, std::cos(who->yaw)};
   f.from = {who->pos.x + way.x * kHand, who->pos.y + eyes * kChest, who->pos.z + way.z * kHand};
+  if (nth < f.shot->thrown.size()) {
+    const sh::Vec3f& at = f.shot->thrown[nth].from;
+    f.leaves_s = f.shot->thrown[nth].at_s;
+    const Vec3 left{-way.z, 0, way.x};
+    f.from = {who->pos.x + way.x * double(at.x) + left.x * double(at.y), who->pos.y + double(at.z),
+              who->pos.z + way.z * double(at.x) + left.z * double(at.y)};
+  }
   if (h.aimed) {
     const double d = std::max(1.0, apart(f.from, h.to));
     way = {(h.to.x - f.from.x) / d, (h.to.y - f.from.y) / d, (h.to.z - f.from.z) / d};
@@ -170,6 +198,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.face = all.face;
   out.cast.tell = all.tell;
   out.cast.pieces = all.pieces;
+  out.cast.taken = all.taken;
   if (all.read != nullptr) {
     all.read(files, out.cast.figures, out.clips);
     return !out.cast.figures.empty();
@@ -260,6 +289,7 @@ void MovieSet::prepare(const gm::Plan& plan) {
         h.kind == gm::Happening::Kind::effect && e != nullptr && !e->missile.empty())
       model(e->missile);
   }
+  find_taken(plan);
   if (cast_.cast.put == nullptr) return;
   // Its figures' files are read with the world, so the level names everyone the film shows.
   FilmScene all;
@@ -274,6 +304,60 @@ void MovieSet::prepare(const gm::Plan& plan) {
     if (b.figure != nullptr) all.bodies.push_back(std::move(b));
   }
   cast_.cast.put(all, level_);
+}
+
+// The things of the map the film's players walk over, and when: read off their ways, so a picture
+// of any moment knows what is gone by then.
+void MovieSet::find_taken(const gm::Plan& plan) {
+  constexpr double kStepS = 0.05;            // 16 units of somebody running
+  constexpr double kTouch = 32, kOver = 40;  // from the thing's middle to theirs
+  taken_.clear();
+  if (cast_.cast.taken == nullptr || lift_ != nullptr) return;
+  const auto standing = [](const gm::ActorTrack& a, double t) {
+    bool is = true;
+    for (const gm::Seen& s : a.seen)
+      if (s.from_s <= t) is = s.there;
+    return is && a.dead(t) == nullptr;
+  };
+  // When somebody making `m` comes to `e`; below 0: never.
+  const auto met = [&](const gm::ActorTrack& a, const gm::Move& m, const Vec3& e) -> double {
+    bool near = false;
+    for (size_t i = 0; i < m.way.size() && !near; i++) {
+      const Vec3& p = m.way[i];
+      const Vec3& q = m.way[std::min(i + 1, m.way.size() - 1)];
+      const double x = q.x - p.x, z = q.z - p.z, long2 = x * x + z * z;
+      const double k =
+          long2 > 0 ? std::clamp(((e.x - p.x) * x + (e.z - p.z) * z) / long2, 0.0, 1.0) : 0;
+      near = std::hypot(p.x + k * x - e.x, p.z + k * z - e.z) <= kTouch;
+    }
+    if (!near) return -1;
+    const int actor = static_cast<int>(&a - plan.actors.data());
+    for (double t = m.from_s;; t += kStepS) {
+      const double at = std::min(t, m.to_s);
+      const Vec3 who = gm::actor_place(plan, actor, at);
+      if (std::hypot(who.x - e.x, who.z - e.z) <= kTouch && std::fabs(who.y - e.y) <= kOver &&
+          standing(a, at) && plan.page(at) == nullptr && plan.stretch(at) == nullptr)
+        return at;
+      if (t >= m.to_s) return -1;
+    }
+  };
+  for (size_t n = 0; n < level_.entities.size(); n++) {
+    const DemoEntity& e = level_.entities[n];
+    if (!e.present || e.model <= 0 || static_cast<size_t>(e.model) >= level_.models.size() ||
+        !cast_.cast.taken(level_.models[static_cast<size_t>(e.model)]))
+      continue;
+    const Vec3 lies{static_cast<double>(e.origin.x), static_cast<double>(e.origin.z),
+                    static_cast<double>(e.origin.y)};
+    double first = -1;
+    for (const gm::ActorTrack& a : plan.actors) {
+      const FilmFigure* const f =
+          a.who != nullptr && !a.player ? cast_.cast.figure(a.who->figure) : nullptr;
+      if (f == nullptr || !f->player) continue;
+      for (const gm::Move& m : a.moves)
+        if (const double at = met(a, m, lies); at >= 0 && (first < 0 || at < first)) first = at;
+    }
+    if (first >= 0) taken_.push_back({n, first});
+  }
 }
 
 DemoEntity& MovieSet::entity(int id) {
@@ -396,6 +480,8 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
       body.frame =
           (*clips)[static_cast<size_t>(lies)].first + (*clips)[static_cast<size_t>(lies)].count - 1;
   }
+  if (a.dead == nullptr) body.face = face(plan, a, t);
+  if (f != nullptr && f->player) body.face.pitch *= 2.0f / 3;  // the rest his body leans
   if (flash) body.effects |= level_.format == DemoFormat::q2 ? 0 : kFlashBit;
 
   if (!in_slot) {
@@ -449,13 +535,13 @@ void MovieSet::gibs(const FilmFigure& f, const gm::ActorMoment& a, const ToldDea
   }
 }
 
-void MovieSet::missile(const std::string& name, int bits, const Vec3& from, const Vec3& to,
-                       double share, int id) {
+// Something in the air at `at`, its nose along `vel`.
+void MovieSet::missile(const std::string& name, int bits, const Vec3& at, const Vec3& vel, int id) {
   DemoEntity& e = entity(id);
   e.model = model(name);
   e.effects = bits;
-  e.origin = map_place(along(from, to, std::clamp(share, 0.0, 1.0)));
-  const double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  e.origin = map_place(at);
+  const double dx = vel.x, dy = vel.y, dz = vel.z;
   const double up = std::atan2(dy, std::sqrt(dx * dx + dz * dz)) * kDegrees;
   e.angles = {static_cast<float>(pitch_down_ ? -up : up),
               static_cast<float>(std::atan2(dz, dx) * kDegrees), 0};
@@ -465,6 +551,8 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                  int hide, const Trace& clear, std::vector<DemoSound>& started) {
   now_ = level_;
   now_.time = level_.time + now.world_s;
+  for (const Taken& gone : taken_)
+    if (gone.at_s <= now.t) now_.entities[gone.entity] = {};
   scene_ = {};
   scene_.bare = lift_ != nullptr;
   scene_.t = now.world_s;
@@ -518,6 +606,14 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
     if (h.kind == gm::Happening::Kind::effect) {
       const FilmEffect* const e = cast_.cast.effect(h.name);
       if (e == nullptr) continue;
+      const double age = t - from_s;
+      const bool bends = h.flies && !h.flight.way.empty();
+      const Vec3 at =
+          !h.flies ? h.from
+          : bends  ? h.flight.at(age)
+                   : along(h.from, h.to, std::clamp(age / std::max(1e-6, to_s - from_s), 0.0, 1.0));
+      const Vec3 vel =
+          bends ? h.flight.vel(age) : Vec3{h.to.x - h.from.x, h.to.y - h.from.y, h.to.z - h.from.z};
       if (own)
         scene_.shown.push_back({.effect = e,
                                 .id = id,
@@ -525,44 +621,56 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                 .to = map_place(h.flies ? h.to : h.from),
                                 .age_s = t - from_s,
                                 .flight_s = h.flies ? to_s - from_s : 0,
-                                .landed_new = began(h.flies ? to_s : from_s)});
+                                .landed_new = began(h.flies ? to_s : from_s),
+                                .at = map_place(at),
+                                .vel = map_place(vel)});
       if (own && began(from_s)) hear(e->sound, h.from, id);
       if (own) continue;
       if (h.flies && !e->missile.empty()) {
-        if (t < to_s)
-          missile(e->missile, e->bits, h.from, h.to, (t - from_s) / std::max(1e-6, to_s - from_s),
-                  id);
+        if (t < to_s) missile(e->missile, e->bits, at, vel, id);
+        if (began(from_s)) hear(e->sound, h.from, id);
       } else if (began(from_s)) {
         show(e->shows, h.from, h.from, id);
         hear(e->sound, h.from, id);
       }
     } else if (h.kind == gm::Happening::Kind::fire) {
       if (since_s > from_s + kShotMostS) continue;
-      Fired f = fired(cast_.cast, plan, h, clear);
-      if (f.shot == nullptr) continue;
-      if (const gm::ActorLine* by = plan.actors[static_cast<size_t>(h.actor)].who;
-          lift_ != nullptr && by != nullptr) {
-        const double lift = static_cast<double>(lift_(*by));
-        f.from.y += lift, f.to.y += lift;
+      for (size_t nth = 0, last = 1; nth < last; nth++) {
+        Fired f = fired(cast_.cast, plan, h, nth, clear);
+        if (f.shot == nullptr) break;
+        last = std::max<size_t>(1, f.shot->thrown.size());
+        const int own_id = id + static_cast<int>(nth * plan.happenings.size());
+        if (const gm::ActorLine* by = plan.actors[static_cast<size_t>(h.actor)].who;
+            lift_ != nullptr && by != nullptr) {
+          const double lift = static_cast<double>(lift_(*by));
+          f.from.y += lift, f.to.y += lift;
+        }
+        const double leaves = from_s + f.leaves_s, lands = leaves + f.flight_s;
+        if (began(leaves)) hear(f.shot->sound, f.from, h.actor);
+        if (began(lands)) {
+          if (f.shot->lands.count > 0 && !own)
+            show(f.shot->lands, f.shot->beam ? f.from : f.to, f.to, own_id);
+          hear(f.shot->lands_sound, f.to, own_id);
+        }
+        const Vec3 at =
+            along(f.from, f.to, std::clamp((t - leaves) / std::max(1e-6, f.flight_s), 0.0, 1.0));
+        const double each = 1 / std::max(1e-6, f.flight_s);
+        const Vec3 vel{(f.to.x - f.from.x) * each, (f.to.y - f.from.y) * each,
+                       (f.to.z - f.from.z) * each};
+        if (own)
+          scene_.shown.push_back({.shot = f.shot,
+                                  .id = own_id,
+                                  .by = h.actor,
+                                  .from = map_place(f.from),
+                                  .to = map_place(f.to),
+                                  .age_s = t - leaves,
+                                  .flight_s = f.flight_s,
+                                  .landed_new = began(lands),
+                                  .at = map_place(at),
+                                  .vel = map_place(vel)});
+        else if (t >= leaves && t < lands)
+          missile(f.shot->missile, f.shot->bits, at, vel, own_id);
       }
-      const double lands = from_s + f.flight_s;
-      if (began(from_s)) hear(f.shot->sound, f.from, h.actor);
-      if (began(lands)) {
-        if (f.shot->lands.count > 0 && !own)
-          show(f.shot->lands, f.shot->beam ? f.from : f.to, f.to, id);
-        hear(f.shot->lands_sound, f.to, id);
-      }
-      if (own)
-        scene_.shown.push_back({.shot = f.shot,
-                                .id = id,
-                                .by = h.actor,
-                                .from = map_place(f.from),
-                                .to = map_place(f.to),
-                                .age_s = t - from_s,
-                                .flight_s = f.flight_s,
-                                .landed_new = began(lands)});
-      else if (t < lands)
-        missile(f.shot->missile, f.shot->bits, f.from, f.to, (t - from_s) / f.flight_s, id);
     }
   }
   if (own) cast_.cast.put(scene_, now_);

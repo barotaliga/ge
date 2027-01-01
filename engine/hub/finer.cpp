@@ -109,8 +109,7 @@ void Finer::answer(std::string_view sha, const Site& site, int64_t now_s, Answer
     wake_.notify_one();
   }
   if (p.none) {
-    out.code = 404;
-    out.body = "no finer files: the game has none for this pack\n";
+    out.code = 204;  // an answer, not a fault: every page of such a game asks
   } else if (p.list.empty()) {
     wait_answer(out);
   } else {
@@ -219,8 +218,7 @@ bool finer_answer(std::string_view path, const Site& site, Answer& out) {
   out = {};
   out.type = "text/plain; charset=utf-8";
   if (site.finer == nullptr) {
-    out.code = 404;
-    out.body = "no finer files: this hub's game makes none\n";
+    out.code = 204;
     return true;
   }
   site.finer->answer(path.substr(kPrefix.size(), 64), site, site.unix_s, out);

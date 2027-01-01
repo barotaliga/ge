@@ -1,5 +1,6 @@
 ---
 name: movie
+topic: "make a film or a frag movie, staged or cut from recorded matches"
 description: "Use when a player wants to make a film in a game on this engine, from an idea to a finished video: a story played by the game's figures (machinima), a frag movie cut from recorded matches, or both. How to work with the player, finding moments in recordings, every word of the .ges film file with an example (cameras and lenses, actors, dialogue and subtitles, music, effects, title pages, fonts, transitions, credits, config files), looking at stills and sheets, changing it, and saving it for a video site or a video editor. All of it works with no window open."
 ---
 
@@ -48,7 +49,7 @@ before the big moment, and one after it.
 The game's own program runs the console's commands and quits:
 
 ```sh
-<game's program> -hidden -logfile film.log +exec film.cfg   # film.cfg, in the game's settings folder, a line each:
+<game's program> -hidden -config check.cfg -logfile film.log +exec film.cfg   # film.cfg, in the game's settings folder, a line each:
                                        #   movie_trace night   movie_sheet night cuts   movie_then quit
 <game's CLI> movie check night.ges     # every line that does not read
 <game's CLI> movie show night.ges      # its scenes, cameras and files
@@ -56,14 +57,14 @@ The game's own program runs the console's commands and quits:
 ```
 
 What is asked for in a row is done one after the other, and `movie_then <command>` runs after all of it.
+`-config` names a scratch file for the settings, so the player's own stay as they are.
 `<game's CLI> path` names the folders, `settings` and `movies` among them; make the two yourself when they are
 missing. Name the game on the command line when the program plays several (`+set` and its words, before
 `+exec`).
 
 **Look in the log after ten seconds.** When it ends with `couldn't exec` or `no game yet`, the program opened
 another game or none, and it will wait for ever: stop it, and name the game. `no install of ... is set
-(<setting>)`: add `+set <setting> "<the game's folder>"`, which is `install` in `<game's CLI> path`; it is
-remembered from then on.
+(<setting>)`: add `+set <setting> "<the game's folder>"`, which is `install` in `<game's CLI> path`.
 The answers are the lines with `console:` in the log; the rest is the program's own. Pictures land in
 `movies/stills`. A second save or sheet does not write over the first: it is `night-2.mp4`, so look at
 the newest. Without a graphics card the first run on a map takes several minutes (the map's light is worked out
@@ -86,6 +87,9 @@ last save name it on the command line (`+set r_quality 10`, the best; 0 is the p
 | `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it, for an editor on Windows or Linux; a Mac's own players cannot open it |
 | `movie_save night prores4444` | the same for a Mac, where it is made and plays everywhere; `prores` and `prores422` are smaller |
 | `movie_pack night` | `night.gesz`: the film with all its files, to pass on |
+
+Tell the player how: start the game, open the console (the key left of 1) and type the line. The video lands in
+`movies`, which `<game's CLI> path` shows.
 
 ## A whole film
 
@@ -239,7 +243,7 @@ scene "Everything they do"
   knox appears at desk                # alive again, or someone else who looks the same
   knox dies playing fall toward 90 force 200     # in an animation, pushed that way
   knox appears at desk
-  knox dies limp from rook force 700 up 35       # a limp body, thrown away from rook
+  knox dies ragdoll from rook force 700 up 35    # a ragdoll, thrown away from rook (`limp` is the same)
   knox appears at desk
   knox dies gibbed from rook force 500           # to pieces
   rook leaves                         # gone from the scene
@@ -251,6 +255,38 @@ the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as i
 
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
 are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
+
+## Following a rocket
+
+```ges
+map hall
+mark arch 200 340 60
+mark side 60 200 0
+actor rook figure guard at 60 60 0
+actor knox figure guard at 300 340 0
+camera ride behind shell 90 up 16 lively 0.7 lens 24
+camera blast at 200 200 60 looks at knox lens 35
+scene "One rocket"
+  cut to ride
+  knox runs to side at speed 200 meanwhile
+  effect rocket from rook to knox via arch homing at speed 400 as shell
+  0.15 before shell lands cut to blast
+  0.15 before shell lands speed to 0.12
+  when shell lands effect explosion at knox
+  when shell lands knox dies gibbed from shell force 900
+  0.2 after shell lands speed to 1 over 0.4
+  wait 1
+```
+
+- `as shell` names what is shot (once in a film). Its line lasts until it lands, unless it ends in `meanwhile`. `via` bends its way through
+  marks, `homing` follows someone who moves (write his walk above the shot), `high 120` throws it in an arc.
+- `lively` is how much a following camera swings about: 0 none, 0.5 some, 1 a lot. `ride lively 0.2 over 1`
+  changes it, `ride lively off` ends it. Keep it for what flies fast; people are followed without it.
+- `when shell lands`, `0.15 before`, `0.2 after` count the fight's own seconds, so slow motion moves nothing.
+- Cut away before it lands: a camera behind a blast sees only smoke. Put the next one to the side, and slow
+  down on the same moment.
+- In a recording: `shot rocket by ada on 4:16.2 as shell`, then the same lines. A wrong time is answered with
+  the nearest ones.
 
 ## Cameras
 
@@ -371,6 +407,9 @@ the height>`, `font`, `colour`, `aligned left`, `right` or `middle`, and `comes`
 with no `#` (`e0d8c0`), or white, black, grey, red, orange, gold, yellow, green, cyan, blue, purple, pink or
 brown. A font is a TrueType file, a picture of 16 x 16 console letters, `game` for the
 game's own, or one of the engine's by name (`movie_has <film> fonts`).
+
+`font theirs game` is the game's own letters under a name of yours; without that line no font is called `game`.
+A title too long for the picture goes on over two rows: about 11 letters fit one at size 0.12. Look at a picture of it.
 
 ## Its look
 

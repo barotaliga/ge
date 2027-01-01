@@ -146,6 +146,25 @@ TEST(the_look_leaves_the_pointer_where_it_found_it) {
   ge::platform::pointer_in_window(*window, x, y);
   if (was_x >= 8 && was_y >= 8 && was_x < 312 && was_y < 192)
     CHECK(near(x, was_x) && near(y, was_y));
+  // The window moved and grown while the look holds the mouse, as when a game covers the screen
+  // after its first frames: the pointer stays where it was on the screen, not in the window.
+  const float to_x = x - 40, to_y = y - 30;  // the same place, in the window to come
+  int w = 0, h = 0;
+  ge::platform::set_relative_mouse(*window, true);
+  frames();
+  ge::platform::set_window_place(
+      *window, {.width = 500, .height = 300, .has_place = true, .x = 140, .y = 130});
+  frames();
+  ge::platform::set_relative_mouse(*window, false);
+  frames();
+  ge::platform::pointer_in_window(*window, x, y);
+  ge::platform::window_size(*window, w, h);
+  CHECK_MSG(w != 500 || to_x < 8 || to_y < 8 || (near(x, to_x) && near(y, to_y)),
+            "the pointer is back at its place on the screen");
+  ge::platform::set_window_place(
+      *window, {.width = 320, .height = 200, .has_place = true, .x = 100, .y = 100});
+  frames();
+  ge::platform::pointer_in_window(*window, x, y);
   // The window put with its corner under the pointer: it comes back in the middle.
   ge::platform::set_window_place(
       *window, {.has_place = true, .x = 99 + static_cast<int>(x), .y = 99 + static_cast<int>(y)});

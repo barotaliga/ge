@@ -77,6 +77,9 @@
 
 namespace ge::server {
 
+struct AdminFeatures;
+struct OrderFeatures;
+
 // The folder everything the server writes for its game goes in: `<keep>/<base>`, or `<root>/<base>`
 // when `--keep` names none.
 std::filesystem::path kept_dir(const ServerConfig& c, const std::string& base);
@@ -90,6 +93,12 @@ std::filesystem::path kept_dir(const ServerConfig& c, const std::string& base);
 bool server_configure(console::Console& console, const std::vector<std::string>& args,
                       ServerConfig& config, ServerCfg& cfg, const ServerGame& game,
                       std::string& error, Features* features = nullptr);
+
+// The features every server's process runs for `game`, over `admin` and `order` (which must outlive
+// `f`): the admin's tools and the talk rule, or for a game that answers its own clients the log
+// alone. Their settings are then a server's too.
+void process_features(Features& f, AdminFeatures& admin, OrderFeatures& order,
+                      const ServerGame& game);
 
 // What a game's declared word did when run (add_game_words).
 enum class GameWordRun : uint8_t { taken, refused, no_game };
