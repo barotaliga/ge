@@ -252,10 +252,10 @@ struct ServerConfig {
   bool antilag_exact = false;        // sv_antilag_exact: rewind to the frame seen, with no lead
   bool antilag_projectiles = false;  // sv_antilag_projectiles: with 2, missiles in flight too
   bool team_info = false;      // sv_teaminfo: players are told of their teammates (qw_frame.cpp)
-  bool demo_inputs = true;     // sv_demo_inputs: a spectator's client may ask for commands
   bool antilag_cover = false;  // sv_antilag_cover: nobody is hit behind the cover he has reached
   int antilag_max_ms = 0;      // sv_antilag_max: no further back than this; 0 the history
   bool voice = false;          // offer the voice bit and relay voice
+  bool demo_inputs = true;     // sv_demo_inputs: a spectator's client may ask for commands
   // sv_protocol hybrid or native: the socket runs the engine's node (net/tunnel.hpp), and the
   // challenge answers our client's `getchallenge native` with the ge family's native bit; our
   // clients then join through the node, everyone else as before on the same port (hybrid).

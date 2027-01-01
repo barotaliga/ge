@@ -124,6 +124,7 @@ void WatchedMoments::read_told(const Demo& d, double time) {
     if (told_.read(w.packets[n % kept], got, missed, error)) lost += missed;
   }
   told_read_ = w.count;
+  stamped.reserve(got.size());
   for (const gr::PlayerCommand& c : got)
     stamped.push_back({static_cast<int64_t>(std::floor((time + kStampedS) * 1000)), c});
   commands(stamped, row_->layout(), lost);

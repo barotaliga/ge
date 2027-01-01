@@ -11,6 +11,9 @@
 #include <string>
 #include <vector>
 
+// First: its names would shadow functions the headers below declare.
+#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
+
 #include "check.hpp"
 #include "gen3/oob.hpp"
 #include "net/conditions.hpp"
@@ -27,7 +30,6 @@
 #include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/games/q3/net/q3_serve.hpp"
 #include "shooters_edge/games/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/games/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/net/ge_ext.hpp"
 #include "shooters_edge/server/commands_ran.hpp"
 #include "shooters_edge_q2_rig.hpp"
@@ -294,7 +296,7 @@ Q3Heard q3_heard(bool demo_inputs, bool asks) {
     cc.qport = uint16_t(5000 + n);
     cc.info = "\\name\\P" + std::to_string(n) + "\\rate\\25000\\snaps\\20";
     if (asks) cc.info += "\\watch_commands\\1";
-    cn::q3_join_start(p.join, p.socket, cc, gn::sim_address(0, 27960), false, uint64_t(n + 3), 0);
+    cn::q3_join_start(p.join, p.socket, cc, gn::sim_address(0, 27960), false, uint64_t(n) + 3, 0);
     p.join.end.on_message = [&p](int32_t sequence, std::span<const uint8_t> message) {
       cn::Q3MessageNews news;
       std::string wrong;

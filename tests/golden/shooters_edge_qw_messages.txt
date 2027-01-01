@@ -1,4 +1,4 @@
-# games/shooters_edge/net/qw_svc.hpp's messages: <form> <name> <bytes hex>, written by tests/shooters_edge_qw_messages_test.cpp
+# games/shooters_edge/games/q1/net/qw_svc.hpp's messages: <form> <name> <bytes hex>, written by tests/shooters_edge_qw_messages_test.cpp
 base nop 01
 base disconnect 02
 base updatestat 031122
@@ -61,6 +61,7 @@ base ge_origin 7b746578742031007465787420320074657874203300c045040030570500a0680
 base ge_back 77d4fea8fd33a00508077008e0808b0800
 base ge_sheet 7d1174657874203200
 base ge_moved 7ed4fe
+base ge_watched 700000
 tier nop 01
 tier disconnect 02
 tier updatestat 031122
@@ -123,6 +124,7 @@ tier ge_origin 7b746578742031007465787420320074657874203300c045040030570500a0680
 tier ge_back 77d4fea8fd33a00508077008e0808b0800
 tier ge_sheet 7d1174657874203200
 tier ge_moved 7ed4fe
+tier ge_watched 700000
 float nop 01
 float disconnect 02
 float updatestat 031122
@@ -185,3 +187,4 @@ float ge_origin 7b746578742031007465787420320074657874203300c045040030570500a068
 float ge_back 77d4fea8fd3300003443000061430000874300e0808b0800
 float ge_sheet 7d1174657874203200
 float ge_moved 7ed4fe
+float ge_watched 700000

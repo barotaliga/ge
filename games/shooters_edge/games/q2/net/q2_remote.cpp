@@ -388,7 +388,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     r.ents_new = st.entities;
     r.players_old.swap(r.players_new);
     r.players_new = st.players;
-    const auto him = static_cast<size_t>(client::q2_followed(st) + 1);
+    const size_t him = static_cast<size_t>(client::q2_followed(st)) + 1;  // 0: nobody
     st.watched.at.reset();
     if (him > 0 && him < st.entities.size()) st.watched.at = st.entities[him].origin;
     r.frame_old_s = r.frame_new_s;

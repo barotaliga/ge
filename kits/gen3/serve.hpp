@@ -149,6 +149,7 @@ struct Serve {
   // With `keep_told`: every line the rules told a client (or everyone, -1) since whoever reads
   // them last cleared them.
   bool keep_told = false;
+  bool tell_watched = true;  // sv_demo_inputs
   std::vector<Text> told;
   // Every player's command the rules were handed in the last `serve_frame`, in order, for a
   // recording's commands track; started over each frame.
@@ -156,7 +157,6 @@ struct Serve {
   // THE COMMANDS OF THE PLAYER A SPECTATOR FOLLOWS (replay/watched_wire.hpp), to a client that
   // asked for them: a game whose rules say whom a slot follows has `rules_watches(slot)` (-1:
   // nobody) and `rules_more_commands()`, the frame's commands of players no client plays.
-  bool tell_watched = true;                        // sv_demo_inputs
   std::vector<ge::replay::WatchedSender> watched;  // a client's each
   std::string fault;  // the rules could not go on: the match is stopped
   // The seated players let in again once a level or a restart has let the clients in (true: a
