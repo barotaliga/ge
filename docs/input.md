@@ -361,6 +361,11 @@ run is not the same from a standstill. `cut` names his keys his own or worked ou
 early, saying why, where he dies. The times are the play bar's. A game hands in one
 `ControlsDemoReader` for each kind of demo and offers "demo-controls".
 
+`secli` reads every demo Shooter's Edge plays (`client/demos/demo_controls`), of any game and packed
+too. The map's items go by the names their players say: `quad`, `"red armor"`, `mega`, `rocket`; a
+part of a name is enough. What was there and is not when it is played stops the way: another player
+he ran into, a door held open, a rocket jump without the launcher.
+
 ### A way followed
 
 A way learnt from someone is to be GONE, not repeated to the last unit, so a file of another

@@ -15,6 +15,7 @@
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 #include "shooters_edge/games/q3/defs/q3_move.hpp"
 #include "shooters_edge/games/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/games/q3/net/q3_predict_solids.hpp"
@@ -177,6 +178,16 @@ std::unique_ptr<WatchedMove> make_move(const LoadedMap& map, const Demo& d) {
 // The words the map's own server is started with, after its map.
 std::string rules(const Demo&) { return ""; }
 
+// Its armours go by their colours among people, which their own names leave out.
+std::string item(std::string_view class_name, int) {
+  const int32_t n = ge::classic::q3_find_item(class_name, true);
+  if (n <= 0) return "";
+  std::string name(ge::classic::q3_items(true)[static_cast<size_t>(n)].pickup_name);
+  if (class_name == "item_armor_body") name += " (red armor)";
+  if (class_name == "item_armor_combat") name += " (yellow armor)";
+  return name;
+}
+
 }  // namespace
 
 const WatchedRow kQ3WatchedRow{.hands = &hands,
@@ -187,6 +198,7 @@ const WatchedRow kQ3WatchedRow{.hands = &hands,
                                .ran_to = &ran_to,
                                .move = &make_move,
                                .rules = &rules,
+                               .item = &item,
                                .longest_ms = 66};
 
 }  // namespace shooters_edge::client

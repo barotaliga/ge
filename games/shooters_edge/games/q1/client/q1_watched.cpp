@@ -21,6 +21,7 @@
 #include "shooters_edge/games/q1/defs/q1_move.hpp"
 #include "shooters_edge/games/q1/net/qw_game_tv.hpp"
 #include "shooters_edge/games/q1/server/campaign.hpp"
+#include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/server/commands_ran.hpp"
 
 namespace shooters_edge::client {
@@ -262,6 +263,14 @@ std::string rules(const Demo& d) {
   return out;
 }
 
+// Its boxes of health are one class, told apart by their flags.
+std::string item(std::string_view class_name, int flags) {
+  if (class_name == "item_health") return (flags & 2) != 0 ? "Megahealth" : "health";
+  for (const profiles::ItemName& n : profiles::kQ1Names)
+    if (class_name == n.class_name) return std::string(n.name);
+  return "";
+}
+
 }  // namespace
 
 const WatchedRow kQ1WatchedRow{.hands = &hands,
@@ -271,6 +280,7 @@ const WatchedRow kQ1WatchedRow{.hands = &hands,
                                .turned = nullptr,
                                .ran_to = nullptr,
                                .move = &make_move,
-                               .rules = &rules};
+                               .rules = &rules,
+                               .item = &item};
 
 }  // namespace shooters_edge::client

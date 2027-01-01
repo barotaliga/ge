@@ -32,6 +32,7 @@
 #include "shooter/controls.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/rules_world.hpp"
+#include "shooters_edge/client/demos/demo_controls.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -146,17 +147,7 @@ struct Host {
   // What it takes to play the watched match's map oneself: its rules, in a match of the window's
   // own, each of its pictures one command as his were.
   void describe_watched(gi::ControlsStart& s) const {
-    const Demo& d = e.remote.active ? e.remote.demo : e.bench.demo;
-    const DemoState& ds = d.state;
-    const ClientModule* const m = ds.module;
-    s.set_fact("game", m != nullptr ? std::string(m->id) : game());
-    if (!stages->args.game.empty()) s.set_fact("folder", stages->args.game);
-    s.set_fact("map", ds.map);
-    if (stages->adapter.game != nullptr && stages->adapter.game->module_rules)
-      s.set_fact("host", "hostdedicated");
-    else if (const WatchedRow* row = e.watched.row(); row != nullptr)
-      s.set_fact("rules", row->rules(d));
-    s.set_fact("step", kByPicture);
+    watched_facts(e.remote.active ? e.remote.demo : e.bench.demo, stages->args.game, s);
   }
 
   void describe(gi::ControlsStart& s) const {
@@ -200,12 +191,35 @@ struct Host {
     return "";
   }
 
+  // The match he hosts has turned him to where the recording began, and his window hears of it a
+  // picture or more later. Until then his own look is the old one, and steering by it would turn
+  // him a second time.
+  struct Turning {
+    sh::Vec3f to, view, held;
+  };
+  mutable std::optional<Turning> turning{};
+
+  // Where he looks in the match he hosts.
+  sh::Vec3f look_in(const net::Remote& r) const {
+    const sh::Vec3f shown = r.view + r.held_turn;
+    if (!turning) return shown;
+    constexpr float kHeard = 2;  // degrees
+    const auto apart = [](float a, float b) { return std::abs(std::remainder(a - b, 360.0F)); };
+    const Turning& t = *turning;
+    const bool heard = apart(r.held_turn.y, t.held.y) > 0.01F ||
+                       apart(r.held_turn.x, t.held.x) > 0.01F ||
+                       (apart(shown.y, t.to.y) < kHeard && apart(shown.x, t.to.x) < kHeard);
+    if (!heard) return t.to + (r.view - t.view);
+    turning.reset();
+    return shown;
+  }
+
   std::optional<gi::ControlsPlace> place() const {
     const net::Remote& r = e.remote;
     if (r.active && r.demo.state.map.empty()) return std::nullopt;  // still joining
     if (sv::PlayerPlace p; void* const game = served_game(r)) {
       if (!r.joined->served_player(r, game, p) || p.dead) return std::nullopt;
-      p.view = r.view + r.held_turn;
+      p.view = look_in(r);
       return place_of(p);
     }
     if (r.active) {
@@ -227,7 +241,7 @@ struct Host {
     sv::PlayerPlace p;
     if (void* const game = served_game(r)) {
       if (r.demo.state.map.empty() || !r.joined->served_player(r, game, p)) return std::nullopt;
-      p.view = r.view + r.held_turn;
+      p.view = look_in(r);
     } else {
       if (!on_own_rules(e) || e.listen.server->world.entities.size() < 2) return std::nullopt;
       const PlayerState me = player_state(e.listen);
@@ -332,7 +346,8 @@ struct Host {
     if (void* const game = served_game(e.remote)) {
       e.remote.by_picture = s.fact("step") == kByPicture;
       if (e.remote.joined->serve_player_at != nullptr)
-        e.remote.joined->serve_player_at(e.remote, game, p);
+        if (e.remote.joined->serve_player_at(e.remote, game, p))
+          turning = Turning{p.view, e.remote.view, e.remote.held_turn};
       return;
     }
     Listen& l = e.listen;
@@ -378,7 +393,7 @@ struct Host {
 }  // namespace
 
 ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stages) {
-  const auto h = std::make_shared<Host>(Host{.e = early, .stages = stages});
+  const auto h = std::make_shared<Host>(Host{.e = early, .stages = stages, .turning = {}});
   return {.describe = [h](gi::ControlsStart& s) { h->describe(s); },
           .state = [h] { return h->state(); },
           .refuses_play = [h] { return h->refuses(); },
