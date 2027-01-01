@@ -427,9 +427,9 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
         won = ref;
         at = base + ext;
       }
+      if (won == nullptr) continue;
       std::vector<uint8_t> store;
-      const std::span<const uint8_t> bytes =
-          won == nullptr ? std::span<const uint8_t>{} : find_file(path, at, store);
+      const std::span<const uint8_t> bytes = find_file(path, at, store);
       if (bytes.empty()) continue;
       out->bytes[i].assign(bytes.begin(), bytes.end());
       out->paths[i] = at;
@@ -441,7 +441,7 @@ bool sky_box_files(const SearchPath& path, std::string_view name, SkyBoxFiles* o
         out->flat[i].assign(own.begin(), own.end());
       }
       found = true;
-      if (found) break;
+      break;
     }
     if (!found) {
       if (missing != nullptr) *missing = sfx;
