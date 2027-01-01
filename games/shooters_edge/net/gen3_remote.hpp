@@ -80,6 +80,7 @@
 #include "shooters_edge/classic/rulesets.hpp"
 #include "shooters_edge/net/gen3_remote_draw.hpp"
 #include "shooters_edge/net/gen3_remote_fetch.hpp"
+#include "shooters_edge/net/gen3_voice.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/remote_rulesets.hpp"
@@ -90,6 +91,7 @@ template <class EG>
 struct Gen3Remote : Gen3Fetching, Gen3Drawn {
   std::unique_ptr<Gen3Join<EG>> join;  // joined to a server (null: not)
   JoinedEnd shared;                    // what the shared remote reads of any module's end
+  Gen3Talker voice;                    // voice chat with a server of ours (gen3_voice.hpp)
   int64_t frames = 0;                  // frames drawn from its stream
   int32_t snapshot_ms = 0;             // the join's clock when the newest snapshot came
   int32_t move_ms = 0;                 // and when the last move was made
@@ -303,6 +305,15 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   }
 }
 
+// What the player says, with a voice key held or by voice_mode, and to whom (gen3_voice.hpp).
+template <class G>
+void speak(Remote& r, typename G::State& q) {
+  auto& end = q.join->end;
+  const bool talking = !r.standing && remote_talking(r);
+  const std::string target = talking ? remote_voice_route(r) : "";
+  gen3_voice_step(q.voice, end, q.shared, talking, target, int(end.stream.game.client));
+}
+
 // The window's files held to what the server joined lets through: while it checks packs, its own
 // packs alone and the loose files of its kinds.
 inline void hold_files(Remote& r, std::string_view system_info) {
@@ -487,6 +498,7 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
   q.join = std::make_unique<Gen3Join<EG>>();
   r.demo = client::Demo{};  // the last join's level left behind
   G::read_begin(r.demo);
+  q.voice.wanted = cfg.voice;
   if (r.told) r.told("cl_currentserveraddress", ge::net::to_string(r.server));
   const auto clock = uint64_t(std::chrono::steady_clock::now().time_since_epoch().count());
   ge::gen3::ClientConfig cc;
@@ -580,6 +592,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
     end.last_packet_ms = now_ms;
   }
   q.snapshot_age_ms = q.snapshots_seen > 0 ? now_ms - q.snapshot_ms : -1;
+  d::speak<G>(r, q);
   d::send_move<G>(r, q, now_ms);
   gen3_join_flush(*q.join, r.now_us);
   // `activeAction`: a command line run once, on the first frame the player is in the level.
@@ -623,6 +636,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   st.effects.clear();
   st.started.clear();
   st.stopped.clear();
+  st.voice.clear();
   // The level waits for its map or its packs: nothing of it is read yet.
   if (!q.fetching.empty() || q.repo.state == ge::shooter::MapRepoState::running) {
     end.recording.bytes.clear();
@@ -631,6 +645,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   }
   const bool fresh = d::read_kept<G>(r, q, said);
   for (const std::string& line : std::exchange(r.demo.stuffed, {})) G::stuffed(r, q, line);
+  std::erase_if(st.voice, [](const client::DemoVoice& v) { return v.own; });
   const double now_s = double(r.now_us) * 1e-6 + r.owed_s;
   client::drop_ignored_chat(r.ignore, st);  // the ignore lists (client/chat/chat_ignore.hpp)
   remote_fair_step(r, st.prints, now_s);    // f_ruleset answered (remote_rulesets.hpp)

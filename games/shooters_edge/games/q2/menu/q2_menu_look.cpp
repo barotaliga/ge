@@ -5,6 +5,7 @@
 // ge:skill ui
 // ge:test tests/shooters_edge_q2_menu_look_test.cpp
 #include "shooters_edge/games/q2/menu/q2_menu_look.hpp"
+#include "shooters_edge/menu/question_page.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -589,7 +590,7 @@ bool draw(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art, const C
     return true;
   }
   const bool modern = art.modern && page.id != "quit" && page.id != "credits" &&
-                      page.id != "newgame" &&
+                      page.id != "newgame" && page.id != kQuestionBox &&
                       std::ranges::find(kOwnLayouts, page.id) == std::end(kOwnLayouts);
   if (modern && !art.glyphs.empty()) {
     const ModernRows rows = modern_rows(menu);

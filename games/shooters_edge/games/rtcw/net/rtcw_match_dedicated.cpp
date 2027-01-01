@@ -385,6 +385,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
   g->roster.waits = c.offline || c.rules.contains("bot_map_waits");
   g->told = c;
+  g->serve.tell_watched = c.demo_inputs != 0;
   g->first_map = c.map.empty() ? kFirstMatchMap : c.map;
   g->rotation = words_apart(c.maprotation);
   RtcwServeConfig& to = g->config;
@@ -553,6 +554,7 @@ bool configured(void* game, const gs::ServerConfig& c, std::string& /*error*/) {
   Game& g = of(game);
   if (c.password != g.told.password) rtcw_serve_password(g.serve, c.password);
   g.serve.config.host_name = c.hostname;
+  g.serve.tell_watched = c.demo_inputs != 0;
   if (c.motd != g.told.motd) g.cvars.set("g_motd", c.motd, con::Source::code);
   g.serve.host.end.config.rcon_password = c.rcon_password;
   if (c.cheats != g.told.cheats) g.serve.rules.set.cheats = c.cheats != 0;

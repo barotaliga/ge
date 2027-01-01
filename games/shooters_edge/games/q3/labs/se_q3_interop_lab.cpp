@@ -202,6 +202,8 @@ void serve(gl::Lab& lab, int port) {
           who.connected_s = now_s;
           anyone = true;
           break;
+        case sn::Q3ServerEvent::Kind::tail:
+          break;
         case sn::Q3ServerEvent::Kind::began:
           who.began_s = now_s;
           if (play_from_us < 0) play_from_us = now_us;

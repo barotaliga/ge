@@ -145,6 +145,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->told = c;
   g->serve.tell_watched = c.demo_inputs != 0;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
+  gen3_voice_paced(g->config.host.server.words);
   g->config.host.server.seed = c.seed * 2654435761u + 5;
   g->config.host.node_seed = uint64_t(c.seed) + 1;
   if (const auto mode = c.rules.find("sv_protocol"); mode != c.rules.end())

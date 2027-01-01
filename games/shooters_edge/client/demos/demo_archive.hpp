@@ -59,6 +59,22 @@ struct DemoArchive {
                 std::string& error);
 };
 
+// The files a packing needs of another program, which the game ships none of: fetched from where
+// that program is still kept, once the player says so (packing_fetch.hpp).
+struct PackingFiles {
+  const char* what;     // the program, as a player knows it ("Qizmo")
+  const char* setting;  // the setting that holds `sources`
+  // Web addresses of its archive, a space between: each is the stand-in of the one before it.
+  const char* sources;
+  const char* sha256;       // the archive's, hex: another file is never taken
+  const char* files;        // what is needed of it, for a player who finds it himself
+  const char* version;      // ... and of which version ("Qizmo 2.91 for Linux")
+  std::string (*folder)();  // where they go, made when it was not there; "" with no such place
+  bool (*missing)();        // no folder looked in has all it needs
+  // The files out of the archive into the folder they are looked for in, which `where` names.
+  bool (*take)(std::span<const uint8_t> archive, std::string& where, std::string& error);
+};
+
 struct DemoPacking {
   const char* word;    // how a recording's wrappings name it ("mvdz")
   const char* ending;  // its file name's ending, lower case, no dot ("mvdz")
@@ -71,6 +87,8 @@ struct DemoPacking {
                std::string& error) = nullptr;
   // Where the files it needs may be, the best place first; null: it needs none.
   void (*look_in)(std::vector<std::filesystem::path> folders) = nullptr;
+  // ... and where the game can fetch them; null: it can't.
+  const PackingFiles* files = nullptr;
 };
 
 // The built modules' packing that `bytes` are in, and the one whose files end in `ending`; null:

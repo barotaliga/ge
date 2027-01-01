@@ -86,9 +86,15 @@ gr::SiteReading site_reading(const std::string& game, std::vector<std::string> e
   out.by_name = [](const std::string& name, gr::RecordingFacts& facts) {
     ge::classic::facts_from_name(name, facts);
   };
-  for (const ClientModule* m : client_modules())
+  for (const ClientModule* m : client_modules()) {
     if (m->archive != nullptr) out.archives.push_back(archive_kind(*m->archive));
+    if (m->demo_sites != nullptr && m->id == game) m->demo_sites(out);
+  }
   return out;
+}
+
+std::vector<gr::KnownSite> known_sites(const std::string& game) {
+  return site_reading(game, {}).known;
 }
 
 }  // namespace shooters_edge::client

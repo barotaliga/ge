@@ -332,7 +332,8 @@ set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_bots)
 # (remote_rulesets, match_record).
 set(SHOOTERS_EDGE_NET_SHARED)
 foreach(name client_stage join_game map_repo_host match_record remote remote_commands remote_rulesets serverstatus
-             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words tv_pages voice_route)
+             sheet tally remote_macros remote_predict remote_sheet remote_token remote_words tv_pages voice_route
+             gen3_voice)
   list(APPEND SHOOTERS_EDGE_NET_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/net/${name}.cpp)
 endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
@@ -731,7 +732,7 @@ if(TARGET ge_gamecli)
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp
-                                           cli/archive_source.cpp)
+                                           cli/archive_source.cpp cli/demo_finder.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_bsp_cli ge_quakec_cli shooters_edge_hub
                                                      shooters_edge_classic shooters_edge_sim)
   # The game's own topics of a player's agent skill (docs/gamecli.md § The player's skill): a file

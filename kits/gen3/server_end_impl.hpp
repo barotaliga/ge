@@ -17,6 +17,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/server_end.hpp"
 #include "gen3/server_rcon_impl.hpp"
+#include "gen3/tail.hpp"
 #include "gen3/text.hpp"
 
 namespace ge::gen3 {
@@ -305,7 +306,8 @@ void send_snapshot(ServerEnd<G>& end, int index, const SnapshotOut<typename G::R
     }
   }
   if (snap) (base ? slot.snapshots_delta : slot.snapshots_whole)++;
-  transmit(end, slot, {buffer, w.size()}, now_ms);
+  const size_t size = snap ? tail_close(buffer, w.size(), slot.tail) : w.size();
+  transmit(end, slot, {buffer, size}, now_ms);
 }
 
 // A number a client's info names under `key`, held to [low, high]; `unset` when it names none.
@@ -687,10 +689,15 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
     if (!take_command(end, index, r, now_ms)) return;
     if (slot.state == SlotState::zombie) return;
   }
-  if (op == kClcMove || op == kClcMoveNoDelta)
+  if (op == kClcMove || op == kClcMoveNoDelta) {
     take_moves(end, index, r, op == kClcMove, now_ms);
-  else if (op != kClcEnd)
+    op = read_client_op(r);
+  } else if (op != kClcEnd) {
     unread(end, slot);
+  }
+  if (op != kClcEnd || slot.state != SlotState::active) return;
+  if (const std::span<const uint8_t> tail = tail_bytes(message, r.bit); !tail.empty())
+    event(end, EventKind::tail, index, std::string(tail.begin(), tail.end()));
 }
 
 }  // namespace server_end_detail

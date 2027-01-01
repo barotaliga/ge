@@ -17,12 +17,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <thread>
 
 #include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
@@ -57,7 +59,9 @@
 #include "shooters_edge/client/demos/demo_radar.hpp"
 #include "shooters_edge/client/demos/demo_timeline.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/packing_fetch.hpp"
 #include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/window/controls.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
@@ -98,35 +102,11 @@ int cmd_demos(gc::Ctx& ctx) {
   }
   return gc::answer(ctx, json_obj({{"demos", json_arr(rows)}}), text,
                     std::to_string(rows.size()) + " recordings in " + a.basedir + "/" + a.game,
-                    rows.empty() ? "record one in the game's console: record <name>"
-                                 : "secli demos play <name> watches one");
-}
-
-int cmd_demos_play(gc::Ctx& ctx) {
-  if (ctx.words.size() != 1)
-    return gc::refuse(ctx, 2, "demos play takes one recording's name", "secli demos (lists them)");
-  if (!gc::need_places(ctx)) return 1;
-  const cl::Args a = folders(ctx);
-  fs::path file;
-  for (const fs::path& f : demo_files(ctx, a))
-    if (f.stem() == ctx.words[0] || f.filename() == ctx.words[0]) file = f;
-  if (file.empty())
-    return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
-  std::vector<std::string> argv = {ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se")};
-  for (std::string& word : game_words(ctx)) argv.push_back(std::move(word));
-  argv.insert(argv.end(), {"-playdemo", file.string()});
-  if (!fs::exists(argv[0]))
-    return gc::refuse(ctx, 1, argv[0] + " is not there",
-                      "build it, or pass --bin=<the folder holding se>");
-  const std::string log = (fs::path(ctx.places.logs) / "demo.log").string();
-  std::error_code ec;
-  fs::create_directories(ctx.places.logs, ec);
-  long pid = 0;
-  std::string error;
-  if (!ge::server::spawn_detached(argv, "", log, pid, error))
-    return gc::refuse(ctx, 1, error, "read " + log);
-  return gc::answer(ctx, json_obj({{"file", json_str(file.string())}, {"pid", json_num(pid)}}),
-                    "playing " + file.string(), "", "secli logs demo says what it did");
+                    rows.empty() ? "secli demos find --here lists every game's, fetched ones too; "
+                                   "record one in the game's "
+                                   "console: record <name>"
+                                 : "secli demos play <name> watches one; secli demos find --here "
+                                   "lists every game's, fetched ones too");
 }
 
 fs::path find_demo_file(const gc::Ctx& ctx, const std::string& word) {
@@ -572,8 +552,8 @@ int cmd_demos_unpack(gc::Ctx& ctx) {
   if (packing != nullptr ? !packing->unpack(bytes, plain, cut)
                          : !client::unpack_demo(bytes, plain, cut))
     return gc::refuse(ctx, 1, file.string() + " does not open: " + cut,
-                      packing != nullptr && packing->look_in != nullptr
-                          ? "put its files there, then unpack it again"
+                      packing != nullptr && packing->files != nullptr && packing->files->missing()
+                          ? "secli demos fetch-files, then unpack it again"
                           : "pack the recording again");
   client::Demo opened;  // its format names the file
   std::string not_opened;
@@ -595,6 +575,42 @@ int cmd_demos_unpack(gc::Ctx& ctx) {
       out.string() + "  " + kib(plain.size()) + "\n",
       cut.empty() ? "unpacked " + file.filename().string() : "unpacked what was whole: " + cut,
       "secli demos play " + out.filename().string());
+}
+
+int cmd_demos_fetch_files(gc::Ctx& ctx) {
+  if (!ctx.words.empty())
+    return gc::refuse(ctx, 2, "demos fetch-files takes no name", "secli demos fetch-files");
+  if (!gc::need_places(ctx)) return 1;
+  const auto now_s = [] {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+  };
+  std::vector<std::string> rows;
+  std::string text;
+  for (const client::ClientModule* m : client::client_modules())
+    for (const client::DemoPacking& p : m->packings) {
+      if (p.files == nullptr) continue;
+      const bool missing = p.files->missing();
+      client::PackingFetch fetch;
+      if (missing) {
+        client::packing_fetch_start(fetch, *p.files, ctx.flag("from"), "", now_s());
+        while (!client::packing_fetch_step(fetch, now_s()))
+          std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (fetch.where.empty())
+          return gc::refuse(
+              ctx, 1, std::string(p.files->what) + " could not be downloaded: " + fetch.error,
+              std::string("put ") + p.files->files + ", from " + p.files->version + ", in " +
+                  p.files->folder() + " yourself, or give another address of it with --from=<url>");
+      }
+      rows.push_back(json_obj({{"program", json_str(p.files->what)},
+                               {"recordings", json_str(p.ending)},
+                               {"fetched", missing ? "true" : "false"},
+                               {"folder", json_str(fetch.where)}}));
+      text += std::string("  ") + p.files->what + " (." + p.ending +
+              "): " + (missing ? "downloaded into " + fetch.where : "already there") + "\n";
+    }
+  return gc::answer(ctx, json_obj({{"files", json_arr(rows)}}), text,
+                    "every packed recording has the files it needs", "secli demos");
 }
 
 bool as_series_part(const fs::path& file, std::vector<uint8_t>& bytes, std::string& error) {

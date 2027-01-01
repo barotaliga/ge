@@ -14,6 +14,7 @@
 #include "gen3/client_end.hpp"
 #include "gen3/client_message.hpp"
 #include "gen3/oob.hpp"
+#include "gen3/tail.hpp"
 
 namespace ge::gen3 {
 
@@ -115,16 +116,17 @@ void write_message(ClientEnd<G>& end, int32_t now_ms) {
     end.moves_out += uint64_t(count);
   }
   write_client_end(w);
+  const size_t size = w.overflowed ? w.size() : tail_close(buffer, w.size(), end.tail);
   if (end.config.show_send)
-    note(end, "out: message " + std::to_string(sequence) + ", " + std::to_string(w.size()) +
+    note(end, "out: message " + std::to_string(sequence) + ", " + std::to_string(size) +
                   " bytes, " + std::to_string(std::max(count, 0)) + " moves");
   end.sent[size_t(sequence & (kSnapshotBackup - 1))] = {end.move_number, now_ms};
   end.last_send_ms = now_ms;
   end.messages_out++;
 
-  mask_client_message({buffer, w.size()}, end.challenge, s.commands);
+  mask_client_message({buffer, size}, end.challenge, s.commands);
   uint8_t out[kMaxPacket];
-  size_t n = channel_transmit(end.channel, {buffer, w.size()}, out);
+  size_t n = channel_transmit(end.channel, {buffer, size}, out);
   if (n) put(end, {out, n});
   // A client's message rarely needs pieces; when it does they all go at once.
   while (end.channel.sending_pieces) {
@@ -223,8 +225,19 @@ void take_message(ClientEnd<G>& end, std::span<const uint8_t> message, int32_t n
   }
   if (recorded(end, news)) {
     if (news.game_state) end.recording.state_at = int64_t(end.recording.bytes.size());
-    keep_block(end.recording, sequence, {plain, message.size()});
+    if (end.kept_tail.empty()) {
+      keep_block(end.recording, sequence, {plain, message.size()});
+    } else {  // behind what the server said there, if it did
+      std::vector<uint8_t> block(plain, plain + message.size());
+      if (news.tail.empty()) block.insert(block.end(), kTailMark, kTailMark + sizeof kTailMark);
+      block.insert(block.end(), end.kept_tail.begin(), end.kept_tail.end());
+      if (block.size() <= sizeof plain)
+        keep_block(end.recording, sequence, block);
+      else
+        keep_block(end.recording, sequence, {plain, message.size()});
+    }
   }
+  end.kept_tail.clear();
   // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
   if (end.stream.command_acknowledged <
       end.command_sequence - kReliableCommandsOf<typename G::Records>)

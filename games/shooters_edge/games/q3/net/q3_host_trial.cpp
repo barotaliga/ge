@@ -125,6 +125,8 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
           in_game[s] = false;
           said[s] = 0;
           break;
+        case Q3ServerEvent::Kind::tail:
+          break;
         case Q3ServerEvent::Kind::began:
           in_game[s] = true;
           [[fallthrough]];

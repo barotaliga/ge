@@ -288,7 +288,7 @@ std::string hub_help(const HubSpec& spec) {
                            : std::string("which this game has none of")) +
          ")\n"
          "  --serve-master[=<port>]   run the master here too (port 27900 by default)\n"
-         "  --ip=<address>            where both sockets bind (default 0.0.0.0)\n"
+         "  --ip=<address>            where the pages and services listen (default 0.0.0.0)\n"
          "  --port=<n>                the UDP socket's port (default any)\n"
          "  --http=<n>                the web port (default " +
          std::to_string(spec.http_port) +
@@ -463,6 +463,9 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
                  spec.id.c_str(), o.ip.c_str());
     return 1;
   }
+  // `hub_ip` says who may open the pages and the services here, never whom the hub may ask.
+  const bool kept_here = loopback(http_at);
+  udp_at = asking_from(udp_at);
   gn::Transport udp;
   if (!gn::open_udp_transport(udp, udp_at, &error)) {
     std::fprintf(stderr, "%s_hub: cannot open UDP on %s: %s; next: pass another --port\n",
@@ -762,6 +765,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     rc.most = o.relays;
     rc.first_port = o.relay_port;
     rc.idle_us = static_cast<int64_t>(o.relay_idle_s * 1e6);
+    if (kept_here) rc.bind = o.ip;
     rc.program = ge::server::program_path(ge::server::self_dir(argv[0]), spec.relay_program);
     relays_init(relays, rc, spec);
     std::printf("%s_hub: up to %d relays' broadcasts carried by %s on ports from %d\n",
@@ -777,6 +781,10 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   std::printf("%s_hub: reading %zu master(s) and %zu games' own, serving http://%s/\n",
               spec.id.c_str(), pc.masters.size(), browses.games.size(),
               page_at(gn::to_string(http_at)).c_str());
+  if (kept_here)
+    std::printf(
+        "%s_hub: only this machine can open it (hub_ip %s); servers elsewhere are still asked\n",
+        spec.id.c_str(), o.ip.c_str());
   std::fflush(stdout);
   int64_t next_line = static_cast<int64_t>(o.status_line_s * 1e6);
   // The relays started and stopped, and the maps fetched, each one line in the log.
@@ -785,7 +793,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
     relays.said.clear();
     for (std::string& line : several.take_said()) lines.push_back(std::move(line));
-    for (std::string& line : poller_silent(p, udp_at)) lines.push_back(std::move(line));
+    for (std::string& line : poller_silent(p)) lines.push_back(std::move(line));
     if (finer)
       for (std::string& line : finer->take_said()) lines.push_back(std::move(line));
     for (const std::string& line : lines)

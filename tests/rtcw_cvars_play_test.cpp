@@ -12,6 +12,9 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "hud/crosshair.hpp"
+#include "shooter/controls.hpp"
+#include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_cvars.hpp"
 
 namespace {
 
@@ -46,6 +49,29 @@ TEST(the_huds_switches_start_at_the_games_and_follow_the_player) {
   c.execute("cg_drawTimer 0");
   c.execute("cg_drawNotifyText 0");
   CHECK(on.frame_rate && on.snapshot && !on.timer && !on.notices);
+}
+
+TEST(the_window_reads_keys_mouse_and_crosshair_as_the_game_does) {
+  ge::console::Console c;
+  ge::shooter::Controls controls;
+  ge::hud::CrosshairSettings mark;
+  shooters_edge::hud::RtcwHudSwitches on;
+  c.cvars().set_layer("game:rtcw");
+  cl::add_rtcw_hud_cvars(c.cvars(), on);
+  cl::GameCvarValues values;
+  cl::GameBindings b;
+  b.controls = &controls;
+  b.crosshair = &mark;
+  cl::add_rtcw_cvars(c, values, b);
+  // A key held for a part of a frame moves by that part, and the mouse speeds up by the counts
+  // over the frame's whole milliseconds.
+  CHECK(controls.held_parts && controls.mouse.rule == ge::shooter::AccelRule::per_whole_ms);
+  // A crosshair pasted in keeps its own colour, and shows though the game's was put away.
+  c.execute("cg_drawCrosshair 0");
+  CHECK(on.crosshair == 0 && on.crosshair_health && mark.plain_colour != nullptr);
+  if (mark.plain_colour == nullptr) return;
+  mark.plain_colour();
+  CHECK(on.crosshair == 4 && !on.crosshair_health);
 }
 
 TEST(the_menus_start_on_the_games_own_pointer) {

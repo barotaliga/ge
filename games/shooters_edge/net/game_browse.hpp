@@ -15,19 +15,28 @@
 //   port 27000, and the forwarders `sb_findroutes` asks.
 //
 // ge:summary JOIN A GAME set to the loaded game's queries, LAN ports, masters' port and routes
-// ge:keywords server-browser join-a-game browse_for q2 q3 qw lan-ports master-port
+// ge:keywords server-browser join-a-game browse_for browse_game q2 q3 qw lan-ports master-port
 // ge:skill net ui
 // ge:test tests/shooters_edge_q2_browse_test.cpp
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
+
+#include "serverlist/server_browser.hpp"
 
 namespace shooters_edge::menu {
 class ServersPage;
 }
 
 namespace shooters_edge::net {
+
+// The game's own half of a server browser page: its protocol and ports, filters, words, what a join
+// takes (`setting` reads one of the player's by name) and how a match is watched. For the window's
+// page and for `secli servers find`, which shows the same servers the same way.
+void browse_game(ge::serverlist::BrowserGame& game, std::string_view game_id,
+                 std::function<std::string(std::string_view)> setting);
 
 // With `basedir`, the masters that install lists too (`BrowserGame::masters`); without, they are
 // kept.

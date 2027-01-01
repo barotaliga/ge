@@ -174,6 +174,9 @@ struct ClientEnd {
     int32_t size = -1;  // the file's, once block 0 came
     int32_t block = 0;  // the next block awaited
   } fetch;
+  // Parts behind this end's next message (tail.hpp), for a server that said it reads them; and what
+  // the recording keeps behind the next server message (what its maker said himself).
+  std::vector<uint8_t> tail, kept_tail;
   uint64_t command_sends = 0;  // our commands written into messages, every repeat counted
 };
 

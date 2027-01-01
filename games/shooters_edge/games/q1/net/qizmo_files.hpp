@@ -15,6 +15,7 @@
 //
 // ge:summary Qizmo's model file and word tables read from player's own copy, for .qwz recordings
 // ge:keywords qwz qizmo compress-dat model-file word-table elf symbol-bounds player-files
+// ge:keywords qizmo_missing qizmo_folder qizmo_take download-qizmo
 // ge:keywords read_qizmo_files qizmo_files qizmo_look_in use_qizmo_files
 // ge:skill shooter vfs
 // ge:test tests/shooters_edge_q1_qwz_test.cpp
@@ -56,6 +57,15 @@ bool read_qizmo_files(std::span<const uint8_t> compress, std::span<const uint8_t
 void qizmo_look_in(std::vector<std::filesystem::path> folders);
 // The player's files, read once; null with the line that says what is missing and where it goes.
 std::shared_ptr<const QizmoFiles> qizmo_files(std::string& error);
+// Whether `qizmo_files` has nothing to give: a download of Qizmo is worth offering.
+bool qizmo_missing();
+// The `qizmo` folder the player is to put them in by hand, in the last folder told (the data
+// folder), made when it was not there; "" when no folder was told.
+std::string qizmo_folder();
+// The two files out of Qizmo's own archive for Linux (a gzipped tar) into `qizmo` in the last
+// folder told, the data folder; `where` names it. Another file there by one of their names is kept
+// as `<name>.old`.
+bool qizmo_take(std::span<const uint8_t> archive, std::string& where, std::string& error);
 // These from now on, whatever the folders hold (a test's); null: the folders' again.
 void use_qizmo_files(std::shared_ptr<const QizmoFiles> files);
 

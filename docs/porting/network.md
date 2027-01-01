@@ -53,7 +53,7 @@ proves it. The `ge` set travels in user info and server info (`*ge_ext`), one bi
 | 16 | `speedjump-share` | The easy jump's share the server allows |
 | 32 | `account-key` | The logins' key tag (`online.md`) |
 | 64 | `move-feel` | The move's feel the server runs (`movement.md`) |
-| 128 | voice | Voice messages |
+| 128 | voice | Voice messages; on a third-generation server behind a message's end (below) |
 | 256 | `every-frame` | Every rules frame of Quake II's server at `sv_fps` past 10, where a stock client gets the tenths (`server.md`) |
 
 The checklist for a new extension, in every game that gets it:
@@ -66,6 +66,15 @@ The checklist for a new extension, in every game that gets it:
    first game).
 5. A test that a stock end gets no byte of it, and the net labs' digests rewritten in the same PR
    (protocol bytes move them).
+
+**A protocol with no room for a message of ours** (the third generation's: one Huffman-packed
+stream of fixed operations, where an unknown one drops the player) carries it BEHIND the message's end
+(`kits/gen3/tail.hpp`): two bytes of a mark, then parts of a kind, a length and raw bytes. Every other program
+stops at the end operation, so a recording that holds them still plays anywhere. It is for what may be
+lost with its packet; the agreement is the same `*ge_ext`, named by the server only while its owner has
+the feature on and answered by our client in its user info. Voice is the first use
+(`games/shooters_edge/net/gen3_voice.hpp`): a new game on that technology hands in who is on whose
+side and where players stand.
 
 ## Adding a game
 

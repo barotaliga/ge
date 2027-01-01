@@ -93,6 +93,7 @@
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/packing_fetch.hpp"
 #include "shooters_edge/client/demos/picture_jobs.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
@@ -354,6 +355,7 @@ struct MainEarly {
   std::string demo_up;      // the demo being watched at its pace, as asked for; "" none
   bool demo_noted = false;  // where it is was written down as the menu opened over it
   ge::replay::RecordingStart demo_start;  // where the demo DEMOS asked for begins
+  PackingDesk packing;  // a packed recording's files, asked for and fetched (packing_fetch.hpp)
   DataSwitch data;      // the data folders, and a change of them (data_switch.hpp)
   WindowStream stream;  // the window streamed live, once the player starts it (window_stream.hpp)
   DiscordPresence discord;         // what is played shown on Discord (discord_presence.hpp)
@@ -841,6 +843,11 @@ std::string start_folders(DataSwitch& data, Args& args, const std::string& prefs
 // here on. True when the settings are another file now.
 bool follow_home(MainRun& r, const std::string& basedir);
 void data_frame(MainRun& r);
+// A recording that waits for another program's files (packing_fetch.hpp): the question put up, then
+// its answer, the download and the recording played, a step a frame.
+void ask_packing(MainRun& r, const PackingFiles& files, const std::string& demo,
+                 const std::vector<std::string>& with);
+void packing_frame(MainRun& r);
 std::string setup_note(MainRun& r);  // SELECT GAME's note with no game open: a folder not there
 
 // The player's controls recorded and played back (main_controls.cpp): what the window answers the

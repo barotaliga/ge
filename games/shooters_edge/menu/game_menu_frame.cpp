@@ -186,13 +186,17 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
   }
   const ui::Item* held = main_.focused();
   const std::string item_before = held != nullptr ? held->id : std::string();
-  // The quit box answers Y and N as well as its rows.
+  // The quit box, and a question in one, answers Y and N as well as its rows.
   ui::MenuInput asked = in;
-  if (main_.top().id == "quit" && (in.letter == 'y' || in.letter == 'n')) {
+  if ((main_.top().id == "quit" || main_.top().id == kQuestionBox) &&
+      (in.letter == 'y' || in.letter == 'n')) {
     ui::Page& quit = main_.top();
+    asked.accept = false;
     for (size_t i = 0; i < quit.items.size(); i++)
-      if (in.letter == 'y' && quit.items[i].id == "yes") quit.focus = static_cast<int>(i);
-    asked.accept = in.letter == 'y';
+      if (in.letter == 'y' && quit.items[i].id == "yes") {
+        quit.focus = static_cast<int>(i);
+        asked.accept = true;
+      }
     asked.back = in.letter == 'n';
   }
   stream_page_.take_typed(main_, asked);  // a stream key never reaches the menu's own rows

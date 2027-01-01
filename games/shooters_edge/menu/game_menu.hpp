@@ -195,6 +195,9 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // A question of the window's (question_page.hpp), over whatever is up; its answer, once ("" none
   // yet).
   void ask(Host& host, Question question);
+  void tell_question(std::vector<std::string> lines) {  // the lines of the one up, told anew
+    question_page_.tell(main_, std::move(lines));
+  }
   bool asking() const { return question_page_.asked(); }
   std::string take_answer() { return question_page_.take_answer(); }
 

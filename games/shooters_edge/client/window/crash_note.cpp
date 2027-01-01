@@ -48,6 +48,11 @@ static int caught_run(int argc, char** argv, int (*run)(int, char**)) {
 }
 
 int guarded_main(int argc, char** argv, int (*run)(int, char**)) {
+#ifndef _WIN32
+  // A log file shows each line as it is said: `secli logs demo` is read while the demo plays.
+  // (Windows' C library takes a line buffer for a full one.)
+  std::setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);
+#endif
   const int code = caught_run(argc, argv, run);
   own_maps_stop();
   hot_wait();

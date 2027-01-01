@@ -14,6 +14,7 @@
 #include "bsp/trace.hpp"
 #include "core/num_text.hpp"
 #include "gen3/oob.hpp"
+#include "replay/watched_wire.hpp"
 #include "shooters_edge/classic/gen3_spellings.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_own_gun.hpp"
@@ -38,7 +39,7 @@ using Player = gc::RtcwPlayerState;
 
 // What the shared hands hand over, in this game's terms.
 struct Keys {
-  float full = 320;  // a movement key held, in units a second
+  float full = 320;  // a movement key held, in units a second, where no setting says
   int32_t run = 127, walk = 64;
   int next = 10, before = 12;  // the weapon keys' two steps
 };
@@ -54,9 +55,18 @@ constexpr int32_t kEventCount = 0x300;  // turned each time, so the same event t
 constexpr char kToServer = '\x01';      // a scene's word on its way through the drawn stream
 constexpr std::string_view kOver = "endgame";
 
-int8_t step_of(int units, int32_t most) {
-  const float share = std::clamp(float(units) / kKeys.full, -1.0f, 1.0f);
-  return int8_t(std::lround(share * float(most)));
+// The part of the whole asked for with a key held all along: a key held for a quarter of the frame
+// moves a quarter. `setting` names the speed the shared hands ask for with the key down, walking.
+int8_t step_of(const Remote& r, int units, const char* setting) {
+  if (units == 0) return 0;
+  const auto number = [&r](const char* name) {
+    return std::strtof(gen3_remote_detail::setting_text(r, name).c_str(), nullptr);
+  };
+  float full = number(setting);
+  if (!r.walking) full *= number("cl_movespeedkey");
+  if (!(full > 0)) full = kKeys.full;
+  const float share = std::clamp(float(units) / full, -1.0f, 1.0f);
+  return int8_t(std::lround(share * float(r.walking ? kKeys.walk : kKeys.run)));
 }
 
 // The server's clock as it has run on since the newest snapshot.
@@ -70,12 +80,14 @@ RtcwCommand hands_move(const Remote& r, const RtcwJoined<kRelease>& q, int32_t n
   const Player& me = q.join->end.stream.newest.player;
   RtcwCommand move;
   move.server_time = std::max(server_now(q, now_ms), q.move_time + 1);
+  // Recorded commands played back keep their own lengths, whenever the snapshots come.
+  if (r.by_picture && q.move_time > 0) move.server_time = q.move_time + std::max(q.move_long_ms, 1);
   const float view[3] = {r.view.x, r.view.y, r.view.z};
   for (size_t k = 0; k < 3; ++k) move.angles[k] = gc::rtcw_angle_to_short(view[k]);
-  const int32_t most = r.walking ? kKeys.walk : kKeys.run;
-  move.forward_move = step_of(r.hands.forward, most);
-  move.right_move = step_of(r.hands.side, most);
-  move.up_move = step_of(r.hands.up, most);
+  move.forward_move =
+      step_of(r, r.hands.forward, r.hands.forward < 0 ? "cl_backspeed" : "cl_forwardspeed");
+  move.right_move = step_of(r, r.hands.side, "cl_sidespeed");
+  move.up_move = step_of(r, r.hands.up, "cl_upspeed");
   const int buttons = r.hands.buttons | r.taps;
   int32_t down = r.walking ? gc::kRtcwButtonWalking : 0;
   if ((buttons & sh::kButtonJump) != 0) move.up_move = int8_t(kKeys.run);
@@ -197,6 +209,7 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     ge::gen3::packet_info_set(info, "name", cfg.name);
     ge::gen3::packet_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
     ge::gen3::packet_info_set(info, "snaps", "20");
+    ge::gen3::packet_info_set(info, ge::replay::kAskCommands, "1");  // for controls_record
     if constexpr (kMatch)
       for (const auto& [key, value] : kMatchInfo) ge::gen3::packet_info_set(info, key, value);
     else
