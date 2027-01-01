@@ -9,6 +9,7 @@
 #include <deque>
 #include <filesystem>
 #include <set>
+#include <system_error>
 
 #include "shooters_edge/classic/content/find_games_internal.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
@@ -57,6 +58,8 @@ bool within(const std::string& path, const std::string& root) {
   return path.starts_with(root.ends_with('/') ? root : root + "/");
 }
 
+// Every path is kept with '/' between its parts, on Windows too: the finder splits them by it, as
+// it does an archive's names.
 struct Walk {
   const FindOptions& opts;
   FindReport& report;
@@ -117,7 +120,7 @@ struct Walk {
     std::string why;
     if (ext == ".zip") {
       std::vector<vfs::ZipEntry> entries;
-      if (!vfs::list_zip_file(file.string(), &entries, &why)) return;
+      if (!vfs::list_zip_file(file.generic_string(), &entries, &why)) return;
       for (const vfs::ZipEntry& z : entries) {
         std::string n = z.name;
         std::ranges::replace(n, '\\', '/');
@@ -126,45 +129,70 @@ struct Walk {
     } else {
       if (ext == ".bin" && fs::exists(fs::path(file).replace_extension(".cue"), ec)) return;
       vfs::Disc disc;
-      if (!vfs::open_disc(file.string(), &disc, &why)) return;
+      if (!vfs::open_disc(file.generic_string(), &disc, &why)) return;
       for (const vfs::DiscFile& f : disc.files) l.emplace_back(f.path, f.size);
     }
     const bool held =
         std::ranges::any_of(l, [](const auto& f) { return installer(lower(last_part(f.first))); });
     if (held)
-      open_installer(file.string(), false);
+      open_installer(file.generic_string(), false);
     else
-      add_listed(file.string(), l);
+      add_listed(file.generic_string(), l);
   }
 
   void look_at(const Dir& d, const fs::directory_entry& e, bool* installs) {
     std::error_code ec;
-    const std::string name = lower(e.path().filename().string());
+    const std::string name = lower(e.path().filename().generic_string());
     if (name.starts_with("._")) return;  // a Mac's notes about a file, under the file's name
     if (pack_ending(name)) {
       if (const uint64_t size = e.file_size(ec); !ec)
-        add(e.path().string(), "", d.path.string(), name, size);
+        add(e.path().generic_string(), "", d.path.generic_string(), name, size);
     } else if (program(name)) {
-      if (out.programs.empty() || out.programs.back() != d.path.string())
-        out.programs.push_back(d.path.string());
+      if (out.programs.empty() || out.programs.back() != d.path.generic_string())
+        out.programs.push_back(d.path.generic_string());
     } else if (name == "quakeex.kpf") {
-      out.releases[d.path.string()] = "the 2021 re-release";
+      out.releases[d.path.generic_string()] = "the 2021 re-release";
     } else if (name == "q2game.kpf") {
-      out.releases[d.path.string()] = "the 2023 re-release";
+      out.releases[d.path.generic_string()] = "the 2023 re-release";
     } else if (installer(name)) {
       *installs = true;
     } else if (const std::string ext = ext_of(name); ext == ".zip" || vfs::is_disc_image(name)) {
       look_in(e.path(), ext);
     } else if (ext == ".7z") {
-      if (e.file_size(ec) >= kLeastArchive && !ec) report.not_looked.push_back(e.path().string());
+      if (e.file_size(ec) >= kLeastArchive && !ec)
+        report.not_looked.push_back(e.path().generic_string());
     }
+  }
+
+  // One thing in the folder `d`.
+  void entry(const Dir& d, const fs::directory_entry& e, bool* installs) {
+    std::error_code one;
+    const bool dir = e.is_directory(one);
+    if (one) return;
+    if (!dir) {
+      if (e.is_regular_file(one)) look_at(d, e, installs);
+      return;
+    }
+    const std::string name = e.path().filename().generic_string();
+    if (d.left <= 0 || passed_over(d.path, name)) return;
+    // Anything that leads to a folder and is none itself: a link, or a junction on Windows.
+    if (e.symlink_status(one).type() != fs::file_type::directory)
+      links.emplace_back(e.path(), d.left - 1);
+    else
+      push({e.path(), (fs::path(d.real) / name).generic_string(), d.left - 1});
+  }
+
+  // A path in letters Windows has no narrow text for, so nothing in it can be opened by name.
+  void nameless(const fs::path& p) {
+    const auto u = p.generic_u8string();
+    report.unreadable.emplace_back(u.begin(), u.end());
   }
 
   void folder(const Dir& d) {
     std::error_code ec;
     fs::directory_iterator it(d.path, ec);
     if (ec) {
-      report.unreadable.push_back(d.path.string());
+      report.unreadable.push_back(d.path.generic_string());
       return;
     }
     report.folders++;
@@ -176,21 +204,13 @@ struct Walk {
     // A disk lists a folder in any order: by name, one disk is reported alike everywhere.
     std::ranges::sort(entries, {}, [](const fs::directory_entry& e) { return e.path(); });
     for (const fs::directory_entry& e : entries) {
-      std::error_code one;
-      const bool dir = e.is_directory(one);
-      if (one) continue;
-      if (!dir) {
-        if (e.is_regular_file(one)) look_at(d, e, &installs);
-        continue;
+      try {
+        entry(d, e, &installs);
+      } catch (const std::system_error&) {
+        nameless(e.path());
       }
-      const std::string name = e.path().filename().string();
-      if (d.left <= 0 || passed_over(d.path, name)) continue;
-      if (e.is_symlink(one))
-        links.emplace_back(e.path(), d.left - 1);
-      else
-        push({e.path(), (fs::path(d.real) / name).generic_string(), d.left - 1});
     }
-    if (installs) open_installer(d.path.string(), true);
+    if (installs) open_installer(d.path.generic_string(), true);
   }
 
   void push(Dir d) {
@@ -214,7 +234,13 @@ struct Walk {
       const auto [path, left] = links.front();
       links.erase(links.begin());
       std::error_code ec;
-      const std::string real = fs::canonical(path, ec).generic_string();
+      std::string real;
+      try {
+        real = fs::canonical(path, ec).generic_string();
+      } catch (const std::system_error&) {
+        nameless(path);
+        continue;
+      }
       // A link up to where the search started, or to the whole disk, is no place of its own.
       if (ec || std::ranges::any_of(roots, [&](const std::string& r) { return within(r, real); }))
         continue;
@@ -237,9 +263,9 @@ Walked walk(const std::vector<std::string>& roots, const FindOptions& opts, Find
     if (ec) continue;
     w.roots.push_back(real);
     if (fs::is_regular_file(p, ec)) {  // an archive or an image named itself
-      const std::string ext = ext_of(p.string());
-      if (ext == ".zip" || vfs::is_disc_image(p.string())) w.look_in(p, ext);
-      if (ext == ".7z") report->not_looked.push_back(p.string());
+      const std::string ext = ext_of(p.generic_string());
+      if (ext == ".zip" || vfs::is_disc_image(p.generic_string())) w.look_in(p, ext);
+      if (ext == ".7z") report->not_looked.push_back(p.generic_string());
     } else {
       w.push({p, real, kDeepest});
     }

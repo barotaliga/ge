@@ -57,7 +57,24 @@ void FilterSet::step(int index, console::Console* con, int way) {
   const size_t ring = f.choices.size() + 1;
   const size_t at = was == nullptr ? ring - 1 : static_cast<size_t>(was - f.choices.data());
   const size_t next = (at + (way < 0 ? ring - 1 : 1)) % ring;
-  const int32_t value = next < f.choices.size() ? f.choices[next].at : f.all;
+  keep(f, con, next < f.choices.size() ? f.choices[next].at : f.all);
+}
+
+bool FilterSet::set(int index, console::Console* con, std::string_view words) {
+  if (index < 0 || static_cast<size_t>(index) >= filters.size()) return false;
+  const GameFilter& f = filters[static_cast<size_t>(index)];
+  if (words.empty() || folded_equal(words, "all")) {
+    keep(f, con, f.all);
+    return true;
+  }
+  const auto at = std::find_if(f.choices.begin(), f.choices.end(),
+                               [&](const FilterChoice& c) { return folded_equal(c.words, words); });
+  if (at == f.choices.end()) return false;
+  keep(f, con, at->at);
+  return true;
+}
+
+void FilterSet::keep(const GameFilter& f, console::Console* con, int32_t value) {
   if (setting_of(f, con) != nullptr)
     con->cvars().set(f.setting, std::to_string(value), console::Source::code);
   else
