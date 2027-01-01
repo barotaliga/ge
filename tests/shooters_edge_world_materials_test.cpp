@@ -20,6 +20,7 @@
 #include "bsp/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/client/effects/world_fx.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/world/world_materials.hpp"
 #include "shooters_edge/client/world/world_models.hpp"
@@ -254,14 +255,50 @@ TEST(a_blast_lights_the_room_out_to_its_whole_reach_in_the_modern_look) {
 }
 
 // A light that takes light away, such as a spirit's gloom, never lights the room in the modern
-// look: its colour is what it takes, and added it made the dark place glow.
+// look: its colour is what it takes, and added it made the dark place glow. It darkens instead.
 TEST(a_gloom_never_lights_the_room_in_the_modern_look) {
   ge::bsp::app::MovingLight frame[3];
   frame[0].radius = 200, frame[0].darkens = true;
   frame[1].radius = 300;
   frame[2].radius = 0;  // a light that reaches nothing
   std::vector<ge::bsp::app::DynamicLight> lit(5);
-  sc::things_lit(frame, lit);
+  std::vector<ge::bsp::app::DarkLight> dark(5);
+  frame[0].colour[0] = 0.5f;
+  sc::things_lit(frame, lit, dark);
   CHECK(lit.size() == 1);
   CHECK(lit[0].radius == 300 * br::kUnitM);
+  CHECK(dark.size() == 1);
+  CHECK(dark[0].radius == 200 * br::kUnitM && dark[0].takes[0] == 0.5);
+  CHECK(dark[0].fall == ge::bsp::app::DarkFall::pool);
+}
+
+// A moment's light of a negative colour (Ground Zero's tracker) is taken out of those added and
+// darkens by as much; with none about, the lights are handed on untouched.
+TEST(a_light_below_nothing_darkens_in_the_modern_look) {
+  namespace ba = ge::bsp::app;
+  std::vector<ba::DynamicLight> lights(3), left;
+  std::vector<ba::DarkLight> dark;
+  for (int k = 0; k < 3; ++k) lights[0].colour[k] = lights[1].colour[k] = lights[2].colour[k] = 1;
+  CHECK(sc::part_dark(lights, 1, left, dark).data() == lights.data() && dark.empty());
+  for (double& c : lights[1].colour) c = -1.5;
+  lights[1].radius = 4;
+  CHECK(sc::part_dark(lights, 1, left, dark).size() == 2);
+  CHECK(dark.size() == 1 && dark[0].takes[2] == 1.5 * shooters_edge::effects::kDarkHold &&
+        dark[0].radius == 4);
+  CHECK(dark[0].fall == ba::DarkFall::straight);
+  dark.clear();
+  CHECK(sc::part_dark(lights, 0, left, dark).size() == 2 && dark.empty());  // r_dynamic 0
+}
+
+// A frame draws the nearest four, none far past its reach and none that takes nothing.
+TEST(the_nearest_dark_lights_are_drawn) {
+  namespace ba = ge::bsp::app;
+  std::vector<ba::DarkLight> all(8);
+  for (size_t i = 0; i < all.size(); ++i) all[i].pos[0] = 30 - 3.0 * double(i);
+  all[6].takes[0] = all[6].takes[1] = all[6].takes[2] = 0;
+  all[7].pos[0] = 500;
+  const double eye[3] = {0, 0, 0};
+  const std::vector<ba::DarkLight> kept = ba::nearest_dark(all, eye);
+  CHECK(kept.size() == size_t(ba::kDarkLights));
+  CHECK(kept[0].pos[0] == 15 && kept[3].pos[0] == 24);
 }

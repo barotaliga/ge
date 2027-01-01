@@ -1502,5 +1502,12 @@ std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lig
 // effects::kBold*), each by its kind, for the living light, whose figures throw shadows from every
 // one of them. A lamp that is aimed (the flashlight) keeps its own strength.
 void bolden_lights(std::span<effects::Light> lights, double bold);
+// A light whose colour is negative takes light away (Ground Zero's tracker and its victims).
+bool takes_light(const effects::Light& l);
+// The lights the modern look adds: `lights` itself, or, when one of them takes light away, the rest
+// in `left`; those are put into `dark`, less what they take by r_dynamic's `strength` at 0.
+std::span<const effects::Light> part_dark(std::span<const effects::Light> lights, double strength,
+                                          std::vector<effects::Light>& left,
+                                          std::vector<ge::bsp::app::DarkLight>& dark);
 
 }  // namespace shooters_edge::client
