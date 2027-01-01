@@ -174,6 +174,12 @@ struct Scaler {
     for (const auto& g : games) n += g->children.size();
     return n;
   }
+  int places() const {
+    int n = 0;
+    for (const auto& g : games)
+      for (const Child& c : g->children) n += c.s.ready ? c.s.seats : std::max(1, g->cost.seats);
+    return n;
+  }
   double cores() const {
     double v = own_cpu + demo_tv.cpu;
     for (const auto& g : games) {
@@ -192,8 +198,11 @@ struct Scaler {
   }
   std::string used() const {
     return std::to_string(running()) + " of " + std::to_string(limits.most) + " servers, " +
-           text_of("%.2f", cores()) + " of " + text_of("%.2f", limits.cpu) + " cores, " +
-           text_of("%.0f", megabytes()) + " of " + text_of("%.0f", limits.memory_mb) + " MB";
+           std::to_string(places()) +
+           (limits.most_players > 0 ? " of " + std::to_string(limits.most_players) : "") +
+           " player places, " + text_of("%.2f", cores()) + " of " + text_of("%.2f", limits.cpu) +
+           " cores, " + text_of("%.0f", megabytes()) + " of " + text_of("%.0f", limits.memory_mb) +
+           " MB";
   }
 
   bool open_game(const ScaleGameSettings& s, std::string& error);
@@ -352,6 +361,7 @@ void Scaler::hear(Game& g, int64_t at) {
     c.s.people = std::max(0, f.report.people - c.viewers);
     c.s.bots = f.report.bots;
     c.s.seats = f.report.seats;
+    g.cost.seats = c.s.seats;
     c.s.match = f.report.match;
     const int own = c.feed != 0 && beside_up(c.tv) ? 1 : 0;
     c.watchers = std::max(0, f.report.watchers - own);
@@ -558,6 +568,12 @@ void Scaler::measure(int64_t at) {
 // Why nobody can be let in now, as a player reads it; "": a server starts for him.
 std::string refusal(const Game& g, const std::string& refused, bool drain, int64_t at) {
   if (g.leaving || drain) return "This server is closing down.";
+  if (bool never = false; scale_no_places(refused, never))
+    return never
+               ? "This server can't be started: it has more places for players than are served "
+                 "here."
+               : "This server can't be started right now: every place for players here is in use. "
+                 "Try again in a while.";
   if (!refused.empty())
     return "This server can't be started right now: the machine has no room for another one. Try "
            "again in a while.";
@@ -573,6 +589,7 @@ void Scaler::plan(int64_t at) {
       ScaleGameState v;
       v.id = g->set.id;
       v.most = g->set.most;
+      v.most_players = g->set.most_players;
       v.cost = g->cost;
       v.sleeps = g->sleeps();
       v.wanted = sleep_wanted(g->front.sleep);
@@ -774,6 +791,8 @@ void Scaler::write_state() const {
                 {"demo_tv_port", json_num(demo_tv.pid != 0 ? set.demo_tv_port : 0)},
                 {"servers", json_num(static_cast<long long>(running()))},
                 {"max_servers", json_num(limits.most)},
+                {"places", json_num(places())},
+                {"max_players", json_num(limits.most_players)},
                 {"cores", real(cores())},
                 {"max_cores", real(limits.cpu)},
                 {"memory_mb", real(megabytes())},

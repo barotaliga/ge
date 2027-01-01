@@ -20,15 +20,18 @@
 //           while the machine is over a limit. Never the home, never one with a person, a match, a
 //           recording an operator started or someone watching its TV.
 //   REFUSE  a start that would pass a limit: the most servers in all and of the game, the most
-//           processor and the most memory. What a server will take is what this game's busy ones
-//           have taken (`ScaleCost`), and every running server is counted at no less, so the ones
-//           already being played on keep their room as they fill. `why` says which limit, in words
-//           for a log and a status page.
+//           places for players in all and of the game, the most processor and the most memory. A
+//           server counts with every place it offers, taken or not, since it may fill: ten duels
+//           are not ten team games. Until one has been up its size is unknown and counts as one.
+//           What a server will take is what this game's busy ones have taken (`ScaleCost`), and
+//           every running server is counted at no less, so the ones already being played on keep
+//           their room as they fill. `why` says which limit, in words for a log and a status page.
 //
 // Bots are nobody here: a server of bots alone is empty.
 //
 // ge:summary The rules that start, open and end a game's servers within the host's limits
 // ge:keywords server scaling policy autoscale spare home open-server limits cpu memory admission
+// ge:keywords max-players player-places seats total-players
 // ge:keywords scale_plan start-rate close-after back-off drain
 // ge:skill net
 // ge:test tests/server_scale_policy_test.cpp
@@ -70,11 +73,13 @@ struct ScaleServer {
 struct ScaleCost {
   double idle_cpu = 0.02, busy_cpu = 0.10;  // cores
   double memory_mb = 150;
+  int seats = 0;  // the places for players it offers (0: none has been up yet)
 };
 
 struct ScaleGameState {
   std::string id;
-  int most = 0;  // its own limit (0: none but the host's)
+  int most = 0;          // its own limit (0: none but the host's)
+  int most_players = 0;  // the same for its servers' places together
   ScaleCost cost;
   bool sleeps = false;               // no server while nobody wants one
   bool wanted = false;               // somebody waits to join
@@ -85,7 +90,8 @@ struct ScaleGameState {
 
 struct ScaleLimits {
   int most = 16;
-  double cpu = 1;  // cores
+  int most_players = 0;  // places for players, every server's together (0: no limit)
+  double cpu = 1;        // cores
   double memory_mb = 1024;
   int64_t close_after_us = 300'000'000;
 };
@@ -114,6 +120,11 @@ struct ScalePlan {
 // What to do now. `drain`: nothing starts and every empty server ends, the home too.
 ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits& limits,
                      ScaleMemory& memory, bool drain, int64_t now_us);
+
+// The places for players the servers of `g` offer together.
+int scale_places(const ScaleGameState& g);
+// Whether `why` (ScalePlan::refused) is the limit on places; `never`: one server is over it alone.
+bool scale_no_places(const std::string& why, bool& never);
 
 // Whether a newcomer can play on `s`.
 bool scale_joinable(const ScaleServer& s);

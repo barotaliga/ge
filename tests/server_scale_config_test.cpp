@@ -66,14 +66,17 @@ TEST(scale_cfg_settings_and_a_game_of_its_own) {
   const ServerGame g = two_games();
   ScaleSettings s;
   std::string error;
-  CHECK_MSG(load_scale_cfg(file("scale_games \"bb cc\" // two\nscale_max_servers 5\n"
-                                "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
-                                "scope cc {\n  scale_port 3000\n"
-                                "  scale_args \"+set game cc --map=x\"\n}\n"
-                                "scope bb\nscale_max_servers 2\n"),
-                           g, s, error),
+  CHECK_MSG(load_scale_cfg(
+                file("scale_games \"bb cc\" // two\nscale_max_servers 5\nscale_max_players 40\n"
+                     "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
+                     "scope cc {\n  scale_port 3000\n"
+                     "  scale_args \"+set game cc --map=x\"\n}\n"
+                     "scope bb\nscale_max_servers 2\nscale_max_players 8\n"),
+                g, s, error),
             error);
   CHECK_MSG(served(s) == "bb:2000 cc:3000", served(s));
+  CHECK(s.max_players == 40 && s.all[1].most_players == 8 && s.all[2].most_players == 0);
+  CHECK(scale_limits(s, {4, 8000, 6000}).most_players == 40);
   CHECK(s.all[1].most == 2 && s.all[2].args == "+set game cc --map=x");
   MachineSize m{4, 8000, 6000};
   const ScaleLimits l = scale_limits(s, m);

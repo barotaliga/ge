@@ -45,14 +45,37 @@ std::string number(const char* format, double v) {
   return b;
 }
 
+constexpr const char* kPlaces = "the limit of player places: ";
+constexpr const char* kTooBig = "one server is over the limit of player places: ";
+
+// What a game's next server adds: one place while its size is unknown.
+int next_places(const ScaleGameState& g) { return std::max(1, g.cost.seats); }
+
+// One server of it is over a limit of places with no other running.
+bool too_big(const ScaleGameState& g, const ScaleLimits& limits) {
+  return (limits.most_players > 0 && next_places(g) > limits.most_players) ||
+         (g.most_players > 0 && next_places(g) > g.most_players);
+}
+
+// Why `next` more places may not be offered beside `now`; "" when they may.
+std::string no_places(const char* whose, int now, int next, int most) {
+  if (most == 0 || now + next <= most) return "";
+  const std::string of = std::to_string(most) + " " + whose;
+  if (next > most) return kTooBig + std::to_string(next) + " of " + of;
+  return kPlaces + std::to_string(now) + " of " + of + " are offered, and one more server has " +
+         std::to_string(next);
+}
+
 // Why one more server of `g` may not start; "" when it may. `home`: its first, which only has to
 // fit as it stands idle.
 std::string refused(const std::vector<ScaleGameState>& games, const ScaleGameState& g,
                     const ScaleLimits& limits, bool home) {
   size_t all = 0;
   double cpu = home ? g.cost.idle_cpu : g.cost.busy_cpu, memory = g.cost.memory_mb;
+  int places = 0;
   for (const ScaleGameState& o : games) {
     all += o.servers.size();
+    places += scale_places(o);
     for (const ScaleServer& s : o.servers) {
       // A server being played on may fill up; an idle home counts as it is, or the homes alone
       // would take a small machine's whole limit.
@@ -65,6 +88,10 @@ std::string refused(const std::vector<ScaleGameState>& games, const ScaleGameSta
   if (g.most > 0 && static_cast<int>(g.servers.size()) >= g.most)
     return "the game is at its limit of " + std::to_string(g.most) +
            (g.most == 1 ? " server" : " servers");
+  for (const std::string& why :
+       {no_places("in all", places, next_places(g), limits.most_players),
+        no_places("for the game", scale_places(g), next_places(g), g.most_players)})
+    if (!why.empty()) return why;
   if (cpu > limits.cpu)
     return "one more server could pass the processor limit (" + number("%.2f", cpu) + " of " +
            number("%.2f", limits.cpu) + " cores)";
@@ -75,7 +102,9 @@ std::string refused(const std::vector<ScaleGameState>& games, const ScaleGameSta
 }
 
 // The game has as many as it may have itself, whatever the others do.
-bool full_game(const ScaleGameState& g) {
+bool full_game(const ScaleGameState& g, const ScaleLimits& limits) {
+  if (too_big(g, limits)) return true;
+  if (g.most_players > 0 && scale_places(g) + next_places(g) > g.most_players) return true;
   return g.most > 0 && static_cast<int>(g.servers.size()) >= g.most;
 }
 
@@ -95,6 +124,17 @@ std::pair<int, int> idle_one(const std::vector<ScaleGameState>& games, int64_t n
 
 }  // namespace
 
+int scale_places(const ScaleGameState& g) {
+  int places = 0;
+  for (const ScaleServer& s : g.servers) places += s.ready ? s.seats : next_places(g);
+  return places;
+}
+
+bool scale_no_places(const std::string& why, bool& never) {
+  never = why.starts_with(kTooBig);
+  return never || why.starts_with(kPlaces);
+}
+
 bool scale_joinable(const ScaleServer& s) {
   return s.ready && !s.closing && !s.match && s.people + s.bots < s.seats;
 }
@@ -105,16 +145,19 @@ ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits
   plan.why.resize(games.size());
   plan.refused.resize(games.size());
   double cpu = 0, mb = 0;
+  int places = 0;
   bool starting = false;
   for (const ScaleGameState& g : games) {
     plan.open.push_back(open_of(g));
+    places += scale_places(g);
     for (const ScaleServer& s : g.servers) {
       cpu += s.cpu;
       mb += s.memory_mb;
       starting = starting || (!s.ready && !s.closing);
     }
   }
-  const bool over = cpu > limits.cpu || mb > limits.memory_mb;
+  const bool over = cpu > limits.cpu || mb > limits.memory_mb ||
+                    (limits.most_players > 0 && places > limits.most_players);
   if (!over) memory.over_us = 0;
   if (over && memory.over_us == 0) memory.over_us = now_us;
   const bool shed = over && now_us - memory.over_us >= kOverUs;
@@ -172,11 +215,11 @@ ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits
                       [](const ScaleServer& s) { return s.closing; }))
         continue;
       plan.refused[i] = refused(games, g, limits, false);
-      if (!plan.refused[i].empty() && ending && !full_game(g)) {  // room comes in a moment
+      if (!plan.refused[i].empty() && ending && !full_game(g, limits)) {  // room comes in a moment
         plan.refused[i].clear();
         continue;
       }
-      if (!plan.refused[i].empty() && waits && !full_game(g)) {
+      if (!plan.refused[i].empty() && waits && !full_game(g, limits)) {
         if (const auto [o, slot] = idle_one(games, now_us); slot != 0) {
           plan.acts.push_back({ScaleAct::Kind::close, o, slot});
           if (plan.open[static_cast<size_t>(o)] == slot) plan.open[static_cast<size_t>(o)] = 0;

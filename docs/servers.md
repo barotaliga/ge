@@ -352,6 +352,7 @@ by a change, and a file that does not read changes nothing and says its line.
 | --- | --- | --- |
 | `scale_games` | the games served | every game the program knows |
 | `scale_max_servers` | most servers at once, all games together | 16 |
+| `scale_max_players` | most places for players, every server's together: a server counts with all it offers, taken or not, so ten duels (20) are not ten 4on4 games (80) | no limit |
 | `scale_max_cpu` | most processor, % of the whole machine | all but one core |
 | `scale_max_memory` | most memory, MB | half of what was free at the start |
 | `scale_close_after` | seconds a server stays with nobody on it | 60 |
@@ -361,6 +362,7 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_ip` | the address to listen on | every one |
 | `scale_port`, in a game's scope | the game's one port | the game's usual port |
 | `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |
+| `scale_max_players`, in a game's scope | most places of that game's servers together | no limit of its own |
 | `scale_args` | flags for the servers' command line (a map, a folder); outside a scope every game's | none |
 | `scale_tv_ports`, in a game's scope | a TV for each of its servers, the first on the first port: `"27950-27953"`; a server past the last has none | none |
 | `scale_tv_web_ports`, in a game's scope | the same for the TVs' web pages | none |
@@ -375,6 +377,7 @@ when that file is missing.
 ```
 scale_games "qw qw_duel q2"
 scale_max_servers 12            // all together
+scale_max_players 64            // places for players, all together
 scope qw { scale_max_servers 4 }
 scope qw_duel {                 // plays by servers/duel.cfg
   scale_port 27501

@@ -30,6 +30,10 @@ constexpr const char* kHelpGames = "The games served, by name, a space between. 
 constexpr const char* kHelpServers =
     "The most servers running at once, every game's together. In a game's scope: the most of that "
     "game's (0: only the limit for all).";
+constexpr const char* kHelpPlayers =
+    "The most places for players, every running server's together. A server counts with all the "
+    "places it offers, taken or not: a duel with 2, a 4on4 with 8. In a game's scope: for that "
+    "game's servers. 0: no limit.";
 constexpr const char* kHelpCpu =
     "The most of this machine's processor the servers may use, in per cent. 0: all but one core.";
 constexpr const char* kHelpMemory =
@@ -94,6 +98,7 @@ void integer(cn::Console& con, const std::string& name, int* field, double min, 
 void bind_host(cn::Console& con, ScaleSettings& s) {
   text(con, "scale_games", &s.games, kHelpGames);
   integer(con, "scale_max_servers", &s.max_servers, 1, 256, kHelpServers);
+  integer(con, "scale_max_players", &s.max_players, 0, 65536, kHelpPlayers);
   integer(con, "scale_max_cpu", &s.max_cpu, 0, 100, kHelpCpu);
   integer(con, "scale_max_memory", &s.max_memory, 0, 16'777'216, kHelpMemory);
   con.cvars().bind({.name = "scale_close_after",
@@ -144,6 +149,7 @@ void bind_beside(cn::Console& con, ScaleGameSettings& g) {
   for (const GamePort& hop : kHopPorts) integer(con, hop.name, &(g.*hop.field), 0, 65535, hop.help);
   for (const GameWords& tv : kTvWords) text(con, tv.name, &(g.*tv.field), tv.help);
   integer(con, "scale_max_servers", &g.most, 0, 256, kHelpServers);
+  integer(con, "scale_max_players", &g.most_players, 0, 65536, kHelpPlayers);
 }
 
 // Both ends of a range of ports; false when it is none.
@@ -362,10 +368,11 @@ bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettin
           return mine ? text.substr(p.from, p.to - p.from) : std::string();
         }));
     if (!why.empty())
-      return refuse(why +
-                    ". In a scope stand only scale_port, scale_max_servers, scale_args, "
-                    "scale_keep_warm, scale_tv_ports, scale_tv_web_ports, scale_tv_args, "
-                    "scale_forward_port and scale_proxy_port");
+      return refuse(
+          why +
+          ". In a scope stand only scale_port, scale_max_servers, scale_max_players, scale_args, "
+          "scale_keep_warm, scale_tv_ports, scale_tv_web_ports, scale_tv_args, "
+          "scale_forward_port and scale_proxy_port");
     if (why = wrong_beside(g); !why.empty()) return refuse(why.insert(0, path + ": "));
   }
   std::vector<const ScaleGameSettings*> served;
@@ -450,6 +457,7 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
 ScaleLimits scale_limits(const ScaleSettings& s, const MachineSize& machine) {
   ScaleLimits l;
   l.most = s.max_servers;
+  l.most_players = s.max_players;
   // One core is left for everything else; a machine of one gives three quarters of it.
   if (s.max_cpu > 0)
     l.cpu = machine.cores * s.max_cpu / 100.0;
@@ -497,6 +505,7 @@ std::string scale_cfg_text(const ServerGame& game) {
   for (const ScaleGameSettings& g : s.all) ids += (ids.empty() ? "" : " ") + g.id;
   line("scale_games", "\"" + ids + "\"", kHelpGames);
   line("scale_max_servers", std::to_string(s.max_servers), kHelpServers);
+  line("scale_max_players", "0", kHelpPlayers);
   line("scale_max_cpu", "0", kHelpCpu);
   line("scale_max_memory", "0", kHelpMemory);
   line("scale_close_after", "60", kHelpClose);

@@ -5,6 +5,8 @@
 //
 //   scale_games "qw q2"      which games ("" every one the program knows)
 //   scale_max_servers 16     the most servers at once, in all
+//   scale_max_players 0      the most places for players, all servers together (0: no limit); a
+//                            server counts with every place it offers, a duel with 2
 //   scale_max_cpu 75         the most of the machine's processor, per cent (0: all but one core)
 //   scale_max_memory 4096    the most memory, MB (0: half of what is free at the start)
 //   scale_close_after 60     seconds a server stays open with nobody on it
@@ -20,6 +22,7 @@
 //   scope qw {               one game's (console/scope.hpp); the same names, for it alone
 //     scale_port 27500       its one port
 //     scale_max_servers 4    the most servers of that game (0: only the limit for all)
+//     scale_max_players 0    the most places of that game's servers together (0: the same)
 //     scale_args ""          more words for its servers' command line; never a password, which
 //                            belongs in server.cfg: a command line can be read by every user
 //     scale_tv_ports "27950-27953"  a TV for each of its servers, the first on the first port; ""
@@ -42,7 +45,7 @@
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
 // ge:keywords scale_tv_ports scale_tv_web_ports scale_forward_port scale_proxy_port scale_hub
 // ge:keywords scale_demo_tv_port scale_demo_tv_web_port recordings-tv
-// ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
+// ge:keywords scale_max_players scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
 // ge:keywords config servers-folder
 // ge:skill net console
 // ge:test tests/server_scale_config_test.cpp
@@ -62,7 +65,7 @@ struct ScaleGameSettings {
   std::string id{}, title{};
   std::string own_args{};  // what makes the program serve it (ScaleEntry::args)
   int port = 0;
-  int most = 0;
+  int most = 0, most_players = 0;
   std::string args{};
   const SleepTalk* talk = nullptr;  // how its port answers with no server running (null: it can't)
   int keep_warm = 0;                // one server always runs
@@ -79,6 +82,7 @@ int scale_range_port(const std::string& range, int slot);
 struct ScaleSettings {
   std::string games;  // the ids served, "" all
   int max_servers = 16;
+  int max_players = 0;
   int max_cpu = 0;
   int max_memory = 0;
   double close_after_s = 60;
