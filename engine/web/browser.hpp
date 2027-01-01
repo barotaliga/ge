@@ -4,7 +4,9 @@
 // - `fetch_bytes`: a file from the hub (a demo by its `/d/...` path, a content pack) read whole,
 //   the status line and the page's bar following the download when it is named; a file the hub
 //   locked (web/unlock.hpp) comes back opened.
-// - `next_frame`: waits for the page's next paint and answers its time, ms; the viewer's loop
+// - `next_frame`: waits for the page's next paint and answers its time, ms, and tells the page of
+// the
+//   play bar its own controls lie in (ui/play_bar.hpp's `play_bar_page`); the viewer's loop
 //   draws one frame a paint, so a hidden tab costs nothing.
 // - `canvas_size`: the canvas's pixel size (the page sets it; 1280 x 720 by default).
 // - `canvas_resized`: whether the page wants the picture at another size since the last look (its
@@ -67,7 +69,7 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
 // Waits for the page's next paint; its time, ms.
 double next_frame();
 // The canvas `selector` names: its pixel size, the one the page asks for (its `data-w` and
-// `data-h`, hub/watch.cpp's `size_buttons`) taken first.
+// `data-h`, hub/picture_buttons.cpp's `picture_tools`) taken first.
 void canvas_size(const char* selector, uint32_t& width, uint32_t& height);
 // True when the page asks for another size than the canvas has: the canvas takes it and it is
 // given in `width` and `height`, any aspect. The viewer then configures its surface and makes its

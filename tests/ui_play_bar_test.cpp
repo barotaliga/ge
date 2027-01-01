@@ -99,3 +99,20 @@ TEST(a_live_bar_has_a_button_back_to_live) {
   CHECK(l.live.contains(x, y));
   CHECK(gu::play_bar_pointer(p, l, 60, x, y, true) == gu::PlayBarAct::live);
 }
+
+TEST(a_pages_controls_keep_the_rows_right_end_and_hear_where_it_is) {
+  const gu::PlayBarLayout alone = gu::play_bar_layout(1280, 720);
+  CHECK(alone.row_right == alone.track.right());
+  gu::PlayBarPage& page = gu::play_bar_page();
+  page.keep = 0.25f;
+  gu::PlayBarLayout l = gu::play_bar_layout(1280, 720);
+  gu::play_bar_add_live(l);
+  CHECK(l.row_right == 960 && l.live.right() <= 960.01f);
+  CHECK(l.track.right() == alone.track.right());  // the track keeps its length
+  page.drawn = false;
+  gu::DrawList list;
+  list.begin(1280, 720);
+  gu::draw_play_bar(list, l, {});
+  CHECK(page.drawn && page.row > 0.04f && page.row < 0.05f && page.over > 0.09f);
+  page = {};
+}

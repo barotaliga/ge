@@ -443,4 +443,29 @@ std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lig
   return keep;
 }
 
+void bolden_lights(std::span<effects::Light> lights, double bold) {
+  const double share = std::clamp(bold, 0.0, 1.0);
+  if (share <= 0) return;
+  const auto whole = [](const effects::Light& l) {
+    switch (l.group) {
+      case effects::kLightRocket:
+      case effects::kLightShot:
+        return effects::kBoldFlight;
+      case effects::kLightExplosion:
+        return effects::kBoldBlast;
+      case effects::kLightMuzzle:
+        return effects::kBoldMuzzle;
+      case effects::kLightPower:
+        return effects::kBoldPower;
+      default:
+        return l.of_wall ? effects::kBoldThings : effects::kBoldOther;
+    }
+  };
+  for (effects::Light& l : lights) {
+    if (l.aimed || l.accent) continue;
+    l.boost *= 1 + share * (whole(l) - 1);
+    l.wide_m = std::max(l.wide_m, share * effects::kBoldNearM);
+  }
+}
+
 }  // namespace shooters_edge::client

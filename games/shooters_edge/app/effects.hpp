@@ -89,6 +89,14 @@ inline constexpr double kShotReach = 1.7;
 // The furthest the games themselves let a flying shot and a blast light a wall, metres (200 and 350
 // units): what r_fx_lights_reach 0 holds the modern look to.
 inline constexpr double kGameShotReachM = 5, kGameBlastReachM = 8.75;
+// THE MODERN LOOK'S BOLD LIGHTS (r_fx_lights_bold): how many times its dim strength each of the
+// moment's lights has at 1, so that a rocket going by, a bolt, a blast or a power throws the
+// shadow of whoever it passes across the room beside the lamps' own light. A flash and a blast
+// have a boost of their own already; what has no group (a monster's spit, a lightning bolt, a
+// tracer's flick) was tuned beside the dim ones. The light's near end is widened to kBoldNearM, so
+// the floor straight under it keeps its picture while the room three metres off takes it whole.
+inline constexpr double kBoldFlight = 5, kBoldBlast = 4.5, kBoldMuzzle = 2.2, kBoldPower = 4,
+                        kBoldThings = 2.5, kBoldOther = 3.5, kBoldNearM = 1.1;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 

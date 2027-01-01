@@ -371,6 +371,12 @@ fov is "110", set by autoexec.cfg line 3.
   game's own (§ Scopes), another game's own, one that waits for a restart. A lock (a ruleset) or a
   macro setting over them all is said in the first line. A value moved by something no line did is
   said to be the game's, never pinned on a config.
+- A setting that changes nothing as it stands says so: `It has no effect now: r_bloom, which it belongs
+  to, is 0 (off).` A setting's parent by its name (§ Names) is known to the engine; a game adds its own
+  reasons, a mode that overrides the setting, with `Console::set_idle_note`.
+- `cfg_report <file>` writes all of it for every setting at once as JSON, with the configs read, the keys
+  and the aliases (`engine/console/report.hpp`): what a player's CLI asks the game
+  (docs/gamecli.md § The player's configs).
 - The last 32 sets of a setting and 256 configs are kept; a slider dragged is one set, counted.
 - A program whose own reader finds the files (`Console::set_files`) says where they lie with
   `Console::set_file_paths`. A dedicated server prints its settings' sources before it starts with
@@ -569,6 +575,7 @@ start and again when another game is loaded.
 | `help <name>` | What a cvar, command or alias is: its value, default, range and help; a meta-cvar's levels, and the meta behind a value it set. |
 | `undo` | Puts back every setting the last line changed and prints each with the value it leaves and the one it had (`  r_scale 1 (was 0.5)`). One typed line is one step, whatever it ran: `r_quality 3` (dozens of settings), an alias, an exec'd file, several commands with `;`. Again goes a step further back; 64 steps are kept. Lines from the startup config, the command line, the server and the game are no steps. |
 | `redo` | Changes again the settings the last `undo` put back, printed the same way. A new change forgets what was undone. |
+| `cfg_report <file>` | Writes every setting, its value and what set it, the configs, keys and aliases as JSON (§ Which config set it). |
 | `cfg_trace [<name>]` | Which configs were read, in order, and with a setting's name every place that set it (§ Which config set it). |
 
 ### Aliases and files

@@ -80,14 +80,15 @@ std::string loading_wait(const HubSpec& spec, const LoadingLook& look, const Loa
   } else {
     h += "<i class=\"run\"></i>";
   }
-  return h + "</div></div>";
+  return h + "</div>" + look.tools + "</div>";
 }
 
 std::string loading_stop(const HubSpec& spec, const LoadingLook& look, const std::string& why,
                          const std::string& act) {
   return "<div class=\"viewer\">" + loading_scene(spec, look) +
          "<div class=\"load halt\"><p class=\"none\">" + why + "</p>" +
-         (act.empty() ? std::string() : "<p class=\"act\">" + act + "</p>") + "</div></div>";
+         (act.empty() ? std::string() : "<p class=\"act\">" + act + "</p>") + "</div>" +
+         look.tools + "</div>";
 }
 
 Answer loading_page(const HubSpec& spec, const std::string& title, const std::string& top,

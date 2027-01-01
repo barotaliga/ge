@@ -92,7 +92,7 @@ TEST(smackdown_holds_the_league_settings) {
   CHECK(refuses(s, "timerefresh"));
   // Nothing shows what is out of view: no shadow of a player, an item or a shot, no light of
   // theirs reaching further than the game's.
-  for (const char* n : {"r_shadows_live", "r_shadows", "r_fx_lights_reach"})
+  for (const char* n : {"r_shadows_live", "r_shadows", "r_fx_lights_reach", "r_fx_lights_bold"})
     CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "0", n);
   // The level's own reflections stay, and liquids are clear only where the map is so.
   for (const char* n : {"r_mirrors", "r_water_clear"})

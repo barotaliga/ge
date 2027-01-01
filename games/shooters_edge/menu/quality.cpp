@@ -22,9 +22,11 @@
 //     heat haze and the fumes, still at half size.
 //  5  the window's full size, with all of 4.
 //  6  the figures' shadows from two lamps; the surfaces' depth, the cloud layer, the water's chop
-//  and reflection. 7  the glossy floors' reflections, the windows mirroring who stands before them.
+//     and reflection; the moment's lights half way to throwing bold shadows.
+//  7  the glossy floors' reflections, the windows mirroring who stands before them.
 //  8  no jagged edges: the full-size picture smoothed over time (r_scale_smooth 1); the figures'
-//     shadows from three lamps; the windows at their finest, more rooms kept and kept fresh.
+//     shadows from three lamps, and bold ones from rockets, blasts and powers going by
+//     (r_fx_lights_bold); the windows at their finest, more rooms kept and kept fresh.
 //  9  the room mirrored whole in the water, the sun's caustics and shafts under it, the far land:
 //     every default.
 //  10 the edges smoothed by the resolve that keeps the finest detail (r_scale_smooth 3); the
@@ -135,6 +137,8 @@ constexpr PresetRow kRows[] = {
     {"r_shadows_live",         "0      0      0      0      1      1      1      1      1      1      1"},
     {"r_shadows_live_quality", "low    low    low    low    low    low    low    medium medium high   high"},
     {"r_shadows_lights",       "4      4      4      4      4      4      8      8      12     12     16"},
+    // The moment's lights (a rocket, a blast, a power) bright enough to throw bold shadows.
+    {"r_fx_lights_bold",       "0      0      0      0      0      0      0.5    0.5    1      1      1"},
     {"r_shadows_moving",       "0      0      0      0      0      0      0      0      1      2      4"},
     {"r_water",           "0      0      0      0      1      1      1      1      1      1      1"},
     {"r_water_quality",   "low    low    low    low    low    low    medium medium medium high   high"},
