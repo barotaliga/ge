@@ -793,6 +793,9 @@ shooters_edge::client::GameBindings game_bindings(MainEarly& early);
 
 // The game folder opened or not, told; false when the window cannot go on without it.
 bool tell_game_opened(MainEarly& early, bool opened);
+// Whether a window never shown (-hidden) can come to its end: nobody is there to pick a game or to
+// see that the file it was to run is not there. False once it has said why.
+bool hidden_can_end(const MainEarly& early, const Args& args, bool opened);
 
 // Videos saved from the game (main_videos.cpp): DEMOS and `demo_video` given `early.videos`, then
 // each frame what was asked of the menu and over the demo watched, and what the saver tells.

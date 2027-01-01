@@ -332,6 +332,7 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   BehindSky behind_sky;                 // Quake II's things its sky stands before
   std::vector<Placed> lamp_models;      // scratch: the frame's models with the lamps hung
   std::vector<Placed> torch_models;     // scratch: and with the map's own torches stood
+  std::vector<Placed> face_models;      // with the places of those who speak in a film
   std::vector<Placed> kept_models;      // this frame's models less those the player hides
   std::vector<Placed> rules_models;     // the frame's models but those another game's things draw
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
