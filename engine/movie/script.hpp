@@ -118,6 +118,7 @@ struct ActorLine {
   int line = 0;
   std::string name;
   bool prop = false;
+  bool flies = false;  // something shot, named by the line that shoots it (`as shell`)
   std::string player;  // someone in the recordings, by name: neither placed nor directed
   std::string figure;  // one of the game's, or
   std::string model;   // a model file, the game's or the film's own
@@ -149,6 +150,7 @@ struct CameraLine {
   std::vector<Place> focus_on;  // empty: what it looks at
   double focus_at = -1;         // a distance, the game's units
   double handheld = 0;          // 0 on a stand .. 1 in a hand
+  double lively = 0;            // 0: keeps its place behind .. 1: swings about there
 };
 
 enum class Verb : uint8_t {
@@ -164,6 +166,7 @@ enum class Verb : uint8_t {
   sound,
   effect,
   trigger,
+  shot,   // one in the recording, given a name
   speed,  // of the recording a scene plays, or of everyone in a staged one
   // An actor's.
   walk,
@@ -199,6 +202,7 @@ enum class Verb : uint8_t {
   focus,
   aperture,
   handheld,
+  lively,
   shake,
 };
 
@@ -286,9 +290,14 @@ struct Direction {
   double volume = 1;
   double at = -1;                       // into its scene
   double on = -1;                       // when the recording is there
+  std::string lands;                    // when this, shot before, is there, and
+  double after = 0;                     // so long after it; negative: before
   bool eyes = false;                    // `cut to eyes of`: `who` is an actor
   double behind = 0, up = 0, side = 0;  // `follows`
-  double high = -1;                     // `jumps`: over the higher of its ends; negative: its own
+  double high = -1;    // `jumps`, `effect`: over the higher of its ends; negative: its own
+  double lively = -1;  // `follows`
+  std::string as;      // what is shot, by this name from here on
+  bool homing = false;
   Ease ease = Ease::gentle;
   BlockLine block;
   bool turning = false;  // `shown`: at `speed` degrees a second
