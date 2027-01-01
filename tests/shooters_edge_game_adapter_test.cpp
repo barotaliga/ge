@@ -183,8 +183,8 @@ TEST(a_maps_info_and_textures_are_read_off_its_file) {
     CHECK(pics[i].name == direct[i].name && pics[i].width == 64 && pics[i].height == 64);
     CHECK(pics[i].level[0] == direct[i].level[0] && pics[i].level[3] != nullptr);
   }
-  // A TGA in the game's files stands in for a texture by its name, alpha and all; a map's own
-  // folder first.
+  // A TGA in the game's files stands in for a texture by its name; a map's own folder first. Its
+  // alpha is not read: a wall is solid, whatever a pack keeps there.
   as::Image tga;
   tga.width = 4;
   tga.height = 2;
@@ -199,9 +199,13 @@ TEST(a_maps_info_and_textures_are_read_off_its_file) {
   CHECK_MSG(cl::add_archive(files, "pak1.pak", std::move(tga_pak), error), error);
   const std::vector<ge::bsp::MapPicture> swapped = a.map_textures(a, files, "room", map, store);
   CHECK(swapped[0].rgba_width == 4 && swapped[0].rgba_height == 2);
-  CHECK(swapped[0].rgba == only_map.rgba && swapped[0].level[0] == direct[0].level[0]);
+  const auto solid = [](std::vector<uint8_t> v) {
+    for (size_t i = 3; i < v.size(); i += 4) v[i] = 255;
+    return v;
+  };
+  CHECK(swapped[0].rgba == solid(only_map.rgba) && swapped[0].level[0] == direct[0].level[0]);
   CHECK(swapped[1].rgba.empty());  // a file that does not read: the map's own is drawn
-  CHECK(a.map_textures(a, files, "other", map, store)[0].rgba == tga.rgba);
+  CHECK(a.map_textures(a, files, "other", map, store)[0].rgba == solid(tga.rgba));
 
   // A family that keeps its pictures in other files: one entry a texture, its pixels from its wall
   // texture file wherever the open files hold one (a map of that family copied into
@@ -446,8 +450,8 @@ TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   const ge::ui::Image* plaque = own.menu.find("qplaque");
   CHECK(plaque != nullptr);
   // The glyph sheet at twice its size sets the set's density; the plaque at its own size is
-  // scaled up to it, alpha kept; a picture of the wrong size is passed over for the pack's own.
-  as::Image glyphs, qplaque, wrong;
+  // scaled up to it, alpha kept; a picture of an odd size is fitted to the pack's.
+  as::Image glyphs, qplaque, odd;
   glyphs.width = glyphs.height = 256;
   glyphs.rgba.assign(size_t{256} * 256 * 4, 40);
   qplaque.width = plaque->width;
@@ -456,13 +460,13 @@ TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   qplaque.rgba[3] = 0;
   const ge::ui::Image* title = own.menu.find("ttl_main");
   CHECK(title != nullptr);
-  wrong.width = title->width + 1;
-  wrong.height = title->height;
-  wrong.rgba.assign(size_t(wrong.width) * size_t(wrong.height) * 4, 7);
+  odd.width = title->width + 1;
+  odd.height = title->height;
+  odd.rgba.assign(size_t(odd.width) * size_t(odd.height) * 4, 7);
   std::vector<uint8_t> extra;
   CHECK(ge::vfs::write_pak({{"gfx/conchars.tga", as::encode_tga(glyphs)},
                             {"gfx/qplaque.tga", as::encode_tga(qplaque, true)},
-                            {"gfx/ttl_main.tga", as::encode_tga(wrong)}},
+                            {"gfx/ttl_main.tga", as::encode_tga(odd)}},
                            &extra, &error));
   CHECK_MSG(cl::add_archive(files, "pak1.pak", std::move(extra), error), error);
   const cl::ClassicPictures stood = a.pictures(a, files, false, {});
@@ -472,7 +476,7 @@ TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   CHECK(big != nullptr && big->width == plaque->width * 2 && big->height == plaque->height * 2);
   CHECK(big->rgba[0] == 200 && big->rgba[3] == 0 && big->rgba[7] == 0);  // one texel, two pixels
   const ge::ui::Image* kept = stood.menu.find("ttl_main");
-  CHECK(kept != nullptr && kept->rgba == ge::ui::scaled_nearest(*title, 2).rgba);
+  CHECK(kept != nullptr && kept->width == title->width * 2 && kept->rgba[0] == 7);
 }
 
 TEST(q2_s_menu_pictures_are_read_from_its_pics_folder) {
