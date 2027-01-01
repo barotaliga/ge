@@ -212,7 +212,7 @@ nohup secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3 --skills=aver
 
 They are players like others: each takes one of `sv_maxclients`, so leave room for the people. They learn a new map first (seconds to a minute), and
 play until the command is stopped (`kill` it), `--seconds=` have passed or the server ends. `--skills=` is `novice`, `average` or `expert`; the default is a mix that beats most
-friends. In team play `--team=<name>` is their side. A server with a password: `--password-file=<file>`, whose first line is the `sv_password`; `chmod 600` it too.
+friends. In team play `--team=<name>` is their side. A server with a password: `--password-file=<file>`, whose first line is the `sv_password`; `chmod 600` it too. Not in Wolfenstein yet: its bots are refused by a server with a password, and the program says so.
 
 Quake III has its own as well, and for it they are the better ones: `bot_minplayers 4` in `server.cfg` keeps that many in the match, people counted
 (in team play it is per team). They rest while nobody is on, so an empty server shows none: `sv_bots_rest 0` keeps them playing.
