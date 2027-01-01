@@ -17,7 +17,6 @@ namespace {
 using namespace modern;  // the rows' spellings
 
 constexpr Choice kHand[] = {{"Right", "0"}, {"Left", "1"}, {"Centre", "2"}};
-constexpr Choice kHits[] = {{"Off", "0"}, {"Mark", "1"}, {"Mark and Sound", "2"}};
 constexpr Choice kRulesets[] = {
     {"None", "default"}, {"Competition", "competition"}, {"Duel", "duel"}};
 constexpr Choice kMaxFps[] = {{"Off", "0"},   {"60", "60"},   {"77", "77"},   {"120", "120"},
@@ -83,9 +82,6 @@ constexpr ModernRow kRows[] = {
      {}},
     {toggle("audio", "cl_footsteps", "Footsteps", "The steps of everyone near you."),
      "s_ambientvolume"},
-    {pick("crosshair", "cl_hit_markers", "Hit Marker", kHits,
-          "A mark when your shot hurts someone, on servers that tell."),
-     "crosshair_alpha"},
     {pairs("crosshair", kCrosshairStyleRow, "Style", "crosshair", kShapes,
            "The game's own three marks, or one drawn sharp on your screen."),
      {}},

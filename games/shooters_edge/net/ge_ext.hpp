@@ -34,10 +34,10 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // run, where a stock client gets the tenths alone (games/q2/net/q2_net_server.hpp); an item taken
 // and when it comes back, svc id 119 to a spawned client when it is taken and again as it changes
 // (the client draws it coming back ahead of time, shooters_edge/classic/enhance/hologram.hpp), on
-// either server; the damage the player dealt (Quake II's temporary entity 128, the hit marker's) on
-// Quake II's server; named effects (bit 1) on Quake II's server are Quake's looks of Quake's
-// weapons fired by its rules under classic remix, temporary entities 129 to 134
-// (games/q2/server/q2_wire.hpp's `quake_looks`); the server's settings sheet
+// either server; the damage the player dealt (the hit marker's: Quake II's temporary entity 128,
+// the QuakeWorld server's svc id 118) on either server; named effects (bit 1) on Quake II's server
+// are Quake's looks of Quake's weapons fired by its rules under classic remix, temporary entities
+// 129 to 134 (games/q2/server/q2_wire.hpp's `quake_looks`); the server's settings sheet
 // (engine/server/sheet.hpp), svc id 125 in answer to `ge_sheet` (games/q1/net/qw_sheet.hpp); the
 // weapons the player holds and his ammunition of each kind on Quake II's server, svc id 118 when
 // they change (the window predicts a weapon change on them: games/q2/net/q2_weapon.hpp); the native

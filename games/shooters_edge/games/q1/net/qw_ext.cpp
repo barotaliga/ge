@@ -38,6 +38,7 @@ const ExtBit kExtBits[] = {
     {ExtFamily::ge, true, kGeAimBend, "aim-bend"},
     {ExtFamily::ge, true, kGeDownloadOrigin, "download-origin"},
     {ExtFamily::ge, true, kGeItemBack, "item-back"},
+    {ExtFamily::ge, true, kGeHitReports, "hit-reports"},
     {ExtFamily::ge, true, kGeSettings, "settings-sheet"},
     {ExtFamily::ge, true, kGeOwnWeapons, "own-weapons"},
     {ExtFamily::ge, false, kGeOtherMoves, "other-moves"},          // Quake II's server only
@@ -46,7 +47,6 @@ const ExtBit kExtBits[] = {
     {ExtFamily::ge, false, kGeMoveFeel, "move-feel"},              // Quake II's server only
     {ExtFamily::ge, false, kGeVoice, "voice"},                     // Quake II's server only
     {ExtFamily::ge, false, kGeEveryFrame, "every-frame"},          // Quake II's server only
-    {ExtFamily::ge, false, kGeHitReports, "hit-reports"},          // Quake II's server only
     {ExtFamily::ge, false, kGeArsenal, "arsenal"},                 // Quake II's server only
     {ExtFamily::ge, false, kGeNative,
      "native"},  // offered unless sv_protocol is classic: join through the node

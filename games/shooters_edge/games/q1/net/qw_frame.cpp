@@ -204,6 +204,13 @@ void route_event(QwServer& s, const sv::NetEvent& ev) {
         // A named effect: by its name to a client of the game's own that agreed it (the ge set);
         // to a QuakeWorld client only as the temporary entity of its name.
         uint8_t kind = 0;
+        if (ev.text == sv::kHitDealt) {  // his own hits: to the game's own client alone
+          if (!c.ext.has(ExtFamily::ge, kGeHitReports)) break;
+          m.id = svc::ge_hit;
+          m.ints = {static_cast<int>(ev.values[0])};
+          unreliable_svc(s, j, m);
+          break;
+        }
         if (c.ext.has(ExtFamily::ge, kGeNamedEffects) && !ev.text.empty() && ev.text.size() < 64) {
           m.id = svc::ge_point;
           m.strings = {ev.text};

@@ -903,6 +903,14 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         if (!m.bad) take_item_back(s, b);
         break;
       }
+      case 118:  // the game's own: what the player's blows took this frame
+        if (!d.named_effects) {
+          error = "message id 118 is not one this reader knows";
+          ok = false;
+          break;
+        }
+        if (m.i16() > 0 && !m.bad) s.hits++;
+        break;
       case 122:  // the game's own: the aim help bent this player's shot onto an entity
         if (!d.named_effects) {
           error = "message id 122 is not one this reader knows";

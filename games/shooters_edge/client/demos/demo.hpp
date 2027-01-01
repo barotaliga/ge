@@ -454,8 +454,9 @@ struct DemoState {
   // The deaths the game told of (DemoNotice): the last `kKeptNotices` and how many in all.
   std::vector<DemoNotice> notices;
   int64_t notices_taken = 0;
-  // Quake II's damage the player dealt, as the server reports it (temporary entity 128): hits
-  // counted (each with damage over 0), for the hit marker (q2_bar.hpp).
+  // The blows the player dealt, as the stream tells them (ours on Quake's and Quake II's servers,
+  // Quake III Arena's own count on every one), counted since the demo was opened: the hit marker's
+  // (client/hud/hit_mark.hpp).
   int64_t hits = 0;
   // Quake II's frames that told the player was hurt (its bar's flash stat, health's bit), since the
   // demo was opened: a health counted down after a mega health tells none.

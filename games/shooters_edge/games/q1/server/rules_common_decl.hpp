@@ -189,7 +189,8 @@ inline constexpr int kQ3Strings = 0;
   X(tech_due, kTypeFloat)              \
   X(tech_hand, kTypeFloat)             \
   X(match_harm, kTypeFloat)            \
-  X(match_left, kTypeFloat)
+  X(match_left, kTypeFloat)            \
+  X(hit_dealt, kTypeFloat)
 
 // THE STRINGS the rules store or pass, both variants'.
 #define SE_RULES_STRINGS(X)                                                                        \

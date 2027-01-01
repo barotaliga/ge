@@ -89,6 +89,7 @@ const char* q3_demo_power(const DemoState& s, int slot);      // q3_demo_board.c
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
+    .beeps_on_hit = true,
     .demo_unwrap = &Q3DemoEyes::unwrap,
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,

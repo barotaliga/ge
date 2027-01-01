@@ -99,6 +99,7 @@
 #include "shooters_edge/client/held/own_held.hpp"
 #include "shooters_edge/client/held/pickup_watch.hpp"
 #include "shooters_edge/client/hud/corners.hpp"
+#include "shooters_edge/client/hud/hit_mark.hpp"
 #include "shooters_edge/client/hud/hud_overlays.hpp"
 #include "shooters_edge/client/hud/scores.hpp"
 #include "shooters_edge/client/hud/screen_2d.hpp"
@@ -400,6 +401,7 @@ struct MainLate {
   PlaceNames places;
   // Where the player is: the view watched, else the window's own (client/chat/place_seen.hpp).
   PlaceSeen place_seen;
+  HitMark hit_mark;  // cl_hit_markers, in every game (client/hud/hit_mark.hpp)
   // scr_upscale: the menu's and the status bar's pictures enhanced from the packs' cache; read
   // again when it flips and when an enhance run ends (client/content/classic_pictures.hpp). The
   // first read is on a thread, behind the title; the menu opens once they are in.

@@ -186,6 +186,9 @@ struct FilmCast;  // client/movie/film_cast.hpp
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
+  // It plays a sound of its own on every hit its server tells of: the shared hit tick stays away
+  // (client/hud/hit_mark.hpp).
+  bool beeps_on_hit = false;
   // The cases a gun's flash value throws (`monster`: a monster's flash), null for none.
   const Ejection* (*flash_ejection)(int value, bool monster) = nullptr;
   // A container of the game's own in `bytes` replaced by the one view the reader plays (the

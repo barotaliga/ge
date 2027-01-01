@@ -58,6 +58,7 @@ constexpr Choice kPing[] = {{"Any", "0"},   {"50", "50"},   {"80", "80"},  {"100
 constexpr Choice kRate[] = {
     {"Low", "5000"}, {"Normal", "20000"}, {"High", "50000"}, {"LAN", "1000000"}};
 constexpr Choice kChat[] = {{"All", "0"}, {"Team Only", "1"}, {"Off", "3"}};
+constexpr Choice kHitMarks[] = {{"Off", "0"}, {"Mark", "1"}, {"Mark and Sound", "2"}};
 constexpr Choice kWeb[] = {{"Web First", "1"}, {"Server", "0"}};
 constexpr Choice kDiscord[] = {{"Off", "0"}, {"Show", "1"}, {"Show and Join", "2"}};
 constexpr Choice kSnaps[] = {{"Refuse", "0"}, {"Allow", "1"}};
@@ -95,6 +96,9 @@ constexpr Entry kRows[] = {
     percent("crosshair", "crosshair_size", "Size", 0.5, 3, 0.1, "How large it is."),
     also(percent("crosshair", "crosshair_alpha", "Opacity", 0, 1, 0.05, "How solid it is."),
          "transparent"),
+    also(pick("crosshair", "cl_hit_markers", "Hit Marker", kHitMarks,
+              "Tells you your shot hurt someone, on servers that say so."),
+         "hitmarker hit sound damage"),
     advanced(also(dial("crosshair", "crosshair_gap", "Gap", -20, 40, 1,
                        "How far its parts stand from the middle. 0 is the style's own."),
                   "spread distance")),

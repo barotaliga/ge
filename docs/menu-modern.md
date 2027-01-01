@@ -334,7 +334,7 @@ The game stands behind the page, so each change is seen at once.
 | Speed | Off, On | `scr_showspeed` | A | Q QW, others new |
 | Clock | Off, Time of Day, Match | `scr_clock`; W `cg_drawTimer`, off or on | S | |
 | Connection | Off, If Poor, Always | `scr_netgraph` ("If Poor" new); W `cg_lagometer`, off or on | S | |
-| Hit Marker | Off, Mark, Mark and Sound | `cl_hit_markers` | S | Q2, others new |
+| Hit Marker | Off, Mark, Mark and Sound | `cl_hit_markers` | S | not W yet |
 | Kill Feed | Off, 1 to 8 lines | `hud_fragfeed_lines`; W `cg_drawNotifyText`, off or on | S | |
 | Chat Lines | Off, 1 to 8 | `scr_chathud`, `_lines`; W `cg_teamChatHeight` | S | |
 | Teammates | Off, Top, Bottom; W: Off, Names, With Places | `cg_drawteamoverlay` and each game's | S | team modes |
@@ -529,7 +529,7 @@ They leave the modern menu. Those marked * keep working in the console.
 | Mute everyone, the enemy team, or all but friends | shooter module | M192 |
 | Brightness page with a test picture | engine menu | M193 |
 | Connection warning only when it is poor | engine HUD | M194 |
-| Hit marker in every game | shooter module | M195, off under rulesets that forbid it |
+| Hit marker in every game | shooter module | built but for W (M195), off under rulesets that forbid it |
 | Sound profile (Natural, Crisp, Smooth) | engine sound | later |
 | Music volume by moment (menu, match, last minute) | classic layer | later |
 | Extra buffering for bad connections | engine network | later |

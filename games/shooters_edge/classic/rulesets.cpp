@@ -64,6 +64,8 @@ constexpr std::array kOurs{
     RuleLock{.name = "cl_quickweapon", .value = "0"},
     RuleLock{.name = "cl_aimhelp_turn", .value = "0"},
 };
+// The mark and the sound of a hit (shooter/hit_marks.hpp).
+constexpr RuleLock kNoHitMarks{.name = "cl_hit_markers", .value = "0"};
 // What more of ours Quake lets go of: its original has one figure for every player, no shadow under
 // a figure and no shell or pulse of light on a player or an item. (Quake II and Quake III Arena
 // have some of these of their own: there they are the game.)
@@ -72,6 +74,8 @@ constexpr std::array kOursInQuake{
     RuleLock{.name = "r_shadows", .value = "0"},
     RuleLock{.name = "r_powershells", .value = "0"},
     RuleLock{.name = "r_itempulse", .value = "0"},
+    // Its leagues never had a mark for a hit: what a shot did is the player's to read.
+    kNoHitMarks,
 };
 
 // Lists of locks as one, at compile time.
@@ -89,11 +93,10 @@ constexpr auto join(const std::array<RuleLock, N>&... lists) {
 // `competition`'s own: the aids the games' community clients added over the years, which some
 // leagues allow and the original games never had.
 constexpr std::array kCommunityAids{
-    RuleLock{.name = "cl_hit_markers", .value = "0"},
     RuleLock{.name = "v_viewheight", .value = "0"},
     RuleLock{.name = "r_fullbrightskins", .value = "0"},
 };
-constexpr auto kCompetitionLocks = join(kOurs, kCommunityAids);
+constexpr auto kCompetitionLocks = join(kOurs, std::array{kNoHitMarks}, kCommunityAids);
 constexpr auto kQuakeCompetitionLocks = join(kOurs, kOursInQuake, kCommunityAids);
 
 constexpr auto kSmackdownLocks = join(kOurs, kOursInQuake,

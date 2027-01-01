@@ -151,6 +151,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `make_screen` | Its own 2D (`GameScreen`, below) | The classic HUD |
 | `obituaries` | Its death lines for the frag feed | The profile's `words` are read, and with none the feed stays empty |
 | `voice_standing` | Where its match stands, for the announcer, the awards and the hit beep | The shared reading, right for the first games only |
+| `beeps_on_hit` | Whether it sounds every hit its server tells of itself, so the shared hit tick (`client/hud/hit_mark.hpp`) stays away | The shared tick plays at `cl_hit_markers 2` |
 | `map_sky`, `sky_rows`, `window_rows` | Its skies; its better skies and real glass above quality 0 | Its maps' own |
 | `film_cast` | Who and what a film made in it can show (`client/movie/film_cast.hpp`): figures, shots, effects | A film of it is cut from its recordings alone |
 | `own_body` | Where its figure has its eyes, neck and skull, so your own body stands under your view (`v_body`) | The shared measure, which may not fit its figure |
