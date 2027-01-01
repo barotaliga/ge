@@ -355,7 +355,7 @@ std::string mask(std::string_view text, const Private& who) {
 }
 
 std::string inert(std::string_view text) {
-  constexpr std::string_view kNothing = "\u200b";  // breaks a mention, shows nothing
+  constexpr std::string_view kNothing = "\xe2\x80\x8b";  // U+200B: breaks a mention, unseen
   return by_line(plain(text), [&](const std::string& line) {
     const size_t from = std::min(line.find_first_not_of(' '), line.size());
     const std::string_view s = std::string_view(line).substr(from);
