@@ -40,7 +40,7 @@
 // ge:summary A demo's content pack: only the files it needs out of the hub's packs, zstd, by hash
 // ge:keywords hub content pack demo files minimal download zstd pak viewer cache content-address
 // ge:keywords demo_content content_answer demo_files file_needs_in map_content map_files
-// ge:keywords viewer_maps content_pak_answer content-pak
+// ge:keywords viewer_maps content_pak_answer content-pak film_content film-pack guest-game
 // ge:keywords play-page map-pack content-file file-list by-hash content_list_path
 // ge:keywords viewer_folders_hold_map fetched-map content_dir free-content hub_download
 // ge:skill net
@@ -88,6 +88,21 @@ void content_forget_demo(const Site& site, std::string_view demo_sha);
 // `game`: whose map it is, on a hub of several games.
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
                  std::string& error, std::string_view game = "");
+// What a film draws from (film_page.hpp): the files of every game in it (`HubSpec::film_files`) as
+// one pack, its first game's under their own names and each other's under web::guest_prefix.
+struct FilmContent {
+  ContentPack pack;
+  std::string game;      // the one it is played in
+  bool opening = false;  // not made yet: a game's files are still being opened
+};
+// ... read back, of the film whose pack's SHA-256 is `sha`; false when none was made.
+bool film_content_kept(const Site& site, std::string_view sha, FilmContent& out);
+// ... of the `.gesz` at `file`, made when none was: seconds of work, so film_packs.hpp does it on a
+// thread of its own.
+bool film_content(const Site& site, const HubSpec& spec, std::string_view sha,
+                  const std::string& file, FilmContent& out, std::string& error);
+// ... made again on its next ask (a map it lacked has come).
+void content_forget_film(const Site& site, std::string_view sha);
 // A map's name as a Play page's path takes it: lower-case letters, digits, '_' and '-'.
 inline constexpr size_t kMostMapName = 32;
 bool map_name_ok(std::string_view map);

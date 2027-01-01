@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@
 #include "hub/api.hpp"
 #include "hub/archive.hpp"
 #include "hub/carry.hpp"
+#include "hub/movies.hpp"
 #include "hub/results.hpp"
 #include "hub/upload.hpp"
 #include "net/tcp_socket.hpp"
@@ -44,6 +46,7 @@ constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then:
 constexpr int64_t kEventPingUs = 15000000;       // an open event stream's comment line
 constexpr int kMaxConnections = 256;
 constexpr int kMaxEventStreams = 192;  // of those, the ones open for good: pages keep the rest
+constexpr int kMaxFilms = 128;         // films being sent at once: pages keep the rest
 constexpr int64_t kUploadStallUs =
     30000000;                               // an upload's body with no byte for this long: dropped
 constexpr int64_t kReadStallUs = 60000000;  // a client that takes none of its answer: closed
@@ -62,6 +65,7 @@ struct HttpRequest {
   std::string have;              // If-None-Match: the copy the browser keeps (Answer::etag)
   std::string ticket;            // X-Ge-Ticket: a page's ticket for its files' keys (lock.hpp)
   bool same_origin = false;      // Sec-Fetch-Site: same-origin, one of the hub's own pages asks
+  std::string range, if_range;   // Range and If-Range: the part of a film asked for (movies.hpp)
   std::string cookies;           // Cookie: the game the reader picked (games.hpp)
   size_t head_size = 0;          // the bytes the head took, the blank line with it
 };
@@ -101,8 +105,10 @@ struct HttpConn {
   UploadVerdict upload;
   std::string from;  // the sender's address, no port (an upload's caps and strikes)
   int64_t last_byte_us = 0;
-  std::string out;    // the answer's bytes the stream's backlog has not taken yet
-  size_t out_at = 0;  // ... from here
+  std::string out;     // the answer's bytes the stream's backlog has not taken yet
+  size_t out_at = 0;   // ... from here
+  std::ifstream file;  // ... and then a film's, from the disk (Answer::file), this much left
+  int64_t file_left = 0;
   uint64_t gone = 0;  // `stream.sent` when the client last took any of it, and when that was
   int64_t gone_us = 0;
 };
@@ -128,10 +134,12 @@ struct HttpServer {
   // hub's own relays: relays.hpp's `/relay/...`); false passes the path on. Unset: none.
   std::function<bool(std::string_view target, int64_t now_us, Answer& out)> own;
   bool relays = false;  // every card opens a Watch page: `own` answers /relay/ (pages.hpp's Site)
+  const Movies* movies = nullptr;           // the films in the movies' folder (movies.hpp)
   const Games* games = nullptr;             // the hub's several games (games.hpp; null: one)
   Finer* finer = nullptr;                   // the packs' finer files (finer.hpp; null: none)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
   Lock* lock = nullptr;  // the game's files go out locked (lock.hpp; null: plain)
+  std::string content;   // the --content word, for the films' files (Site::content)
   std::string free_dir;  // only free content is sent, out of here ("": all is)
 };
 

@@ -1,7 +1,7 @@
 // The web viewer's arguments, read (viewer_args.hpp).
 //
-// ge:summary The web viewer's arguments read: --demo, --run, --view, --tv, --stream, --play,
-// ge:summary --bots, --join, --cert, --pack, --game and --speed
+// ge:summary The web viewer's arguments read: --demo, --run, --film, --view, --tv, --stream,
+// ge:summary --play, --bots, --join, --cert, --pack, --game and --speed
 // ge:keywords web viewer arguments parse_viewer_args
 // ge:skill net
 // ge:test tests/web_viewer_args_test.cpp
@@ -17,7 +17,7 @@ constexpr const char* kTakes =
     "the viewer takes --demo=<url>, --tv=ws://<host>:<port>/ with --stream=<n>, --play=<map> with "
     "--bots=<0..15>, --join=https://<host>:<port>/play?to=<server> with --cert=<64 hex digits> "
     "and or --join=ws://<host>:<port>/play?to=<server>, --run=<url> with --view=<name>, "
-    "--pack=<url>, --game=<id>, --finer and --speed=<0..20>";
+    "--film=<url>, --pack=<url>, --game=<id>, --finer and --speed=<0..20>";
 
 bool value_of(std::string_view arg, std::string_view key, std::string_view& value) {
   if (arg.substr(0, key.size()) != key) return false;
@@ -84,6 +84,12 @@ bool parse_viewer_args(std::span<const std::string_view> args, ViewerArgs& out,
         return false;
       }
       out.run = std::string(v);
+    } else if (value_of(a, "--film=", v)) {
+      if (v.empty()) {
+        error = std::string("--film= names no film; ") + kTakes;
+        return false;
+      }
+      out.film = std::string(v);
     } else if (value_of(a, "--view=", v)) {
       if (!map_name(v)) {
         error = "--view=" + std::string(v) + " is not a view's name; " + kTakes;
@@ -168,12 +174,13 @@ bool parse_viewer_args(std::span<const std::string_view> args, ViewerArgs& out,
     }
   }
   const int modes = (out.demo.empty() ? 0 : 1) + (out.run.empty() ? 0 : 1) +
-                    (out.tv.empty() ? 0 : 1) + (out.play.empty() ? 0 : 1) +
-                    (out.join_to.empty() ? 0 : 1);
+                    (out.film.empty() ? 0 : 1) + (out.tv.empty() ? 0 : 1) +
+                    (out.play.empty() ? 0 : 1) + (out.join_to.empty() ? 0 : 1);
   if (modes != 1) {
-    error = std::string(modes == 0
-                            ? "none of --demo, --run, --tv, --play and --join was given"
-                            : "more than one of --demo, --run, --tv, --play and --join was given") +
+    error = std::string(
+                modes == 0
+                    ? "none of --demo, --run, --film, --tv, --play and --join was given"
+                    : "more than one of --demo, --run, --film, --tv, --play and --join was given") +
             "; " + kTakes;
     return false;
   }

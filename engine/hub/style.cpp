@@ -170,6 +170,12 @@ color:var(--dim);overflow-wrap:anywhere}ul.empty .act{margin:10px 0 2px}
 .linkhelp b{color:var(--ink)}
 .overlay{max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
 margin:16px;overflow:hidden;box-shadow:var(--shadow)}.overlay table.score{margin-bottom:12px}
+/* the movies (movies.cpp) */
+.film .still{position:relative}.film .still .phase{position:absolute;right:10px;bottom:10px;color:#fff;background:rgba(0,0,0,.7)}
+.film .shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111;pointer-events:none}
+.film .plate{display:grid;place-items:center;padding:24px;box-sizing:border-box;color:#fff;font-weight:700;font-size:22px;text-align:center}.film h2{margin-top:12px}.film .meta{margin-bottom:14px}
+.filmpage>video{display:block;width:100%;max-height:78vh;background:#000;border-radius:var(--radius);margin:0 auto 18px}
+.filmpage>.stage{margin:0 0 18px}.filmpage>h2{font-size:26px;margin:0}.filmpage>.meta{margin:4px 0 14px}.filmpage .about{max-width:70ch;white-space:pre-line}.filmpage>.act{margin:14px 0 26px}
 /* the lists: players, demos, numbers */
 table.players,table.demos{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);
 border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
@@ -355,7 +361,7 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
 @media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span{grid-column:1/-1}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
-nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
+nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}
 table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),
 table.demos td:nth-child(5){display:none}table.demos .act{flex-direction:column;align-items:flex-start}

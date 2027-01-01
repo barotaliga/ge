@@ -66,7 +66,8 @@ struct Site {
   // The hub sends only free content, made out of this folder ("": it sends all it has): what else a
   // page needs comes from the visitor's own copy (files_page.hpp).
   std::string free_dir = {};
-  std::string have = {};  // the copy of the file asked for that the browser keeps (Answer::etag)
+  std::string have = {};     // the copy of the file asked for that the browser keeps (Answer::etag)
+  std::string content = {};  // the hub's --content word (HubSpec::film_files is told it)
   bool free() const { return !free_dir.empty(); }
 };
 
