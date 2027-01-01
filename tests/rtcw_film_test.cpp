@@ -123,6 +123,8 @@ cl::FilmShown fired(const cl::FilmCast& cast, const char* gun, Vec from, Vec to,
   w.shot = cast.shot(gun);
   CHECK(w.shot != nullptr);
   w.id = 3, w.by = 0, w.from = from, w.to = to, w.age_s = age, w.flight_s = flight;
+  if (flight > 0) w.vel = (to - from) * static_cast<float>(1 / flight);
+  w.at = from + w.vel * static_cast<float>(age);
   return w;
 }
 
@@ -191,6 +193,33 @@ TEST(a_film_turns_a_recordings_player_where_it_says_unless_he_lies_dead) {
   CHECK(after.figures[1].dead && after.figures[1].angles[1] == before.figures[1].angles[1]);
 }
 
+TEST(the_dead_fall_as_the_film_tells_in_the_pose_they_died_in_and_empty_handed) {
+  Cast c;
+  CHECK(c.figure("infantryss")->limp && c.figure("axis_medic")->gibs);
+  for (const bool of_match : {false, true}) {
+    const cl::DemoState level = of_match ? match() : campaign();
+    cl::FilmScene film;
+    film.bodies = {c.body(of_match ? "axis_soldier" : "infantryss", 2, {10, 20, 24})};
+    cl::FilmBody& b = film.bodies[0];
+    b.held = c.cast.shot("mp40");
+    const int32_t stood = c.put(film, level).figures.at(0).legs_anim;
+    b.death.since_s = 0.2, b.death.pose_s = 0.7;
+    const cl::RtcwScene& limp = c.put(film, level);
+    CHECK(limp.figures.size() == 1 && limp.hits.empty());
+    const cl::RtcwSceneFigure& lies = limp.figures.at(0);
+    CHECK(lies.death.since_s == 0.2 && !lies.dead);
+    CHECK(lies.legs_anim == stood && lies.weapon == 0);
+    b.death.gibbed = true;
+    const cl::RtcwScene& torn = c.put(film, level);
+    CHECK(torn.figures.size() == 1 && torn.figures.at(0).death.gibbed);
+    CHECK(torn.hits.size() == 1);
+    if (!torn.hits.empty())
+      CHECK(torn.hits[0].kind == cl::RtcwHitKind::kInPieces && torn.hits[0].body == 2);
+    b.death.since_s = 3;
+    CHECK(c.put(film, level).hits.empty());  // what it was blown into is thrown once
+  }
+}
+
 TEST(a_shot_strikes_the_wall_or_whoever_stands_there) {
   Cast c;
   for (const bool of_match : {false, true}) {
@@ -222,6 +251,12 @@ TEST(a_rocket_flies_then_bursts) {
   const cl::RtcwScene& flies = c.put(film, level);
   CHECK(flies.models.size() == 1 && flies.models[0].flies && flies.hits.empty());
   if (!flies.models.empty()) CHECK(std::fabs(flies.models[0].origin[0] - 250) < 2);
+  // On a way that bends it is where the film has it.
+  film.shown[0].at = {240, 60, 80}, film.shown[0].vel = {0, 900, 0};
+  const cl::RtcwScene& bent = c.put(film, level);
+  CHECK(bent.models.size() == 1);
+  if (!bent.models.empty())
+    CHECK(bent.models[0].origin[1] == 60 && bent.models[0].axes[0][1] > 0.99f);
   film.shown[0].age_s = 1.1;
   const cl::RtcwScene& burst = c.put(film, level);
   CHECK(burst.models.empty() && burst.hits.size() == 1);

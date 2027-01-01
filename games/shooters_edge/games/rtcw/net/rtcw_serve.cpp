@@ -70,6 +70,11 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
   }
   if (this->config.settings)
     sv::rtcw_match_settings_tell(*this->config.settings, settings_told, rules.out);
+  // Voice switched on or off: the windows are told, and agree to it or let it go.
+  if (voice.told != voice.set.on) {
+    voice.told = voice.set.on;
+    this->serve_settings_told();
+  }
   if (rules.campaign.leave != sv::RtcwLeaveNow::kNothing) leaves = rules.campaign.leave;
   for (sv::RtcwOwnSave& s : std::exchange(rules.saves, {})) {
     if (s.slot == sv::kRtcwSaveCurrent) last_save = s.bytes;
@@ -120,6 +125,7 @@ std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) 
           this->config.ruleset, ge::gen3::info_get(info, gc::ruleset_info_key(true)), false);
     if (why.empty()) why = sv::rtcw_rules_connect(rules, slot, std::move(info), first);
     if (why.empty()) rules.match.players[size_t(slot)].at_home = at_home;
+    if (first) voice.left(slot);
     return why;
   }
 }
@@ -168,7 +174,27 @@ void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
 
 template <RtcwRelease R>
 void RtcwServe<R>::rules_words(int slot, const std::vector<std::string_view>& words) {
-  sv::rtcw_rules_typed(rules, slot, words);
+  const std::string& info = host.end.slots[size_t(slot)].info;
+  if (!gen3_voice_words(voice, info, slot, words, rules_seats()))
+    sv::rtcw_rules_typed(rules, slot, words);
+}
+// What he says goes where he aims it: everyone, his side, those who stand near, or one player. The
+// fallen who wait are still of their side, and stand where they fell.
+template <RtcwRelease R>
+void RtcwServe<R>::rules_tail(int slot, std::string_view parts) {
+  const auto pair = [this](int from, int to) {
+    const int32_t talks = rules.seats[size_t(from)].team, hears = rules.seats[size_t(to)].team;
+    const auto& clients = rules.game.clients;
+    Gen3VoicePair out;
+    out.near_by =
+        gen3_voice_near(voice.set, clients[size_t(from)].origin, clients[size_t(to)].origin);
+    out.talk.same_team = talks == hears;
+    out.talk.talker_spectator = talks == sv::kRtcwTeamSpectator;
+    out.talk.listener_spectator = hears == sv::kRtcwTeamSpectator;
+    return out;
+  };
+  const auto* const bytes = reinterpret_cast<const uint8_t*>(parts.data());
+  gen3_voice_relay(voice, host.end, slot, std::span(bytes, parts.size()), pair);
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_info(int slot, std::string info) {
@@ -246,6 +272,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
     ge::gen3::packet_info_set(info, "g_redlimbotime", std::to_string(rules.match.wave_ms[0]));
     ge::gen3::packet_info_set(info, "g_bluelimbotime", std::to_string(rules.match.wave_ms[1]));
   }
+  if (voice.set.on) serve_pair(info, kGen3ExtKey, std::to_string(kGeVoice));
   if (sv::rtcw_match_asks_password(rules.set)) serve_pair(info, "g_needpass", "1");
   if (!this->config.ruleset.empty()) serve_pair(info, "ruleset", this->config.ruleset);
   serve_pair(info, "gamename", "main");
@@ -348,6 +375,7 @@ bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const Rtcw
     serve.host.end.config.words = {.gap_ms = 800,
                                    .free = {"team", "setspawnpt", "score", "menupause"},
                                    .free_starts_wait = false};
+    gen3_voice_paced(serve.host.end.config.words);
     // Marked so a client puts the name and the reason in its own language apart.
     serve.host.end.leave_line = [](std::string_view name, std::string_view reason) {
       return "[lof]" + std::string(name) + "^7 [lon]" + std::string(reason) + "\n";
