@@ -20,7 +20,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views); `bug find/report` (§ Reporting a bug) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
-| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack` |
+| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack`, `demos fetch-files` |
 
 ### The toolkit
 
@@ -379,16 +379,36 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
 | Command | What it does |
 | --- | --- |
 | `demos find [words]` | Searches every added game (one by `--game=`), its folders and the sites in `demo_sources`. `a vs b` is who met, clans or players; `--player= --team= --map= --mode= --date= --event= --server= --score=` narrow it; `--source=<address>` asks one site this once, `--known` the ones the game knows of too, `--here` none. Each answer says how it fits (`fits`), and each source whether it answered |
-| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command |
+| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command. One player's view is joined by the others' of its match (below); `--one` leaves them, `--all` has no bound |
 | `demos fetch <number or name>` | Brings one from a site and says where it lies |
 | `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
+| `demos moments <number, name or file>` | The demo's best moments, the best first: from when to when, whose and what, and every player's slot |
+| `demos video <number, name or file> [<out>]` | The demo, or `--from= --to=` of it, as a video with sound (below) |
 
 - **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
   rung. A question nothing meets is answered with nothing, never with the nearest.
+- **Every view of a match** (`cli/demo_views.cpp`). An old archive keeps each player's own recording of a
+  match as a file of its own and says nothing of it but its name, and the names do not tell which are of one
+  match. So `demos play` of one player's view fetches what lies in the same folder at its source, one file at
+  a time, until every player's is here or nothing is left, has DEMOS' library group them by what they say
+  (`engine/replay/library_groups.hpp`), and starts the window with each (`-playdemo` once a view). A source
+  that says what its recordings are is asked only for those of the same map and day. Over 200 files or
+  300 MB nothing is fetched unless `--all` says so; `--dry-run` counts them. What was fetched stays; what
+  would not come (`<state>/demos-tried.json`) is not asked for again for a week. `demos find` shows one
+  match he has through several eyes once, `--each` every recording.
 - **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
   read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
   and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
 - **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
+- **A video** (`cli/demo_to_video.cpp`) is the game's own `-demovideo` (docs/shooters-edge.md § A demo as a
+  video) started without a window, with the demo found, `--player=` turned into the one followed (or the file
+  of the one who recorded the same match, beside it or joined in a `.geds`, with the times put on his clock),
+  and the answer read off its log. An `.mp4` holds H.264 and AAC,
+  which play on a phone: the system's encoders on macOS and Windows; on Linux, where the game writes AV1 and Opus,
+  `ffmpeg` makes it over when it is installed, and `plays_anywhere` is false when it is not.
+- **Converting and joining** are `demos convert`, `demos export`, `demos pack` and `replay merge`. What
+  goes into what, what is lost, and how to tell that demos are of one match stands in the player's skill
+  (`games/shooters_edge/cli/skills/demos/demos-convert.md`; videos in `demos-video.md`).
 - The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
   folder, where DEMOS lists it.
 

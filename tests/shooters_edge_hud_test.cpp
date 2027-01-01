@@ -471,6 +471,15 @@ TEST(the_classic_figures_turn_to_the_alarm_sheet_when_low_and_the_shield_shows_6
   CHECK(content(hud, "sbar_armor_icon").image == &art().armour_shield);
 }
 
+// A warm-up gives a thousand: three places would show its last three figures, and 000 reads dead.
+TEST(the_bar_says_999_for_more_than_three_figures_hold) {
+  se::Hud hud = classic_hud();
+  se::Status s = armed();
+  s.health = 1000;
+  se::fill_hud(hud, s, art());
+  CHECK(content(hud, "sbar_health").value == "999");
+}
+
 TEST(the_portrait_follows_the_health_bands_winces_and_takes_a_powerups_look) {
   se::Hud hud = classic_hud();
   se::Status s = armed();

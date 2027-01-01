@@ -88,7 +88,7 @@ Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   // The files the level names that the window lacks, fetched before the game begins and kept
   // in the archive the server says each came out of (the window's `keep_file`).
   s.fetch = true;
-  s.fetch_level = true;
+  s.fetch_level = cfg.fetch_content;        // off: its map alone
   s.allow = q2_remote(r).join.downloads;    // allow_download and its kinds
   s.http = cfg.web;                         // cl_http_*: the files over HTTP first
   s.nodelta = q2_remote(r).join.nodelta;    // cl_nodelta

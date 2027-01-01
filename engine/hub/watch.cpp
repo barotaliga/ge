@@ -149,13 +149,11 @@ constexpr const char* kOwnAddress =
     ".map(function(a){return a.replace(/^(--(?:tv|join)=)(?=\\/live\\/)/,function(m){return "
     "m+location.protocol.replace(\"http\",\"ws\")+\"//\"+location.host;});})";
 
-// The picture's place: the viewer started with `args`, or the reason there is none.
-// `content`: the only pack handed on (what a demo or a map needs, content.hpp); else every pack
-// beside the viewer, then `last` ("" none) over them all (a live match's map from a folder).
+}  // namespace
+
 std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector<std::string>& args,
                         const LoadingLook& look, const std::string& no_viewer,
-                        const std::string& content = "", bool play = false,
-                        const std::string& last = "") {
+                        const std::string& content, bool play, const std::string& last) {
   if (!no_viewer.empty()) return loading_stop(spec, look, no_viewer, "");
   const std::string name = play ? player_name(spec) : viewer_name(spec);
   if (!built(site, name)) {
@@ -245,6 +243,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        look.tools + "</div>";
   return h + free_note(site);
 }
+
+namespace {
 
 std::string scheme_of(const HubSpec& spec) { return link_scheme(spec.id); }
 

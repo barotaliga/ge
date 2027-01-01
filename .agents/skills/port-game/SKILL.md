@@ -75,6 +75,7 @@ link them and writes only to its own module.
 | 5. The move and physics, its own copy in `defs/` | `move`, `shooter`, `determinism` | A golden over recorded steps holds it |
 | 6. The picture: quality 0 pixel-matched, 1 to 10, `vid_ref`; its rooms lit by their lamps, lamps hung in its style | `render`, `classic-compare`, `game-pictures` | Its comparison against the original's own frames passes at quality 0 (the original's reference checkout first: `classic-compare` § Quake III Arena's original, and the games after it) |
 | 7. Models and animation; its dead limp once done acting; blows told to the view; its row of stage hooks | `morph`, `assets`, `camera`, `game-pictures` | The game's models lab, and `se-stage --game=<id>` pictures a burning, a firing and a breaking |
+| 7b. Figures that can act in films: faces and limbs (a game of models; one of sprites skips it) | `movie`, `assets` | `docs/porting/models.md` § Figures that can act: a staged close-up of a player and of a monster smiles, winks, glances, speaks and bends an elbow, and who has no face is written down |
 | 8. Its settings, each `same` or `own`; the shared `competition` ruleset (`docs/porting/settings.md` § Rulesets) | `console`, `variables` | No undeclared clash, its cvars file is in its module, and its menu row and its server's `sv_ruleset` take `competition` |
 | 9. HUD and menus through `OwnLook`, over the engine's baseline pages; every page as rows, so `cr_menu se` draws it too; its mouse pointers as a table (`OwnLook::pointers`) | `ui`, `layering` § The baseline | Its `-hud` and `-menu` labs; no page the engine has (settings rows, config, controls, screenshots, recordings, server browser) written again |
 | 9b. Its place on the hub: its look, its own scoreboard's code on a server's record | `ui`, `net` | The hub's front page shows a match of it beside the others' (`docs/porting/online.md` step 5) |
@@ -92,7 +93,7 @@ run before and after (`labs`), and `make precheck` before the push (`commit`). A
 another game (remix, a shared reader) also builds and tests each game alone (`-DSE_GAMES=<id>`,
 strict by default: `docs/porting-games.md` § The rules a module is held to, rule 4).
 
-**Not last steps.** Remix both ways, `r_quality` and `vid_ref`, the lamps, `v_jolt`, action replays,
+**Not last steps.** Faces for films, remix both ways, `r_quality` and `vid_ref`, the lamps, `v_jolt`, action replays,
 DEMOS' scores, the hub's look and board and the stage hooks each decide something about the FIRST
 map, figure, blow, recording or scoreboard. `docs/porting/README.md` § From the first day says which;
 the ledger plans them before the first line of code.
