@@ -2,7 +2,7 @@
 title: A hosting guide's table of settings is a claim until a match has run on it
 date: 2027-01-01
 scope: games/shooters_edge/cli/skills/hosting/*
-concepts: [hosting, sv_maprotation, sebot, trial, server.cfg]
+concepts: [hosting, map-rotation, sebot, trial, server-cfg]
 ---
 
 `sv_maprotation` was in the guide, passed `server check` and showed up in `server settings`, and no
