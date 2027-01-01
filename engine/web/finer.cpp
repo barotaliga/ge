@@ -7,6 +7,7 @@
 #include "web/finer.hpp"
 
 #include <algorithm>
+#include <span>
 
 #include "mod/sha256.hpp"
 #include "vfs/unpack.hpp"
@@ -54,12 +55,20 @@ bool Finer::kept(std::string_view pack_sha, FileStore& store, std::vector<uint8_
   return true;
 }
 
+void Finer::let_go() {
+  want_.clear();
+  come_.clear();
+  lack_.clear();
+  paks_.clear();
+  pak_files_.clear();
+  pak_bytes_ = {};
+}
+
 void Finer::stop() {
   if (step_ != Step::idle) io_.drop();
   step_ = Step::idle;
   now_ = {};
-  want_.clear();
-  come_.clear();
+  let_go();
   ready_.clear();
 }
 
@@ -80,8 +89,7 @@ void Finer::again(double in_s) {
 
 void Finer::fail() {
   io_.drop();
-  want_.clear();
-  come_.clear();
+  let_go();
   if (++failed_ <= kFinerTries) return again(kFinerAskS);
   step_ = Step::idle;
   now_.state = FinerState::failed;
@@ -91,7 +99,7 @@ void Finer::read_list(const std::string& text, int status, const FileStore& stor
   ListWait wait;
   FileList list;
   std::string error;
-  if (status == 404) {  // none for this pack
+  if (status == 204 || status == 404) {  // none for this pack
     step_ = Step::idle;
     now_.state = FinerState::none;
     return;
@@ -104,7 +112,7 @@ void Finer::read_list(const std::string& text, int status, const FileStore& stor
   now_.bytes = now_.total = 0;
   for (ListedFile& f : list.files) {
     if (store.held.count(f.sha) != 0) continue;
-    asks.push_back({want_.size(), file_url(f.sha), f.sha, false});
+    asks.push_back({want_.size(), file_url(f.sha), f.sha});
     now_.total += f.bytes;
     want_.push_back(std::move(f));
   }
@@ -116,47 +124,88 @@ void Finer::read_list(const std::string& text, int status, const FileStore& stor
     return;
   }
   come_.assign(want_.size(), {});
-  left_ = want_.size();
+  left_ = unseen_ = want_.size();
   step_ = Step::fetching;
   now_.state = FinerState::fetching;
-  io_.ask_files(asks);
+  io_.ask_browser(asks);
+}
+
+// A file the browser was asked for: its copy checked, or the hub's to send.
+void Finer::read_kept(FinerGot& got, FileStore& store) {
+  const ListedFile& f = want_[got.index];
+  const uint64_t size = got.bytes.size();
+  unseen_--;
+  if (got.status == 200 && got.checked && size == f.bytes) {
+    come_[got.index] = std::move(got.bytes);
+  } else if (got.status != 200 || !plain_file(f, std::move(got.bytes), come_[got.index])) {
+    come_[got.index].clear();  // none there, or damaged
+    lack_.push_back(got.index);
+    return;
+  }
+  store.from_browser += size;
+  now_.bytes += f.bytes;
+  left_--;
+}
+
+// The next file of the pak in hand; false when it is not the one asked for.
+bool Finer::read_sent(FileStore& store) {
+  const size_t i = paks_[pak_].files[pak_at_];
+  const ListedFile& f = want_[i];
+  const std::span<const uint8_t> sent = pak_files_[pak_at_];
+  std::vector<uint8_t> bytes(sent.begin(), sent.end());
+  io_.open(bytes);
+  if (!plain_file(f, std::move(bytes), come_[i])) return false;
+  store.from_hub += sent.size();
+  store.fetched++;
+  io_.keep(file_url(f.sha), come_[i]);
+  now_.bytes += f.bytes;
+  left_--;
+  if (++pak_at_ == pak_files_.size()) {
+    pak_files_.clear();
+    pak_bytes_ = {};
+  }
+  return true;
+}
+
+void Finer::ask_paks() {
+  std::sort(lack_.begin(), lack_.end());  // as listed, however the browser answered
+  paks_ = pak_asks(want_, lack_);
+  lack_.clear();
+  std::vector<std::string> urls;
+  for (const PakAsk& p : paks_) urls.push_back(p.url);
+  io_.ask_paks(urls);
 }
 
 void Finer::read_files(FileStore& store) {
-  FinerGot got;
-  for (uint64_t worked = 0; worked < kPollBytes && left_ > 0 && io_.file_come(got); got = {}) {
-    const size_t i = got.index;
-    if (i >= want_.size()) continue;
-    const ListedFile& f = want_[i];
-    if (got.status != 200) return fail();
-    const uint64_t sent = got.bytes.size();
-    if (!got.checked) worked += std::max(sent, f.bytes);
-    if (got.checked && got.bytes.size() == f.bytes) {
-      come_[i] = std::move(got.bytes);
-    } else if (!plain_file(f, std::move(got.bytes), come_[i])) {
-      if (!got.from_browser) return fail();
-      // The browser's copy is not the file: the hub's instead, in its place in the store.
-      come_[i].clear();
-      io_.ask_files({{i, file_url(f.sha), f.sha, true}});
+  for (uint64_t worked = 0; worked < kPollBytes && left_ > 0;) {
+    if (!pak_files_.empty()) {
+      worked +=
+          std::max<uint64_t>(pak_files_[pak_at_].size(), want_[paks_[pak_].files[pak_at_]].bytes);
+      if (!read_sent(store)) return fail();
       continue;
     }
+    FinerGot got;
+    if (!io_.come(got)) break;
     if (got.from_browser) {
-      store.from_browser += sent;
-    } else {
-      store.from_hub += sent;
-      store.fetched++;
-      io_.keep(file_url(f.sha), come_[i]);
+      if (got.index >= want_.size()) continue;
+      if (!got.checked) worked += got.bytes.size();
+      read_kept(got, store);
+      if (unseen_ == 0 && !lack_.empty()) ask_paks();
+      continue;
     }
-    now_.bytes += f.bytes;
-    left_--;
+    std::string why;
+    if (got.status != 200 || got.index >= paks_.size()) return fail();
+    pak_ = got.index;
+    pak_at_ = 0;
+    pak_bytes_ = std::move(got.bytes);
+    if (!split_pak(pak_bytes_, paks_[pak_].shas, pak_files_, why)) return fail();
   }
   if (left_ > 0) return;
   for (size_t i = 0; i < want_.size(); i++) {
     store.held.insert(want_[i].sha);
     ready_.emplace_back(std::move(want_[i].name), std::move(come_[i]));
   }
-  want_.clear();
-  come_.clear();
+  let_go();
   failed_ = 0;
   now_.state = FinerState::whole;
   if (more_) return again(kFinerAskS);

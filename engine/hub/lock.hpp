@@ -66,13 +66,14 @@ class Lock {
   bool open(const std::string& archive_dir, std::string& error);
   std::string ticket(std::string_view pack, int64_t now_s) const;
   net::Key key_of(const net::Key& id) const;
-  void lock(Answer& a) const;
+  void lock(Answer& a) const;  // sealed when it is one of the game's files, or a pak of them
   // `dir`: where the content is kept (content.hpp's `content_dir`), for a list's files.
   bool answer(std::string_view path, const UnlockAsk& ask, const std::string& dir, int64_t now_s,
               Answer& out);
   size_t visits() const { return visits_.size(); }
 
  private:
+  void lock_pak(Answer& a) const;
   struct Visit {
     net::Key key{};
     int64_t opened_s = 0;

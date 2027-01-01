@@ -173,6 +173,47 @@ it knows (a stranger, a forged signature, a replay, an oversized claim, a swappe
 damaged recording, a script, a path for a hash, a flood, a signature guesser) and holds each
 answer.
 
+### Behind CrowdSec or fail2ban
+
+A guard that reads the web server's log sees what a visit asks for, and can ban the visitor's
+address. What is normal for one visitor:
+
+| Asked for | How much |
+| --- | --- |
+| A page | The page, its style and a few pictures of maps |
+| A match or a demo that draws | The viewer's four or five files and two or three asks for keys (`/unlock/...`); a map's list and its pack (`/content/...`), some MB |
+| Better pictures (§ Finer files) | The list, again every 30 s while the hub is still making some, and about ten paks a map |
+| A live page left open | One open stream, or an ask every few seconds |
+
+Nothing in it is meant to answer 403 or 404. **A hub from before the paks** sent each picture alone,
+hundreds in a few seconds, which CrowdSec's `crowdsecurity/http-crawl-non_statics` (over 40
+different files faster than two a second) takes for a crawler: update the hub first.
+
+A visitor already banned: `cscli decisions list` and `cscli alerts list` say who and by which rule,
+`cscli decisions delete --ip <address>` lets them in. If a guard still bans visitors, let through the
+hub's game files and nothing else, so that it goes on guarding every other page. For CrowdSec, in
+`/etc/crowdsec/parsers/s02-enrich/ge-hub.yaml`, then `systemctl reload crowdsec`:
+
+```yaml
+name: local/ge-hub
+description: "A game hub's own files, sent to a page that draws a match"
+whitelist:
+  reason: "the hub's game files"
+  expression:
+    - "evt.Meta.service == 'http' && evt.Meta.http_verb == 'GET' && evt.Meta.http_status in ['200', '304'] && evt.Parsed.request startsWith '/content/'"
+```
+
+With other sites in the same log, add `&& evt.Parsed.target_fqdn == '<the hub's name>'` where the log
+has it. fail2ban's own jails count failures and leave a hub alone; one that counts every request
+takes the same exception:
+
+```ini
+ignoreregex = ^<HOST> .* "GET /content/[^"]*" (200|304)
+```
+
+Such a guard bans the address it reads in the log, so behind a further proxy the web server must log the
+visitor's (nginx: `real_ip_header`), or one visitor's ban is everybody's.
+
 ### Locations
 
 A server's country comes from an IP-to-country table the operator drops beside the hub (a free
@@ -691,6 +732,20 @@ writes the last line that sets its name, or a new one, and leaves the rest of th
 
 A game that names no settings has no Settings page, and a button with no line is not shown.
 
+## Files in paks
+
+A page that holds part of what it needs (`web/file_list.hpp`) asks for the rest in a few paks made
+for it, never file by file (`engine/web/file_pak.hpp`, `engine/hub/content_pak.cpp`):
+`/content/pak?f=<sha>,<sha>,...` is a pak of exactly those files, each named by half its hash and
+locked as it would be alone (§ The lock). A part is at most 50 files or 12 MB unpacked, so hundreds
+of pictures are about ten requests; a page opens, checks and keeps each file by its own hash, so what two maps
+share comes once. That keeping needs a secure page (https, or the machine itself): over plain http
+a browser keeps only whole answers.
+
+Fetched one by one, those files came in hundreds of requests within seconds, and a server's guard banned a visitor
+for it (§ Behind CrowdSec or fail2ban). Anything new a page fetches by hash goes this way too.
+`/content/f/<sha>.zst` still answers, for a page opened before.
+
 ## Finer files
 
 A page starts on a game's plain files, as they are in its packs. A game that makes better ones of
@@ -700,8 +755,8 @@ The work is the hub's computer's, done once; a visitor's browser only downloads 
 | Piece | What it does |
 | --- | --- |
 | `HubSpec::finer_files` | The game's word: the finer files it has by now for a plain pack's names, and whether more are being made. Asked on a thread of the hub's, again each minute while there is more and a page asks |
-| `/content/<plain pack's sha>.finer` (`engine/hub/finer.hpp`) | Their list, in the content list's form (`web/file_list.hpp`), with a `more` line while it grows; 202 with the wait answer before the first; 404 for none. Kept on disk, so a hub started again answers at once. The files lie with the plain ones (`/content/f/<sha>.zst`), as they are when zstd does not shrink them |
-| `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. Low priority, three at a time, hashed off the frame, kept in the browser's store (§ The lock). `kept`, before the first frame, gives all of it when the browser has it from before |
+| `/content/<plain pack's sha>.finer` (`engine/hub/finer.hpp`) | Their list, in the content list's form (`web/file_list.hpp`), with a `more` line while it grows; 202 with the wait answer before the first; 204 for none. Kept on disk, so a hub started again answers at once. The files lie with the plain ones (`/content/f/<sha>.zst`), as they are when zstd does not shrink them |
+| `web::Finer` (`engine/web/finer.hpp`) | The viewer's fetch: `start` with a map, `poll` once a frame, `take` a pack when it is whole. In paks (§ Files in paks), at low priority, three at a time; what the browser kept is hashed off the frame; kept in the browser's store (§ The lock). `kept`, before the first frame, gives all of it when the browser has it from before |
 | `--finer`, `web::page_finer` | Whether the visitor wants them: as the game starts, and now. The Finer pictures button stands beside Theatre; the choice is the browser's (`localStorage`, `finer`), and on when none was made, off when the browser is set to save data |
 | The strip (`engine/hub/busy_strip.hpp`, `/busy`) | What the hub is busy with (`core::busy_rows`), above every page's foot with a bar while it runs; no trace of it otherwise |
 

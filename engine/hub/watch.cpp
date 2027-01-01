@@ -878,7 +878,9 @@ bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (side_answer(spec, site.stills, target, out)) return true;
-  if (finer_answer(path, site, out) || content_answer(path, site, out, &spec)) return true;
+  if (finer_answer(path, site, out) || content_pak_answer(target, site, out) ||
+      content_answer(path, site, out, &spec))
+    return true;
   if (plays_maps(spec) && path == "/play") {
     if (const std::string map = query_param(target, "map"); site.free() && !map.empty()) {
       const std::string game = picked_game(spec, target);

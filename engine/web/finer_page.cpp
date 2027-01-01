@@ -54,39 +54,42 @@ EM_JS(int, ge_finer_list_come, (char** out), {
   return j.status;
 });
 
-// `asks`: a line each, `<index> <hub only 0|1> <sha> <url>`. Three at a time, at the lowest
-// priority, so the match's own traffic goes first; no more than eight wait to be picked up, so a
-// tab in the background does not hold them twice.
-EM_JS(void, ge_finer_files, (const char* asks, const char* kept_in), {
+// `asks`: a line each, `<index> <sha> <url>` of a file looked for in the browser's store, or with
+// `pak` `<index> - <url>` of a pak asked of the hub. Three at a time, at the lowest priority, so
+// the match's own traffic goes first; no more than eight files or two paks wait to be picked up, so
+// a tab in the background does not hold them twice.
+EM_JS(void, ge_finer_ask, (const char* asks, int pak, const char* kept_in), {
   const j = Module.geFinerJob;
   if (!j) return;
   const kept = UTF8ToString(kept_in);
   UTF8ToString(asks).split(String.fromCharCode(10)).forEach(function(l) {
     const w = l.split(" ");
-    if (w.length == 4) j.asks.push({index : +w[0], hub : w[1] == "1", sha : w[2], url : w[3]});
+    if (w.length == 3) j.asks.push({index : +w[0], pak : pak, sha : w[1], url : w[2]});
   });
   async function one(a) {
-    const got = {index : a.index, status : 200, kept : false, checked : false, bytes : null};
+    const got = {index : a.index, status : 200, kept : !a.pak, checked : false, bytes : null};
     try {
-      if (!a.hub && globalThis.isSecureContext && globalThis.caches) {
+      if (!a.pak && globalThis.isSecureContext && globalThis.caches) {
         const store = await caches.open(kept);
         const r = await store.match(a.url);
-        if (r) {
-          got.bytes = new Uint8Array(await r.arrayBuffer());
-          got.kept = true;
-        }
+        if (r) got.bytes = new Uint8Array(await r.arrayBuffer());
       }
     } catch (e) {
       got.bytes = null;
-      got.kept = false;
+    }
+    if (!a.pak && !got.bytes) {
+      got.status = 404;
+      got.bytes = new Uint8Array(0);
+      if (!j.over) j.come.push(got);
+      return;
     }
     try {
-      if (!got.bytes) {
+      if (a.pak) {
         const r = await fetch(a.url, {priority : "low", signal : j.stop.signal});
         got.status = r.status;
         got.bytes = new Uint8Array(await r.arrayBuffer());
       }
-      if (globalThis.crypto && crypto.subtle) {
+      if (!a.pak && globalThis.crypto && crypto.subtle) {
         const d = new Uint8Array(await crypto.subtle.digest("SHA-256", got.bytes));
         let hex = "";
         for (const b of d) hex += (b < 16 ? "0" : "") + b.toString(16);
@@ -100,7 +103,7 @@ EM_JS(void, ge_finer_files, (const char* asks, const char* kept_in), {
   }
   async function worker() {
     while (!j.over && j.asks.length) {
-      if (j.come.length >= 8) {
+      if (j.come.length >= (j.asks[0].pak ? 2 : 8)) {
         await new Promise(function(done) { setTimeout(done, 100); });
         continue;
       }
@@ -213,13 +216,23 @@ FinerIo page_finer_io() {
     }
     return status;
   };
-  io.ask_files = [](const std::vector<FinerAsk>& asks) {
+  io.ask_browser = [](const std::vector<FinerAsk>& asks) {
     std::string lines;
     for (const FinerAsk& a : asks)
-      lines += std::to_string(a.index) + (a.hub_only ? " 1 " : " 0 ") + a.sha + " " + a.url + "\n";
-    ge_finer_files(lines.c_str(), browser_store());
+      lines += std::to_string(a.index) + " " + a.sha + " " + a.url + "\n";
+    ge_finer_ask(lines.c_str(), 0, browser_store());
   };
-  io.file_come = [](FinerGot& out) {
+  io.ask_paks = [](const std::vector<std::string>& urls) {
+    std::string lines;
+    for (size_t i = 0; i < urls.size(); i++) lines += std::to_string(i) + " - " + urls[i] + "\n";
+    ge_finer_ask(lines.c_str(), 1, browser_store());
+  };
+  // One that does not open stays as it is, and is not the file its hash names.
+  io.open = [](std::vector<uint8_t>& bytes) {
+    std::string why;
+    unlock(bytes, why);
+  };
+  io.come = [](FinerGot& out) {
     int four[4] = {};
     const int size = ge_finer_peek(four);
     if (size < 0) return false;
@@ -229,9 +242,8 @@ FinerIo page_finer_io() {
     out.checked = four[3] != 0;
     out.bytes.resize(static_cast<size_t>(size));
     ge_finer_take(out.bytes.data());
-    // One that does not open stays as it is, and is not the file its hash names.
     std::string why;
-    unlock(out.bytes, why);
+    if (out.from_browser && out.status == 200) unlock(out.bytes, why);
     return true;
   };
   io.keep = [](const std::string& url, const std::vector<uint8_t>& bytes) {
