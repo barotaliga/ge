@@ -12,6 +12,7 @@
 #include <map>
 
 #include "bsp/map.hpp"
+#include "detail/debris.hpp"
 #include "detail/vec.hpp"
 #include "render/morph.hpp"
 
@@ -45,23 +46,7 @@ Vec3 point(std::span<const float> at, size_t v) {
 // The turn that carries the axes to `x` and, as near as it can, `y`.
 Quat square_of(const Vec3& x, const Vec3& y) {
   const Vec3 a = normalized(x), c = normalized(cross(a, y)), b = cross(c, a);
-  // The columns a, b, c as a quaternion, by its largest part.
-  const double m00 = a.x, m11 = b.y, m22 = c.z, tr = m00 + m11 + m22;
-  Quat q{0, 0, 0, 1};
-  if (tr > 0) {
-    const double s = std::sqrt(tr + 1) * 2;
-    q = {(b.z - c.y) / s, (c.x - a.z) / s, (a.y - b.x) / s, s / 4};
-  } else if (m00 > m11 && m00 > m22) {
-    const double s = std::sqrt(1 + m00 - m11 - m22) * 2;
-    q = {s / 4, (b.x + a.y) / s, (c.x + a.z) / s, (b.z - c.y) / s};
-  } else if (m11 > m22) {
-    const double s = std::sqrt(1 + m11 - m00 - m22) * 2;
-    q = {(b.x + a.y) / s, s / 4, (c.y + b.z) / s, (c.x - a.z) / s};
-  } else {
-    const double s = std::sqrt(1 + m22 - m00 - m11) * 2;
-    q = {(c.x + a.z) / s, (c.y + b.z) / s, s / 4, (a.y - b.x) / s};
-  }
-  return ge::core::normalize(q);
+  return ge::detail::turn_of_axes(a, b);
 }
 
 Quat inverse(const Quat& q) { return {-q.x, -q.y, -q.z, q.w}; }
