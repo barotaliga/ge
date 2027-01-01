@@ -88,3 +88,25 @@ TEST(a_figure_leans_toward_where_its_player_looks_in_every_game) {
   CHECK(near(cl::player_turn(s, 0, other), {10, 45, 4}));
   CHECK(near(cl::player_look(s, 0, other), {30, 45, 0}));
 }
+
+// A film turns a player of a recording: the figure and, when it is his, the view.
+TEST(a_player_turned_by_a_film_looks_so_in_every_game) {
+  for (const cl::DemoFormat format : {cl::DemoFormat::single, cl::DemoFormat::client,
+                                      cl::DemoFormat::multiview, cl::DemoFormat::q2}) {
+    cl::DemoState s;
+    s.format = format;
+    s.stats[cl::kStatHealth] = 100;
+    s.player = 0, s.view_entity = 1;
+    const size_t first = format == cl::DemoFormat::single ? 1 : 0;
+    std::vector<cl::DemoEntity>& all = first == 1 ? s.entities : s.players;
+    all.assign(3 + first, {});
+    all[first + 1].angles.z = 5;  // he strafes: his body's roll stays
+    all[first + 2].dead = true;
+    CHECK(cl::face_player(s, 0, {-20, 45, 0}) && cl::face_player(s, 1, {30, 120, 0}));
+    CHECK(near(s.angles, {-20, 45, 0}));
+    CHECK(near(cl::player_look(s, 0, all[first]), {-20, 45, 0}));
+    CHECK(near(cl::player_look(s, 1, all[first + 1]), {30, 120, 5}));
+    CHECK(!cl::face_player(s, 2, {30, 120, 0}) && !cl::face_player(s, 9, {30, 120, 0}));
+    CHECK(all[first + 2].angles.y == 0);
+  }
+}

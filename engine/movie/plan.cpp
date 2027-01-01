@@ -423,15 +423,26 @@ struct Maker {
       case Verb::look: {
         Gaze g;
         g.from_s = t;
-        g.to = d.ahead ? Gaze::To::way : Gaze::To::aim;
+        g.to = d.given    ? Gaze::To::recorded
+               : d.angled ? Gaze::To::angles
+               : d.ahead  ? Gaze::To::way
+                          : Gaze::To::aim;
         g.aim = aim(d.places);
+        g.yaw = d.side * core::kPi / 180, g.pitch = d.up * core::kPi / 180;
+        constexpr double kNeckTurns = 68;
+        if (d.angled && !a.player && std::fabs(d.side) > kNeckTurns)
+          warn(d.line,
+               "a head turns 68 degrees at most: turn " + a.name + " with `turns to` first");
         a.head.push_back(g);
-        if (!d.ahead && !walking(a, t)) a.body.push_back(g);
+        if (d.given || (d.places.size() && !a.player && !walking(a, t))) a.body.push_back(g);
         return t;
       }
-      case Verb::turn:
-        a.body.push_back(gaze(d.facing, t));
+      case Verb::turn: {
+        Gaze g = gaze(d.facing, t);
+        if (d.ahead) g.to = Gaze::To::way;
+        a.body.push_back(g);
         return t;
+      }
       case Verb::hold:
         if (d.text != "nothing" && !stage().things.empty() &&
             std::ranges::find(stage().things, d.text) == stage().things.end())
@@ -654,6 +665,7 @@ struct Maker {
         bad(line.line, "the demo \"" + line.file + "\" does not read: " + error);
       f.name = line.name;
       f.file = line.file;
+      for (FootagePlayer& p : f.players) find_ways(p);
       plan.footage.push_back(std::move(f));
     }
   }
@@ -735,6 +747,12 @@ struct Maker {
       return;
     }
     plan.stretches.push_back(std::move(st));
+    // Where a film had its players look is over with its scene.
+    Gaze given;
+    given.from_s = t;
+    given.to = Gaze::To::recorded;
+    for (ActorTrack& a : plan.actors)
+      if (a.player) a.body.push_back(given), a.head.push_back(given);
     stretch = &plan.stretches.back();
     in_order(s.directions, t);
     const double to = s.to >= 0 ? std::min(s.to, length) : length;

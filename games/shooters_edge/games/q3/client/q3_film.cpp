@@ -256,6 +256,19 @@ void outside(DemoState& s) {
   s.module_view = std::move(view);
 }
 
+void face(DemoState& s, int slot, const sh::Vec3f& look) {
+  const Q3DemoView* const was = q3_demo_view(s);
+  if (was == nullptr) return;
+  auto view = std::make_shared<Q3DemoView>(*was);
+  for (Q3SceneFigure& f : view->scene.figures) {
+    const int32_t legs = f.pose.legs_anim & ~gc::kQ3AnimToggle;
+    const bool fallen = f.pose.dead || (legs >= gc::kQ3AnimDeath1 && legs <= gc::kQ3AnimDead3);
+    if (f.client == slot && f.entity == slot && !fallen)
+      f.pose.view = {look.x, look.y, f.pose.view[2]};
+  }
+  s.module_view = std::move(view);
+}
+
 // A figure's parts posed as the drawer poses them, by a memory of the trace's own.
 struct Told {
   struct Figure {
@@ -363,6 +376,7 @@ void q3_film_cast(FilmCast& cast) {
   cast.read = &read;
   cast.put = &put;
   cast.outside = &outside;
+  cast.face = &face;
   cast.tell = &tell;
   constexpr const char* kBlast = "weapons/rocket/rocklx1a.wav";
   constexpr const char* kFizz = "weapons/plasma/plasmx1a.wav";

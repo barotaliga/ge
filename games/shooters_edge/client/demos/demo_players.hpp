@@ -17,7 +17,7 @@
 // thing, and of the one whose view it is mostly nothing at all.
 //
 // ge:summary Where each player of a recording's frame stands and looks, for any game, model or none
-// ge:keywords player_look player_turn facing view-pitch body-lean recorder-direction
+// ge:keywords player_look player_turn face_player player_sent facing view-pitch body-lean recorder-direction
 // ge:keywords demo-players player_stands can_follow present no-model own-eye live-map followed
 // ge:keywords followed_name scores-row page_following
 // ge:keywords modelless_is_hidden sample_recording port-contract
@@ -42,6 +42,13 @@ sh::Vec3f player_look(const DemoState& s, int slot, const DemoEntity& e);
 // The angles his figure is drawn with, in the game's own sense of a model's pitch: turned where he
 // looks and leaning by a third of it, as the games have it; fallen, as his body lies.
 sh::Vec3f player_turn(const DemoState& s, int slot, const DemoEntity& e);
+
+// The angles a frame holds for a player who looks `look`: what `player_look` reads back.
+sh::Vec3f player_sent(const DemoState& s, const sh::Vec3f& look);
+
+// The player in `slot` turned to look `look` in the frame: his figure, and the view when it is his.
+// False when he is not turned: one who has fallen lies as he did.
+bool face_player(DemoState& s, int slot, const sh::Vec3f& look);
 
 // Whether a watcher can be handed to the player in `slot`: named and playing. One out of the
 // followed player's sight counts too, where his game hides nobody by his model.

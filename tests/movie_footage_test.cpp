@@ -4,6 +4,7 @@
 // ge:keywords test movie footage taken_at stretch pace slow-motion
 // ge:skill movie testing
 // ge:test tests/movie_footage_test.cpp
+#include <algorithm>
 #include <cmath>
 
 #include "check.hpp"
@@ -43,4 +44,26 @@ TEST(a_slowed_clock_runs_both_ways) {
     last = at;
   }
   CHECK(std::fabs(s.speed(15) - 0.25) < 1e-9 && std::fabs(s.speed(19) - 1) < 1e-9);
+}
+
+// A recording that does not say where somebody looks: they are turned the way they go.
+TEST(one_who_never_turns_faces_the_way_they_go) {
+  const auto run = [](double yaw_of_last) {
+    mv::FootagePlayer p{"Ada", 22, {}};
+    for (int i = 0; i <= 120; i++) {
+      mv::Taken k;
+      k.at_s = i / 60.0;
+      // A second along +z, then a second along +x.
+      k.pos = {i < 60 ? 0.0 : (i - 60) * 5.0, 0, std::min(i, 60) * 5.0};
+      if (i == 120) k.yaw = yaw_of_last;
+      p.frames.push_back(k);
+    }
+    mv::find_ways(p);
+    return p;
+  };
+  const mv::FootagePlayer told = run(0.3), untold = run(0);
+  CHECK(!told.guessed && told.frames[110].yaw == 0);
+  CHECK(untold.guessed && std::fabs(untold.frames[30].yaw) < 1e-9);
+  CHECK(std::fabs(untold.frames[110].yaw - 1.5708) < 0.01);
+  CHECK(std::fabs(told.frames[110].way - 1.5708) < 0.01);
 }

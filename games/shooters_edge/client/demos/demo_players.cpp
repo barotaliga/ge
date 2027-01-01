@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "shooters_edge/client/module/client_module.hpp"
 
@@ -51,6 +52,27 @@ sh::Vec3f player_turn(const DemoState& s, int slot, const DemoEntity& e) {
   const sh::Vec3f look = shown ? s.angles : e.angles;
   const float lean = half_turn(look.x) / kLean;
   return {s.format == DemoFormat::q2 ? lean : -lean, look.y, e.angles.z};
+}
+
+sh::Vec3f player_sent(const DemoState& s, const sh::Vec3f& look) {
+  const float x = half_turn(look.x);
+  if (s.format == DemoFormat::single) return {-x / kLean, look.y, look.z};
+  if (s.format == DemoFormat::q2) return {x / kLean, look.y, look.z};
+  return {x, look.y, look.z};
+}
+
+bool face_player(DemoState& s, int slot, const sh::Vec3f& look) {
+  const bool single = s.format == DemoFormat::single;
+  std::vector<DemoEntity>& all = single ? s.entities : s.players;
+  const size_t k = static_cast<size_t>(slot) + (single ? 1 : 0);
+  if (slot < 0 || k >= all.size()) return false;
+  DemoEntity& e = all[k];
+  if (e.dead || e.gib) return false;
+  const float roll = e.angles.z;
+  if (looks_as_shown(s, slot, e)) s.angles = {look.x, look.y, s.angles.z};
+  e.angles = player_sent(s, look);
+  e.angles.z = roll;
+  return true;
 }
 
 bool player_stands(const DemoState& s, int slot, DemoEntity& e) {

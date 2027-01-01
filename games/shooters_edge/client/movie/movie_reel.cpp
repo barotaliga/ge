@@ -320,6 +320,17 @@ bool MovieReel::read_to(Open& o, double at_s, int track, bool& jumped, std::stri
   return level();
 }
 
+// The players whom the film turns, or whose recording does not say where they look.
+void MovieReel::turn_faced(const gm::Moment& moment, const Known& k, DemoState& s) const {
+  for (const gm::Faced& f : moment.faced) {
+    if (static_cast<size_t>(f.player) >= k.slots.size()) continue;
+    const int slot = k.slots[static_cast<size_t>(f.player)];
+    const sh::Vec3f look = {static_cast<float>(-f.pitch * kDegrees),
+                            static_cast<float>(90 - f.yaw * kDegrees), 0};
+    if (face_player(s, slot, look) && cast_.cast.face != nullptr) cast_.cast.face(s, slot, look);
+  }
+}
+
 bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eyes, Stood& at,
                          std::string& error) {
   const gm::Source& source = moment.source;
@@ -353,11 +364,12 @@ bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eye
   if (!read_to(*o, at.at_s, at.slot, at.jumped, error)) return false;
   at.read = &o->read();
   at.seen = &lerp_at(o->t.lerp, *at.read, o->t.time - std::max(0.0, o->t.timeline.t - at.at_s));
-  if (at.slot < 0 && cast().cast.outside != nullptr) {
-    o->outside = *at.seen;
-    cast_.cast.outside(o->outside);
-    at.seen = &o->outside;
-  }
+  const bool outside = at.slot < 0 && cast().cast.outside != nullptr;
+  if (!outside && moment.faced.empty()) return true;
+  o->outside = *at.seen;
+  if (outside) cast_.cast.outside(o->outside);
+  turn_faced(moment, *known(o->file), o->outside);
+  at.seen = &o->outside;
   return true;
 }
 
