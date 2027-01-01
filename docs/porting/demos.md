@@ -208,7 +208,7 @@ those are settled; when the files are missing, `unpack` fails with the line that
 When those files may be had from the web it has `files` (`PackingFiles`): the setting with their addresses,
 the archive's SHA-256, whether they are missing, and a `take` that puts them where `look_in` finds them. The
 shared code (`client/demos/packing_fetch.hpp`) asks the player once (in the quit question's box, which also shows the progress: `Question::box`), tries each address, checks what came and
-plays the recording; it never fetches unasked. When no address gives it, nothing is said of why: a page names
+plays the recording; it never fetches unasked. When no address gives it, nothing is said of why: the box names
 the files and the folder to copy them to (`files`, `version`, `folder`), and plays the recording from there. `secli demos fetch-files` does it from a console.
 An `unpack` that succeeds with a reason gave what was whole of a damaged file: it plays as one cut short.
 

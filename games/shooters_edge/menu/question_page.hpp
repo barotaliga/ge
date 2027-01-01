@@ -8,7 +8,8 @@
 // its rows do (an answer `yes`, and leaving).
 //
 // ge:summary A question from the window as a menu page: lines, an answer a row, taken once
-// ge:keywords question-page question-box popup ask confirm yes-no take_answer prompt move-data dialog
+// ge:keywords question-box popup
+// ge:keywords question-page ask confirm yes-no take_answer prompt move-data dialog
 // ge:skill ui
 // ge:test tests/shooters_edge_data_folders_test.cpp
 #pragma once

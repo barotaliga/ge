@@ -2,7 +2,7 @@
 title: A voice is tried without a microphone through SDL's disk driver, and its file is 32-bit float
 date: 2027-01-01
 scope: .agents/skills/window-recipes
-concepts: [voice, microphone, disk-audio, sesv, menu_select]
+concepts: [voice, microphone, disk-audio, sesv, menu-select]
 ---
 
 - `SDL_AUDIO_DRIVER=disk`, `SDL_AUDIO_DISK_INPUT_FILE` (raw float mono, 48 kHz: a 16-bit file reads as
