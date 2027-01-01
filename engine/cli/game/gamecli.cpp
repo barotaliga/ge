@@ -35,10 +35,10 @@ constexpr Command kEngine[] = {
      "help servers", "engine", nullptr},
     {"skill", "", "print a SKILL.md an agent installs to drive this game through this CLI",
      "skill > ~/.claude/skills/game/SKILL.md", "engine", nullptr},
-    {"install-skills", "[<skill>...]",
-     "the skills that teach an agent this game (this CLI, films, moves from a text file) put where "
-     "agents look: in this folder, in --path=<dir>, or with --global for every folder; run it "
-     "again after an update",
+    {"install-skills", "",
+     "the skill that teaches an agent this game, with a file for each topic, put where agents "
+     "look: in this folder, in --path=<dir>, or with --global for every folder; run it again "
+     "after an update",
      "install-skills --global", "engine", cmd_install_skills},
     {"path", "[<game>] [<name>]",
      "the game's folders and files (install, settings, screenshots, recordings, saves, caches, "

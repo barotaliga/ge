@@ -639,7 +639,8 @@ bool start_attract(MainRun& r) {
   const std::string list = cl::attract_list(game_menu.attract(), args.basedir, args.game,
                                             content_row(), adapter.game->attract);
   const std::vector<std::string> words = cl::attract_words(list, files, adapter);
-  if (words.empty() || cl::archive_paths(files).empty() || remote.active) return false;
+  if (args.hidden || words.empty() || cl::archive_paths(files).empty() || remote.active)
+    return false;
   bench_ask = words[attract_next++ % words.size()];
   play_ask = true;
   attract_asked = true;

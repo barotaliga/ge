@@ -1,5 +1,6 @@
 ---
 name: player-config
+topic: "settings, keys and configs, yours or a server's: change, try, find out why it is so"
 description: "Use when a player of a game on this engine wants their settings, keys or configs looked at or changed without going through the menus: set me up for duels, bind this key, make the picture brighter, why is my field of view 90, why does this setting do nothing, which configs do I have, what would this config change, save my config, put it back as it was, which setting does a server or a hub have for this. Finding a setting by what it does, tracing what set it, trying a config before using it, and changing one with every comment and key kept."
 ---
 
