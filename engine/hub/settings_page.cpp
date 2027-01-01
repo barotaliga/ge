@@ -9,6 +9,7 @@
 #include "core/num_text.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
+#include "hub/picture_buttons.hpp"
 
 namespace ge::hub {
 namespace {
@@ -93,11 +94,12 @@ std::string glyph(const char* id, const std::string& title, const std::string& c
 bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out) {
   std::string_view path = target.substr(0, target.find('?'));
   while (path.size() > 1 && path.back() == '/') path.remove_suffix(1);
-  if (path != "/settings" || spec.page_settings.empty()) return false;
+  if (path != "/settings" || !has_settings(spec)) return false;
   std::string h = head(spec, "Settings", false, 0) + nav(spec, "Settings") +
                   "<main class=\"acct prefs\"><h2>Settings</h2><p>For the games you watch and play "
                   "on these pages. They are kept in this browser.</p><form onsubmit=\"return "
-                  "false\">";
+                  "false\">" +
+                  finer_row(spec);
   for (const HubSetting& s : spec.page_settings) h += row_html(s);
   h += "</form><h3>Your config</h3><p>Upload the config you play with, or download this one to "
        "use in the game.</p><p class=\"act\"><button class=\"btn\" type=\"button\" "

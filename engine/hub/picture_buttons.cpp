@@ -1,10 +1,12 @@
-// The buttons under the picture, defined (picture_buttons.hpp).
+// The controls over the picture, defined (picture_buttons.hpp).
 //
-// ge:summary The buttons under the hub's picture defined: sound, finer, theatre, fullscreen
-// ge:keywords hub picture-buttons theatre fullscreen finer sound-button volume size_buttons
+// ge:summary The controls over the hub's picture defined: sound, theatre, fullscreen; the finer row
+// ge:keywords hub picture-buttons theatre fullscreen finer sound-button volume picture_tools playbar
 // ge:skill net
 // ge:test tests/hub_watch_test.cpp
 #include "hub/picture_buttons.hpp"
+
+#include <string_view>
 
 namespace ge::hub {
 
@@ -57,33 +59,46 @@ std::string sound_script() {
 
 }  // namespace
 
-// The Theatre and Fullscreen buttons under the picture, hidden until the script finds a picture to
-// size. The script also names the size the picture should be drawn at, in the canvas's `data-w`
-// and `data-h`: 1280 x 720 on the ordinary page, else the pixels it covers, at least as many as
-// those and at most kMostPixels. The viewer takes it when it can (web/browser.hpp's
-// `canvas_resized`); until then the browser scales what it has. A press hands the keys back to the
-// canvas, so Space does not press the button again.
-std::string size_buttons(const HubSpec& spec) {
+// The controls that lie over the picture, and their script. It sizes the picture too: the canvas's
+// `data-w` and `data-h` name the size it should be drawn at, 1280 x 720 on the ordinary page, else
+// the pixels it covers, at least as many as those and at most kMostPixels. The viewer takes it when
+// it can (web/browser.hpp's `canvas_resized`); until then the browser scales what it has. A press
+// hands the keys back to the canvas, so Space does not press the button again.
+//
+// WHEN THEY SHOW, once the picture is drawn: with the game's playback bar, in its row (the viewer
+// says where it is and when: the `playbar` event, web/browser.cpp); where a game draws none, for
+// kAwakeMs after the pointer moved; and in a game played here, as long as the mouse is not its.
+std::string picture_tools(const HubSpec& spec, const std::string& links, bool play,
+                          const std::string& play_html) {
   constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
+  constexpr int kAwakeMs = 3000;
+  constexpr int kLowPicture = 380;  // px: a lower one has no room for them in the bar's row
   const auto button = [](const char* id, const char* title, const char* path) {
     return std::string("<button class=\"btn glyph\" type=\"button\" id=\"") + id + "\" title=\"" +
            title + "\" aria-label=\"" + title +
            "\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" +
            path + "\"/></svg></button>";
   };
-  return "<span class=\"sizes\" id=\"sizes\" hidden><span class=\"sound\" id=\"sound\" hidden>" +
+  const std::string settings =
+      has_settings(spec)
+          ? "<a class=\"btn glyph\" href=\"/settings\" target=\"_blank\" title=\"Settings\" "
+            "aria-label=\"Settings\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path "
+            "d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 "
+            "3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 "
+            "2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1z\"/></svg></a>"
+          : std::string();
+  return std::string("<div class=\"tools") + (play ? " top" : "") + "\" id=\"tools\">" + links +
+         play_html +
+         "<span class=\"sizes\" id=\"sizes\" hidden><span class=\"sound\" id=\"sound\" hidden>" +
          button("speaker", "Sound", "M3 9h4l5-4v14l-5-4H3z") +
          "<input type=\"range\" id=\"volume\" min=\"0\" max=\"100\" title=\"Volume\" "
          "aria-label=\"Volume\"></span>" +
-         (spec.finer_files
-              ? button("finer", "Finer pictures",
-                       "M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 2v5M16.5 4.5h5M19 17v4M17 19h4")
-              : std::string()) +
-         button("theatre", "Theatre", "M2 6h20v12H2z") +
+         settings + button("theatre", "Theatre", "M2 6h20v12H2z") +
          button("fullscreen", "Fullscreen", "M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5") +
-         "</span><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
+         "</span></div><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
          "var v=document.getElementById(\"viewer\"),m=v.closest(\"main\"),later=0,"
-         "t=document.getElementById(\"theatre\"),f=document.getElementById(\"fullscreen\");"
+         "t=document.getElementById(\"theatre\"),f=document.getElementById(\"fullscreen\"),"
+         "k=document.getElementById(\"tools\"),top=k.classList.contains(\"top\"),idle=0;"
          "function full(){return document.fullscreenElement==v;}"
          "function fit(){var r=v.getBoundingClientRect(),d=window.devicePixelRatio||1,"
          "w=r.width*d,h=r.height*d,n=w*h;if(!n)return;"
@@ -94,7 +109,9 @@ std::string size_buttons(const HubSpec& spec) {
          "c.dataset.w=Math.round(w/2)*2;c.dataset.h=Math.round(h/2)*2;}"
          "function show(){var on=m.classList.contains(\"theatre\");"
          "t.setAttribute(\"aria-pressed\",on);t.title=on?\"Leave the theatre\":\"Theatre\";"
-         "t.setAttribute(\"aria-label\",t.title);f.setAttribute(\"aria-pressed\",full());fit();}"
+         "t.setAttribute(\"aria-label\",t.title);f.setAttribute(\"aria-pressed\",full());"
+         "f.title=full()?\"Leave fullscreen\":\"Fullscreen\";"
+         "f.setAttribute(\"aria-label\",f.title);fit();}"
          "t.onclick=function(){var on=m.classList.toggle(\"theatre\");"
          "try{localStorage.setItem(\"theatre\",on?\"1\":\"0\");}catch(e){}show();c.focus();};"
          "f.onclick=function(){if(full())document.exitFullscreen();"
@@ -106,25 +123,63 @@ std::string size_buttons(const HubSpec& spec) {
          // The panel beside the picture is as high as the picture.
          "new ResizeObserver(function(){if(!full())m.style.setProperty(\"--pic\","
          "v.clientHeight+\"px\");}).observe(v);"
-         "var g=document.getElementById(\"finer\");if(g){function tell(){"
-         "g.setAttribute(\"aria-pressed\",!!Module.geFiner);"
-         "g.title=Module.geFiner?\"Finer pictures: on\":\"Finer pictures: off\";"
-         "g.setAttribute(\"aria-label\",g.title);}g.onclick=function(){"
-         "Module.geFiner=!Module.geFiner;try{localStorage.setItem(\"finer\","
-         "Module.geFiner?\"1\":\"0\");}catch(e){}tell();c.focus();};tell();}"
+         // The share of the bar's row they take, which the game keeps free of its own words.
+         "function room(){var low=v.clientHeight<" +
+         std::to_string(kLowPicture) +
+         ";v.classList.toggle(\"low\",low);"
+         "Module.geRoom=low||top?0:(k.offsetWidth+12)/Math.max(1,v.clientWidth);}"
+         "var see=new ResizeObserver(room);see.observe(v);see.observe(k);"
+         "function wake(e){if(document.pointerLockElement==c)return;"
+         // A thumb that plays is no hand that looks for a button, but at the picture's top.
+         "var touch=e&&e.pointerType==\"touch\",r=v.getBoundingClientRect();"
+         "if(top&&touch&&e.clientY-r.top>r.height/4)return;v.classList.add(\"awake\");"
+         "clearTimeout(idle);if(!top||!e||touch)idle=setTimeout(function(){"
+         "v.classList.remove(\"awake\");}," +
+         std::to_string(kAwakeMs) +
+         ");}"
+         "v.addEventListener(\"pointermove\",wake);v.addEventListener(\"pointerdown\",wake);"
+         "document.addEventListener(\"pointerlockchange\",function(){"
+         "if(document.pointerLockElement==c)v.classList.remove(\"awake\");"
+         "else if(top)v.classList.add(\"awake\");});wake();"
+         // Over a button the pointer has left the canvas: the game hears of its moves all the same,
+         // so the bar stays with them.
+         "k.addEventListener(\"pointermove\",function(e){c.dispatchEvent(new "
+         "PointerEvent(\"pointermove\",{clientX:e.clientX,clientY:e.clientY}));});"
+         "addEventListener(\"playbar\",function(e){var b=e.detail;v.classList.add(\"barred\");"
+         "v.classList.toggle(\"bar\",b.shown);if(!b.shown)return;"
+         "k.style.setProperty(\"--row\",b.row+\"%\");k.style.setProperty(\"--over\",b.over+\"%\");"
+         "});"
          "f.hidden=!document.fullscreenEnabled;document.getElementById(\"sizes\").hidden=false;"
-         "show();})();</script>" +
+         "show();room();})();</script>" +
          sound_script();
 }
 
-// The viewer told to take the finer files (`--finer`), unless the visitor turned them off with the
-// button above; one who never chose gets them, but not on a connection the browser is to save.
+bool has_settings(const HubSpec& spec) {
+  return !spec.page_settings.empty() || spec.finer_files != nullptr;
+}
+
+// What a visitor who never chose gets: the finer files, but not on a connection the browser is to
+// save.
+constexpr std::string_view kFinerChoice =
+    "var on=null;try{on=localStorage.getItem(\"finer\");}catch(e){}"
+    "var n=navigator.connection;if(on===null)on=n&&n.saveData?\"0\":\"1\";";
+
 std::string finer_script(const HubSpec& spec) {
   if (!spec.finer_files) return "";
-  return "<script>(function(){var on=null;try{on=localStorage.getItem(\"finer\");}catch(e){}"
-         "var n=navigator.connection;if(on===null)on=n&&n.saveData?\"0\":\"1\";"
-         "Module.geFiner=on==\"1\";if(Module.geFiner)Module.arguments.push(\"--finer\");})();"
-         "</script>";
+  return "<script>(function(){" + std::string(kFinerChoice) +
+         "Module.geFiner=on==\"1\";if(Module.geFiner)Module.arguments.push(\"--finer\");"
+         "addEventListener(\"storage\",function(e){if(e.key==\"finer\")"
+         "Module.geFiner=e.newValue!=\"0\";});})();</script>";
+}
+
+std::string finer_row(const HubSpec& spec) {
+  if (!spec.finer_files) return "";
+  return "<label><span>Upscaled graphics <small>Sharper walls, players and status bar. Off shows "
+         "the game's original files and downloads less.</small></span><input type=\"checkbox\" "
+         "id=\"finer\"></label><script>(function(){var b=document.getElementById(\"finer\");" +
+         std::string(kFinerChoice) +
+         "b.checked=on==\"1\";b.onchange=function(){try{localStorage.setItem(\"finer\","
+         "b.checked?\"1\":\"0\");}catch(e){}};})();</script>";
 }
 
 }  // namespace ge::hub

@@ -163,7 +163,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   if (!built(site, name)) {
     return loading_stop(spec, look,
                         "This hub does not serve the game's viewer yet, so the picture is not "
-                        "here. Open it in the game with the button below.",
+                        "here. Open it in the game instead.",
                         "");
   }
   std::string list;
@@ -207,7 +207,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
       "document.getElementById(\"viewer-bar\").hidden=true;line.className=\"none stopped\";"
       "line.textContent=\"The game stopped\"+(at?\" at \\u201c\"+at+\"\\u201d\":\"\")+"
       "(words?\": \"+words.slice(0,240):\"\")+\". Load the page again to retry, or open it in the "
-      "game with the button below.\";}"
+      "game instead.\";}"
       "Module.onAbort=stopped;"
       "addEventListener(\"error\",function(e){if(e.error||e.message)stopped(e.error||e.message);});"
       "addEventListener(\"unhandledrejection\",function(e){stopped(e.reason);});})();</script>";
@@ -218,11 +218,11 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        // anywhere else the picture cannot start, and the line says what to open instead.
        "if(!window.isSecureContext||!navigator.gpu){bar.hidden=true;line.className=\"none\";"
        "line.textContent=window.isSecureContext?\"This browser has no WebGPU, so it cannot draw "
-       "the game. Open this page in a browser with WebGPU, or play it in the game below.\":"
+       "the game. Open this page in a browser with WebGPU, or play it in the game instead.\":"
        "\"This page is not secure (plain http on \"+location.hostname+\"), and a browser draws "
        "the game only on a secure page. Open the hub at https:// or, on the hub's own machine, "
        "at http://localhost\"+(location.port?\":\"+location.port:\"\")+\"/. Or play it in the "
-       "game below.\";return;}"
+       "game instead.\";return;}"
        "function start(){var s=document.createElement(\"script\");s.src=\"/viewer/" +
        name +
        ".js\";s.onerror=function(){line.className=\"none stopped\";line.textContent=\"The viewer "
@@ -239,7 +239,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
        "\" MB\";return step();});}return step();}).then(function(){var b=new Uint8Array(got),"
        "at=0;parts.forEach(function(p){b.set(p,at);at+=p.length;});Module.wasmBinary=b;"
        "bar.hidden=true;line.textContent=\"Downloaded. Starting the "
-       "game...\";start();},function(){bar.hidden=true;start();});})();</script></div>";
+       "game...\";start();},function(){bar.hidden=true;start();});})();</script>" +
+       look.tools + "</div>";
   return h + free_note(site);
 }
 
@@ -333,7 +334,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
         "The hub has not heard from this broadcast's node, so it cannot show the "
         "picture here.";
   } else if (web.empty()) {
-    no_viewer = "This broadcast takes no viewers in a browser; open it in the game below.";
+    no_viewer = "This broadcast takes no viewers in a browser; open it in the game instead.";
   }
   const std::string listed = tv && tv->have ? status_key(tv->status, kPlaylistKey) : std::string();
   const std::string shelf = tv && tv->have ? status_key(tv->status, kPlaylistsKey) : std::string();
@@ -392,9 +393,22 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "<p class=\"meta\" id=\"live-match\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) +
          "</b> · " + html_escape(s.map) + "</p>";
   }
+  if (tv && tv->have) {
+    h +=
+        "<p class=\"meta\" id=\"live-watching\">" + status_key(tv->status, "viewers") + " watching";
+    if (!listed.empty()) h += " · " + html_escape(listed) + " recordings";
+    if (!shelf.empty()) h += " · " + html_escape(shelf) + " playlists";
+    if (!channel) h += " · " + status_key(tv->status, "delay_s") + " s behind";
+    h += "</p>";
+  }
   h += "</div><section class=\"stage\">";
-  const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
-                          source ? &source->status : nullptr};
+  const LoadingLook scene{
+      source ? source->status.map : std::string(), look, site.stills,
+      source ? &source->status : nullptr,
+      picture_tools(spec, "<a class=\"btn open\" href=\"" + scheme_of(spec) + "://tv/" +
+                              html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
+                              (source ? link_query(spec, source->status) : std::string()) +
+                              "\">Watch in the game</a>")};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -404,20 +418,6 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content, false, map_pack);
   }
-  h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
-       html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
-       (source ? link_query(spec, source->status) : std::string()) + "\">Watch in the game</a>";
-  if (tv && tv->have && channel) {
-    h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
-         " watching";
-    if (!listed.empty()) h += " · " + html_escape(listed) + " recordings";
-    if (!shelf.empty()) h += " · " + html_escape(shelf) + " playlists";
-    h += "</span>";
-  } else if (tv && tv->have) {
-    h += "<span class=\"small\" id=\"live-watching\">" + status_key(tv->status, "viewers") +
-         " watching · " + status_key(tv->status, "delay_s") + " s behind</span>";
-  }
-  h += size_buttons(spec) + "</p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
          "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
@@ -498,7 +498,15 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
           : files.no_viewer;
   if (no_viewer.empty() && draws && !packed && !files.wait && several_games(site))
     no_viewer = "The demo's files could not be made ready here: " + html_escape(why) + ".";
-  const LoadingLook scene{r->map, game, site.stills, nullptr};
+  std::string links;
+  if (!r->run) {
+    links = "<a class=\"btn open\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
+    if (link_host(site.host)) links += "?hub=" + site.host;
+    links += "\">Play in the game</a>";
+  }
+  if (r->radar) links += "<a class=\"btn open\" href=\"/radar/" + r->sha + "\">Map</a>";
+  links += save_glyph("/" + row_path(*r));
+  const LoadingLook scene{r->map, game, site.stills, nullptr, picture_tools(spec, links)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -507,22 +515,13 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content);
   }
-  h += "<p class=\"act\">";
-  if (!r->run) {
-    h += "<a class=\"btn watch\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
-    if (link_host(site.host)) h += "?hub=" + site.host;
-    h += "\">Play in the game</a>";
-  }
-  h += save_glyph("/" + row_path(*r));
-  if (r->radar) h += "<a class=\"small\" href=\"/radar/" + r->sha + "\">Map</a>";
   std::string players = "<h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
     players += "<li>" + letters_html(skin, pl.name);
     if (!pl.team.empty()) players += " <small>" + html_escape(pl.team) + "</small>";
     players += "</li>";
   }
-  h += size_buttons(spec) + "</p></section><aside>" +
-       side_panel(side_empty(players + "</ul>"), game, skin) + "</aside>";
+  h += "</section><aside>" + side_panel(side_empty(players + "</ul>"), game, skin) + "</aside>";
   if (const std::string shots = pictures_html(*r); !shots.empty())
     h += "<section class=\"pictures\">" + shots + "</section>";
   h += "</main>" + (gate.refresh_s > 0 ? "" : follow_script()) + foot(true);
@@ -677,8 +676,10 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
       content.empty() && several_games(site) && built(site, player_name(spec))
           ? no_map_words(title, pack)
           : "";
-  h += viewer_slot(site, spec, args, {title, look, site.stills, nullptr}, no_viewer, content, true);
-  h += "<p class=\"act\">" + play_buttons(spec, true) + size_buttons(spec) + "</p>";
+  h += viewer_slot(
+      site, spec, args,
+      {title, look, site.stills, nullptr, picture_tools(spec, "", true, play_buttons(spec, true))},
+      no_viewer, content, true);
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -711,7 +712,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   if (fwd == nullptr) {
     no_viewer =
         "No forwarder this hub knows takes players from a browser to this server, so it "
-        "cannot be played here. Join it in the game below.";
+        "cannot be played here. Join it in the game instead.";
   } else {
     // WebTransport first; the WebSocket for a browser without it (the page tries them in turn).
     const std::string to = "/play?to=" + gn::to_string(server);
@@ -758,16 +759,18 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<div class=\"head\"><h2>" + letters_html(skin, s.name) + "</h2>";
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p></div><section class=\"stage\">";
-  const LoadingLook scene{s.map, look, site.stills, &s};
+  const LoadingLook scene{s.map, look, site.stills, &s,
+                          picture_tools(spec,
+                                        "<a class=\"btn open\" href=\"" + scheme_of(spec) +
+                                            "://join/" + html_escape(gn::to_string(server)) +
+                                            link_query(spec, s) + "\">Join in the game</a>",
+                                        true, play_buttons(spec, false))};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     if (gate.state != MapWant::ready) h += gate.html;
     h += viewer_slot(site, spec, args, scene, no_viewer, content, true);
   }
-  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
-       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a>" +
-       play_buttons(spec, false) + size_buttons(spec) + "</p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
