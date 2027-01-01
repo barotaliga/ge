@@ -83,8 +83,8 @@ class MovieSet {
               const Trace& clear);
   void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
             const ge::shooter::Vec3f& place, const Trace& clear);
-  void missile(const std::string& name, int bits, const ge::core::Vec3& from,
-               const ge::core::Vec3& to, double share, int id);
+  void missile(const std::string& name, int bits, const ge::core::Vec3& at,
+               const ge::core::Vec3& vel, int id);
   DemoEntity& entity(int id);
   void find_taken(const ge::movie::Plan& plan);
 

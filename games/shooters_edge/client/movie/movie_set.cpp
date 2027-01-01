@@ -196,6 +196,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.outside = all.outside;
   out.cast.tell = all.tell;
   out.cast.pieces = all.pieces;
+  out.cast.taken = all.taken;
   if (all.read != nullptr) {
     all.read(files, out.cast.figures, out.clips);
     return !out.cast.figures.empty();
@@ -526,13 +527,13 @@ void MovieSet::gibs(const FilmFigure& f, const gm::ActorMoment& a, const ToldDea
   }
 }
 
-void MovieSet::missile(const std::string& name, int bits, const Vec3& from, const Vec3& to,
-                       double share, int id) {
+// Something in the air at `at`, its nose along `vel`.
+void MovieSet::missile(const std::string& name, int bits, const Vec3& at, const Vec3& vel, int id) {
   DemoEntity& e = entity(id);
   e.model = model(name);
   e.effects = bits;
-  e.origin = map_place(along(from, to, std::clamp(share, 0.0, 1.0)));
-  const double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  e.origin = map_place(at);
+  const double dx = vel.x, dy = vel.y, dz = vel.z;
   const double up = std::atan2(dy, std::sqrt(dx * dx + dz * dz)) * kDegrees;
   e.angles = {static_cast<float>(pitch_down_ ? -up : up),
               static_cast<float>(std::atan2(dz, dx) * kDegrees), 0};
@@ -597,6 +598,14 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
     if (h.kind == gm::Happening::Kind::effect) {
       const FilmEffect* const e = cast_.cast.effect(h.name);
       if (e == nullptr) continue;
+      const double age = t - from_s;
+      const bool bends = h.flies && !h.flight.way.empty();
+      const Vec3 at =
+          !h.flies ? h.from
+          : bends  ? h.flight.at(age)
+                   : along(h.from, h.to, std::clamp(age / std::max(1e-6, to_s - from_s), 0.0, 1.0));
+      const Vec3 vel =
+          bends ? h.flight.vel(age) : Vec3{h.to.x - h.from.x, h.to.y - h.from.y, h.to.z - h.from.z};
       if (own)
         scene_.shown.push_back({.effect = e,
                                 .id = id,
@@ -604,13 +613,14 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                 .to = map_place(h.flies ? h.to : h.from),
                                 .age_s = t - from_s,
                                 .flight_s = h.flies ? to_s - from_s : 0,
-                                .landed_new = began(h.flies ? to_s : from_s)});
+                                .landed_new = began(h.flies ? to_s : from_s),
+                                .at = map_place(at),
+                                .vel = map_place(vel)});
       if (own && began(from_s)) hear(e->sound, h.from, id);
       if (own) continue;
       if (h.flies && !e->missile.empty()) {
-        if (t < to_s)
-          missile(e->missile, e->bits, h.from, h.to, (t - from_s) / std::max(1e-6, to_s - from_s),
-                  id);
+        if (t < to_s) missile(e->missile, e->bits, at, vel, id);
+        if (began(from_s)) hear(e->sound, h.from, id);
       } else if (began(from_s)) {
         show(e->shows, h.from, h.from, id);
         hear(e->sound, h.from, id);
@@ -634,6 +644,11 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
             show(f.shot->lands, f.shot->beam ? f.from : f.to, f.to, own_id);
           hear(f.shot->lands_sound, f.to, own_id);
         }
+        const Vec3 at =
+            along(f.from, f.to, std::clamp((t - leaves) / std::max(1e-6, f.flight_s), 0.0, 1.0));
+        const double each = 1 / std::max(1e-6, f.flight_s);
+        const Vec3 vel{(f.to.x - f.from.x) * each, (f.to.y - f.from.y) * each,
+                       (f.to.z - f.from.z) * each};
         if (own)
           scene_.shown.push_back({.shot = f.shot,
                                   .id = own_id,
@@ -642,9 +657,11 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                   .to = map_place(f.to),
                                   .age_s = t - leaves,
                                   .flight_s = f.flight_s,
-                                  .landed_new = began(lands)});
+                                  .landed_new = began(lands),
+                                  .at = map_place(at),
+                                  .vel = map_place(vel)});
         else if (t >= leaves && t < lands)
-          missile(f.shot->missile, f.shot->bits, f.from, f.to, (t - leaves) / f.flight_s, own_id);
+          missile(f.shot->missile, f.shot->bits, at, vel, own_id);
       }
     }
   }

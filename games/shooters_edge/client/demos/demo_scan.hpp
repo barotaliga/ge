@@ -90,6 +90,9 @@ class DemoScanner {
   void finish();
   DemoScan out;
 
+  // The rockets and grenades in the air in the last frame, by entity.
+  const std::vector<ge::shooter::MatchShot>& shots() const { return frame_.shots; }
+
  private:
   void read_players(const Demo& d);
   void read_shots(const DemoState& s);

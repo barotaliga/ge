@@ -132,6 +132,8 @@ struct FilmShown {
   ge::shooter::Vec3f from{}, to{};
   double age_s = 0, flight_s = 0;  // since it began; until it lands
   bool landed_new = false;         // it landed since the picture before
+  // While it flies: where it is on its way, however that bends, and its speed there.
+  ge::shooter::Vec3f at{}, vel{};
 };
 
 struct FilmScene {
