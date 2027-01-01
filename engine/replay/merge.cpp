@@ -63,9 +63,17 @@ std::string sync_line(const ViewSync& s) {
   return o;
 }
 
-// A view's own time at a moment of the timeline (`to_timeline` turned round).
-int64_t to_local(const ViewSync& s, int64_t timeline_ms) {
-  return rounded(static_cast<double>(timeline_ms - s.offset_ms) / (1 + s.drift_ppm / 1e6));
+// `bend.<n>`: a bend a pair, the view's own time and the offset there. Written only for a view
+// whose clock ran unevenly.
+std::string bend_line(const ViewSync& s) {
+  std::string o;
+  for (const SyncBend& b : s.bends) {
+    if (!o.empty()) o += ' ';
+    o += std::to_string(b.local_ms);
+    o += ' ';
+    o += std::to_string(b.offset_ms);
+  }
+  return o;
 }
 
 // One level's views cut to the stretch the placed ones share: `read[i]`, `games[i]` and `views[i]`
@@ -121,7 +129,12 @@ bool trim_level(std::span<ReadView*> read, std::span<const ViewReader*> games,
       p.from_ms = std::max(p.from_ms, begins);
       p.to_ms = std::min(p.to_ms, ends);
     }
-    s.offset_ms = begins;  // the file's time starts at 0 there
+    // The file's time starts at 0 there.
+    s.offset_ms += cut.from_ms + rounded(s.drift_ppm * static_cast<double>(cut.from_ms) / 1e6);
+    for (SyncBend& b : s.bends) {
+      b.local_ms -= cut.from_ms;
+      b.offset_ms += cut.from_ms;
+    }
   }
   return true;
 }
@@ -209,6 +222,8 @@ bool merge_views(std::span<const MergeInput> inputs, std::span<const ViewReader>
   for (size_t n = 0; n < merged.views.size(); n++) {
     meta.emplace_back("view." + std::to_string(n), view_line(merged.views[n]));
     meta.emplace_back("sync." + std::to_string(n), sync_line(merged.views[n].sync));
+    if (!merged.views[n].sync.bends.empty())
+      meta.emplace_back("bend." + std::to_string(n), bend_line(merged.views[n].sync));
   }
   series_begin(out, meta);
   for (size_t n = 0; n < order.size(); n++)
@@ -238,10 +253,11 @@ bool read_views(const SeriesView& series, MergedViews& out, std::string& error) 
   }
   for (size_t n = 0; n < series.entries.size(); n++) {
     const std::string at = std::to_string(n);
-    std::vector<int64_t> v, s;
+    std::vector<int64_t> v, s, b;
     if (!numbers(meta_get(series.meta, "view." + at), ' ', v) || v.size() != 8 ||
         !numbers(meta_get(series.meta, "sync." + at), ' ', s) || s.size() % 4 != 0 || v[0] < 0 ||
-        v[0] >= static_cast<int64_t>(out.levels.size()) || v[6] < 0 || v[6] > 3) {
+        v[0] >= static_cast<int64_t>(out.levels.size()) || v[6] < 0 || v[6] > 3 ||
+        !numbers(meta_get(series.meta, "bend." + at), ' ', b) || b.size() % 2 != 0) {
       error = "the series' sync for entry " + std::to_string(n + 1) + " is damaged";
       return false;
     }
@@ -255,6 +271,16 @@ bool read_views(const SeriesView& series, MergedViews& out, std::string& error) 
     e.sync.error_ms = v[5];
     e.sync.method = static_cast<SyncMethod>(v[6]);
     e.sync.evidence = static_cast<int>(v[7]);
+    for (size_t i = 0; i < b.size(); i += 2) {
+      // Time never stands still or turns round on either side.
+      if (!e.sync.bends.empty() &&
+          (b[i] <= e.sync.bends.back().local_ms ||
+           b[i] + b[i + 1] <= e.sync.bends.back().local_ms + e.sync.bends.back().offset_ms)) {
+        error = "the series' sync for entry " + std::to_string(n + 1) + " is damaged";
+        return false;
+      }
+      e.sync.bends.push_back({b[i], b[i + 1]});
+    }
     for (size_t i = 0; i < s.size(); i += 4) {
       if (s[i + 3] < 0 || s[i + 3] > 3) {
         error = "the series' sync for entry " + std::to_string(n + 1) + " is damaged";

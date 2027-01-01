@@ -115,6 +115,21 @@ TEST(a_value_is_traced_to_the_line_that_decides_it) {
   CHECK(config() == kConfig);
 }
 
+// Before the game has said its settings, a name it may well have is not called wrong.
+TEST(a_setting_nobody_has_told_of_is_not_called_wrong) {
+  fresh();
+  for (const char* command : {"get", "trace"}) {
+    CHECK(run({"settings", command, "cl_bob"}) == 1);
+    CHECK_MSG(said("'cl_bob' cannot be looked up") && said("start Toy once"), g_out);
+    CHECK_MSG(!said("no setting is called") && !said("the nearest"), g_out);
+  }
+  gc::Spec s = toy();
+  s.window = "toygame";
+  s.report_words = [](const gc::Ctx&, const std::string&, std::vector<std::string>&) {};
+  CHECK(gc::run(s, {"settings", "get", "cl_bob"}, g_out, ".") == 1);
+  CHECK_MSG(said("pass --bin=<the folder holding toygame>"), g_out);
+}
+
 TEST(a_config_is_tried_without_a_write) {
   fresh();
   write("duel.cfg", "fov 500\nfov 120\nr_bloom 0\nr_bloom_size 5\nbind f5 \"say gg\"\n");
@@ -274,6 +289,24 @@ TEST(a_key_is_bound_for_one_game) {
   CHECK_MSG(said("every game that loads this config"), g_out);
   CHECK(as_q1({"settings", "set", "fov", "95", "--one-game"}) == 0);
   CHECK_MSG(said("fov for q1 only") && said("q1:fov \"95\""), g_out);
+}
+
+TEST(lines_for_another_game_are_told_apart) {
+  fresh();
+  gc::Spec s = toy();
+  s.add_game_layer = [](const gc::Ctx&, Console& c) {
+    c.cvars().set_scope("q1");
+    c.cvars().know_scope("q1", "q1");
+    c.cvars().know_scope("q2", "q2");
+    c.cvars().know_scope("q3", "q3");
+  };
+  const std::string cfg = "fov 90\nscope q1 { fov 80 }\nscope q2 q3 { r_bloom_size 9 }\n";
+  write("duel.cfg", cfg);
+  CHECK(gc::run(s, {"config", "try", "duel"}, g_out, ".") == 0);
+  CHECK_MSG(said("-> \"80\"") && !said("without effect"), g_out);
+  CHECK(gc::run(s, {"settings", "set", "fov", "100", "--file=duel"}, g_out, ".") == 0);
+  CHECK_MSG(said("taken out, as it would win for that game: line 2, q1:fov \"80\""), g_out);
+  CHECK_MSG(slurp(g_root / "settings/duel.cfg").find("80") == std::string::npos, g_out);
 }
 
 TEST(the_game_writes_its_own_configs) {

@@ -1,7 +1,7 @@
 // QUAKE III ARENA'S FIGURES WITH THEIR FACES AND LIMBS MOVED by a film (Q3SceneFigure::moved,
 // client/figures/moved_face.hpp). A figure here is three models hung together: its bones run
 // through all three (q3_fallen.hpp's makeup), so its limbs are bent with the three joined, and the
-// face is the head model's alone, cut fine, with the inside of its mouth as one more surface.
+// face is the head model's alone, cut fine, with its teeth and eye balls as one more surface.
 //
 //   looks.push_back(moved.read(r, files, look, "models/players/sarge/head.md3"));   // at load
 //   on.moved = moved.wear(fig.entity, ...);                                         // each frame
@@ -26,18 +26,19 @@
 
 namespace shooters_edge::client {
 
-// A head cut fine: a model of one level whose last surface is the inside of the mouth.
+// A head cut fine: a model of one level whose last surface is its teeth, lashes and eye balls.
 struct Q3HeadCut {
   std::shared_ptr<const ge::face::Face> face;
   ge::classic::content::Q3Model model;
   ge::classic::app::Q3ModelLook look;
-  std::vector<uint32_t> corner;  // of the face's patch, a vertex of `model` (but the mouth's)
+  std::vector<uint32_t>
+      corner;  // of the face's patch, a vertex of `model` (but the last surface's)
 };
 
 class Q3Moved {
  public:
   // The head of `files`, its model file `name`, cut for its face; null when no face is marked on
-  // it. The mouth's picture joins the read's scene.
+  // it. The teeth's and eyes' picture joins the read's scene.
   std::unique_ptr<Q3HeadCut> read(const ThingsRead& r,
                                   const ge::classic::content::Q3FigureFiles& files,
                                   const ge::classic::app::Q3FigureLook& look,
