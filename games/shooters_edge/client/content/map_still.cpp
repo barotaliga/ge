@@ -1,7 +1,7 @@
 // Where a map's still is taken from (map_still.hpp).
 //
-// ge:summary still_views: the map's intermission spot and its spawns as cameras; a still's light
-// ge:keywords still_view still_views still_light intermission camera-target mangle spawn eye
+// ge:summary still_views: the map's intermission spot and its spawns as cameras; how much of a still is lit
+// ge:keywords still_view still_views still_lit intermission camera-target mangle spawn eye
 // ge:skill shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
 #include "shooters_edge/client/content/map_still.hpp"
@@ -77,16 +77,38 @@ std::vector<StillView> still_views(const ge::bsp::Map& map) {
     if (!map.models.empty())
       for (int k = 0; k < 3; k++) v.origin[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
   }
+
+  // Behind them the same places looking the other ways, then where things lie, for a map whose
+  // one start faces a dark wall.
+  const auto turned = [&out](StillView v, float by) {
+    v.pitch = 0;
+    v.yaw = std::fmod(v.yaw + by, 360.0f);
+    out.push_back(std::move(v));
+  };
+  const size_t places = out.size();
+  for (size_t i = 0; i < places; i++)
+    for (const float by : {180.0f, 90.0f, 270.0f}) turned(out[i], by);
+  int things = 0;
+  for (const ge::bsp::Entity& e : map.entities) {
+    StillView v;
+    const std::string kind(e.get("classname"));
+    if (!kind.starts_with("item_") && !kind.starts_with("weapon_")) continue;
+    if (!three(e.get("origin"), v.origin)) continue;
+    v.origin[2] += 40;  // a thing lies on the floor: a standing player's eye over it
+    v.from = kind;
+    for (const float by : {0.0f, 180.0f}) turned(v, by);
+    if (++things == kStillThings) break;
+  }
   return out;
 }
 
 StillView still_view(const ge::bsp::Map& map) { return still_views(map).front(); }
 
-double still_light(std::span<const uint8_t> rgba) {
-  uint64_t sum = 0;
+double still_lit(std::span<const uint8_t> rgba) {
+  size_t lit = 0;
   for (size_t i = 0; i + 3 < rgba.size(); i += 4)
-    sum += std::max({rgba[i], rgba[i + 1], rgba[i + 2]});
-  return rgba.size() < 4 ? 0 : double(sum) / double(rgba.size() / 4);
+    lit += std::max({rgba[i], rgba[i + 1], rgba[i + 2]}) >= 24;
+  return rgba.size() < 4 ? 0 : double(lit) / double(rgba.size() / 4);
 }
 
 }  // namespace shooters_edge::client

@@ -71,10 +71,10 @@ bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const Game
     // Two frames: the first fills the history a frame reads (the sky's tables, the cull's depth).
     for (int k = 0; k < 2; k++) draw_world(device, *world, view, fx, nullptr, 0, {}, out.view);
     std::vector<uint8_t> drawn = ge::gpu::read_now(device, out).rgba;
-    // The first view that shows something, else the brightest of them.
-    const double light = still_light(drawn);
-    if (light > best) {
-      best = light;
+    // The first view that shows something, else the one that shows most.
+    const double lit = still_lit(drawn);
+    if (lit > best) {
+      best = lit;
       rgba = std::move(drawn);
     }
     if (best >= kStillBlack) break;

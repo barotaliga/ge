@@ -44,15 +44,17 @@ struct StillView {
   float pitch = 0, yaw = 0;
   std::string from;  // "info_intermission", "info_player_deathmatch", ... ("" none: the centre)
 };
-// One of each kind the map has, the best first: the intermission spot, a deathmatch spawn, the
-// player's start. Never empty.
+// The best first: one of each kind of spot the map has (the intermission spot, a deathmatch spawn,
+// the player's start), then those turned the other ways, then over the first `kStillThings` items
+// and weapons lying in it. Never empty.
+inline constexpr int kStillThings = 8;
 std::vector<StillView> still_views(const ge::bsp::Map& map);
 StillView still_view(const ge::bsp::Map& map);  // the first of them
 
-// How bright a picture is: each pixel's strongest colour, averaged, 0 to 255. Below `kStillBlack`
-// it shows nothing.
-double still_light(std::span<const uint8_t> rgba);
-inline constexpr double kStillBlack = 2;
+// How much of a picture can be made out: the share of its pixels, 0 to 1, whose strongest colour is
+// 24 of 255 or more. Below `kStillBlack` it is as good as black, however even the dark.
+double still_lit(std::span<const uint8_t> rgba);
+inline constexpr double kStillBlack = 0.02;
 
 // `bytes` (the file of `map`), drawn into `rgba` (width * height * 4). False with the reason.
 bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const GameAdapter& adapter,
