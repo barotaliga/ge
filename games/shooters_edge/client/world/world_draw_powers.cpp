@@ -245,6 +245,7 @@ std::span<const effects::Light> gather_world_powers(WorldDraw& f, std::span<cons
     l.pos[1] += 0.25;
     l.radius = a.wearer != nullptr ? kWornLightM : kItemLightM;
     l.wide_m = kPowerWideM;
+    l.group = effects::kLightPower;
     l.entity = a.key;
     w.lights.push_back(l);
   }

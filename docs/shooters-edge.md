@@ -156,6 +156,10 @@ again from the cache, behind the one drawn. Loading it sets `fs_basegame` and th
 `fs_basedir_<id>`, which are kept, so the next start opens it again
 (`client/content/installs.hpp`, `client/content/game_folder.hpp`). Then `map dm3` plays that map.
 
+**Or have them found**: `secli games find <folder>` looks through a folder for every game we play and
+checks its files, and `secli games add <folder> --yes` copies them in ([gamecli.md](gamecli.md)
+§ Finding games on a disk).
+
 **The game and its install** (`client/content/installs.hpp`). Two kinds of setting pick what the window
 plays and where its files go. The game played is kept in the series config
 (`<data folder>/settings/config.cfg`), and each game's folder in a small file of its own,
@@ -2298,7 +2302,7 @@ every pass, and judged by captioned screenshots:
   `make lab LAB=se-client ARGS="--game=<folder> --map=<name>"` draws a pack's map in
   both looks, for private pictures only. The `se-world` lab pictures every named view in both. The player sets the picture with
   cvars: `vid_classic` (classic mode: 1 the classic look, 0 the modern), and for the modern look `r_fx_lights` (the light the
-  effects throw, default 0.2 of the classic's; a gun's flash and an explosion are boosted over it), `r_fx_glow` (a spark's glow, default 0.15) and
+  effects throw, default 0.2 of the classic's; a gun's flash and an explosion are boosted over it), `r_fx_lights_bold` (how far each is raised again under the living light so it throws the shadows of whom it passes, by its kind, `effects::kBold*`), `r_fx_glow` (a spark's glow, default 0.15) and
   `r_bloom_strength` (default 0.3), `r_lava_glow` (the lava's light on the walls round it, default 0.2)
   and `r_slime_glow` (the slime's faint green light, default 1), `r_lava_bright` (the lava's own glow, times its default) and
   `r_slime_fumes` (how high the fumes stand over the slime, times its default, 0 none); the modern's exposure and bloom

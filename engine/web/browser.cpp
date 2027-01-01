@@ -21,6 +21,7 @@
 #include "input/state.hpp"
 #include "net/pieces.hpp"
 #include "net/status.hpp"
+#include "ui/play_bar.hpp"
 #include "web/unlock.hpp"
 
 namespace {
@@ -89,6 +90,16 @@ EM_ASYNC_JS(int, ge_web_fetch, (const char* url, uint8_t** out, int* len, const 
 // The JS is written without arrow functions: the C++ formatter would split `=>`.
 EM_ASYNC_JS(double, ge_web_paint, (),
             { return await new Promise(function(done) { requestAnimationFrame(done); }); });
+
+// The play bar told to the page, which lays its controls in the bar's row
+// (hub/picture_buttons.cpp): whether it shows, its row's middle and its top, percent of the
+// picture's height.
+EM_JS(void, ge_web_bar, (int shown, double row, double over), {
+  const o = {shown : shown != 0, row : row, over : over};
+  dispatchEvent(new CustomEvent("playbar", {detail : o}));
+});
+// The share of the picture's width those controls take at the row's right end.
+EM_JS(double, ge_web_room, (), { return Module.geRoom || 0; });
 
 EM_JS(void, ge_web_say, (const char* line), {
   const t = Module.geInstead || UTF8ToString(line);
@@ -439,6 +450,7 @@ EM_JS(int, ge_web_attach, (const char* selector, int play), {
   c.addEventListener("pointermove", at);
   c.addEventListener(
       "pointerdown", function(e) {
+        clearTimeout(g.lifted);
         at(e);
         g.b = 1;
         c.focus();
@@ -449,9 +461,16 @@ EM_JS(int, ge_web_attach, (const char* selector, int play), {
         }
       });
   window.addEventListener("pointerup", function() { g.b = 0; });
+  // A lifted finger leaves at once, before the game has looked: its place stays a while, so a tap
+  // brings the play bar up as a moved mouse does.
   c.addEventListener(
-      "pointerleave", function() {
-        if (!g.b) g.x = g.y = -1;
+      "pointerleave", function(e) {
+        if (g.b) return;
+        const gone = function() { g.x = g.y = -1; };
+        if (e.pointerType == "touch")
+          g.lifted = setTimeout(gone, 2500);
+        else
+          gone();
       });
   c.addEventListener(
       "mousedown", function(e) {
@@ -768,7 +787,31 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
   return ok;
 }
 
-double next_frame() { return ge_web_paint(); }
+namespace {
+
+// The bar and the page's controls, once a paint: the page hears only of a change. A bar not drawn
+// for a few paints running is gone (a frame may be skipped while a map's pictures change).
+void meet_play_bar() {
+  constexpr int kGone = 3;
+  static bool told = false;
+  static float row = 0, over = 0;
+  static int without = 0;
+  ui::PlayBarPage& p = ui::play_bar_page();
+  p.keep = static_cast<float>(ge_web_room());
+  without = p.drawn ? 0 : without + 1;
+  p.drawn = false;
+  const bool shown = without == 0 || (told && without < kGone);
+  if (shown == told && (!shown || (p.row == row && p.over == over))) return;
+  told = shown, row = p.row, over = p.over;
+  ge_web_bar(shown ? 1 : 0, 100.0 * static_cast<double>(row), 100.0 * static_cast<double>(over));
+}
+
+}  // namespace
+
+double next_frame() {
+  meet_play_bar();
+  return ge_web_paint();
+}
 
 void canvas_size(const char* selector, uint32_t& width, uint32_t& height) {
   ge_web_fit(selector);
