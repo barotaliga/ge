@@ -532,10 +532,10 @@ int cmd_service_add(Ctx& ctx) {
                                        {"folder", json_str(s.folder)},
                                        {"log", json_str(s.log)},
                                        {"port", json_num(s.port)}});
-  const std::string shown = "writes " + written + ":\n" + p.text + "\nkeeps its record in " +
-                            record_path(ctx, s.name) + "\nruns in " + s.folder + "\nlogs to " +
-                            s.log + "\n" + (s.system ? "to run by hand:\n" : "runs:\n") +
-                            commands_text(p.add, "  ");
+  const std::string shown =
+      "writes " + written + ":\n" + p.text + "\nkeeps running: " + shown_words(s.argv) +
+      "\nkeeps its record in " + record_path(ctx, s.name) + "\nruns in " + s.folder + "\nlogs to " +
+      s.log + "\n" + (s.system ? "to run by hand:\n" : "runs:\n") + commands_text(p.add, "  ");
   if (ctx.has("dry-run"))
     return answer(ctx, result, shown,
                   "would keep " + program + " running, started " + starts_when(p, s.system) +

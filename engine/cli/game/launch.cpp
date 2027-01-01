@@ -56,6 +56,14 @@ std::string log_tail(const std::string& path, int lines) {
   return out;
 }
 
+// Whether a shell would read a `~` or a `#` of `w`: only where a word or a value begins, so not in
+// a folder's short name on Windows (`C:\Users\RUNNER~1`).
+static bool reads_a_start(const std::string& w) {
+  for (size_t at = w.find_first_of("~#"); at != w.npos; at = w.find_first_of("~#", at + 1))
+    if (at == 0 || (w[at] == '~' && (w[at - 1] == '=' || w[at - 1] == ':'))) return true;
+  return false;
+}
+
 std::string shown_words(const std::vector<std::string>& argv) {
   std::string s;
   for (const std::string& a : argv) {
@@ -70,7 +78,8 @@ std::string shown_words(const std::vector<std::string>& argv) {
       continue;
     }
 #endif
-    if (a.find_first_of(" \t\"'&|;<>()#~") != std::string::npos || a.empty()) w = "\"" + a + "\"";
+    if (a.empty() || a.find_first_of(" \t\"'&|;<>()") != std::string::npos || reads_a_start(a))
+      w = "\"" + a + "\"";
     s += (s.empty() ? "" : " ") + w;
   }
   return s;
