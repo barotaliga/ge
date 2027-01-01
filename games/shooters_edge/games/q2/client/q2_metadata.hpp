@@ -29,6 +29,9 @@
 
 namespace shooters_edge::client {
 
+// Its recordings' game in the standard's words, and in a replay file's header.
+inline constexpr std::string_view kQ2RecordedGame = "quake2";
+
 class DemoWords;
 struct Demo;
 

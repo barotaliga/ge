@@ -80,6 +80,9 @@ void DemoGather::sit(Seat& seat, size_t slot, const DemoState& s) {
     seat.person = static_cast<int>(people.size());
     people.emplace_back().raw_name = seat.raw_name;
   }
+  // The ping still standing in the slot is that of the one before, until another is told.
+  if (sat_[slot] >= 0 && sat_[slot] != seat.person) seat.old_ping = (*roster_.pings)[slot];
+  sat_[slot] = seat.person;
   stretch(seat);
 }
 
@@ -120,6 +123,11 @@ void DemoGather::seats(const DemoState& s) {
       stretch(seat);
     }
     p.present.back().to_ms = static_cast<int64_t>(std::llround(line_.t * 1000));
+    // A player's stands in the match's row; one who watches has none there.
+    if (const int ping = (*roster_.pings)[k]; seat.spectator && ping > 0 && ping != seat.old_ping) {
+      p.present.back().ping_ms = ping;
+      seat.old_ping = 0;
+    }
     p.top = s.top[k];
     p.bottom = s.bottom[k];
     p.coloured = true;
@@ -557,7 +565,7 @@ bool read_demo_metadata(std::span<const uint8_t> file, std::string_view name, md
   if (words == nullptr) {
     if (!self.says) return false;
     out = std::move(self.told);  // its recorder's word is all there is
-    out.game = {};               // it names the program that recorded, which game went unsaid
+    if (out.game && module_of_recordings(*out.game) == nullptr) out.game = {};  // no game's name
     return true;
   }
   return read_opened_metadata(d, *words, std::move(self), out, error);

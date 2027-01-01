@@ -45,7 +45,6 @@ inline constexpr uint32_t kBytesTrack =
 inline constexpr uint32_t kCommandsTrack = 16;
 inline constexpr size_t kBytesBlock = size_t{256} << 10;
 inline constexpr int64_t kBlockMs = 1000;
-inline constexpr const char* kGame = kReplayGame;
 // The newest coder revision this build writes, the file's behaviour version (`Face::coder`).
 inline constexpr int kCoder = 2;
 

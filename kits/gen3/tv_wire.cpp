@@ -1,7 +1,7 @@
 // A TV node's match on the engine's wire (tv_wire.hpp).
 //
 // ge:summary A TV node: the face's match written as a broadcast, block by block, its header
-// ge:keywords tv wire broadcast keyframe block header variant
+// ge:keywords tv wire broadcast keyframe block header game
 // ge:skill gen3 net replay
 // ge:test tests/gen3_tv_test.cpp
 #include "gen3/tv_wire.hpp"
@@ -25,10 +25,10 @@ void close_block(TvWire& w) {
   w.blocks++;
 }
 
-void begin(TvWire& w, std::string_view variant, std::string_view map, int64_t now_ms) {
+void begin(TvWire& w, std::string_view game, std::string_view map, int64_t now_ms) {
   rp::StreamHeader h;
-  h.game = "sesv";  // a server's broadcast, as the server core writes one
-  h.meta = {{"map", std::string(map)}, {"server", w.server}, {"variant", std::string(variant)}};
+  h.game = game;
+  h.meta = {{"map", std::string(map)}, {"server", w.server}};
   h.tracks = {{gs::kRecordKeyframeTrack, rp::TrackKind::keyframe, rp::TrackCodec::zstd, "state"},
               {gs::kRecordFramesTrack, rp::TrackKind::state, rp::TrackCodec::zstd, "frames"}};
   rp::stream_begin(w.writer, h, w.file);
@@ -38,9 +38,9 @@ void begin(TvWire& w, std::string_view variant, std::string_view map, int64_t no
 
 }  // namespace
 
-void tv_wire_keyframe(TvWire& w, std::string_view variant, std::string_view map,
+void tv_wire_keyframe(TvWire& w, std::string_view game, std::string_view map,
                       std::span<const uint8_t> keyframe, int64_t now_ms) {
-  if (!w.begun) begin(w, variant, map, now_ms);
+  if (!w.begun) begin(w, game, map, now_ms);
   close_block(w);
   w.block_open = w.block_keyframe = true;
   w.block_ms = w.keyed_ms = now_ms;

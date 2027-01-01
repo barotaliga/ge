@@ -19,6 +19,7 @@
 #include "server/record.hpp"
 #include "shooters_edge/client/demos/demo_embed.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 
 namespace shooters_edge::client {
 
@@ -348,6 +349,16 @@ void describe(std::span<const uint8_t> recording, const DemoPackOptions& options
 
 }  // namespace
 
+std::string recording_game(std::span<const uint8_t> recording) {
+  Demo d;
+  std::string error;
+  if (!open_demo({recording.begin(), recording.end()}, d, error)) return "";
+  const ClientModule* m = d.state.module;
+  if (m == nullptr || m->metadata_games.empty()) return "";
+  const bool alone = d.state.format == DemoFormat::single;
+  return std::string(alone ? m->metadata_games.front() : m->metadata_games.back());
+}
+
 bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, std::string& error,
                const DemoPackOptions& options, DemoPackReport* report) {
   // A description inside the demo is no part of it: the replay file tells its own, and takes from
@@ -363,7 +374,7 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
   }
   DemoPackReport rep;
   gr::StreamHeader h;
-  h.game = kGame;
+  h.game = recording_game(recording);
   h.game_version = kCoder;
   const bool multiview = is_multiview(recording);
   const ReplayFace* face = nullptr;  // a game module's own recording
@@ -479,7 +490,7 @@ namespace {
 
 // THE SERVER CORE'S OWN RECORDING (engine/server/record.hpp: `sv_autorecord`, `serverrecord`,
 // `--record`): the state a viewer starts from on one track, every frame of the broadcast on
-// another. Told by its tracks, since its header names the server program.
+// another. Told by its tracks: its header names the game as a packed recording's does.
 bool server_recording(const gr::StreamHeader& h) {
   bool state = false, frames = false;
   for (const gr::TrackInfo& t : h.tracks) {
@@ -532,9 +543,10 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
   error.clear();
   if (!st.opened) {
     if (!gr::read_stream_header(file, st.r, error)) return false;
-    st.server = st.r.header.game != kGame && server_recording(st.r.header);
-    if (st.r.header.game != kGame && !st.server) {
-      error = "a replay file of the game \"" + st.r.header.game + "\", not this game's";
+    st.server = server_recording(st.r.header);
+    const std::string& game = st.r.header.game;  // "": bytes no game read when they were packed
+    if (!st.server && !game.empty() && module_of_recordings(game) == nullptr) {
+      error = "a replay file of the game \"" + game + "\", which this build does not play";
       return false;
     }
     if (st.server) {

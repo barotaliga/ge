@@ -32,8 +32,10 @@ template <class C>
 void key_wire(g3::TvWire& w, const g3::TvState<typename C::Tv>& state, int64_t now_ms) {
   std::vector<uint8_t> bytes;
   g3::tv_write_keyframe(state, bytes);  // its lines told already, in the frames that brought them
-  g3::tv_wire_keyframe(
-      w, C::kId, g3::packet_info_value(state.strings[g3::kCsServerInfo], "mapname"), bytes, now_ms);
+  std::string_view game = C::kId;
+  if constexpr (requires { C::kRecordedGame; }) game = C::kRecordedGame;
+  g3::tv_wire_keyframe(w, game, g3::packet_info_value(state.strings[g3::kCsServerInfo], "mapname"),
+                       bytes, now_ms);
 }
 
 template <class C>

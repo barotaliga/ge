@@ -53,8 +53,9 @@
 
 namespace shooters_edge::client {
 
-// The game a replay file of ours names in its header, a broadcast's (tv/growing_file.hpp) too.
-inline constexpr const char* kReplayGame = "shooters_edge";
+// The game a replay file's header names for a recording ("quakeworld", `metadata_games`); "" when
+// no game of this build reads it.
+std::string recording_game(std::span<const uint8_t> recording);
 
 // A Quake II recording's server info in the replay file's header, one key each ("cr_items\tq1"):
 // its stream has no place for it, so a playback reads it from here (`open_demo`).

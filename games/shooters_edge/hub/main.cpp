@@ -43,6 +43,7 @@
 #include "shooters_edge/client/demos/demo_content.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/fine.hpp"
 #include "shooters_edge/hub/finer.hpp"
@@ -141,11 +142,8 @@ ge::hub::HubSpec spec() {
   // Which of them (hub_games) each server and demo is of.
   s.game_of = shooters_edge::hub::hub_game_of;
   s.demo_game = [](const ge::hub::DemoRow& r) -> std::string {
-    // The recording's own word for its game, else its format's: Quake II's and Quake III
-    // Arena's name theirs, QuakeWorld's multiview is Quake's; any other is of no game told ("").
-    if (!r.variant.empty()) return r.variant;
-    if (r.format == "q2" || r.format == "q3") return r.format;
-    return r.format == "multiview" ? std::string("q1") : std::string();
+    const auto* m = shooters_edge::client::module_of_recordings(r.game);
+    return m != nullptr ? std::string(m->id) : std::string();
   };
   // This machine: a hosted match's and a dedicated server's ports (QuakeWorld's six, Quake II's,
   // Quake III Arena's), and the window's data folder, where a player's recordings land.
@@ -166,8 +164,6 @@ ge::hub::HubSpec spec() {
                    std::vector<uint8_t>& out, std::string& error) {
     shooters_edge::client::DemoPackOptions o;
     o.name = std::string(name);
-    if (const std::string_view g = shooters_edge::hub::recording_game(name); !g.empty())
-      o.meta.emplace_back("variant", g);
     std::vector<uint8_t> plain(recording.begin(), recording.end());
     return shooters_edge::client::unwrap_recording(plain, error) &&
            shooters_edge::client::pack_demo(plain, out, error, o);

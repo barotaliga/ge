@@ -11,6 +11,7 @@
 #include "net/node.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "tv/node.hpp"
 
 namespace shooters_edge::net {
@@ -37,7 +38,7 @@ void begin(RelayWeb& r) {
   c.max_viewers = r.config.max_viewers;
   r.host.tv = ge::tv::Node{};
   r.host.tv.config = c;
-  r.cast.start(client::kReplayGame, {{"title", r.config.name}});
+  r.cast.start(client::kQwRecordedGame, {{"title", r.config.name}});
   r.live = true;
   r.broadcasts++;
   say(r, "a level began: broadcast " + std::to_string(r.broadcasts));

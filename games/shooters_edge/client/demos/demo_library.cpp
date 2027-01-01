@@ -31,7 +31,7 @@ namespace gr = ge::replay;
 namespace {
 
 // Another number when what is read off a recording changes: every one is then read again.
-constexpr const char* kReader = "metadata 2";
+constexpr const char* kReader = "metadata 3";
 constexpr std::chrono::seconds kReadWait{10};  // for the window's next frame
 constexpr double kEndS = 10;                   // watched to this near its end: to its end
 
