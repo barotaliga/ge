@@ -76,6 +76,7 @@
 #include "shooters_edge/client/figures/model_filters.hpp"
 #include "shooters_edge/client/figures/model_lamps.hpp"
 #include "shooters_edge/client/figures/own_body.hpp"
+#include "shooters_edge/client/figures/talking_draw.hpp"
 #include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/hud/signs.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
@@ -182,6 +183,8 @@ struct Placed {
   // (`origin`) whatever its angles and frame say; -1: a figure as its game animates it.
   int fallen = -1;
   ToldDeath death;  // a film's: how it died and how long ago (told_death.hpp)
+  ToldFace face;    // and its mouth and its head (told_face.hpp), drawn from place `talks` of the
+  int talks = -1;   // pool (talking_draw.hpp), once there
   // Its warp (world_fx.hpp, warps.hpp): short of whole an alias model is drawn dissolving to ash
   // or out of it (render/morph.hpp's MorphWarp).
   ge::render::MorphWarp warp;
@@ -425,6 +428,8 @@ struct ModelKind {
   MakeupLater makeup;
   const void* kin = nullptr;
   std::vector<uint8_t> death_step;
+  // Its face cut open to speak, when its game marked one (talking_face.hpp).
+  std::shared_ptr<const FaceMesh> face;
 };
 
 // THE PLAYERS' SKINS: the figure every player is drawn as, and the most pictures under `skins/`
@@ -539,6 +544,7 @@ struct WorldModels {
   // Each morph model's frames and triangles kept on the CPU (no skin): where a warp's ash lands.
   std::vector<ge::render::MorphModel> shapes;
   FallenFigures fallen;    // the dead as bodies (v_ragdoll)
+  TalkPool talking;        // a film's faces
   FigureMemo figure_memo;  // the figures by a liquid as they stood (figure_boxes)
   std::unordered_map<uint32_t, ge::morph::Feet> feet;  // by morph model, once by a liquid
   std::unordered_map<uint32_t, float> radius;  // by morph model: its frame 0's radius, m (shadows)
@@ -600,6 +606,7 @@ struct ModelsRead {
   uint32_t signs = ModelKind::kNone;      // the signs' over players' heads, the first (signs.hpp)
   std::vector<ge::bsp::LampFlare> lamp_flares;
   FallenPool fallen;  // the fallen bodies' models among the morphs (fallen_draw.hpp)
+  TalkPool talking;   // and those of the faces that speak (talking_draw.hpp)
   ge::render::TintRamps ramps;
   models::LightProbe probe;
   std::unordered_map<std::string, uint32_t> player_skins;  // skin key -> its `skin_files` row

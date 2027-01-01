@@ -1,5 +1,6 @@
 ---
 name: move-scripts
+topic: "have your player do a jump, a trick or a way through a map by itself"
 description: "Use when a player wants their own player in a game on this engine to do a move by itself from a text file: a jump across lava, a strafe jump, a way through a map, a trick shown again and again on a key. Writing a movement script from nothing (hold, tap, turn, look, face, track, until, check), cutting a way out of a recorded match, recording the player's own keys and mouse and playing them back, running it with no window and reading what happened, and keeping a recording that shows a fault. Never for a server someone else runs."
 ---
 
@@ -38,8 +39,12 @@ Write a script when nobody has done it, when it must wait for something, or when
 | Command | What it does |
 | --- | --- |
 | `controls_play <file>` | loads the map, puts the player at the start and plays; ESCAPE gives the keys back |
-| `controls_play_here <file>` | the same from where the player stands, on the map they are on: for a key, `bind f6 "controls_play_here jump"` |
+| `controls_play_here <file>` | the same from where the player stands, on the map they are on |
 | `controls_at <seconds> <command>` | a console command that far into it: a screenshot |
+
+A script is named with its ending, `controls_play lava.moves`; a recording's may be left out. On a key, typed in the
+console once: `bind j "controls_play_here lava.moves"` from where he stands, or `bind j "controls_play lava.moves"` from
+the map's start, which loads the map again. Take a key the player has not bound.
 
 Words after the file: `log` (what happens, line by line), `fast` (no waiting), `nolook` (the player's own
 settings for the picture, not the recording's), `quit` (the game closes after it),
@@ -54,8 +59,9 @@ settings for the picture, not the recording's), `quit` (the game closes after it
 2. **Write the script**, one move in each. A long way is several scripts.
 3. **Read it through without the game**: `<game's CLI> controls show lava.moves` counts the steps or names
    the line that is wrong.
-4. **Run it**: `<game's program> -hidden -logfile out.log +controls_play lava.moves log fast nolook quit
-   report=out.json`, with the game named before `+controls_play` when the program plays several. A file is named by its path, or by its name in the folder `controls_folder` shows. On a
+4. **Run it**: `<game's program> -hidden -config check.cfg -logfile out.log +controls_play lava.moves log fast
+   nolook quit report=out.json`, with the game named before `+controls_play` when the program plays several.
+   `-config` names a scratch file for the settings, so the player's own stay as they are. A file is named by its path, or by its name in the folder `controls_folder` shows. On a
    machine with no screen run it under `xvfb-run -a` with `SDL_AUDIO_DRIVER=dummy` set, and where there is no
    graphics card put `+set r_quality 0` before `+controls_play`: the plain picture is many times quicker.
 5. **Read the log**: the lines that begin with `controls`. The last steps before it failed, and the lines between
@@ -116,7 +122,8 @@ The head comes first: `game: <game>` as a recording of that game writes it, `map
 
 A test is one or more of these, joined with `and`: `x`, `y`, `z`, `speed` (along the ground), `up` (upward
 speed), `health`, `pitch` or `yaw` with `>` or `<` and a number; `near <x> <y> [<z>] within <r>`; `ground`, `air`,
-`still`, `dead`, `dry`, `in water`, `in slime`, `in lava`.
+`still`, `dead`, `dry`, `in water`, `in slime`, `in lava`. `yaw` counts from 0 to 360. `air` is also so when he steps
+off an edge: `until up > 150` says that he jumped. On a slope he may never be `still`: `speed < 20`.
 
 ```moves
 ge-moves 1

@@ -50,7 +50,7 @@ and another did not is on in its own game and off in the others
 | Controls recorded, played back and written as scripts (`controls_record`, `controls_play`, M186) | `engine/input/controls_*`, `engine/input/move_script.hpp`, `client/window/main_controls.cpp` | `GameModule::place_player`; on its own server `NetModule::served_player`, `NetModule::serve_player_at`; levels that open with a briefing or a scene, `NetModule::serve_past_opening` | `controls_play <file> log fast quit report=` of a recording made in it (`move-scripts` skill); lab `input-controls` | a command |
 | The player you watch recorded, off a demo, a server or a TV stream (`controls_record`, `+controls_record`, M204) | `client/demos/watched_moments`, `client/module/watched_row.hpp` | `ClientModule::watched`: where he is, his commands as keys, the move over the map, the match's rules as console lines; its server's answer to a spectator (`kGeWatchedCommands`; on `kits/gen3`, `rules_watches`) | watch a demo in it, `controls_record`, then `controls_play <file> log fast quit report=`: on his path | a command |
 | A way cut out of a demo and found in one by the map's items (`controls find`, `controls cut`, M209) | `client/demos/demo_controls`, `cli/controls_ways`, `classic/way_map` | the row above, and its `item`: an item's class and flags to the name its players use ("Megahealth"); a demo ending of its own, in `cli/controls_ways.cpp` | `secli controls find <demo> --start=quad --end=rocket`, its first line cut, then `controls_play <file> log fast quit report=`: `lost` false | a command |
-| Films from recordings and staged scenes (`movie_play`, FILMS in the menu, M197) | `engine/movie/`, `client/movie/`, `client/window/main_movie.cpp`, `menu/films_page.*` | `ClientModule::film_cast`: its figures with their paces and firing frames, its weapons' shots, its effects; figures of several models hand in `read` and `put`, a recorder's own view `outside`; where its players look is `player_look` (`client/demos/demo_players.hpp`), so a format that sends the body's lean or nothing of its recorder says so there, and figures of several models hand in `face`, which turns one. Who can die how: `Figure::deaths`, `limp` and `gibs`, and `ActorMoment::dead` drawn: a game whose figures are models hands in `FilmCast::pieces` (what it throws of one blown apart) and `FilmFigure::lo`, `hi`, `torn`, its bodies with marks fall limp and tear by themselves; one with a `put` of its own draws `FilmBody::death`. What is shot: `Footage::flights` (each rocket's way in a recording), and its effects drawn along `Under::vel` and `what->flight`. Title pages, transitions, `movie_has`' lists and the map from above (`movie_map`; M198, M199, M206) need nothing more. | `movie_has <film>`, then `movie_sheet` of a staged scene, a demo from outside and through a player's eyes; `shooters_edge_movie_set_test` | a command |
+| Films from recordings and staged scenes (`movie_play`, FILMS in the menu, M197) | `engine/movie/`, `client/movie/`, `client/window/main_movie.cpp`, `menu/films_page.*` | `ClientModule::film_cast`: its figures with their paces and firing frames, its weapons' shots, its effects; figures of several models hand in `read` and `put`, a recorder's own view `outside`; where its players look is `player_look` (`client/demos/demo_players.hpp`), so a format that sends the body's lean or nothing of its recorder says so there, and figures of several models hand in `face`, which turns one. Who can die how: `Figure::deaths`, `limp` and `gibs`, and `ActorMoment::dead` drawn: a game whose figures are models hands in `FilmCast::pieces` (what it throws of one blown apart) and `FilmFigure::lo`, `hi`, `torn`, its bodies with marks fall limp and tear by themselves; one with a `put` of its own draws `FilmBody::death`, and what flies at `FilmShown::at` along `vel`. What one throws by hand is `FilmShot::thrown`. A figure whose face speaks: `ClientModule::face_marks` (the mouth's line, the jaw's hinge, the neck, in one frame of its model). What is shot: `Footage::flights` (each rocket's way in a recording), and its effects drawn along `Under::vel` and `what->flight`. What a player of the film walks over is taken: `FilmCast::taken`. Title pages, transitions, `movie_has`' lists and the map from above (`movie_map`; M198, M199, M206) need nothing more. | `movie_has <film>`, then `movie_sheet` of a staged scene, a demo from outside and through a player's eyes; `shooters_edge_movie_set_test` | a command |
 
 ## Seeing
 
@@ -123,6 +123,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
 
 ## Fair play
 
@@ -181,21 +182,23 @@ and another did not is on in its own game and off in the others
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
-| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | nothing for the CLI itself; `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
+| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its server (`Spec::server_game_of`) and its word for `--game` (`Spec::game_words`); `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
 ## Nothing to connect: look, and tick it off
 
 These reach a game by themselves once the steps before them are done. Open each once in the new game.
 
-- The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
-  see it: `secli install-skills --path=<an empty folder>`.
+- The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
+  topic that says what each game does gets the new game's line. To see it: `secli install-skills
+  --path=<an empty folder>`.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
 - The hub's own sliders, checkboxes and dropdowns (M226); a game's choices picked by their pictures
   come with its rows (`HubSpec::setting_pictures`).
+- The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the

@@ -8,9 +8,9 @@
 //
 // The list is text, a line each: `ge-files 1`, then `pack <sha256>` (the whole pack's, which a
 // page that holds little of the list fetches instead, since one pack packs smaller than its files
-// one by one), then `<sha256> <bytes> <name>` a file (the name to the end of the line, '/'
-// separated). The same words on every platform, so it is written by the hub and read by the page,
-// and tested natively.
+// one by one; a page that holds more asks for the rest in paks, web/file_pak.hpp), then `<sha256>
+// <bytes> <name>` a file (the name to the end of the line, '/' separated). The same words on every
+// platform, so it is written by the hub and read by the page, and tested natively.
 //
 // A pack's finer files (hub/finer.hpp) are listed the same way at `/content/<pack sha>.finer`, with
 // no pack line, and a line `more` while the hub is still making some.
