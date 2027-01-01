@@ -144,7 +144,7 @@ std::string without_new_game_alias(const std::string& text) {
 // recipe that sleeps, so a game opened by a recipe's line has its configs run at once.
 void run_text(con::Console& c, const std::string& text, const std::string& from = "config") {
   c.past_sleep([&c, &text, &from] {
-    c.append(text, con::Source::local, con::Origin{from, 1});
+    c.append_file(from, from, text);
     for (int n = 0; n < con::kMaxFrames && c.pending(); ++n) c.run();
   });
 }
