@@ -243,7 +243,6 @@ Which which(const Opened& o, const std::string& stem, const std::string& map) {
       w.own.push_back(mounted(o.files, stem + ending, *ref));
   if (!w.player.empty()) {
     const Holder& first = w.player.front();
-    const std::string at(stem_of(first.name));
     const bool shown = content::where_own(o.files, first.name, over).kind != content::OwnKind::none;
     w.player.front().wins = shown;
   }
@@ -496,6 +495,7 @@ int cmd_files(gc::Ctx& ctx) {
   if (!put.empty()) text += "Put in with files add:\n";
   for (const content::AddedPack& p : put) {
     std::vector<std::string> files;
+    files.reserve(p.files.size());
     text += "  " + p.name + " (from " + p.source + ")\n";
     for (const auto& f : p.files) files.push_back((o.keeps / f.path).string());
     added.push_back(json_obj(
@@ -559,6 +559,7 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
                              {"width", json_num(e.width)},
                              {"height", json_num(e.height)}}));
   std::vector<std::string> maps;
+  maps.reserve(l.check.maps.size());
   for (const auto& [map, n] : l.check.maps) maps.push_back(map);
   return {{"game", json_str(l.o.game->id)},
           {"for_maps_alone", strings(maps)},
@@ -582,6 +583,7 @@ std::string check_text(const Looked& l) {
            " of them for something " + std::string(l.o.game->what) + " has\n";
   size_t for_maps = 0;
   std::vector<std::string> maps;
+  maps.reserve(l.check.maps.size());
   for (const auto& [map, n] : c.maps) {
     for_maps += n;
     maps.push_back(map + " (" + std::to_string(n) + ")");

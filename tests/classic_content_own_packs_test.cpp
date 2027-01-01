@@ -90,8 +90,9 @@ struct Quake {
     keeps = root / "id1";
     Bytes wad, pak;
     std::string error;
-    CHECK(ge::vfs::write_wad({{"CONCHARS", 'D', Bytes(128 * 128)}, {"num_0", 'B', sized(24, 24)}},
-                             &wad, &error));
+    CHECK(ge::vfs::write_wad(
+        {{"CONCHARS", 'D', Bytes(size_t{128} * 128)}, {"num_0", 'B', sized(24, 24)}}, &wad,
+        &error));
     CHECK(ge::vfs::write_pak({{"gfx.wad", wad},
                               {"gfx/conback.lmp", sized(320, 200)},
                               {"maps/dm3.bsp", map_with("*lava1")},

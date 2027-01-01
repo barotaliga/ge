@@ -462,7 +462,7 @@ TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   CHECK(title != nullptr);
   odd.width = title->width + 1;
   odd.height = title->height;
-  odd.rgba.assign(size_t(odd.width) * size_t(odd.height) * 4, 7);
+  odd.rgba.assign(size_t(odd.width) * size_t(odd.height) * 4, 255);
   std::vector<uint8_t> extra;
   CHECK(ge::vfs::write_pak({{"gfx/conchars.tga", as::encode_tga(glyphs)},
                             {"gfx/qplaque.tga", as::encode_tga(qplaque, true)},
@@ -476,7 +476,8 @@ TEST(a_picture_file_of_a_menu_pictures_name_stands_in_for_it) {
   CHECK(big != nullptr && big->width == plaque->width * 2 && big->height == plaque->height * 2);
   CHECK(big->rgba[0] == 200 && big->rgba[3] == 0 && big->rgba[7] == 0);  // one texel, two pixels
   const ge::ui::Image* kept = stood.menu.find("ttl_main");
-  CHECK(kept != nullptr && kept->width == title->width * 2 && kept->rgba[0] == 7);
+  CHECK(kept != nullptr && kept->width == title->width * 2 &&
+        kept->rgba != ge::ui::scaled_nearest(*title, 2).rgba && kept->rgba[0] == 255);
 }
 
 TEST(q2_s_menu_pictures_are_read_from_its_pics_folder) {

@@ -263,6 +263,7 @@ class Checker {
       *error = "it holds " + std::to_string(listed.size()) + " files, more than a pack may";
       return false;
     }
+    names.reserve(listed.size());
     for (const vfs::Listed& l : listed)
       names.push_back(is_picture(l.name) && safe_name(l.name) ? std::string(l.name) : "");
     take_wrappers_off(files_, known_, content_, names);

@@ -48,7 +48,7 @@ struct Player {
     Bytes wad, pak, map(200);
     map[0] = 29;
     std::string error;
-    CHECK(ge::vfs::write_wad({{"CONCHARS", 'D', Bytes(128 * 128)}}, &wad, &error));
+    CHECK(ge::vfs::write_wad({{"CONCHARS", 'D', Bytes(size_t{128} * 128)}}, &wad, &error));
     CHECK(ge::vfs::write_pak({{"gfx.wad", wad},
                               {"maps/start.bsp", map},
                               {"progs.dat", Bytes(8)},
