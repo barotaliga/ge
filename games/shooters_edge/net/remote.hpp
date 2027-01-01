@@ -225,6 +225,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   JoinGame join_game;     // which game that server plays, asked beside the join (join_game.hpp)
   std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
   std::string why;        // why it dropped
+  // Why the level's map was nowhere to be had, and what he can do ("": it was, or nobody looked):
+  // said when the window finds no map to draw (map_sites.hpp).
+  std::string map_nowhere;
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
