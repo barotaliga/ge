@@ -28,6 +28,20 @@ namespace shooters_edge::client {
 void rtcw_demo_board(const DemoState& s, DemoBoard& b);  // rtcw_demo_board.cpp
 bool rtcw_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
                std::vector<uint8_t>& out, std::string& error);  // rtcw_trim.cpp
+
+namespace {
+
+// Two players on one side, Axis or Allies: nobody is who only watches.
+bool team_mates(const DemoState& s, int a, int b) {
+  const auto side = [&](int k) -> std::string_view {
+    return k >= 0 && size_t(k) < s.teams.size() ? std::string_view(s.teams[size_t(k)])
+                                                : std::string_view();
+  };
+  return !side(a).empty() && side(a) == side(b);
+}
+
+}  // namespace
+
 constexpr std::string_view kMetadataGames[] = {"rtcw"};
 constexpr const ge::replay::metadata::DemoReader* kMetadata[] = {&kRtcwMetadataReader};
 
@@ -58,6 +72,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .view_between = &rtcw_view_between,
                                       .view_late = &rtcw_view_late,
                                       .make_screen = &make_rtcw_screen,
+                                      .team_mates = &team_mates,
                                       .add_cvars = &add_rtcw_cvars,
                                       .watched = &kRtcwWatchedRow};
 

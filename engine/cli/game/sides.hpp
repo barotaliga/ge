@@ -51,7 +51,9 @@ struct Setting {
   std::vector<std::string> sides;  // side_name's words
   std::vector<std::string> games;  // the games' words, for a CLI of several
 };
-// Every setting of the game `ctx` names (or with `--game=all` of each), on every side.
+inline constexpr const char* kCommandKind = "command";  // `Setting::kind` of one that is no setting
+// Every setting of the game `ctx` names (or with `--game=all` of each), on every side; for
+// `settings search` the commands too.
 bool gather(Ctx& ctx, std::vector<Setting>& out, std::string& note);
 // A row of an answer, and its line.
 std::string found_json(const Ctx& ctx, const Setting& s);

@@ -60,6 +60,7 @@ struct RtcwHudOp {
     fill,
     line,     // `text` in the menu font `font` at `scale`, from `at.x` with its foot on `at.y`
     letters,  // `text` in the console's letters, each `at.w` by `at.h`
+    muted,    // the sign of a muted player (hud/mute_sign.hpp) in `at`
   };
   // The edge of a screen wider than the field it stands against.
   enum class Side : uint8_t { middle, left, right };

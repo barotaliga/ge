@@ -37,7 +37,9 @@
 #include "shooters_edge/games/q1/server/campaign.hpp"
 #include "shooters_edge/games/q1/server/campaign_save.hpp"
 #include "shooters_edge/games/q1/server/qc_server.hpp"
+#include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/labs/solo_bodies.hpp"
+#include "shooters_edge/labs/solo_guests.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
@@ -50,6 +52,7 @@ struct Q1Packs {
   std::vector<uint8_t> content;
   ge::vfs::Pak pak;
   std::unique_ptr<server::BspMap> bsp;
+  SoloGuests guests;  // whose monsters stand in the levels
 
   bool open(const std::string& path, std::string& error) {
     ge::enhance::Source src;
@@ -66,7 +69,8 @@ struct Q1Packs {
       return false;
     }
     m.bsp = std::make_unique<server::BspMap>();
-    return server::read_bsp_map(ge::vfs::pak_file(m.content, *e), name, m.bsp.get(), &out, error);
+    return server::read_bsp_map(ge::vfs::pak_file(m.content, *e), name, m.bsp.get(), &out, error) &&
+           m.guests.dress(out.entities, "q1", error);
   }
 };
 
@@ -78,6 +82,10 @@ class SoloQ1 {
   server::Campaign game;
   server::CampaignOptions options;
   std::string error;
+  SoloHurt hurt;                       // what the levels took off him so far
+  const SoloGuests* guests = nullptr;  // the packs' own, when another game's monsters stand in
+
+  int swapped() const { return guests != nullptr ? guests->swapped : 0; }
 
   // A new game of ours on `map`, single player, at `skill`.
   bool begin(const std::string& map, int skill, uint32_t seed, server::MapLoader load, void* ctx,
@@ -193,6 +201,7 @@ class SoloQ1 {
     me.held = p.movetype == sh::kMovetypeNone;
     me.gun = carried.weapon;
     if (me.ground && p.groundentity > 0) me.on = p.groundentity;
+    hurt.see(v, struck_by(*s));
     return true;
   }
 
@@ -314,8 +323,11 @@ class SoloQ1 {
     sb::SoloThing t = row(s, e, Kind::foe);
     if (arsenal.monster != nullptr && arsenal.monster(model) == 3) t.kind = Kind::ally;
     t.keep_off = arsenal.keep_off != nullptr ? arsenal.keep_off(model) : 0;
+    if (const sb::BotArsenal& other = bots::q2_arsenal(); t.keep_off <= 0 && other.keep_off)
+      t.keep_off = other.keep_off(model);  // a guest of Quake II's (solo_guests.hpp)
     t.blast_only = arsenal.blast_only != nullptr && arsenal.blast_only(model);
     t.awake = entity(s, e, "enemy") != 0;
+    if (t.sort == "monster_lent") t.sort = text(s, e, "lent");  // a guest by its own name
     bodies_.things.push_back(t);
   }
 
@@ -524,6 +536,14 @@ class SoloQ1 {
     const bool out = s != nullptr && over != nullptr &&
                      ge::quakec::as_float(s->q.vm.globals[static_cast<size_t>(over->offset)]) != 0;
     return out ? sb::SoloEnd::out : sb::SoloEnd::plays_on;
+  }
+
+  // Whose blow the rules dealt last (an entity's number).
+  [[nodiscard]] int32_t struck_by(server::QcServer& s) const {
+    const ge::quakec::Def* by = ge::quakec::find_global(progs, "damage_attacker");
+    if (by == nullptr) return -1;
+    return ge::quakec::entity_number(
+        s.q.vm, static_cast<int32_t>(s.q.vm.globals[static_cast<size_t>(by->offset)]));
   }
 
   size_t entered_ = 0;

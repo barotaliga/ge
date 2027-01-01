@@ -283,7 +283,7 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
         else {
           r.asked = "watch " + a.rest(0);
           r.asked_at_s = steady_s();
-          c.print(remote_status(r));
+          c.print(r.active ? remote_status(r) : "asking to watch " + a[1]);
         }
       });
   con.set_command_related("watch", "tv_streamport");

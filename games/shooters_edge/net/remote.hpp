@@ -321,6 +321,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // A console setting's value by name, for a server's setting bans (Q2ClientConfig::setting);
   // set by add_remote_commands to the window's console.
   std::function<std::string(const std::string& name)> setting;
+  // `watch` in a game whose servers have no stream of their own: our TV's broadcast at this
+  // address, watched as `-tv` watches it; set by the window (null: none can be).
+  std::function<bool(const std::string& node)> watch_tv;
   // True while the window plays a level it hosts itself; set by the window (null: never).
   std::function<bool()> own_level;
   // A setting only the window writes, set by name where the game loaded has it.
@@ -437,7 +440,9 @@ int64_t remote_size_by_share(int64_t got, int percent);
 
 // Watches the broadcast at `address` ("host:port": a stream port, our TV node's or a relay's;
 // qw_watch.hpp) as `name`: drawn as a joined game is, its frames as they come, no hands.
-// False with the reason when the address does not read or cannot be reached.
+// A game with no stream of its own has our TV's played by the window (`Remote::watch_tv`): true,
+// and nothing joined here. False with the reason when the address does not read or cannot be
+// reached.
 bool remote_watch(Remote& r, const std::string& address, const std::string& name,
                   const std::string& password, std::string& error);
 

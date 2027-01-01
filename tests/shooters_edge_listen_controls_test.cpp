@@ -191,11 +191,33 @@ TEST(held_parts_move_a_short_tap_by_its_length) {
   con.key("up", false, ge::console::BindMode::game, t0 + 52 * kMs);
   con.run();
   CHECK(cl::button_moves(c, t0 + 64 * kMs).part.forward == 0.25f);
-  // Off (every other game's keys), a key held at the read moves whole.
-  c.held_parts = false;
+  // A recorded frame played faster than it was made: its keys' times count back from its end, also
+  // those before the last real read.
   con.key("w", true, ge::console::BindMode::game, t0 + 70 * kMs);
   con.run();
-  CHECK(cl::read_controls(cl::button_moves(c, t0 + 72 * kMs), in, c).forward == 800);
+  const auto play = [&](int64_t at_ms, int64_t long_ms) {
+    c.played_at_ns = t0 + at_ms * kMs;
+    c.played_long_ns = long_ms * kMs;
+    return cl::button_moves(c).part.forward;
+  };
+  CHECK(play(80, 16) == 0.625f);  // down 10 ms before the end
+  CHECK(play(81, 16) == 1);       // held all through a frame that took 1 ms here
+  con.key("w", false, ge::console::BindMode::game, t0 + 76 * kMs);
+  con.run();
+  CHECK(play(82, 16) == 0.625f);  // let go 6 ms before the end, 5 before the last read
+  CHECK(play(83, 16) == 0);
+  con.key("w", true, ge::console::BindMode::game, t0 + 80 * kMs);
+  con.run();
+  CHECK(play(84, 16) == 0.25f);
+  c.played_at_ns = c.played_long_ns = 0;  // the play-back over, the key still down: real time again
+  con.key("w", false, ge::console::BindMode::game, t0 + 88 * kMs);
+  con.run();
+  CHECK(cl::button_moves(c, t0 + 100 * kMs).part.forward == 0.25f);
+  // Off (every other game's keys), a key held at the read moves whole.
+  c.held_parts = false;
+  con.key("w", true, ge::console::BindMode::game, t0 + 110 * kMs);
+  con.run();
+  CHECK(cl::read_controls(cl::button_moves(c, t0 + 112 * kMs), in, c).forward == 800);
   con.key("w", false);
   con.run();
 }

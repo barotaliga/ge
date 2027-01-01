@@ -7,6 +7,7 @@
 #include "console/report.hpp"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -144,6 +145,13 @@ std::string set_json(const ReportSet& s) {
 
 }  // namespace
 
+const ReportCommand* Report::find_command(std::string_view name) const {
+  const std::string n = lower(name);
+  for (const ReportCommand& c : commands)
+    if (c.name == n || std::find(c.names.begin(), c.names.end(), n) != c.names.end()) return &c;
+  return nullptr;
+}
+
 const ReportSetting* Report::find(std::string_view name) const {
   const std::string n = lower(name);
   for (const ReportSetting& s : settings)
@@ -197,6 +205,12 @@ Report make_report(const Console& c) {
     if (r.problems.size() == kProblems) break;
     r.problems.push_back({p.where.file, p.what, p.next, p.where.line});
   }
+  std::map<std::string, std::vector<std::string>> spelled;
+  for (const auto& [name, command] : c.command_synonyms()) spelled[command].push_back(name);
+  for (const auto& [name, command] : c.commands())
+    r.commands.push_back({name, command.help, command.values, spelled[name]});
+  for (const TraceRan& x : c.trace().commands_run())
+    r.ran.push_back({x.name, x.text, x.from.file, x.from.line});
   return r;
 }
 
@@ -223,7 +237,7 @@ std::string setting_json(const ReportSetting& x) {
 }
 
 std::string report_json(const Report& r) {
-  std::vector<std::string> reads, settings, binds, aliases, problems;
+  std::vector<std::string> reads, settings, binds, aliases, problems, commands, ran;
   for (const ReportRead& x : r.reads)
     reads.push_back(json_obj({{"name", json_str(x.name)},
                               {"path", json_str(x.path)},
@@ -243,13 +257,27 @@ std::string report_json(const Report& r) {
                                  {"line", json_num(x.line)},
                                  {"what", json_str(x.what)},
                                  {"next", json_str(x.next)}}));
+  commands.reserve(r.commands.size());
+  for (const ReportCommand& x : r.commands)
+    commands.push_back(json_obj({{"name", json_str(x.name)},
+                                 {"help", json_str(x.help)},
+                                 {"values", json_str(x.values)},
+                                 {"names", json_strs(x.names)}}));
+  ran.reserve(r.ran.size());
+  for (const ReportRan& x : r.ran)
+    ran.push_back(json_obj({{"name", json_str(x.name)},
+                            {"text", json_str(x.text)},
+                            {"file", json_str(x.file)},
+                            {"line", json_num(x.line)}}));
   return json_obj({{"settings_report", "1"},
                    {"game", json_str(r.game)},
                    {"reads", json_arr(reads)},
                    {"settings", json_arr(settings)},
                    {"binds", json_arr(binds)},
                    {"aliases", json_arr(aliases)},
-                   {"problems", json_arr(problems)}});
+                   {"problems", json_arr(problems)},
+                   {"commands", json_arr(commands)},
+                   {"ran", json_arr(ran)}});
 }
 
 bool read_report(std::string_view text, Report& out, std::string& error) {
@@ -308,14 +336,34 @@ bool read_report(std::string_view text, Report& out, std::string& error) {
   for (const JsonNode& n : list_of(root, "problems"))
     out.problems.push_back(
         {text_of(n, "file"), text_of(n, "what"), text_of(n, "next"), int_of(n, "line")});
+  for (const JsonNode& n : list_of(root, "commands"))
+    out.commands.push_back(
+        {text_of(n, "name"), text_of(n, "help"), text_of(n, "values"), strings_of(n, "names")});
+  for (const JsonNode& n : list_of(root, "ran"))
+    out.ran.push_back(
+        {text_of(n, "name"), text_of(n, "text"), text_of(n, "file"), int_of(n, "line")});
   return true;
 }
 
 bool answer_lines(Console& con, const std::string& file) {
   std::ifstream in(std::filesystem::path(std::u8string(file.begin(), file.end())));
   if (!in) return false;
-  for (std::string line; std::getline(in, line);) con.execute(line);
+  for (std::string line; std::getline(in, line);)
+    if (line == kNothingSaved)
+      hold_saves(con);
+    else
+      con.execute(line);
   return true;
+}
+
+void hold_saves(Console& con) {
+  con.hold_files();
+  // A game's own save command may write past the console.
+  constexpr std::array<std::string_view, 3> kSaves = {"cfg_save", "cfg_save_game", "writeconfig"};
+  for (const std::string_view name : kSaves)
+    if (con.has_command(name) && con.gate_of(name) == nullptr)
+      con.gate_command(name, {.owner = "a config tried",
+                              .why = "Nothing is saved while a config is only tried."});
 }
 
 void register_report_command(Console& con) {

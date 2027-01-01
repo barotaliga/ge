@@ -8,6 +8,7 @@
 #include "console/trace.hpp"
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <system_error>
 #include <utility>
@@ -21,6 +22,12 @@ namespace ge::console {
 namespace {
 
 constexpr size_t kByLetters = 48;  // of the command that set it, as printed
+
+// What a config is made of, each told by the trace, the binds, the aliases or the reads.
+constexpr std::array<std::string_view, 21> kConfigLines = {
+    "set",  "seta",     "setu",       "sets",  "setinfo",   "serverinfo", "unset",
+    "bind", "unbind",   "unbindall",  "alias", "tempalias", "unalias",    "unaliasall",
+    "exec", "cfg_load", "cfg_report", "echo",  "_echo",     "wait",       "if"};
 
 bool same_text(std::string_view a, std::string_view b) {
   double x = 0, y = 0;
@@ -96,6 +103,15 @@ void Trace::read(TraceRead r) {
   if (reads_.size() <= kTraceReads) return;
   reads_.pop_front();
   ++dropped_reads_;
+}
+
+void Trace::ran(const std::string& name, const Args& line) {
+  const std::string& file = line.where.file;
+  if (line.source != Source::local || file.empty() || file == kTypedLine || file == kCommandLine ||
+      ran_.size() >= kTraceRan ||
+      std::find(kConfigLines.begin(), kConfigLines.end(), name) != kConfigLines.end())
+    return;
+  ran_.push_back({name, line.raw, line.where});
 }
 
 void Trace::keep(const std::string& name, TraceSet s) {

@@ -636,6 +636,9 @@ delay to viewers who join at 0, 4 and 8 seconds: a late viewer's catch-up is 0.7
 viewer's stream plays to the same end (every player, his frags and name, every entity) with the
 chat in it.
 
+In a game whose servers have no stream of their own (every one but QuakeWorld), `watch <host>:<port>`
+plays our TV's broadcast at that address, as `-tv` does at the start; `stopdemo` leaves it.
+
 Our client watches a broadcast with `watch <host>:<port> [password]` in the console
 (`games/shooters_edge/games/q1/net/qw_watch.hpp`): it asks as a relay asks, answers a challenge, and
 hands the records to the demo reader a whole frame at a time, so the window draws the match as it
