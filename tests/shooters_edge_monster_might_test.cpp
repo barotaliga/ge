@@ -21,6 +21,7 @@
 #include "quakec/entity_text.hpp"
 #include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/labs/lent_monsters_sample.hpp"
+#include "shooters_edge/profiles/monster_lands.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
 
@@ -56,7 +57,26 @@ Told told(std::string_view classname, std::string_view played, std::string_view 
   return t;
 }
 
+// `harm` brings as much of `now`'s damage to the player as `was`'s, or is as much as a hit may be.
+bool as_hard(float harm, const gc::MonsterMight& now, const gc::MonsterMight& was) {
+  const float want = was.harm * pf::monster_lands(was.name);
+  const float got = harm * now.harm * pf::monster_lands(now.name);
+  return near(got, want, 0.02f) || (near(harm, pf::kHardestMatch, 0.0001f) && got < want);
+}
+
 }  // namespace
+
+TEST(a_guest_whose_shots_all_land_hits_for_less) {
+  // A sniper in a flyer's place: nearly all it fires lands, hardly any of the flyer's bolts do.
+  gc::MonsterMight sniper{"ai_sniper", {1, 1, 1, 1}, 30, false};
+  const gc::MonsterMight flyer = pf::monster_might("monster_flyer");
+  CHECK(near(pf::match_guest(sniper, flyer, 1).harm, flyer.harm / 30 * 0.14f / 0.67f, 0.001f));
+  CHECK(pf::monster_lands("monster_knight") == pf::kLandsUsually);
+  // A rocket now and then in place of one that never stops: twice its points and no more.
+  const gc::MonsterMatch m =
+      pf::match_guest(pf::monster_might("monster_chick"), pf::monster_might("monster_shalrath"), 1);
+  CHECK(m.harm == pf::kHardestMatch);
+}
 
 TEST(the_tables_come_to_these_numbers) {
   struct Row {
@@ -124,8 +144,8 @@ TEST(every_monster_in_anothers_place_is_told_to_be_as_hard) {
       }
       pairs++;
       const gc::MonsterMight was = pf::monster_might(p.classname), now = pf::monster_might(t.name);
-      CHECK_MSG(t.health == (now.mends ? 0 : was.health[1]), std::string(p.classname));
-      CHECK_MSG(near(t.harm * now.harm, was.harm, 0.02f), std::string(p.classname));
+      CHECK_MSG(t.health == was.health[1], std::string(p.classname));
+      CHECK_MSG(as_hard(t.harm, now, was), std::string(p.classname));
       const Told off = told(p.classname, played, to, false);
       CHECK_MSG(off.name == t.name && off.health == 0 && off.harm == 0, std::string(p.classname));
     }
@@ -138,10 +158,12 @@ TEST(every_monster_in_anothers_place_is_told_to_be_as_hard) {
   CHECK(told("monster_soldier", "q1", "q1", true).harm == 0);
   // Another game's map keeping its own monsters: as hard as the played game's they stand for.
   const Told kept = told("monster_soldier", "q1", "q2", true);
-  CHECK(kept.name == "monster_soldier" && kept.health == 30 && near(kept.harm, 0.5f));
-  // Quake's zombie is whole again after every hit: it keeps the health a rocket brings down.
+  CHECK(kept.name == "monster_soldier" && kept.health == 30);
+  CHECK(near(kept.harm, 0.5f * 0.16f / 0.065f));
+  // Quake's zombie is whole again after every hit: what it may be given back before it stays down.
   const Told ghoul = told("monster_parasite", "q2", "q1", true);
-  CHECK(ghoul.name == "monster_zombie" && ghoul.health == 0 && ghoul.harm > 0);
+  CHECK(ghoul.name == "monster_zombie" &&
+        ghoul.health == pf::monster_might("monster_parasite").health[1] && ghoul.harm > 0);
 }
 
 TEST(a_lent_monster_is_told_to_be_as_hard_as_the_one_it_stands_for) {
@@ -153,7 +175,7 @@ TEST(a_lent_monster_is_told_to_be_as_hard_as_the_one_it_stands_for) {
     CHECK(t.name == pf::kLentMonster && !t.was.empty());
     const gc::MonsterMight was = pf::monster_might(t.was);
     CHECK(t.health == was.health[1]);
-    CHECK(near(t.harm * gc::lent_might(row).harm, was.harm, 0.02f));
+    CHECK(as_hard(t.harm, gc::lent_might(row), was));
     CHECK(told("monster_army", played, "rtcw", false).harm == 0);
   }
   shooters_edge::server::lend_monsters("rtcw", nullptr);

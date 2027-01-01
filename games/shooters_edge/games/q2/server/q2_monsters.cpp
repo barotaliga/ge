@@ -390,7 +390,14 @@ void as_hard_as_told(Q2Server& s, Q2Monster& m) {
   const ge::bsp::Entity& keys = s.map->entities[size_t(e.block)];
   const int health = std::atoi(keys.get(std::string(gc::kMatchHealthKey)).c_str());
   const auto harm = static_cast<float>(std::atof(keys.get(std::string(gc::kMatchHarmKey)).c_str()));
-  if (health > 0) e.health = e.max_health = health;
+  if (health > 0) {
+#if SE_BUILT_Q1
+    if (q1_mind::gets_up(kind(m).classname)) {
+      m.mends_left = health;
+    } else
+#endif
+      e.health = e.max_health = health;
+  }
   if (harm > 0) m.match_harm = harm;
 }
 }  // namespace

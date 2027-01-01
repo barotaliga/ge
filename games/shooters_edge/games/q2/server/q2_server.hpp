@@ -240,6 +240,9 @@ struct Q2Monster {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by
   // One in another's place under classic remix (`cr_monsters_match`): what each of its hits is
   // worth, times its own points, and what the last came short of a whole one.
   float match_harm = 1, match_left = 0;
+  // What one that gets up whole from every hit may be given back before it stays down: the health
+  // of the one it stands for; -1 without end.
+  int mends_left = -1;
   // One of Quake's knocked down (q1_monster_mind.hpp, `kKnockdown`): the step of it (0 up), and
   // till when any hit it feels does it.
   int down_step = 0;
@@ -470,6 +473,7 @@ struct Q2Player {  // NOLINT(clang-analyzer-optin.performance.Padding): few, by 
   // cry's time, the water level at the last frame's end, the rebreather's breath in turn.
   int frame_damage = 0;
   int killing_blow = 0;  // the points of the blow that killed him (his gibs' throw)
+  int struck_by = -1;    // whose blow last hurt him: a map entity, -1 no monster's (for the labs)
   double pain_sound_at = -100;
   int old_water_level = 0;
   bool breath_second = false;
