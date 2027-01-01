@@ -325,7 +325,7 @@ sesv --scale=/srv/se/scaling.cfg # the file somewhere else
 - **The hub runs with them** (`scale_hub`, docs/hub.md): a web page on `scale_hub_port` with every
   game here to join, the matches to watch and the recordings to play, with no server running too.
   A join from it wakes a server like any other. Its own settings are in `hub.cfg` beside
-  `scaling.cfg`. Without that file it gives nobody the games' own files, only what is free to give.
+  `scaling.cfg`. Without that file it gives nobody the games' own files: a visitor uses their own copy.
 - **A TV, a forwarder and a proxy** (`engine/server/scale_beside.hpp`) for a game that has them, each
   when its port is set. A TV stands beside a server from the first person on it until it ends, so
   many can watch; the server that ends with only its TV left does end. The forwarder (for players
