@@ -42,7 +42,7 @@
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
 // ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
-// ge:keywords map-version accept accept_pack wanted-version by-name %m
+// ge:keywords map-version accept accept_pack wanted-version by-name
 // ge:keywords sv_map_repo_keep map_repo_trim map_repo_played least-recently-played kept-book
 // ge:skill shooter net
 // ge:test tests/shooter_map_repo_test.cpp
