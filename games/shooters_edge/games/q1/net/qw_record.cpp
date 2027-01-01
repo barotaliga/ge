@@ -314,6 +314,7 @@ void mvd_events(QwServer& s, MultiviewRecorder& r) {
         m.floats = {ev.origin.x, ev.origin.y, ev.origin.z};
         break;
       case sv::EventKind::point_effect: {
+        if (ev.text == sv::kHitDealt) continue;  // one player's own hits: no viewer reads them
         // A named effect reaches a QuakeWorld client only as the temporary entity of its name.
         uint8_t kind = 0;
         if (!sv::qw_temp_entity(ev.text, kind)) {

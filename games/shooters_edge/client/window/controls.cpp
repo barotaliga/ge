@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
 
 namespace shooters_edge::client {
@@ -94,6 +95,16 @@ void weapon_moves(ControlSettings& c, std::span<const std::string_view> game_gro
   choice_moves(c.choice, s, m);
   group_moves(c.groups, s, t, m);
   quick_moves(c.quick, s, t, m);
+}
+
+ge::shooter::KeyFooting key_footing(const hud::Status& s, std::string_view game,
+                                    std::string_view body, bool watching, int level) {
+  const ge::shooter::BodyBoxes* boxes = ge::shooter::body_boxes(body.empty() ? game : body);
+  const bool plays = !s.dead && !s.free_spectator && !watching;
+  // Waist-deep he swims, and the key takes him down.
+  return {.plays = plays,
+          .crouches = plays && boxes != nullptr && boxes->crouches && s.water_level < 2,
+          .level = level};
 }
 
 bool fire_held(const ControlSettings& c) {

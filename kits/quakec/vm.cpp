@@ -194,6 +194,7 @@ bool execute(Vm& vm, int32_t fn) {
   vm.statement = -1;
   int32_t st = enter(vm, fn, -1);
   if (st < 0) return false;
+  if (fn == vm.watch.fn) vm.watch.enter(vm);
   if constexpr (kTraced) {
     if (t->enter != nullptr) t->enter(t->ctx, vm, fn, vm.depth);
   }
@@ -280,6 +281,7 @@ bool execute(Vm& vm, int32_t fn) {
         if constexpr (kTraced) {
           if (t->leave != nullptr) t->leave(t->ctx, vm, vm.function, vm.depth);
         }
+        if (vm.function == vm.watch.fn) vm.watch.leave(vm);
         next = leave(vm);
         if (vm.depth == entry_depth) {
           vm.statement = next;
@@ -496,6 +498,7 @@ bool execute(Vm& vm, int32_t fn) {
         }
         next = enter(vm, callee, st);
         if (next < 0) GE_QC_NEXT;
+        if (callee == vm.watch.fn) vm.watch.enter(vm);
         if constexpr (kTraced) {
           if (t->enter != nullptr) t->enter(t->ctx, vm, callee, vm.depth);
         }
@@ -592,6 +595,7 @@ void create_vm(Vm& vm, const Progs& progs, const VmLimits& limits) {
   vm.zone.assign(kZoneStrings, std::string());
   vm.zone_used.assign(kZoneStrings, 0);
   vm.words = Words{};
+  vm.watch = Watch{};
   vm.profile.assign(progs.functions.size(), FunctionProfile{});
   vm.statements_run = 0;
   vm.fault = Fault{};
