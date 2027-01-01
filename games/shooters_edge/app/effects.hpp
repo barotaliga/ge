@@ -95,8 +95,8 @@ inline constexpr double kGameShotReachM = 5, kGameBlastReachM = 8.75;
 // have a boost of their own already; what has no group (a monster's spit, a lightning bolt, a
 // tracer's flick) was tuned beside the dim ones. The light's near end is widened to kBoldNearM, so
 // the floor straight under it keeps its picture while the room three metres off takes it whole.
-inline constexpr double kBoldFlight = 5, kBoldBlast = 2.5, kBoldMuzzle = 2.2, kBoldPower = 2.5,
-                        kBoldThings = 3, kBoldOther = 2.2, kBoldNearM = 1.1;
+inline constexpr double kBoldFlight = 5, kBoldBlast = 4.5, kBoldMuzzle = 2.2, kBoldPower = 4,
+                        kBoldThings = 2.5, kBoldOther = 3.5, kBoldNearM = 1.1;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 
