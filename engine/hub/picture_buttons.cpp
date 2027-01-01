@@ -1,7 +1,8 @@
 // The controls over the picture, defined (picture_buttons.hpp).
 //
 // ge:summary The controls over the hub's picture defined: sound, theatre, fullscreen; the finer row
-// ge:keywords hub picture-buttons theatre fullscreen finer sound-button volume picture_tools playbar
+// ge:keywords hub picture-buttons theatre fullscreen finer sound-button
+// ge:keywords volume picture_tools playbar
 // ge:skill net
 // ge:test tests/hub_watch_test.cpp
 #include "hub/picture_buttons.hpp"
