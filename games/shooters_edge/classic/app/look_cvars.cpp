@@ -51,7 +51,7 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .min = 0,
             .max = 4,
             .values = "0: none; 0..4: that many times the classic's (0.2 the default)",
-            .related = "r_fx_lights_reach"},
+            .related = "r_fx_lights_reach r_fx_lights_bold"},
            &picture.fx_lights));
   ge::classic::classic_mode(
       bind(cv,
@@ -66,6 +66,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
             .related = "r_fx_lights r_shadows_live"},
            &picture.fx_lights_reach),
       "1");
+  bind(cv,
+       {.name = "r_fx_lights_bold",
+        .flags = gc::kArchive,
+        .help = "How boldly rockets, shots, explosions, gun flashes and powerups light the room, "
+                "where the rooms are lit live: bright enough that players and items throw long "
+                "shadows as one goes by.",
+        .min = 0,
+        .max = 1,
+        .values = "0: a faint glow (as every competition ruleset has it); 0.5: half way; 1: bold "
+                  "light and shadows (the default)",
+        .related = "r_fx_lights r_living r_shadows_live"},
+       &picture.fx_lights_bold);
   ge::classic::classic_mode(gr::add_blast_cvars(cv, picture.smoke_speed, gc::kArchive));
   bind(cv,
        {.name = "r_explosions_bend",
