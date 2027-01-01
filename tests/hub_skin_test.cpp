@@ -271,6 +271,42 @@ TEST(hub_skin_a_server_that_names_no_game_is_the_one_whose_content_holds_its_map
   CHECK(skin_game(hs, nullptr, s).empty());
 }
 
+TEST(hub_skin_a_game_the_hub_leaves_out_has_its_content_never_asked) {
+  HubSpec hs = spec();
+  std::vector<std::string> asked;
+  const auto skin = hs.stills.skin;
+  const auto key = hs.stills.key;
+  hs.stills.skin = [&](std::string_view at, std::string_view game, GameSkin& out) {
+    asked.emplace_back(game);
+    return skin(at, game, out);
+  };
+  hs.stills.look = [&](std::string_view, std::string_view game, CardLook&) {
+    asked.emplace_back(game);
+    return false;
+  };
+  hs.stills.key = [&](std::string_view at, std::string_view game, std::string_view map, int w,
+                      int h) {
+    asked.emplace_back(game);
+    return key(at, game, map, w, h);
+  };
+  StillsConfig c;
+  c.thread = false;
+  c.left_out = {"q1", "q2"};
+  const Stills stills(hs.stills, c);
+  const Poller p;
+  Answer a;
+  a.type = "text/html";
+  a.body = "<!doctype html>\n<html lang=\"en\"><head></head><body><header></header></body></html>";
+  dress_page(a, p, hs, &stills, "/leaders");
+  CHECK(has(a.body, "<html class=\"skin s-q3\""));  // the first game shown, not the first known
+  Status s;
+  s.mode = "ffa";
+  s.map = "dm3";
+  CHECK(skin_game(hs, &stills, s).empty());
+  CHECK(!asked.empty());
+  for (const std::string& g : asked) CHECK_MSG(g == "q3", g);
+}
+
 TEST(hub_skin_without_the_content_the_pages_are_plain) {
   Poller p;
   p.nodes = {server(1, "q1", "dm6", "ann")};

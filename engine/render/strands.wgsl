@@ -266,8 +266,10 @@ fn fs_gas(in: GasOut) -> Pixel {
   let age = mix(in.ages.x, in.ages.y, k);
   var hot = exp(-age / l.glow_s);
   if (l.burns > 0.5) {
-    // A flame ends: drawn in to a point that leaps to and fro, and the smoke starts from there.
-    let leap = 1.0 + 0.22 * sin(frame.time.x * 97.0) + 0.16 * sin(frame.time.x * 41.0 + 1.3);
+    // A flame ends: drawn in to a point that leaps to and fro, and the smoke starts from there. By
+    // the gas's own clock, so it slows with a slowed scene, and a few times a second: faster than
+    // a film's pictures follow, it would only flicker.
+    let leap = 1.0 + 0.1 * sin(strands.now * 23.0) + 0.06 * sin(strands.now * 37.0 + 1.3);
     let left = clamp(1.0 - age / (1.7 * l.glow_s * leap), 0.0, 1.0);
     hot *= left * left;
   }

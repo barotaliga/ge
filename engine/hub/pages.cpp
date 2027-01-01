@@ -16,10 +16,12 @@
 
 #include "hub/api.hpp"
 #include "hub/board.hpp"
+#include "hub/controls.hpp"
 #include "hub/files_page.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/pick_window.hpp"
 #include "hub/picture_buttons.hpp"
 #include "hub/radar.hpp"
 #include "hub/relay_demos.hpp"
@@ -183,7 +185,7 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
   h += "<tr class=\"cols\"><th>name</th><th>" + html_escape(spec.score) + "</th><th>ping</th></tr>";
   const std::vector<const gn::StatusPlayer*> rows = ranked(spec, s);
   for (const gn::StatusPlayer* p : rows) {
-    std::string name = letters_html(skin, p->name);
+    std::string name = "<span class=\"who\">" + letters_html(skin, p->name) + "</span>";
     if (!p->team.empty()) name += " <small>" + html_escape(p->team) + "</small>";
     if (p->flags & gn::kPlayerBot) name += " <small class=\"bot\">bot</small>";
     // The score on the player's colour: his own, or his team's.
@@ -334,6 +336,8 @@ std::string ways_in(const HubSpec& spec, const gn::Status& s, const std::string&
 }
 
 Answer html(int code, std::string body, int max_age_s) {
+  if (const size_t end = body.find("</head>"); end != body.npos && has_controls(body))
+    body.insert(end, controls_tag());
   Answer a;
   a.code = code;
   a.type = "text/html";
@@ -374,7 +378,7 @@ std::string html_escape(std::string_view raw) {
 
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
                          int64_t now_us, const Stills* stills, bool watch_any,
-                         std::string_view game) {
+                         std::string_view game, bool has_player) {
   std::vector<std::pair<int64_t, const HubNode*>> live, empty;
   int people = 0, broadcasts = 0;
   std::set<std::string> games;  // the games on now: a tab each, and their looks on the page
@@ -416,8 +420,8 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
        sum_count(static_cast<size_t>(broadcasts), " broadcast", " broadcasts") + "</p>";
   h += stills ? "<section class=\"cards shots\">\n" : "<section class=\"cards\">\n";
   for (const auto& r : live)
-    h += card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills,
-              watch_any);
+    h += card(spec, *r.second, has_player && poller_page_forward(p, r.second->address) != nullptr,
+              stills, watch_any);
   h += "</section>";
   if (live.empty()) {
     const std::string word = game_word(spec, game);
@@ -433,7 +437,8 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
       const std::string addr = gn::to_string(r.second->address);
       h += "<li><b>" + html_escape(s.name) + "</b> " + html_escape(s.mode) + " · " +
            html_escape(s.map) + " · <code>" + html_escape(addr) + "</code><p class=\"act\">" +
-           ways_in(spec, s, addr, poller_page_forward(p, r.second->address) != nullptr) +
+           ways_in(spec, s, addr,
+                   has_player && poller_page_forward(p, r.second->address) != nullptr) +
            "</p></li>";
     }
     h += "</ul>";
@@ -449,7 +454,7 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
 }
 
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, const Stills* stills,
-                         std::string_view target, bool watch_any) {
+                         std::string_view target, bool watch_any, bool has_player) {
   struct Row {
     const gn::StatusPlayer* player;
     const HubNode* node;
@@ -516,8 +521,10 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, c
       gn::parse_address(query_param(target, "card"), at) ? poller_find(p, at) : nullptr;
   if (shown && shown->have && shown->kind == gn::NodeKind::game) {
     const std::string shut = here + (of_game.empty() ? "" : "?" + of_game);
-    h += "<div class=\"over\"><a class=\"shut\" href=\"" + shut + "\" aria-label=\"Close\"></a>" +
-         card(spec, *shown, poller_page_forward(p, at) != nullptr, stills, watch_any) + "</div>";
+    h +=
+        "<div class=\"over\"><a class=\"shut\" href=\"" + shut + "\" aria-label=\"Close\"></a>" +
+        card(spec, *shown, has_player && poller_page_forward(p, at) != nullptr, stills, watch_any) +
+        "</div>";
     if (std::string g = skin_game(spec, stills, shown->status); stills && stills->skin(g))
       worn.insert(std::move(g));
   }
@@ -706,7 +713,7 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   }
   if (Answer a; radar_answer(site.archive, spec, target, a)) return a;
   if (Answer a; watch_answer(p, spec, target, now_us, site, a)) return a;
-  if (Answer a; settings_answer(spec, target, a)) return a;
+  if (Answer a; settings_answer(spec, target, a, site)) return a;
   if (Answer a; files_answer(spec, site, target, a)) return a;
   std::string path = target_path(target);
   if (path == "/v1" || path.rfind("/v1/", 0) == 0)
@@ -716,17 +723,25 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   if (path == "/" || path.empty()) {
     return html(200,
                 servers_page(p, spec, query_param(target, "mode"), now_us, site.stills, site.relays,
-                             query_param(target, "game")),
+                             query_param(target, "game"), player_built(site, spec)),
                 kPageRefreshS);
   }
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
   if (Answer a; skin_answer(site.stills, path, a)) return a;
+  if (Answer a; pick_answer(site.picks, path, a)) return a;
   if (path == "/players")
-    return html(200, players_page(p, spec, now_us, site.stills, target, site.relays),
-                kPageRefreshS);
+    return html(
+        200,
+        players_page(p, spec, now_us, site.stills, target, site.relays, player_built(site, spec)),
+        kPageRefreshS);
   if (path == "/style.css") {
     Answer a = html(200, hub_stylesheet(), 3600);
     a.type = "text/css";
+    return a;
+  }
+  if (path == "/controls.js") {
+    Answer a = html(200, std::string(controls_script()), 3600);
+    a.type = "text/javascript";
     return a;
   }
   const std::string kBoard = "/scoreboard/";

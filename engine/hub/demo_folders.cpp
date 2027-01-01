@@ -14,6 +14,7 @@
 #include <optional>
 
 #include "core/inflate.hpp"
+#include "replay/stream.hpp"
 
 namespace ge::hub {
 
@@ -92,6 +93,11 @@ int demo_folders_scan(DemoFolders& f, Archive& a, const HubSpec& spec, int64_t n
         if (fs::exists(ged, e2)) continue;
       }
       std::optional<std::vector<uint8_t>> bytes = read_all(p);
+      if (bytes && kind == 1 && now_s - time < f.open_s && p.extension() != ".inputs" &&
+          !ge::replay::read_trailer(*bytes)) {
+        seen = {};  // no end yet: most likely still recorded
+        continue;
+      }
       std::string error;
       if (bytes && kind == 2) {
         if (p.extension() == ".gz") {

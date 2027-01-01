@@ -43,7 +43,7 @@ std::string ways_in(const HubSpec& spec, const net::Status& s, const std::string
 // The link that saves the recording at `href` as a glyph (a tray and an arrow into it); its word is
 // the tooltip and what a screen reader says.
 std::string save_glyph(const std::string& href);
-// An HTML answer, cacheable for `max_age_s`.
+// An HTML answer, cacheable for `max_age_s`; a page with a control gets its script (controls.hpp).
 Answer html(int code, std::string body, int max_age_s);
 // Whether a page can play a match on any map of the hub's (the bar's Play).
 bool plays_maps(const HubSpec& spec);
