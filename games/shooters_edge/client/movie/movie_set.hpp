@@ -1,7 +1,7 @@
 // SCENES A FILM MAKES ITSELF (docs/movies.md): a level with nobody in it, and the game's own
 // figures put on it by the film.
 //
-// - THE LEVEL is one moment of the game's own server run on the map alone (`record_set`): the
+// - THE LEVEL is one moment of the game's own server run on the map alone (record_set.hpp): the
 //   server is played for `kSetS` with no socket and nobody in it, recorded to a file, and that
 //   recording's last frame is what stands there: its items, its lights, its doors. So a set is
 //   whatever the game itself puts on the map, and is drawn as any recording is.
@@ -12,7 +12,7 @@
 //   told: an explosion's message, a missile's entity on its way, a sound started.
 //
 // ge:summary A film's own scenes: a level recorded empty, figures, shots and effects put on it
-// ge:keywords movie set film actors figures movie_set record_set empty-level machinima staged-scene
+// ge:keywords movie set film actors figures movie_set empty-level machinima staged-scene
 // ge:skill shooter replay render
 // ge:test tests/shooters_edge_movie_set_test.cpp
 #pragma once
@@ -30,17 +30,12 @@
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/client/movie/film_gibs.hpp"
+#include "shooters_edge/client/movie/record_set.hpp"
 
 namespace shooters_edge::client {
 
-inline constexpr double kSetS = 1.5;      // the level's own time a set is recorded for
 inline constexpr double kSetWarmS = 1.2;  // effects begun this long before a cut still show
 inline constexpr double kShotMostS = 8;   // a missile is not followed for longer
-
-// The game's server run on `map` with nobody in it and recorded into `file`; `folder`: the mod's
-// ("": the game's own). False with the reason in a player's words.
-bool record_set(const std::string& game, const std::string& basedir, const std::string& folder,
-                const std::string& map, const std::string& file, std::string& error);
 
 // A game's cast with the animations its files hold; what they do not hold left out.
 struct ReadCast {
