@@ -199,6 +199,47 @@ void run(ge::lab::Lab& lab) {
   }
   st.size = {};
 
+  // The screen's rows: what one display offers, then the question a choice asks.
+  {
+    Menu m;
+    m.add_page("root");
+    Page& video = m.add_page("video", "VIDEO");
+    video.items.push_back({.id = "quality", .text = "QUALITY", .kind = ItemKind::choice});
+    video.items.back().choices = {"HIGH"};
+    InventedDesk desk;
+    ScreenRows rows(m, desk, loud_screen_words());
+    rows.add("video");
+    m.open("video");
+    const auto press = [&](std::string_view row, const MenuInput& in) {
+      rows.refresh();
+      m.focus(row);
+      rows.handle(m.input(in));
+      rows.refresh();
+    };
+    const auto shoot_page = [&](const char* id, const char* title, const char* caption,
+                                const char* look) {
+      MenuView view;
+      view.settle(m, layout_menu(m, main.w, main.h, st));
+      shoot(id, title, caption, look, m, view, image, main.w, main.h, 0);
+    };
+    MenuInput right, accept;
+    right.right = accept.accept = true;
+    press(ScreenRows::kRate, right);
+    shoot_page("screen-rows", "THE SCREEN'S ROWS",
+               "Two displays; the first at 2560 x 1440, its refresh rate just moved to 144 Hz.",
+               "APPLY lit now that the pick differs from what is on the screen");
+    press(ScreenRows::kAspect, right);
+    shoot_page("screen-aspect", "ANOTHER ASPECT RATIO",
+               "The aspect ratio stepped on: the resolution is the nearest of that shape.",
+               "a resolution and a rate the display has in that aspect ratio");
+    press(ScreenRows::kApply, accept);
+    desk.left = 12;
+    rows.refresh();
+    shoot_page("screen-keep", "KEEP IT OR GO BACK",
+               "APPLY pressed: the choice is on the screen for 15 seconds, 12 of them left.",
+               "the seconds left over the two answers; GO BACK has the focus");
+  }
+
   // 3. Driven: the focus moved down twice, the highlight caught 2 and 5 frames into its glide,
   // then OPTIONS opened and caught mid-fade.
   {

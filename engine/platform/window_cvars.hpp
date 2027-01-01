@@ -1,6 +1,7 @@
 // THE WINDOW'S OWN SETTINGS, for any game with a window: whether it covers the screen and which
 // display it covers (`vid_fullscreen`, `vid_display`), the command that lists the displays
-// (`vid_displays`), whether it minimises when another window takes the focus
+// (`vid_displays`), the mode it is covered in (`vid_resolution`, `vid_modelist`; tried before it is
+// kept, screen_settings.hpp), whether it minimises when another window takes the focus
 // (`vid_minimize`), the game's sound (`volume`, 0..1, the master; `s_effectsvolume` and
 // `s_ambientvolume` the faders under it, audio/faders.hpp) and when it is heard
 // (`s_autofocus`: 0 always, 1 not while the window is minimised, 2 only while it has the focus),
@@ -31,6 +32,7 @@
 
 #include "console/console.hpp"
 #include "platform/audio.hpp"
+#include "platform/screen_settings.hpp"
 #include "platform/window.hpp"
 
 namespace ge::platform {
@@ -42,8 +44,11 @@ struct WindowCvars {
   int fullscreen = 0;
   int fullscreen_back = 1;
   std::string modelist = "desktop";
+  // vid_resolution: the mode vid_fullscreen 1 covers the screen in, by name: `WxH@Hz`, `desktop`
+  // (the display's own), or "" (mode 1 of vid_modelist). What a menu's lists write.
+  std::string resolution;
   bool hwgamma = false;  // vid_hwgamma: asked for; this platform has no gamma ramp, so set back
-  int display = 0;       // read when the window goes fullscreen
+  int display = 0;
   // vid_minimize: a full-screen window minimises when another window takes the
   // focus, the display back in the desktop's own mode; followed each frame.
   bool minimize_on_focus_loss = true;  // the cvar's default: 0 on a Mac
@@ -76,10 +81,10 @@ struct WindowCvars {
   // `follow_sound_device` last asked for.
   std::string sound_device, sound_applied;
   // What `follow_window_cvars` last set the window to.
-  int full_applied = 0;
   std::string modes_applied = "desktop";
   WindowStyle style_applied;
-  std::string geometry_applied;
+  // The displays there are and the screen on trial (screen_settings.hpp).
+  ScreenState screen;
 };
 
 // `WxH`, `WxH+X+Y` or `+X+Y` (X and Y signed, from the desktop's top left) as a place; false for
@@ -107,8 +112,8 @@ double heard_volume(const WindowCvars& w, bool focused, bool minimised);
 
 // The style the settings ask of the window.
 WindowStyle window_style(const WindowCvars& w);
-// Once a frame: the window follows the settings that changed since it last did (full screen on
-// `display`, its style while in a window); a full screen the platform refuses sets
+// Once a frame: the window follows the settings that changed since it last did (its screen by
+// `follow_screen`, its style while in a window); a full screen the platform refuses sets
 // `vid_fullscreen` back.
 // With `sound` and `con`, `follow_sound_device` too.
 void follow_window_cvars(Window& window, WindowCvars& w, AudioOut* sound = nullptr,

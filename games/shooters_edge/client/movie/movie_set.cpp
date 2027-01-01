@@ -15,6 +15,7 @@
 #include <system_error>
 
 #include "server/hosted.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -112,6 +113,8 @@ bool record_set(const std::string& game, const std::string& basedir, const std::
                                     {"sv_master", ""},
                                     {"sv_visibility", "lan"}})
     args.insert(args.end(), {"+set", name, value});
+  if (const std::string keep = ge::classic::content::kept_root(basedir); !keep.empty())
+    args.push_back("--keep=" + keep);
   if (!folder.empty()) args.insert(args.begin() + 1, "--mod=" + folder);
   std::string said;
   ge::server::HostedRun run;

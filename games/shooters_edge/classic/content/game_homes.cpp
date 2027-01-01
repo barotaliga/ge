@@ -75,6 +75,11 @@ std::string kept_path(const std::string& path) {
   return path;
 }
 
+std::string kept_root(const std::string& install) {
+  const std::string keeps = kept_path(install);
+  return keeps == install ? "" : keeps;
+}
+
 std::string home_of(const std::string& path) {
   const GameHomes now = game_homes();
   if (now.homes.empty() || path.empty()) return "";
