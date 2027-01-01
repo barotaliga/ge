@@ -13,8 +13,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
+#include <utility>
 
 #include "shooters_edge/games/q1/menu/q1_carved_letters.hpp"
+#include "shooters_edge/games/q1/menu/q1_plaque.hpp"
 #include "ui/draw.hpp"
 #include "ui/font.hpp"
 #include "ui/raster.hpp"
@@ -172,6 +175,21 @@ vfs::IndexedPicture glyph_sheet() {
   return quantize(img, 0);  // index 0 is the sheet's see-through
 }
 
+// How many pixels a texel the plaque and the wall are drawn at: about what a 2560 px wide window
+// shows of each.
+constexpr int kPlaqueFine = 12, kWallFine = 6;
+// What a player's own picture's file may end in (classic/content/own_pictures.hpp).
+constexpr std::string_view kOwnEndings[] = {".png", ".tga", ".jpg"};
+
+// Whether the player has a picture of their own beside the pack's `path`.
+bool replaced(const FindFile& find, std::string_view path) {
+  const std::string stem(path.substr(0, path.rfind('.')));
+  std::vector<uint8_t> store;
+  return std::any_of(std::begin(kOwnEndings), std::end(kOwnEndings), [&](std::string_view end) {
+    return !find(stem + std::string(end), store).empty();
+  });
+}
+
 std::vector<uint8_t> lmp(const ui::Image& img) { return vfs::write_picture(quantize(img, kClear)); }
 
 }  // namespace
@@ -201,8 +219,14 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
     *error = "gfx.wad has no 128 x 128 glyph sheet \"conchars\"";
     return false;
   }
-  // Each picture as the pack has it, or its enhanced copy at the glyph sheet's density.
-  uint32_t density = 0;
+  // The glyph sheet at its own scale, which tells itself (`cell_of`): its enhanced copy is finer
+  // than the pictures'.
+  out->glyphs = palette_picture(glyphs, palette, 0);
+  ui::Image fine;
+  const uint32_t sheet_k = upgrade ? upgrade("conchars", 128, 128, &fine) : 0;
+  if (sheet_k > 0) out->glyphs = std::move(fine);
+  // Each picture as the pack has it, or its enhanced copy, all at one density.
+  uint32_t density = ClassicArt::density_beside(sheet_k);
   const auto picture = [&](std::string_view cache_name, const vfs::IndexedPicture& p, int clear) {
     ui::Image img = palette_picture(p, palette, clear);
     ui::Image big;
@@ -212,8 +236,6 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
       return ui::scaled_nearest(big, static_cast<int>(density / k));
     return ui::scaled_nearest(img, static_cast<int>(density));
   };
-  out->glyphs = picture("conchars", glyphs, 0);
-  out->density = static_cast<float>(density);
   std::copy(palette.begin(), palette.end(), out->palette.begin());
   uint64_t print = 0xcbf29ce484222325ULL;
   int printed = 0;
@@ -239,7 +261,16 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
     }
     if (name.ends_with("_menu") || name == "mainmenu")
       strips.pictures.emplace(std::string(name), palette_picture(p, palette, kClear));
-    out->pictures.emplace(std::string(name), picture("gfx/" + std::string(name), p, kClear));
+    ui::Image pic = picture("gfx/" + std::string(name), p, kClear);
+    // The plaque and the wall behind are drawn large from what they show, unless the player has a
+    // picture of their own in their place.
+    if (density > 1 && (name == "qplaque" || name == "conback") && !replaced(find, path)) {
+      const ui::Image small = palette_picture(p, palette, kClear);
+      ui::Image large =
+          name == "qplaque" ? large_plaque(small, kPlaqueFine) : large_wall(small, pic, kWallFine);
+      if (!large.empty()) pic = std::move(large);
+    }
+    out->pictures.emplace(std::string(name), std::move(pic));
   }
   for (const auto names : {std::span<const std::string_view>(kWadNames),
                            std::span<const std::string_view>(kWadStrips)}) {
@@ -250,6 +281,7 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
       out->pictures.emplace(std::string(name), picture(name, p, kClear));
     }
   }
+  out->density = static_cast<float>(std::max(1u, density));
   if (printed == 2) out->strip_print = print;
   cut_letters(out, strips);
   if (out->find("mainmenu") == nullptr) {

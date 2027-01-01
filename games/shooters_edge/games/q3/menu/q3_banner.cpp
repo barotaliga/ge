@@ -14,6 +14,7 @@
 #include <string>
 
 #include "core/libm/libm.hpp"
+#include "core/parallel.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/games/q3/menu/q3_banner.hpp"
 
@@ -263,7 +264,6 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
   std::vector<float> sum(pixels * 3, 0.0f);
   std::vector<float> nearest(pixels, 0.0f);  // one over the distance of what covers a pixel
   std::vector<uint8_t> covered(pixels, 0);
-  std::vector<float> coords;  // a stage's, two a vertex, each over the vertex's distance
   // The light on each vertex, over its distance too.
   std::vector<float> light(count, 0.0f);
   const bool normals = banner.normal.size() == banner.pos.size();
@@ -279,132 +279,142 @@ ui::Image draw_q3_banner(const Q3Banner& banner, const Q3BannerPose& pose, int w
     light[i] =
         (pose.ambient + pose.direct * static_cast<float>(std::max(0.0, facing))) * corners[i].w;
   }
-  // Parts that cover first, then the light over them.
-  for (const bool covering : {true, false}) {
-    for (const Q3BannerPart& part : banner.parts) {
-      if (part.layers.empty() || part.covers() != covering) continue;
-      const size_t stages = part.layers.size();
-      const size_t end = std::min<size_t>(part.first + part.count, banner.idx.size());
-      if (part.first >= end) continue;
-      // The points its triangles use: the rest need no coordinates.
-      const auto [least, most] =
-          std::minmax_element(banner.idx.begin() + part.first, banner.idx.begin() + end);
-      const size_t from = *least, upto = std::min<size_t>(count, size_t{*most} + 1);
-      coords.assign(count * 2 * stages, 0.0f);
-      std::vector<float> bright(stages, 1.0f), steps(stages * 2), now(stages * 2);
-      std::vector<Texels> pictures(stages);
-      for (size_t l = 0; l < stages; ++l) {
-        const Q3BannerLayer& layer = part.layers[l];
-        if (layer.wave.cycle != br::Cycle::none)
-          bright[l] = std::clamp(wave_now(layer.wave, t), 0.0f, 1.0f);
-        bright[l] *= layer.gain;
-        for (size_t i = from; i < upto; ++i) {
-          static constexpr float kToEye[3] = {-1, 0, 0};
-          const float* n = normals ? &banner.normal[i * 3] : kToEye;
-          const std::array<float, 2> at =
-              stage_coords(layer, &banner.pos[i * 3], n, &banner.st[i * 2], eye, t);
-          coords[(l * count + i) * 2] = at[0] * corners[i].w;
-          coords[(l * count + i) * 2 + 1] = at[1] * corners[i].w;
-        }
-      }
-      for (size_t f = part.first; f + 2 < end; f += 3) {
-        const uint32_t ia = banner.idx[f], ib = banner.idx[f + 1], id = banner.idx[f + 2];
-        if (ia >= count || ib >= count || id >= count) continue;
-        const Corner& a = corners[ia];
-        const Corner& b = corners[ib];
-        const Corner& d = corners[id];
-        if (a.w <= 0 || b.w <= 0 || d.w <= 0) continue;
-        const float area = (b.x - a.x) * (d.y - a.y) - (d.x - a.x) * (b.y - a.y);
-        if (std::fabs(area) < 1e-6f || (part.one_side && area > 0)) continue;
-        const int x0 = std::max(0, static_cast<int>(std::floor(std::min({a.x, b.x, d.x}))));
-        const int x1 = std::min(width - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, d.x}))));
-        const int y0 = std::max(0, static_cast<int>(std::floor(std::min({a.y, b.y, d.y}))));
-        const int y1 = std::min(height - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, d.y}))));
-        // Along a row every weight, the depth and each stage's coordinates over the depth
-        // change by the same step a pixel.
-        const float inv = 1.0f / area;
-        const float da = -(d.y - b.y) * inv, db = -(a.y - d.y) * inv, dd = -da - db;
-        const float dw = da * a.w + db * b.w + dd * d.w;
+  // Parts that cover first, then the light over them, a band of rows a thread: a row is worked out
+  // alone, so the picture is the same for any number of bands.
+  const auto draw_rows = [&](int top, int under) {
+    std::vector<float> coords;  // a stage's, two a vertex, each over the vertex's distance
+    for (const bool covering : {true, false}) {
+      for (const Q3BannerPart& part : banner.parts) {
+        if (part.layers.empty() || part.covers() != covering) continue;
+        const size_t stages = part.layers.size();
+        const size_t end = std::min<size_t>(part.first + part.count, banner.idx.size());
+        if (part.first >= end) continue;
+        // The points its triangles use: the rest need no coordinates.
+        const auto [least, most] =
+            std::minmax_element(banner.idx.begin() + part.first, banner.idx.begin() + end);
+        const size_t from = *least, upto = std::min<size_t>(count, size_t{*most} + 1);
+        coords.assign(count * 2 * stages, 0.0f);
+        std::vector<float> bright(stages, 1.0f), steps(stages * 2), now(stages * 2);
+        std::vector<Texels> pictures(stages);
         for (size_t l = 0; l < stages; ++l) {
-          const float* ca = &coords[(l * count + ia) * 2];
-          const float* cb = &coords[(l * count + ib) * 2];
-          const float* cd = &coords[(l * count + id) * 2];
-          steps[l * 2] = da * ca[0] + db * cb[0] + dd * cd[0];
-          steps[l * 2 + 1] = da * ca[1] + db * cb[1] + dd * cd[1];
           const Q3BannerLayer& layer = part.layers[l];
-          if (layer.picture.empty()) continue;
-          const size_t times = halvings(layer, {ca, cb, cd},
-                                        {{{a.x, a.y, a.w}, {b.x, b.y, b.w}, {d.x, d.y, d.w}}}, inv);
-          pictures[l] = texels_of(times == 0 ? layer.picture : layer.smaller[times - 1]);
+          if (layer.wave.cycle != br::Cycle::none)
+            bright[l] = std::clamp(wave_now(layer.wave, t), 0.0f, 1.0f);
+          bright[l] *= layer.gain;
+          for (size_t i = from; i < upto; ++i) {
+            static constexpr float kToEye[3] = {-1, 0, 0};
+            const float* n = normals ? &banner.normal[i * 3] : kToEye;
+            const std::array<float, 2> at =
+                stage_coords(layer, &banner.pos[i * 3], n, &banner.st[i * 2], eye, t);
+            coords[(l * count + i) * 2] = at[0] * corners[i].w;
+            coords[(l * count + i) * 2 + 1] = at[1] * corners[i].w;
+          }
         }
-        const float dlight = da * light[ia] + db * light[ib] + dd * light[id];
-        for (int y = y0; y <= y1; ++y) {
-          const float py = static_cast<float>(y) + 0.5f, px = static_cast<float>(x0) + 0.5f;
-          float ka = ((b.x - px) * (d.y - py) - (d.x - px) * (b.y - py)) * inv;
-          float kb = ((d.x - px) * (a.y - py) - (a.x - px) * (d.y - py)) * inv;
-          float w = ka * a.w + kb * b.w + (1 - ka - kb) * d.w;
-          float shone = ka * light[ia] + kb * light[ib] + (1 - ka - kb) * light[id];
+        for (size_t f = part.first; f + 2 < end; f += 3) {
+          const uint32_t ia = banner.idx[f], ib = banner.idx[f + 1], id = banner.idx[f + 2];
+          if (ia >= count || ib >= count || id >= count) continue;
+          const Corner& a = corners[ia];
+          const Corner& b = corners[ib];
+          const Corner& d = corners[id];
+          if (a.w <= 0 || b.w <= 0 || d.w <= 0) continue;
+          const float area = (b.x - a.x) * (d.y - a.y) - (d.x - a.x) * (b.y - a.y);
+          if (std::fabs(area) < 1e-6f || (part.one_side && area > 0)) continue;
+          const int x0 = std::max(0, static_cast<int>(std::floor(std::min({a.x, b.x, d.x}))));
+          const int x1 =
+              std::min(width - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, d.x}))));
+          const int y0 = std::max(top, static_cast<int>(std::floor(std::min({a.y, b.y, d.y}))));
+          const int y1 =
+              std::min(under - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, d.y}))));
+          // Along a row every weight, the depth and each stage's coordinates over the depth
+          // change by the same step a pixel.
+          const float inv = 1.0f / area;
+          const float da = -(d.y - b.y) * inv, db = -(a.y - d.y) * inv, dd = -da - db;
+          const float dw = da * a.w + db * b.w + dd * d.w;
           for (size_t l = 0; l < stages; ++l) {
             const float* ca = &coords[(l * count + ia) * 2];
             const float* cb = &coords[(l * count + ib) * 2];
             const float* cd = &coords[(l * count + id) * 2];
-            const float kd = 1 - ka - kb;
-            now[l * 2] = ka * ca[0] + kb * cb[0] + kd * cd[0];
-            now[l * 2 + 1] = ka * ca[1] + kb * cb[1] + kd * cd[1];
+            steps[l * 2] = da * ca[0] + db * cb[0] + dd * cd[0];
+            steps[l * 2 + 1] = da * ca[1] + db * cb[1] + dd * cd[1];
+            const Q3BannerLayer& layer = part.layers[l];
+            if (layer.picture.empty()) continue;
+            const size_t times = halvings(
+                layer, {ca, cb, cd}, {{{a.x, a.y, a.w}, {b.x, b.y, b.w}, {d.x, d.y, d.w}}}, inv);
+            pictures[l] = texels_of(times == 0 ? layer.picture : layer.smaller[times - 1]);
           }
-          size_t at = static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x0);
-          // The stretch of the row the three edges leave, a pixel wider each way: the test inside
-          // settles its ends.
-          float first = 0, last = static_cast<float>(x1 - x0);
-          const auto edge = [&](float k, float step) {
-            if (step > 0)
-              first = std::max(first, -k / step - 1);
-            else if (step < 0)
-              last = std::min(last, -k / step + 1);
-            else if (k < 0)
-              last = -1;
-          };
-          edge(ka, da), edge(kb, db), edge(1 - ka - kb, dd);
-          if (last < first) continue;
-          const int skip = static_cast<int>(first);
-          const auto over = static_cast<float>(skip);
-          ka += over * da, kb += over * db, w += over * dw, shone += over * dlight;
-          for (size_t l = 0; l < stages * 2; ++l) now[l] += over * steps[l];
-          at += static_cast<size_t>(skip);
-          for (int x = x0 + skip; x <= x0 + static_cast<int>(last);
-               ++x, ++at, ka += da, kb += db, w += dw, shone += dlight) {
-            bool inside = ka >= 0 && kb >= 0 && ka + kb <= 1 && w >= nearest[at];
-            if (inside) {
-              const float far = 1.0f / w;
-              float lit[3] = {0, 0, 0};
-              for (size_t l = 0; l < stages; ++l) {
-                if (pictures[l].rgba == nullptr) continue;
-                float colour[4];
-                read_colour(pictures[l], now[l * 2] * far, now[l * 2 + 1] * far, colour);
-                if (l == 0 && part.cut && colour[3] < 127.5F) {
-                  inside = false;
-                  break;
-                }
-                const float by = part.layers[l].lit ? bright[l] * shone * far : bright[l];
-                lay(part.layers[l], colour, by, lit);
-              }
-              float* out = &sum[at * 3];
-              if (!inside) {
-                // Cut away: what is behind shows.
-              } else if (covering) {
-                nearest[at] = w;
-                covered[at] = 1;
-                for (size_t ch = 0; ch < 3; ++ch) out[ch] = lit[ch];
-              } else {
-                for (size_t ch = 0; ch < 3; ++ch) out[ch] += lit[ch];
-              }
+          const float dlight = da * light[ia] + db * light[ib] + dd * light[id];
+          for (int y = y0; y <= y1; ++y) {
+            const float py = static_cast<float>(y) + 0.5f, px = static_cast<float>(x0) + 0.5f;
+            float ka = ((b.x - px) * (d.y - py) - (d.x - px) * (b.y - py)) * inv;
+            float kb = ((d.x - px) * (a.y - py) - (a.x - px) * (d.y - py)) * inv;
+            float w = ka * a.w + kb * b.w + (1 - ka - kb) * d.w;
+            float shone = ka * light[ia] + kb * light[ib] + (1 - ka - kb) * light[id];
+            for (size_t l = 0; l < stages; ++l) {
+              const float* ca = &coords[(l * count + ia) * 2];
+              const float* cb = &coords[(l * count + ib) * 2];
+              const float* cd = &coords[(l * count + id) * 2];
+              const float kd = 1 - ka - kb;
+              now[l * 2] = ka * ca[0] + kb * cb[0] + kd * cd[0];
+              now[l * 2 + 1] = ka * ca[1] + kb * cb[1] + kd * cd[1];
             }
-            for (size_t l = 0; l < stages * 2; ++l) now[l] += steps[l];
+            size_t at =
+                static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x0);
+            // The stretch of the row the three edges leave, a pixel wider each way: the test inside
+            // settles its ends.
+            float first = 0, last = static_cast<float>(x1 - x0);
+            const auto edge = [&](float k, float step) {
+              if (step > 0)
+                first = std::max(first, -k / step - 1);
+              else if (step < 0)
+                last = std::min(last, -k / step + 1);
+              else if (k < 0)
+                last = -1;
+            };
+            edge(ka, da), edge(kb, db), edge(1 - ka - kb, dd);
+            if (last < first) continue;
+            const int skip = static_cast<int>(first);
+            const auto over = static_cast<float>(skip);
+            ka += over * da, kb += over * db, w += over * dw, shone += over * dlight;
+            for (size_t l = 0; l < stages * 2; ++l) now[l] += over * steps[l];
+            at += static_cast<size_t>(skip);
+            for (int x = x0 + skip; x <= x0 + static_cast<int>(last);
+                 ++x, ++at, ka += da, kb += db, w += dw, shone += dlight) {
+              bool inside = ka >= 0 && kb >= 0 && ka + kb <= 1 && w >= nearest[at];
+              if (inside) {
+                const float far = 1.0f / w;
+                float lit[3] = {0, 0, 0};
+                for (size_t l = 0; l < stages; ++l) {
+                  if (pictures[l].rgba == nullptr) continue;
+                  float colour[4];
+                  read_colour(pictures[l], now[l * 2] * far, now[l * 2 + 1] * far, colour);
+                  if (l == 0 && part.cut && colour[3] < 127.5F) {
+                    inside = false;
+                    break;
+                  }
+                  const float by = part.layers[l].lit ? bright[l] * shone * far : bright[l];
+                  lay(part.layers[l], colour, by, lit);
+                }
+                float* out = &sum[at * 3];
+                if (!inside) {
+                  // Cut away: what is behind shows.
+                } else if (covering) {
+                  nearest[at] = w;
+                  covered[at] = 1;
+                  for (size_t ch = 0; ch < 3; ++ch) out[ch] = lit[ch];
+                } else {
+                  for (size_t ch = 0; ch < 3; ++ch) out[ch] += lit[ch];
+                }
+              }
+              for (size_t l = 0; l < stages * 2; ++l) now[l] += steps[l];
+            }
           }
         }
       }
     }
-  }
+  };
+  ge::core::parallel_bands(static_cast<size_t>(height), [&](size_t first, size_t last) {
+    draw_rows(static_cast<int>(first), static_cast<int>(last));
+  });
 
   // What covers is solid; light alone is as opaque as its brightest part, coloured so that it and
   // what lies behind give the light back.

@@ -131,7 +131,14 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(has(a.body, "id=\"live-score\"") && has(a.body, "id=\"live-watching\"") &&
         has(a.body, "id=\"live-match\""));
   CHECK(has(a.body, "id=\"viewer-status\""));
-  // Theatre and Fullscreen: glyphs under the picture, the choice kept, the size the picture is to
+  // The controls lie inside the picture's box and show with the game's play bar; only the link to
+  // the installed game stands under it.
+  const size_t box = a.body.find("id=\"viewer\""), tools = a.body.find("class=\"tools\"");
+  const size_t act = a.body.find("<p class=\"act\">"), link = a.body.find("test-game://tv/");
+  CHECK(box < tools && tools < a.body.find("id=\"fullscreen\"") &&
+        a.body.find("id=\"fullscreen\"") < act && act < link && link < a.body.find("</section>"));
+  CHECK(has(a.body, "addEventListener(\"playbar\""));
+  // Theatre and Fullscreen: glyphs on the picture, the choice kept, the size the picture is to
   // be drawn at handed to the viewer.
   CHECK(
       has(a.body, "<button class=\"btn glyph\" type=\"button\" id=\"theatre\" title=\"Theatre\""));

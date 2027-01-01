@@ -68,7 +68,8 @@ player's agent gets it with the others by `install-skills`.
 ## The player's skills
 
 `secli install-skills` writes what an agent needs to know of the game where agents look for it, with nothing
-but the built programs: the CLI's own skill, `movie` (films) and `move-scripts` (moves from a text file).
+but the built programs: the CLI's own skill, `movie` (films), `player-config`
+(settings, keys and configs: § The player's configs) and `move-scripts` (moves from a text file).
 Words name the ones wanted.
 
 | Where | |
@@ -85,6 +86,34 @@ what would be written.
 `<game's CLI>` and `<game's program>`; an embed line in `engine/cli/game/module.cmake`; a row in `kGuides`, and
 its name in `tests/gamecli_skills_test.cpp`, which fails one that points into the engine's tree. A guide the
 engine already carries (`movie`) needs the row alone.
+
+## Finding games on a disk
+
+`secli games find <folder>...` looks through a folder, and everything under it, for games to add:
+installs of any shop, copied discs, packs lying loose under another name, zips and disc images. A
+game is told by the maps and files inside its packs, never by a folder's name.
+
+```sh
+secli games                                # the games added
+secli games find ~/Downloads /Volumes/Old  # what is there, each pack checked
+secli games add ~/Downloads                # what would be copied, and from where; copies nothing
+secli games add ~/Downloads --only=quake2 --yes
+```
+
+- **Checked:** a released pack is known by its SHA-256. One with a released pack's size and other
+  bytes is read file by file, and the damaged files are named. Any other pack (a later release, a
+  repack) passes when every file in it reads. `--quick` skips the reading.
+- **Each game's status:** `ready`, `added`, `damaged`, `incomplete` (what is missing is named) or
+  `not_played` (this build has no such game). One game's packs found in two folders are put together
+  and said so; a second copy is a line under the first.
+- **Nothing found is changed.** `games add` copies into the data folder, prints its plan until
+  `--yes`, and leaves a game already there alone. A damaged pack the game plays without is left out.
+  One pack found later joins the game already added.
+- Links are followed once, a folder that cannot be opened is listed, and the system's own folders are
+  passed over.
+
+The code: `games/shooters_edge/cli/games.cpp` over `classic/content/find_games.hpp`. The player's
+skill (`secli skill`, `secli install-skills`) tells an agent the same.
 
 ## Settings
 
@@ -146,6 +175,38 @@ engine already carries (`movie`) needs the row alone.
   built-in ones, those of the player's own state marked: a strict ruleset holds them) and
   `rulesets` (the book of the game `Spec::rulesets` names, each saying what it limits). `--json`
   gives every topic's rows at once, for an agent helping a player write an `autoexec.cfg`.
+
+## The player's configs
+
+For an agent that sets a player up without the menus (`engine/cli/game/config.cpp`, `config_change.cpp`; the skill
+`player-config` is how it goes about it):
+
+| Command | Answers |
+| --- | --- |
+| `settings search <words>` | the settings whose name, help, values or classic names hold the words |
+| `settings trace <name>...` | the value the game ends up with, every line that set it, the one in force, and why it has no effect; `--with=<config>` as if that one were loaded |
+| `config list` | the configs the game reads at its start, in order, and the others |
+| `config show [<name>]` | the active config as the game has it after its start, or one file |
+| `config try <name>` | what would change if it were loaded, and what it asks for in vain |
+| `config save <name>`, `config use <name>` | written by the game itself (`cfg_save`, `cfg_load`) |
+| `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
+| `config backups`, `config restore <id>` | every config as it was before each change |
+
+- **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
+  `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
+  (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
+  what set it, the configs read, the keys, the aliases, as JSON: `engine/console/report.hpp`), the `cfg_load` being
+  tried, and a second report. It also writes the
+  catalog, so a player's first `settings search`, before the game was ever started, knows every setting. `--args="+set fov 110"` adds the command line the player starts with. For a game
+  that gives no `report_words`, or whose program is not there, the CLI works it out from the files in the
+  engine's order and says so in `note`.
+- **Nothing is lost by a change** (`player_config.hpp`). The file as it was is kept in `<state>/config-backups` (the
+  newest 200), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
+  game writes itself when it quits is refused while it runs, which the window tells by the lock it holds on
+  `Places::running` (`engine/core/running_mark.hpp`); `--while-running` writes anyway.
+- **What a game hands in**: `report_words`, `Places::configs` (the folders `cfg_load <name>` reads, the first the one
+  `cfg_save <name>` writes), `Places::running` with a `RunningMark` in its window, and `Console::set_idle_note`
+  (a mode of its own that overrides a setting).
 
 ## Servers
 
