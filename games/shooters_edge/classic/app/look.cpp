@@ -123,7 +123,9 @@ void liquid_alphas(const Picture& picture, const double map[4], bool allowed, do
 
 ge::classic::Switches liquids_drawn(const Picture& picture) {
   ge::classic::Switches on = picture.ce;
-  if (picture.water_clear != 1) on.slime = on.lava = false;
+  // The ooze and the melt are solid from above and from below as they are; the air over them goes,
+  // which would stand between two players.
+  if (picture.water_clear != 1) on.fumes = on.heathaze = false;
   if (picture.mirrors == 0) on.water = false;
   return on;
 }

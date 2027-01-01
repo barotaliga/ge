@@ -449,9 +449,10 @@ TEST(see_through_liquids_take_the_maps_alpha_else_the_players_water_alpha) {
   p.water_clear = 0;  // r_water_clear 0: solid whatever the map asks, the clear ones not drawn
   lk::liquid_alphas(p, map, true, a);
   CHECK(a[0] == 1 && a[1] == 1 && a[2] == 1 && a[3] == 1);
-  p.ce.water = p.ce.slime = p.ce.lava = true;
-  // The water itself stays, with its waves and what it mirrors; the thin slime and lava go.
-  CHECK(lk::liquids_drawn(p).water && !lk::liquids_drawn(p).slime && !lk::liquids_drawn(p).lava);
+  p.ce.water = p.ce.slime = p.ce.lava = p.ce.fumes = p.ce.heathaze = true;
+  // Every liquid keeps the modern look, never the map's old texture; the air over them goes.
+  CHECK(lk::liquids_drawn(p).water && lk::liquids_drawn(p).slime && lk::liquids_drawn(p).lava);
+  CHECK(!lk::liquids_drawn(p).fumes && !lk::liquids_drawn(p).heathaze);
 }
 
 TEST(r_mirrors_0_leaves_nothing_that_mirrors) {
