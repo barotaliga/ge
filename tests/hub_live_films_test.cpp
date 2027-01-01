@@ -159,6 +159,21 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
   CHECK(asked == 1);
   CHECK(has(page, "--film=/movie-files/night.gesz"));
   CHECK(has(page, "--pack=/" + content_path(content.pack.sha)) && !has(page, "pak0.pak"));
+  // A hub that sends only free files starts the player, which makes a staged film's level from the
+  // visitor's own map; any other keeps the plain viewer.
+  put(root / "viewer/test_play.js", "js");
+  page = ask(spec, m, "/movie/night", site).body;
+  CHECK(has(page, "test_viewer.js") && !has(page, "test_play.js"));
+  Site free_site = site;
+  free_site.free_dir = (root / "free").string();
+  put(root / "free/readme.txt", "free");
+  for (int i = 0; i < 500; i++) {
+    page = ask(spec, m, "/movie/night", free_site).body;
+    if (!has(page, "Getting the film ready")) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  CHECK(has(page, "--film=/movie-files/night.gesz"));
+  CHECK(has(page, "test_play.js") && !has(page, "test_viewer.js"));
   // Read back with no look into the film: it need not be there.
   FilmContent again;
   CHECK(film_content(site, spec, m.list[0].live.sha, "nowhere.gesz", again, error));

@@ -20,6 +20,9 @@ constexpr Color kPlayed = hex(0xff4e45);
 constexpr Color kTrack = hex(0xffffff, 0.28f);
 constexpr Color kInk = hex(0xffffff);
 constexpr Color kDim = hex(0xffffff, 0.75f);
+constexpr float kPanel = 84;           // the band's height at scale 1
+constexpr float kReadable = 0.62f;     // the least scale on a page's own pixels: the clock 13 high
+constexpr float kMostOfHeight = 0.4f;  // ... and the band never more of the picture than this
 
 float x_of(const PlayBarLayout& l, double t, double length_s) {
   if (!(length_s > 0)) return l.track.x;
@@ -45,9 +48,11 @@ PlayBarLayout play_bar_layout(int width, int height, float bottom_px) {
   const float w = static_cast<float>(width);
   const float h = std::max(static_cast<float>(height) - std::max(bottom_px, 0.0f),
                            static_cast<float>(height) * 0.25f);
-  const float s = std::max(0.5f, static_cast<float>(height) / 720.0f);
+  const float shown = play_bar_page().shown;
+  const float read = shown > 0 ? std::min(kReadable / shown, h * kMostOfHeight / kPanel) : 0.0f;
+  const float s = std::max({0.5f, static_cast<float>(height) / 720.0f, read});
   l.scale = s;
-  l.panel = {0, h - 84 * s, w, 84 * s};
+  l.panel = {0, h - kPanel * s, w, kPanel * s};
   l.track = {24 * s, h - 60 * s, std::max(1.0f, w - 48 * s), 5 * s};
   l.hit = {l.track.x - 6 * s, l.track.y - 12 * s, l.track.w + 12 * s, l.track.h + 24 * s};
   l.button = {22 * s, h - 46 * s, 30 * s, 30 * s};
@@ -203,8 +208,10 @@ void draw_play_bar(DrawList& list, const PlayBarLayout& l, const PlayBarView& v)
     list.text(font, 16 * s, l.live.x + l.live.w / 2, l.live.y + 20 * s,
               v.at_live ? "LIVE" : "BACK TO LIVE", kInk, Align::center);
   }
-  // Beside a page's controls a title may have no room left: then it is not drawn.
-  const bool fits = page.keep <= 0 || x + 14 * s + font.advance(v.title, 18 * s) <= title_right;
+  // Beside a page's controls, or larger on a small picture, a title may have no room left: then
+  // it is not drawn.
+  const bool fits = (page.keep <= 0 && page.shown <= 0) ||
+                    x + 14 * s + font.advance(v.title, 18 * s) <= title_right;
   if (!v.title.empty() && fits)
     list.text(font, 18 * s, title_right, l.text_y, v.title, kDim, Align::right);
 }
