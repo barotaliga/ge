@@ -49,7 +49,7 @@ void keep_played(AudioOut::Impl& impl, const float* stereo, int n) {
   const auto keep = static_cast<int>(std::min<uint64_t>(room, static_cast<uint64_t>(n)));
   for (int i = 0; i < keep; i++)
     impl.played[(at + static_cast<uint64_t>(i)) % size] =
-        0.5f * (stereo[2 * i] + stereo[2 * i + 1]);
+        0.5f * (stereo[size_t{2} * i] + stereo[size_t{2} * i + 1]);
   impl.wrote.store(at + static_cast<uint64_t>(keep), std::memory_order_release);
 }
 

@@ -172,7 +172,7 @@ void run(gl::Lab& lab) {
     std::vector<float> noise(ge::audio::kEchoHop);
     uint32_t x = 1;
     for (float& s : noise) s = static_cast<float>((x = x * 1664525 + 1013904223) >> 16) / 655360.0f;
-    std::vector<float> out(2 * ge::audio::kEchoHop);
+    std::vector<float> out(size_t{2} * ge::audio::kEchoHop);
     ge::audio::EchoCanceller echo;
     ge::audio::HowlGuard guard;
     const auto time = [&](auto&& f) {

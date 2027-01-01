@@ -62,6 +62,7 @@ TEST(the_microphone_is_the_players_and_the_test_is_private) {
   CHECK(run(0.3) == 0);  // heard by nobody else
   CHECK(con.output().size() == said);
   CHECK(mic.testing() && mic.meter().open);
+  CHECK(!mic.missing());
   mic.test(false);
   CHECK(run(0.5) > 0);
 }

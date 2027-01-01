@@ -68,7 +68,8 @@ Ran run(double gain, const std::vector<float>& voice, int burst) {
 TEST(the_speaker_is_taken_out_of_the_microphone) {
   for (const int burst : {160, 1024, 2048}) {
     const Ran r = run(1, {}, burst);
-    const double removed = db(mean_square(r.mic, 2 * kRate) / mean_square(r.out, 2 * kRate));
+    const double removed =
+        db(mean_square(r.mic, size_t{2} * kRate) / mean_square(r.out, size_t{2} * kRate));
     CHECK_MSG(removed > 30, "burst " + std::to_string(burst) + ": only " + std::to_string(removed) +
                                 " dB of the speaker went");
     CHECK(r.coupling > -6 && r.coupling < 6);
@@ -76,7 +77,7 @@ TEST(the_speaker_is_taken_out_of_the_microphone) {
 }
 
 TEST(a_voice_over_the_speaker_stays) {
-  std::vector<float> voice(4 * kRate);
+  std::vector<float> voice(size_t{4} * kRate);
   for (size_t i = 0; i < voice.size(); i++) {
     const double t = static_cast<double>(i) / kRate;
     voice[i] = static_cast<float>(0.1 * std::sin(6.283185307 * 200 * t) *
@@ -84,7 +85,7 @@ TEST(a_voice_over_the_speaker_stays) {
   }
   const Ran r = run(0.7, voice, 480);
   double left = 0, whole = 0;  // against the voice, a hop late
-  for (size_t i = 2 * kRate; i < r.out.size(); i++) {
+  for (size_t i = size_t{2} * kRate; i < r.out.size(); i++) {
     const double d = r.out[i] - voice[i - kEchoHop];
     left += d * d;
     whole += static_cast<double>(voice[i - kEchoHop]) * voice[i - kEchoHop];
@@ -94,7 +95,7 @@ TEST(a_voice_over_the_speaker_stays) {
 }
 
 TEST(with_headphones_the_microphone_is_given_back_as_it_was) {
-  std::vector<float> voice(4 * kRate);
+  std::vector<float> voice(size_t{4} * kRate);
   ge::core::Rng rng = ge::core::make_rng(9);
   for (float& x : voice) x = static_cast<float>(0.1 * (ge::core::next(rng) - 0.5));
   const Ran r = run(0, voice, 480);

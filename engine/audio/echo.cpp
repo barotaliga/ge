@@ -158,7 +158,7 @@ struct EchoCanceller::Impl {
     // ---- what was played beside it ----
     // The newest beside the newest to begin with. Where the device then takes its sound in bursts
     // the queue runs dry once, silence stands in, and from there on the queue holds enough.
-    if (!started || held > static_cast<size_t>(kHop + kSlide)) {
+    if (!started || held > size_t{kHop + kSlide}) {
       if (held > kHop) drop(held - kHop);
       started = true;
     }
@@ -170,7 +170,7 @@ struct EchoCanceller::Impl {
         s = queue[head];
         drop(1);
       }
-      ref[static_cast<size_t>(kSize - kHop + i)] = s;
+      ref[size_t{kSize - kHop} + static_cast<size_t>(i)] = s;
       played += static_cast<double>(s) * s;
     }
     played /= kHop;
@@ -197,7 +197,7 @@ struct EchoCanceller::Impl {
     double in = 0, left = 0, along = 0, echoed = 0;
     for (int i = 0; i < kHop; i++) {
       const double m = mic[i];
-      const double y = b[static_cast<size_t>(kSize - kHop + i)].real();
+      const double y = b[size_t{kSize - kHop} + static_cast<size_t>(i)].real();
       const double v = m - y;
       along += m * y;
       echoed += y * y;

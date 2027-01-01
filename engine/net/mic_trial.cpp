@@ -37,8 +37,9 @@ std::vector<Path> ring_of(const MicRoom& r, core::Rng& rng) {
   std::vector<Path> taps{{0, 1}};
   const double step = 0.0008 * kVoiceRate;
   double energy = 1;
-  for (double t = 0.002 * kVoiceRate; t < r.ring_s * kVoiceRate; t += step) {
-    const double at = t + core::next(rng) * step;
+  const int many = static_cast<int>((r.ring_s - 0.002) * kVoiceRate / step);
+  for (int i = 0; i <= many; i++) {
+    const double at = 0.002 * kVoiceRate + i * step + core::next(rng) * step;
     const double fall = libm::exp(-6.9 * at / (r.ring_s * kVoiceRate));
     const double g = (core::next(rng) < 0.5 ? -1 : 1) * 0.25 * fall;
     taps.push_back({static_cast<size_t>(at), g});
@@ -139,7 +140,8 @@ MicTrial run_mic_trial(const MicRoom& room) {
   const size_t late = room.cancel ? audio::kEchoHop : 0;
   double voice = 0, have = 0, left = 0, snr = 0;
   size_t loud = 0, quiet = 0;
-  for (size_t t = 3 * kVoiceRate; t + late + kVoiceFrame <= o.cleaned.size(); t += kVoiceFrame) {
+  for (size_t t = size_t{3} * kVoiceRate; t + late + kVoiceFrame <= o.cleaned.size();
+       t += kVoiceFrame) {
     double s = 0, c = 0, d = 0;
     for (size_t i = 0; i < kVoiceFrame; i++) {
       const double a = o.spoken[t + i], b = o.cleaned[t + late + i];

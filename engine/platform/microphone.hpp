@@ -57,6 +57,9 @@ class Microphone : public ui::MicDesk {
   // Voice chat wants the microphone, or has done with it.
   void talk(bool on) { talk_ = on; }
   int read(float* mono, int max);
+  // Somebody wants it and none could be opened: for a game to say once (`words` speaks for the
+  // test).
+  bool missing() const { return none_; }
 
   // --- ui::MicDesk ---
   const std::vector<std::string>& devices() override;

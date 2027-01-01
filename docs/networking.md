@@ -733,7 +733,7 @@ kbit/s a peer on a LAN, mostly headers; every third update cuts the inputs' byte
 
 Players talk over the session: `voice.hpp` on an UNRELIABLE channel of the session's node, the
 codec in `voice_codec.hpp`, the microphone in `engine/platform/audio.hpp` (`open_audio_in`), the
-cvars in `net_cvars.hpp` (`add_voice_cvars`) and every voice played on a stream of the synth.
+cvars in `net_cvars.hpp` (`add_voice_cvars`; the host's in `add_voice_server_cvars`) and every voice played on a stream of the synth.
 
 | Piece | What it does | Why |
 | --- | --- | --- |
