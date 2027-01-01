@@ -187,7 +187,7 @@ const NetModule q3_net_module{
     .remote_end = &on_end,
     .remote_command = &on_command,
     .remote_foot = &on_foot,
-    .remote_live_mic = [](const Remote&) { return false; },
+    .remote_live_mic = [](const Remote& r) { return q3_remote(r).shared.voice_on; },
     .remote_spectator = [](const Remote&) { return false; },
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },

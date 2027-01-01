@@ -109,6 +109,9 @@ void pass(Game& g, int64_t now_us) {
     g.level->tracer->set_rules(sv::q3_trace_rules(g.serve.game->set));
     q3_serve_settings_told(g.serve);
   }
+  if (g.serve.running &&
+      std::exchange(g.serve.voice.told, g.serve.voice.set.on) != g.serve.voice.set.on)
+    q3_serve_settings_told(g.serve);
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
   repo_step(g);

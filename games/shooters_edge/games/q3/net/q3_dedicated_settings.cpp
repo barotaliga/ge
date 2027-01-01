@@ -170,6 +170,7 @@ void bind_server_settings(Game& g) {
                           "sets it back to 0",
                 .related = "g_gametype killserver"},
                &g.single_player);
+  bind_gen3_voice(g.cvars, g.serve.voice.set);
   bind_other_games(g);
 }
 

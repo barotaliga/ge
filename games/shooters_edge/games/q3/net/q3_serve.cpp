@@ -56,6 +56,7 @@ std::string Q3Serve::rules_connect(int slot, std::string info, bool first) {
             config.ruleset, ge::gen3::info_get(info, gc::ruleset_info_key(true)), false);
         !why.empty())
       return why;
+  if (first) voice.left(slot);
   game->user_info[slot] = std::move(info);
   return sv::q3_client_connect(*game, slot, first, false);
 }
@@ -69,7 +70,25 @@ void Q3Serve::rules_move(int slot, const gc::Q3Command& cmd,
   q3_serve_command(*this, slot, cmd, kept);
 }
 void Q3Serve::rules_words(int slot, const std::vector<std::string_view>& words) {
+  if (gen3_voice_words(voice, host.end.slots[size_t(slot)].info, slot, words, rules_seats()))
+    return;
   sv::q3_client_typed(*game, slot, words);
+}
+// A side is red's, blue's or the watchers'; in a game without teams nobody has a mate.
+void Q3Serve::rules_tail(int slot, std::string_view parts) {
+  const auto side = [this](int n) { return game->clients[n].ps.persistant[gc::kQ3PersTeam]; };
+  gen3_voice_relay(
+      voice, host.end, slot, {reinterpret_cast<const uint8_t*>(parts.data()), parts.size()},
+      [&](int from, int to) {
+        const int32_t a = side(from), b = side(to);
+        Gen3VoicePair p;
+        p.talk = {.talker_spectator = a == gc::kQ3TeamSpectator,
+                  .listener_spectator = b == gc::kQ3TeamSpectator,
+                  .same_team = a == b};  // with no sides, everyone: as the older games
+        p.near_by =
+            gen3_voice_near(voice.set, game->clients[from].ps.origin, game->clients[to].ps.origin);
+        return p;
+      });
 }
 void Q3Serve::rules_info(int slot, std::string info) {
   game->user_info[slot] = std::move(info);
@@ -147,6 +166,7 @@ void Q3Serve::rules_info_pairs(std::string& info) const {
   const bool ours = set.wear != nullptr && set.wear->id == ge::classic::kOwnThings;
   if (set.remixed || ours) serve_pair(info, "cr_enabled", "1");
   if (ours) serve_pair(info, "cr_items", std::string(ge::classic::kOwnThings));
+  if (voice.set.on) serve_pair(info, kGen3ExtKey, std::to_string(kGeVoice));
   // The match's phase, as every game's server says it.
   serve_pair(info, "status", sv::phase_status(q3_serve_phase(*this)));
 }

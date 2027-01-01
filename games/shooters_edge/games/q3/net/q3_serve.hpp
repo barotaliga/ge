@@ -59,6 +59,7 @@
 #include "shooters_edge/games/q3/net/q3_host.hpp"
 #include "shooters_edge/games/q3/net/q3_sight.hpp"
 #include "shooters_edge/games/q3/server/q3_game.hpp"
+#include "shooters_edge/net/gen3_voice.hpp"
 
 namespace shooters_edge::net {
 
@@ -89,6 +90,7 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   // The seated bots hear what the rules told the players, just before it goes to the clients and is
   // let go of. Unset: no bots listen.
   std::function<void()> bots_hear;
+  Gen3VoiceDesk voice;  // the players' voice chat (net/gen3_voice.hpp)
 
   // Who an entity is sent to: the game's flag bits, a portal's range, the snapshot's cap.
   static constexpr ge::gen3::PickRules kPick = {
@@ -116,6 +118,7 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   void rules_move(int slot, const ge::classic::Q3Command& cmd,
                   std::vector<ge::replay::PlayerCommand>& kept);
   void rules_words(int slot, const std::vector<std::string_view>& words);
+  void rules_tail(int slot, std::string_view parts);
   void rules_info(int slot, std::string info);
   void rules_gone(int slot);
   bool rules_console(const std::vector<std::string_view>& words);

@@ -12,6 +12,7 @@
 #include "shooters_edge/client/view/view_jolt.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/games/q3/defs/q3_body.hpp"
+#include "shooters_edge/net/gen3_voice.hpp"
 
 namespace shooters_edge::client {
 
@@ -561,6 +562,7 @@ DemoRead next_q3(Demo& d, std::string& error) {
     }
     for (int32_t c = news.first_command; c <= news.last_command; c++)
       take_command(d, *p, p->reader.stream.command(c));
+    net::gen3_voice_read(news.tail, d.state.voice);
     if (!news.snapshot_valid || d.state.levels == 0) continue;
     if (p->reader.stream.newest.flags & ge::gen3::kSnapNotActive) continue;
     read_snapshot(d, *p);

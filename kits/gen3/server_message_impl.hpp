@@ -11,6 +11,7 @@
 #pragma once
 
 #include "gen3/server_message.hpp"
+#include "gen3/tail.hpp"
 
 namespace ge::gen3 {
 
@@ -177,7 +178,11 @@ bool read_server_message(ServerStream<Records>& stream, int32_t sequence,
     const int op = r.run_out() ? -1 : r.read_byte();
     if (op < 0) return fail(error, "a server message has no end: it was cut short");
     news.unchanged_sends = r.unchanged_sends;
-    if (op == kSvcEnd) return true;
+    if (op == kSvcEnd) {
+      const std::span<const uint8_t> tail = tail_bytes(message, r.bit);
+      news.tail.assign(tail.begin(), tail.end());
+      return true;
+    }
     switch (op) {
       case kSvcNop:
         break;

@@ -121,7 +121,7 @@ and another did not is on in its own game and off in the others
 | Team chat's codes and canned lines (`%w`, `%b`, `tp_name_*`, `f_` triggers) | `client/chat/team_chat.hpp`, `team_point.hpp` | its weapon names by its keys | its test; lab `se-talk` | on |
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
-| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
+| Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp`; on third-generation servers `net/gen3_voice.hpp` (M212: voice, no `say_near`) | its protocol ids, what a team is, where players stand | its test; lab `se-lobby` | off |
 | Whose voice is heard, and the muted players' sign (`cl_voice_from`, M192) | `genres/shooter/voice_from.hpp`, `client/chat/voices_heard.hpp`, `hud/mute_sign.hpp` | `ClientModule::team_mates` where a team is not the `team` key; its scoreboard drawing the sign for `DemoState::muted`; gaps: Quake III has no voice chat to filter, Wolfenstein hands in neither | `ignore` a player and hold the scoreboard; `shooters_edge_voices_heard_test` | everyone |
 
 ## Fair play

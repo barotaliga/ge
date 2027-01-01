@@ -181,6 +181,8 @@ struct MessageNews {
   int32_t first_command = 0, last_command = -1;  // new server commands, by sequence (none: empty)
   int32_t first_sent = 0, last_sent = -1;        // every command it carried, the repeats too
   std::vector<DownloadBlock> downloads;
+  // What a server of ours said behind the message's end (tail.hpp's parts); empty for any other.
+  std::vector<uint8_t> tail;
   // Fields its deltas sent as changed that read as what they were (BitReader): a message with any
   // cannot be written again to the same bytes from what was read.
   uint32_t unchanged_sends = 0;
