@@ -189,8 +189,9 @@ and another did not is on in its own game and off in the others
 
 These reach a game by themselves once the steps before them are done. Open each once in the new game.
 
-- The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
-  see it: `secli install-skills --path=<an empty folder>`.
+- The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
+  topic that says what each game does gets the new game's line. To see it: `secli install-skills
+  --path=<an empty folder>`.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
