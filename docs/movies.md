@@ -438,6 +438,10 @@ lossless film.
 
 The save is refused at once when the disk has no room for it.
 
+**On a hub.** Put the film itself (`night.gesz`, or `night.ges` with its files) in the folder the hub's
+`hub_movies` names: a visitor is sent the whole pack and the game draws it in the page
+([`hub.md`](hub.md) § Movies). A video beside it is for devices that cannot draw it; its `-phone.mp4` goes there too.
+
 ## One file to pass on
 
 `movie_pack night` writes `night.gesz`: the film with its voices, music, models, configs and recordings,

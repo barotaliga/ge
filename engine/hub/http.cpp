@@ -7,6 +7,7 @@
 #include "hub/http.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <limits>
 #include <utility>
 
@@ -43,6 +44,8 @@ const char* reason(int code) {
       return "Accepted";
     case 204:
       return "No Content";
+    case 206:
+      return "Partial Content";
     case 304:
       return "Not Modified";
     case 401:
@@ -59,6 +62,8 @@ const char* reason(int code) {
       return "Method Not Allowed";
     case 413:
       return "Content Too Large";
+    case 416:
+      return "Range Not Satisfiable";
     case 431:
       return "Request Header Fields Too Large";
     case 503:
@@ -73,21 +78,45 @@ constexpr size_t kFeedPiece = size_t{64} * 1024;  // an answer goes to the strea
 // As much of the answer's bytes as the stream's backlog takes now (a viewer's file or a pack is
 // megabytes: the rest goes as the client reads it, over the next updates).
 void feed(HttpConn& c) {
-  while (c.out_at < c.out.size()) {
-    const size_t n = std::min(kFeedPiece, c.out.size() - c.out_at);
-    if (!gn::tcp_send_bytes(c.stream, reinterpret_cast<const uint8_t*>(c.out.data() + c.out_at), n))
-      break;
-    c.out_at += n;
-  }
-  if (c.out_at >= c.out.size()) {
+  for (;;) {
+    while (c.out_at < c.out.size()) {
+      const size_t n = std::min(kFeedPiece, c.out.size() - c.out_at);
+      if (!gn::tcp_send_bytes(c.stream, reinterpret_cast<const uint8_t*>(c.out.data() + c.out_at),
+                              n))
+        return;
+      c.out_at += n;
+    }
     c.out.clear();
     c.out_at = 0;
+    if (c.file_left <= 0) return;
+    // A film's next piece: read only once the last has gone, so a film takes this much memory.
+    c.out.resize(static_cast<size_t>(std::min<int64_t>(kFeedPiece, c.file_left)));
+    if (!c.file.read(c.out.data(), static_cast<std::streamsize>(c.out.size()))) {
+      c.out.clear();  // cut shorter since the answer's head said its length
+      c.file_left = 0;
+      c.stream.closed = true;
+      return;
+    }
+    c.file_left -= static_cast<int64_t>(c.out.size());
+    if (c.file_left == 0) c.file.close();
   }
 }
 
 void send(HttpConn& c, const std::string& bytes) {
   c.out += bytes;
   feed(c);
+}
+
+// An answer whose body lies in a file (Answer::file); false when the file cannot be opened.
+bool send_file(HttpConn& c, const Answer& a, bool head_only) {
+  if (!head_only) {
+    c.file.open(std::filesystem::path(std::u8string(a.file.begin(), a.file.end())),
+                std::ios::binary);
+    if (!c.file.seekg(a.file_at)) return false;
+    c.file_left = a.file_size;
+  }
+  send(c, http_response(a, head_only));
+  return true;
 }
 
 // A forwarded address, written with or without its port.
@@ -181,8 +210,23 @@ std::string kept_in(const HttpServer& s) {
   return content_dir(site);
 }
 
+// What the request's answer draws from.
+Site site_of(const HttpServer& s, const HttpRequest& req) {
+  return {s.archive,         s.unix_s,   req.host,      s.viewer_dir, req.gzip,
+          s.stills,          s.relays,   s.relay_demos, s.games,      s.finer,
+          s.lock != nullptr, s.free_dir, req.have,      s.picks,      s.content};
+}
+
+// A page that draws gives its ticket to itself, asked for its head alone (web/unlock.hpp).
+void give_ticket(const HttpServer& s, const HttpRequest& req, Answer& a) {
+  const size_t from = a.body.find(web::kDrawsFrom);
+  if (req.method == "HEAD" && req.same_origin && from != std::string::npos)
+    a.ticket = s.lock->ticket(std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64),
+                              s.unix_s);
+}
+
 bool drained(const HttpConn& c) {
-  return c.out_at >= c.out.size() && c.stream.out_head >= c.stream.out.size();
+  return c.file_left <= 0 && c.out_at >= c.out.size() && c.stream.out_head >= c.stream.out.size();
 }
 
 }  // namespace
@@ -217,6 +261,8 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
   out.visitor.clear();
   out.ticket.clear();
   out.have.clear();
+  out.range.clear();
+  out.if_range.clear();
   out.same_origin = false;
   const std::string_view head = data.substr(0, end);
   for (size_t at = head.find("\r\n"); at != std::string_view::npos && at < head.size();) {
@@ -258,6 +304,10 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
         out.ticket = std::string(v);
       } else if (name == "if-none-match") {
         out.have = std::string(v);
+      } else if (name == "range") {
+        out.range = std::string(v);
+      } else if (name == "if-range") {
+        out.if_range = std::string(v);
       } else if (name == "sec-fetch-site") {
         out.same_origin = v == "same-origin";
       } else if (name == "x-ge-server") {
@@ -285,7 +335,10 @@ std::string http_response(const Answer& a, bool head_only) {
   std::string r = "HTTP/1.1 " + std::to_string(a.code) + " " + reason(a.code) + "\r\n";
   const bool text = a.type.rfind("text/", 0) == 0 || a.type == "application/json";
   r += "Content-Type: " + a.type + (text ? "; charset=utf-8\r\n" : "\r\n");
-  if (a.code != 204) r += "Content-Length: " + std::to_string(a.body.size()) + "\r\n";
+  const int64_t length = a.file.empty() ? static_cast<int64_t>(a.body.size()) : a.file_size;
+  if (a.code != 204 && a.code != 304) r += "Content-Length: " + std::to_string(length) + "\r\n";
+  if (a.ranges) r += "Accept-Ranges: bytes\r\n";
+  if (!a.content_range.empty()) r += "Content-Range: " + a.content_range + "\r\n";
   if (!a.encoding.empty()) r += "Content-Encoding: " + a.encoding + "\r\nVary: Accept-Encoding\r\n";
   if (a.whole > 0) r += "X-Ge-Size: " + std::to_string(a.whole) + "\r\n";
   if (!a.etag.empty()) r += "ETag: " + a.etag + "\r\n";
@@ -378,6 +431,11 @@ void http_close(HttpServer& s) {
 }
 
 namespace {
+int open_films(const HttpServer& s) {
+  int n = 0;
+  for (const HttpConn& c : s.conns) n += c.file_left > 0 ? 1 : 0;
+  return n;
+}
 int open_streams(const HttpServer& s) {
   int n = 0;
   for (const HttpConn& c : s.conns) n += c.events ? 1 : 0;
@@ -498,6 +556,26 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         dress_page(st, p, spec, s.stills, req.target);
         show_busy(st, shown_jobs());
         send(c, http_response(st, req.method == "HEAD"));
+      } else if (Answer film;
+                 movies_answer(spec, s.movies, req.target, {req.range, req.if_range, req.have},
+                               site_of(s, req), film)) {
+        // No look of a game's and no game switch: a film is of none.
+        const bool head_only = req.method == "HEAD";
+        if (s.lock != nullptr) give_ticket(s, req, film);
+        show_busy(film, shown_jobs());
+        if (!film.file.empty() && !head_only && open_films(s) >= kMaxFilms) {
+          s.stats.refused++;
+          send(c, http_error(503, "the hub is sending as many films as it can",
+                             "try again in a moment"));
+        } else if (film.file.empty()) {
+          s.stats.answered++;
+          send(c, http_response(film, head_only));
+        } else if (send_file(c, film, head_only)) {
+          s.stats.answered++;
+        } else {
+          s.stats.errors++;
+          send(c, http_error(404, "the film's file cannot be read", "see GET /v1/movies"));
+        }
       } else if (Answer own; s.own && s.own(req.target, now_us, own)) {
         s.stats.answered++;
         name_own_machine(own, req.host);
@@ -512,18 +590,10 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         s.stats.answered++;
         send(c, http_response(key, req.method == "HEAD"));
       } else {
-        Answer a = hub_answer(p, spec, req.target, now_us,
-                              Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills,
-                                   s.relays, s.relay_demos, s.games, s.finer, s.lock != nullptr,
-                                   s.free_dir, req.have, s.picks, s.content});
+        Answer a = hub_answer(p, spec, req.target, now_us, site_of(s, req));
         if (s.lock != nullptr) {
           s.lock->lock(a);
-          // A page that draws gives its ticket to itself, asked for its head alone
-          // (web/unlock.hpp).
-          if (const size_t from = a.body.find(web::kDrawsFrom);
-              req.method == "HEAD" && req.same_origin && from != std::string::npos)
-            a.ticket = s.lock->ticket(
-                std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64), s.unix_s);
+          give_ticket(s, req, a);
         }
         name_own_machine(a, req.host);
         dress_page(a, p, spec, s.stills, req.target);

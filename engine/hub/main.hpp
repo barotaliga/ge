@@ -78,6 +78,7 @@ struct HubOptions {
   // often they are looked at, and the games shown ("" every one the hub knows).
   std::string servers = "local", demos = "local", games;
   double demos_every = 10;
+  std::string movies = "hub-movies";  // the films' one folder (movies.hpp; "" none)
   // THE HUB'S OWN RELAYS (relays.hpp): TV nodes it starts on another relay's broadcast when a
   // visitor asks (at most `relays` at once, 0 none), on port pairs from `relay_port`, each stopped
   // after `relay_idle_s` with no viewer.

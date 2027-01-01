@@ -154,6 +154,9 @@ void bind_hub_settings(cn::Console& con, HubOptions& o) {
        "Folders whose recordings the archive takes where they lie; local: the game's own.");
   number(con, "hub_demos_every", &o.demos_every, 1, kAny,
          "Seconds between looks through the demo folders.");
+  text(con, "hub_movies", &o.movies,
+       "The one folder whose films (.ges, .gesz, or a video: .mp4, .m4v, .mov, .webm) the Movies "
+       "page shows, of any game (\"\": none).");
   text(con, "hub_games", &o.games, "The games whose servers and demos are shown (\"\": all).");
   integer(con, "hub_relays", &o.relays, 0, 64,
           "TV nodes the hub may start at once on other relays' broadcasts (0: none).");
