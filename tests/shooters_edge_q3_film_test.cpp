@@ -19,6 +19,7 @@
 #include "shooters_edge/client/movie/movie_reel.hpp"
 #include "shooters_edge/games/q3/client/q3_adapter.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
+#include "shooters_edge/games/q3/client/q3_demo_play_internal.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/games/q3/client/q3_film.hpp"
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
@@ -41,6 +42,7 @@ int torso(const cl::FilmCast& cast, const cl::FilmShot* held, double fired_s) {
   b.fires = fired_s >= 0 ? 2 : 0;
   scene.bodies.push_back(b);
   cl::DemoState s;
+  s.format = cl::DemoFormat::q3, s.module = &cl::q3_client_module;
   s.module_view = std::make_shared<cl::Q3DemoView>();
   cast.put(scene, s);
   const cl::Q3DemoView* const view = cl::q3_demo_view(s);

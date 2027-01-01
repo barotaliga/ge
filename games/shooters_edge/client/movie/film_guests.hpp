@@ -2,7 +2,7 @@
 // other games whose files are on this computer, put after the played game's own. A film names one
 // by its game and its name:
 //
-//   actor ranger figure quake:player colours 4 13 holds rocketlauncher at door
+//   actor ranger figure colours 4 13 holds rocketlauncher at door
 //   actor grunt  figure quake2:player skin male/grunt holds railgun at gate
 //   effect quake2:bolt from gate to door
 //
@@ -15,8 +15,8 @@
 //   (`guest_effect`): an explosion of the map's game, its sparks, its arrival.
 //
 // ge:summary Other games' casts added to a film's: quake:player, quake2:tank and what they fire
-// ge:keywords film-guests add_guest_cast film_word guest_effect cross-game cast quake:player
-// ge:keywords machinima trailer heroes remix figures
+// ge:keywords film-guests add_guest_cast film_word guest_effect cross-game cast
+// ge:keywords machinima heroes remix figures
 // ge:skill shooter movie
 // ge:test tests/shooters_edge_film_guests_test.cpp
 #pragma once

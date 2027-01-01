@@ -2,7 +2,7 @@
 title: Write a cut film on the music's beats, draw it as one sheet, and aim cameras at a place
 date: 2027-01-01
 scope: games/shooters_edge/client/movie, consumer-skills/movie
-concepts: trailer, sheet, beats, camera, guests, teleport, lines that wait
+concepts: trailer, sheet, beats, camera, guests, teleport, waiting-lines
 ---
 A trailer with one or two seconds a shot is easiest as ONE scene: a comment with the second over each part, and
 `movie_sheet <film> 48` after each change (a minute and a half) shows every badly placed camera at once. What
@@ -14,5 +14,3 @@ teleport`. Do not save a film while a compile runs: a minute of rough video took
 Sheets hide what moves: look at a `rough` save at six pictures a second too. That showed `at 0.1 ...` lines inside
 a `together` counted from the SCENE's start (shots fired in the wrong part of a long scene: use waits), and blood
 that fills a camera close to a body that is blown apart (stand behind the one who shoots).
-The owner's first two remarks were things the sheets had shown and nobody had looked for: a shot fired at a mark while
-its victim dies beside it, and a fighter with empty hands held up round no gun. Check every hit and every hand.

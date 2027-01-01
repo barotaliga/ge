@@ -52,6 +52,12 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
 // The stage's figures, effects and things of it.
 void stage_cast(const ReadCast& cast, ge::movie::Stage& stage);
 
+// What is in the hands of `who`, whose figure is `f`, when his track says `said`
+// (ActorMoment::holds or one of its `held`): that, his game's first weapon when the film never
+// said, or null: nothing.
+const FilmShot* held_by(const FilmCast& cast, const FilmFigure* f, const ge::movie::ActorTrack& who,
+                        const std::string* said);
+
 class MovieSet {
  public:
   using Trace = std::function<double(const ge::core::Vec3& from, const ge::core::Vec3& to)>;

@@ -102,13 +102,6 @@ ToldFace face(const gm::Plan& plan, const gm::ActorMoment& a, double t) {
 
 double clip_length(const FilmClip& c) { return c.seconds > 0 ? c.seconds : c.count * kFilmFrameS; }
 
-// What is in `f`'s hands: what the film says, else its game's first weapon; null: nothing.
-const FilmShot* held_by(const FilmCast& cast, const FilmFigure* f, const std::string* said) {
-  if (said == nullptr) return nullptr;
-  const bool told = !said->empty() || f == nullptr;
-  return cast.shot(told ? *said : f->holds, f != nullptr ? std::string_view(f->home) : "");
-}
-
 // Whether `a`'s arms are only carried along by what its legs do: a wave or a taunt is the arms'
 // own.
 bool idle_arms(std::span<const FilmClip> clips, const gm::ActorMoment& a) {
@@ -339,15 +332,19 @@ int MovieSet::model(const std::string& name) {
   return static_cast<int>(level_.models.size()) - 1;
 }
 
+const FilmShot* held_by(const FilmCast& cast, const FilmFigure* f, const gm::ActorTrack& who,
+                        const std::string* said) {
+  if (said == nullptr) return nullptr;
+  // Told "nothing" later on it is empty too; only his own line leaves it to his game.
+  const bool left_to_game = said->empty() && f != nullptr && said == &who.held.front().thing;
+  return cast.shot(left_to_game ? f->holds : *said, f != nullptr ? std::string_view(f->home) : "");
+}
+
 void MovieSet::prepare(const gm::Plan& plan) {
-  const auto shot = [&](std::string_view name, const FilmFigure* by) {
-    const FilmShot* const s =
-        cast_.cast.shot(name, by != nullptr ? std::string_view(by->home) : std::string_view());
-    if (s == nullptr) return;
-    if (s->home.empty() && cast_.cast.put != nullptr) return;  // it draws its own
-    if (!s->missile.empty()) model(s->missile);
-    if (level_.format == DemoFormat::q2 && !s->carried.empty() && s->home.empty())
-      model(s->carried);
+  const auto shot = [&](const FilmShot& s) {
+    if (s.home.empty() && cast_.cast.put != nullptr) return;  // it draws its own
+    if (!s.missile.empty()) model(s.missile);
+    if (level_.format == DemoFormat::q2 && !s.carried.empty() && s.home.empty()) model(s.carried);
   };
   for (const gm::ActorTrack& a : plan.actors) {
     if (a.player || a.who == nullptr) continue;
@@ -355,7 +352,7 @@ void MovieSet::prepare(const gm::Plan& plan) {
     if (f != nullptr && !f->home.empty()) {
       model(guest_body(*f, *a.who, nullptr));
       for (const gm::Held& h : a.held) {
-        const FilmShot* const s = held_by(cast_.cast, f, &h.thing);
+        const FilmShot* const s = held_by(cast_.cast, f, a, &h.thing);
         model(guest_body(*f, *a.who, s));
         if (const std::string w = guest_weapon(*f, *a.who, s); !w.empty()) model(w);
       }
@@ -365,15 +362,19 @@ void MovieSet::prepare(const gm::Plan& plan) {
       model(a.who->model);
     }
     for (const gm::Held& h : a.held)
-      shot(h.thing.empty() && f != nullptr ? std::string_view(f->holds) : h.thing, f);
+      if (const FilmShot* const s = held_by(cast_.cast, f, a, &h.thing); s != nullptr) shot(*s);
     if (f != nullptr && (cast_.cast.put == nullptr || !f->home.empty()))
       for (const gm::Death& d : a.deaths)
         if (d.how == gm::Death::How::gibbed)
           for (const FilmPiece& p : cast_.cast.blown(*f, seed_of(a, d))) model(p.model);
   }
   for (const gm::Happening& h : plan.happenings) {
-    if (h.kind == gm::Happening::Kind::fire)
-      shot(h.name, figure_of(cast_.cast, plan.actors[static_cast<size_t>(h.actor)]));
+    if (h.kind == gm::Happening::Kind::fire) {
+      const FilmFigure* const by = figure_of(cast_.cast, plan.actors[static_cast<size_t>(h.actor)]);
+      const FilmShot* const s =
+          cast_.cast.shot(h.name, by != nullptr ? std::string_view(by->home) : "");
+      if (s != nullptr) shot(*s);
+    }
     if (const FilmEffect* e = cast_.cast.effect(h.name);
         h.kind == gm::Happening::Kind::effect && e != nullptr && !e->missile.empty())
       model(e->missile);
@@ -475,7 +476,7 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& now, double t
   const float lift = lift_ != nullptr && who != nullptr ? lift_(*who) : 0;
   const FilmFigure* const f = who != nullptr ? cast_.cast.figure(who->figure) : nullptr;
   const bool guest_of = f != nullptr && !f->home.empty();
-  const FilmShot* const held = held_by(cast_.cast, f, a.holds);
+  const FilmShot* const held = held_by(cast_.cast, f, track, a.holds);
   const bool arms_hang =
       f != nullptr && f->player && f->arms_hang && held == nullptr && a.dead == nullptr &&
       idle_arms(cast_.clips[static_cast<size_t>(f - cast_.cast.figures.data())], a);

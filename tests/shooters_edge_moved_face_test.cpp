@@ -158,7 +158,7 @@ TEST(empty_hands_are_let_down_and_a_told_arm_is_left_alone) {
     std::vector<Vec3> at = held;
     cl::HandWay hand;
     CHECK(cl::bend_limbs(body, hung, at, normals, side, &hand));
-    CHECK(hand.to.z < hand.from.z - 1);  // down from where the frame held it
+    CHECK(hand.to.y < hand.from.y - 1);  // down from where the frame held it
   }
   // An arm the film bends is the film's.
   const std::vector<rd::Bent> mine = {

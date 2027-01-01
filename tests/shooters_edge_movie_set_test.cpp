@@ -174,7 +174,8 @@ TEST(a_player_holds_his_games_first_weapon_until_the_film_says_otherwise) {
   CHECK(first.frame >= 12 && first.frame < 17);
   CHECK(list[static_cast<size_t>(axe.vwep)] == "w_axe");
   CHECK(axe.frame >= 17 && axe.frame < 23);  // as an axe is carried
-  CHECK(list[static_cast<size_t>(none.vwep)] == "-" && none.face.moved != nullptr);
+  CHECK_MSG(list[static_cast<size_t>(none.vwep)] == "-", list[static_cast<size_t>(none.vwep)]);
+  CHECK(none.face.moved != nullptr && none.face.moved->arms_hang);
 }
 
 TEST(a_rocket_flies_then_bursts_once) {
@@ -343,6 +344,7 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
 // Quake III Arena's and Wolfenstein's recordings give their players no model number.
 TEST(a_trace_tells_a_player_without_a_model_number) {
   cl::DemoState s = level();
+  s.players.resize(3);
   s.names[2] = "ann";
   s.players[2].present = true;
   cl::ThingsTrace trace;

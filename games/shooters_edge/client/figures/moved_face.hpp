@@ -12,8 +12,8 @@
 // - WHAT A HAND HOLDS goes where the hand went (`hand_way`).
 //
 // ge:summary Wears a film's expression and bent limbs on a figure's frame, with the mouth's inside
-// ge:keywords moved-face front-face front_face wear_face bend_limbs with_arms_hung hand_way mouth_picture smile
-// ge:keywords wink squint film machinima face-marks limbs elbow
+// ge:keywords moved-face front-face front_face wear_face bend_limbs hand_way mouth_picture smile
+// ge:keywords wink squint film machinima face-marks limbs elbow with_arms_hung
 // ge:skill shooter assets movie
 // ge:test tests/shooters_edge_moved_face_test.cpp
 #pragma once
