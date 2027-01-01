@@ -120,10 +120,10 @@ double level_over(const float tops[][4], const float* levels, int count, double 
 // at its level to whole as deep under it as it is far, so a shaft from a high pool past a low one's
 // surface takes the low one in softly.
 struct UnderWaters {
-  double c[3], kd[3], veil[3];  // the optics
-  double depth;                 // m of water the light came down through to the eye
-  double room[3];               // the light the rooms throw on the surfaces, by a white face's
-  bool lit = false;             // some of them have a room's light
+  double c[3], kd[3], veil[3], shaft[3];  // the optics
+  double depth;                           // m of water the light came down through to the eye
+  double room[3];    // the light the rooms throw on the surfaces, by a white face's
+  bool lit = false;  // some of them have a room's light
 };
 UnderWaters under_waters(const Water& water, const double eye[3]);
 
@@ -140,7 +140,8 @@ struct UnderGpu {
   float lit[4];      // ambient, the caustics, the shafts, the tops (`level_over`)
   float tops[4][4];  // each top's box: x0, z0, x1, z1 (m)
   float top_level[4], top_share[4];
-  float room[4];  // the room's light round the eye (`UnderWaters::room`), 1 where it is known
+  float room[4];   // the room's light round the eye (`UnderWaters::room`), 1 where it is known
+  float shaft[4];  // water::Optics' `shaft`
 };
 
 struct Underwater {

@@ -193,6 +193,7 @@ UnderWaters under_waters(const Water& water, const double eye[3]) {
       out.c[k] += w * s.staged.c[k];
       out.kd[k] += w * s.staged.kd[k];
       out.veil[k] += w * s.veil[k];
+      out.shaft[k] += w * s.shaft[k];
     }
     out.depth += w * std::max(s.staged.info[0] - eye[1], 0.0);
     weights += w;
@@ -206,6 +207,7 @@ UnderWaters under_waters(const Water& water, const double eye[3]) {
     out.c[k] /= std::max(weights, 1e-12);
     out.kd[k] /= std::max(weights, 1e-12);
     out.veil[k] /= std::max(weights, 1e-12);
+    out.shaft[k] /= std::max(weights, 1e-12);
     out.room[k] /= std::max(lit, 1e-12);
   }
   out.depth /= std::max(weights, 1e-12);
@@ -284,6 +286,7 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
     u.c[i] = static_cast<float>(w.c[i]);
     u.kd[i] = static_cast<float>(w.kd[i]);
     u.veil[i] = static_cast<float>(w.veil[i]);
+    u.shaft[i] = static_cast<float>(w.shaft[i]);
     u.room[i] = static_cast<float>(w.room[i]);
   }
   u.room[3] = w.lit ? 1.0f : 0.0f;

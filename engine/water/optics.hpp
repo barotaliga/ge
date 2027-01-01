@@ -80,6 +80,10 @@ struct Optics {
   Rgb emission;
   double g = 0.9;         // the particles' Henyey-Greenstein phase asymmetry
   double visibility = 0;  // m, a black target lost (4.8 / c photopic)
+  // What the water turns of a beam toward an eye looking up it, /m: as strong as the whole
+  // attenuation says, in the hue of the SCATTERING. Clear water takes the red by absorbing it,
+  // which sends nothing back, so its shafts are never red.
+  Rgb shaft;
 };
 
 double wavelength(int band);
