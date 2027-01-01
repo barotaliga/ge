@@ -183,6 +183,8 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   // sv_accountmaster, sv_accountkey, sv_reservednames.
   LoginSettings login;
   std::string root = ".";  // where the game directories are (`--root`): maps, cfgs
+  // Where what the server writes goes, when not beside the game (`--keep`; "": `root`).
+  std::string keep;
   // The game's own rules (ServerGame::rules: `fraglimit`, `timelimit`) by name, as set; empty is
   // unset, the game's own default.
   std::map<std::string, std::string> rules;

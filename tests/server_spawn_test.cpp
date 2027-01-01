@@ -7,6 +7,7 @@
 // ge:summary Tests launching a dedicated server: argv, records, start, ping, find, stop
 // ge:keywords test spawn launch dedicated-server hosted record ping stop gesample
 // ge:skill net testing
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -68,6 +69,12 @@ TEST(server_spawn_argv_hands_the_cfg_last_and_hides_the_password) {
   CHECK(shown.find("hunter2") == std::string::npos);
   CHECK(shown.find("\"--name=Friday Night\"") != std::string::npos);
   CHECK(shown.find("--mod=arena,ctf") != std::string::npos);
+  // Where it writes, whole (it runs in its root), only when asked.
+  CHECK(shown.find("--keep") == std::string::npos);
+  ask.keep = "kept/se";
+  const std::string keep = "--keep=" + fs::absolute("kept/se").string();
+  const std::vector<std::string> with = gs::spawn_argv(ask);
+  CHECK(std::find(with.begin(), with.end(), keep) != with.end());
 }
 
 TEST(server_spawn_records_are_kept_listed_and_forgotten) {
