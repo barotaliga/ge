@@ -32,6 +32,7 @@
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_hits.hpp"
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_left.hpp"
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_lender.hpp"
+#include "shooters_edge/games/rtcw/client/gpu_rtcw_moved.hpp"
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_own_things.hpp"
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_shades.hpp"
 #include "shooters_edge/games/rtcw/client/gpu_rtcw_signs.hpp"
@@ -149,15 +150,17 @@ class RtcwThings final : public WorldThings {
                        left = left_.room(),
                        dead = RtcwFallen::room({figure_.meshes, figure_.vertices, figure_.indices});
     const ba::MeshRoom lent = lender_.room();
+    constexpr uint32_t finer = RtcwMoved::kFaces;  // heads a film moves
     return {lent.meshes + kFigures * figure_.meshes + kModels * model_.meshes + glows.meshes +
                 hits.meshes + air.meshes + hand.meshes + beams.meshes + shades.meshes +
                 signs.meshes + dead.meshes + left.meshes,
             lent.vertices + kFigures * figure_.vertices + kModels * model_.vertices +
-                glows.vertices + hits.vertices + air.vertices + hand.vertices + beams.vertices +
-                shades.vertices + signs.vertices + dead.vertices + left.vertices,
+                glows.vertices + finer * RtcwMoved::kVertices + hits.vertices + air.vertices +
+                hand.vertices + beams.vertices + shades.vertices + signs.vertices + dead.vertices +
+                left.vertices,
             lent.indices + kFigures * figure_.indices + kModels * model_.indices + glows.indices +
-                hits.indices + air.indices + hand.indices + beams.indices + shades.indices +
-                signs.indices + dead.indices + left.indices,
+                finer * RtcwMoved::kIndices + hits.indices + air.indices + hand.indices +
+                beams.indices + shades.indices + signs.indices + dead.indices + left.indices,
             ba::kMostMovingLights, true};
   }
   ThingsDrawn frame(const ThingsFrame& f) override;
@@ -275,6 +278,7 @@ class RtcwThings final : public WorldThings {
   std::vector<RtcwSceneHit> struck_;         // the frame's hits that are this game's to show
   std::vector<ba::PlacedMesh> placed_;       // the frame's meshes with the lender's behind them
   RtcwFallen fallen_;
+  RtcwMoved moved_;
   std::vector<RtcwMuzzle> muzzles_;
   std::vector<RtcwShooter> shooters_;           // who fired on this frame
   std::unordered_map<int32_t, int32_t> spent_;  // by entity: its shot that threw a case last
@@ -634,6 +638,25 @@ void RtcwThings::wear_figure(const RtcwSceneFigure& told, const gc::RtcwFigureMo
   pose_rtcw_worn(*stands_in_, ask, worn_clocks_[told.entity], posed);
 }
 
+namespace {
+
+// A film's dead in the pose it died in: its clips run up to there by a clock of their own, so they
+// are as far in however late it is met. What `pose` carries stays.
+void stand_as_it_died(const RtcwSceneFigure& told, const gc::RtcwFigure& figure, int32_t now,
+                      gc::RtcwFigurePose& pose) {
+  constexpr int32_t kStep = 50, kMost = 4000;
+  const int32_t into =
+      std::clamp(static_cast<int32_t>(std::lround(told.death.pose_s * 1000)), 0, kMost);
+  gc::RtcwFigureMotion motion;
+  ge::core::Rng dice = ge::core::make_rng(told.death.seed);
+  const auto draw = [&dice] { return ge::core::int_in(dice, 0, 32767); };
+  for (int32_t at = now - into; at < now; at += kStep)
+    gc::step_rtcw_motion(motion, told, figure, at, draw, &pose);
+  gc::step_rtcw_motion(motion, told, figure, now, draw, &pose);
+}
+
+}  // namespace
+
 void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (told.look <= 0 || static_cast<size_t>(told.look) >= figures_.size() ||
       !figures_[static_cast<size_t>(told.look)].read) {
@@ -666,6 +689,15 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   if (const RtcwWornModel* guest = worn_.guest(told.guest); told.guest != 0 && guest != nullptr)
     return stand_guest(told, *guest, pose, now);
   const bool other = stands_in_ != nullptr && told.character == 0;
+  if (told.death.told()) {
+    stand_as_it_died(told, fig.figure, now, pose);
+    const bool lies = !other && fallen_.meet_told(told, pose);
+    if (lies) lying_.push_back(&told);
+    if (lies || told.death.gibbed) {
+      stood_[told.entity] = {told, pose, now};
+      return;
+    }
+  }
   if (!other && fallen_.meet(told, pose)) {
     stood_[told.entity] = {told, pose, now};
     lying_.push_back(&told);
@@ -690,6 +722,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
     pose.flash = true;
     pose.flash_roll = static_cast<float>(ge::core::range(dice_, -10, 10));
   }
+  if (told.moved != nullptr && !other) open_mouth(fig.figure, *told.moved, pose);
   if (standing_ == posed_figures_.size()) posed_figures_.emplace_back();
   auto& [who, posed] = posed_figures_[standing_++];
   who = &told;
@@ -698,6 +731,11 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   else
     pose.feet = &fig.feet, gc::pose_rtcw_figure(fig.figure, pose, &posed),
     fallen_.ease_up(told, pose.bare, posed);
+  if (told.moved != nullptr && !other) {
+    const auto bones =
+        told.moved->limbs.empty() ? nullptr : fallen_.bones_of(told.look, told.damage);
+    moved_.wear({told.entity, &fig.figure, bones.get()}, *told.moved, posed);
+  }
   pose.feet = nullptr;  // kept below for longer than the figure's files may be
   stood_[told.entity] = {told, pose, now};
   if (pose.weapon != nullptr) {
@@ -1726,6 +1764,16 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   // until it is read, so waiting until they are met would leave their place empty.
   for (size_t row = 1; row < static_cast<size_t>(scene->looks); ++row)
     stood_in_ = stood_in_ || row >= looks_.size() || looks_[row].empty();
+  std::vector<RtcwMoved::Near> faces;
+  for (const RtcwSceneFigure& told : scene->figures) {
+    if (told.moved == nullptr || ge::face::still(told.moved->face)) continue;
+    const RtcwGlowEye eye = rtcw_glow_eye(*f.eye);
+    float away = 0;
+    for (size_t a = 0; a < 3; ++a)
+      away += (told.origin[a] - eye.at[a]) * (told.origin[a] - eye.at[a]);
+    faces.push_back({away, told.entity});
+  }
+  moved_.begin(std::move(faces));
   for (const RtcwSceneFigure& told : scene->figures) pose_figure(told, scene->time_ms);
   own_hand(f, *scene);
   step_models(*scene);

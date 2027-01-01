@@ -604,6 +604,7 @@ gs::ServerGame made() {
   s.default_port = kPortRtcw;
   s.default_map = kFirstMatchMap;
   s.base_dir = "main";
+  s.scope_names = "rtcw";
   s.create = create;
   s.destroy = [](void* game) {
     Game& g = of(game);

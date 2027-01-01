@@ -22,6 +22,8 @@
 #include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_sp_items.hpp"
+#include "shooters_edge/games/rtcw/hud/rtcw_match_hud.hpp"
+#include "shooters_edge/games/rtcw/menu/rtcw_match_pages.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_ahead.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_serve.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_space.hpp"
@@ -33,6 +35,7 @@ namespace gi = ge::input;
 namespace gc = ge::classic;
 using gc::RtcwRelease;
 
+constexpr size_t kKeptSide = 3;            // where the player's side is kept
 constexpr double kFull = 127, kWalk = 64;  // what a held key asks for, running and walking
 
 // The keys only this game has: the button's name in a command, the word it is bound to.
@@ -278,7 +281,50 @@ std::unique_ptr<WatchedMove> make_move(const LoadedMap& map, const Demo& d) {
   return std::make_unique<Move<RtcwRelease::kMulti>>(map.bsp.map, d);
 }
 
-std::string rules(const Demo&) { return ""; }
+// The gun he picked: the one in his hands where a class may pick it, else such a one he carries.
+int32_t picked_gun(const gc::RtcwPlayerState& p) {
+  const auto pick = [](int32_t n) {
+    return menu::RtcwMatchPick::kept("0", "0", std::to_string(n)).gun;
+  };
+  if (const int32_t held = pick(p.weapon); held != 0) return held;
+  for (int32_t n = 1; n < 32; n++)
+    if ((static_cast<uint32_t>(p.weapons[0]) >> n & 1u) != 0 && pick(n) != 0) return n;
+  return 0;
+}
+
+// A match played again as it was: its kind, what its server said of itself that changes the play,
+// and the side, class and gun he had. A level of the campaign needs nothing said.
+std::string rules(const Demo& d) {
+  constexpr std::string_view kSame[] = {"g_warmup", "g_friendlyFire", "g_redlimbotime",
+                                        "g_bluelimbotime"};
+  const RtcwDemoView* const v = rtcw_demo_view(d.state);
+  if (v == nullptr || v->release != RtcwRelease::kMulti) return "";
+  const auto said = [&d](std::string_view key) -> std::string {
+    for (const auto& [name, value] : d.state.serverinfo)
+      if (name == key && !value.empty() && value.size() < 8 &&
+          value.find_first_not_of("0123456789") == std::string::npos)
+        return value;
+    return "";
+  };
+  std::string out;
+  const auto put = [&out](std::string_view name, const std::string& value) {
+    if (value.empty()) return;
+    if (!out.empty()) out += ' ';
+    out.append(name).append(" \"").append(value).append("\"");
+  };
+  put("g_gametype", said("g_gametype"));
+  for (const std::string_view name : kSame) put(name, said(name));
+  const gc::RtcwPlayerState& p = v->player;
+  const int32_t side = p.persistant[kKeptSide];
+  // Of a recording of everyone with nobody picked, whose eyes these are says nothing.
+  const bool everyone = d.state.format == DemoFormat::multiview || !d.multiview_source.empty() ||
+                        d.eyes_source != nullptr;
+  if ((!everyone || d.track >= 0) && (side == hud::kRtcwAxis || side == hud::kRtcwAllies))
+    put("g_hostPlays", std::to_string(side - hud::kRtcwAxis) + " " +
+                           std::to_string(p.stats[gc::kRtcwStatPlayerClass]) + " " +
+                           std::to_string(picked_gun(p)));
+  return out;
+}
 
 // The two releases' things of one class go by one name.
 std::string item(std::string_view class_name, int) {

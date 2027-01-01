@@ -426,6 +426,7 @@ gs::ServerGame made() {
   s.max_clients = 1;
   s.default_map = kFirstMap;
   s.base_dir = "main";
+  s.scope_names = "rtcw";
   s.rules = kRules;
   s.rule_count = static_cast<int>(std::size(kRules));
   s.words = kWords;
