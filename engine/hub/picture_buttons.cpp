@@ -9,6 +9,7 @@
 
 #include <string_view>
 
+#include "hub/follow.hpp"
 #include "hub/pages.hpp"
 
 namespace ge::hub {
@@ -102,7 +103,7 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
          button("speaker", "Sound", "M3 9h4l5-4v14l-5-4H3z") +
          "<input type=\"range\" id=\"volume\" min=\"0\" max=\"100\" title=\"Volume\" "
          "aria-label=\"Volume\"></span>" +
-         settings + button("theatre", "Theatre", "M2 6h20v12H2z") +
+         track_button() + settings + button("theatre", "Theatre", "M2 6h20v12H2z") +
          button("fullscreen", "Fullscreen", "M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5") +
          "</span></div><script>(function(){var c=document.getElementById(\"view\");if(!c)return;"
          "var v=document.getElementById(\"viewer\"),m=v.closest(\"main\"),later=0,"

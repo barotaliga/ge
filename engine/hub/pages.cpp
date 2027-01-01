@@ -185,7 +185,7 @@ std::string scoreboard(const HubSpec& spec, const gn::Status& s, const GameSkin*
   h += "<tr class=\"cols\"><th>name</th><th>" + html_escape(spec.score) + "</th><th>ping</th></tr>";
   const std::vector<const gn::StatusPlayer*> rows = ranked(spec, s);
   for (const gn::StatusPlayer* p : rows) {
-    std::string name = letters_html(skin, p->name);
+    std::string name = "<span class=\"who\">" + letters_html(skin, p->name) + "</span>";
     if (!p->team.empty()) name += " <small>" + html_escape(p->team) + "</small>";
     if (p->flags & gn::kPlayerBot) name += " <small class=\"bot\">bot</small>";
     // The score on the player's colour: his own, or his team's.

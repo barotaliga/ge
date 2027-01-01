@@ -141,7 +141,11 @@ text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line)
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
 table.score td.own{box-shadow:inset -3px 0 var(--t)}
-table.score tr.on:not(.team) td:not(.own){background:rgba(255,255,255,.2)}
+table.score tr.on:not(.team) td{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+/* a name to press (follow.cpp): the whole of its row, lit under the pointer */
+#live-score .can{cursor:pointer}table.score tr.can:not(.on):hover td{
+background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.who:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}
@@ -241,6 +245,8 @@ padding:7px 8px;filter:drop-shadow(0 1px 2px #000)}
 margin-right:6px;filter:none}.tools .btn.open:hover{border-color:#fff}
 .tools .btn svg{display:block}.tools .glyph[aria-pressed=true]{color:#fff}
 .tools #ready[aria-pressed=false]{background:var(--accent);color:var(--accent-ink);filter:none}
+.tools .track{display:flex;align-items:center;gap:6px;opacity:.75}.tools .track[hidden]{display:none}
+.tools .track[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.22)}.low .tools .track span{display:none}
 .tools .sound{gap:0}.tools .sound input{--accent:#fff;--rail:rgba(255,255,255,.35);--thumb:12px;width:0;opacity:0;margin:0;transition:width .15s,opacity .15s}
 .tools .sound:hover input,.tools .sound:focus-within input{width:76px;opacity:1;margin:0 8px 0 2px}
 /* the theatre: the picture as large as the window takes under the bar with its buttons, the panel in
@@ -410,12 +416,17 @@ min-height:calc(100cqw*var(--least,0))}
 .sheet img{image-rendering:var(--px)}
 .sheet .t{white-space:nowrap;line-height:0;--gl:calc(var(--u)*var(--h));transform-origin:0 0;
 transform:scaleX(calc(var(--w)/var(--h)))}
-/* the player the picture beside the scores follows (watch.cpp follow_script): the whole of his row,
+/* the player the picture beside the scores follows (follow.cpp): the whole of his row,
 --rx and --rw in the sheet's units, with the letters' own stretch taken out again */
 .sheet .t.on::before{content:"";position:absolute;z-index:-1;
 left:calc(var(--u)*(var(--rx) - var(--x))*var(--h)/var(--w));width:calc(var(--u)*var(--rw)*var(--h)/var(--w));
 box-sizing:border-box;top:-12%;bottom:-12%;
 background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sheet .t.can::after{content:"";position:absolute;
+left:calc(var(--u)*(var(--rx) - var(--x))*var(--h)/var(--w));width:calc(var(--u)*var(--rw)*var(--h)/var(--w));
+box-sizing:border-box;top:-12%;bottom:-12%}
+.sheet .t.can:hover::after{background:rgba(255,255,255,.12)}
+.sheet .t:focus-visible{outline:none}.sheet .t:focus-visible::after{box-shadow:inset 0 0 0 2px var(--accent)}
 .sheet .sh{filter:drop-shadow(calc(var(--gl)/8) calc(var(--gl)/8) 0 #000)}
 .sheet .gl,.sheet .gl b{display:inline-flex;flex-wrap:nowrap;max-width:none;line-height:1}
 .sheet .t .gl i{flex:none;margin-right:0;font-size:var(--gl)}.sheet .t .gl i.sp{width:1em}

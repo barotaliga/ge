@@ -726,6 +726,19 @@ page, so the sound follows at once and stays in step while it is off; the browse
 (`volume`, `muted`). A browser plays nothing before a visitor's first press on the page, so the
 speaker says it waits until then, and a press that comes before the game is ready counts.
 
+## Whom the picture follows
+
+A visitor who watches, live or in a recording, chooses whom the picture follows (`engine/hub/follow.hpp`,
+M232). **Auto** over the picture, beside Settings, is lit while the camera chooses; a press hands the
+choice over or takes it back. **A name in the scores** beside the picture, in the game's own board or
+the plain table, is a button: a press anywhere on its row follows that player, and so do Enter and
+Space on it. The followed player's row is marked. Following somebody by hand, on the page or in the
+picture, turns Auto off; Auto turns it on again.
+
+The page only asks. The viewer says each frame what is so and answers what was asked
+(`engine/web/follow.hpp`): `page_following(name)`, `page_auto_track(state, names)`, `page_follow()`.
+One that says nothing (a match the visitor plays) has no button, and its names are only names.
+
 ## The visitor's settings
 
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one

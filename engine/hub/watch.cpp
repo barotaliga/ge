@@ -22,6 +22,7 @@
 #include "hub/demo_pictures.hpp"
 #include "hub/files_page.hpp"
 #include "hub/finer.hpp"
+#include "hub/follow.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
@@ -59,17 +60,6 @@ std::string live_words() {
          "Event(\"scores\"));}).catch(function(){});}"
          "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
          std::to_string(kPageRefreshS * 1000) + ");})();</script>";
-}
-
-// The player the picture follows, marked in the scores beside it: the game says who when it changes
-// (web/browser.hpp's `page_following`: his raw name in hex, as the board's rows have it), and the
-// mark is put back on scores that were just taken from a fresh copy of the page.
-std::string follow_script() {
-  return "<script>(function(){var who=document.documentElement.dataset.following||\"\";"
-         "function mark(){document.querySelectorAll(\"#live-score [data-p]\").forEach("
-         "function(e){e.classList.toggle(\"on\",who!=\"\"&&e.dataset.p==who);});}"
-         "addEventListener(\"following\",function(e){who=e.detail;mark();});"
-         "addEventListener(\"scores\",mark);mark();})();</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {
