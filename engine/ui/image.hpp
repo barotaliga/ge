@@ -85,5 +85,7 @@ Rect fit_uv(const Image& img, float box_w, float box_h, Fit fit, float focus_x =
             float focus_y = 0.5f, float zoom = 1);
 // The largest box of the image's shape inside `box`, centred.
 Rect contain_rect(const Image& img, Rect box);
+// The same for a shape `aspect` wide for 1 high.
+Rect contain_rect(float aspect, Rect box);
 
 }  // namespace ge::ui
