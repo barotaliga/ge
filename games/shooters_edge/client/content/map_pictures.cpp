@@ -31,6 +31,7 @@ constexpr double kLookS = 0.2;  // the program drawing one is looked at this oft
 // Another number when the pictures are drawn in another way: every one is then drawn again.
 constexpr const char* kDrawn = "1";
 
+// The size of the map's file there; 0: none.
 size_t map_bytes(const SearchPath& files, const pf::GameProfile& game, const std::string& map) {
   std::vector<uint8_t> store;
   return find_file(files, ge::classic::content::asset_path(pf::content_of(game).maps, map), store)
@@ -91,7 +92,11 @@ bool MapPictures::match_holds(const std::string& map) {
   const pf::GameProfile* game = pf::find_game(place_.game);
   if (game == nullptr || files_ == nullptr) return false;
   const SearchPath* apart = files_->multiplayer ? nullptr : other();
-  return map_bytes(apart != nullptr ? *apart : *files_, *game, map) > 0;
+  return holds_map(apart != nullptr ? *apart : *files_, *game, map);
+}
+
+bool holds_map(const SearchPath& files, const pf::GameProfile& game, const std::string& map) {
+  return map_bytes(files, game, map) > 0;
 }
 
 void MapPictures::stop() {

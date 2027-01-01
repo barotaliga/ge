@@ -20,7 +20,7 @@
 //
 // ge:summary The engine's server list asked and answered for any game on the kit
 // ge:keywords server-list server-browser getstatus getservers master listed_query listedgame
-// ge:keywords game-mode gamename protocol getinfo inforesponse second-question asks_info
+// ge:keywords plain_listed_name colour-marks game-mode gamename protocol getinfo inforesponse second-question asks_info
 // ge:skill gen3 net
 // ge:test tests/gen3_server_list_test.cpp
 #pragma once
@@ -43,6 +43,10 @@ struct ListedGame {
   std::span<const std::string_view> own_names;  // `game` or `gamename` words that are no mod
   bool asks_info = false;                       // the short info asked too (the header)
 };
+
+// A server's or a player's name without its colour marks (`^` and a letter or a figure), and
+// without those left when a mod's own colours are wrapped in another's (`^^22`, `^^^222`).
+std::string plain_listed_name(std::string_view name);
 
 // The connectionless ask `words` into `out`; its size, or 0 when it does not fit.
 size_t write_list_ask(std::string_view words, uint8_t* out, size_t cap);
