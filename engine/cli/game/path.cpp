@@ -59,6 +59,13 @@ std::vector<Place> rows(const Ctx& ctx) {
        {},
        {}},
   };
+  // A film's text, its stills and the videos saved (engine/movie), made by the first film.
+  if (!p.settings.empty())
+    out.push_back({"movies",
+                   (fs::path(p.settings).parent_path() / "movies").string(),
+                   "the films (.ges), their pictures and the videos saved",
+                   {},
+                   {".ges", ".mp4", ".mov"}});
   if (!p.keep.empty())
     out.insert(out.begin() + 1,
                {"keep", p.keep, "what the game's servers write, beside the install", {}, {}});
