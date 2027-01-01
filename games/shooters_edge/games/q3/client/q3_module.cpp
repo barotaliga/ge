@@ -11,7 +11,7 @@
 #include <span>
 #include <string_view>
 
-#include "replay/recording_site.hpp"
+#include "shooters_edge/client/demos/part2_temp.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -39,7 +39,7 @@ namespace shooters_edge::client {
 
 namespace {
 
-void demo_sites(ge::replay::SiteReading& out) {
+void demo_sites(ge::replay::Part2& out) {
   out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Quake_3",
                        "Quake III Arena matches Challenge-TV kept, at archive.org"});
   out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Promode",

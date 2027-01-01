@@ -9,11 +9,11 @@
 #pragma once
 
 namespace ge::replay {
-struct SiteReading;
+struct Part2;
 }
 
 namespace shooters_edge::client {
 
-void q1_demo_sites(ge::replay::SiteReading& out);
+void q1_demo_sites(ge::replay::Part2& out);
 
 }  // namespace shooters_edge::client
