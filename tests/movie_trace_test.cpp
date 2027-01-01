@@ -156,3 +156,28 @@ TEST(a_player_who_never_turns_is_found) {
   CHECK(has(traced(film, game(false)), "Ada never turns"));
   CHECK(has(traced(film, game(true)), "nothing looks wrong"));
 }
+
+// A rocket over `kFilm`, `wrong` done to it; its flame six units behind it, pointing back.
+std::string rocket(const std::function<void(int i, mv::Drawn& d)>& wrong) {
+  int i = 0;
+  return traced(kFilm, [&, wrong](const mv::Moment& m, std::vector<mv::Drawn>& out) {
+    mv::Drawn d;
+    d.name = "#37 missile", d.model = "missile.mdl";
+    d.pos = {900 * m.t, 40, 0};
+    d.tail = mv::Tail{{d.pos.x - 6, 40, 0}, -1.57, 0};
+    wrong(i++, d);
+    out.push_back(d);
+  });
+}
+
+TEST(a_rocket_keeps_its_trail) {
+  CHECK(has(rocket([](int, mv::Drawn&) {}), "nothing looks wrong"));
+  // Drawn at every other picture's place.
+  CHECK(has(rocket([](int i, mv::Drawn& d) { d.pos.x -= i % 2 * 14, d.tail->pos.x -= i % 2 * 14; }),
+            "#37 missile goes by fits and starts"));
+  // The rocket evenly, its trail by the recording's packets.
+  CHECK(has(rocket([](int i, mv::Drawn& d) { d.tail->pos.x -= i % 2 * 14; }),
+            "#37 missile does not keep its trail: that jumps 14 units against it"));
+  CHECK(has(rocket([](int i, mv::Drawn& d) { d.tail->yaw += i == 20 ? 2.0 : 0; }),
+            "#37 missile swings its flame 115 degrees in one picture"));
+}
