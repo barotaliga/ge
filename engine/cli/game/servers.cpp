@@ -17,6 +17,7 @@
 #include <thread>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/server_finder.hpp"
 #include "core/json_write.hpp"
 #include "hops/forward/routes.hpp"
 #include "net/master.hpp"
@@ -182,32 +183,37 @@ bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::Serve
   return true;
 }
 
-// One server asked; its entry, or null with a refusal.
-const gn::ServerEntry* ask_one(Ctx& ctx, gn::ServerList& list, gn::Transport& t, const char* usage,
-                               int& rc) {
-  const Asks ask = asks(ctx);
-  rc = 1;
+// The one server a command names, asked in every game's language (`--game` for one), its words as
+// plain letters: they are a stranger's. False with the refusal made and its exit code.
+bool ask_one(Ctx& ctx, const char* usage, gn::ServerEntry& e, std::string& join, int& rc) {
+  const std::string cli = ctx.spec.cli;
   if (ctx.words.size() != 1) {
     rc = refuse(ctx, 2, std::string(usage) + " takes one address, host[:port]",
-                std::string(ctx.spec.cli) + " " + usage +
-                    " 192.168.1.20:" + std::to_string(ask.default_port));
-    return nullptr;
+                cli + " " + usage + " 192.168.1.20:" + std::to_string(asks(ctx).default_port));
+    return false;
   }
-  gn::ServerListConfig config;
-  gn::Address a;
-  std::string error;
-  if (!resolve(ctx.words[0], ask.default_port, a, error)) {
-    refuse(ctx, 1, error,
-           "check the address, or find it with " + std::string(ctx.spec.cli) + " servers");
-    return nullptr;
+  const Heard h = hear_server(ctx, ctx.words[0], wait_s(ctx, 2), rc);
+  if (h.all.empty()) return false;
+  if (!h.all[0].unresolved.empty()) {
+    rc = refuse(ctx, 1, ctx.words[0] + " has no address",
+                "check how it is written, or find it with " + cli + " servers find");
+    return false;
   }
-  config.servers.push_back(a);
-  if (!browse(ctx, config, wait_s(ctx, 2), list, t)) return nullptr;
-  for (const gn::ServerEntry& e : list.entries)
-    if (e.address == a && e.answered) return &e;
-  refuse(ctx, 1, gn::to_string(a) + " did not answer in " + ctx.flag("wait", "2") + " s",
-         "check the address and the port; a server behind a router needs its port forwarded");
-  return nullptr;
+  if (h.search == nullptr) {
+    rc =
+        refuse(ctx, 1, ctx.words[0] + " did not answer in " + ctx.flag("wait", "2") + " s",
+               "check the address and the port; a server behind a router needs its port forwarded");
+    return false;
+  }
+  const serverlist::ServerBrowser& page = *h.search->page;
+  e = page.list().entries[static_cast<size_t>(h.entry)];
+  const auto plain = [&](std::string& text) { text = plain_word(page, text, 200); };
+  for (std::string* text : {&e.info.name, &e.info.map, &e.info.mode, &e.info.game, &e.info.state})
+    plain(*text);
+  for (auto& [key, value] : e.info.keys) plain(key), plain(value);
+  for (gn::ServerPlayer& p : e.info.roster) plain(p.name), plain(p.team);
+  join = cli + " " + join_command(*h.search, h.entry);
+  return true;
 }
 
 }  // namespace
@@ -260,46 +266,43 @@ void servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
 }  // namespace
 
 int cmd_server_info(Ctx& ctx) {
-  gn::ServerList list;
-  gn::Transport t;
+  gn::ServerEntry e;
+  std::string join;
   int rc = 0;
-  const gn::ServerEntry* e = ask_one(ctx, list, t, "server info", rc);
-  if (e == nullptr) return rc;
-  std::string text = entry_text(*e);
-  for (const auto& [k, v] : e->info.keys) {
+  if (!ask_one(ctx, "server info", e, join, rc)) return rc;
+  std::string text = entry_text(e);
+  for (const auto& [k, v] : e.info.keys) {
     text += "  ";
     text += k;
     text += " = ";
     text += v;
     text += "\n";
   }
-  for (const gn::ServerPlayer& p : e->info.roster)
+  for (const gn::ServerPlayer& p : e.info.roster)
     text += "  " + p.name + (p.spectator ? " (spectating)" : "  " + std::to_string(p.frags)) +
             (p.team.empty() ? "" : "  " + p.team) + "  " + std::to_string(p.ping_ms) + " ms\n";
-  const std::string result = entry_json(*e, true);
-  return answer(ctx, result, text, e->info.name + " on " + e->info.map,
-                std::string(ctx.spec.cli) + " join " + gn::to_string(e->address));
+  const std::string result = entry_json(e, true);
+  return answer(ctx, result, text, e.info.name + " on " + e.info.map, join);
 }
 
 int cmd_players(Ctx& ctx) {
-  gn::ServerList list;
-  gn::Transport t;
+  gn::ServerEntry e;
+  std::string join;
   int rc = 0;
-  const gn::ServerEntry* e = ask_one(ctx, list, t, "players", rc);
-  if (e == nullptr) return rc;
+  if (!ask_one(ctx, "players", e, join, rc)) return rc;
   std::string text;
-  for (const gn::ServerPlayer& p : e->info.roster)
+  for (const gn::ServerPlayer& p : e.info.roster)
     text += p.name + (p.spectator ? "  (spectating)" : "  " + std::to_string(p.frags) + " frags") +
             (p.team.empty() ? "" : "  team " + p.team) + "  " + std::to_string(p.ping_ms) + " ms\n";
   return answer(ctx,
-                json_obj({{"address", json_str(gn::to_string(e->address))},
-                          {"name", json_str(e->info.name)},
-                          {"map", json_str(e->info.map)},
-                          {"players", roster_json(e->info)}}),
+                json_obj({{"address", json_str(gn::to_string(e.address))},
+                          {"name", json_str(e.info.name)},
+                          {"map", json_str(e.info.map)},
+                          {"players", roster_json(e.info)}}),
                 text,
-                std::to_string(e->info.roster.size()) + " on " +
-                    (e->info.name.empty() ? gn::to_string(e->address) : e->info.name) + " (" +
-                    e->info.map + ")");
+                std::to_string(e.info.roster.size()) + " on " +
+                    (e.info.name.empty() ? gn::to_string(e.address) : e.info.name) + " (" +
+                    e.info.map + ")");
 }
 
 int cmd_rcon(Ctx& ctx) {

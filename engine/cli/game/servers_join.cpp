@@ -23,14 +23,6 @@ namespace ge::gamecli {
 
 namespace {
 
-// The entry of the address asked, answered; -1 while there is none.
-int answered(const GameSearch& s) {
-  const auto& all = s.page->list().entries;
-  for (size_t i = 0; i < all.size(); i++)
-    if (all[i].answered) return static_cast<int>(i);
-  return -1;
-}
-
 int start(Ctx& ctx, GameSearch& s, const std::string& address, const std::string& note) {
   const Spec& spec = ctx.spec;
   const bool watch = ctx.has("spectate");
@@ -80,15 +72,13 @@ int cmd_servers_join(Ctx& ctx) {
     return refuse(ctx, 2, "servers join takes one address, host[:port]",
                   cli + " servers find, then its `join` line");
   const std::string address = ctx.words[0];
-  SearchAsk ask;
-  ask.every = true;
-  ask.only_these = true;
-  ask.servers = {address};
   int exit = 0;
-  std::vector<GameSearch> all = open_searches(ctx, ask, exit);
+  // A listed match answers nobody before its rendezvous has brought the two together.
+  const double patience = ctx.has("reach") ? 0 : seconds_flag(ctx, "wait", 3);
+  Heard heard = hear_server(ctx, address, patience, exit);
+  std::vector<GameSearch>& all = heard.all;
   if (all.empty()) return exit;
   const bool anyway = ctx.has("anyway");
-  // A listed match answers nobody before its rendezvous has brought the two together.
   if (ctx.has("reach")) {
     if (asks(all[0].ctx).query.listing == 0)
       return refuse(ctx, 2, all[0].title + " lists no games at a rendezvous",
@@ -98,17 +88,7 @@ int cmd_servers_join(Ctx& ctx) {
   if (!all[0].unresolved.empty())
     return refuse(ctx, 1, address + " has no address", "check how it is written");
 
-  GameSearch* here = nullptr;
-  int entry = -1;
-  const double patience = seconds_flag(ctx, "wait", 3);
-  const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(patience);
-  while (here == nullptr) {
-    const bool settled = run_searches(all, 0.05);
-    for (GameSearch& s : all)
-      if (const int at = answered(s); at >= 0 && here == nullptr) here = &s, entry = at;
-    if (settled || std::chrono::steady_clock::now() >= until) break;
-  }
-  if (here == nullptr) {
+  if (heard.search == nullptr) {
     if (!anyway)
       return refuse(ctx, 1, address + " did not answer",
                     "choose another (" + cli +
@@ -117,7 +97,8 @@ int cmd_servers_join(Ctx& ctx) {
     return start(ctx, all[0], address, "");
   }
 
-  GameSearch& s = *here;
+  GameSearch& s = *heard.search;
+  const int entry = heard.entry;
   const net::ServerInfo info = s.page->list().entries[static_cast<size_t>(entry)].info;
   const serverlist::ServerFacts f = s.page->facts(entry);
   const std::string again = cli + " " + join_command(s, entry);

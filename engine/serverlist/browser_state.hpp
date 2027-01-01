@@ -255,6 +255,7 @@ struct ServerBrowser::State {
   bool dir_own_tried{false};
   bool dir_on{false};
   bool community{false};
+  int lists{0};  // BrowserSources::lists
   bool opened{false};
   bool framed{false};  // a frame since the sources were last asked
   bool hook_ran{false};

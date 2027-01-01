@@ -315,9 +315,13 @@ bool ServerBrowser::open(const BrowserGame& game) {
   st.name_hubs(plan.community ? st.with_shared(st.k.from.hubs, net::SharedKind::hub)
                               : std::vector<std::string>{});
   st.community = plan.community;
-  if (plan.community && game.query.protocol != 0)
-    resolve_all(st, st.with_shared(st.k.from.hubmasters, net::SharedKind::master, true),
-                net::kMasterPort, st.own_masters);
+  st.lists = static_cast<int>(asked.size() + st.web.size() + st.hubs.size());
+  if (plan.community && game.query.protocol != 0) {
+    const std::vector<std::string> ours =
+        st.with_shared(st.k.from.hubmasters, net::SharedKind::master, true);
+    st.lists += static_cast<int>(ours.size());
+    resolve_all(st, ours, net::kMasterPort, st.own_masters);
+  }
   if (plan.community)
     meet_rendezvous(st);
   else
@@ -555,6 +559,14 @@ BrowserSources ServerBrowser::sources() const {
   s.web = static_cast<int>(st.web.size());
   s.hubs = static_cast<int>(st.hubs.size());
   s.named = static_cast<int>(st.named.size() + st.game.also.size());
+  s.lists = st.lists;
+  const auto came = [](const net::HttpFetch& f) {
+    return f.state == net::HttpState::done && f.status < 400;
+  };
+  for (const auto& m : st.list.masters) s.lists_heard += m.answered ? 1 : 0;
+  for (const auto& m : st.list.own.masters) s.lists_heard += m.total >= 0 ? 1 : 0;
+  for (const HttpListing& w : st.web) s.lists_heard += came(w.fetch) ? 1 : 0;
+  for (const HubListing& h : st.hubs) s.lists_heard += came(h.fetch) ? 1 : 0;
   s.lan = !st.list.config.lan.empty();
   if (st.dir_on) s.rendezvous = net::to_string(st.dir.config.rendezvous);
   return s;
