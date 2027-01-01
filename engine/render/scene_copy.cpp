@@ -18,6 +18,10 @@ namespace {
 constexpr uint32_t kGroup = 8;  // scene_copy.wgsl's workgroup side
 // m: an eye this near a box may have its nearest face cut by the near plane.
 constexpr double kNearEye = 0.5;
+// A box is drawn no further from the eye than this, m: past any horizon. A sea's box has no end
+// (1e12 m), and a triangle with corners out there is lost in some rasterizers' 32-bit clipping (an
+// Apple GPU counted no pixel of it), so the sea would show with no copy under it.
+constexpr double kBoxReach = 1e5;
 
 bool beside(const ViewBox& b, const double eye[3]) {
   for (int a = 0; a < 3; ++a)
@@ -166,9 +170,13 @@ void stage_scene_copy(gpu::Device& device, SceneCopy& copy, std::span<const View
   for (const ViewBox& b : boxes) {
     copy.ground.push_back(b.ground);
     draws.push_back({b.vertices, 0, 0, 0});
-    data.push_back({static_cast<float>(b.lo[0]), static_cast<float>(b.lo[1]),
-                    static_cast<float>(b.lo[2]), 0, static_cast<float>(b.hi[0]),
-                    static_cast<float>(b.hi[1]), static_cast<float>(b.hi[2]), 0});
+    std::array<float, 8> box{};  // the low corner, a 0, the high corner, a 0
+    for (size_t a = 0; a < 3; ++a) {
+      const double from = eye[a] - kBoxReach, to = eye[a] + kBoxReach;
+      box[a] = static_cast<float>(std::clamp(b.lo[a], from, to));
+      box[a + 4] = static_cast<float>(std::clamp(b.hi[a], from, to));
+    }
+    data.push_back(box);
   }
   device.queue.WriteBuffer(copy.draws, 0, draws.data(), draws.size() * sizeof draws[0]);
   device.queue.WriteBuffer(copy.boxes, 0, data.data(), data.size() * sizeof data[0]);

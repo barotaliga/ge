@@ -48,6 +48,7 @@ struct Args {
   // folder they go in ("": beside each demo), and whether those there already are made again.
   std::string demopictures, out, format = "jpeg";
   bool again = false;
+  bool embed = false;  // the pictures go inside the recordings (demo_own_pictures.hpp)
   double fps = 30, seconds = 0;
   double from = 0, to = -1;  // -demovideo's clip on the demo's timeline, s (to < 0: the end)
   int highlight = 0;         // -demovideo's clip: the tracked player's Nth highlight
@@ -97,6 +98,9 @@ inline constexpr Flag kFlags[] = {
      "the map's intermission view with the final scores over it (with --out, --format, --size, "
      "1280x1024 unless given, and -again). Then quit."},
     {"-again", "", "In -demopictures, make the pictures that are there already anew."},
+    {"-embed", "",
+     "In -demopictures, put small pictures of the final scores and of the best moments inside each "
+     ".ged and .geds, not beside it."},
     {"--out=", "<folder>", "Put the pictures here, not beside each demo (-demopictures)."},
     {"--format=", "<jpeg|png>", "The pictures' format, jpeg unless given (-demopictures)."},
     {"-tv", "<host:port>", "Watch a live broadcast from a TV node."},
