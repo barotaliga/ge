@@ -138,6 +138,7 @@ int cmd_demos_convert(gc::Ctx& ctx);
 // `demos unpack <name>`: a replay file version 2 back to the recording's own bytes beside it.
 int cmd_demos_show(gc::Ctx& ctx);
 int cmd_demos_unpack(gc::Ctx& ctx);
+int cmd_demos_fetch_files(gc::Ctx& ctx);
 
 // A recording's bytes as a replay file or a series: kept as they are when they are one, else
 // unpacked when packed and packed as a replay file (`demos pack`'s way, checked to come back).

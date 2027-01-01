@@ -17,6 +17,8 @@
 #include <utility>
 
 #include "assets/sha256.hpp"
+#include "vfs/tar.hpp"
+#include "vfs/unpack.hpp"
 
 namespace shooters_edge::net {
 
@@ -241,9 +243,10 @@ std::shared_ptr<const QizmoFiles> qizmo_files(std::string& error) {
   std::string why;
   for (const fs::path& f : g_folders)
     for (const fs::path& at : {f / "qizmo", f / "qw" / "qizmo"}) {
-      if (!why.empty()) break;  // the first folder with something in it says what it lacks
-      g_read = read_folder(at, why);
+      std::string lacks;
+      g_read = read_folder(at, lacks);
       if (g_read != nullptr) return g_read;
+      if (why.empty()) why = lacks;  // the first folder with something in it says what it lacks
     }
   if (why.empty())
     why = "it is packed by Qizmo. To play it, put " + std::string(kBoth) + " in " +
@@ -251,6 +254,54 @@ std::shared_ptr<const QizmoFiles> qizmo_files(std::string& error) {
                              : (g_folders.front() / "qizmo").string());
   error = std::move(why);
   return nullptr;
+}
+
+bool qizmo_missing() {
+  std::string why;
+  return qizmo_files(why) == nullptr;
+}
+
+bool qizmo_take(std::span<const uint8_t> archive, std::string& where, std::string& error) {
+  Bytes tar;
+  std::vector<ge::vfs::TarEntry> entries;
+  if (!ge::vfs::unpack_layer(archive, tar, error, size_t{16} << 20) ||
+      !ge::vfs::read_tar(tar, entries, error))
+    return false;
+  const std::scoped_lock lock(g_lock);
+  if (g_folders.empty()) {
+    error = "there is no folder to put it in";
+    return false;
+  }
+  const fs::path folder = g_folders.back() / "qizmo";
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  for (const char* name : {"compress.dat", "qizmo"}) {
+    const auto at = std::ranges::find_if(
+        entries, [&](const ge::vfs::TarEntry& e) { return fs::path(e.name).filename() == name; });
+    if (at == entries.end()) {
+      error = std::string("it holds no ") + name;
+      return false;
+    }
+    const fs::path to = folder / name;
+    const std::span<const uint8_t> file = std::span(tar).subspan(at->data, at->size);
+    if (fs::exists(to, ec)) {
+      if (std::ranges::equal(read_file(to), file)) continue;
+      fs::rename(to, folder / (std::string(name) + ".old"), ec);
+    }
+    // Written beside its place and moved there whole. Never made a program: it is only read.
+    const fs::path part = folder / (std::string(name) + ".part");
+    std::ofstream out(part, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(file.data()),
+              static_cast<std::streamsize>(file.size()));
+    out.close();
+    if (out) fs::rename(part, to, ec);
+    if (!out || ec) {
+      error = to.string() + " cannot be written";
+      return false;
+    }
+  }
+  where = folder.string();
+  return true;
 }
 
 void use_qizmo_files(std::shared_ptr<const QizmoFiles> files) {

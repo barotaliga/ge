@@ -147,9 +147,10 @@ TEST(help_catalog_and_skill_cover_every_row) {
   std::vector<std::string> names;
   for (int i = 0; j.count("result.commands." + std::to_string(i) + ".name") != 0; i++)
     names.push_back(j.at("result.commands." + std::to_string(i) + ".name").text);
-  for (const char* want : {"settings set", "servers", "players", "rcon", "host", "host stop",
-                           "join", "logs", "content", "demos play", "demos pack", "demos unpack",
-                           "pak ls", "pak extract", "pak build", "pak convert", "pak sum"})
+  for (const char* want :
+       {"settings set", "servers", "players", "rcon", "host", "host stop", "join", "logs",
+        "content", "demos play", "demos pack", "demos unpack", "demos fetch-files", "pak ls",
+        "pak extract", "pak build", "pak convert", "pak sum"})
     CHECK_MSG(std::find(names.begin(), names.end(), want) != names.end() ||
                   (!SE_CLASSIC_ENHANCE && std::string_view(want) == "content"),
               want);  // content is classic enhance's, left out with it

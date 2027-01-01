@@ -712,6 +712,14 @@ gc::Spec make() {
   s.commands.push_back({"demos unpack", "<name>",
                         "a packed recording (.ged, .mvdz) back to the recording",
                         "demos unpack final.ged", "shooters_edge", cmd_demos_unpack});
+  s.commands.push_back(
+      {"demos fetch-files", "",
+       "the files that recordings packed by another program need (Qizmo's, for .qwz), downloaded "
+       "from a web archive into the game's data folder",
+       "demos fetch-files", "shooters_edge", cmd_demos_fetch_files});
+  s.command_flags.push_back(
+      {"demos fetch-files",
+       {{"from", "<url>", "where its own archive is (default: the archives the game knows)"}}});
   s.commands.push_back({"demos split", "<series> [<n>...]",
                         "a demo series (.geds) split into its replay files (.ged) beside it",
                         "demos split clanfight.geds", "shooters_edge", cmd_demos_split});

@@ -224,7 +224,8 @@ void data_frame(MainRun& r) {
     }
     d.saved = true;  // the other setting may ask for a change too
   }
-  if (const std::string answer = game_menu.take_answer(); !answer.empty() && d.change.asked) {
+  if (const std::string answer = d.change.asked ? game_menu.take_answer() : std::string();
+      !answer.empty()) {
     if (answer == "yes")
       d.move.start(d.change.from, d.change.to, cl::moved_place(d.folders, d.change));
     else if (answer == "no")
@@ -245,6 +246,44 @@ void data_frame(MainRun& r) {
   if (size.files == 0) return change_folders(r, false);
   r.con_view.set_open(false);
   game_menu.ask(r.menu_host, cl::move_question(d.change, size));
+}
+
+void ask_packing(MainRun& r, const cl::PackingFiles& files, const std::string& demo,
+                 const std::vector<std::string>& with) {
+  cl::PackingDesk& p = r.early.packing;
+  if (r.early.data.change.asked || p.fetch.files != nullptr) return;  // one question at a time
+  p = cl::PackingDesk{.asked = &files, .demo = demo, .with = with, .fetch = {}};
+  r.con_view.set_open(false);
+  r.early.game_menu.ask(r.menu_host, cl::packing_question(files));
+}
+
+void packing_frame(MainRun& r) {
+  cl::PackingDesk& p = r.early.packing;
+  const double now_s = static_cast<double>(ge::platform::now_ns()) * 1e-9;
+  const auto setting = [&r](const char* name) {
+    const ge::console::Cvar* v = r.early.console.cvars().find(name);
+    return v != nullptr ? v->value : std::string();
+  };
+  if (p.asked != nullptr) {
+    const std::string answer = r.early.game_menu.take_answer();
+    if (answer.empty()) return;
+    const cl::PackingFiles& files = *std::exchange(p.asked, nullptr);
+    if (answer != "yes") return;
+    say(r, std::string("Downloading ") + files.what + "...");
+    cl::packing_fetch_start(p.fetch, files, setting(files.setting), setting("cl_http_proxy"),
+                            now_s);
+  }
+  if (p.fetch.files == nullptr || !cl::packing_fetch_step(p.fetch, now_s)) return;
+  const std::string what = p.fetch.files->what;
+  if (p.fetch.where.empty()) {
+    say(r, what + " could not be downloaded: " + p.fetch.error + ".");
+  } else {
+    say(r, what + "'s files are in " + cl::short_path(p.fetch.where) + ".");
+    r.early.bench_ask = p.demo;
+    r.early.with_ask = p.with;
+    r.early.play_ask = true;
+  }
+  p = cl::PackingDesk{};
 }
 
 }  // namespace detail::main_window

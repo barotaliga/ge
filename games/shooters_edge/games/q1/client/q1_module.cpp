@@ -48,6 +48,19 @@ std::unique_ptr<DemoWords> metadata_words(const Demo& d, std::string_view name) 
   return d.state.format == DemoFormat::single ? q1_metadata_words(name) : qw_metadata_words(name);
 }
 
+// Qizmo's own archive for Linux, as its authors gave it out: shareware nobody passes on with a
+// game, so it comes from the archives of the game's community that still keep it.
+constexpr PackingFiles kQizmo = {
+    .what = "Qizmo",
+    .setting = "demo_qizmo_url",
+    .sources =
+        "https://www.quaddicted.com/files/tools/qizmo-2.91-intel-linux-glibc.tar.gz "
+        "https://web.archive.org/web/20251122074920id_/https://www.quaddicted.com/files/"
+        "tools/qizmo-2.91-intel-linux-glibc.tar.gz",
+    .sha256 = "70a9afe5dbf189647afd9a85cab433e2f9e2f109f2ece914c6b624a0cdaa32c6",
+    .missing = &net::qizmo_missing,
+    .take = &net::qizmo_take};
+
 // Multiview recordings packed by their own fields, and client ones packed by Qizmo, which are
 // only read: with the player's own Qizmo.
 constexpr DemoPacking kPackings[] = {
@@ -60,7 +73,8 @@ constexpr DemoPacking kPackings[] = {
      .ending = "qwz",
      .is = &net::is_qwz,
      .unpack = &net::qwz_unpack,
-     .look_in = &net::qizmo_look_in},
+     .look_in = &net::qizmo_look_in,
+     .files = &kQizmo},
 };
 
 bool demo_trim(const std::vector<uint8_t>& recording, const TrimRange& range,

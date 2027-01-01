@@ -21,6 +21,7 @@
 
 #include "console/lex.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/hud/signs.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/view/view.hpp"
@@ -330,7 +331,10 @@ bool timedemo_start(const SearchPath& files, const std::string& name, Timedemo& 
   std::vector<uint8_t> bytes;
   if (game.demo_tries != nullptr) game.demo_tries(game, files, name, t.tries);
   if (!game.find_demo(game, files, name, bytes, t.found, error)) return false;
+  const DemoPacking* packing = demo_packing_of(bytes);
   if (!game.open_demo(game, std::move(bytes), t.demo, error)) {
+    if (packing != nullptr && packing->files != nullptr && packing->files->missing())
+      t.needs = packing->files;
     error = t.found + ": " + error;
     return false;
   }
