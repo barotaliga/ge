@@ -87,6 +87,9 @@ constexpr uint8_t qizmo_text = 81, qizmo_block = 82, qizmo_voice = 83;
 // engine/server/sheet.hpp; the ge set's `settings-sheet`, asked with `ge_sheet`).
 constexpr uint8_t ge_point = 120, ge_trail = 121, ge_aim = 122, ge_origin = 123, ge_back = 119;
 constexpr uint8_t ge_sheet = 125;
+// What this player's blows took this frame, points (a short; the ge set's `hit-reports`): his hit
+// marker.
+constexpr uint8_t ge_hit = 118;
 // The newest of this client's moves the frame has run (a long: the move's sequence), sent to a
 // client whose moves come through the node (qw_native_ents.hpp), which predicts from it.
 constexpr uint8_t ge_moved = 126;

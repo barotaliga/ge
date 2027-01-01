@@ -186,6 +186,9 @@ class GameScreen {
     (void)dl, (void)over, (void)width, (void)height;
     return false;
   }
+  // The places the player muted in the match played here, a bit each (`Listen::muted`): the window
+  // sets it, and a game whose scoreboard is its own marks them (draw_listen).
+  uint32_t muted = 0;
   // The listen server's own bar under `rules` (or its bar over the classic status `st` while the
   // rules wear its things), with the crosshair as set (null: none) and the centre print; false:
   // drawn nothing (the shared HUD is drawn).

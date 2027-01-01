@@ -157,6 +157,15 @@ bool config_flags(const std::string& path, std::vector<std::string>& out, std::s
   return true;
 }
 
+// The first line of `path`: a password kept where its owner alone reads it, not in a command line
+// everyone on the machine sees. False when there is none.
+bool first_line(const std::string& path, std::string& out) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f || !std::getline(f, out)) return false;
+  if (!out.empty() && out.back() == '\r') out.pop_back();
+  return !out.empty();
+}
+
 bool flag(const std::string& a, const char* name, std::string& out) {
   const std::string p = std::string("--") + name + "=";
   if (a.rfind(p, 0) != 0) return false;
@@ -179,6 +188,7 @@ void usage() {
   std::printf(
       "sebot connect <host:port> [--game=<id: the game the server plays>] [--config=bot.cfg]\n"
       "  [--count 4] [--team bots] [--colour 4]\n"
+      "  [--password-file=<file whose first line is the server's password>]\n"
       "  [--basedir=<folder holding the game's folder>] [--skills=expert,average,...]\n"
       "  [--traits=<a,b,...>]\n"
       "  [--features=<-name,+name,...: every bot's; ';' between bots' own> "
@@ -294,6 +304,14 @@ int run(int argc, char** argv) {
       cfg.team = v;
     } else if (flag(a, "colour", v) || flag(a, "color", v)) {
       cfg.colour = std::atoi(v.c_str());
+    } else if (flag(a, "password-file", v)) {
+      if (!first_line(v, cfg.password)) {
+        std::fprintf(stderr,
+                     "sebot: --password-file=%s has no password in it; next: a file whose first "
+                     "line is the server's password\n",
+                     v.c_str());
+        return 2;
+      }
     } else if (flag(a, "basedir", v)) {
       cfg.basedir = v;
     } else if (flag(a, "skills", v)) {
@@ -455,7 +473,7 @@ int run(int argc, char** argv) {
   const auto start = std::chrono::steady_clock::now();
   int64_t next_tick = 0;
   double next_report = report_s;
-  bool ended = false;
+  bool ended = false, entered = false, shut_out = false;
   while (!g_stop) {
     const int64_t now = std::chrono::duration_cast<std::chrono::microseconds>(
                             std::chrono::steady_clock::now() - start)
@@ -467,6 +485,13 @@ int run(int argc, char** argv) {
     next_tick += 13000;
     if (now - next_tick > 200000) next_tick = now;  // a stall: never a flood of ticks after it
     sn::bot_team_tick(team, now);
+    // None of them on the server any more (refused, kicked, or the server shut down): a bot dropped
+    // never joins again, so nothing is left to wait for.
+    shut_out = true;
+    for (const auto& s : team.seats) {
+      entered = entered || s->c->in_game();
+      shut_out = shut_out && s->c->stage() == sn::ClientStage::dropped;
+    }
     // The console.
     for (const std::string& line : take_stdin_lines()) {
       if (line == "quit" || line == "/quit")
@@ -520,7 +545,7 @@ int run(int argc, char** argv) {
       ended = false;
       seconds = t + 5;
     }
-    if (seconds > 0 && t >= seconds) break;
+    if (shut_out || (seconds > 0 && t >= seconds)) break;
     if (parent > 0 && t >= next_parent) {  // once a second
       next_parent = t + 1;
       if (!parent_alive(parent)) break;
@@ -542,6 +567,14 @@ int run(int argc, char** argv) {
   }
   std::printf("%s", sn::bot_team_report(team).c_str());
   if (!cfg.out.empty()) std::printf("bots: the match folder is %s\n", cfg.out.c_str());
+  if (!entered && !team.seats.empty()) {
+    const std::string why = team.seats[0]->c->refused();
+    std::fprintf(stderr, "sebot: no bot got into %s: %s\n", cfg.server.c_str(),
+                 why.empty() ? "the server did not let them in, or did not answer; next: secli "
+                               "server info <its address>, and --game=<the game it plays>"
+                             : why.c_str());
+    return 1;
+  }
   return 0;
 }
 

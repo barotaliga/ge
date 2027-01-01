@@ -99,7 +99,8 @@ void change_if_asked(Game& g) {
     // The mod's end of a match asks for the next map, or for its own again: the rotation's turn.
     if (now.pending_change == sv::MapChange::restart)
       name = current;
-    else if (now.pending_change == sv::MapChange::change_level || name == current)
+    else if (now.pending_change == sv::MapChange::change_level || now.changelevel_queued ||
+             name == current)
       name = next_map(g.settings, current, name);
     match_over = now.pending_change != sv::MapChange::restart;
     now.pending_map.clear();

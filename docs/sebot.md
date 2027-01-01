@@ -45,6 +45,10 @@ answers that this `sebot` cannot play that game. `make sebot` builds the program
 engine's libraries it uses, the kits and each module's network client library
 (`shooters_edge_<id>_netclient`), and nothing of a game's window, HUD, recordings or server.
 
+A server with a password: `--password-file=<file>`, its first line the password. Bots none of which is on the server any
+more (refused, kicked, the server gone) end the program, with an error when none ever got in. `secli bot connect` hands
+it the game played and its folder.
+
 `sebot connect <host:port> --game=<id>` plays the game `<id>` (`q1`, `q2`, `q3`, `rtcw`; by default the first
 built), on that game's port when the address names none.
 

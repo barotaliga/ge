@@ -55,27 +55,6 @@ void add_q2_fx_cvars(con::Cvars& v, ge::classic::Q2FxSwitches& x) {
                     "own; 2: always merged",
           .related = "s_ambient"},
          &x.merge_looping);
-  v.bind({.name = "cl_hit_markers",
-          .fallback = "2",
-          .flags = con::kArchive,
-          .help = "What shows when your shot hurts someone, on servers that tell.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "2: a red mark at the centre and a sound (the default); 1: the mark alone; "
-                    "0: nothing",
-          .related = "scr_hit_marker_time"},
-         &x.hit_markers);
-  v.bind({.name = "scr_hit_marker_time",
-          .fallback = "500",
-          .flags = con::kArchive,
-          .help = "Milliseconds the hit mark takes to fade.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 10000,
-          .values = "500: the default; 0: no mark; 1..10000: that many milliseconds",
-          .related = "cl_hit_markers"},
-         &x.hit_marker_ms);
   // The picture as the game draws it (no setting): its specks grown with depth from round
   // dots, its models lit twice over, its players leaning its way, a flash's edge soft.
   x.part_scale = 2;

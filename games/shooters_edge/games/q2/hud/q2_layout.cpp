@@ -129,6 +129,16 @@ struct Run {
     std::copy(c.begin(), c.end(), op.rgba);
     out.push_back(std::move(op));
   }
+  // The sign on client `c`'s row when the viewer muted him.
+  void muted(int c, int px, int py, int side) {
+    if (c < 0 || c > 31 || (in.muted >> c & 1u) == 0) return;
+    LayoutOp op;
+    op.kind = LayoutOp::Kind::muted;
+    op.x = px;
+    op.y = py;
+    op.w = op.h = side;
+    out.push_back(std::move(op));
+  }
   // Each line of `t` centred in 320 px from the cursor's x, 8 px apart.
   void centred(std::string_view t, bool alt) {
     int line_y = y;
@@ -343,6 +353,7 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
       r.text(bx + 32, by + 24, "Time:  " + std::to_string(minutes), false);
       r.picture(bx, by, "/players/" + (skin.empty() ? std::string("male/grunt") : skin) + "_i.pcx",
                 "/players/male/grunt_i.pcx");
+      r.muted(c, bx + 18, by + 18, 14);
     } else if (k == "ctf") {
       const int bx = half_w + w.number();
       const int by = half_h + w.number();
@@ -358,6 +369,7 @@ void run_layout(const LayoutInput& in, std::vector<LayoutOp>& out) {
       char row[64];
       std::snprintf(row, sizeof row, "%3d %3d ", score, ping);
       r.text(bx, by, std::string(row) + name, c == in.self);
+      r.muted(c, bx - 9, by, 8);
     }
     // Any other word (an `endif` met while drawing among them) is skipped.
   }

@@ -24,7 +24,7 @@ void fight_dealt(Q2Server& s, int attacker, int target_entity, int points) {
   for (size_t i = s.out.events.size(); i-- > 0;) {
     NetEvent& e = s.out.events[i];
     if (e.time != s.level_time) break;
-    if (e.text == "te_damage_dealt" && e.ent == attacker + 1) {
+    if (e.text == kHitDealt && e.ent == attacker + 1) {
       e.values[0] = std::min(32767.0f, e.values[0] + float(points));
       return;
     }
@@ -34,7 +34,7 @@ void fight_dealt(Q2Server& s, int attacker, int target_entity, int points) {
   ev.to = 1u << attacker;
   ev.ent = attacker + 1;
   ev.values[0] = std::min(32767.0f, float(points));
-  ev.text = "te_damage_dealt";
+  ev.text = kHitDealt;
   event(s, std::move(ev));
 }
 

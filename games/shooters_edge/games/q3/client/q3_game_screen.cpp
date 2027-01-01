@@ -127,6 +127,7 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
                : (line.powers & (1 << gc::kQ3PowerBlueFlag)) != 0  ? 2
                                                                    : 0;
     row.ready = line.client < 16 && (me.stats[gc::kQ3StatClientsReady] & (1 << line.client)) != 0;
+    row.muted = c < 32 && (ds.muted >> c & 1u) != 0;
     if (c >= ds.names.size()) continue;
     const std::string folder =
         "models/players/" + (ds.figures[c].empty() ? std::string("sarge") : ds.figures[c]);

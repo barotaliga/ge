@@ -670,6 +670,7 @@ bool open_seat(BotTeam& t, const std::shared_ptr<Mount>& mount, int k, std::stri
   j.server = t.server;
   j.name = s->name;
   j.team = cfg.strangers ? s->name : cfg.team;
+  j.password = cfg.password;
   j.colour = cfg.strangers ? (cfg.colour + 3 * k) % 14 : cfg.colour;
   j.qport = static_cast<uint16_t>(cfg.first_qport + k);
   j.seed = k + 1;

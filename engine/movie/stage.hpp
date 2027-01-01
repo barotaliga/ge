@@ -60,6 +60,8 @@ struct Figure {
   // How it can die: its death animations; as a limp body (engine/ragdoll); blown to pieces.
   std::vector<std::string> deaths;
   bool limp = false, gibs = false;
+  bool face = false;        // it has one that moves: drawn by ActorMoment::face
+  bool limbs = false;       // its joints bend: ActorMoment::limbs
   bool upper_free = false;  // the body can do one thing while the legs do another
 
   int clip(std::string_view named) const;  // -1: none

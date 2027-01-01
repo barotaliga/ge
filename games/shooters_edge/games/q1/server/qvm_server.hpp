@@ -102,7 +102,6 @@ struct QvmServer : RulesCommon {
   int check_client = 0;
   int next_userid = 1;
   bool loading = false;
-  bool changelevel_queued = false;
 
   // The module's own bots (add_bot): each one's command stored by set_bot_cmd for the next bot
   // frame, its packets' sequence, and when the next bot frame is due (server time, s).
