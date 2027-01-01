@@ -20,7 +20,8 @@
 //
 // ge:summary The engine's server list asked and answered for any game on the kit
 // ge:keywords server-list server-browser getstatus getservers master listed_query listedgame
-// ge:keywords plain_listed_name colour-marks game-mode gamename protocol getinfo inforesponse second-question asks_info
+// ge:keywords plain_listed_name colour-marks game-mode gamename protocol getinfo inforesponse
+// ge:keywords second-question asks_info
 // ge:skill gen3 net
 // ge:test tests/gen3_server_list_test.cpp
 #pragma once
