@@ -1,6 +1,7 @@
 // A film's files (engine/movie/pack.hpp).
 //
-// ge:summary Tests: a film and its files packed as one .gesz, read back, held to its checksums; a climbing name refused
+// ge:summary Tests: a film and its files packed as one .gesz, read back, held to its checksums;
+// ge:summary a climbing name refused
 // ge:keywords test movie gesz pack zip traversal reload
 // ge:skill movie vfs testing
 // ge:test tests/movie_pack_test.cpp

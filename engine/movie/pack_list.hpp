@@ -9,7 +9,7 @@
 // A line that starts with # and is not known is passed over, so the list can grow.
 //
 // ge:summary A .gesz's list of its files with a SHA-256 each, and the game's files it was made with
-// ge:keywords movie gesz checksum sha256 files.sha256 pack-list damaged missing integrity own-files
+// ge:keywords movie gesz checksum sha256 pack-list damaged missing integrity own-files
 // ge:skill movie vfs
 // ge:test tests/movie_pack_test.cpp
 #pragma once
