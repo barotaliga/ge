@@ -68,8 +68,16 @@ TEST(a_blow_opens_a_hole_that_closes) {
   const auto big = std::ranges::max_element(lake.rafts, {}, &gw::Raft::r);
   const double x = big->x, z = big->z;
   CHECK(gap(lake, x, z) < 0);
+  const size_t aloft = lake.drops.size();
   gw::touch_lava(lake, {.x = x, .z = z, .radius = 0.8, .hit = true});
-  CHECK(!lake.drops.empty());
+  // Fine drops, each with a finer one beside it that leaves no mark.
+  CHECK(lake.drops.size() == aloft + 18);
+  size_t marks = 0;
+  for (size_t i = aloft; i < lake.drops.size(); ++i) {
+    CHECK(lake.drops[i].size > 0.003 && lake.drops[i].size <= 0.03);
+    marks += lake.drops[i].splat > 0 ? 1 : 0;
+  }
+  CHECK(marks == 9);
   run(lake, 0.6);
   const double open = gap(lake, x, z);
   CHECK_MSG(open > 0.1, "the hole is " + std::to_string(open) + " m wide; see touch_lava");

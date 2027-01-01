@@ -574,6 +574,14 @@ void prepare_liquid(gpu::Device& device, Liquids& liquids, const FrameView& view
     }
     device.queue.WriteBuffer(slot.uniform, 0, &slot.staged, sizeof slot.staged);
   }
+  for (size_t i = 0; i < pools.size(); ++i) {
+    const auto at = static_cast<size_t>(pooled[i] - liquids.bodies.data());
+    if (at >= liquids.air.pools.size() || liquids.air.pools[at].tops_x <= 0) continue;
+    const LavaAir::Pool& over = liquids.air.pools[at];
+    pools[i].tops = over.tops.data();
+    pools[i].tops_x = over.tops_x;
+    pools[i].tops_z = over.tops_z;
+  }
   prepare_lava(device, liquids.lava, view, pools);
   for (size_t i = 0; i < pools.size(); ++i) {
     pooled[i]->first_blob = pools[i].first;

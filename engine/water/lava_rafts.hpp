@@ -44,7 +44,7 @@ inline constexpr int kRaftsMost = 2048;        // the rafts a tile holds at most
 inline constexpr double kRaftStep = 1.0 / 30;  // s: one step
 inline constexpr int kMeltSide = 64;           // the melt's velocity grid's points a side
 inline constexpr int kGlowSide = 16;           // the glow level's cells a side
-inline constexpr int kLavaDropsMost = 512;     // the drops in the air at most
+inline constexpr int kLavaDropsMost = 1024;    // the drops in the air at most
 inline constexpr int kLavaBubblesMost = 96;    // the bubbles swelling at most
 inline constexpr double kLavaGravity = 9.81;   // m/s^2: what brings a drop down
 
@@ -86,6 +86,7 @@ struct LavaDrop {
   double vx = 0, vy = 0, vz = 0;
   double t0 = 0, down = 0;  // s: the lake's clock
   double size = 0;          // m: its radius
+  double splat = 0;         // m: the radius of what it leaves where it lands; 0: nothing seen
   uint32_t seed = 0;
 };
 
