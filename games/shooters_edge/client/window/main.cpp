@@ -461,7 +461,8 @@ int run_main(int argc, char** argv) {
   if (!main_window::tell_game_opened(early, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
   if (!args.mapstill.empty()) return cl::map_still_main(args, files);
-  if (!args.demopictures.empty()) return cl::demo_pictures_main(args, files, base);
+  if (!args.demopictures.empty())
+    return cl::demo_pictures_main(args, files, base, &console, &picture);
   if (cl::RemixFiles r; !args.demovideo.empty())  // a remixed recording: the other game's too
     return cl::demo_video_main(console, args,
                                cl::open_demo_remix(r, files, args, base, picture.all_figures),

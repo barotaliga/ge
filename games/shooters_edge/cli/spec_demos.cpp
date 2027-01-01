@@ -157,6 +157,7 @@ int cmd_demos_pictures(gc::Ctx& ctx) {
     argv.push_back("--out=" + fs::absolute(cl::expand_home(ctx.flag("out")), ec).string());
   if (ctx.has("size")) argv.push_back("--size=" + ctx.flag("size"));
   if (ctx.has("again")) argv.emplace_back("-again");
+  if (ctx.has("embed")) argv.emplace_back("-embed");
   if (!fs::exists(argv[0]))
     return gc::refuse(ctx, 1, argv[0] + " is not there",
                       "build it, or pass --bin=<the folder holding se>");
@@ -167,9 +168,10 @@ int cmd_demos_pictures(gc::Ctx& ctx) {
   std::string error;
   if (!ge::server::run_wait(argv, log, code, error))
     return gc::refuse(ctx, 1, error, "read " + log);
-  std::vector<std::string> made, notes;
+  std::vector<std::string> made, filled, notes;
+  constexpr std::string_view kInto = " into ";
   std::string text;
-  constexpr std::string_view kSays = "demopictures: ", kMade = "made ";
+  constexpr std::string_view kSays = "demopictures: ", kMade = "made ", kPut = "put ";
   std::ifstream in(log);
   for (std::string line; std::getline(in, line);) {
     const size_t at = line.find(kSays);
@@ -178,13 +180,18 @@ int cmd_demos_pictures(gc::Ctx& ctx) {
     text += line + "\n";
     if (line.starts_with(kMade))
       made.push_back(json_str(line.substr(kMade.size())));
+    else if (line.starts_with(kPut) && line.find(kInto) != std::string::npos)
+      filled.push_back(json_str(line.substr(line.find(kInto) + kInto.size())));
     else
       notes.push_back(json_str(line));
   }
   if (code != 0)
     return gc::refuse(ctx, 1, text.empty() ? "no picture was made" : text, "read " + log);
-  return gc::answer(ctx, json_obj({{"pictures", json_arr(made)}, {"notes", json_arr(notes)}}), text,
-                    "", "--again makes the ones already there anew");
+  return gc::answer(
+      ctx,
+      json_obj(
+          {{"pictures", json_arr(made)}, {"filled", json_arr(filled)}, {"notes", json_arr(notes)}}),
+      text, "", "--again makes the ones already there anew");
 }
 
 bool read_bytes(const fs::path& f, std::vector<uint8_t>& out) {

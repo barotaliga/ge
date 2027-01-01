@@ -68,7 +68,7 @@ struct MovieHost {
   // The whole picture last shown, for a scene that dissolves or wipes in over it. Null: it cuts.
   std::function<bool(ui::Image&)> keep;
   std::function<void()> to_game;                  // the console and the menus closed
-  std::function<std::filesystem::path()> folder;  // the game's: films are in `movies` in it
+  std::function<std::filesystem::path()> folder;  // the game's, with `movies` in it; "" till known
   audio::Synth* synth = nullptr;                  // what is heard now; null: a silent film
   // Everything the game would draw in this moment, nothing drawn (trace.hpp). Null: the film's own
   // actors are all that is known.
@@ -122,6 +122,8 @@ class MovieDeck {
   void map(const console::Args& a);
   void take_map();
   void done();
+  bool busy() const;
+  void go_on();
   FilmHooks hooks() const;
   std::filesystem::path free_name(const std::string& folder, const std::string& name,
                                   const char* ending) const;
@@ -158,6 +160,7 @@ class MovieDeck {
   };
   std::vector<MapPart> map_left_;  // still to be drawn, the last first
   std::string then_, has_about_;
+  std::vector<std::function<void()>> next_;  // asked for while another was being made
   Moment now_;
   Art art_;
   ui::Image held_;

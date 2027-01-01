@@ -68,6 +68,7 @@ struct MatchAuto {
   std::filesystem::path dir;  // the game folder it began in
   std::string extension;      // its recording's
   std::vector<std::string> taken;
+  std::filesystem::path saved;  // the last one saved, until somebody takes it
 };
 
 // Each frame at `now_s` (any clock in seconds): the match's start and end found and acted on.

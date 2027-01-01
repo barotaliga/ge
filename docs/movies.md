@@ -46,7 +46,8 @@ last good film stays up.
 ## When things happen
 
 One line after another. A walk, a spoken line, an animation, a title, a fade and `wait` hold up the
-next line until they are done; a cut, a camera's move, a look, a sound, an effect do not. A line that
+next line until they are done, as does an effect on its way `from` one place `to` another; a cut, a
+camera's move, a look, a sound, an effect at a place do not. A line that
 ends in `meanwhile` lets the next begin with it. `together` ... `end` begins every line in it at once
 and goes on when the last is done; `in order` ... `end` inside it is a run of lines.
 `at 1:02.5 <line>` begins a line that far into its scene, `on 0:41 <line>` when the scene's recording
@@ -231,7 +232,7 @@ among the game's own.
 | `movie_save <file> [upload, editor or prores] [size] [from] [to] [scene <scene>]` | § Saving it |
 | `movie_pack <file>` | § One file to pass on |
 
-| `movie_then <command>` | once the film, the video or the sheet is done, for a script: `movie_then quit` |
+| `movie_then <command>` | once all that was asked for is done, for a script: `movie_then quit`. Sheets, traces, maps, lists and saves asked for in a row are made one after the other |
 
 Outside the game: `ge movie guide|check|show|pack`. Films do not play on a server someone else runs or
 under a competition's rules.
