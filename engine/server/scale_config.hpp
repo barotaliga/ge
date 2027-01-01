@@ -5,6 +5,8 @@
 //
 //   scale_games "qw q2"      which games ("" every one the program knows)
 //   scale_max_servers 16     the most servers at once, in all
+//   scale_max_players 0      the most places for players, all servers together (0: no limit); a
+//                            server counts with every place it offers, a duel with 2
 //   scale_max_cpu 75         the most of the machine's processor, per cent (0: all but one core)
 //   scale_max_memory 4096    the most memory, MB (0: half of what is free at the start)
 //   scale_close_after 60     seconds a server stays open with nobody on it
@@ -14,9 +16,13 @@
 //   scale_hub 1              the hub runs beside them, its page on scale_hub_port (28080); 0: not.
 //                            Its own settings are hub.cfg's, in the same folder; scale_hub_args ""
 //                            more words for it
+//   scale_demo_tv_port 0     a TV that plays the hub's recordings, with no server running too (0:
+//                            none); scale_demo_tv_web_port its page for browsers,
+//                            scale_demo_tv_args "" more words for it
 //   scope qw {               one game's (console/scope.hpp); the same names, for it alone
 //     scale_port 27500       its one port
 //     scale_max_servers 4    the most servers of that game (0: only the limit for all)
+//     scale_max_players 0    the most places of that game's servers together (0: the same)
 //     scale_args ""          more words for its servers' command line; never a password, which
 //                            belongs in server.cfg: a command line can be read by every user
 //     scale_tv_ports "27950-27953"  a TV for each of its servers, the first on the first port; ""
@@ -38,6 +44,8 @@
 // ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
 // ge:keywords scale_tv_ports scale_tv_web_ports scale_forward_port scale_proxy_port scale_hub
+// ge:keywords scale_demo_tv_port scale_demo_tv_web_port recordings-tv
+// ge:keywords scale_max_players
 // ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
 // ge:keywords config servers-folder
 // ge:skill net console
@@ -58,7 +66,7 @@ struct ScaleGameSettings {
   std::string id{}, title{};
   std::string own_args{};  // what makes the program serve it (ScaleEntry::args)
   int port = 0;
-  int most = 0;
+  int most = 0, most_players = 0;
   std::string args{};
   const SleepTalk* talk = nullptr;  // how its port answers with no server running (null: it can't)
   int keep_warm = 0;                // one server always runs
@@ -75,6 +83,7 @@ int scale_range_port(const std::string& range, int slot);
 struct ScaleSettings {
   std::string games;  // the ids served, "" all
   int max_servers = 16;
+  int max_players = 0;
   int max_cpu = 0;
   int max_memory = 0;
   double close_after_s = 60;
@@ -82,6 +91,9 @@ struct ScaleSettings {
   const char* hub = nullptr;  // how the hub is started (ServerGame::scale_hub)
   int hub_on = 1, hub_port = 28080;
   std::string hub_args;
+  const char* demo_tv = nullptr;  // how the recordings' TV is started (ServerGame::scale_demo_tv)
+  int demo_tv_port = 0, demo_tv_web_port = 0;
+  std::string demo_tv_args;
   std::vector<ScaleGameSettings> all;  // every game with settings, served or not
 };
 

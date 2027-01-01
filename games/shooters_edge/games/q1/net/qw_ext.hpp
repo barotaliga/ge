@@ -39,11 +39,12 @@ constexpr uint32_t kMagicX = 0x58455446, kMagicX2 = 0x32455446, kMagicMvd = 0x31
 // The x family's bits.
 constexpr uint32_t kXScale = 0x2, kXTrans = 0x8, kXSoundDbl = 0x80, kXModelDbl = 0x1000,
                    kXEntityDbl = 0x2000;
+constexpr uint32_t kXMoreTemps = 0x400;  // more temporary entities (the wide form's: qw_wide.hpp)
 constexpr uint32_t kXEntityDbl2 = 0x4000, kXFloatCoords = 0x8000, kXColourMod = 0x80000;
 constexpr uint32_t kXSpawnStatic2 = 0x400000, kX256Entities = 0x1000000;
 constexpr uint32_t kXChunkedDl = 0x20000000, kXClientProgs = 0x40000000;
 // The x2 family's.
-constexpr uint32_t kX2Voice = 0x2;
+constexpr uint32_t kX2Voice = 0x2, kX2Wide = 0x8;  // the wide multiview form (qw_wide.hpp)
 // The demo family's. Weapon prediction: every playerinfo with the weapon frame carries a byte after
 // it, and the player's own the weapon's state when that byte is nonzero
 // (games/q1/net/qw_delta.hpp); the client runs the weapon forward from it

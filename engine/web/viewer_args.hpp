@@ -5,6 +5,8 @@
 //   --demo=<url>      a demo to play, fetched from the hub (`/d/ab/<sha256>.ger`)
 //   --run=<url>       a run of a game on the play contract watched again (M56j): its input log
 //                     (`.inputs` text, play/inputs.hpp), played off the game's own simulation
+//   --film=<url>      a film (movie/pack.hpp): its `.gesz`, fetched whole and drawn live, with the
+//                     files its games need in the page's pack (`guest_prefix` below)
 //   --view=<name>     with --run, the camera it is watched from (a view the game names)
 //   --tv=ws://h:p/    a live broadcast's TV node, its WebSocket (with --stream)
 //   --stream=<n>      the broadcast's stream on that node
@@ -27,13 +29,14 @@
 //                     plain ones and these replace them as they come
 //   --speed=<x>       the demo's pace, 0..20 (1 by default)
 //
-// One of --demo, --run, --tv, --play, --join and --preview is needed. A word the viewer does not
-// know is refused with its name, so a hub that hands a newer viewer's words to an older one says
-// which.
+// One of --demo, --run, --film, --tv, --play, --join and --preview is needed. A word the viewer
+// does not know is refused with its name, so a hub that hands a newer viewer's words to an older
+// one says which.
 //
 // ge:summary The web viewer's arguments from the hub's page: the demo, the broadcast, a map to
 // ge:summary play, the packs
 // ge:keywords web viewer arguments module-arguments demo tv stream pack speed parse_viewer_args
+// ge:keywords film gesz guest_prefix guest-game mixed-games
 // ge:keywords preview settings-preview map
 // ge:keywords run input-log view watch-again game-id
 // ge:keywords play bots play-in-browser join join-ws cert webtransport server-certificate-hashes
@@ -52,9 +55,16 @@ namespace ge::web {
 inline constexpr double kMostSpeed = 20;
 inline constexpr int kMostBots = 15;
 
+// A film may borrow figures from other games than the one it is played in. Their files lie in the
+// page's pack under this, each game's in a folder of its own: `guests/q3/models/...`.
+inline std::string guest_prefix(std::string_view game) {
+  return "guests/" + std::string(game) + "/";
+}
+
 struct ViewerArgs {
   std::string demo;                // the demo's URL ("": none)
   std::string run;                 // a run's input log's URL ("": none)
+  std::string film;                // a film's pack's URL ("": none)
   std::string view;                // with `run`: the view it is watched from ("": the game's first)
   std::string tv;                  // the TV node's WebSocket URL ("": none)
   uint32_t stream = 0;             // with `tv`

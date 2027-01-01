@@ -488,7 +488,9 @@ jobs:
   # THE QUEUE'S LINUX COMPILE, SPREAD OVER SIX RUNNERS (tools/queue-build.sh). The build is nearly
   # all compiling: when several entries stack up, main's compiler cache lacks what the ones ahead
   # changed, and one runner compiled up to 2,200 files for 25 minutes. Each of these compiles a
-  # sixth of the objects and hands its new cache entries to `linux-gcc`, which builds and links.
+  # sixth of the objects and hands its cache entries to `linux-gcc`, which builds and links, to
+  # `se-alone`, and to the same sixth of the queue runs after it (`take`), so a file the entries
+  # ahead changed is compiled once and not in every run of the queue.
   linux-compile:
     name: linux-compile (${{ matrix.share }}/6)
     needs: scope
@@ -498,13 +500,16 @@ jobs:
         share: [0, 1, 2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read  # the compiler cache entries other queue runs handed over
     env:
       CXX: g++
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 1200M
+      CCACHE_MAXSIZE: 3G
       BASE: ${{ github.event.merge_group.base_sha }}
     steps:
       - uses: actions/checkout@v5
@@ -517,6 +522,9 @@ jobs:
           path: .cache/ccache
           key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
           restore-keys: ccache-ubuntu-24.04-g++-release-
+      - run: tools/queue-build.sh take linux-compile-${{ matrix.share }}
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: ccache --zero-stats
       - run: cmake --preset release
       - run: tools/queue-build.sh shard ${{ matrix.share }} 6 "$RUNNER_TEMP/entries"
@@ -547,7 +555,7 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 1200M
+      CCACHE_MAXSIZE: 3G
       BASE: ${{ github.event.merge_group.base_sha }}
     steps:
       - uses: actions/checkout@v5
@@ -570,9 +578,8 @@ jobs:
           merge-multiple: true
       - name: Unpack the compiled entries
         run: |
-          for t in "$RUNNER_TEMP"/entries/*.tar; do
-            if [ -f "$t" ]; then tar -xf "$t" -C .cache/ccache; rm "$t"; fi
-          done
+          mkdir -p "$RUNNER_TEMP/entries"
+          tools/queue-build.sh unpack "$RUNNER_TEMP/entries"
       - run: ccache --zero-stats
       - run: cmake --preset release
       # HOW MUCH THE QUEUED CHANGE NEEDS BUILT (tools/change-scope.mjs). A NARROW change (C++ in
@@ -597,12 +604,17 @@ jobs:
   # Shooter's Edge with one game's module and no other (SE_GAMES, docs/goals/M60.md, M65g.md,
   # M73.md, M77d.md), each game on a runner of its own: every binary of the game still links, so no
   # shared file comes to need a module's code and no module leans on another. `make se-alone`
-  # names what each builds.
+  # names what each builds. Seven in ten of its objects have the whole build's compile line, so it waits
+  # for `linux-compile` and takes its entries; the rest (the files that read which games are built)
+  # it takes from the queue runs before it.
   se-alone:
-    needs: scope
+    needs: [scope, linux-compile]
     if: needs.scope.outputs.compile == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read  # the compiler cache entries other queue runs handed over
     strategy:
       matrix:
         game: ${{ fromJSON(needs.scope.outputs.alone || '["q3"]') }}
@@ -612,7 +624,7 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 1200M
+      CCACHE_MAXSIZE: 3G
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/linux-setup
@@ -624,8 +636,32 @@ jobs:
           restore-keys: |
             ccache-se-alone-${{ matrix.game }}-
             ccache-ubuntu-24.04-g++-release-
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: linux-compile-*
+          path: ${{ runner.temp }}/entries
+          merge-multiple: true
+      - name: Unpack the compiled entries
+        run: |
+          mkdir -p "$RUNNER_TEMP/entries"
+          tools/queue-build.sh unpack "$RUNNER_TEMP/entries"
+      - run: tools/queue-build.sh take se-alone-${{ matrix.game }}
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: ccache --zero-stats
       - run: make se-alone GAME=${{ matrix.game }}
+      - if: ${{ !cancelled() }}
+        run: tools/queue-build.sh hand "$RUNNER_TEMP/made"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: se-alone-${{ matrix.game }}
+          path: ${{ runner.temp }}/made
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
       - if: ${{ !cancelled() }}
         run: ccache --show-stats
 
@@ -742,11 +778,14 @@ jobs:
     if: needs.scope.outputs.code == 'true' && (needs.scope.outputs.compile == 'true' || needs.scope.outputs.matrix == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read  # the compiler cache entries other queue runs handed over
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
-      CCACHE_MAXSIZE: 500M
+      CCACHE_MAXSIZE: 1500M
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
@@ -760,9 +799,23 @@ jobs:
           path: .cache/ccache
           key: ccache-web-${{ github.sha }}
           restore-keys: ccache-web-
+      - run: tools/queue-build.sh take web-entries
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: sudo apt-get install -y ccache ninja-build
       # Past a file that fails (-k 0): one round names every error, not the first alone.
       - run: bash -c 'source "$(tools/emsdk.sh)/emsdk_env.sh" >/dev/null && cmake --preset web && cmake --build build/web -- -k 0'
+      - if: ${{ !cancelled() }}
+        run: tools/queue-build.sh hand "$RUNNER_TEMP/made"
+      - if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-entries
+          path: ${{ runner.temp }}/made
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
       - if: ${{ !cancelled() }}
         run: ccache --show-stats
 

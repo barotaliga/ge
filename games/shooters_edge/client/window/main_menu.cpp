@@ -249,7 +249,8 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     menu_host.stays = idle;
     // A benchmark's Escape stops the run (below) and opens nothing.
     const bool at_start = !first_pictures.valid() && std::exchange(menu_at_start, false) &&
-                          !remote.active &&  // a server joined meanwhile: its level, no menu
+                          !game_menu.asking() &&  // a question is up: it would be closed
+                          !remote.active &&       // a server joined meanwhile: its level, no menu
                           (!bench.active || attract);  // nor over a demo asked for
     const bool opening = (!con_keys.held && !was_open && !page_escape &&
                           (!bench.active || watched) && input.tapped(Key::escape)) ||
