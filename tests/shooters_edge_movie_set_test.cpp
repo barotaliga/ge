@@ -18,6 +18,7 @@
 
 #include "check.hpp"
 #include "movie/script.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
 
@@ -125,6 +126,27 @@ TEST(a_staged_player_leans_with_the_look) {
   const sh::Vec3f turn = cl::player_turn(now, 0, now.players[0]);
   CHECK(std::fabs(turn.x - 10) < 0.1f);  // a third of it, a model's pitch up positive
   CHECK(std::fabs(cl::player_look(now, 0, now.players[0]).x + 30) < 0.1f);
+}
+
+TEST(a_staged_figure_wears_the_films_face_and_limbs) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  wait 1\n"
+          "  ann smiles 1\n  ann bends left elbow 60\n  wait 3\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& before = set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard);
+  CHECK(before.players[0].face.moved == nullptr);
+  const cl::DemoState& now =
+      set.frame(plan, gm::moment_at(plan, plan.seconds - 0.1), 0.5, -1, {}, heard);
+  const cl::ToldFace& told = now.players[0].face;
+  CHECK(told.told && told.moved != nullptr);
+  if (told.moved == nullptr) return;
+  CHECK(told.moved->face.corner[0] > 0.9 && told.moved->face.corner[1] > 0.9);
+  CHECK(told.moved->limbs.size() == 1 && told.moved->limbs[0].side == 1);
 }
 
 TEST(a_rocket_flies_then_bursts_once) {

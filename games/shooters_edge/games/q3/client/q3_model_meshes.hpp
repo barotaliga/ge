@@ -71,6 +71,17 @@ Q3FigureLook q3_figure_look(bsp::app::MaterialScene& scene, const bsp::MaterialB
                             const bsp::app::PictureSource& pictures,
                             const content::Q3FigureFiles& figure);
 
+// A figure's parts as a film has them (q3_moved.hpp): the legs', the torso's and the head's
+// vertices and their directions, three floats each in the part's own space, drawn in place of its
+// frames at full detail (null: its frames); and the head cut fine for its face to move, with its
+// look (null: the head as it is).
+struct Q3PartsMoved {
+  const float* at[3] = {nullptr, nullptr, nullptr};
+  const float* directions[3] = {nullptr, nullptr, nullptr};
+  const content::Q3Model* head = nullptr;
+  const Q3ModelLook* head_look = nullptr;
+};
+
 // How a figure is drawn this frame: by which eyes (its parts' levels of detail, each view its
 // own), and in which views.
 struct Q3FigureOnFrame : Q3FrameEyes {
@@ -87,6 +98,7 @@ struct Q3FigureOnFrame : Q3FrameEyes {
   // as `cut` says.
   bool headless = false;
   Q3OwnCut cut;
+  Q3PartsMoved moved;  // a film's
 };
 
 // The figure posed as `pose` says, standing at `origin`. Returns where its parts stand, for

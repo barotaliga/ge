@@ -29,6 +29,7 @@
 #include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/games/q2/client/q2_film.hpp"
+#include "shooters_edge/games/q2/client/q2_front_faces.hpp"
 #include "shooters_edge/games/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/games/q2/client/q2_held.hpp"
 #include "shooters_edge/games/q2/client/q2_listen.hpp"
@@ -282,6 +283,7 @@ const ClientModule q2_client_module{
     .item_glows = &q2_item_glows,
     .bleeding_piece = &q2_bleeding_piece,
     .corpse_marks = &q2_corpse_marks,
+    .front_face = &q2_front_face,
     .dying_acts = kQ2DyingActs,
     .held_view_models = &q2_held_view_models,
     .carriers = kFlags,

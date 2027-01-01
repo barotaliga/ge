@@ -61,12 +61,17 @@ sh::Vec3f player_sent(const DemoState& s, const sh::Vec3f& look) {
   return {x, look.y, look.z};
 }
 
-bool face_player(DemoState& s, int slot, const sh::Vec3f& look) {
+DemoEntity* player_body(DemoState& s, int slot) {
   const bool single = s.format == DemoFormat::single;
   std::vector<DemoEntity>& all = single ? s.entities : s.players;
   const size_t k = static_cast<size_t>(slot) + (single ? 1 : 0);
-  if (slot < 0 || k >= all.size()) return false;
-  DemoEntity& e = all[k];
+  return slot < 0 || k >= all.size() ? nullptr : &all[k];
+}
+
+bool face_player(DemoState& s, int slot, const sh::Vec3f& look) {
+  DemoEntity* const body = player_body(s, slot);
+  if (body == nullptr) return false;
+  DemoEntity& e = *body;
   if (e.dead || e.gib) return false;
   const float roll = e.angles.z;
   if (looks_as_shown(s, slot, e)) s.angles = {look.x, look.y, s.angles.z};

@@ -248,6 +248,18 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     cast_.push_back(
         {fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
   };
+  mo::TagPose gun;
+  if (fig.moved != nullptr) {
+    gun = gc::q3_place_figure(pose, look->files.legs.levels[0], look->files.torso.levels[0], origin)
+              .torso;
+    on.moved = moved_figures_.wear({.entity = fig.entity,
+                                    .files = &look->files,
+                                    .head = look->head.get(),
+                                    .body = fallen_.bones(look->fallen),
+                                    .pose = &pose,
+                                    .origin = origin},
+                                   *fig.moved, gun);
+  }
   const gc::Q3FigurePlaces at = ca::add_q3_figure(list_, f.map->light_grid, *f.look, look->files,
                                                   look->look, pose, origin, on);
   if (own_body) {
@@ -257,7 +269,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     return;
   }
   looks_.add_worn(f, scene, fig, at.torso, eyes_, list_, room_);
-  add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
+  add_held(f, fig, on, fig.moved != nullptr ? gun : at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
   casts(at.legs);
 }

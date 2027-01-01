@@ -22,6 +22,7 @@
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/games/q3/client/q3_film.hpp"
+#include "shooters_edge/games/q3/client/q3_front_faces.hpp"
 #include "shooters_edge/games/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/games/q3/client/q3_heard.hpp"
 #include "shooters_edge/games/q3/client/q3_metadata.hpp"
@@ -118,6 +119,7 @@ const ClientModule q3_client_module{
     .make_screen = &make_q3_screen,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,
+    .front_face = &q3_front_face,
     // Its figures carry the eye 26 over the origin and their head on a tag of its own, so only the
     // neck's bend matters: the torso's neck ends 8 under the eye.
     .own_body =
