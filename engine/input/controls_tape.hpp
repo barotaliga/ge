@@ -89,12 +89,17 @@ class ControlsPlayer {
   uint64_t due_ns() const;
   // The next frame's input into `q` (cleared first). `wall_ns` the real clock now; `place` where
   // the player is, or null. Returns the game's clock for this frame. After the last one `done()`.
-  uint64_t frame(uint64_t wall_ns, Queue& q, WindowMoment& window, const ControlsPlace* place);
+  // `pictures` (not at `ControlsPace::clock`): 0 holds the recording for as long as its next
+  // picture is, nothing pressed or let go; 2 gives two of its pictures in the time of one
+  // (controls_follow.hpp).
+  uint64_t frame(uint64_t wall_ns, Queue& q, WindowMoment& window, const ControlsPlace* place,
+                 int pictures = 1);
   // Ends it, wherever it is: what the recording held is let go into `q` and its devices go.
   void end(uint64_t wall_ns, Queue& q);
 
   bool done() const { return next_ >= file_->frames.size(); }
   double seconds() const { return static_cast<double>(at_ns_) * 1e-9; }  // into the recording
+  size_t next() const { return next_; }                                  // the picture due next
   const ControlsDrift& drift() const { return drift_; }
 
  private:
@@ -105,7 +110,7 @@ class ControlsPlayer {
   ControlsPace pace_ = ControlsPace::frames;
   InputState tape_, live_;
   size_t next_ = 0;
-  uint64_t clock0_ns_ = 0, wall0_ns_ = 0, at_ns_ = 0;
+  uint64_t clock0_ns_ = 0, wall0_ns_ = 0, at_ns_ = 0;  // the clocks at the recording's zero
   bool first_ = true;
   ControlsDrift drift_;
 };

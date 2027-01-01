@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 
+#include "capture/prores.hpp"
 #include "check.hpp"
 #include "movie/deck.hpp"
 #include "movie/practice.hpp"
@@ -202,6 +203,8 @@ TEST(saved_for_an_editor_never_over_another) {
   CHECK(fs::file_size(g.at / "movies/night.mov") == 4);
   CHECK(fs::file_size(g.at / "movies/night-2.mov") > 5000);
   CHECK(g.said.find("Film saved: ") != g.said.npos);
+  // Where ProRes is made, the system's own players can't open this one, and the save says so.
+  CHECK((g.said.find("prores4444") != g.said.npos) == !ge::capture::prores_encoder_name().empty());
   g.type("movie_save night sideways");
   CHECK(g.said.find("sideways") != g.said.npos);
 }

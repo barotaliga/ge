@@ -46,7 +46,8 @@ bool can_follow(const DemoState& s, int slot) {
 }
 
 std::string followed_name(const DemoState& s) {
-  return seated(s, s.player) ? s.names[static_cast<size_t>(s.player)] : std::string();
+  const int slot = s.chased >= 0 ? s.chased : s.player;
+  return seated(s, slot) ? s.names[static_cast<size_t>(slot)] : std::string();
 }
 
 }  // namespace shooters_edge::client

@@ -16,7 +16,6 @@
 
 #include "camera/pose.hpp"
 #include "hud/crosshair.hpp"
-#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
@@ -27,6 +26,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_own_hands.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_own_pictures.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_program_files.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_worn_pictures.hpp"
 #include "shooters_edge/games/rtcw/hud/rtcw_hud_connection.hpp"
 #include "shooters_edge/games/rtcw/hud/rtcw_language.hpp"
@@ -93,25 +93,12 @@ RtcwGameScreen::RtcwGameScreen(const ClientModule& m, const ScreenSetup& setup)
 
 // The texts of every language are the multiplayer program's: its packs are opened for them alone
 // while the campaign's are the ones played.
-// The packs of the match (`match`) or of the campaign in the folder `played` was opened from;
-// false: there are none.
-static bool open_program(const SearchPath& played, bool match, SearchPath& out) {
-  namespace content = ge::classic::content;
-  const content::Profile* row = content::find_profile("rtcw");
-  const std::filesystem::path folder(played.folder);
-  const std::string name = folder.filename().string();
-  std::string why;
-  return row != nullptr &&
-         content::open_game_dir(folder.parent_path().string(), name == row->base_dir ? "" : name,
-                                out, why, *row, match);
-}
-
 void RtcwGameScreen::tell_language_files() const {
   if (files_ == nullptr) return hud::rtcw_language_files({});
   hud::rtcw_language_files([played = files_] {
     auto files = std::make_shared<SearchPath>();
     // No such packs: what is played has no other language.
-    if (played->multiplayer || !open_program(*played, true, *files)) *files = *played;
+    if (played->multiplayer || !open_rtcw_program(*played, true, *files)) *files = *played;
     return [files](const std::string& path, std::string& text) {
       std::vector<uint8_t> store;
       const std::span<const uint8_t> bytes = find_file(*files, path, store);
@@ -198,8 +185,7 @@ void RtcwGameScreen::follow_program(bool of_match) {
   other_for_ = of_match;
   const bool had = !other_.vfs.sources.empty();
   other_ = {};
-  const bool has = files_->multiplayer != of_match && !files_->folder.empty() &&
-                   open_program(*files_, of_match, other_);
+  const bool has = files_->multiplayer != of_match && open_rtcw_program(*files_, of_match, other_);
   if (!has) other_ = {};
   if (has || had) opened_ = false;
 }
