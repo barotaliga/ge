@@ -776,7 +776,6 @@ struct Demo {
   // Ridden, he is the view's player (`DemoState::player`): his origin, his model left out, his
   // weapon; the stats are his already, as the server sent them.
   int recorder = -1;
-  bool recorder_watches = false;
   float recorder_yaw = 0;  // the way he last faced on his feet, degrees: his body lies so
   double unmatched_since = -1;
   int64_t hidden = 0;  // records no client sees (the recorder's own data), skipped
@@ -788,6 +787,7 @@ struct Demo {
   std::array<Q2View, 16> views;
   std::shared_ptr<void> q2_own_kick;  // its hit kick told apart (games/q2/client/q2_own_kick.hpp)
   int max_clients = 0;
+  bool recorder_watches = false;  // the recorder is a spectator
   bool framed = false;
   // Quake II format read off a live connection (games/q2/net/q2_client.hpp): the lines the server
   // stuffed (each with its newline; the reader appends, its owner takes them), the server's

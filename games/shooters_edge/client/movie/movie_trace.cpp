@@ -89,8 +89,8 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     const sh::Vec3f& as_read = k < read.players.size() ? read.players[k].origin : e.origin;
     DemoEntity facing = e;  // told by where he looks: his body leans by a part of it alone
     facing.angles = player_look(drawn, static_cast<int>(k), e);
-    thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, facing, as_read,
-          kPlayerSnapUnits);
+    thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, facing,
+          as_read, kPlayerSnapUnits);
   }
   for (size_t k = 1; k < drawn.entities.size(); k++) {
     const DemoEntity& e = drawn.entities[k];
