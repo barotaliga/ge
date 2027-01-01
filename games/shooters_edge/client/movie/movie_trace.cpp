@@ -81,9 +81,7 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
                ? drawn.models[static_cast<size_t>(m)]
                : "";
   };
-  for (size_t k = 0; k < drawn.players.size(); k++) {
-    const DemoEntity& e = drawn.players[k];
-    if (!e.present || e.model <= 0 || (k < drawn.spectator.size() && drawn.spectator[k])) continue;
+  const auto player = [&](size_t k, const DemoEntity& e) {
     const std::string said = player_name(drawn.names, static_cast<int>(k));
     const std::string model = e.model == kOwnLook && !drawn.looks[k].empty()
                                   ? "players/" + drawn.looks[k]
@@ -95,6 +93,11 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, facing,
           as_read, kPlayerSnapUnits);
     out.back().carried = fell;
+  };
+  for (size_t k = 0; k < drawn.players.size(); k++) {
+    const DemoEntity& e = drawn.players[k];
+    if (e.present && e.model > 0 && !(k < drawn.spectator.size() && drawn.spectator[k]))
+      player(k, e);
   }
   for (size_t k = 1; k < drawn.entities.size(); k++) {
     const DemoEntity& e = drawn.entities[k];
@@ -126,6 +129,19 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
       d.carried = p.carried;
       out.push_back(std::move(d));
     }
+  }
+  // A game whose recordings give its players no model number tells their figures' parts above; one
+  // it did not tell is told by his place alone.
+  for (size_t k = 0; k < drawn.players.size(); k++) {
+    DemoEntity e;
+    if (!drawn.players[k].present || drawn.players[k].model > 0 ||
+        !player_stands(drawn, static_cast<int>(k), e))
+      continue;
+    const std::string number = "player " + std::to_string(k + 1);
+    if (std::none_of(out.begin(), out.end(), [&](const gm::Drawn& d) {
+          return d.name == number || d.name.starts_with(number + " ");
+        }))
+      player(k, e);
   }
   if (eyes >= 0) {
     DemoEntity hand;

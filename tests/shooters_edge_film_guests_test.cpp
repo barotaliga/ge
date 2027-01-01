@@ -140,6 +140,24 @@ TEST(a_guest_stands_as_an_entity_of_his_own_game_with_his_weapon) {
   CHECK(gun->frame == bo->frame);
 }
 
+TEST(a_guest_with_nothing_in_his_hands_lets_them_hang) {
+  cl::ReadCast c = cast();
+  c.clips[1].push_back({.name = "emptystand", .first = 40, .count = 5, .loops = true});
+  gm::Plan plan;
+  plan_of(c, plan, "  bo holds nothing\n  wait 2\n");
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const auto frame = [&](double t) {
+    const cl::DemoState& now = set.frame(plan, gm::moment_at(plan, t), t - 0.1, -1, {}, heard);
+    const cl::DemoEntity* const bo = guest_with(now, "players/male/tris.md2");
+    return bo != nullptr ? bo->frame : -1;
+  };
+  const int armed = frame(0.5), empty = frame(2);
+  CHECK(armed >= 0 && armed < 5);
+  CHECK(empty >= 40 && empty < 45);
+}
+
 TEST(a_guests_rocket_is_his_own_games) {
   const cl::ReadCast c = cast();
   gm::Plan plan;

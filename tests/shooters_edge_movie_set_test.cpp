@@ -312,6 +312,27 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
 }
 
+// Quake III Arena's and Wolfenstein's recordings give their players no model number.
+TEST(a_trace_tells_a_player_without_a_model_number) {
+  cl::DemoState s = level();
+  s.names[2] = "ann";
+  s.players[2].present = true;
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> now;
+  trace.take(s, s, 1, -1, {}, {}, {}, now);
+  CHECK(now.size() == 1 && now[0].name == "player 3 ann");
+  // A game that tells his figure's parts itself has told him.
+  cl::FilmCast telling;
+  telling.tell = [](const cl::DemoState&, const cl::SearchPath&, std::shared_ptr<void>&,
+                    std::vector<cl::FilmPart>& out) {
+    out.emplace_back();
+    out.back().name = "player 3 ann legs";
+  };
+  now.clear();
+  trace.take(s, s, 1.1, -1, telling, {}, {}, now);
+  CHECK(now.size() == 1 && now[0].name == "player 3 ann legs");
+}
+
 // A missile's tail starts where it is drawn and points along its way, up as well.
 TEST(a_trace_tells_where_a_missile_trails) {
   cl::ThingsTrace trace;

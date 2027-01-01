@@ -207,21 +207,26 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
     const bool many = s.format == DemoFormat::multiview || !t.demo.multiview_source.empty();
     const size_t own = static_cast<size_t>(single ? s.view_entity - 1 : s.player);
     for (size_t k = 0; k < kSlots; k++) {
-      const DemoEntity* e = nullptr;
+      const int slot = static_cast<int>(k);
+      DemoEntity e;
+      bool there = false;
       if (single) {
-        if (k < static_cast<size_t>(s.max_clients) && k + 1 < s.entities.size())
-          e = &s.entities[k + 1];
-      } else if (k < s.players.size() && !(many && s.names[k].empty())) {
-        e = &s.players[k];
+        if (k < static_cast<size_t>(s.max_clients) && k + 1 < s.entities.size()) {
+          e = s.entities[k + 1];
+          there = e.present && e.model > 0 && !s.spectator[k];
+        }
+      } else if (!(many && s.names[k].empty())) {
+        // Whether one without a model number stands there is the game's word.
+        there = player_stands(s, slot, e) && e.present;
       }
+      there = there && !e.dead;
       sh::Vec3f place, angles;
-      bool there = e != nullptr && e->present && !e->dead && e->model > 0 && !s.spectator[k];
-      if (there) place = e->origin, angles = player_look(s, static_cast<int>(k), *e);
+      if (there) place = e.origin, angles = player_look(s, slot, e);
       if (!many && k == own && own_place(s, place, angles)) there = s.stats[kHealthStat] > 0;
       Seen& p = seen[k];
       if (!there && !p.ever) continue;
       p.ever = true;
-      if (there && s.names[k].size() > 0) p.player.name = player_name(s.names, static_cast<int>(k));
+      if (there && s.names[k].size() > 0) p.player.name = player_name(s.names, slot);
       if (!there && !p.player.frames.empty()) {
         if (!p.player.frames.back().there) continue;
         gm::Taken last = p.player.frames.back();

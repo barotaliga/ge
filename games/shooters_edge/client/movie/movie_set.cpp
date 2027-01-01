@@ -526,6 +526,12 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
         clip_s = age;
       }
     }
+    // Nothing in his hands: the same step with them hanging, where his model has it.
+    if (guest_of && f->player && held == nullptr && a.dead == nullptr && clip >= 0) {
+      const std::string empty = "empty" + (*clips)[static_cast<size_t>(clip)].name;
+      const auto it = std::ranges::find(*clips, empty, &FilmClip::name);
+      if (it != clips->end()) clip = static_cast<int>(it - clips->begin());
+    }
     if (clip >= 0 && static_cast<size_t>(clip) < clips->size()) {
       const FilmClip& c = (*clips)[static_cast<size_t>(clip)];
       body.frame = c.first + std::clamp(static_cast<int>(clip_s * c.count / clip_length(c) + 1e-6),

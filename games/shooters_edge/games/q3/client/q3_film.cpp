@@ -166,8 +166,10 @@ Q3SceneFigure figure(const FilmBody& b, bool own, int32_t now) {
     if (torso >= gc::kQ3LegsWalkCrouched && (!b.moving || legs == gc::kQ3LegsIdle)) legs = torso;
     constexpr double kAttackS = 0.4;
     const bool fires = b.fired_s >= 0 && b.fired_s < kAttackS;
-    torso = fires ? (fist ? gc::kQ3TorsoAttack2 : gc::kQ3TorsoAttack)
-                  : (fist ? gc::kQ3TorsoStand2 : gc::kQ3TorsoStand);
+    // Nothing in his hands: they hang where he lets a weapon go, not round one that is not there.
+    torso = f.weapon == gc::kQ3WeaponNone ? gc::kQ3TorsoDrop
+            : fires                       ? (fist ? gc::kQ3TorsoAttack2 : gc::kQ3TorsoAttack)
+                                          : (fist ? gc::kQ3TorsoStand2 : gc::kQ3TorsoStand);
     if (fires && b.fires % 2 != 0) torso |= gc::kQ3AnimToggle;
   }
   f.pose.legs_anim = legs, f.pose.torso_anim = torso;
