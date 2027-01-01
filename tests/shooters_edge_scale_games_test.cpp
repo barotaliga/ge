@@ -33,7 +33,8 @@ TEST(every_row_has_its_port_and_its_words) {
 }
 
 TEST(a_packed_connect_is_opened_and_closed_again) {
-  const ge::server::ServerGame& g = sn::scaled_server_game({});
+  static const ge::server::ServerGame none;
+  const ge::server::ServerGame& g = sn::scaled_server_game(none);
   for (int i = 0; i < g.scale_count; i++) {
     const ge::server::SleepTalk* t = g.scale_games[i].sleep;
     if (t == nullptr || t->recode == nullptr) continue;
