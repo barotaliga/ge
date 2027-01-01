@@ -322,6 +322,13 @@ void ServerRun::hand_stop() {
   if (hand_end(said)) say(stdout, "%s\n", said.c_str());
 }
 
+void ServerRun::close_recordings() {
+  match_stop();
+  hand_stop();
+  if (rec.open) record_finish(rec, s);
+  rec_write();
+}
+
 void ServerRun::add_commands() {
   // THE CONSOLE AT RUN TIME: `mod` asks for a switch, made between frames (the layers are read
   // again outside the console's own run).

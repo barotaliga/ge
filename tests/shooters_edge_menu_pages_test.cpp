@@ -573,8 +573,8 @@ TEST(both_looks_lay_every_page_out_clean) {
   CHECK(names(art) == 0);
   CHECK(names(pack) == 10);
 
-  // A speck a letter's box catches of a neighbour is left out: the u here a 5 px square and a
-  // 2 px speck beside it in Quit's u box.
+  // A speck a letter's box catches of a neighbour is left out: the u here a 5 px square (its rim
+  // round it) and a 2 px speck beside it in Quit's u box.
   sm::ClassicArt specks = pack;
   Image strip = make_image(240, 100, hex(0x000000, 0));
   const auto dot = [&](int x, int y) {
@@ -588,7 +588,7 @@ TEST(both_looks_lay_every_page_out_clean) {
   dot(39, 92);
   specks.pictures["mainmenu"] = strip;
   sm::cut_letters(&specks);
-  CHECK(specks.letters.count('u') == 1 && specks.letters.at('u').width == 5);
+  CHECK(specks.letters.count('u') == 1 && specks.letters.at('u').width == 7);
   CHECK(specks.letters.count('i') == 0);  // Quit's i box holds nothing here
 }
 

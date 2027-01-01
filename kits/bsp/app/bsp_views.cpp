@@ -224,12 +224,13 @@ void size_bsp_views(BspViews& views, uint32_t width, uint32_t height) {
 }
 
 void prepare_bsp_views(gpu::Device& device, BspViews& views, const r::FrameUniforms& main, int body,
-                       double level, bool below, const float box[4], double up_level, bool alone) {
+                       double level, bool below, const float box[4], double up_level, bool alone,
+                       bool window) {
   views.body = body;
   views.below = below;
   views.level = level;
   views.mirror.on = body >= 0 && views.width > 0;
-  views.up.on = views.mirror.on && below;
+  views.up.on = views.mirror.on && below && window;
   if (!views.mirror.on) return;
   if (views.mirror.width == 0)
     make_view(device, views.mirror, "bsp.views.mirror", std::max(1u, views.width / 2),

@@ -106,6 +106,10 @@ float world_built_share(const WorldDraw& w);  // of its steps, the pipelines asi
 // The pipelines finished and the targets made at the window's size now. False with the reason.
 bool finish_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height,
                   std::string& error);
+// Its living light, worked out beside the load, is there; waited for, with its fog, so its first
+// picture is lit as its last.
+bool world_settled(const WorldDraw& w);
+void settle_world(WorldDraw& w);
 // How many of the server's models the world was read with (its model list's length): a list
 // grown past it has models the world draws nothing for until `remake_world_models`.
 size_t world_listed_models(const WorldDraw& w);
@@ -126,6 +130,16 @@ bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath
 // picture under the white. `sdr_white` 0 is SDR output (the default).
 void set_world_hdr(double sdr_white, double headroom);
 
+double world_hdr_white();  // as set
+
+// The last frame's depth, at the size the scene was drawn at, and what it holds where nothing
+// was drawn (a film's page lays what was drawn over a colour of its own: movie_page.hpp).
+struct WorldDepth {
+  wgpu::TextureView view;
+  float empty = 0;
+};
+WorldDepth world_depth(const WorldDraw& w);
+
 void resize_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height);
 // Where the 3D view goes in a `width` x `height` window: the picture's `view_box`, or `view_size`'s
 // rectangle with none. The world's targets are made at its size, so its lens has the box's
@@ -138,6 +152,7 @@ inline ViewRect picture_rect(const look::Picture& picture, int width, int height
 // image and shown through it, the made frames between; null: drawn into the caller's target.
 struct WindowFrameGen;
 void set_world_frame_gen(WindowFrameGen* fg);
+WindowFrameGen* world_frame_gen();
 // The models it draws (world_models.hpp): their shapes, for where a warp's ash lands.
 const WorldModels& world_models(const WorldDraw& w);
 // The same as cam_chase's camera stops at them (view_behind.hpp's `BehindMover`): each one

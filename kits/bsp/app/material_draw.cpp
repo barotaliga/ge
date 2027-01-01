@@ -563,8 +563,9 @@ void size_material_draw(gpu::Device& device, MaterialDraw& d, uint32_t width, ui
   d.width = std::max(width, 1u);
   d.height = std::max(height, 1u);
   d.colour = gpu::create_target(device, "material.colour", d.width, d.height);
-  d.depth = r::make_texture(device, "material.depth", d.width, d.height, 1, kDepth,
-                            wgpu::TextureUsage::RenderAttachment);
+  d.depth =
+      r::make_texture(device, "material.depth", d.width, d.height, 1, kDepth,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
   d.depth_view = d.depth.CreateView();
 }
 

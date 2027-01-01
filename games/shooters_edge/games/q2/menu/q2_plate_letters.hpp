@@ -4,14 +4,14 @@
 // hold (G, A, M, E, Q, U, I, T, V, D, O, P, N, S, L, Y, R) is cut out as its own see-through
 // picture: each bright or shadowed pixel of a tag belongs to the one letter it touches, a letter
 // keeps only its own, and a soft rim of the tag's recess (two px whole, then fading) is grown
-// around it, so no piece of a neighbour and no box of tag comes along. The nine the tags lack are
+// around it, so no piece of a neighbour and no box of tag comes along. Five the tags lack are
 // pieced from those cut-outs before the rim is grown (B: P's bowl over D's foot; C: an O open on
-// the right; F: E without its lower bar; H: an N without its diagonal, E's bar across; J: U's right
-// stem and curve; K: R's stem and leg with Y's right arm; W: two V's sharing a top serif; X: Y's
-// arms over the same arms upside down; Z: T's bar, Y's right arm twice, L's foot). A serif's tip
-// past its cell stays its own letter's. Each small letter is its capital shrunk
-// (four rows and three columns dropped where they are most like their neighbour, never a stem's
-// column), its foot on the capitals' foot.
+// the right; F: E without its lower bar; J: U's right stem and curve; W: two V's
+// sharing a top serif); H, K, X and Z, whose pieces never met, are drawn here in the I's shades.
+// On an enhanced set every letter is strokes of our own in the tags' steel (q2_steel_letters.hpp).
+// A serif's tip past its cell stays its own letter's. Each small letter is its capital shrunk (four
+// rows and three columns dropped where they are most like their neighbour, never a stem's column),
+// its foot on the capitals' foot.
 //
 // The tag behind them is any width: its left end (the hole, `[`), dirty metal (`_`: GAME's banner
 // between its logo and its title, a strip and its mirror), its right end (`]`). Every piece is
@@ -55,10 +55,11 @@ inline void cut_plate_letters(ClassicArt* art) { cut_plate_letters(art, *art); }
 float plate_layout(const ClassicArt& art, std::string_view text, std::vector<float>* xs);
 
 // A part of a picture to draw: its columns `from` .. `from + w` (classic px), all its rows, at `x`
-// (classic px from the word's left), its colour times `shade`.
+// (classic px from the word's left), its colour times `shade`; `density` its texels a classic px
+// (0: the set's).
 struct TagPiece {
   const ge::ui::Image* image = nullptr;
-  float x = 0, from = 0, w = 0, shade = 1;
+  float x = 0, from = 0, w = 0, shade = 1, density = 0;
 };
 
 // `text` on a tag as the pieces to draw in order: the ends, the metal, then the letters over it

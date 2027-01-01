@@ -138,6 +138,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   module->film_cast(all);
   out.cast.shots = std::move(all.shots);
   out.cast.effects = std::move(all.effects);
+  out.cast.read = all.read;
   out.cast.put = all.put;
   out.cast.outside = all.outside;
   out.cast.tell = all.tell;
@@ -180,6 +181,19 @@ MovieSet::MovieSet(const ReadCast& cast, const DemoState& level, bool pitch_down
   level_.entities.resize(static_cast<size_t>(base_));
 }
 
+void MovieSet::bare(Lift lift) {
+  lift_ = std::move(lift);
+  scene_.bare = true;
+  for (DemoEntity& e : level_.entities) e = {};
+  level_.statics.clear();
+  level_.light_styles = {};
+  level_.light_styles[0] = "m";  // the studio's own light, steady
+  level_.areas.clear();
+  level_.sky.clear();
+  // The world's own and what the film asks for: nothing else is read.
+  if (level_.models.size() > 2) level_.models.resize(2);
+}
+
 int MovieSet::model(const std::string& name) {
   const auto it = std::find(level_.models.begin() + 1, level_.models.end(), name);
   if (it != level_.models.end()) return static_cast<int>(it - level_.models.begin());
@@ -212,6 +226,7 @@ void MovieSet::prepare(const gm::Plan& plan) {
   if (cast_.cast.put == nullptr) return;
   // Its figures' files are read with the world, so the level names everyone the film shows.
   FilmScene all;
+  all.bare = lift_ != nullptr;
   for (size_t i = 0; i < plan.actors.size(); i++) {
     const gm::ActorTrack& a = plan.actors[i];
     if (a.player || a.who == nullptr) continue;
@@ -236,13 +251,20 @@ DemoEntity& MovieSet::entity(int id) {
 void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, int& slot) {
   const gm::ActorTrack& track = plan.actors[static_cast<size_t>(a.actor)];
   const gm::ActorLine* const who = track.who;
+  const float lift = lift_ != nullptr && who != nullptr ? lift_(*who) : 0;
   if (cast_.cast.put != nullptr) {
-    if (who == nullptr || cast_.cast.figure(who->figure) == nullptr) return;
+    if (who == nullptr) return;
     FilmBody b;
     b.id = b.slot = a.actor;
+    if (cast_.cast.figure(who->figure) == nullptr) {
+      if (who->model.empty()) return;
+      b.model = model(who->model);
+    }
     b.figure = cast_.cast.figure(who->figure);
     b.name = track.name, b.skin = who->skin, b.colours = who->colours;
-    b.origin = map_place(a.pos), b.velocity = map_place(a.vel);
+    b.origin = map_place(a.pos);
+    b.origin.z += lift;
+    b.velocity = map_place(a.vel);
     b.yaw = static_cast<float>(90 - a.yaw * kDegrees);
     b.look_yaw = static_cast<float>(90 - a.look_yaw * kDegrees);
     b.look_pitch = static_cast<float>(a.look_pitch * kDegrees);
@@ -265,6 +287,7 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
   DemoEntity body;
   body.present = true;
   body.origin = map_place(a.pos);
+  body.origin.z += lift;
   body.angles = {0, static_cast<float>(90 - a.yaw * kDegrees), 0};
   body.scale = who != nullptr ? static_cast<float>(who->scale) : 1.0f;
   if (f != nullptr) {
@@ -358,18 +381,20 @@ void MovieSet::missile(const std::string& name, int bits, const Vec3& from, cons
 const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, double since_s,
                                  int hide, const Trace& clear, std::vector<DemoSound>& started) {
   now_ = level_;
-  now_.time = level_.time + now.t;
+  now_.time = level_.time + now.world_s;
   scene_ = {};
-  scene_.t = now.t;
+  scene_.bare = lift_ != nullptr;
+  scene_.t = now.world_s;
   scene_.eyes = hide;
   int slot = 0;
   for (const gm::ActorMoment& a : now.actors) {
     if ((a.actor == hide && cast_.cast.put == nullptr) ||
         plan.actors[static_cast<size_t>(a.actor)].player)
       continue;
-    figure(plan, a, now.t, slot);
+    figure(plan, a, now.world_s, slot);
   }
-  const double t = now.t;
+  // All of it on the world's clock, which a scene's `speed to` slows down.
+  const double t = now.world_s;
   const auto began = [&](double at) { return at > since_s && at <= t; };
   const bool own = cast_.cast.put != nullptr;  // it shows its shots and effects itself
   const auto show = [&](const DemoEffect& what, const Vec3& at, const Vec3& end, int id) {
@@ -391,7 +416,8 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
   int id = kMostActors;
   for (const gm::Happening& h : plan.happenings) {
     id++;
-    if (h.from_s > t) continue;
+    const double from_s = plan.clock.at(h.from_s), to_s = plan.clock.at(h.to_s);
+    if (h.from_s > now.t || plan.page(h.from_s) != now.page) continue;
     if (h.kind == gm::Happening::Kind::effect) {
       const FilmEffect* const e = cast_.cast.effect(h.name);
       if (e == nullptr) continue;
@@ -400,25 +426,30 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                 .id = id,
                                 .from = map_place(h.from),
                                 .to = map_place(h.flies ? h.to : h.from),
-                                .age_s = t - h.from_s,
-                                .flight_s = h.flies ? h.to_s - h.from_s : 0,
-                                .landed_new = began(h.flies ? h.to_s : h.from_s)});
-      if (own && began(h.from_s)) hear(e->sound, h.from, id);
+                                .age_s = t - from_s,
+                                .flight_s = h.flies ? to_s - from_s : 0,
+                                .landed_new = began(h.flies ? to_s : from_s)});
+      if (own && began(from_s)) hear(e->sound, h.from, id);
       if (own) continue;
       if (h.flies && !e->missile.empty()) {
-        if (t < h.to_s)
-          missile(e->missile, e->bits, h.from, h.to,
-                  (t - h.from_s) / std::max(1e-6, h.to_s - h.from_s), id);
-      } else if (began(h.from_s)) {
+        if (t < to_s)
+          missile(e->missile, e->bits, h.from, h.to, (t - from_s) / std::max(1e-6, to_s - from_s),
+                  id);
+      } else if (began(from_s)) {
         show(e->shows, h.from, h.from, id);
         hear(e->sound, h.from, id);
       }
     } else if (h.kind == gm::Happening::Kind::fire) {
-      if (since_s > h.from_s + kShotMostS) continue;
-      const Fired f = fired(cast_.cast, plan, h, clear);
+      if (since_s > from_s + kShotMostS) continue;
+      Fired f = fired(cast_.cast, plan, h, clear);
       if (f.shot == nullptr) continue;
-      const double lands = h.from_s + f.flight_s;
-      if (began(h.from_s)) hear(f.shot->sound, f.from, h.actor);
+      if (const gm::ActorLine* by = plan.actors[static_cast<size_t>(h.actor)].who;
+          lift_ != nullptr && by != nullptr) {
+        const double lift = static_cast<double>(lift_(*by));
+        f.from.y += lift, f.to.y += lift;
+      }
+      const double lands = from_s + f.flight_s;
+      if (began(from_s)) hear(f.shot->sound, f.from, h.actor);
       if (began(lands)) {
         if (f.shot->lands.count > 0 && !own)
           show(f.shot->lands, f.shot->beam ? f.from : f.to, f.to, id);
@@ -430,11 +461,11 @@ const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, do
                                 .by = h.actor,
                                 .from = map_place(f.from),
                                 .to = map_place(f.to),
-                                .age_s = t - h.from_s,
+                                .age_s = t - from_s,
                                 .flight_s = f.flight_s,
                                 .landed_new = began(lands)});
       else if (t < lands)
-        missile(f.shot->missile, f.shot->bits, f.from, f.to, (t - h.from_s) / f.flight_s, id);
+        missile(f.shot->missile, f.shot->bits, f.from, f.to, (t - from_s) / f.flight_s, id);
     }
   }
   if (own) cast_.cast.put(scene_, now_);

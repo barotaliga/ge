@@ -81,6 +81,7 @@ struct FilmBody {
   int id = 0;    // its own number, the same all through the film
   int slot = 0;  // its place among the players shown
   const FilmFigure* figure = nullptr;
+  int model = 0;  // with no figure: its place among the level's models
   std::string name{}, skin{}, colours{};
   ge::shooter::Vec3f origin{}, velocity{};
   float yaw = 0, look_yaw = 0, look_pitch = 0;  // the look's pitch up from level
@@ -104,7 +105,8 @@ struct FilmShown {
 
 struct FilmScene {
   double t = 0;
-  int eyes = -1;  // the body whose eyes the picture is seen through
+  bool bare = false;  // nothing of the level's own is there: a page of the film
+  int eyes = -1;      // the body whose eyes the picture is seen through
   std::vector<FilmBody> bodies;
   std::vector<FilmShown> shown;
 };
@@ -114,8 +116,9 @@ struct FilmPart {
   std::string name{}, model{}, animation{};
   ge::shooter::Vec3f origin{}, angles{};  // units; pitch down, yaw, roll, degrees
   int frame = 0, last_frame = 0;
-  double mix = 0;      // how much of `last_frame` is still in it
-  bool moved = false;  // the game put it somewhere at once since the picture before
+  double mix = 0;        // how much of `last_frame` is still in it
+  bool carried = false;  // it stands on another part, which does the walking
+  bool moved = false;    // the game put it somewhere at once since the picture before
 };
 
 struct FilmCast {
