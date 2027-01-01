@@ -24,7 +24,7 @@ struct ToldFace {
   float yaw = 0, pitch = 0;
   float nod = 0;  // degrees more, down
   // Its expression and its limbs where the film moves them; null: it moves none.
-  std::shared_ptr<const MovedBody> moved;
+  std::shared_ptr<const MovedBody> moved = {};
 };
 
 }  // namespace shooters_edge::client
