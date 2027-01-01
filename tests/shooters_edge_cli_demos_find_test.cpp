@@ -6,118 +6,36 @@
 // ge:summary Test: secli finds demos here and at a hub, fetches one, says what one needs to play
 // ge:keywords test secli demos-find demos-fetch demos-play demos-sources versus map-missing
 // ge:skill agent-interface replay testing
-#include <atomic>
 #include <chrono>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <map>
-#include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "assets/sha256.hpp"
 #include "check.hpp"
-#include "cli/game/gamecli.hpp"
-#include "core/json_read.hpp"
-#include "net/file_server.hpp"
-#include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_write.hpp"
-#include "temp_dir.hpp"
+#include "shooters_edge_cli_demos_desk.hpp"
 
 namespace fs = std::filesystem;
-namespace gc = ge::gamecli;
-namespace gn = ge::net;
 namespace sc = shooters_edge::client;
 
-namespace {
+using shooters_edge::test::Desk;
+using shooters_edge::test::Site;
 
-// A hub on this machine: paths to bytes.
-struct Site {
-  gn::FileServer server;
-  std::map<std::string, std::string> files;
-  std::atomic<int> asked{0};
-  std::atomic<bool> over{false};
-  std::thread hand;
-  bool open() {
-    std::string why;
-    if (!gn::file_server_open(
-            server, gn::loopback_v4(0), {},
-            [this](const std::string& path, std::vector<uint8_t>& out) {
-              asked++;
-              const auto f = files.find(path);
-              if (f == files.end()) return false;
-              out.assign(f->second.begin(), f->second.end());
-              return true;
-            },
-            why)) {
-      ge::test::skip("no loopback TCP socket here: " + why);
-      return false;
-    }
-    hand = std::thread([this] {
-      for (double now_s = 0; !over; now_s += 0.001) {
-        gn::file_server_step(server, now_s);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-      }
-    });
-    return true;
-  }
-  std::string address() const {
-    return "hub:127.0.0.1:" + std::to_string(server.listener.local.port);
-  }
-  ~Site() {
-    over = true;
-    if (hand.joinable()) hand.join();
-    gn::file_server_close(server);
-  }
-};
+namespace {
 
 std::string match(const std::string& map) {
   const std::vector<uint8_t> b = sc::write_multiview_match(sc::highlight_match(map));
   return {b.begin(), b.end()};
 }
 
-struct Desk {
-  fs::path root = fs::temp_directory_path() / "ge_secli_demos_find";
-  std::string out;
-  ge::core::FlatJson j;
-  Desk() {
-    ge::test::clear_dir(root);
-    fs::create_directories(root / "q1" / "id1" / "maps");
-    fs::create_directories(root / "bin");
-    std::ofstream(root / "q1" / "id1" / "maps" / "dm3.bsp") << "a map";
-  }
-  ~Desk() { ge::test::clear_dir(root); }
-
-  int run(std::vector<std::string> args) {
-    const std::string home = (root / "home").string();
-#ifdef _WIN32
-    _putenv_s("APPDATA", home.c_str());
-#else
-    setenv("HOME", home.c_str(), 1);
-    setenv("XDG_DATA_HOME", home.c_str(), 1);
-#endif
-    for (const std::string& a :
-         {"--fs_basedir_q1=" + (root / "q1").string(), "--state=" + (root / "state").string(),
-          "--logs=" + (root / "logs").string(), std::string("--json")})
-      args.push_back(a);
-    const int rc = gc::run(shooters_edge::cli::spec(), args, out, (root / "bin").string());
-    std::string error;
-    j.clear();
-    if (!ge::core::read_flat(out, j, error, true)) ge::test::fail(__FILE__, __LINE__, error + out);
-    return rc;
-  }
-  std::string text(const std::string& at) { return j["result." + at].text; }
-  double number(const std::string& at) { return j["result." + at].number; }
-};
-
 }  // namespace
 
 TEST(demos_are_found_by_what_they_are_here_and_at_a_source) {
   Site site;
   if (!site.open()) return;
-  Desk d;
+  Desk d{"ge_secli_demos_find"};
   const std::string dm2 = match("dm2"), dm3 = match("dm3");
   const auto row = [](const char* id, const char* map, const char* a, const char* b,
                       const std::string& bytes) {

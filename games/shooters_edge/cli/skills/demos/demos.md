@@ -53,10 +53,28 @@ and says what it would start, and starts nothing.
 `secli logs demo` says what the game did, line by line while it runs: `playdemo:` and then the map's name
 mean it plays. The first map of a start may take half a minute on a slow machine.
 
-In the game: SPACE pauses, the arrow keys skip, ESC opens the menu. MAIN MENU > DEMOS has the same search,
-and lists what was fetched.
+In the game: SPACE pauses, the arrow keys skip, JUMP goes to the next player's view, ESC opens the menu.
+MAIN MENU > DEMOS has the same search, and lists what was fetched.
 
 `secli demos fetch <number>` only brings it, and prints the file.
+
+### A match through everybody's eyes
+
+An old demo is often one player's view (`eyes` names him), and others recorded the same match. `demos play`
+looks for theirs too: it fetches what lies beside the demo at its source, one file at a time, reads each to
+tell which match it is, and starts the game on all the views of this one. JUMP goes from one to the next at
+the same moment of the match. This is what "show me the match" means; tell him whose eyes he has (`views`). The game leaves out a view it
+cannot place in time; `secli logs demo` names those it joined, and any left out.
+
+- The first time may take minutes (an old archive is slow), so give the command time: it says on stderr how
+  many recordings and megabytes there are and how far it is. What was fetched is kept: the next match of
+  that meeting starts at once.
+- `--dry-run` says how much there is to fetch (`beside`: recordings and bytes) and fetches only the one.
+- He wants one demo only, or is in a hurry: `--one` plays it alone.
+- More than 200 recordings or 300 MB beside it: it plays alone and the answer says so (`too_many`). Ask him
+  before `--all`.
+- `demos find` counts one match he has through several eyes as one demo, `views` its players; `--each` lists
+  every recording.
 
 ## Where demos are looked for
 

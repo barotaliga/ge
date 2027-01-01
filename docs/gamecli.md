@@ -366,12 +366,21 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
 | Command | What it does |
 | --- | --- |
 | `demos find [words]` | Searches every added game (one by `--game=`), its folders and the sites in `demo_sources`. `a vs b` is who met, clans or players; `--player= --team= --map= --mode= --date= --event= --server= --score=` narrow it; `--source=<address>` asks one site this once, `--known` the ones the game knows of too, `--here` none. Each answer says how it fits (`fits`), and each source whether it answered |
-| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command |
+| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command. One player's view is joined by the others' of its match (below); `--one` leaves them, `--all` has no bound |
 | `demos fetch <number or name>` | Brings one from a site and says where it lies |
 | `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
 
 - **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
   rung. A question nothing meets is answered with nothing, never with the nearest.
+- **Every view of a match** (`cli/demo_views.cpp`). An old archive keeps each player's own recording of a
+  match as a file of its own and says nothing of it but its name, and the names do not tell which are of one
+  match. So `demos play` of one player's view fetches what lies in the same folder at its source, one file at
+  a time, until every player's is here or nothing is left, has DEMOS' library group them by what they say
+  (`engine/replay/library_groups.hpp`), and starts the window with each (`-playdemo` once a view). A source
+  that says what its recordings are is asked only for those of the same map and day. Over 200 files or
+  300 MB nothing is fetched unless `--all` says so; `--dry-run` counts them. What was fetched stays; what
+  would not come (`<state>/demos-tried.json`) is not asked for again for a week. `demos find` shows one
+  match he has through several eyes once, `--each` every recording.
 - **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
   read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
   and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.

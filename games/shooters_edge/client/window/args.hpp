@@ -56,7 +56,8 @@ struct Args {
   long beside = 0;           // -demovideo for the window that is this process (video_save.hpp)
   int gif_width = 480;       // -demovideo to a .gif: its width in pixels
   std::string codec = "auto";
-  std::string playdemo;  // a demo to play at its own pace ("": none)
+  std::string playdemo;                    // a demo to play at its own pace ("": none)
+  std::vector<std::string> playdemo_with;  // and more players' demos of its match, each `-playdemo`
   std::string tv;        // a live broadcast to watch, its TV node's host:port ("": none)
   long frames = 0;       // 0: until quit
   bool hidden = false;   // -hidden: the window never shown (a run that takes screenshots)
@@ -88,7 +89,8 @@ inline constexpr Flag kFlags[] = {
     {"-progs", "<file>", "Run a mod's progs file in place of the game's own rules."},
     {"-models", "<dir>", "Take the held weapons from this folder."},
     {"-timedemo", "<demo>", "Play a demo as fast as it draws, print the frame rates, then quit."},
-    {"-playdemo", "<demo>", "Play a demo at its own pace."},
+    {"-playdemo", "<demo>",
+     "Play a demo at its own pace; given again, more players' demos of its match, joined to it."},
     {"-demovideo", "<demo> <file>",
      "Turn a demo into a video or a GIF with no window, then quit (with --fps, --size, --from, "
      "--to, --highlight, --gif-width, --codec and --seconds)."},

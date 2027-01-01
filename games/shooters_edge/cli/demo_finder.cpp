@@ -12,6 +12,7 @@
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -24,6 +25,7 @@
 #include "replay/demo_name.hpp"
 #include "replay/library_search.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
+#include "shooters_edge/cli/demo_finder_internal.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
 #include "shooters_edge/client/content/map_pictures.hpp"
 #include "shooters_edge/client/demos/demo_facts.hpp"
@@ -43,42 +45,14 @@ namespace {
 
 constexpr double kWaitS = 120;     // for the sites' lists: an archive's may take a minute
 constexpr double kFetchS = 600;    // for one recording
+constexpr double kViewsS = 1800;   // for all that lies beside one
 constexpr size_t kShown = 20;      // of a search
 constexpr size_t kNamesShown = 8;  // players, in the lines for people
 constexpr const char* kFoundFile = "demos-found.json";
 
-double now_s() {
-  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-std::string plain(std::string_view text) { return ge::classic::plain_text(text); }
-
 bool same(std::string_view a, std::string_view b) {
   return gr::plain_letters(a) == gr::plain_letters(b);
 }
-
-// One game's recordings here and at its sites.
-struct GameDemos {
-  explicit GameDemos(const gc::Ctx& c) : ctx(c) {}
-  gc::Ctx ctx;              // the caller's, with this game named
-  std::string word, title;  // what `--game=` calls it; for people
-  std::string unplayable;   // why nothing of it plays here ("": it does)
-  const profiles::GameProfile* game = nullptr;
-  cl::Args at;
-  gc::Player player;
-  ge::console::Cvars cvars;  // `demo_sources`, this run's
-  gr::RecordingMarks marks;
-  gr::MyMatches mine;
-  gr::LibrarySettings settings;
-  gr::RecordingLibrary library;
-  gr::NetRecordings net;  // it tells the library: let go first
-
-  std::string setting(std::string_view name) const {
-    const ge::console::Cvar* v = player.console->cvars().find(name);
-    return v == nullptr ? std::string() : v->value;
-  }
-};
-using Games = std::vector<std::unique_ptr<GameDemos>>;
 
 // The game `--game` names; null: it names none, and then it is a mod's folder or not there.
 const gc::GameWord* word_of(const gc::Ctx& ctx, std::string_view game) {
@@ -86,6 +60,16 @@ const gc::GameWord* word_of(const gc::Ctx& ctx, std::string_view game) {
     if (same(game, w.word) || same(game, w.value)) return &w;
   return nullptr;
 }
+
+}  // namespace
+
+namespace demos {
+
+double now_s() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+std::string plain(std::string_view text) { return ge::classic::plain_text(text); }
 
 // `w` null: the one `--game` names, else the CLI's own.
 std::unique_ptr<GameDemos> open_game(const gc::Ctx& from, const gc::GameWord* w) {
@@ -143,6 +127,27 @@ void open_library(GameDemos& g, const std::optional<std::string>& sites) {
   g.mine.set_names(cl::player_names(g.setting("name"), g.setting("demo_my_names")),
                    g.library.plain_name());
 }
+
+std::string with_known_sites(GameDemos& g) {
+  gc::Player player;
+  std::string all;
+  if (gc::load_player(g.ctx, player, true, false))
+    if (const ge::console::Cvar* v = player.console->cvars().find("demo_sources"); v != nullptr)
+      all = v->value;
+  g.ctx.out.clear();
+  const std::vector<std::string> his = gr::site_words(all);
+  for (const gr::KnownSite& k : cl::known_sites(std::string(g.game->id)))
+    if (std::ranges::find(his, k.words) == his.end()) all += (all.empty() ? "" : ";") + k.words;
+  return all;
+}
+
+}  // namespace demos
+
+using namespace demos;
+
+namespace {
+
+using Games = std::vector<std::unique_ptr<GameDemos>>;
 
 // The games asked for: `--game`'s, or every one the player has; none added: every one there is.
 // Empty with the refusal made.
@@ -211,6 +216,8 @@ struct Found {
   int how = 0;
   std::string site{};  // its words in the setting; "" the player's own file
   std::string shown{};
+  int32_t match = -1;                // the player's own: its place among the matches he has twice
+  std::vector<std::string> views{};  // everybody whose eyes he has it through
 };
 
 void search(GameDemos& g, const std::string& line, int order, std::vector<Found>& out) {
@@ -219,6 +226,7 @@ void search(GameDemos& g, const std::string& line, int order, std::vector<Found>
          gr::search_recordings(rows, line, order, gr::player_today(), &g.marks, &g.mine)) {
       Found f{.in = &g, .what = rows.list[h.row], .how = h.how};
       if (here && f.what->facts.read == gr::ReadState::refused) continue;
+      if (here) f.match = rows.groups.copies_of[h.row];
       if (!here) {
         const int at = g.net.site_of(f.what->facts.path);
         if (at < 0) continue;
@@ -230,6 +238,24 @@ void search(GameDemos& g, const std::string& line, int order, std::vector<Found>
   };
   take(*g.library.rows(), true);
   take(*g.net.rows(), false);
+}
+
+// One match through several players' eyes is one demo, in the place of the first of them.
+void fold_views(std::vector<Found>& all) {
+  std::map<std::pair<const GameDemos*, int32_t>, size_t> first;
+  std::vector<Found> out;
+  for (Found& f : all) {
+    const std::string who = plain(f.what->facts.recorder);
+    if (f.match < 0 || who.empty()) {
+      out.push_back(std::move(f));
+      continue;
+    }
+    const auto [at, is_new] = first.try_emplace({f.in, f.match}, out.size());
+    if (is_new) out.push_back(std::move(f));
+    std::vector<std::string>& views = out[at->second].views;
+    if (std::ranges::find(views, who) == views.end()) views.push_back(who);
+  }
+  all = std::move(out);
 }
 
 // "1998-08-14"; "" when the recording does not say and only its file's time is known.
@@ -280,6 +306,8 @@ std::string found_json(const Found& f, int number, const std::string& word) {
                    {"server", json_str(plain(r.server))},
                    {"event", json_str(plain(r.event))},
                    {"folder", json_str(r.folder)},
+                   {"eyes", json_str(plain(r.recorder))},
+                   {"views", json_strs(f.views)},
                    {"bytes", json_num(static_cast<long long>(r.bytes))},
                    {"fits", json_str(fits(f.how))},
                    {"here", json_bool(f.site.empty())},
@@ -311,6 +339,10 @@ std::string found_text(const Found& f, int number) {
   std::vector<std::string> facts = {f.in->title};
   for (std::string word : {r.map, r.mode, day_of(r), length_of(r), plain(r.event)})
     if (!word.empty()) facts.push_back(std::move(word));
+  if (f.views.size() > 1)
+    facts.push_back(std::to_string(f.views.size()) + " players' views");
+  else if (!r.recorder.empty())
+    facts.push_back(plain(r.recorder) + "'s view");
   if (f.how > 1) facts.push_back("(" + std::string(fits(f.how)) + ")");
   std::string where = f.site.empty() ? "here: " + r.path : r.name;
   if (!f.site.empty() && !r.folder.empty()) where = r.folder + "/" + where;
@@ -321,12 +353,6 @@ std::string found_text(const Found& f, int number) {
 
 fs::path found_file(const gc::Ctx& ctx) { return fs::path(ctx.places.state) / kFoundFile; }
 
-// What `demos play 3` needs to find the third again.
-struct Kept {
-  std::string game, path, name, site, line;
-  int how = 0;
-};
-
 void keep_found(const gc::Ctx& ctx, const std::vector<Kept>& all, const std::string& line) {
   std::vector<std::string> rows;
   rows.reserve(all.size());
@@ -335,6 +361,7 @@ void keep_found(const gc::Ctx& ctx, const std::vector<Kept>& all, const std::str
                              {"path", json_str(k.path)},
                              {"name", json_str(k.name)},
                              {"site", json_str(k.site)},
+                             {"from", json_str(k.from)},
                              {"how", json_num(k.how)}}));
   std::error_code ec;
   fs::create_directories(ctx.places.state, ec);
@@ -357,7 +384,7 @@ std::vector<Kept> read_found(const gc::Ctx& ctx) {
     };
     const ge::core::JsonNode* how = d.find("how");
     out.push_back({word("game"), word("path"), word("name"), word("site"), line->text,
-                   how == nullptr ? 0 : static_cast<int>(how->number())});
+                   how == nullptr ? 0 : static_cast<int>(how->number()), word("from")});
   }
   return out;
 }
@@ -377,15 +404,7 @@ std::optional<std::string> sites_asked(const gc::Ctx& ctx, GameDemos& g) {
   if (ctx.has("here")) return "";
   if (ctx.has("source")) return ctx.flag("source");
   if (!ctx.has("known")) return std::nullopt;
-  gc::Player player;
-  std::string all;
-  if (gc::load_player(g.ctx, player, true, false))
-    if (const ge::console::Cvar* v = player.console->cvars().find("demo_sources"); v != nullptr)
-      all = v->value;
-  const std::vector<std::string> his = gr::site_words(all);
-  for (const gr::KnownSite& k : cl::known_sites(std::string(g.game->id)))
-    if (std::ranges::find(his, k.words) == his.end()) all += (all.empty() ? "" : ";") + k.words;
-  return all;
+  return with_known_sites(g);
 }
 
 int cmd_demos_find(gc::Ctx& ctx) {
@@ -434,6 +453,7 @@ int cmd_demos_find(gc::Ctx& ctx) {
     const gr::RecordingFacts& r = f.what->facts;
     return f.site.empty() && !files.emplace(r.name, r.bytes).second;
   });
+  if (!ctx.has("each")) fold_views(all);
   const size_t found = all.size();
   // A player who keeps no sources has only his folders, and a demo he asks for is seldom there.
   const bool no_source =
@@ -503,15 +523,6 @@ int cmd_demos_find(gc::Ctx& ctx) {
       next);
 }
 
-// A recording to play: the game it is of and its file.
-struct Picked {
-  std::unique_ptr<GameDemos> in;
-  std::string file;
-  std::vector<std::string> others{};  // of the archive it came in
-  bool fetched = false;
-  int number = 0, how = 0;  // in the last search; 0 it was named otherwise
-};
-
 // `found[at]`, brought here when it is at a site, and from then on one of the player's own. False
 // with the refusal made.
 bool bring(gc::Ctx& ctx, std::vector<Kept> found, size_t at, Picked& out, int& exit) {
@@ -520,6 +531,7 @@ bool bring(gc::Ctx& ctx, std::vector<Kept> found, size_t at, Picked& out, int& e
   out.how = k.how;
   out.in = open_game(ctx, word_of(ctx, k.game));
   std::error_code ec;
+  out.from = k.site.empty() ? k.from : k.site;
   if (k.site.empty()) {
     out.file = k.path;
     if (fs::exists(k.path, ec)) return true;
@@ -540,7 +552,7 @@ bool bring(gc::Ctx& ctx, std::vector<Kept> found, size_t at, Picked& out, int& e
       out.others = g.net.files_of(k.path);
       std::erase(out.others, out.file);
       found[at].path = out.file;
-      found[at].site.clear();
+      found[at].from = std::exchange(found[at].site, {});
       keep_found(ctx, found, k.line);
       return out.fetched = true;
     }
@@ -668,13 +680,23 @@ int cmd_demos_watch(gc::Ctx& ctx) {
   std::vector<std::string> argv = {ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se")};
   for (std::string& word : game_words(p.in->ctx)) argv.push_back(std::move(word));
   argv.insert(argv.end(), {"-playdemo", p.file});
-  std::string line;
-  for (const std::string& w : argv)
-    line += (line.empty() ? "" : " ") + (w.find(' ') == std::string::npos ? w : "'" + w + "'");
+  // Through the eyes of everybody who recorded it, when this is one player's view.
   const bool dry = ctx.has("dry-run");
   if (!dry && !fs::exists(argv[0]))
     return gc::refuse(ctx, 1, argv[0] + " is not there",
                       "build it, or pass --bin=<the folder holding se>");
+  MatchViews views;
+  if (!f.recorder.empty() && !ctx.has("one"))
+    views = find_views(ctx, p, f,
+                       dry              ? Beside::leave
+                       : ctx.has("all") ? Beside::bring_all
+                                        : Beside::bring,
+                       gc::seconds_flag(ctx, "wait", kViewsS));
+  for (size_t i = 1; i < views.all.size(); i++)
+    argv.insert(argv.end(), {"-playdemo", views.all[i].file});
+  std::string line;
+  for (const std::string& w : argv)
+    line += (line.empty() ? "" : " ") + (w.find(' ') == std::string::npos ? w : "'" + w + "'");
   long pid = 0;
   if (!dry) {
     const std::string log = (fs::path(ctx.places.logs) / "demo.log").string();
@@ -685,16 +707,40 @@ int cmd_demos_watch(gc::Ctx& ctx) {
   }
   f.path = p.file;
   f.name = fs::path(p.file).filename().string();
-  const Found one{.in = p.in.get(),
-                  .what = gr::make_recording(
-                      f, [](std::string_view s) { return plain(s); }, 0),
-                  .how = p.how};
+  Found one{.in = p.in.get(),
+            .what = gr::make_recording(
+                f, [](std::string_view s) { return plain(s); }, 0),
+            .how = p.how};
+  std::vector<std::string> files;
+  for (const MatchView& v : views.all) {
+    one.views.push_back(v.player);
+    files.push_back(v.file);
+  }
   std::string text = found_text(one, p.number);
   text.erase(0, text.find(". ") + 2);
+  if (views.all.size() > 1) {
+    text += "  seen by";
+    for (const MatchView& v : views.all) text += (&v == views.all.data() ? " " : ", ") + v.player;
+    text += " (JUMP switches; secli logs demo names one that could not be joined)\n";
+  }
+  if (views.left > 0)
+    text += "  not looked into: " + std::to_string(views.left) +
+            " recordings beside it at its source, " + std::to_string((views.left_bytes >> 20) + 1) +
+            " MB, some perhaps of this match" +
+            (views.too_many ? " (--all fetches them)"
+             : dry          ? " (played, they are fetched)"
+                            : "") +
+            "\n";
   return gc::answer(
       ctx,
       json_obj({{"file", json_str(p.file)},
                 {"others", json_strs(p.others)},
+                {"views", json_strs(files)},
+                {"beside", json_obj({{"recordings", json_num(static_cast<long long>(views.left))},
+                                     {"bytes", json_num(static_cast<long long>(views.left_bytes))},
+                                     {"brought", json_num(static_cast<long long>(views.brought))},
+                                     {"failed", json_num(static_cast<long long>(views.failed))},
+                                     {"too_many", json_bool(views.too_many)}})},
                 {"pid", json_num(pid)},
                 {"command", json_str(line)},
                 {"demo", found_json(one, p.number, ctx.words[0])}}),
@@ -802,7 +848,8 @@ int cmd_demos_sources(gc::Ctx& ctx) {
 void add_demo_finder(gc::Spec& s) {
   s.commands.push_back({"demos play", "<number|name|file>",
                         "watch a demo in the window: one of the last search (fetched first when it "
-                        "is at a source), or a recording by its name or file",
+                        "is at a source), or a recording by its name or file. One player's view is "
+                        "joined by the others' of its match, looked for beside it at its source",
                         "demos play 1", "shooters_edge", cmd_demos_watch});
   s.commands.push_back(
       {"demos find", "[<words>]",
@@ -835,6 +882,7 @@ void add_demo_finder(gc::Spec& s) {
          "newest (the default), oldest, name, map, longest, shortest, seen, favourites"},
         {"limit", "<n>", "the most shown (default 20)"},
         {"source", "<address>", "this source alone, in place of yours"},
+        {"each", "", "every recording by itself, several of one match too"},
         {"known", "", "the public archives we know of too, added or not"},
         {"here", "", "your own folders alone: nothing is asked on the net"},
         wait}});
@@ -844,6 +892,8 @@ void add_demo_finder(gc::Spec& s) {
       {"demos play",
        {which,
         wait,
+        {"one", "", "this recording alone, without the match's other views"},
+        {"all", "", "every view looked for, however much lies beside it at its source"},
         {"anyway", "", "start the game though the demo's map or the game's files are missing"},
         {"dry-run", "", "say what would be started, start nothing"}}});
   s.command_flags.push_back(

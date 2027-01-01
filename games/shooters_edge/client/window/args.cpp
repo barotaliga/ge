@@ -139,7 +139,10 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
         std::pair{"playdemo", &Args::playdemo}, std::pair{"manual", &Args::manual},
         std::pair{"report", &Args::report}, std::pair{"demopictures", &Args::demopictures}})
     if (!has_value && name == word && i + 1 < argc) {
-      a.*field = expand_home(argv[++i]);
+      if (field == &Args::playdemo && !a.playdemo.empty())
+        a.playdemo_with.push_back(expand_home(argv[++i]));
+      else
+        a.*field = expand_home(argv[++i]);
       return Took::flag;
     }
   if (!has_value && name == "demovideo" && i + 2 < argc) {
