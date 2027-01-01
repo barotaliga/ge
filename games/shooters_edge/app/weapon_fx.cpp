@@ -745,7 +745,7 @@ gr::MuzzleFire exhaust(const double p[3], const double dir[3], uint32_t seed, do
   f.shot.seed = seed;
   f.shot.born_s = now_s - 0.012;  // a flame always young: re-lit every frame
   for (int k = 0; k < 3; ++k) {
-    f.pose.at[k] = p[k];
+    f.pose.at[k] = p[k] - dir[k] * kTailM;
     f.pose.dir[k] = -dir[k];
   }
   // Any up square to the way it points.
