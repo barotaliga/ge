@@ -252,7 +252,7 @@ void ask_packing(MainRun& r, const cl::PackingFiles& files, const std::string& d
                  const std::vector<std::string>& with) {
   cl::PackingDesk& p = r.early.packing;
   if (r.early.data.change.asked || p.fetch.files != nullptr) return;  // one question at a time
-  p = cl::PackingDesk{.asked = &files, .demo = demo, .with = with, .fetch = {}};
+  p = cl::PackingDesk{.asked = &files, .by_hand = false, .demo = demo, .with = with, .fetch = {}};
   r.con_view.set_open(false);
   r.early.game_menu.ask(r.menu_host, cl::packing_question(files));
 }
@@ -264,26 +264,35 @@ void packing_frame(MainRun& r) {
     const ge::console::Cvar* v = r.early.console.cvars().find(name);
     return v != nullptr ? v->value : std::string();
   };
+  const auto play = [&r, &p] {
+    r.early.bench_ask = p.demo;
+    r.early.with_ask = p.with;
+    r.early.play_ask = true;
+    p = cl::PackingDesk{};
+  };
   if (p.asked != nullptr) {
     const std::string answer = r.early.game_menu.take_answer();
     if (answer.empty()) return;
     const cl::PackingFiles& files = *std::exchange(p.asked, nullptr);
     if (answer != "yes") return;
+    if (p.by_hand) return play();
     say(r, std::string("Downloading ") + files.what + "...");
     cl::packing_fetch_start(p.fetch, files, setting(files.setting), setting("cl_http_proxy"),
                             now_s);
   }
   if (p.fetch.files == nullptr || !cl::packing_fetch_step(p.fetch, now_s)) return;
-  const std::string what = p.fetch.files->what;
-  if (p.fetch.where.empty()) {
-    say(r, what + " could not be downloaded: " + p.fetch.error + ".");
-  } else {
-    say(r, what + "'s files are in " + cl::short_path(p.fetch.where) + ".");
-    r.early.bench_ask = p.demo;
-    r.early.with_ask = p.with;
-    r.early.play_ask = true;
+  const cl::PackingFiles& files = *std::exchange(p.fetch.files, nullptr);
+  if (!p.fetch.where.empty()) {
+    say(r, std::string(files.what) + "'s files are in " + cl::short_path(p.fetch.where) + ".");
+    return play();
   }
-  p = cl::PackingDesk{};
+  // No address gave them: no word of why, only what he can do himself.
+  const std::string folder = files.folder();
+  if (folder.empty()) return;
+  p.asked = &files;
+  p.by_hand = true;
+  r.con_view.set_open(false);
+  r.early.game_menu.ask(r.menu_host, cl::packing_by_hand(files, cl::short_path(folder)));
 }
 
 }  // namespace detail::main_window

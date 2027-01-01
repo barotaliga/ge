@@ -55,9 +55,14 @@ constexpr PackingFiles kQizmo = {
     .setting = "demo_qizmo_url",
     .sources =
         "https://www.quaddicted.com/files/tools/qizmo-2.91-intel-linux-glibc.tar.gz "
-        "https://web.archive.org/web/20251122074920id_/https://www.quaddicted.com/files/"
-        "tools/qizmo-2.91-intel-linux-glibc.tar.gz",
+        "https://www.nisda.net/files/qizmo-2.91-intel-linux-glibc.tar.gz "
+        "https://ftp.idtech.space/quaddicted/tools/qizmo-2.91-intel-linux-glibc.tar.gz "
+        "https://web.archive.org/web/20060505041905id_/http://www.udpsoft.com/qizmo/2.91/"
+        "qizmo-2.91-intel-linux-glibc.tar.gz",
     .sha256 = "70a9afe5dbf189647afd9a85cab433e2f9e2f109f2ece914c6b624a0cdaa32c6",
+    .files = "compress.dat and qizmo",
+    .version = "Qizmo 2.91 for Linux",
+    .folder = &net::qizmo_folder,
     .missing = &net::qizmo_missing,
     .take = &net::qizmo_take};
 

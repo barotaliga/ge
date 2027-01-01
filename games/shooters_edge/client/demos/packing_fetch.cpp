@@ -50,7 +50,7 @@ void packing_fetch_start(PackingFetch& f, const PackingFiles& files, std::string
   f.sources = split(sources.empty() ? std::string_view(files.sources) : sources);
   f.options.proxy = proxy;
   f.options.most_bytes = kMostBytes;
-  f.options.stall_s = 15;
+  f.options.stall_s = 8;
   if (f.sources.empty())
     f.error = std::string(files.setting) + " names no address";
   else
@@ -80,6 +80,15 @@ menu::Question packing_question(const PackingFiles& files) {
                     "program, and needs two of its files to play.", "",
                     "They are fetched once, from a web archive."},
           .answers = {{"yes", "Yes, download and play"}, {"no", "No"}},
+          .back = "no"};
+}
+
+menu::Question packing_by_hand(const PackingFiles& files, const std::string& folder) {
+  return {.title = std::string("Copy ") + files.what + "'s files",
+          .lines = {"They could not be downloaded just now.", "",
+                    std::string("Put ") + files.files + ",",
+                    std::string("from ") + files.version + ", in this folder:", "", folder},
+          .answers = {{"yes", "Done, play the recording"}, {"no", "Close"}},
           .back = "no"};
 }
 

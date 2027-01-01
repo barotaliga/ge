@@ -55,6 +55,9 @@ struct Needs {
               .setting = "demo_test_url",
               .sources = "",
               .sha256 = sum.c_str(),
+              .files = "compress.dat and qizmo",
+              .version = "Qizmo 2.91 for Linux",
+              .folder = sn::qizmo_folder,
               .missing = sn::qizmo_missing,
               .take = sn::qizmo_take} {}
 };
@@ -119,6 +122,13 @@ TEST(no_address_says_why_of_each_and_leaves_no_file) {
   CHECK_MSG(f.error.find("404") != std::string::npos && f.error.find("; ") != std::string::npos,
             f.error);
   CHECK(!fs::exists(root / "qizmo" / "compress.dat"));
+  // The page after it names the folder, which is there to copy into, and no address or reason.
+  const std::string folder = needs.files.folder();
+  CHECK(fs::is_directory(folder));
+  const shooters_edge::menu::Question q = cl::packing_by_hand(needs.files, folder);
+  CHECK(q.lines.back() == folder && q.back == "no");
+  for (const std::string& line : q.lines)
+    CHECK(line.find("404") == std::string::npos && line.find("http") == std::string::npos);
   cl::packing_fetch_start(f, needs.files, " ", "", now);
   CHECK(cl::packing_fetch_step(f, now));
   CHECK_MSG(f.error.find("demo_test_url") != std::string::npos, f.error);

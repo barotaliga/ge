@@ -621,9 +621,10 @@ int cmd_demos_fetch_files(gc::Ctx& ctx) {
         while (!client::packing_fetch_step(fetch, now_s()))
           std::this_thread::sleep_for(std::chrono::milliseconds(2));
         if (fetch.where.empty())
-          return gc::refuse(ctx, 1,
-                            std::string(p.files->what) + " could not be downloaded: " + fetch.error,
-                            "secli demos fetch-files --from=<url>, with another address of it");
+          return gc::refuse(
+              ctx, 1, std::string(p.files->what) + " could not be downloaded: " + fetch.error,
+              std::string("put ") + p.files->files + ", from " + p.files->version + ", in " +
+                  p.files->folder() + " yourself, or give another address of it with --from=<url>");
       }
       rows.push_back(json_obj({{"program", json_str(p.files->what)},
                                {"recordings", json_str(p.ending)},

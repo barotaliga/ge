@@ -261,6 +261,15 @@ bool qizmo_missing() {
   return qizmo_files(why) == nullptr;
 }
 
+std::string qizmo_folder() {
+  const std::scoped_lock lock(g_lock);
+  if (g_folders.empty()) return {};
+  const fs::path folder = g_folders.back() / "qizmo";
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  return folder.string();
+}
+
 bool qizmo_take(std::span<const uint8_t> archive, std::string& where, std::string& error) {
   Bytes tar;
   std::vector<ge::vfs::TarEntry> entries;
