@@ -209,9 +209,10 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     p.skin = e.skin;
     p.effects = e.effects;
     p.alpha = e.alpha;
-    p.turns_as_q2 = !q2;  // Quake II's items on other rules turn as its own do
-    if (s.format == DemoFormat::q2) {
-      q2_placed(e, p);
+    // Quake II's items on other rules turn as its own do; a guest's bits say so themselves.
+    p.turns_as_q2 = !q2 && e.guest.empty();
+    if (e.guest.empty() ? q2 : e.guest == "q2") q2_placed(e, p);
+    if (q2 && e.guest.empty()) {
 #if SE_BUILT_Q2
       if (q2_extended(s.protocol)) {  // a picture of the server's list worn as its skin
         p.skin_picture =

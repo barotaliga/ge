@@ -83,8 +83,14 @@ class MovieSet {
               const Trace& clear);
   void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
             const ge::shooter::Vec3f& place, const Trace& clear);
-  void missile(const std::string& name, int bits, const ge::core::Vec3& at,
+  void missile(const std::string& name, int bits, const std::string& home, const ge::core::Vec3& at,
                const ge::core::Vec3& vel, int id);
+  // A guest stood in the frame as an entity (film_guests.hpp), its weapon in its hand beside it.
+  void guest(const FilmFigure& f, const ge::movie::ActorLine& who, const FilmShot* held,
+             DemoEntity body, const ge::movie::ActorMoment& a);
+  // Something of a guest's landing, as the window's own game shows it where it has the like.
+  void guest_lands(const DemoEffect& what, const ge::core::Vec3& from, const ge::core::Vec3& to,
+                   int id, int by);
   DemoEntity& entity(int id);
   void find_taken(const ge::movie::Plan& plan);
 

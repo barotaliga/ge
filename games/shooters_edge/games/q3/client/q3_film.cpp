@@ -19,6 +19,8 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
@@ -27,6 +29,7 @@
 #include "shooters_edge/games/q3/defs/q3_arms.hpp"
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "shooters_edge/games/q3/defs/q3_figure_files.hpp"
+#include "shooters_edge/games/q3/defs/q3_items.hpp"
 
 namespace shooters_edge::client {
 namespace {
@@ -95,6 +98,33 @@ void read(const gc::content::SearchPath& files, std::vector<FilmFigure>& figures
                        .upper_free = true,
                        .limp = true,
                        .gibs = true,
+                       .torn = "player/gibsplt1.wav"});
+  }
+}
+
+// The same figures for another game's window: each baked into one model (q3_open_guest), its runs
+// whole-body clips.
+void lend(const gc::content::SearchPath& files, std::vector<FilmFigure>& figures,
+          std::vector<std::vector<FilmClip>>& clips) {
+  for (const std::string& name : gc::content::folders_in(files, "models/players/")) {
+    gc::Q3AnimTable table;
+    std::string why;
+    if (!gc::content::open_q3_anim_table(files, name, table, why)) continue;
+    std::vector<FilmClip> own;
+    for (const gc::FilmRun& r : gc::figure_runs(table))
+      own.push_back({.name = r.name,
+                     .first = r.first,
+                     .count = r.count,
+                     .seconds = r.seconds,
+                     .loops = r.loops});
+    clips.push_back(std::move(own));
+    figures.push_back({.name = name,
+                       .model = "models/players/" + name + "/lower.md3",
+                       .player = true,
+                       .walk = kWalk,
+                       .run = kRun,
+                       .eyes = 26,
+                       .idle = "stand",
                        .torn = "player/gibsplt1.wav"});
   }
 }
@@ -387,17 +417,38 @@ FilmEffect missile(const char* name, float speed, int32_t weapon) {
   return e;
 }
 
-FilmShot shot(const char* name, float speed, const char* sound, const char* lands) {
+// `flies`: what another game's window draws of it in the air; its own draws the missile itself.
+FilmShot shot(const char* name, float speed, const char* sound, const char* lands,
+              const char* flies = "") {
   FilmShot s;
   s.name = name, s.speed = speed, s.sound = sound, s.lands_sound = lands;
+  s.missile = flies;
+  s.carried = gc::q3_items()[size_t(gc::q3_find_item(gc::kQ3ItemWeapon, weapon_of(&s)))].models[0];
+  s.lands.kind = *flies != 0 ? DemoEffectKind::explosion : DemoEffectKind::gunshot;
+  s.lands.count = 1;
   return s;
 }
 
 }  // namespace
 
+bool q3_open_guest(const gc::content::SearchPath& files, const GuestLook& look,
+                   const std::string& file, gc::content::OpenedModel& out, std::string& error) {
+  constexpr std::string_view kPlayers = "models/players/";
+  if (!file.starts_with(kPlayers)) return gc::content::open_model(files, file, out, error);
+  const gc::content::MaterialSet materials = gc::content::open_materials(files);
+  return gc::figure_parts(
+      files,
+      gc::FigureBake{.model = file.substr(kPlayers.size(), file.rfind('/') - kPlayers.size()),
+                     .skin = look.skin,
+                     .weapon = look.held,
+                     .film = true},
+      out, error, &materials.book);
+}
+
 void q3_film_cast(FilmCast& cast) {
   cast.read = &read;
   cast.put = &put;
+  cast.lend = &lend;
   cast.outside = &outside;
   cast.face = &face;
   cast.tell = &tell;
@@ -407,12 +458,14 @@ void q3_film_cast(FilmCast& cast) {
       shot("gauntlet", 0, "weapons/melee/fstatck.wav", nullptr),
       shot("machinegun", 0, "weapons/machinegun/machgf1b.wav", nullptr),
       shot("shotgun", 0, "weapons/shotgun/sshotf1b.wav", nullptr),
-      shot("grenadelauncher", 700, "weapons/grenade/grenlf1a.wav", kBlast),
-      shot("rocketlauncher", 900, "weapons/rocket/rocklf1a.wav", kBlast),
+      shot("grenadelauncher", 700, "weapons/grenade/grenlf1a.wav", kBlast,
+           "models/ammo/grenade1.md3"),
+      shot("rocketlauncher", 900, "weapons/rocket/rocklf1a.wav", kBlast,
+           "models/ammo/rocket/rocket.md3"),
       shot("lightning", 0, "weapons/lightning/lg_fire.wav", nullptr),
       shot("railgun", 0, "weapons/railgun/railgf1a.wav", kFizz),
       shot("plasmagun", 2000, "weapons/plasma/hyprbf1a.wav", kFizz),
-      shot("bfg", 2000, "weapons/bfg/bfg_fire.wav", kBlast),
+      shot("bfg", 2000, "weapons/bfg/bfg_fire.wav", kBlast, "models/weaphits/bfg.md3"),
   };
   cast.effects = {
       missile("rocket", 900, gc::kQ3RocketLauncher),

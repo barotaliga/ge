@@ -6,12 +6,19 @@
 // ge:keywords q2 film cast q2_film_cast movie figures monsters rocket railgun explosion
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_set_test.cpp
+#include <array>
+#include <cstdint>
+#include <numeric>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "assets/pcx.hpp"
 #include "core/prng.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/games/q2/client/q2_adapter.hpp"
 #include "shooters_edge/games/q2/client/q2_film.hpp"
 #include "shooters_edge/games/q2/defs/q2_gib_rules.hpp"
 #include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
@@ -80,6 +87,35 @@ constexpr FilmFace kFaces[] = {
     {"turret", 0}};
 
 }  // namespace
+
+bool q2_open_guest(const SearchPath& files, const GuestLook& look, const std::string& file,
+                   OpenedModel& out, std::string& error) {
+  namespace gc = ge::classic::content;
+  std::string path = file;
+  // A player in a skin ("female/athena", "rampage"): that folder's figure and that picture.
+  constexpr std::string_view kMale = "players/male/";
+  std::string worn = look.skin;
+  if (path.starts_with(kMale) && !worn.empty()) {
+    if (worn.find('/') == std::string::npos) worn.insert(0, "male/");
+    path = "players/" + worn.substr(0, worn.find('/') + 1) + path.substr(kMale.size());
+  }
+  const GameAdapter& game = q2_adapter();
+  if (!game.open_model(game, files, path, out, error)) return false;
+  std::vector<uint8_t> bytes, store;
+  ge::assets::IndexedImage skin;
+  std::string why;
+  if (path.ends_with("/tris.md2") && !worn.empty())
+    if (const std::span<const uint8_t> read =
+            gc::find_file(files, "players/" + worn + ".pcx", bytes);
+        !read.empty() && ge::assets::decode_pcx(read, worn, &skin, &why)) {
+      out.skins.clear(), out.maps.clear();
+      out.morph.skins = {{skin.width, skin.height, std::move(skin.indices), 0.0f, 0}};
+    }
+  std::array<uint8_t, 256> same{};
+  std::iota(same.begin(), same.end(), uint8_t{0});
+  paint_guest(out, gc::game_palette(files, store, *gc::find_profile("q2")), same);
+  return true;
+}
 
 void q2_film_cast(FilmCast& cast) {
   cast.figures.push_back({.name = "player",

@@ -68,14 +68,16 @@ struct WindowFilms {
     const std::string now =
         stages->args.profile + "\n" + stages->args.basedir + "\n" + stages->args.game;
     if (reel == nullptr || now != opened) {
-      reel = std::make_unique<MovieReel>(ReelGame{.files = &e.files,
-                                                  .basedir = stages->args.basedir,
-                                                  .folder = stages->args.game,
-                                                  .id = stages->args.profile,
-                                                  .module = client_module(stages->args.profile),
-                                                  .adapter = &stages->adapter,
-                                                  .picture = &e.picture,
-                                                  .hand = &e.view_settings});
+      reel = std::make_unique<MovieReel>(ReelGame{
+          .files = &e.files,
+          .basedir = stages->args.basedir,
+          .folder = stages->args.game,
+          .id = stages->args.profile,
+          .module = client_module(stages->args.profile),
+          .adapter = &stages->adapter,
+          .picture = &e.picture,
+          .hand = &e.view_settings,
+          .installed = known_games(stages->base, stages->args.profile, stages->args.basedir)});
       opened = now;
     }
     return *reel;
@@ -111,6 +113,13 @@ struct WindowFilms {
       s.maps = map_names(e.files, packs);
       s.models = files_below(e.files, packs.models.dir, packs.models.ext);
       s.sounds = files_below(e.files, packs.sounds.dir, packs.sounds.ext);
+      for (const KnownGame& g : r->guests()) {  // the other games' models and sounds too
+        const ge::classic::content::Profile* const p = ge::classic::content::find_profile(g.id);
+        if (p == nullptr) continue;
+        for (auto& [all, kind] : {std::pair{&s.models, &p->models}, {&s.sounds, &p->sounds}})
+          for (std::string& f : files_below(r->files(), kind->dir, kind->ext))
+            if (std::ranges::find(*all, f) == all->end()) all->push_back(std::move(f));
+      }
     }
     std::vector<std::pair<std::string, std::string>> read_at;
     read_at.reserve(script.demos.size());
@@ -285,8 +294,9 @@ WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages) {
     f->reel_now().sound(m, effects, false);
   };
   host.hooks.read = [f](const std::string& file, std::vector<uint8_t>& out) {
-    std::vector<uint8_t> store;
-    const auto bytes = find_file(f->e.files, file, store);
+    std::vector<uint8_t> store;  // another game's sounds are the film's too, as `stage` lists them
+    const auto bytes =
+        find_file(f->stages != nullptr ? f->reel_now().files() : f->e.files, file, store);
     out.assign(bytes.begin(), bytes.end());
     return !out.empty();
   };

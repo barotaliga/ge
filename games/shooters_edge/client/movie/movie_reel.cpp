@@ -5,6 +5,8 @@
 // ge:skill shooter replay render
 // ge:test tests/shooters_edge_movie_footage_test.cpp
 #include "shooters_edge/client/movie/movie_reel.hpp"
+#include "core/output.hpp"
+#include "shooters_edge/client/movie/film_guests.hpp"
 #include "shooters_edge/client/movie/movie_hand.hpp"
 
 #include <algorithm>
@@ -152,9 +154,36 @@ MovieReel::~MovieReel() {
   for (const std::string& f : made_) std::filesystem::remove(f, ec);
 }
 
+const SearchPath& MovieReel::files() {
+  if (!std::exchange(mounted_, true)) {
+    for (const KnownGame& g : game_.installed)
+      if (g.id != game_.id && lends_cast(client_module(g.id))) guests_.push_back(g);
+    if (!guests_.empty()) {
+      RemixState all;
+      all.on = true;
+      all.other = guests_.front().id, all.other_basedir = guests_.front().basedir;
+      all.more.assign(guests_.begin() + 1, guests_.end());
+      std::string why;
+      if (!open_remix(remix_, all, game_.id, game_.basedir, game_.folder, why,
+                      game_.files->multiplayer)) {
+        ge::core::output::status("film: the other games' people stay out: " + why);
+        remix_ = {};
+        guests_.clear();
+      }
+    }
+  }
+  return guests_.empty() ? *game_.files : remix_.files;
+}
+
+const std::vector<KnownGame>& MovieReel::guests() {
+  files();
+  return guests_;
+}
+
 const ReadCast& MovieReel::cast() {
-  if (!std::exchange(cast_read_, true))
-    read_cast(game_.module, *game_.adapter, *game_.files, cast_);
+  if (std::exchange(cast_read_, true)) return cast_;
+  read_cast(game_.module, *game_.adapter, *game_.files, cast_);
+  for (const KnownGame& g : guests()) add_guest_cast(*client_module(g.id), files(), cast_);
   return cast_;
 }
 
@@ -178,6 +207,7 @@ bool MovieReel::record(const std::string& name, const std::string& map, std::str
 // The studio, opened: the game as it is on a map of its own (the film's, a recording's, any), and
 // none of that map.
 bool MovieReel::page(const gm::Plan& plan, std::string& error) {
+  cast();
   std::string map = plan.script.map;
   if (map.empty() && !plan.footage.empty()) map = plan.footage.front().map;
   if (map.empty())
@@ -205,7 +235,7 @@ bool MovieReel::page(const gm::Plan& plan, std::string& error) {
   o->shown_s = -1;
   o->fx_state.on.ragdolls = false;
   o->set = std::make_unique<MovieSet>(cast(), o->read(), game_.adapter->pitch_down);
-  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(*game_.files, *game_.adapter);
+  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(files(), *game_.adapter);
   o->set->bare([this](const gm::ActorLine& who) {
     return -spans_->of(cast_, who.figure, who.model).low * static_cast<float>(who.scale);
   });
@@ -213,12 +243,13 @@ bool MovieReel::page(const gm::Plan& plan, std::string& error) {
 }
 
 double MovieReel::tall(std::string_view figure, std::string_view model) {
-  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(*game_.files, *game_.adapter);
+  if (spans_ == nullptr) spans_ = std::make_unique<ModelSpans>(files(), *game_.adapter);
   return static_cast<double>(spans_->of(cast(), std::string(figure), std::string(model)).tall());
 }
 
 bool MovieReel::set(const std::string& map, std::string& error) {
   const std::string name = own_ = set_name(map);
+  cast();
   if (!record(name, map, error)) return false;
   Open* const o = open(name, error);
   if (o == nullptr) return false;
@@ -263,6 +294,10 @@ bool MovieReel::start(Open& o, const std::string& path, std::string& error) cons
   if (!timedemo_start(*game_.files, path, o.t, error, *game_.adapter)) return false;
   std::vector<std::string> said;
   o.from = &demo_program(o.program, game_.basedir, game_.folder, o.t.demo, *game_.files, said);
+  // The film's own levels hold its guests too; `files()` was asked before there was one.
+  if (o.from == game_.files && mounted_ && !guests_.empty() &&
+      std::ranges::find(made_, path) != made_.end())
+    o.from = &remix_.files;
   o.t.demo.named_effects = o.t.start.named_effects = true;
   o.t.smooth = o.t.lerp.curve = true;
   o.t.hear = true;
@@ -644,6 +679,12 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   o->shown_s = at_s;
   // The lens: what stands before and behind its focus blurred (0: everything sharp).
   o->fx.lens = {.strength = moment.blur, .focus_m = moment.lens.focus * unit};
+  // A game that lays its own dead (Quake III Arena) gives the window no level to fall on; another
+  // game's people in its film fall on this one.
+  if (own != nullptr && o->fx.hull == nullptr && o->fx.brushes == nullptr) {
+    const FallenWorld level = fallen_level(*o->map, o->brushes);
+    o->fx.hull = level.hull, o->fx.brushes = level.brushes;
+  }
   if (!paged) {
     draw_world(device, *o->world, view, o->fx, hand, dt, overlay, to.view);
     return true;

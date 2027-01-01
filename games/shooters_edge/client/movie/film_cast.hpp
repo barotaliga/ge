@@ -29,6 +29,7 @@ inline constexpr double kFilmFrameS = 0.1;  // both classic families show a pose
 
 struct FilmFigure {
   std::string name{};   // as a film says it
+  std::string home{};   // another game's: its id (film_guests.hpp); "": the played one's
   std::string model{};  // its file
   bool player = false;
   float walk = 90, run = 220;             // units a second
@@ -72,6 +73,7 @@ struct FilmThrow {
 // Something fired from the hand.
 struct FilmShot {
   std::string name{};     // as `holds` says it
+  std::string home{};     // as a figure's
   std::string carried{};  // the model of it in a figure's hand, as the server lists it; "": none
   std::string clip{};     // what a player does as it fires; "": the first of those it has
   std::string missile{};  // the model that flies; "": it lands at once
@@ -90,6 +92,7 @@ struct FilmShot {
 // Something shown at a place, or (with a `missile`) flying from one to another.
 struct FilmEffect {
   std::string name{};
+  std::string home{};  // as a figure's
   double seconds = 1;
   float speed = 0;
   std::string missile{};
@@ -154,7 +157,14 @@ struct FilmPart {
   bool moved = false;    // the game put it somewhere at once since the picture before
 };
 
+// Another game's half of a film's cast.
+struct FilmGuest {
+  std::string home{};
+  std::vector<FilmPiece> (*pieces)(const FilmFigure& figure, uint32_t seed) = nullptr;
+};
+
 struct FilmCast {
+  std::vector<FilmGuest> guests;
   std::vector<FilmFigure> figures;
   std::vector<FilmShot> shots;
   std::vector<FilmEffect> effects;
@@ -163,6 +173,10 @@ struct FilmCast {
   void (*read)(const ge::classic::content::SearchPath& files, std::vector<FilmFigure>& figures,
                std::vector<std::vector<FilmClip>>& clips) = nullptr;
   void (*put)(const FilmScene& scene, DemoState& frame) = nullptr;
+  // And the same figures as another game's window shows them: each one model with its clips
+  // (ClientModule::open_guest makes it). Null: none of them leaves home.
+  void (*lend)(const ge::classic::content::SearchPath& files, std::vector<FilmFigure>& figures,
+               std::vector<std::vector<FilmClip>>& clips) = nullptr;
   // What `figure` is blown into, the chances drawn from `seed`; none: it never is.
   std::vector<FilmPiece> (*pieces)(const FilmFigure& figure, uint32_t seed) = nullptr;
   // Whether `model` lies about for a player to take: the map's own is gone once one of the film's
@@ -178,9 +192,13 @@ struct FilmCast {
   void (*tell)(const DemoState& frame, const ge::classic::content::SearchPath& files,
                std::shared_ptr<void>& memory, std::vector<FilmPart>& out) = nullptr;
 
+  // By the whole name, else the first game's that has it after its own word ("chthon" is
+  // "quake:chthon"). `home`: whose hand holds it, whose things are looked through first.
   const FilmFigure* figure(std::string_view name) const;
-  const FilmShot* shot(std::string_view name) const;
+  const FilmShot* shot(std::string_view name, std::string_view home = {}) const;
   const FilmEffect* effect(std::string_view name) const;
+  // What `figure` is blown into, by its own game; empty: nothing.
+  std::vector<FilmPiece> blown(const FilmFigure& figure, uint32_t seed) const;
 };
 
 // The model's animations: frames in a row named alike and counted up ("run1".."run8" is `run`;

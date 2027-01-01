@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bsp/write.hpp"
+#include "shooters_edge/client/figures/guest_model.hpp"
 
 namespace shooters_edge::client {
 
@@ -68,7 +69,8 @@ std::unique_ptr<LoadedMap> page_map(ge::bsp::Family family, const std::string& n
 ModelSpan ModelSpans::read(const std::string& model, size_t frame) const {
   OpenedModel read;
   std::string why;
-  if (!game_.open_model(game_, files_, model, read, why) ||
+  if (!(names_guest(model) ? open_guest_model(files_, model, read, why)
+                           : game_.open_model(game_, files_, model, read, why)) ||
       read.form != ge::classic::content::ModelForm::morph || read.morph.frames.empty())
     return {};
   const ge::morph::Frame& f = read.morph.frames[std::min(frame, read.morph.frames.size() - 1)];
@@ -80,7 +82,7 @@ ModelSpan ModelSpans::of(const ReadCast& cast, const std::string& figure,
                          const std::string& model) {
   const FilmFigure* const f = cast.cast.figure(figure);
   const std::string& key = f != nullptr ? f->name : model;
-  if (key.empty() || (f != nullptr && cast.cast.read != nullptr))
+  if (key.empty() || (f != nullptr && f->home.empty() && cast.cast.read != nullptr))
     return {};  // one of parts stands in a player's box
   if (const auto it = known_.find(key); it != known_.end()) return it->second;
   size_t frame = 0;
@@ -93,7 +95,10 @@ ModelSpan ModelSpans::of(const ReadCast& cast, const std::string& figure,
       });
       frame = static_cast<size_t>((idle != clips.end() ? *idle : clips.front()).first);
     }
-  return known_[key] = read(f != nullptr ? f->model : model, frame);
+  return known_[key] = read(f == nullptr      ? model
+                            : f->home.empty() ? f->model
+                                              : guest_model(f->home, {}, f->model),
+                            frame);
 }
 
 }  // namespace shooters_edge::client

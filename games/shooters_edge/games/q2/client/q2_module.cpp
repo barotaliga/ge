@@ -274,6 +274,7 @@ const ClientModule q2_client_module{
     .map_sky = &map_sky,
     .adapter = &q2_adapter,
     .film_cast = &q2_film_cast,
+    .open_guest = &q2_open_guest,
     .sky_rows = &q2_sky_rows,
     .window_rows = &q2_window_rows,
     .demo_weapon = &q2_demo_weapon,

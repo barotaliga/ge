@@ -7,10 +7,15 @@
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_set_test.cpp
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "core/prng.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/figure_art.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
 #include "shooters_edge/games/q1/defs/q1_monster_deaths.hpp"
@@ -92,6 +97,22 @@ constexpr FilmFace kFaces[] = {
     {"enforcer", 28}, {"tarbaby", -8}, {"hknight", 31}};
 
 }  // namespace
+
+bool q1_open_guest(const ge::classic::content::SearchPath& files, const GuestLook& look,
+                   const std::string& file, ge::classic::content::OpenedModel& out,
+                   std::string& error) {
+  namespace gc = ge::classic::content;
+  if (!gc::open_model(files, file, out, error)) return false;
+  std::vector<uint8_t> store;
+  const gc::Profile* const quake = gc::find_profile("q1");
+  int top = -1, bottom = -1;
+  guest_colours(look, top, bottom);
+  std::array<uint8_t, 256> worn{};
+  for (int i = 0; i < 256; i++)
+    worn[static_cast<size_t>(i)] = static_cast<uint8_t>(ge::classic::translate(i, top, bottom));
+  paint_guest(out, gc::game_palette(files, store, *quake), worn);
+  return true;
+}
 
 void q1_film_cast(FilmCast& cast) {
   cast.figures.push_back({.name = "player",

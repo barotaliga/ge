@@ -118,6 +118,7 @@ const ClientModule q3_client_module{
     .told_round = &q3_round_name,
     .adapter = &q3_adapter,
     .film_cast = &q3_film_cast,
+    .open_guest = &q3_open_guest,
     .sky_rows = &q3_sky_rows,
     .window_rows = &q3_window_rows,
     .demo_weapon = &q3_demo_weapon,

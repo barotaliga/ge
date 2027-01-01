@@ -94,6 +94,7 @@ const ClientModule q1_client_module{
     .sample_recording = &q1_sample_recording,
     .adapter = &qw_adapter,
     .film_cast = &q1_film_cast,
+    .open_guest = &q1_open_guest,
     .sky_rows = &q1_sky_rows,
     .window_rows = &q1_window_rows,
     .add_cvars = &add_q1_cvars,

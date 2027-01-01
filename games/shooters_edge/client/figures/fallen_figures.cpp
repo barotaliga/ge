@@ -15,6 +15,7 @@
 #include "prof/zones.hpp"
 #include "shooters_edge/classic/figure_frames.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
+#include "shooters_edge/client/figures/guest_model.hpp"
 #include "shooters_edge/client/figures/own_skeleton.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/world/world_models_internal.hpp"
@@ -338,7 +339,7 @@ std::vector<uint8_t> death_steps(std::span<const std::string> names, std::string
 void make_up_kind(ModelKind& k, const gr::MorphModel& mesh, const mo::Model& model,
                   std::string_view path, const std::string& kept_as, ModelMemo* memo,
                   const ge::classic::OwnFigure* own) {
-  const bool player = k.player || k.figure || path.starts_with("players/");
+  const bool player = k.player || k.figure || player_file(path);
   if (model.frames.empty() || mesh.positions.size() != model.frames.size()) return;
   std::string_view marks;
   std::span<const DyingAct> acts;

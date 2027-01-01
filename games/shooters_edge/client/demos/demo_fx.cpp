@@ -73,9 +73,9 @@ Effect effect_of(const DemoEffect& d) {
 
 bool missile_model(std::string_view name, Missile& kind) {
   kind.rocket = kind.grenade = false;
-  if (name == "progs/missile.mdl") {
+  if (name == "progs/missile.mdl" || name == "models/ammo/rocket/rocket.md3") {
     kind.rocket = true;
-  } else if (name == "progs/grenade.mdl") {
+  } else if (name == "progs/grenade.mdl" || name == "models/ammo/grenade1.md3") {
     kind.rocket = kind.grenade = true;
   } else if (name != "progs/spike.mdl" && name != "progs/s_spike.mdl") {
     return false;
@@ -128,8 +128,9 @@ void demo_fx_frame(const DemoState& s, DemoFx& fx) {
     if (!d.present || d.model <= 0 || static_cast<std::size_t>(d.model) >= s.models.size())
       continue;
     Missile m;
-    if (s.module != nullptr && s.module->effects_missile != nullptr) {  // a module's, by its bits
-      if (!s.module->effects_missile(d.effects, m)) continue;
+    const ClientModule* const from = d.guest.empty() ? s.module : client_module(d.guest);
+    if (from != nullptr && from->effects_missile != nullptr) {  // a module's, by its bits
+      if (!from->effects_missile(d.effects, m)) continue;
     } else if (!missile_model(s.models[static_cast<std::size_t>(d.model)], m)) {
       continue;
     }

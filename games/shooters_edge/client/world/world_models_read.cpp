@@ -45,6 +45,7 @@
 #include "shooters_edge/classic/own_weapons.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/figures/guest_model.hpp"
 #include "shooters_edge/client/figures/model_shadow.hpp"
 #include "shooters_edge/client/remix/lent_figures.hpp"
 #include "shooters_edge/client/world/hung_lamps.hpp"
@@ -149,10 +150,11 @@ void own_pictures(std::vector<gr::MorphModel>& morphs, uint32_t first,
     if (pictures[s].width > 0) stand_in_skin(morphs[first + s].skin, pictures[s]);
 }
 
-// The listed `path` opened: a file of the game's, or a lent monster's figure.
+// The listed `path` opened: a file of the game's, a lent monster's figure or a film's guest.
 bool open_listed(const GameAdapter& game, const SearchPath& files, const std::string& path,
                  OpenedModel& out, std::string& error) {
   if (names_lent(path)) return open_lent(files, path, out, error);
+  if (names_guest(path)) return open_guest_model(files, path, out, error);
   return game.open_model(game, files, path, out, error);
 }
 
@@ -672,9 +674,9 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         if (load.caches != nullptr && s < opened.maps.size() && opened.maps[s].any())
           m.own_maps.emplace_back(uint32_t(morphs.size() - 1), opened.maps[s]);
       }
-      make_up_kind(k, morphs[k.first], model, name, kept_as, load.memo,
+      make_up_kind(k, morphs[k.first], model, guest_file(name), kept_as, load.memo,
                    from_own && !item ? load.own_figure : nullptr);
-      if (!from_own) give_face(k, morphs[k.first], model, name);
+      if (!from_own) give_face(k, morphs[k.first], model, guest_file(name));
       if (k.effect == "monster.gun") quiet_flash(model, k, std::span(morphs).subspan(k.first));
       if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
         // Another game's model has its enhanced copies in that game's cache.

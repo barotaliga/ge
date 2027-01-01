@@ -42,6 +42,7 @@
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
+#include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
 
@@ -62,6 +63,7 @@ struct ReelGame {
   const GameAdapter* adapter = nullptr;
   const ge::classic::look::Picture* picture = nullptr;
   const view::ViewSettings* hand = nullptr;  // the player's own held weapon's settings
+  std::vector<KnownGame> installed{};  // every game on this computer: who can be a film's guests
 };
 
 // What the film's picture is drawn into.
@@ -91,6 +93,10 @@ class MovieReel {
   // on it. False with the reason.
   bool set(const std::string& map, std::string& error);
   const ReadCast& cast();
+  // What its figures are read from: every game's files that lends one, the played game's first.
+  const SearchPath& files();
+  // The games besides the played one whose people can be in its films.
+  const std::vector<KnownGame>& guests();
   // Where a body nearest to `at` stands on the film's own map (the engine's axes).
   ge::core::Vec3 stand(const ge::core::Vec3& at);
   // The moment of `plan` drawn from its camera, `overlay` over it: its recording, or the film's
@@ -149,7 +155,9 @@ class MovieReel {
 
   ReelGame game_;
   ReadCast cast_;
-  bool cast_read_ = false;
+  bool cast_read_ = false, mounted_ = false;
+  RemixFiles remix_;  // the guests' files under the played game's; off with none
+  std::vector<KnownGame> guests_;
   std::string own_;                // the film's own map, as a set's name
   std::vector<std::string> made_;  // the sets' files, removed with the reel
   std::vector<std::unique_ptr<Known>> known_;

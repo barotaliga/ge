@@ -37,6 +37,11 @@
 #include "shooters_edge/client/hud/caption_glyphs.hpp"
 #include "shooters_edge/client/hud/signs.hpp"
 
+namespace ge::classic::content {
+struct SearchPath;
+struct OpenedModel;
+}  // namespace ge::classic::content
+
 namespace ge::replay::metadata {
 struct DemoReader;  // metadata_index.hpp
 }
@@ -187,6 +192,7 @@ struct OwnBodyUnits {
 };
 
 struct FaceMarks;  // client/figures/talking_face.hpp
+struct GuestLook;  // client/figures/guest_model.hpp
 struct FilmCast;   // client/movie/film_cast.hpp
 
 struct ClientModule {
@@ -314,6 +320,11 @@ struct ClientModule {
   // Who and what a film made in the game can show (client/movie/film_cast.hpp); null: a film of
   // it is cut from its recordings alone.
   void (*film_cast)(FilmCast& cast) = nullptr;
+  // ONE OF ITS FIGURES DRESSED for another game's window (client/figures/guest_model.hpp): the
+  // model file `file` in `look`, as one model with its own pictures. Null: as its adapter opens it.
+  bool (*open_guest)(const ge::classic::content::SearchPath& files, const GuestLook& look,
+                     const std::string& file, ge::classic::content::OpenedModel& out,
+                     std::string& error) = nullptr;
   // THE SKIES ITS MAPS STAND UNDER in the modern look (bsp/sky_row.hpp): a row for
   // each of its own skies by name, or for one map. A game with none keeps its maps' own skies where
   // its materials draw them.
