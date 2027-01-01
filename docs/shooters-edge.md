@@ -2075,7 +2075,9 @@ every pass, and judged by captioned screenshots:
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a player who sets
   `r_water_clear` 0 has every liquid solid (2: all but those the map paints see-through), the
-  water still with its waves and what it mirrors; a server
+  water still with its waves and what it mirrors; `r_water_under` 0 closes the surface to a
+  swimmer in the modern look (its waves and light, no window onto the room above), as every
+  competition ruleset has it, and a solid water is closed to him whatever it says; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world

@@ -380,6 +380,7 @@ int ServerRun::frame() {
     quit_reason.clear();
   }
   if (quit_asked) {
+    close_recordings();  // while the players are still on: a game's farewell may drop them
     if (game.quit != nullptr && s.state != nullptr) game.quit(s.state, quit_reason, quit_restart);
     print_lines();  // what the game said as it ended
     return -2;
@@ -404,10 +405,7 @@ int ServerRun::loop_end() {
       static_cast<long long>(s.frame), server_time(s), wall,
       static_cast<unsigned long long>(server_digest(s)));
   int code = 0;
-  match_stop();
-  hand_stop();
-  if (rec.open) record_finish(rec, s);
-  rec_write();
+  close_recordings();
   if (tv.on) {
     // The spectators are sent the end of the match: the TV runs on past the last frame until
     // every one has it, or the delay and 2 s more have gone.

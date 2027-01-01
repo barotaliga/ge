@@ -97,6 +97,8 @@ TEST(smackdown_holds_the_league_settings) {
   // The level's own reflections stay, and liquids are clear only where the map is so.
   for (const char* n : {"r_mirrors", "r_water_clear"})
     CHECK_MSG(lock_of(s, n) != nullptr && lock_of(s, n)->value == "2", n);
+  // From under water nothing shows through its surface.
+  CHECK(lock_of(s, "r_water_under") != nullptr && lock_of(s, "r_water_under")->value == "0");
   // An explosion bends to the level, never to a player beside it.
   CHECK(lock_of(s, "r_explosions_bend") != nullptr && lock_of(s, "r_explosions_bend")->max == 1);
   // The modern picture and its light stay the player's.

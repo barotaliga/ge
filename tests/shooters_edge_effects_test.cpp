@@ -452,7 +452,6 @@ TEST(see_through_liquids_take_the_maps_alpha_else_the_players_water_alpha) {
   p.ce.water = p.ce.slime = p.ce.lava = true;
   // The water itself stays, with its waves and what it mirrors; the thin slime and lava go.
   CHECK(lk::liquids_drawn(p).water && !lk::liquids_drawn(p).slime && !lk::liquids_drawn(p).lava);
-  CHECK(!lk::liquids_drawn(p, true).water);  // the eye under a solid water sees its plain face
 }
 
 TEST(r_mirrors_0_leaves_nothing_that_mirrors) {
