@@ -41,6 +41,7 @@ struct FilmOptions {
   std::string file;  // "" in memory
   int width = 1920, height = 1080;
   double fps = 60;
+  bool upright() const { return height > width; }
   std::optional<capture::ProRes> prores;  // for an editor; unset: lossless
   double from = 0, to = -1;               // of the film; negative: its end
   std::optional<bool> words;              // in the picture; unset: as the kind has it
@@ -50,8 +51,8 @@ struct FilmOptions {
 // "upload", "editor" (lossless), "prores" (422 HQ), "prores422", "prores4444"; false when it is
 // none.
 bool read_film_kind(std::string_view word, FilmOptions& o);
-// "rough", "720p", "1080p60", "4k60", "2560x1440@30" into the size and the rate; false when it is
-// none.
+// "upright" (for a phone: 1080x1920@60), "upright30", "rough", "720p", "1080p60", "4k60",
+// "2560x1440@30" into the size and the rate; false when it is none.
 bool read_film_size(std::string_view word, FilmOptions& o);
 
 struct FilmHooks {
@@ -86,6 +87,7 @@ class SaveFilm {
 
   int64_t frame() const { return frame_; }
   int64_t frames() const { return frames_; }
+  double seconds() const { return static_cast<double>(frames_) / opt_.fps; }
   // What a film of this length takes on the disk, about.
   int64_t expected_bytes() const;
   const std::vector<std::string>& missing() const { return missing_; }

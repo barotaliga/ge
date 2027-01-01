@@ -443,6 +443,28 @@ std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lig
   return keep;
 }
 
+bool takes_light(const effects::Light& l) { return l.colour[0] + l.colour[1] + l.colour[2] < 0; }
+
+std::span<const effects::Light> part_dark(std::span<const effects::Light> lights, double strength,
+                                          std::vector<effects::Light>& left,
+                                          std::vector<ge::bsp::app::DarkLight>& dark) {
+  if (std::none_of(lights.begin(), lights.end(), takes_light)) return lights;
+  left.clear();
+  for (const effects::Light& l : lights) {
+    if (!takes_light(l)) {
+      left.push_back(l);
+      continue;
+    }
+    if (strength <= 0) continue;  // the moment's lights are off
+    ge::bsp::app::DarkLight d;
+    std::copy_n(l.pos, 3, d.pos);
+    d.radius = l.radius;
+    for (int k = 0; k < 3; ++k) d.takes[k] = -l.colour[k] * l.boost * effects::kDarkHold;
+    dark.push_back(d);
+  }
+  return left;
+}
+
 void bolden_lights(std::span<effects::Light> lights, double bold) {
   const double share = std::clamp(bold, 0.0, 1.0);
   if (share <= 0) return;
@@ -462,7 +484,7 @@ void bolden_lights(std::span<effects::Light> lights, double bold) {
     }
   };
   for (effects::Light& l : lights) {
-    if (l.aimed || l.accent) continue;
+    if (l.aimed || l.accent || takes_light(l)) continue;
     l.boost *= 1 + share * (whole(l) - 1);
     l.wide_m = std::max(l.wide_m, share * effects::kBoldNearM);
   }

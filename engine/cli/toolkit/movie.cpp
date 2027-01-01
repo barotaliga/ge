@@ -30,7 +30,11 @@ bool read(const Call& call, movie::FilmFiles& film, movie::Script& script, Outco
     return false;
   }
   std::vector<movie::Problem> problems;
-  const bool ok = movie::read_script(film.text(), script, problems);
+  bool ok = movie::read_script(film.text(), script, problems);
+  if (ok && script.shaped) {
+    movie::Script upright;
+    ok = movie::read_script(film.text(), upright, problems, true);
+  }
   for (const movie::Problem& p : problems)
     o.findings.push_back({p.warning ? Severity::warn : Severity::error, p.what,
                           path + ":" + std::to_string(p.line),

@@ -72,6 +72,7 @@ enum class Cmd : uint8_t {
   sample_stop,
   stream_new,
   stream_set,
+  stream_hold,
   stream_stop
 };
 
@@ -153,12 +154,6 @@ struct Bus {
   float gain = 1, target = 1, coeff = 1;
 };
 
-// ONE STREAM's ring: the producer writes at `head`, the render thread reads at `tail`.
-struct StreamRing {
-  std::unique_ptr<float[]> data;  // kStreamFrames, allocated on the slot's first use
-  std::atomic<uint32_t> head{0}, tail{0};
-};
-
 // ONE STREAM as the render thread plays it, from `stream` to the end of its fade after `stop`.
 struct StreamVoice {
   bool live = false;
@@ -170,6 +165,7 @@ struct StreamVoice {
   float pan = 0, t_pan = 0, c_pan = 1;
   float gl = 1, gr = 1;
   int ctl = 0;
+  bool held = false;  // silent, its samples kept where they are
 };
 
 }  // namespace synth_detail
@@ -190,7 +186,7 @@ struct Synth::Impl {
   std::atomic<uint32_t> dropped{0};
   std::atomic<uint64_t> overfed{0};
   // the streams' rings, shared; `stream_free` is set by the render thread once a slot's fade ends
-  std::array<StreamRing, kMaxStreams> rings{};
+  std::array<std::shared_ptr<StreamRing>, kMaxStreams> rings{};
   std::array<std::atomic<bool>, kMaxStreams> stream_free{};
   // the render side
   std::array<Voice, kMaxVoices> voices{};

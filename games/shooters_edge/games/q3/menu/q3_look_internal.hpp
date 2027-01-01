@@ -305,17 +305,18 @@ inline std::pair<size_t, size_t> shown_rows(size_t n, size_t focus, float more) 
 }
 
 // A picture by its path; one named as a .tga may be a .jpg in the files, and one named with no
-// ending either.
+// ending either. A .png is a player's own: no pack of the game's holds one.
 inline std::optional<ui::Image> picture(const FindFile& find, std::string_view path) {
   std::string stem(path);
   if (const size_t dot = stem.rfind('.'); dot != std::string::npos && dot > stem.rfind('/'))
     stem.resize(dot);
-  for (const std::string_view ending : {".tga", ".jpg"}) {
+  for (const std::string_view ending : {".png", ".tga", ".jpg"}) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find(stem + std::string(ending), store);
     if (bytes.empty()) continue;
-    std::optional<ge::assets::Image> read =
-        ending == ".jpg" ? ge::bsp::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
+    std::optional<ge::assets::Image> read = ending == ".jpg"   ? ge::bsp::decode_jpeg(bytes)
+                                            : ending == ".png" ? ge::assets::decode_png(bytes)
+                                                               : ge::assets::decode_tga(bytes);
     if (!read || read->width <= 0 || read->height <= 0) continue;
     ui::Image out;
     out.width = read->width;

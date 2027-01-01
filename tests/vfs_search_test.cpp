@@ -174,6 +174,24 @@ TEST(each_name_is_won_by_the_last_source_mounted) {
 }
 
 // A copy another source hides is still found among the sources mounted before it.
+// One thing kept under any of several names: the mod's wins over the base's whatever its ending,
+// and in one source the name liked best.
+TEST(find_any_takes_the_name_mounted_last) {
+  vfs::SearchPath sp;
+  std::string error;
+  for (const Files& files : {Files{{"music/a.wav", text("base")}, {"music/b.wav", text("b")}},
+                             Files{{"music/a.ogg", text("mod")}, {"music/a.mp3", text("mod 2")}}}) {
+    std::vector<uint8_t> b;
+    CHECK(vfs::write_pak(files, &b, &error));
+    CHECK_MSG(vfs::add_archive(&sp, "p.pak", std::move(b), "g", &error), error);
+  }
+  const vfs::FileRef* f = nullptr;
+  const std::vector<std::string> a = {"music/A.wav", "music/a.ogg", "music/a.mp3"};
+  CHECK(vfs::find_any(sp, a, &f) == 1 && f && f->source == 1);
+  CHECK(vfs::find_any(sp, std::vector<std::string>{"music/b.ogg", "music/b.wav"}, &f) == 1);
+  CHECK(vfs::find_any(sp, std::vector<std::string>{"c.wav"}, &f) == -1 && !f);
+}
+
 TEST(find_below_finds_the_copy_a_later_source_hides) {
   vfs::SearchPath sp;
   std::string error;

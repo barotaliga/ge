@@ -737,16 +737,26 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   coordinates; a hole of more than a second is a break). A recording kept across a map change
   gives a view a level.
 - **The sync, in order of trust.** *The server's clock*: the offset is the median of server time
-  less the view's own, exact. *Shared events*: every pair of equal keys proposes an offset; the
-  100 ms window holding the most of the view's events wins if it has at least three and twice its
-  nearest rival (an item that returns every thirty seconds fits many offsets and so places
-  nothing alone). *Players seen twice*: the view's own player's path is slid against the same
+  less the view's own, exact. *Shared events* (`sync_events.hpp`): the keys each of two views
+  shows once (an item that returns every thirty seconds fits many offsets and says nothing) are
+  followed through the match as a chain whose offset moves by at most 6 parts in a hundred of the
+  time, since a recording's own clock can run unevenly: a real one lost 33 s over 21 minutes, up to
+  4 parts in a hundred at a time, so no one offset held more than a quarter of its events.
+  *Players seen twice*: the view's own player's path is slid against the same
   player as another view saw him, ten seconds at a time, to the millisecond; a fit counts only
   when the paths lie within 16 units at one offset and clearly apart a quarter of a second either
   side, so a player standing still proves nothing. Fits early and late in a match give the drift
-  between two clocks as a line through them.
+  between two clocks as a line through them; where the evidence lies more than 100 ms off that line
+  the view gets `bends`, its offset every few seconds, and `to_timeline` and `to_local` go by
+  them.
+- **The same match, or another on that map.** Two matches share their countdown and every minute
+  call, which line up perfectly, so a count of agreeing events joins them. What decides is the
+  share: of the moments (seconds with an event) both views had to see in the stretch they cover, at
+  least half agree. Over 44 real recordings of ten matches on two maps the share was 0.87 and more
+  within a match and 0.17 at most across two. Views with a server's clock are held to the same, since
+  two servers' clocks say nothing of each other. A view of another match stays unplaced and says so.
 - **The timeline** is the server's clock when any view carries it, else the first view's own
-  time. Views are placed one at a time against those already placed; a view nothing ties to the
+  time (the next one's when no other view is of the first's match). Views are placed one at a time against those already placed; a view nothing ties to the
   rest stays in the file, unplaced, and the command says why.
 - **Confidence a span.** Each placed view lists the stretches of the timeline where its sync is
   confirmed: 1 round clock samples, 0.6 to 0.9 for five seconds each side of an agreeing event
@@ -754,7 +764,7 @@ exist (`engine/replay/sync.hpp`, `merge.hpp`, the toolkit's `replay` group):
   A viewer switches eye only where both views' confidence passes a floor (`can_switch`);
   elsewhere that eye is out of reach. Gaps stay gaps.
 - **The file** is a series of kind `views`: every entry a view's replay file, unchanged, grouped
-  by level; the sync is lines of the series' meta (`level.<l>`, `view.<n>`, `sync.<n>`), read
+  by level; the sync is lines of the series' meta (`level.<l>`, `view.<n>`, `sync.<n>`, `bend.<n>`), read
   back by `read_views`. It lives in the meta and not in a track so a split still gives back the
   very files that went in.
 - **Watching it.** A game's window plays the views of such a series as one match, and joins the
