@@ -343,7 +343,8 @@ struct ScaleEntry {
   const SleepTalk* sleep = nullptr;
   // The programs that stand beside its servers when scaling.cfg gives them ports: a name next to
   // this program's and its words, `{server}` the address they serve, `{port}` their own, `{web}`
-  // a TV's page (a word whose braces come to nothing is left out). Null: the game has none.
+  // a TV's page, `{public}` the port the players join, for a TV to name as what it shows, so a hub
+  // puts its Watch on that server (a word whose braces come to nothing is left out). Null: none.
   const char* tv = nullptr;  // "setv --watch={server} --port={port} --web={web}"
   // A game whose TV reads its own port instead of a spectator's place: the server's words for
   // it, "+set sv_tvport {feed}", and {server} above is then that port.
@@ -391,9 +392,9 @@ struct ServerGame {
   int meta_count = 0;
   int scale_count = 0;
   // The hub `--scale` runs beside them, a page of every server and recording: its program and its
-  // words (ScaleEntry::tv), `{port}` its web port, `{servers}` every port served, `{cfg}` the
-  // hub.cfg beside scaling.cfg, and `{careful}` 2 when there is none: what it sends of the games'
-  // files is then only what is free to send. Null: none.
+  // words (ScaleEntry::tv), `{port}` its web port, `{servers}` every port served and its TVs',
+  // `{cfg}` the hub.cfg beside scaling.cfg, and `{careful}` 2 when there is none: what it sends of
+  // the games' files is then only what is free to send. Null: none.
   const char* scale_hub = nullptr;  // "sehub --http={port} --servers={servers} --cfg={cfg} ..."
   const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 

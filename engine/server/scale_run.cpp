@@ -439,6 +439,7 @@ void Scaler::run_beside(Game& g, int64_t at) {
       const int web = scale_range_port(g.set.tv_web_ports, c.s.slot);
       if (at_port != 0) {
         words = beside_words(g.set.tv, {{"server", address(at_port)},
+                                        {"public", address(static_cast<uint16_t>(g.set.port))},
                                         {"port", std::to_string(port)},
                                         {"web", web != 0 ? std::to_string(web) : ""}});
         for (std::string& w : scale_words(g.set.tv_args)) words.push_back(std::move(w));
@@ -465,10 +466,16 @@ void Scaler::run_beside(Game& g, int64_t at) {
 void Scaler::run_hub(int64_t at) {
   std::vector<std::string> words, said;
   if (set.hub != nullptr && set.hub_on != 0 && !ending) {
+    // The servers, and the TVs that may come to stand beside them.
     std::string servers;
-    for (const auto& g : games)
-      if (!g->leaving)
-        servers += (servers.empty() ? "127.0.0.1:" : ",127.0.0.1:") + std::to_string(g->set.port);
+    const auto ask = [&servers](const std::string& ports) {
+      servers += (servers.empty() ? "127.0.0.1:" : ",127.0.0.1:") + ports;
+    };
+    for (const auto& g : games) {
+      if (g->leaving) continue;
+      ask(std::to_string(g->set.port));
+      if (!g->set.tv_ports.empty()) ask(g->set.tv_ports);
+    }
     std::error_code ec;
     const fs::path own = fs::path(folder) / "hub.cfg";
     const bool has = fs::exists(own, ec);
