@@ -262,7 +262,7 @@ TEST(a_players_picture_of_any_size_is_fitted_to_a_multiple_of_the_games) {
   CHECK(ct::art_times(4096, 128, 8) == 8 && ct::art_times(1024, 128, 4) == 4);
   CHECK(ct::art_times(100, 128, 8) == 1);
   ge::assets::Image out;
-  const ge::assets::Image in{100, 90, Bytes(100 * 90 * 4, 200)};
+  const ge::assets::Image in{100, 90, Bytes(size_t{100} * 90 * 4, 200)};
   const uint32_t k = ct::fitted_art(in, 24, 24, 8, &out);
   CHECK(k == 4 && out.width == 96 && out.height == 96 && out.rgba[0] == 200);
 }
