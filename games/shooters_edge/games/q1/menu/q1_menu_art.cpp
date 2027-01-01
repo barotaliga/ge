@@ -196,8 +196,11 @@ std::vector<uint8_t> lmp(const ui::Image& img) { return vfs::write_picture(quant
 
 std::span<const std::string_view> q1_menu_picture_names() { return kNames; }
 
-bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
-                      const PictureUpgrade& upgrade) {
+namespace {
+
+// The set read at `least` picture pixels a classic pixel or more; `most` the largest copy met.
+bool load_at(const FindFile& find, ClassicArt* out, std::string* error,
+             const PictureUpgrade& upgrade, uint32_t least, uint32_t* most) {
   *out = {};
   std::vector<uint8_t> pal_store, wad_store, store;
   const std::span<const uint8_t> palette = find("gfx/palette.lmp", pal_store);
@@ -226,12 +229,13 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
   const uint32_t sheet_k = upgrade ? upgrade("conchars", 128, 128, &fine) : 0;
   if (sheet_k > 0) out->glyphs = std::move(fine);
   // Each picture as the pack has it, or its enhanced copy, all at one density.
-  uint32_t density = ClassicArt::density_beside(sheet_k);
+  uint32_t density = std::max(least, ClassicArt::density_beside(sheet_k));
   const auto picture = [&](std::string_view cache_name, const vfs::IndexedPicture& p, int clear) {
     ui::Image img = palette_picture(p, palette, clear);
     ui::Image big;
     const uint32_t k = upgrade ? upgrade(cache_name, p.width, p.height, &big) : 0;
     if (density == 0) density = k == 0 ? 1 : k;
+    *most = std::max(*most, k);
     if (k > 0 && density % k == 0)  // a copy at the set's density, or a whole step under it
       return ui::scaled_nearest(big, static_cast<int>(density / k));
     return ui::scaled_nearest(img, static_cast<int>(density));
@@ -292,6 +296,18 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
   out->game = "q1";
   out->lobby = true;  // the lobby and the scoreboard in the strips' pictures too
   return true;
+}
+
+}  // namespace
+
+bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
+                      const PictureUpgrade& upgrade) {
+  uint32_t most = 0;
+  if (!load_at(find, out, error, upgrade, 0, &most)) return false;
+  // A copy finer than the set was read at (a player's own picture beside the pack's): all of it
+  // again at that one's.
+  return static_cast<float>(most) <= out->density ||
+         load_at(find, out, error, upgrade, most, &most);
 }
 
 std::map<std::string, std::vector<uint8_t>, std::less<>> q1_menu_fixture_files() {

@@ -25,6 +25,7 @@
 
 #include "assets/pcx.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/palette.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
@@ -106,20 +107,8 @@ constexpr int kCursorFrames = 15;
 // The plates the menu's missing words are cut from (classic_view.cpp), in the print's order.
 constexpr int kPrinted = 5;
 
-// What a player's own picture's file may end in.
-constexpr std::string_view kOwnEndings[] = {".png", ".tga", ".jpg"};
 // How many pixels a texel the plaque is drawn at.
 constexpr int kPlaqueFine = 10;
-
-// Whether the player has a picture of their own beside the pack's `name`
-// (classic/content/own_pictures.hpp).
-bool own_picture(const SearchPath& files, std::string_view name) {
-  std::vector<uint8_t> store;
-  const std::string stem = "pics/" + std::string(name);
-  return std::any_of(std::begin(kOwnEndings), std::end(kOwnEndings), [&](std::string_view end) {
-    return !find_file(files, stem + std::string(end), store).empty();
-  });
-}
 
 // The console's letters (`conchars`, its last colour see-through) and background (`conback`), and
 // the menu's pictures (above, the same colour see-through), the first five printed so words cut
@@ -129,16 +118,30 @@ bool own_picture(const SearchPath& files, std::string_view name) {
 // ENHANCED (`scr_upscale`): each picture is classic-enhance's upscaled copy from the packs' cache
 // (`pics/<name>`, its pictures stage), all at one density; one the cache lacks is the
 // pack's scaled up nearest to the same density, as Quake's are (games/q1/menu/q1_menu_art.cpp).
-ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhance,
-                         const std::filesystem::path& cache_root) {
+// A player's own picture beside the pack's (`pics/<name>.png`, content/own_art.hpp) is drawn in
+// place of either. `least`: the density at the least; `most`: the finest picture met.
+ClassicPictures pictures_at(const SearchPath& files, bool enhance,
+                            const std::filesystem::path& cache_root, uint32_t least,
+                            uint32_t* most) {
   ClassicPictures out;
   out.enhanced = enhance;
   if (enhance) out.cache = content_cache(files, cache_root);
   out.hud_why = "Quake II draws its own bar, from the program its rules send";
-  uint32_t density = 0;
-  // `name`'s enhanced copy and its scale over the pack's `img`; 0 without one.
+  uint32_t density = least;
+  bool own = false;  // the copy last found is the player's
+  // `name`'s copy, the player's own else the enhanced one, and its scale over the pack's `img`; 0
+  // without one. The letters are drawn at their own scale, the rest at the set's.
   const auto enhanced = [&](std::string_view name, const ge::ui::Image& img, ge::ui::Image* up) {
     ge::assets::Image big;
+    const bool letters = name == "conchars";
+    const std::string places[] = {"pics/" + std::string(name), "textures/charsets/conchars"};
+    const uint32_t mine = own_art(files, std::span(places, letters ? 2 : 1), img.width, img.height,
+                                  "the pack's own " + std::string(name), letters ? 8 : 4, &big);
+    own = mine > 0;
+    if (own) {
+      *up = {big.width, big.height, std::move(big.rgba)};
+      return mine;
+    }
     const uint32_t k = out.cache.empty()
                            ? 0
                            : ge::classic::cached_picture(out.cache, "pics/" + std::string(name),
@@ -152,6 +155,7 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     ge::ui::Image up;
     const uint32_t k = enhanced(name, img, &up);
     if (density == 0) density = k == 0 ? 1 : k;
+    *most = std::max(*most, k);
     if (k > 0 && density % k == 0)  // a copy at the set's density, or a whole step under it
       return ge::ui::scaled_nearest(up, static_cast<int>(density / k));
     return ge::ui::scaled_nearest(img, static_cast<int>(density));
@@ -160,7 +164,7 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
   if (glyphs.width == 128 && glyphs.height == 128) {  // at its own scale, which tells itself
     ge::ui::Image up;
     const uint32_t k = enhanced("conchars", glyphs, &up);
-    density = shooters_edge::menu::ClassicArt::density_beside(k);
+    density = std::max(least, shooters_edge::menu::ClassicArt::density_beside(k));
     out.menu.glyphs = k > 0 ? std::move(up) : std::move(glyphs);
   }
   {  // the game's palette, which its colour map picture carries: the menu's fills
@@ -186,10 +190,11 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
       plates.pictures.emplace(std::string(kMenuPictures[i]), pic);
     }
     // The plaque is drawn large from what it shows, unless the player has a picture of their own.
-    ge::ui::Image drawn;
-    if (density > 1 && kMenuPictures[i] == "m_main_plaque" && !own_picture(files, kMenuPictures[i]))
-      drawn = shooters_edge::menu::large_steel_plaque(pic, kPlaqueFine);
-    if (drawn.empty()) drawn = picture(kMenuPictures[i], std::move(pic));
+    const bool plaque = kMenuPictures[i] == "m_main_plaque";
+    ge::ui::Image large;
+    if (density > 1 && plaque) large = shooters_edge::menu::large_steel_plaque(pic, kPlaqueFine);
+    ge::ui::Image drawn = picture(kMenuPictures[i], std::move(pic));
+    if (!large.empty() && !own) drawn = std::move(large);
     out.menu.pictures.emplace(std::string(kMenuPictures[i]), std::move(drawn));
   }
   for (int f = 0; f < kCursorFrames; f++) {
@@ -205,6 +210,17 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
     out.menu.screen = 240;
   }
   shooters_edge::menu::cut_plate_letters(&out.menu, plates);
+  return out;
+}
+
+ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhance,
+                         const std::filesystem::path& cache_root) {
+  uint32_t most = 0;
+  ClassicPictures out = pictures_at(files, enhance, cache_root, 0, &most);
+  // A picture finer than the set was read at (a player's own beside the pack's): all of it again
+  // at that one's.
+  if (static_cast<float>(most) > out.menu.density)
+    out = pictures_at(files, enhance, cache_root, most, &most);
   return out;
 }
 

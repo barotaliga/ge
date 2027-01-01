@@ -28,8 +28,9 @@ namespace {
 constexpr std::string_view kUnder = "textures/";
 // The folders at a game folder's root a texture pack may hold files for: a file in one of the
 // others than `textures` may also be meant for a folder of that name under `textures/`.
-constexpr std::array<std::string_view, 10> kRoots = {
-    "textures", "progs", "models", "gfx", "maps", "env", "pics", "sprites", "players", "sound"};
+constexpr std::array<std::string_view, 15> kRoots = {
+    "textures", "progs", "models", "gfx",   "maps", "env",   "pics",      "sprites",
+    "players",  "sound", "menu",   "icons", "ui",   "ui_mp", "levelshots"};
 constexpr std::array<std::string_view, 3> kPictures = {".png", ".tga", ".jpg"};
 
 bool is_root(std::string_view folder) {
@@ -282,19 +283,26 @@ std::vector<std::string> own_places(const SearchPath& files, std::string_view ma
   return folders;
 }
 
-std::span<const uint8_t> find_own(const SearchPath& files, std::string_view name,
-                                  std::vector<uint8_t>& store, std::string_view over) {
+namespace {
+
+// `where_own`, its loose file of the played folder aside when `unread` (one that would not read).
+OwnWhere locate(const SearchPath& files, const std::string& key, std::string_view over,
+                bool unread) {
+  OwnWhere out;
   const bool stands_in = !over.empty();
-  if (stands_in && (files.pure || !files.own_shelf)) return {};
+  if (stands_in && (files.pure || !files.own_shelf)) return out;
   size_t least = 0;  // the folder whose picture it would stand in for
   if (stands_in)
     if (const vfs::FileRef* theirs = vfs::find(files.vfs, over))
       least = rank_of(files, files.vfs.sources[theirs->source].game);
-  const std::string key = own_key(name);
-  const std::shared_ptr<const OwnListing> own = files.pure ? nullptr : listing(files, false);
-  if (own != nullptr)
-    if (const auto it = own->loose.find(key); it != own->loose.end())
-      if (core::read_file(it->second, store) && !store.empty()) return store;
+  out.own = own_listing(files);
+  const OwnListing* own = out.own.get();
+  if (own != nullptr && !unread)
+    if (const auto it = own->loose.find(key); it != own->loose.end()) {
+      out.kind = OwnKind::loose;
+      out.path = it->second;
+      return out;
+    }
 
   std::optional<vfs::FileRef> mounted = mounted_own(files, key, stands_in);
   const size_t mounted_rank =
@@ -312,12 +320,41 @@ std::span<const uint8_t> find_own(const SearchPath& files, std::string_view name
     const size_t rank = rank_of(files, own->packs.sources[packed->source].game);
     const bool behind =
         mounted && (mounted_rank > rank || (mounted_rank == rank && is_folder(files, *mounted)));
-    if (rank >= least && !behind && vfs::read(own->packs, *packed, &store, nullptr) &&
-        !store.empty())
-      return store;
+    if (rank >= least && !behind) {
+      out.kind = OwnKind::packed;
+      out.file = *packed;
+      return out;
+    }
   }
-  if (!stands_in) return find_file(files, key, store);
-  if (mounted && vfs::read(files.vfs, *mounted, &store, nullptr)) return store;
+  if (!mounted) return out;
+  out.kind = OwnKind::mounted;
+  out.file = *mounted;
+  return out;
+}
+
+}  // namespace
+
+std::shared_ptr<const OwnListing> own_listing(const SearchPath& files) {
+  return files.pure ? nullptr : listing(files, false);
+}
+
+OwnWhere where_own(const SearchPath& files, std::string_view name, std::string_view over) {
+  return locate(files, own_key(name), over, false);
+}
+
+std::span<const uint8_t> find_own(const SearchPath& files, std::string_view name,
+                                  std::vector<uint8_t>& store, std::string_view over) {
+  const std::string key = own_key(name);
+  OwnWhere at = locate(files, key, over, false);
+  if (at.kind == OwnKind::loose) {
+    if (core::read_file(at.path, store) && !store.empty()) return store;
+    at = locate(files, key, over, true);
+  }
+  if (at.kind == OwnKind::packed && vfs::read(at.own->packs, at.file, &store, nullptr) &&
+      !store.empty())
+    return store;
+  if (over.empty()) return find_file(files, key, store);
+  if (at.kind == OwnKind::mounted && vfs::read(files.vfs, at.file, &store, nullptr)) return store;
   return {};
 }
 

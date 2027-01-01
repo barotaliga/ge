@@ -28,6 +28,7 @@
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/content/own_maps.hpp"
 #include "shooters_edge/classic/content/own_pictures.hpp"
 
@@ -206,14 +207,9 @@ std::span<const uint8_t> find_art(const SearchPath& files, std::string_view name
 uint32_t own_larger(const SearchPath& files, std::string_view name, int w, int h,
                     assets::Image* out) {
   if (w <= 0 || h <= 0) return 0;
-  std::optional<OwnPicture> mine = own_over(files, name, {});
+  const std::optional<OwnPicture> mine = own_over(files, name, {});
   if (!mine || !has_texels(mine->image)) return 0;
-  const assets::Image& img = mine->image;
-  const int times = std::clamp((img.width + w / 2) / w, 1, kLargestOwnArt);
-  *out = {w * times, h * times,
-          bsp::resized_picture(img.rgba, uint32_t(img.width), uint32_t(img.height),
-                               uint32_t(w * times), uint32_t(h * times))};
-  return uint32_t(times);
+  return fitted_art(mine->image, w, h, kLargestOwnArt, out);
 }
 
 void dress_picture(const SearchPath& files, std::string_view map, bsp::MapPicture& p) {

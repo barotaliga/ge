@@ -33,6 +33,7 @@
 #include "morph/skeletal.hpp"
 #include "quakec/layout.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/enhance/weapons.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
@@ -198,31 +199,31 @@ ClassicPictures pictures(const GameAdapter&, const SearchPath& files, bool enhan
   ClassicPictures out;
   out.enhanced = enhance;
   if (enhance) out.cache = content_cache(files, cache_root);
+  // A picture (a `.png`) is the player's: loose, in a pack or in a texture pack.
   const auto find = [&files](std::string_view p, std::vector<uint8_t>& store) {
-    return find_file(files, p, store);
+    return p.ends_with(".lmp") || p.ends_with(".wad") ? find_file(files, p, store)
+                                                      : find_own(files, p, store);
   };
   const fs::path& dir = out.cache;
-  // A picture's copy by its cache name ("sbar", "conchars", "gfx/qplaque"): a PNG or TGA of its
-  // name under gfx/ when its size is a whole multiple of the pack's, else the cache's.
+  // A picture's larger copy by its cache name ("sbar", "conchars", "gfx/qplaque"): the player's
+  // own, under the names other clients' packs give it or beside the game's (gfx/), fitted to a
+  // whole multiple of the pack's; else the cache's. The letters are drawn at their own scale, every
+  // other picture at the set's, four at the most.
   const auto upgrade = [&files, &dir](std::string_view name, int w, int h, ge::ui::Image* img) {
     std::string base(name);
     if (base.rfind("gfx/", 0) == 0) base.erase(0, 4);
-    const std::string stem[] = {"gfx/" + base};
-    std::optional<ge::assets::Image> own = stand_in(files, stem, "the pack's own " + base);
-    if (own && w > 0 && h > 0) {
-      const int k = own->width / w;
-      if (k >= 1 && own->width == k * w && own->height == k * h) {
-        img->width = own->width;
-        img->height = own->height;
-        img->rgba = std::move(own->rgba);
-        return static_cast<uint32_t>(k);
-      }
-      ge::core::output::status("shooters_edge: gfx/" + base + "'s picture is " +
-                               std::to_string(own->width) + " x " + std::to_string(own->height) +
-                               ", not a whole multiple of the pack's " + std::to_string(w) + " x " +
-                               std::to_string(h) +
-                               "; save it at that size or a "
-                               "multiple of it");
+    const bool letters = base == "conchars";
+    const std::string places[] = {(letters        ? "textures/charsets/"
+                                   : base == name ? "textures/wad/"
+                                                  : "textures/gfx/") +
+                                      base,
+                                  "gfx/" + base};
+    ge::assets::Image own;
+    if (const uint32_t k =
+            own_art(files, places, w, h, "the pack's own " + base, letters ? 8 : 4, &own);
+        k > 0) {
+      *img = {own.width, own.height, std::move(own.rgba)};
+      return k;
     }
     if (dir.empty()) return uint32_t{0};
     ge::assets::Image big;

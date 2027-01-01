@@ -41,6 +41,7 @@
 #include "server/process.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
 #include "shooters_edge/cli/controls_ways.hpp"
+#include "shooters_edge/cli/files.hpp"
 #include "shooters_edge/cli/games.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
@@ -665,7 +666,9 @@ gc::Spec make() {
          "with no source: the folder to look for packs in (default: the stores' "
          "libraries and the mounted volumes)"}}});
   for (const gc::Command& c : games_commands()) s.commands.push_back(c);
+  for (const gc::Command& c : files_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : games_command_flags()) s.command_flags.push_back(f);
+  for (const gc::CommandFlags& f : files_command_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"demos", "", "the recordings in the game folder: name, size, file",
                         "demos --json", "shooters_edge", cmd_demos});
   s.commands.push_back({"demos play", "<name>", "watch a recording in the window",
@@ -794,6 +797,7 @@ gc::Spec make() {
       "the older ones (a daily job's command; `sebot --net` names the net the bots move "
       "with).";
   s.notes += games_notes();
+  s.notes += files_notes();
   return s;
 }
 

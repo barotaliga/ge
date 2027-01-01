@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "assets/pcx.hpp"
+#include "shooters_edge/classic/content/own_art.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/own_icons.hpp"
 #include "shooters_edge/classic/thing_picture.hpp"
@@ -80,19 +81,25 @@ const BarPicture* picture(Q2Bar& bar, const std::string& path) {
       out.image.rgba = ge::assets::pcx_rgba(img);
       for (size_t i = 0; i < img.indices.size(); i++)
         if (img.indices[i] == kClear) out.image.rgba[i * 4 + 3] = 0;
-      // Its enhanced copy, by the cache's name for it (the path without ".pcx").
+      // The player's own in its place (`pics/<name>.png`), else its enhanced copy, by the cache's
+      // name for it: the path without ".pcx".
       ge::assets::Image big;
       const std::string name = path.ends_with(".pcx") ? path.substr(0, path.size() - 4) : path;
-      if (const uint32_t k =
-              ge::classic::cached_picture(bar.cache, name, static_cast<uint32_t>(img.width),
-                                          static_cast<uint32_t>(img.height), &big);
-          k > 1) {
+      const std::string places[] = {name, "textures/charsets/conchars"};
+      const uint32_t mine = ge::classic::content::own_art(
+          *bar.files, std::span(places, name == "pics/conchars" ? 2 : 1), img.width, img.height,
+          "the pack's own " + name, 8, &big);
+      if (const uint32_t k = mine > 0 ? mine
+                                      : ge::classic::cached_picture(
+                                            bar.cache, name, static_cast<uint32_t>(img.width),
+                                            static_cast<uint32_t>(img.height), &big);
+          mine > 0 || k > 1) {
         out.image.width = big.width;
         out.image.height = big.height;
         out.image.rgba = std::move(big.rgba);
         out.k = static_cast<int>(k);
       }
-      if (bar.own_things) wear_own_thing(path, out);
+      if (bar.own_things && mine == 0) wear_own_thing(path, out);
       gamma_picture(out.image, bar.pics_gamma);
     } else if (bar.files != nullptr) {
       // Another game's picture for a thing of its own worn here (`sv_wear`), in the bar's square.
