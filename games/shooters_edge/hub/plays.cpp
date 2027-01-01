@@ -124,8 +124,9 @@ std::vector<ge::hub::HubGame> hub_plays() {
                  ? cl::play_files(files, map, net::game_listen_options(m->id), names, error, game)
                  : cl::watch_files(files, map, names, error, game);
     };
-    // The Play page plays a map on the game's own listen server: no map of a game with none.
-    if (m->listen.options != nullptr)
+    // The Play page plays a map on the game's own listen server: a game with none is only watched.
+    g.played_in_page = m->listen.options != nullptr;
+    if (g.played_in_page)
       g.map_shown = cl::map_playable;
     else
       g.map_shown = [](std::string_view) { return false; };

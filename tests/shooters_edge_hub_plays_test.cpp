@@ -49,6 +49,7 @@ TEST(every_game_whose_servers_are_asked_is_on_the_hub) {
                   row->own_folders.front() == pf::content_of(*pf::find_game(m->id)).base_dir,
               m->id);
     // The Play page lists only what a page can play: maps of a game with a listen server.
+    CHECK_MSG(row->played_in_page == (m->listen.options != nullptr), m->id);
     CHECK_MSG(row->map_shown("dm") == (m->listen.options != nullptr), m->id);
   }
 }
