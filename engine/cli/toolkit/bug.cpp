@@ -37,7 +37,7 @@ using core::json_str;
 namespace {
 
 constexpr size_t kTextMost = 6000;            // bytes of one part of a report
-constexpr size_t kLogMost = 4 * 1024 * 1024;  // bytes of a log's end that are read
+constexpr size_t kLogMost = size_t{4} << 20;  // bytes of a log's end that are read
 constexpr size_t kLogLines = 30;              // of its warnings and errors, how many are kept
 constexpr double kAlike = 0.5;                // as much of the title in an issue: the same bug?
 constexpr int kPages = 5;                     // of a hundred issues and pull requests each

@@ -103,7 +103,9 @@ size_t ipv4(std::string_view s, size_t at) {
     int value = 0, digits = 0;
     while (i < s.size() && digit(s[i]) && digits < 4) value = value * 10 + (s[i++] - '0'), digits++;
     if (digits == 0 || digits > 3 || value > 255) return 0;
-    if (part < 3 && (i >= s.size() || s[i++] != '.')) return 0;
+    if (part == 3) break;
+    if (i >= s.size() || s[i] != '.') return 0;
+    i++;
   }
   if (i < s.size() && (digit(s[i]) || alpha(s[i]))) return 0;
   if (i + 1 < s.size() && s[i] == '.' && digit(s[i + 1])) return 0;
@@ -196,6 +198,24 @@ bool secret_look(std::string_view w) {
              w, [](char c) { return digit(c) || alpha(c) || c == '+' || c == '/' || c == '='; });
 }
 
+// One word as a report may show it; `after_*` say what the word before it was.
+std::string masked_word(std::string_view w, bool after_secret, bool after_connect) {
+  const size_t sign = w.find_first_of("=:");
+  const size_t mark = w.find('@');
+  const bool hidden = w.starts_with('(') || w.find("(hidden") != w.npos;
+  if (w.empty() || w == "=" || hidden) return std::string(w);
+  if (after_secret && !sentence_word(w)) return "(hidden)";
+  if (after_connect && !sentence_word(w)) return "(address)";
+  if (sign != w.npos && sign + 1 < w.size() && secret_key(w.substr(0, sign)))
+    return std::string(w.substr(0, sign + 1)) + "(hidden)";
+  if (w.find("://") != w.npos || lowered(w.substr(0, 4)) == "www.") return "(link)";
+  if (mark != w.npos && mark > 0 && w.find('.', mark) != w.npos) return "(address)";
+  if (secret_look(w)) return "(hidden)";
+  // The bracket an address with a port stands in was passed over by the caller.
+  if (ipv6(w) || hostname(w)) return "(address)";
+  return std::string(w);
+}
+
 std::string mask_words(const std::string& s) {
   constexpr std::string_view kRound = "\"'`()[]<>{},;!?";
   std::string out;
@@ -217,31 +237,7 @@ std::string mask_words(const std::string& s) {
       last--;
     const std::string_view tail = w.substr(last);
     w = w.substr(0, last);
-    const size_t sign = w.find_first_of("=:");
-    const size_t mark = w.find('@');
-    const bool hidden = w.starts_with('(') || w.find("(hidden") != w.npos;
-    if (w.empty() || w == "=" || hidden) {
-      out += w;
-    } else if (after_secret && !sentence_word(w)) {
-      out += "(hidden)";
-    } else if (after_connect && !sentence_word(w)) {
-      out += "(address)";
-    } else if (sign != w.npos && sign + 1 < w.size() && secret_key(w.substr(0, sign))) {
-      out.append(w.substr(0, sign + 1)).append("(hidden)");
-    } else if (w.find("://") != w.npos || lowered(w.substr(0, 4)) == "www.") {
-      out += "(link)";
-    } else if (mark != w.npos && mark > 0 && w.find('.', mark) != w.npos) {
-      out += "(address)";
-    } else if (secret_look(w)) {
-      out += "(hidden)";
-    } else if (ipv6(w)) {
-      // The bracket an address with a port stands in was passed over above.
-      out += "(address)";
-    } else if (hostname(w)) {
-      out += "(address)";
-    } else {
-      out += w;
-    }
+    out += masked_word(w, after_secret, after_connect);
     // `"password" "x"`, `password = x`: the sign between is passed over.
     if (!w.empty() && w != "=") {
       after_secret = secret_key(w) && w.find_first_of("=:") == w.npos;

@@ -249,7 +249,8 @@ TEST(gh_is_asked_without_a_shell) {
   const fs::path gh = d.dir / "gh";
   std::ofstream(gh) << "#!/bin/sh\necho \"$#|$6\"\ncat \"$8\"\n";
   fs::permissions(gh, fs::perms::owner_all);
-  const std::string path = std::getenv("PATH");              // NOLINT(concurrency-mt-unsafe)
+  const char* was = std::getenv("PATH");  // NOLINT(concurrency-mt-unsafe)
+  const std::string path = was ? was : "/usr/bin:/bin";
   setenv("PATH", (d.dir.string() + ":" + path).c_str(), 1);  // NOLINT(concurrency-mt-unsafe)
   const std::string scratch = (d.dir / "scratch").string();
   const GithubAnswer a = ask_gh(scratch, "POST", "repos/x; echo $HOME", "{\"a\":\"$(id)\"}");
