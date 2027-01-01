@@ -2,7 +2,7 @@
 // (demo_finder.hpp).
 //
 // ge:summary Each game's recordings and sites opened without a window, searched, fetched and played
-// ge:keywords secli demos-find demos-fetch demos-play demos-sources GameDemos demos-found
+// ge:keywords secli demos-find demos-fetch demos-play demos-sources demos-found
 // ge:skill replay agent-interface
 // ge:test tests/shooters_edge_cli_demos_find_test.cpp
 #include "shooters_edge/cli/demo_finder.hpp"
@@ -409,7 +409,11 @@ int cmd_demos_find(gc::Ctx& ctx) {
       const gr::SiteReading how = cl::site_reading(std::string(g->game->id), {});
       return gr::read_site(w, site, why, &how);
     });
-    if (!good) return gc::refuse(ctx, 2, "--source=" + w + ": " + why, "secli demos sources");
+    if (!good) {
+      std::string said = "--source=";
+      said.append(w).append(": ").append(why);
+      return gc::refuse(ctx, 2, said, "secli demos sources");
+    }
   }
   for (const auto& g : games) {
     open_library(*g, sites_asked(ctx, *g));

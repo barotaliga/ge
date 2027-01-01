@@ -87,7 +87,7 @@ std::string day_text(int64_t day) {
 std::string on_days(const gr::AskedDate& d) {
   if (d.month != 0 || d.from > d.to) return {};
   std::string out;
-  constexpr int64_t kFirst = 0, kLast = 365 * 200;
+  constexpr int64_t kFirst = 0, kLast = int64_t{365} * 200;
   if (d.from > kFirst) out = "timestamp.gte." + day_text(d.from - 1);
   if (d.to < kLast) out += (out.empty() ? "" : ",") + ("timestamp.lt." + day_text(d.to + 1));
   return out;
@@ -187,8 +187,13 @@ std::string hub_question(const HubWay& way, std::string_view typed, int64_t toda
     if (i + 2 < words.size() && side(words[i]) && versus(words[i + 1]) && side(words[i + 2])) {
       const std::string a = as_value(words[i].text), b = as_value(words[i + 2].text);
       // Two teams, two players, or a team's name on one side and a player's on the other.
-      ask("team_names.cs.{" + a + "," + b + "},and(" + plays(a) + "," + plays(b) + "),and(" +
-          of_team(a) + "," + plays(b) + "),and(" + plays(a) + "," + of_team(b) + ")");
+      const std::string pa = plays(a), pb = plays(b), ta = of_team(a), tb = of_team(b);
+      std::string who = "team_names.cs.{";
+      who.append(a).append(",").append(b).append("},and(");
+      who.append(pa).append(",").append(pb).append("),and(");
+      who.append(ta).append(",").append(pb).append("),and(");
+      who.append(pa).append(",").append(tb).append(")");
+      ask(who);
       i += 2;
       continue;
     }

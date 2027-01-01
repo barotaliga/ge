@@ -28,7 +28,8 @@
 //
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
 // ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
-// ge:keywords tell_library player_names recording_reader read_recording demo_folders pause page_story recordings-setup hands
+// ge:keywords tell_library player_names recording_reader read_recording demo_folders pause
+// ge:keywords page_story recordings-setup hands
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once

@@ -3,7 +3,7 @@
 // fetched and the window's command for it; a demo whose map is not there said before it starts;
 // and a question nothing fits answered with nothing.
 //
-// ge:summary Test: secli finds demos here and at a hub, fetches one, and says what one needs to play
+// ge:summary Test: secli finds demos here and at a hub, fetches one, says what one needs to play
 // ge:keywords test secli demos-find demos-fetch demos-play demos-sources versus map-missing
 // ge:skill agent-interface replay testing
 #include <atomic>
@@ -184,8 +184,9 @@ TEST(demos_are_found_by_what_they_are_here_and_at_a_source) {
   const std::string relay = "relay" + site.address().substr(3);
   CHECK_MSG(d.run({"demos", "find", "9 vs dr", "--source=" + relay}) == 0, d.out);
   CHECK_MSG(d.number("found") == 1 && d.text("demos.0.name").ends_with("x9vsdr8.mvd"), d.out);
-  CHECK_MSG(d.text("demos.0.fits") == "within the file's name" && d.text("sources.0.source") == relay,
-            d.out);
+  CHECK_MSG(
+      d.text("demos.0.fits") == "within the file's name" && d.text("sources.0.source") == relay,
+      d.out);
 
   CHECK_MSG(d.run({"demos", "sources", "remove", site.address(), "--game=quake"}) == 0, d.out);
   CHECK_MSG(d.run({"demos", "sources"}) == 0 && d.j.count("result.sources.0.source") == 0, d.out);
