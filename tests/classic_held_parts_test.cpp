@@ -220,3 +220,51 @@ TEST(a_figure_of_three_parts_is_baked_into_one_models_runs) {
   // A figure the files lack: no reason.
   CHECK(!ge::classic::figure_parts(f, "nobody", m, error));
 }
+
+TEST(a_body_of_light_alone_is_drawn_and_a_mask_cuts_no_holes) {
+  // His torso only adds light, half its picture dark; his legs' fourth channel is a mask; his head
+  // has a sheen laid under his own picture.
+  auto in = ct::q3_figure_fixture("sarge");
+  const std::string dir = "models/players/sarge/";
+  const auto lay = [&](const std::string& name, const ge::assets::Image& img) {
+    for (auto& [file, bytes] : in)
+      if (file == dir + name) bytes = ge::assets::encode_tga(img);
+  };
+  const auto plain = [](uint8_t grey, uint8_t alpha) {
+    ge::assets::Image img = picture(8, 8, grey);
+    for (size_t i = 3; i < img.rgba.size(); i += 4) img.rgba[i] = alpha;
+    return img;
+  };
+  ge::assets::Image light = plain(0, 255);
+  for (size_t i = 0; i < light.rgba.size() / 2; ++i)
+    if (i % 4 != 3) light.rgba[i] = 150;
+  lay("torso.tga", light);
+  lay("legs.tga", plain(90, 40));
+  lay("face.tga", plain(210, 255));
+  in.push_back({dir + "sheen.tga", ge::assets::encode_tga(plain(30, 255))});
+  const std::string script = dir + "torso\n{\n{\nmap " + dir + "torso.tga\nblendfunc add\n}\n}\n" +
+                             dir + "face\n{\n{\nmap " + dir + "sheen.tga\n}\n{\nmap " + dir +
+                             "face.tga\nblendfunc blend\n}\n}\n";
+  in.push_back({"scripts/models.shader", {script.begin(), script.end()}});
+  ct::SearchPath f;
+  std::string error;
+  CHECK_MSG(ct::add_archive(f, "pak0.pk3", ge::vfs::write_stored_zip(in), error), error);
+  const ct::MaterialSet set = ct::open_materials(f, {});
+  ct::OpenedModel m;
+  CHECK_MSG(ge::classic::figure_parts(f, "sarge", m, error, &set.book), error);
+  CHECK(m.skins.size() == 1);
+  if (m.skins.empty()) return;
+  int lit = 0, cut = 0, legs = 0, face = 0, sheen = 0, through = 0;
+  const std::vector<uint8_t>& px = m.skins[0].rgba;
+  for (size_t i = 0; i + 3 < px.size(); i += 4) {
+    lit += px[i] == 150 && px[i + 3] == 255;
+    cut += px[i] == 0 && px[i + 3] == 0;
+    legs += px[i] == 90 && px[i + 3] == 255;
+    through += px[i] == 90 && px[i + 3] != 255;
+    face += px[i] == 210;
+    sheen += px[i] == 30;
+  }
+  CHECK_MSG(lit > 0 && cut > 0, std::to_string(lit) + " lit, " + std::to_string(cut) + " cut");
+  CHECK(legs > 0 && through == 0);
+  CHECK(face > 0 && sheen == 0);
+}

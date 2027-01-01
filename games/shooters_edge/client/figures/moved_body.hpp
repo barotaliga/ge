@@ -20,13 +20,15 @@ namespace shooters_edge::client {
 struct MovedBody {
   ge::face::Expression face;
   std::vector<ge::ragdoll::Bent> limbs;
+  bool arms_hang = false;  // nothing in its hands (with_arms_hung)
 };
 
 // Null when nothing of it is moved.
 inline std::shared_ptr<const MovedBody> moved_body(const ge::face::Expression& face,
-                                                   const std::vector<ge::ragdoll::Bent>& limbs) {
-  if (ge::face::still(face) && limbs.empty()) return nullptr;
-  return std::make_shared<const MovedBody>(MovedBody{face, limbs});
+                                                   const std::vector<ge::ragdoll::Bent>& limbs,
+                                                   bool arms_hang = false) {
+  if (ge::face::still(face) && limbs.empty() && !arms_hang) return nullptr;
+  return std::make_shared<const MovedBody>(MovedBody{face, limbs, arms_hang});
 }
 
 }  // namespace shooters_edge::client

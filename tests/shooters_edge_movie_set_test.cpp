@@ -149,6 +149,34 @@ TEST(a_staged_figure_wears_the_films_face_and_limbs) {
   CHECK(told.moved->limbs.size() == 1 && told.moved->limbs[0].side == 1);
 }
 
+TEST(a_player_holds_his_games_first_weapon_until_the_film_says_otherwise) {
+  cl::ReadCast c = cast();
+  c.cast.figures[0].holds = "shotgun";
+  c.cast.figures[0].arms_hang = true;
+  c.clips[0].push_back({.name = "rockrun", .first = 6, .count = 6, .loops = true});
+  c.clips[0].push_back({.name = "axstnd", .first = 17, .count = 6, .loops = true});
+  c.cast.shots.push_back({.name = "axe", .vwep = 1, .stands = "axstnd", .runs = "axrun"});
+  c.cast.shots.push_back({.name = "shotgun", .vwep = 2});
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  wait 1\n"
+          "  ann holds axe\n  wait 1\n  ann holds nothing\n  wait 1\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const auto at = [&](double t) {
+    return set.frame(plan, gm::moment_at(plan, t), t - 0.1, -1, {}, heard).players[0];
+  };
+  const std::vector<std::string>& list = set.level().vweps;
+  const cl::DemoEntity first = at(0.5), axe = at(1.5), none = at(2.5);
+  CHECK(list[static_cast<size_t>(first.vwep)] == "w_shot" && first.face.moved == nullptr);
+  CHECK(first.frame >= 12 && first.frame < 17);
+  CHECK(list[static_cast<size_t>(axe.vwep)] == "w_axe");
+  CHECK(axe.frame >= 17 && axe.frame < 23);  // as an axe is carried
+  CHECK(list[static_cast<size_t>(none.vwep)] == "-" && none.face.moved != nullptr);
+}
+
 TEST(a_rocket_flies_then_bursts_once) {
   const cl::ReadCast c = cast();
   gm::Plan plan;

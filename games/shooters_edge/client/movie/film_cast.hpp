@@ -37,7 +37,13 @@ struct FilmFigure {
   float attack_frame = -1;                // the same of what it does as it fires
   float eyes = 22;                        // over its place as it stands, units: its face
   int skin = 0;
-  std::string idle{};       // the clip it stands in; "": the first `stand`
+  std::string idle{};  // the clip it stands in; "": the first `stand`
+  // A player's: what he holds when the film does not say (his game's first weapon). With `nothing`
+  // the clips he stands and runs in with his arms down ("": as armed), or that they are let
+  // down whatever the clip (figures/moved_face.hpp, with_arms_hung).
+  std::string holds{};
+  std::string empty_stands{}, empty_runs{};
+  bool arms_hang = false;
   bool upper_free = false;  // its body does one thing while its legs do another
   // How it can die (read_cast fills both, or the game's own `read`): as a limp body, its bones
   // known (corpse marks); blown to pieces.
@@ -76,7 +82,12 @@ struct FilmShot {
   std::string name{};     // as `holds` says it
   std::string home{};     // as a figure's
   std::string carried{};  // the model of it in a figure's hand, as the server lists it; "": none
-  std::string clip{};     // what a player does as it fires; "": the first of those it has
+  // In the first family's hands the weapon's place on the visible weapons' list (`kFixedVweps`); 0:
+  // none of them.
+  int vwep = 0;
+  std::string clip{};  // what a player does as it fires; "": the first of those it has
+  // The clips he stands and runs in with it, by their first letters; "": his figure's.
+  std::string stands{}, runs{};
   std::string missile{};  // the model that flies; "": it lands at once
   float speed = 1000;
   int bits = 0;  // the missile's effect bits

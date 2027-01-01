@@ -676,9 +676,13 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
         if (load.caches != nullptr && s < opened.maps.size() && opened.maps[s].any())
           m.own_maps.emplace_back(uint32_t(morphs.size() - 1), opened.maps[s]);
       }
-      make_up_kind(k, morphs[k.first], model, guest_file(name), kept_as, load.memo,
+      // The visible weapons' body is the figure without its gun: made up by the same marks.
+      const std::string_view figure_file = vwep && i == vwep_at && !own_player.empty()
+                                               ? std::string_view(own_player)
+                                               : guest_file(name);
+      make_up_kind(k, morphs[k.first], model, figure_file, kept_as, load.memo,
                    from_own && !item ? load.own_figure : nullptr);
-      if (!from_own) give_face(k, morphs[k.first], model, guest_file(name));
+      if (!from_own) give_face(k, morphs[k.first], model, figure_file);
       if (k.effect == "monster.gun") quiet_flash(model, k, std::span(morphs).subspan(k.first));
       if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
         // Another game's model has its enhanced copies in that game's cache.

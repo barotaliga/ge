@@ -125,6 +125,8 @@ void q2_film_cast(FilmCast& cast) {
                           .run = 300,
                           .attack_frame = 46,
                           .eyes = 22,
+                          .holds = "blaster",
+                          .arms_hang = true,
                           .torn = ge::classic::q2_gibs::kTornApart});
   for (const ge::classic::roster::Kind& k : ge::classic::roster::kKinds) {
     if (k.model == nullptr || !std::string_view(k.model).ends_with(".md2")) continue;

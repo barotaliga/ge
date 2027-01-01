@@ -16,6 +16,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/figure_art.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
 #include "shooters_edge/games/q1/defs/q1_monster_deaths.hpp"
@@ -102,7 +103,32 @@ bool q1_open_guest(const ge::classic::content::SearchPath& files, const GuestLoo
                    const std::string& file, ge::classic::content::OpenedModel& out,
                    std::string& error) {
   namespace gc = ge::classic::content;
-  if (!gc::open_model(files, file, out, error)) return false;
+  // A player's body has no gun of its own here: what he holds is a model beside it (`w_...`), made
+  // from the pack where it has none.
+  const bool carried = file.starts_with("progs/w_");
+  if (carried || file == "progs/player.mdl") {
+    gc::OpenedModel figure;
+    ge::classic::FigureParts parts;
+    const auto open = [&](std::string_view at, ge::morph::Model& model) {
+      gc::OpenedModel o;
+      std::string why;
+      if (!gc::open_model(files, std::string(at), o, why) || o.form != gc::ModelForm::morph)
+        return false;
+      model = std::move(o.morph);
+      return true;
+    };
+    if (!gc::open_model(files, "progs/player.mdl", figure, error)) return false;
+    out = {};
+    out.form = gc::ModelForm::morph;
+    if (figure.form != gc::ModelForm::morph || !ge::classic::figure_parts(figure.morph, parts) ||
+        !ge::classic::vwep_stand_in(carried ? std::string_view(file) : "progs/vwplayer.mdl",
+                                    figure.morph, parts, open, out.morph)) {
+      if (carried) return false;
+      out = std::move(figure);
+    }
+  } else if (!gc::open_model(files, file, out, error)) {
+    return false;
+  }
   std::vector<uint8_t> store;
   const gc::Profile* const quake = gc::find_profile("q1");
   int top = -1, bottom = -1;
@@ -123,6 +149,9 @@ void q1_film_cast(FilmCast& cast) {
                           .run_frame = 6,       // with a gun
                           .attack_frame = 113,  // a shotgun fired
                           .eyes = 22,
+                          .holds = "shotgun",
+                          .empty_stands = "axstnd",
+                          .empty_runs = "axrun",
                           .torn = "player/udeath.wav"});
   for (const ge::classic::Q1MonsterKind& k : ge::classic::kQ1Monsters) {
     if (k.model.empty() || cast.figure(stem(k.model)) != nullptr) continue;
@@ -156,23 +185,43 @@ void q1_film_cast(FilmCast& cast) {
   const DemoEffect blast = effect(DemoEffectKind::explosion, 3);
   const auto pellets = [](int n) { return effect(DemoEffectKind::gunshot, 2, n); };
   cast.shots = {
-      {.name = "axe", .clip = "axatt", .lands = pellets(0), .sound = "weapons/ax1.wav"},
-      {.name = "shotgun", .clip = "shotatt", .lands = pellets(6), .sound = "weapons/guncock.wav"},
+      {.name = "axe",
+       .carried = "#w_axe.mdl",
+       .vwep = 1,
+       .clip = "axatt",
+       .stands = "axstnd",
+       .runs = "axrun",
+       .lands = pellets(0),
+       .sound = "weapons/ax1.wav"},
+      {.name = "shotgun",
+       .carried = "#w_shot.mdl",
+       .vwep = 2,
+       .clip = "shotatt",
+       .lands = pellets(6),
+       .sound = "weapons/guncock.wav"},
       {.name = "supershotgun",
+       .carried = "#w_shot2.mdl",
+       .vwep = 3,
        .clip = "shotatt",
        .lands = pellets(14),
        .sound = "weapons/shotgn2.wav"},
       {.name = "nailgun",
+       .carried = "#w_nail.mdl",
+       .vwep = 4,
        .clip = "nailatt",
        .missile = "progs/spike.mdl",
        .lands = effect(DemoEffectKind::spike, 0),
        .sound = "weapons/rocket1i.wav"},
       {.name = "supernailgun",
+       .carried = "#w_nail2.mdl",
+       .vwep = 5,
        .clip = "nailatt",
        .missile = "progs/s_spike.mdl",
        .lands = effect(DemoEffectKind::spike, 1),
        .sound = "weapons/spike2.wav"},
       {.name = "grenadelauncher",
+       .carried = "#w_rock.mdl",
+       .vwep = 6,
        .clip = "rockatt",
        .missile = "progs/grenade.mdl",
        .speed = 600,
@@ -180,12 +229,16 @@ void q1_film_cast(FilmCast& cast) {
        .sound = "weapons/grenade.wav",
        .lands_sound = "weapons/r_exp3.wav"},
       {.name = "rocketlauncher",
+       .carried = "#w_rock2.mdl",
+       .vwep = 7,
        .clip = "rockatt",
        .missile = "progs/missile.mdl",
        .lands = blast,
        .sound = "weapons/sgun1.wav",
        .lands_sound = "weapons/r_exp3.wav"},
       {.name = "lightning",
+       .carried = "#w_light.mdl",
+       .vwep = 8,
        .clip = "light",
        .lands = effect(DemoEffectKind::beam, kLightningCode),
        .beam = true,

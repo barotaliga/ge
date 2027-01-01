@@ -75,8 +75,10 @@ void track_frame(FrameTrack& tr, int frame, double t, int& from, float& f, doubl
 void lerp_models(ModelLerp& l, std::span<LerpModel> placed, double t, const ModelLerpClock& clock,
                  const ModelLerpSwitches& on) {
   const bool moves = on.moves && clock.moves;
-  // A cut: the picture's clock run back (a seek, a new demo) or the state's (a new map).
-  if (t < l.last_t || (moves && clock.state_s < l.last_state)) l.tracks.clear();
+  // A cut: the picture's clock run back (a seek, a new demo) or far on (a film's
+  // stills), or the state's (a new map).
+  if (t < l.last_t || t - l.last_t > kMostGap || (moves && clock.state_s < l.last_state))
+    l.tracks.clear();
   const bool fresh_state = moves && clock.state_s != l.last_state;
   const uint32_t before = l.calls++;
   for (LerpModel& p : placed) {

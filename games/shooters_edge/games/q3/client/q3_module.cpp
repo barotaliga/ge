@@ -17,6 +17,7 @@
 #include "shooters_edge/client/demos/demo_metadata.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/games/q3/client/q3_adapter.hpp"
+#include "shooters_edge/games/q3/client/q3_corpse_marks.hpp"
 #include "shooters_edge/games/q3/client/q3_cvars.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_fx.hpp"
@@ -141,6 +142,7 @@ const ClientModule q3_client_module{
     .team_mates = &team_mates,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,
+    .corpse_marks = &q3_file_marks,
     .front_face = &q3_front_face,
     // Its figures carry the eye 26 over the origin and their head on a tag of its own, so only the
     // neck's bend matters: the torso's neck ends 8 under the eye.

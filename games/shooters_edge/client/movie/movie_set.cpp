@@ -16,6 +16,7 @@
 
 #include "server/hosted.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
+#include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/figures/front_face.hpp"
 #include "shooters_edge/client/figures/guest_model.hpp"
@@ -100,6 +101,25 @@ ToldFace face(const gm::Plan& plan, const gm::ActorMoment& a, double t) {
 }
 
 double clip_length(const FilmClip& c) { return c.seconds > 0 ? c.seconds : c.count * kFilmFrameS; }
+
+// What is in `f`'s hands: what the film says, else its game's first weapon; null: nothing.
+const FilmShot* held_by(const FilmCast& cast, const FilmFigure* f, const std::string* said) {
+  if (said == nullptr) return nullptr;
+  const bool told = !said->empty() || f == nullptr;
+  return cast.shot(told ? *said : f->holds, f != nullptr ? std::string_view(f->home) : "");
+}
+
+// Whether `a`'s arms are only carried along by what its legs do: a wave or a taunt is the arms'
+// own.
+bool idle_arms(std::span<const FilmClip> clips, const gm::ActorMoment& a) {
+  const int is = a.upper.clip >= 0 ? a.upper.clip : a.legs.clip;
+  if (is < 0 || static_cast<size_t>(is) >= clips.size()) return true;
+  constexpr std::string_view kLegs[] = {"stand", "idle", "walk", "run",  "back",
+                                        "swim",  "jump", "land", "turn", "crouch"};
+  return std::ranges::any_of(kLegs, [&](std::string_view w) {
+    return clips[static_cast<size_t>(is)].name.starts_with(w);
+  });
+}
 
 // The name a guest's figure is on the model list by: dressed for a player, else its plain file.
 // A weapon that is no file of its figure's own folder is made into the figure.
@@ -292,6 +312,10 @@ MovieSet::MovieSet(const ReadCast& cast, const DemoState& level, bool pitch_down
   base_ = std::max<int>(static_cast<int>(level_.entities.size()),
                         static_cast<int>(level_.players.size()) + 1);
   level_.entities.resize(static_cast<size_t>(base_));
+  if (cast_.cast.put == nullptr && level_.format != DemoFormat::q2) {  // what its players carry
+    level_.vweps.assign(ge::classic::kFixedVweps.begin(), ge::classic::kFixedVweps.end());
+    level_.vweps.emplace_back("-");  // nothing: the body alone
+  }
 }
 
 void MovieSet::bare(Lift lift) {
@@ -322,7 +346,8 @@ void MovieSet::prepare(const gm::Plan& plan) {
     if (s == nullptr) return;
     if (s->home.empty() && cast_.cast.put != nullptr) return;  // it draws its own
     if (!s->missile.empty()) model(s->missile);
-    if (!s->carried.empty() && s->home.empty()) model(s->carried);
+    if (level_.format == DemoFormat::q2 && !s->carried.empty() && s->home.empty())
+      model(s->carried);
   };
   for (const gm::ActorTrack& a : plan.actors) {
     if (a.player || a.who == nullptr) continue;
@@ -330,7 +355,7 @@ void MovieSet::prepare(const gm::Plan& plan) {
     if (f != nullptr && !f->home.empty()) {
       model(guest_body(*f, *a.who, nullptr));
       for (const gm::Held& h : a.held) {
-        const FilmShot* const s = cast_.cast.shot(h.thing, f->home);
+        const FilmShot* const s = held_by(cast_.cast, f, &h.thing);
         model(guest_body(*f, *a.who, s));
         if (const std::string w = guest_weapon(*f, *a.who, s); !w.empty()) model(w);
       }
@@ -339,7 +364,8 @@ void MovieSet::prepare(const gm::Plan& plan) {
     } else if (!a.who->model.empty()) {
       model(a.who->model);
     }
-    for (const gm::Held& h : a.held) shot(h.thing, f);
+    for (const gm::Held& h : a.held)
+      shot(h.thing.empty() && f != nullptr ? std::string_view(f->holds) : h.thing, f);
     if (f != nullptr && (cast_.cast.put == nullptr || !f->home.empty()))
       for (const gm::Death& d : a.deaths)
         if (d.how == gm::Death::How::gibbed)
@@ -432,8 +458,16 @@ DemoEntity& MovieSet::entity(int id) {
   return e;
 }
 
-void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, int& slot,
+void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& now, double t, int& slot,
                       const Trace& clear) {
+  // In the very picture it is blown apart it is whole yet, what it holds too: its pieces start as
+  // its body, which would stand there with empty hands.
+  constexpr double kWholeS = 1.0 / 240;
+  gm::ActorMoment whole{};
+  const bool still =
+      now.dead != nullptr && now.dead->how == gm::Death::How::gibbed && now.dead_s < kWholeS;
+  if (still) whole = now, whole.dead = nullptr;
+  const gm::ActorMoment& a = still ? whole : now;
   const gm::ActorTrack& track = plan.actors[static_cast<size_t>(a.actor)];
   const gm::ActorLine* const who = track.who;
   // The dead fire no more: what it did is as it was when it died.
@@ -441,8 +475,10 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
   const float lift = lift_ != nullptr && who != nullptr ? lift_(*who) : 0;
   const FilmFigure* const f = who != nullptr ? cast_.cast.figure(who->figure) : nullptr;
   const bool guest_of = f != nullptr && !f->home.empty();
-  const FilmShot* const held =
-      a.holds == nullptr ? nullptr : cast_.cast.shot(*a.holds, guest_of ? f->home : std::string());
+  const FilmShot* const held = held_by(cast_.cast, f, a.holds);
+  const bool arms_hang =
+      f != nullptr && f->player && f->arms_hang && held == nullptr && a.dead == nullptr &&
+      idle_arms(cast_.clips[static_cast<size_t>(f - cast_.cast.figures.data())], a);
   if (cast_.cast.put != nullptr && !guest_of) {
     if (who == nullptr) return;
     FilmBody b;
@@ -462,7 +498,7 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
     b.legs = a.legs.clip, b.upper = a.upper.clip, b.upper_s = a.upper.at_s;
     b.moving = a.moving;
     b.death = told(plan, a, bodies_);
-    if (a.dead == nullptr) b.moved = moved_body(a.face, a.limbs);
+    if (a.dead == nullptr) b.moved = moved_body(a.face, a.limbs, arms_hang);
     if (a.dead != nullptr && b.death.told()) {
       b.origin = map_place(a.dead->pos);
       b.origin.z += lift;
@@ -526,6 +562,16 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
         clip_s = age;
       }
     }
+    // The step this weapon, or none, is carried in.
+    if (f->player && a.dead == nullptr && clip >= 0) {
+      const int runs = track.figure != nullptr ? track.figure->clip(track.figure->run.clip) : -1;
+      const std::string& stands = held != nullptr ? held->stands : f->empty_stands;
+      const std::string& running = held != nullptr ? held->runs : f->empty_runs;
+      const std::string& as = clip == idle ? stands : clip == runs ? running : "";
+      const int other = as.empty() ? -1 : film_clip(*clips, -1, as);
+      if (other >= 0)
+        clip = other, clip_s = std::fmod(clip_s, clip_length((*clips)[static_cast<size_t>(other)]));
+    }
     // Nothing in his hands: the same step with them hanging, where his model has it.
     if (guest_of && f->player && held == nullptr && a.dead == nullptr && clip >= 0) {
       const std::string empty = "empty" + (*clips)[static_cast<size_t>(clip)].name;
@@ -556,6 +602,13 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
   }
   if (a.dead == nullptr) body.face = face(plan, a, t);
   if (f != nullptr && f->player) body.face.pitch *= 2.0f / 3;  // the rest his body leans
+  if (arms_hang) {
+    body.face.moved = moved_body(a.face, a.limbs, true);
+    body.face.told = true;
+  }
+  if (f != nullptr && f->player && !level_.vweps.empty())
+    body.vwep = held != nullptr && a.dead == nullptr ? held->vwep
+                                                     : static_cast<int>(level_.vweps.size()) - 1;
   if (flash && level_.format != DemoFormat::q2 && !(guest_of && f->home == "q2"))
     body.effects |= kFlashBit;
   if (guest_of) {

@@ -79,7 +79,7 @@ class MovieSet {
 
  private:
   int model(const std::string& name);
-  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& a, double t, int& slot,
+  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& now, double t, int& slot,
               const Trace& clear);
   void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
             const ge::shooter::Vec3f& place, const Trace& clear);

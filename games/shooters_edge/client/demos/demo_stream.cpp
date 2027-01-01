@@ -92,7 +92,7 @@ std::string map_of_model(const std::string& model) {
 std::span<const std::string> demo_vweps(const DemoState& s) {
   static const std::vector<std::string> kFixed(ge::classic::kFixedVweps.begin(),
                                                ge::classic::kFixedVweps.end());
-  if (s.format == DemoFormat::multiview) return kFixed;
+  if (s.format == DemoFormat::multiview && s.vweps.empty()) return kFixed;
   return s.vweps;
 }
 

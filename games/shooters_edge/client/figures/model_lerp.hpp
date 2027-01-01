@@ -30,7 +30,8 @@
 // | another model on the entity, or its warp (a spawn, a teleport) | a new thing, not a move |
 // | a move over `kSnapUnits` in one state | a teleport, a respawn |
 // | two states over `kMostGap` apart | a stall: the newest as read |
-// | the picture's clock running back (a seek), the state's clock running back (a new map) | a cut |
+// | the picture's clock running back (a seek) or over `kMostGap` on (stills of a film), the state's
+// clock running back (a new map) | a cut |
 //
 // ge:summary Models drawn between their frames: animation blended, live places one frame behind
 // ge:keywords model-lerp lerp_models r_lerpmodels r_lerpmove interpolation frame-lerp jittery

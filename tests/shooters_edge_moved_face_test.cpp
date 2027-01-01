@@ -16,8 +16,10 @@
 
 #include "check.hpp"
 #include "face/sample.hpp"
+#include "ragdoll/marks.hpp"
 #include "shooters_edge/games/q1/client/q1_front_faces.hpp"
 #include "shooters_edge/games/q2/client/q2_front_faces.hpp"
+#include "shooters_edge/games/q3/client/q3_corpse_marks.hpp"
 #include "shooters_edge/games/q3/client/q3_front_faces.hpp"
 #include "shooters_edge_fallen_support.hpp"
 
@@ -138,6 +140,46 @@ TEST(what_a_hand_holds_goes_with_the_bent_arm) {
   CHECK(!cl::bend_limbs(body, {}, at, normals));
   CHECK(
       std::ranges::equal(at, stood, [](const Vec3& a, const Vec3& b) { return apart(a, b) == 0; }));
+}
+
+TEST(empty_hands_are_let_down_and_a_told_arm_is_left_alone) {
+  const cl::Makeup& body = *ge::test::man().makeup;
+  const std::vector<Vec3> stood(ge::test::man().mesh.at.begin(),
+                                ge::test::man().mesh.at.begin() + ge::test::man().mesh.verts);
+  // Each hand held out before him first.
+  std::vector<rd::Bent> out;
+  for (const int side : {-1, 1})
+    out.push_back({.part = rd::PartKind::forearm, .side = side, .flex = std::numbers::pi / 2});
+  std::vector<Vec3> held = stood, normals;
+  CHECK(cl::bend_limbs(body, out, held, normals));
+  for (const int side : {-1, 1}) {
+    const std::vector<rd::Bent> hung = cl::with_arms_hung(body, {}, held);
+    CHECK(!hung.empty());
+    std::vector<Vec3> at = held;
+    cl::HandWay hand;
+    CHECK(cl::bend_limbs(body, hung, at, normals, side, &hand));
+    CHECK(hand.to.z < hand.from.z - 1);  // down from where the frame held it
+  }
+  // An arm the film bends is the film's.
+  const std::vector<rd::Bent> mine = {
+      {.part = rd::PartKind::forearm, .side = 1, .flex = std::numbers::pi / 3}};
+  int of_mine = 0;
+  for (const rd::Bent& b : cl::with_arms_hung(body, mine, held)) of_mine += b.side == 1 ? 1 : 0;
+  CHECK(of_mine == 1);
+}
+
+TEST(every_figure_of_quake_iii_marked_by_hand_reads) {
+  for (const char* m :
+       {"slash", "doom", "razor", "visor", "tim", "anarki", "grunt", "keel", "orbb", "xaero"}) {
+    const std::string file = "models/players/" + std::string(m) + "/lower.md3";
+    for (const std::string_view text : {cl::q3_corpse_marks(m), cl::q3_file_marks(file)}) {
+      const rd::MarksRead read = rd::read_marks(text);
+      CHECK_MSG(read.ok, std::string(m) + ": " + read.error);
+    }
+  }
+  // One whose shape says it, and what is no player's.
+  CHECK(cl::q3_file_marks("models/players/sarge/lower.md3").empty());
+  CHECK(cl::q3_file_marks("models/weapons2/shotgun/shotgun.md3").empty());
 }
 
 TEST(every_games_marks_read) {

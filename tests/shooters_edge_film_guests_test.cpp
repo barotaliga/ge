@@ -55,25 +55,25 @@ cl::ReadCast cast() {
 }
 
 void plan_of(const cl::ReadCast& c, gm::Plan& plan,
-             const std::string& does = "  bo fires at ann\n  wait 3\n") {
+             const std::string& does = "  bo fires at ann\n  wait 3\n",
+             const std::string& holds = "holds rocketlauncher ") {
   gm::Stage stage;
   stage.axes = gm::Axes::z_up;
   stage.unit_m = 0.025;
   cl::stage_cast(c, stage);
   gm::Script script;
   std::vector<gm::Problem> problems;
-  const bool ok =
-      gm::read_script(
-          std::string("map halls\n"
-                      "actor ann figure player at 0 0 24 facing 0\n"
-                      "actor bo figure quake2:player skin male/grunt holds rocketlauncher "
-                      "at 300 0 24 facing 180\n"
-                      "actor big figure tank at 500 0 24 facing 180\n"
-                      "camera c at -200 0 60 looks at ann\n"
-                      "scene \"s\"\n  cut to c\n  wait 1\n") +
-              does,
-          script, problems) &&
-      gm::make_plan(std::move(script), std::move(stage), plan, problems);
+  const bool ok = gm::read_script(std::string("map halls\n"
+                                              "actor ann figure player at 0 0 24 facing 0\n"
+                                              "actor bo figure quake2:player skin male/grunt " +
+                                              holds +
+                                              "at 300 0 24 facing 180\n"
+                                              "actor big figure tank at 500 0 24 facing 180\n"
+                                              "camera c at -200 0 60 looks at ann\n"
+                                              "scene \"s\"\n  cut to c\n  wait 1\n") +
+                                      does,
+                                  script, problems) &&
+                  gm::make_plan(std::move(script), std::move(stage), plan, problems);
   CHECK_MSG(ok, gm::problem_text(problems));
 }
 
@@ -138,6 +138,20 @@ TEST(a_guest_stands_as_an_entity_of_his_own_game_with_his_weapon) {
   CHECK(bo->guest == "q2" && gun->guest == "q2" && big->guest == "q2");
   CHECK(gun->origin.x == bo->origin.x);
   CHECK(gun->frame == bo->frame);
+}
+
+TEST(a_guest_the_film_gives_nothing_holds_his_games_first_weapon) {
+  cl::ReadCast c = cast();
+  c.cast.figures[1].holds = "blaster";
+  c.cast.shots.push_back({.name = "blaster", .carried = "#weapon.mdl"});
+  c.cast.shots.push_back({.name = "quake2:blaster", .home = "q2", .carried = "#w_blaster.md2"});
+  gm::Plan plan;
+  plan_of(c, plan, "  wait 1\n", "");
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& now = set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard);
+  CHECK(guest_with(now, "players/male/w_blaster.md2") != nullptr);
 }
 
 TEST(a_guest_with_nothing_in_his_hands_lets_them_hang) {

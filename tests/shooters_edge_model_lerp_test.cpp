@@ -66,6 +66,10 @@ TEST(a_frame_change_is_blended_over_the_frames_time) {
   cl::lerp_models(l, v, 0.61, {}, kFrames);
   CHECK(v[0].frame_from == -1);
   // A change after a long hold takes the last pace (40 ms), not the hold.
+  for (double t = 0.8; t < 1.95; t += 0.2) {
+    v = {thing(40, 2)};
+    cl::lerp_models(l, v, t, {}, kFrames);
+  }
   v = {thing(40, 3)};
   cl::lerp_models(l, v, 2.0, {}, kFrames);
   v = {thing(40, 3)};
@@ -98,6 +102,11 @@ TEST(a_new_model_a_warp_or_a_gap_is_never_blended) {
   v = {thing(40, 8)};
   v[0].modelindex = 4;
   cl::lerp_models(l, v, 0.01, {}, kFrames);
+  CHECK(v[0].frame_from == -1);
+  // So does a jump on, as from one still of a film to the next.
+  v = {thing(40, 9)};
+  v[0].modelindex = 4;
+  cl::lerp_models(l, v, 2.0, {}, kFrames);
   CHECK(v[0].frame_from == -1);
 }
 

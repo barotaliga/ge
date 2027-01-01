@@ -58,8 +58,9 @@ TEST(empty_hands_hang_and_a_weapon_is_held_up) {
   CHECK(torso(cast, rail, -1) == gc::kQ3TorsoStand);
   CHECK(torso(cast, rail, 0.1) == gc::kQ3TorsoAttack);
   if (fist != nullptr) CHECK(torso(cast, fist, -1) == gc::kQ3TorsoStand2);
-  CHECK(torso(cast, nullptr, -1) == gc::kQ3TorsoDrop);
-  CHECK(torso(cast, nullptr, 0.1) == gc::kQ3TorsoDrop);
+  // With nothing he stands as ever, and the film lets his arms down for him.
+  CHECK(torso(cast, nullptr, -1) == gc::kQ3TorsoStand);
+  CHECK(torso(cast, nullptr, 0.1) == gc::kQ3TorsoStand);
 }
 
 TEST(a_recording_gives_a_film_the_players_nobody_watched) {

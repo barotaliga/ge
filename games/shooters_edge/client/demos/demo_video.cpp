@@ -208,6 +208,7 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     p.frame = e.frame;
     p.skin = e.skin;
     p.effects = e.effects;
+    p.vwep = e.vwep;
     p.alpha = e.alpha;
     // Quake II's items on other rules turn as its own do; a guest's bits say so themselves.
     p.turns_as_q2 = !q2 && e.guest.empty();

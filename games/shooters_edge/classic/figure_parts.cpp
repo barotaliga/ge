@@ -32,7 +32,6 @@ struct Run {
   const char* name;
   int32_t legs, torso;
   bool torso_drives;
-  bool torso_ends = false;  // the torso stays on its clip's last frame
 };
 
 constexpr Run kRuns[] = {
@@ -51,10 +50,6 @@ constexpr Run kRuns[] = {
     {"land", kQ3LegsLand, kQ3TorsoStand, false},
     {"gesture", kQ3LegsIdle, kQ3TorsoGesture, true},
     {"swing", kQ3LegsIdle, kQ3TorsoAttack2, true},
-    // With nothing in his hands ("empty" and the run it stands for): they hang where he lets go.
-    {"emptystand", kQ3LegsIdle, kQ3TorsoDrop, false, true},
-    {"emptywalk", kQ3LegsWalk, kQ3TorsoDrop, false, true},
-    {"emptyrun", kQ3LegsRun, kQ3TorsoDrop, false, true},
 };
 constexpr size_t kWindowRuns = 7;
 
@@ -108,9 +103,9 @@ bool figure_parts(const content::SearchPath& files, const FigureBake& bake,
   const mo::Model& legs = fig.legs.levels[0];
   const mo::Model& torso = fig.torso.levels[0];
   const mo::Model& head = fig.head.levels[0];
-  JoinedPart lp{&legs, &fig.legs_skin, {}, {}};
-  JoinedPart tp{&torso, &fig.torso_skin, {}, {}};
-  JoinedPart hp{&head, &fig.head_skin, {}, {}};
+  JoinedPart lp{&legs, &fig.legs_skin, {}, {}, true};
+  JoinedPart tp{&torso, &fig.torso_skin, {}, {}, true};
+  JoinedPart hp{&head, &fig.head_skin, {}, {}, true};
   // What it holds hangs on its hands; a weapon the files lack is not held.
   content::OpenedModel held;
   std::string why;
@@ -126,7 +121,7 @@ bool figure_parts(const content::SearchPath& files, const FigureBake& bake,
     for (int k = 0; k < n; ++k) {
       const int at = k * whole / n;  // a longer clip sampled evenly
       const int lf = clip_frame(lc, r.torso_drives ? k : at);
-      const int tf = clip_frame(tc, r.torso_ends ? tc.count - 1 : r.torso_drives ? at : k);
+      const int tf = clip_frame(tc, r.torso_drives ? at : k);
       mo::TagPose on_legs, on_torso;
       if (!mo::tag_between(legs, "tag_torso", lf, lf, 1, &on_legs) ||
           !mo::tag_between(torso, "tag_head", tf, tf, 1, &on_torso)) {

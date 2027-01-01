@@ -56,6 +56,10 @@ struct JoinedPart {
   const morph::SkinFile* skin = nullptr;
   std::vector<int> frames;
   std::vector<morph::TagPose> places;
+  // A body: drawn from its own pictures, whole where its materials show nothing through them. When
+  // every surface of it only adds light (a skeleton drawn as an X-ray), it is drawn from that
+  // light's picture with the picture's dark cut away, not left out.
+  bool body = false;
 };
 
 // `parts` joined into one model of `names.size()` frames named so (form morph, `skins[0]` the
