@@ -362,6 +362,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx, lk == look::Look::modern);
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
+  o.pack_sky = o.pack_sky || f.players_sky;
   // A 46 map whose game keeps a table of skies stands under ours while r_skies is on.
   if (f.materials) materials_engine_sky(*f.materials, f.sky_rows && !o.pack_sky);
   // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
