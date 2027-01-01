@@ -1,7 +1,8 @@
 // A recording's players by time, and the slow motion clock (footage.hpp).
 //
 // ge:summary Players between frames, leaps kept, the recording's clock and its inverse
-// ge:keywords movie footage find_ways facing recording player interpolate leap slow-motion clock inverse
+// ge:keywords movie footage find_ways facing
+// ge:keywords recording player interpolate leap slow-motion clock inverse
 // ge:skill movie
 // ge:test tests/movie_footage_test.cpp
 #include "movie/footage.hpp"

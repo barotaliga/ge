@@ -9,7 +9,8 @@
 //
 // ge:summary A film's moment as a pure function of time: actors, clips, camera, lens blur, words
 // ge:keywords movie film moment frame pose actor camera lens depth-of-field focal-length aperture
-// ge:keywords faced facing look_pitch dolly-zoom vertigo moment_at mouth gait clip-mix subtitle letterbox fade
+// ge:keywords faced facing look_pitch
+// ge:keywords dolly-zoom vertigo moment_at mouth gait clip-mix subtitle letterbox fade
 // ge:skill movie
 // ge:test tests/movie_moment_test.cpp
 #pragma once
