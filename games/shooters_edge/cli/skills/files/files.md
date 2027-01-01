@@ -117,8 +117,11 @@ which, and the words people use (`textures`, `charset`, `weapons`) work too.
 
 - **A file named as the game names it needs no `--as`.** `add` finds its place by its name alone if the game has just
   one of that name.
-- **Sounds and music** may be `.wav`, `.ogg` or `.flac`: `add` makes them what the game plays. An `.mp3` must be
-  turned into one of those first: `ffmpeg -i in.mp3 out.wav`.
+- **Sounds and music** may be `.wav`, `.flac`, `.ogg` or `.mp3`, in a folder or in a pack, and keep the file they came
+  in. Use the game's name with the file's own ending: `sound/weapons/r_exp3.ogg` is heard where the game asks for
+  `sound/weapons/r_exp3.wav`. `.flac` loses nothing (music comes out at about half the size, a short
+  old effect hardly smaller); `.ogg` and `.mp3` are far smaller and lose a little.
+  Any other kind (`.m4a`, `.opus`) must be turned into one of those first: `ffmpeg -i in.m4a out.flac`.
 - **One thing may have several sounds**, played in turn: `gunpain1` and `gunpain2` are both the gunner hurt. List the
   sounds with a part of the name, and put the user's in each.
 - **A model** must be the game's own kind (`.mdl`, `.md2`, `.md3`) and have the same frames in the same order, or

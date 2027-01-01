@@ -25,6 +25,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | Classic | `games/shooters_edge/games/q2/defs/q2_footsteps.hpp` | Footsteps by surface: a texture's `.mat` material, its step set, the surface under the stepper, never the same step twice running |
 | Classic | `games/shooters_edge/games/q2/defs/q2_loop_merge.hpp` | Copies of one looped sound merged into one voice, each ear held to full: Quake II's entity loops (`al_merge_looping`), Quake's level loops (always) |
 | Classic | `games/shooters_edge/classic/loop_law.hpp` | How far a game's entity loops carry, by the law its adapter states (`GameAdapter::loops`): whole within a distance, then down a part a unit; copies of one recording one voice, as loud as they are together; the same line for its sounds played once (`GameAdapter::once`) |
+| Classic | `games/shooters_edge/classic/content/sound_files.hpp` | A game's sound under any of its endings, the one mounted last (`find_sound`); what a server gives a client that asks for a WAV there is not (`served_file`: one made from the compressed file, its loop marked); a track in a pack kept once to play from, a loose one where it lies (`music_kept`) |
 | Classic | `games/shooters_edge/classic/content/soundtrack.hpp` (`music_file`) | A track by its file's name under `music/` (`ogg play <name>`, a server's music by text) |
 
 ## Each game's
@@ -41,8 +42,8 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 
 ## Adding a game
 
-1. `open_sound` in the adapter; every sound by the game's own names, each read through
-   `engine/audio/sound_file.hpp` so a player's FLAC, OGG or MP3 stands in for the WAV. Loops: a file looped whole
+1. `open_sound` in the adapter; every sound by the game's own names, each found by
+   `content::find_sound` and read through `engine/audio/sound_file.hpp`, so a player's FLAC, OGG or MP3 stands in for the WAV. Loops: a file looped whole
    needs `Loop::whole` (`Loop::file` loops only with a cue point).
 2. Its ambience and entity loop sounds through the shared beds, and the distances its loops carry in
    the adapter (`GameAdapter::loops`): measure them at the original's mixer, since a game that
@@ -63,7 +64,7 @@ place the player stands, the room's reverb, the soundtrack, the menu's clicks, a
 | --- | --- | --- |
 | Voice chat and `say_near` by earshot and walls | ours, offered to both games | `engine/net/voice.hpp`, `qw_talk.hpp` |
 | Entity loop sounds | Quake II | the shared beds |
-| The soundtrack kept as FLAC, played with no disc | ours | `engine/audio/music.hpp` |
+| The soundtrack as FLAC, WAV, OGG or MP3, played with no disc | ours | `engine/audio/music.hpp` |
 | Sounds denoised and band-extended | ours | `s_upscale` |
 | A material's own footsteps, the music by name | Quake II | `games/shooters_edge/classic`, `engine/audio/music_console.hpp` |
 | The OpenAL path's extras on the one mixer: device choice, two ears, merged loops | Quake II | `engine/platform`, `engine/audio`, `games/shooters_edge/classic` |

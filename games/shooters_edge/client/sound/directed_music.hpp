@@ -4,7 +4,7 @@
 // level, a recording or a joined server of its is drawn; a game whose screen has no answer keeps
 // its level's track.
 //
-// WHAT IT ASKS: a file by its path in the game's packs ("music/calm.wav"; WAV, FLAC or Ogg Vorbis;
+// WHAT IT ASKS: a file by its path in the game's packs ("music/calm.wav"; WAV, FLAC, OGG or MP3;
 // empty is silence), whether it goes round, a count that changes when the file must start from
 // its beginning again, how loud the music is and how loud every other sound of the game is (both
 // 0..1, over the player's own volumes and never written to them; the menu's clicks are on a bus of

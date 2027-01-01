@@ -115,7 +115,7 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 | Models | PART: skeletons skinned on CPU and GPU (`engine/assets`), Return to Castle Wolfenstein's figures on bones; the format's reader NONE | NONE: sprites in eight rotations |
 | Held weapons | READY: drawn like any mesh, `kits/morph/carry.hpp` in others' hands; its sheet a new row | NONE: a 2D path |
 | Screens in the world | NONE: a page drawn on a surface and clicked by the aim. The menu language's reader (`kits/gen3`) is the nearest thing | not needed |
-| Sound | PART: beds, occlusion, room acoustics; OGG read for music (`classic/content/music_ogg.cpp`), not yet for sounds; its sound scripts NONE | NONE: its sound lumps |
+| Sound | PART: beds, occlusion, room acoustics; WAV, FLAC, OGG and MP3 read for sounds and music (`classic/content/sound_files.hpp`); its sound scripts NONE | NONE: its sound lumps |
 | Movement | PART: `kits/gen3/body_move.hpp` shows how a move's steps are shared; its facts first | PART: the same |
 | Network | NONE for its own protocol; our native one, the browser, masters and downloads READY | NONE: lockstep exists in `engine/net` |
 | Server | READY: the core, operators' words, votes, rates, recordings pushed | READY: the core |

@@ -86,6 +86,22 @@ const cc::MapPackLine* line(const cc::MapPackPlan& plan, const std::string& path
 
 }  // namespace
 
+TEST(a_maps_sound_is_packed_under_the_ending_it_has) {
+  const cc::Profile& q1 = cc::q1_profile();
+  const fs::path root = make_tree("ge_se_map_pack_endings");
+  const fs::path keep = root / std::string(q1.base_dir) / "sound" / "keep";
+  fs::rename(keep / "Wind.wav", keep / "Wind.ogg");
+  cc::SearchPath files;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), std::string(q1.base_dir), files, error), error);
+  cc::MapPackPlan plan;
+  CHECK_MSG(cc::plan_map_pack(files, q1, "keep", plan, error), error);
+  const cc::MapPackLine* wind = line(plan, "sound/keep/wind.ogg");
+  CHECK(wind != nullptr && wind->state == cc::NeedState::packed && plan.missing == 1);
+  CHECK(line(plan, "sound/keep/lost.wav") != nullptr);  // what nothing holds, as the map asks
+  ge::test::clear_dir(root);
+}
+
 TEST(a_loose_map_packs_its_loose_files_and_leaves_the_games_own) {
   const cc::Profile& q1 = cc::q1_profile();
   const fs::path root = make_tree("ge_se_map_pack_build");

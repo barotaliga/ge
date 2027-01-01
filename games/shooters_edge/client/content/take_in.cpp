@@ -12,9 +12,11 @@
 #include <fstream>
 #include <utility>
 
+#include "audio/sound_file.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/classic/content/soundtrack.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
@@ -213,15 +215,19 @@ std::string take_in_basedir(BaseGame* base, const DataFolders& folders, bool lat
 
 void add_take_in_commands(ge::console::Console& con, std::string* ask, const std::string* basedir,
                           ge::audio::MusicConsole* music, const std::string* game,
-                          const bool* remap) {
+                          const bool* remap, const SearchPath* files) {
   if (music != nullptr)  // its cvar and `cd` are the window's own, bound before the game's
-    music->track_of = [basedir, game, remap](int track) {
+    music->track_of = [basedir, game, remap, files](int track) {
       // The player's own (`files add`) before every other, kept beside his other files; then the
       // tracks that lie in the game's own folder.
       const auto in = [&](std::string_view folder) {
         const std::string at = (std::filesystem::path(*basedir) / folder).string();
         std::string own = content::track_path(content::kept_path(at), track);
-        return own.empty() ? content::track_path(at, track) : own;
+        if (own.empty()) own = content::track_path(at, track);
+        if (!own.empty() || files == nullptr) return own;
+        // ... then the ones in that folder's packs.
+        std::string why;
+        return content::music_kept(*files, "music/" + content::track_file(track), {}, &why, folder);
       };
       // A mission pack's own tracks (taken off its disc) first, by the numbers its levels give.
       if (game != nullptr && !game->empty() && game->find('/') == std::string::npos) {
@@ -235,8 +241,12 @@ void add_take_in_commands(ge::console::Console& con, std::string* ask, const std
       return content::track_path(*basedir, track);
     };
   if (music != nullptr)  // a track named: `ogg play <name>`, a server's music by text
-    music->file_of = [basedir](const std::string& name) {
-      return content::music_file(*basedir, name);
+    music->file_of = [basedir, files](const std::string& name) {
+      std::string own = content::music_file(*basedir, name);
+      if (!own.empty() || files == nullptr || name.empty()) return own;
+      std::string why;
+      const std::string asked = ge::audio::is_sound_name(name) ? name : name + ".flac";
+      return content::music_kept(*files, "music/" + asked, {}, &why);
     };
   using Con = ge::console::Console;
   using CArgs = ge::console::Args;

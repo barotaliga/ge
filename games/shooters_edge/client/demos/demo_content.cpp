@@ -9,6 +9,7 @@
 
 #include <set>
 
+#include "audio/sound_file.hpp"
 #include "bsp/material.hpp"
 #include "bsp/read.hpp"
 #include "bsp/wal.hpp"
@@ -80,7 +81,9 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
   std::string why;
   while (next_frame(d, why) == DemoRead::frame) take();
   take();
-  for (std::string& name : found) out.insert(lower(std::move(name)));
+  for (std::string& name : found)
+    for (std::string& held : ge::audio::sound_names(lower(std::move(name))))
+      out.insert(std::move(held));  // a sound under whichever ending the game's files keep it
   names.assign(out.begin(), out.end());
   return true;
 }

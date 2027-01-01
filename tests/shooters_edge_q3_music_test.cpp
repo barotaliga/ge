@@ -1,17 +1,14 @@
-// Quake III's music from its packs: a pack's WAV kept once as FLAC in the cache, a music line's
-// intro played once and then its loop round and round, and the game's own `music <file> [loop]`
-// while it is loaded.
+// Quake III's music: a music line's intro played once and then its loop round and round, and the
+// game's own `music <file> [loop]` while it is loaded.
 //
-// ge:summary Tests Quake III's music: the pack's WAV kept as FLAC, the intro and the loop, `music`
-// ge:keywords test q3 music music-line intro loop wav flac kept cache
+// ge:summary Tests Quake III's music: the line's intro and the loop, `music`
+// ge:keywords test q3 music music-line intro loop
 // ge:skill classic audio
 #include <cmath>
 #include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
-#include "audio/flac.hpp"
 #include "audio/music_console.hpp"
 #include "audio/wav.hpp"
 #include "check.hpp"
@@ -43,11 +40,8 @@ struct Packs {
   Packs() {
     std::vector<uint8_t> pak;
     std::string error;
-    std::vector<uint8_t> floats = tune(3);
-    floats[20] = 3;  // the format: 32-bit float samples, which the game refuses for music
-    CHECK(ge::vfs::write_pak(
-        {{"music/intro.wav", tune(1)}, {"music/loop.wav", tune(2)}, {"music/floats.wav", floats}},
-        &pak, &error));
+    CHECK(ge::vfs::write_pak({{"music/intro.wav", tune(1)}, {"music/loop.wav", tune(2)}}, &pak,
+                             &error));
     CHECK_MSG(cl::add_archive(files, "pak0.pak", std::move(pak), error), error);
     static int made = 0;
     cache = fs::temp_directory_path() / ("q3_music_test_" + std::to_string(++made));
@@ -65,37 +59,8 @@ TEST(a_music_line_is_an_intro_and_a_loop_and_one_name_loops_itself) {
   CHECK(one.intro == "music/a.wav" && one.loop == "music/a.wav");
   const cl::MusicNames none = cl::music_names("");
   CHECK(none.intro.empty() && none.loop.empty());
-  CHECK(cl::is_pack_music("music/A.WAV") && !cl::is_pack_music("track02"));
-}
-
-TEST(a_packs_music_file_is_kept_once_as_flac_with_its_samples) {
-  Packs p;
-  std::string why;
-  const std::string kept = cl::q3_music_kept(p.files, "music/intro.wav", p.cache, &why);
-  CHECK_MSG(!kept.empty() && fs::is_regular_file(kept), why);
-  std::ifstream in(kept, std::ios::binary);
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-  std::vector<int32_t> samples;
-  ge::audio::FlacInfo info;
-  std::string error;
-  CHECK_MSG(ge::audio::flac_decode(bytes, &samples, &info, &error), error);
-  CHECK(info.rate == 22050 && info.channels == 2 && info.frames == 22050);
-  // Asked again: the same kept file, not written again.
-  const auto when = fs::last_write_time(kept);
-  CHECK(cl::q3_music_kept(p.files, "music/intro.wav", p.cache, &why) == kept);
-  CHECK(fs::last_write_time(kept) == when);
-  // The other file is kept apart.
-  CHECK(cl::q3_music_kept(p.files, "music/loop.wav", p.cache, &why) != kept);
-}
-
-TEST(a_music_file_the_packs_lack_or_of_another_kind_is_refused_with_why) {
-  Packs p;
-  std::string why;
-  CHECK(cl::q3_music_kept(p.files, "music/none.wav", p.cache, &why).empty());
-  CHECK(why.find("music/none.wav") != std::string::npos && why.find("not in") != std::string::npos);
-  why.clear();
-  CHECK(cl::q3_music_kept(p.files, "music/floats.wav", p.cache, &why).empty());
-  CHECK(why.find("cannot be played") != std::string::npos);
+  CHECK(cl::is_pack_music("music/A.WAV") && cl::is_pack_music("music/a.ogg") &&
+        !cl::is_pack_music("track02"));
 }
 
 TEST(the_levels_music_line_plays_its_intro_once_then_its_loop_round_and_round) {

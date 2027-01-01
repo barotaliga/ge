@@ -16,10 +16,12 @@
 #include <utility>
 #include <vector>
 
+#include "audio/sound_file.hpp"
 #include "gpu/target.hpp"
 #include "movie/deck.hpp"
 #include "movie/look.hpp"
 #include "movie/words.hpp"
+#include "shooters_edge/classic/content/sound_files.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/client/movie/movie_reel.hpp"
@@ -121,7 +123,9 @@ struct WindowFilms {
       const ge::classic::content::Profile& packs = profiles::content_of(*stages->adapter.game);
       s.maps = map_names(e.files, packs);
       s.models = files_below(e.files, packs.models.dir, packs.models.ext);
-      s.sounds = files_below(e.files, packs.sounds.dir, packs.sounds.ext);
+      for (const std::string& ending : ge::audio::sound_names(packs.sounds.ext))
+        for (std::string& sound : files_below(e.files, packs.sounds.dir, ending))
+          s.sounds.push_back(std::move(sound));
     }
     std::vector<std::pair<std::string, std::string>> read_at;
     read_at.reserve(script.demos.size());
@@ -300,7 +304,7 @@ WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages) {
   };
   host.hooks.read = [f](const std::string& file, std::vector<uint8_t>& out) {
     std::vector<uint8_t> store;
-    const auto bytes = find_file(f->e.files, file, store);
+    const auto bytes = ge::classic::content::find_sound(f->e.files, file, store);
     out.assign(bytes.begin(), bytes.end());
     return !out.empty();
   };
