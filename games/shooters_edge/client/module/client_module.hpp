@@ -186,7 +186,8 @@ struct OwnBodyUnits {
   double hide = 6;
 };
 
-struct FilmCast;  // client/movie/film_cast.hpp
+struct FaceMarks;  // client/figures/talking_face.hpp
+struct FilmCast;   // client/movie/film_cast.hpp
 
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
@@ -399,6 +400,9 @@ struct ClientModule {
   // THE BONES ITS FIGURES FALL BY (v_ragdoll, fallen_makeup.hpp): the marks of the figure with this
   // model file; empty: none, and it dies as its game animates it.
   std::string_view (*corpse_marks)(std::string_view model) = nullptr;
+  // WHERE ITS FIGURES' FACES ARE (talking_face.hpp), for a film to have them speak and look about:
+  // the marks of the figure with this model file, null: none.
+  const FaceMarks* (*face_marks)(std::string_view model) = nullptr;
   // AND WHEN ONE OF THEM IS NOT DEAD YET: its deaths that still act (a last shot, a stagger), each
   // drawn as its game animates it until that is over; only then does the body fall.
   std::span<const DyingAct> dying_acts{};

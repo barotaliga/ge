@@ -22,7 +22,8 @@
 
 namespace ge::replay {
 
-inline constexpr uint32_t kLibraryIndexVersion = 2;  // 1, without `beside`, is still read
+inline constexpr uint32_t kLibraryIndexVersion = 3;
+// Still read: 1, without `beside`; 2, without the event and the folder.
 
 // A recording read, and the file's own time as the disk has it: the file is the same while its
 // size and this are, and `beside`, the number of what lies beside it

@@ -307,3 +307,40 @@ TEST(sites_stand_in_the_folders_list_and_an_address_is_typed_there) {
   d.press(&RecordingsInput::remove);
   CHECK(d.page.folders().size() == 1 && d.con.cvars().find("demo_sources")->value.empty());
 }
+
+TEST(a_site_asked_a_question_hears_the_search_once_it_stands_still) {
+  Desk d("ge_net_page_5");
+  std::mutex lock;
+  std::vector<std::string> heard;
+  NetRecordingsSetup s;
+  s.folder = (d.folder / "net-demos").string();
+  s.reading.endings = {".rec"};
+  s.reading.known = {{"league:", "Matches of the league"}};
+  s.reading.own = {{.word = "league:",
+                    .find = [&](const SiteGet&, const RecordingSite&, std::string_view words,
+                                SiteListing& out, std::string&) {
+                      const std::lock_guard hold(lock);
+                      heard.emplace_back(words);
+                      out.recordings.resize(1);
+                      out.recordings[0].url = "http://127.0.0.1/keep.rec";
+                      out.recordings[0].facts.name = "keep.rec";
+                      return true;
+                    }}};
+  s.library = &d.library;
+  d.net.set(std::move(s));
+  d.open();
+  // The known one is offered where an address is typed.
+  d.press(&RecordingsInput::folders);
+  d.press(&RecordingsInput::end);
+  d.press(&RecordingsInput::accept);
+  CHECK(d.page.typing() && !d.page.note().empty());
+  d.press(&RecordingsInput::down);
+  CHECK(d.page.address() == "league:" && d.page.note() == "Matches of the league");
+  d.press(&RecordingsInput::accept);
+  CHECK(d.con.cvars().find("demo_sources")->value == "league:");
+  d.press(&RecordingsInput::back);
+  for (const char* letter : {"f", "k", "e", "e"}) d.type(letter);
+  CHECK(d.until([&] { return d.page.count() == 1; }));
+  const std::lock_guard hold(lock);
+  CHECK(heard == std::vector<std::string>{"kee"});
+}

@@ -71,6 +71,14 @@ void crypto_once() {
   std::call_once(once, [] { psa_crypto_init(); });
 }
 
+// Mbed TLS is built without its own locks, and sessions of any two threads share things in it: the
+// store its keys are in, and the numbers it works out once for a trusted root's key. So one thread
+// at a time is in it, for as long as the bytes at hand take.
+std::mutex& library_lock() {
+  static auto* lock = new std::mutex;  // never freed: a session may end after the statics do
+  return *lock;
+}
+
 // A text Mbed TLS reads as PEM: its length counts the terminating zero.
 const unsigned char* pem(const std::string& s) {
   return reinterpret_cast<const unsigned char*>(s.c_str());
@@ -117,6 +125,7 @@ struct TlsStream {
     mbedtls_pk_init(&key);
   }
   ~TlsStream() {
+    const std::lock_guard hold(library_lock());
     mbedtls_ssl_free(&ssl);
     mbedtls_ssl_config_free(&conf);
     mbedtls_x509_crt_free(&own);
@@ -283,6 +292,7 @@ void tls_write(TlsStream& s, const uint8_t* data, size_t size) {
 }
 
 TlsState tls_step(TlsStream& s, std::vector<uint8_t>& plain) {
+  const std::lock_guard hold(library_lock());
   if (s.state == TlsState::handshaking) {
     int r = mbedtls_ssl_handshake(&s.ssl);
     if (r == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
