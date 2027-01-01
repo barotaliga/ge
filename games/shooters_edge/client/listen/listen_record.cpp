@@ -535,6 +535,7 @@ std::string record_close(ListenRecorder& r) {
         fs::path(r.path).stem().string() + "\" again.";
     return failed ? kept + "\n" + none : none;
   }
+  r.ended.push_back(r.path);
   const long kib = std::lround(static_cast<double>(r.written) / 1024);
   std::string line = "recorded " + r.path + ": " + std::to_string(r.entries) +
                      (r.entries == 1 ? " level, " : " levels, ") + std::to_string(r.total_frames) +
@@ -669,7 +670,10 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
   r.match_calls.open = [&r, &listen, &files](const fs::path& file, std::string& error) {
     return record_open_file(r, listen, files, file, file.stem().string(), error);
   };
-  r.match_calls.close = [&r] { (void)record_close(r); };
+  r.match_calls.close = [&r] {
+    (void)record_close(r);
+    r.ended.clear();  // it has its name once it is saved (`MatchAuto::saved`)
+  };
   r.match_calls.folder = [&files] { return fs::path(own_folder(files)); };
   r.match_calls.name = [&listen, &files, &console] {
     return match_name(listen_match_facts(listen, files), [&console](const std::string& name) {

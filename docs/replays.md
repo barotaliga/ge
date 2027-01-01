@@ -605,6 +605,17 @@ the game's own board, as DEMOS shows it behind SPACE. A folder is done with its 
 - **Several games in one folder** each need their install (`fs_basedir_q2=<dir>`, or as set in the
   game). A map the game's files lack leaves the scores on black, and a line says so.
 
+**Inside the recording (M201).** `--embed` puts the pictures into each `.ged` and `.geds` instead
+(`client/demos/demo_own_pictures.hpp`, the format: `docs/ged/README.md` § 9): the final scores and up to
+three of the match's best moments, through the eyes of whoever's they were, each 480 x 270. A moment
+is drawn at the instant its victim is in view with no wall between (`demo_moment_sight.hpp`); one
+whose victim never is, or on a map the game's files lack, has no picture. They are
+drawn from the finished recording, with no HUD, chat or words over a moment. A recording that has
+pictures keeps them unless `--again`; its day stays. DEMOS and the hub show them, and a click on a
+moment starts there. With `demo_pictures 1` (off as shipped) a game recorded in the window gets them
+when its recording ends, made by the program beside the game at the lowest priority. Recordings in the
+games' own formats have no place for pictures.
+
 ## Broadcasting to a video service (M23e)
 
 A player's match goes out live as they play it: the live capture's encoded packets (§ The live
