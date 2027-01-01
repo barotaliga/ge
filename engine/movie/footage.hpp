@@ -26,15 +26,19 @@ using core::Vec3;
 // One frame of a player, on the recording's clock, in the engine's axes.
 struct Taken {
   double at_s = 0;
-  Vec3 pos{0, 0, 0};  // the game's own origin of a player
-  double yaw = 0, pitch = 0;
-  bool there = true;  // in the world: false while dead, watching or gone
+  Vec3 pos{0, 0, 0};          // the game's own origin of a player
+  double yaw = 0, pitch = 0;  // where they look; pitch up is positive
+  bool there = true;          // in the world: false while dead, watching or gone
+  double way = 0;             // the yaw of the way they go, kept as they stop (`find_ways`)
 };
 
 struct FootagePlayer {
   std::string name;  // as read, without colours
   double eyes = 22;  // over its place, units
   std::vector<Taken> frames;
+  // The recording does not say where they look (some do not, of whoever made them): `find_ways`
+  // turned them the way they go.
+  bool guessed = false;
 };
 
 // Something worth a scene in a recording, in the game's words: "Ada killed Bo with a rocket in the
@@ -57,6 +61,8 @@ struct Footage {
 // Where a player was, between two frames too; a leap (a teleporter, a new life) is not drawn out.
 // It was moved there, it did not run: a teleporter, or back from the dead somewhere else.
 bool leapt(const Taken& from, const Taken& to);
+// Works out `Taken::way`, and turns whoever never turns in the whole recording that way.
+void find_ways(FootagePlayer& player);
 Taken taken_at(const FootagePlayer& player, double at_s);
 
 // A scene's piece of a recording.

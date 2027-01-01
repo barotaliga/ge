@@ -291,7 +291,9 @@ struct Direction {
   Ease ease = Ease::gentle;
   BlockLine block;
   bool turning = false;  // `shown`: at `speed` degrees a second
-  bool ahead = false;    // `looks ahead`
+  bool ahead = false;    // `looks ahead`, `turns ahead`
+  bool angled = false;   // `looks up 20`, `looks left 30`: by `up` and `side`, degrees
+  bool given = false;    // `looks as recorded`
   bool stays = false;    // an animation's last picture kept
   bool meanwhile = false;
   std::vector<Direction> inside;

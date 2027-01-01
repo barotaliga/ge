@@ -1,6 +1,6 @@
 // The camera and the models in numbers, and what looks wrong in them (trace.hpp).
 //
-// ge:summary Trace: rows a picture, and shakes, jerks, leaps, slides, flickers and skips found
+// ge:summary Trace: rows a picture, and shakes, leaps, slides, skips, people who never turn
 // ge:keywords movie trace fault jerk shake second-difference in_wall slides flickers runs-backwards
 // ge:skill movie debug
 // ge:test tests/movie_trace_test.cpp
@@ -184,6 +184,7 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
     if (size(step) > kLeap * std::max(1.0, pace)) fault("leaps", d.name, m.t, size(step));
     if (!recorded && std::fabs(turn) > core::kPi / 6) fault("whirls", d.name, m.t, degrees(turn));
   }
+  if (recorded && !d.carried && m.source.footage->player(d.name) >= 0) never_turns(m, d, s, step);
   if (!d.animation.empty()) {
     if (d.animation != s.animation || s.pictures == 0) {
       s.lowest = d.frame, s.still = 0;
@@ -207,6 +208,21 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
   s.pos = d.pos, s.step = step, s.yaw = d.yaw;
   s.animation = d.animation, s.frame = d.frame;
   s.pictures++, s.at = next_;
+}
+
+// A player who runs here and there and looks one way through it all: the recording does not say
+// where they look, and nobody made up for it.
+void Trace::never_turns(const Moment& m, const Drawn& d, Seen& s, const Vec3& step) {
+  constexpr double kFar = 500, kBend = core::kPi / 4, kSame = 1e-4;
+  if (s.pictures == 0) s.yaw0 = d.yaw, s.pitch0 = d.pitch;
+  s.turned |= std::fabs(d.yaw - s.yaw0) > kSame || std::fabs(d.pitch - s.pitch0) > kSame;
+  const double far = core::hypot(step.x, step.z);
+  if (s.turned || far < 1) return;
+  if (s.went <= 0) s.way0 = step;
+  s.went += far;
+  s.bent = std::max(s.bent, std::fabs(core::angle_diff(core::libm::atan2(s.way0.x, s.way0.z),
+                                                       core::libm::atan2(step.x, step.z))));
+  if (s.went > kFar && s.bent > kBend) fault("fixed", d.name, m.t, degrees(s.bent));
 }
 
 void Trace::next() {
@@ -274,6 +290,8 @@ std::vector<Fault> Trace::faults() const {
       f.says = words("turns %.0f degrees in one picture", g.most);
     else if (kind == "skips")
       f.says = words("skips %.0f frames", g.most) + of;
+    else if (kind == "fixed")
+      f.says = words("never turns, while its way turns %.0f degrees", g.most);
     else if (kind == "backwards")
       f.says = words("goes back %.0f frames", g.most) + of;
     else
