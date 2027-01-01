@@ -48,11 +48,23 @@ struct FootageEvent {
   std::string what;
 };
 
+// Something shot: a rocket, a grenade, a nail, from when it is first seen until it is gone.
+struct FootageFlight {
+  std::string what;  // "rocket", in the game's words
+  int by = -1;       // who shot it, in `players`; -1: not known
+  struct At {
+    double at_s = 0;
+    Vec3 pos{0, 0, 0};
+  };
+  std::vector<At> frames;
+};
+
 struct Footage {
   std::string name, file, map;
   double seconds = 0;
   std::vector<FootagePlayer> players;
-  std::vector<FootageEvent> events;  // in order; may be left empty
+  std::vector<FootageEvent> events;    // in order; may be left empty
+  std::vector<FootageFlight> flights;  // the same
 
   // By name in any case, or by number (`#3`, from 1); -1: nobody.
   int player(std::string_view named) const;
