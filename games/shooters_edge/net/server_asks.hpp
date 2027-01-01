@@ -44,6 +44,8 @@ struct ServerAsks {
   // The game's own filters on JOIN A GAME, on words its servers answer with (null: none). A setting
   // one names is the game's to register.
   std::vector<ge::serverlist::GameFilter> (*filters)() = nullptr;
+  // A name its servers say, as plain text (null: the classic letters, classic/glyph_caption.hpp).
+  std::string (*plain)(std::string_view text) = nullptr;
   // Whether a server's match can be watched by joining it, as its answer says (null: it cannot).
   bool (*watchable)(const ge::net::ServerInfo& info) = nullptr;
   // Whether an answer its query reads is one of its own servers' (null: it may be). A join asks

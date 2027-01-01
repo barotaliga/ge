@@ -210,6 +210,46 @@ TEST(it_waits_for_the_next_map_and_keeps_the_last_picture) {
   CHECK(kept == 1 && g.deck->at() > 0.9);  // once for the whole dissolve
 }
 
+TEST(a_damaged_pack_and_another_version_of_the_map_are_named) {
+  Game g;
+  std::string map = "hall, first";
+  mv::MovieHost h = g.host();
+  h.hooks.read = [&](const std::string& f, std::vector<uint8_t>& out) {
+    if (f != "maps/hall.bsp") return false;
+    out.assign(map.begin(), map.end());
+    return true;
+  };
+  h.plays_on = [](const mv::Script&, const mv::FilmFiles&) {
+    return std::vector<std::string>{"maps/hall.bsp"};
+  };
+  g.remake(h);
+  g.film(kFilm);
+  g.type("movie_pack night");
+  const fs::path pack = g.at / "movies/night.gesz";
+  CHECK(fs::exists(pack));
+  const auto play = [&] {
+    g.said.clear();
+    g.loads = 0;
+    g.type("movie_play night.gesz");
+    for (int i = 0; i < 4; i++) g.deck->frame(0.02);
+    CHECK(g.deck->playing());
+  };
+  play();
+  CHECK(g.said.find("damaged") == std::string::npos && g.said.find("version") == std::string::npos);
+  map = "hall, second";
+  play();
+  CHECK(g.said.find("another version of maps/hall.bsp") != std::string::npos);
+  const auto raw = [](const std::string& s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+  const std::string zero(64, '0');
+  const std::vector<uint8_t> zip = ge::vfs::write_stored_zip(
+      {{"files.sha256", raw("# ge-film 1\n" + zero + "  night.ges\n" + zero + "  hm.wav\n")},
+       {"night.ges", raw(kFilm)}});
+  std::ofstream(pack, std::ios::binary) << std::string(zip.begin(), zip.end());
+  play();
+  CHECK(g.said.find("night.ges in night.gesz is damaged") != std::string::npos);
+  CHECK(g.said.find("hm.wav is missing from night.gesz") != std::string::npos);
+}
+
 TEST(refused_where_it_may_not_play) {
   Game g;
   g.film(kFilm);

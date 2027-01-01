@@ -34,7 +34,14 @@
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "ui/image.hpp"
 
+namespace shooters_edge::profiles {
+struct GameProfile;
+}
+
 namespace shooters_edge::client {
+
+// Whether `files` hold the game's `map`.
+bool holds_map(const SearchPath& files, const profiles::GameProfile& game, const std::string& map);
 
 class MapPictures {
  public:

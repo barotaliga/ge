@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,6 +37,9 @@ bool udp_send(UdpSocket& s, const Address& to, const uint8_t* data, size_t size,
               std::string* error = nullptr);
 // The next datagram waiting: its size (0 is a valid empty datagram), or -1 when none is.
 int udp_receive(UdpSocket& s, uint8_t* buffer, size_t capacity, Address& from);
+// Blocks until one of `sockets` (closed ones passed by) has a datagram or `wait_ms` is over, for a
+// process with nothing else to do: true when one has.
+bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms);
 
 // 64 bits from the OS's random source, for a real node's salts and secret.
 uint64_t os_entropy();

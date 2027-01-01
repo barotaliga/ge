@@ -98,35 +98,11 @@ int cmd_demos(gc::Ctx& ctx) {
   }
   return gc::answer(ctx, json_obj({{"demos", json_arr(rows)}}), text,
                     std::to_string(rows.size()) + " recordings in " + a.basedir + "/" + a.game,
-                    rows.empty() ? "record one in the game's console: record <name>"
-                                 : "secli demos play <name> watches one");
-}
-
-int cmd_demos_play(gc::Ctx& ctx) {
-  if (ctx.words.size() != 1)
-    return gc::refuse(ctx, 2, "demos play takes one recording's name", "secli demos (lists them)");
-  if (!gc::need_places(ctx)) return 1;
-  const cl::Args a = folders(ctx);
-  fs::path file;
-  for (const fs::path& f : demo_files(ctx, a))
-    if (f.stem() == ctx.words[0] || f.filename() == ctx.words[0]) file = f;
-  if (file.empty())
-    return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
-  std::vector<std::string> argv = {ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se")};
-  for (std::string& word : game_words(ctx)) argv.push_back(std::move(word));
-  argv.insert(argv.end(), {"-playdemo", file.string()});
-  if (!fs::exists(argv[0]))
-    return gc::refuse(ctx, 1, argv[0] + " is not there",
-                      "build it, or pass --bin=<the folder holding se>");
-  const std::string log = (fs::path(ctx.places.logs) / "demo.log").string();
-  std::error_code ec;
-  fs::create_directories(ctx.places.logs, ec);
-  long pid = 0;
-  std::string error;
-  if (!ge::server::spawn_detached(argv, "", log, pid, error))
-    return gc::refuse(ctx, 1, error, "read " + log);
-  return gc::answer(ctx, json_obj({{"file", json_str(file.string())}, {"pid", json_num(pid)}}),
-                    "playing " + file.string(), "", "secli logs demo says what it did");
+                    rows.empty() ? "secli demos find --here lists every game's, fetched ones too; "
+                                   "record one in the game's "
+                                   "console: record <name>"
+                                 : "secli demos play <name> watches one; secli demos find --here "
+                                   "lists every game's, fetched ones too");
 }
 
 fs::path find_demo_file(const gc::Ctx& ctx, const std::string& word) {

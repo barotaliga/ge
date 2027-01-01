@@ -144,6 +144,7 @@ class MovieReel {
   bool bring_to(const ge::movie::Plan& plan, const ge::movie::Moment& moment, int eyes, Stood& at,
                 std::string& error);
   void let_go(Open& o);
+  void move_made(const ge::movie::Moment& moment, const Known& k, DemoState& s) const;
   void turn_faced(const ge::movie::Moment& moment, const Known& k, DemoState& s) const;
   bool read_to(Open& o, double at_s, int track, bool& jumped, std::string& error);
 

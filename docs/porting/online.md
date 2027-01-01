@@ -66,6 +66,7 @@ A game writes none of that. It hands over:
 | Its status query and its answer read into a `ServerInfo`; its master's; its LAN ports | `ServerAsks::query`, `lan_first`, `lan_last`, `master_port` | its servers are not listed |
 | In that `ServerInfo`: the people apart from the bots (`ServerPlayer::bot`, or `bots` when only a number is known), colours, minutes, sides' scores, time left, the state in words, every setting it says (`keys`) | the same reader | a list without that column; nothing is guessed |
 | Its id, one a game | the module's `id`: the file its servers are kept in and its name on a hub (`net/game_browse.cpp`) | its servers would share a file |
+| A server's or a player's name as plain text, for the search and the command line | `ServerAsks::plain` | the classic letters are read: a game with its own colour marks (`^1`) keeps them in the name |
 | Whether a match can be watched by joining it | `ServerAsks::watchable` | T says it can't be watched; else it joins as a spectator (`observe <address>`, which is `connect` with the join's `spectator` set: the game's join sends it its own way) |
 | Whether an answer its reader takes is one of its own servers', when another game answers in the same form | `ServerAsks::plays` (`yes`, `no`, `maybe` by the protocol number, say) | the loaded game is taken to be it, else the first that reads it |
 | The port that tells its servers when they answer no status question | `ServerAsks::silent_port` | joining one from another game doesn't open this one |

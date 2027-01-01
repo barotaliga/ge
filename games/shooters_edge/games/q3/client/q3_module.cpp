@@ -11,6 +11,7 @@
 #include <span>
 #include <string_view>
 
+#include "replay/recording_site.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -22,6 +23,7 @@
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_script.hpp"
 #include "shooters_edge/games/q3/client/q3_film.hpp"
+#include "shooters_edge/games/q3/client/q3_front_faces.hpp"
 #include "shooters_edge/games/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/games/q3/client/q3_heard.hpp"
 #include "shooters_edge/games/q3/client/q3_metadata.hpp"
@@ -37,6 +39,13 @@
 namespace shooters_edge::client {
 
 namespace {
+
+void demo_sites(ge::replay::SiteReading& out) {
+  out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Quake_3",
+                       "Quake III Arena matches Challenge-TV kept, at archive.org"});
+  out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Promode",
+                       "matches of its ProMode mod Challenge-TV kept, at archive.org"});
+}
 
 bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
   if (!is_q3_demo(bytes)) return false;
@@ -110,6 +119,7 @@ const ClientModule q3_client_module{
     .metadata_words = &q3_metadata_words,
     .demo_trim = &q3_trim,
     .demo_power = &q3_demo_power,
+    .demo_sites = &demo_sites,
     .sample_recording = &q3_sample_recording,
     .demo_follow = &Q3DemoEyes::follow,
     .live_eye = &Q3DemoEyes::live_eye,
@@ -130,6 +140,7 @@ const ClientModule q3_client_module{
     .team_mates = &team_mates,
     .add_cvars = &add_q3_cvars,
     .obituaries = &q3_obituaries,
+    .front_face = &q3_front_face,
     // Its figures carry the eye 26 over the origin and their head on a tag of its own, so only the
     // neck's bend matters: the torso's neck ends 8 under the eye.
     .own_body =

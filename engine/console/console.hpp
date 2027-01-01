@@ -629,6 +629,9 @@ class Console {
   // a line by its name, a game's own `set <game>:<name>`, and the older file's `seta`), and one
   // line in the scrollback saying which; any other text as it is.
   std::string without_gone_settings(std::string_view text, const Origin& where);
+  // A file's text with its scopes settled (scope.hpp): a setting under its game's name, another
+  // game's commands out. A name no game here has is a warning.
+  std::string scopes_settled(std::string_view text, const Origin& where);
   void register_builtins();
   friend void register_script(Console&);
   friend void register_bind_commands(Console&);

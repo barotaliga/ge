@@ -145,6 +145,8 @@ TEST(classic_status_reply_modes) {
   CHECK(info.skill == 2);
   CHECK(read("\\hostname\\x\\deathmatch\\3\n", info));
   CHECK(info.mode == "ffa");
+  CHECK(read("\\hostname\\x\\deathmatch\\3\\maxclients\\2\n", info));
+  CHECK(info.mode == "duel");
   CHECK(read("\\hostname\\x\\deathmatch\\1\\mode\\duel\n", info));
   CHECK(info.mode == "duel");
   CHECK(read("\\hostname\\x\\needpass\\1\n", info));
