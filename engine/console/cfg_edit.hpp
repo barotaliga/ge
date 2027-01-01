@@ -22,7 +22,7 @@
 //
 // ge:summary One setting's line in a cfg replaced, added or removed, every other byte kept
 // ge:keywords cfg-edit cfg_with cfg_sets edit-config one-line settings-set keep-comments
-// ge:keywords replace-line config-editor
+// ge:keywords replace-line config-editor cfg_with_bind cfg_with_alias cfg_binds cfg_makes_alias
 // ge:skill console
 // ge:test tests/console_cfg_edit_test.cpp
 #pragma once
@@ -42,5 +42,17 @@ bool cfg_sets(const Console& c, std::string_view text, std::string_view name);
 // holds no double quote and no line break. A name no code registered is written with `seta`.
 std::string cfg_with(const Console& c, std::string_view text, std::string_view name,
                      const std::optional<std::string>& value);
+
+// THE SAME FOR A KEY AND AN ALIAS: the last line that binds (or unbinds) `key` (normalize_key's
+// form) in `mode`, or makes the alias, replaced where it stands, the others taken out; a new one
+// goes below the last `unbindall`/`unaliasall`, or at the end. A bind's empty `command` writes
+// `unbind`, which also takes a game's default key away; no value takes the lines out. A command
+// or body holds no double quote and no line break.
+bool cfg_binds(std::string_view text, BindMode mode, const std::string& key);
+std::string cfg_with_bind(std::string_view text, BindMode mode, const std::string& key,
+                          const std::optional<std::string>& command);
+bool cfg_makes_alias(std::string_view text, std::string_view name);
+std::string cfg_with_alias(std::string_view text, std::string_view name,
+                           const std::optional<std::string>& body);
 
 }  // namespace ge::console
