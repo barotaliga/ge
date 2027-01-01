@@ -97,8 +97,8 @@ bool set_up(const ClientModule& game, const FilmSource& from, const std::string&
   static std::atomic<int> made{0};
   std::error_code ec;
   const fs::path file =
-      fs::temp_directory_path(ec) / ("se-film-set-" + std::to_string(this_process()) + "-" +
-                                     std::to_string(made++) + ".ged");
+      fs::temp_directory_path(ec) /
+      ("se-film-set-" + std::to_string(this_process()) + "-" + std::to_string(made++) + ".ged");
   const bool ok = set(game.id, from.basedir, "", map, file.string(), error);
   if (ok) {
     std::ifstream f(file, std::ios::binary);
@@ -192,10 +192,9 @@ bool film_needs(const gm::FilmFiles& film,
   // any map (MovieReel::page takes the same one).
   const bool own = std::any_of(script.scenes.begin(), script.scenes.end(),
                                [](const gm::SceneLines& s) { return s.demo.empty() && !s.page; });
-  const bool pages =
-      !script.actors.empty() &&
-      std::any_of(script.scenes.begin(), script.scenes.end(),
-                  [](const gm::SceneLines& s) { return s.page.has_value(); });
+  const bool pages = !script.actors.empty() &&
+                     std::any_of(script.scenes.begin(), script.scenes.end(),
+                                 [](const gm::SceneLines& s) { return s.page.has_value(); });
   if (own || pages) {
     std::string map = script.map.empty() ? first_map : script.map;
     if (map.empty())

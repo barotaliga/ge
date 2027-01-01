@@ -3,7 +3,7 @@
 // the games this hub has, the level of its scenes set up by that game's server here.
 //
 // ge:summary The hub's answer to what files a film needs, out of the games this hub has
-// ge:keywords hub movies films hub_film_files film_files FilmShare ges gesz content-pack
+// ge:keywords hub movies films hub_film_files film_files film-share ges gesz content-pack
 // ge:skill net movie
 // ge:test tests/shooters_edge_film_content_test.cpp
 #pragma once
