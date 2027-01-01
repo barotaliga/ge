@@ -111,7 +111,8 @@ EM_JS(void, ge_finer_ask, (const char* asks, int pak, const char* kept_in), {
     }
     j.at_work--;
   }
-  // No more than there are asks: one with nothing to do ends at once, and would be started for ever.
+  // No more than there are asks: one with nothing to do ends at once, and would be started again
+  // for ever.
   for (let k = Math.min(3 - j.at_work, j.asks.length); k > 0; k--) {
     j.at_work++;
     worker();
