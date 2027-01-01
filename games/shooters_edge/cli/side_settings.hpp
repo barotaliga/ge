@@ -2,8 +2,8 @@
 //
 // - a server's settings with the values its rules really start from. `ServerGame::rules` leaves a
 //   rule's default empty ("unset leaves the game's own"), so `timelimit` would be told as nothing;
-//   the rules made with no map (server/rules_manual.hpp), or the row's own words, say it is 0. Only the CLI reads this
-//   table: a server still gets an empty word for what nobody set.
+//   the rules made with no map (server/rules_manual.hpp), or the row's own words, say it is 0. Only
+//   the CLI reads this table: a server still gets an empty word for what nobody set.
 // - the hops' flags (net/hops_flags.hpp), which are all the settings those programs have.
 //
 // ge:summary secli's servers' settings with their real defaults, and the TV's, proxy's, forward's

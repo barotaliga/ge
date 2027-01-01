@@ -362,6 +362,10 @@ void add_game_layer(const gc::Ctx& ctx, ge::console::Console& con) {
   auto values = std::make_shared<cl::GameCvarValues>();
   cl::add_game_cvars(con, *values, shooters_edge::profiles::game_or_home(base_game(ctx).game), {});
   con.keep(values);
+  // The window's commands as it told them, so a config's `enemycolor 4 4` is known here too.
+  const cl::Args a = folders(ctx);
+  std::ifstream f(cl::settings_dir(a.basedir, a.game) / cl::kCommandsFile, std::ios::binary);
+  cl::add_told_commands(con, std::string(std::istreambuf_iterator<char>(f), {}));
 }
 
 // The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.

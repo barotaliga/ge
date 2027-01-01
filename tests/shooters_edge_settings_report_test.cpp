@@ -3,8 +3,9 @@
 // window holds, a server's settings with the defaults its rules start from, and the flags of the
 // TV, the proxy and the forwarder held to the words those programs read.
 //
-// ge:summary Tests the settings report, the running mark, servers' real defaults and the hops' flags
-// ge:keywords test settings-report report_main running-mark told_server_game side_programs hops-flags
+// ge:summary Tests the settings report, the running mark, servers' defaults and the hops' flags
+// ge:keywords test settings-report report_main running-mark told_server_game side_programs
+// ge:keywords hops-flags told-commands
 // ge:skill shooter console testing
 #include <algorithm>
 #include <filesystem>
@@ -13,10 +14,12 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
 #include "console/catalog.hpp"
+#include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/report.hpp"
 #include "core/running_mark.hpp"
@@ -78,6 +81,7 @@ TEST(a_started_window_answers_the_ask_and_writes_its_catalog) {
   std::ofstream(ask) << "cfg_report \"" << out.generic_string() << "\"\n";
   CHECK(cl::report_main(c, ask.string()) == 0);
   CHECK(read(dir / con::kCatalogFile).find("\nfov\t") != std::string::npos);
+  CHECK(read(dir / cl::kCommandsFile).find("\nexec\t") != std::string::npos);
   con::Report r;
   std::string error;
   CHECK(con::read_report(read(out), r, error));
@@ -88,10 +92,29 @@ TEST(a_started_window_answers_the_ask_and_writes_its_catalog) {
   CHECK(cl::report_main(c, (dir / "none.cfg").string()) == 1);
 }
 
+TEST(the_windows_commands_are_known_to_a_console_without_it) {
+  con::Console window(false), asker(false);
+  int ran = 0;
+  window.add_command("enemycolor", "Every enemy\tin one\ncolour.",
+                     [&ran](con::Console&, const con::Args&) { ran++; });
+  double fov = 90;
+  asker.cvars().bind({.name = "fov", .fallback = "90", .help = "How wide you see."}, &fov);
+  asker.set_sink([](std::string_view) {});
+  CHECK(!con::check_cfg(asker, "enemycolor 4 4\n").empty());
+  cl::add_told_commands(asker, cl::commands_text(window) + "fov\tno command\nbroken\n\tno name");
+  CHECK(con::check_cfg(asker, "enemycolor 4 4\nfov 100\n").empty());
+  CHECK(asker.commands().at("enemycolor").help == "Every enemy in one colour.");
+  CHECK(!asker.has_command("fov") && !asker.has_command("broken") && !asker.has_command(""));
+  asker.append("enemycolor 4 4\n");
+  asker.run();
+  CHECK(ran == 0);
+}
+
 TEST(a_report_is_no_game_played_and_leaves_out_the_askers_words) {
   std::vector<std::string> words = {"shooters_edge", "-report", "ask.cfg", "+set",
                                     "fs_basegame",   "q2",      "+fov",    "90"};
   std::vector<char*> argv;
+  argv.reserve(words.size());
   for (std::string& w : words) argv.push_back(w.data());
   cl::Args a;
   std::string why;
@@ -122,8 +145,8 @@ TEST(a_servers_settings_are_told_with_the_defaults_its_rules_start_from) {
     CHECK(&told == &shooters_edge::cli::told_server_game(*m));
     for (int i = 0; i < told.rule_count; i++) {
       CHECK(told.rules[i].fallback != nullptr);
-      if (plain.rules[i].fallback != nullptr)
-        CHECK(std::string(told.rules[i].fallback) == plain.rules[i].fallback);
+      if (plain.rules[i].fallback != nullptr && told.rules[i].fallback != nullptr)
+        CHECK(std::string_view(told.rules[i].fallback) == plain.rules[i].fallback);
     }
     const std::string id = m->id;
     if (id == "q1" || id == "q2") {

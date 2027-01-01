@@ -614,7 +614,10 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   };
   const auto run_file = [&](const fs::path& p) {  // the game's own: its main config, its saved ones
     configs_are_the_game_s(c, true);
-    if (run_path(c, p)) out.files.push_back(p.string());
+    if (run_path(c, p))
+      out.files.push_back(p.string());
+    else
+      c.note_missing(p.string());  // told as looked for (cfg_trace, `secli config list`)
   };
   // The window's saved settings: the series' one config, then the game's own file.
   const auto run_own = [&] {
