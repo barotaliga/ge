@@ -66,6 +66,32 @@ What to remember of it:
 - **With a mod**, its folder's files are read in place of the base game's: the shared config, then the mod's own
   `autoexec.cfg`. What was saved with `--one-game` for the base game is not read.
 
+## Lines for one game
+
+In any config, a player's or a server's, `scope` says which game the lines are for:
+
+```
+sensitivity 3              // every game
+scope qw {                 // Quake and QuakeWorld only
+  fov 110
+  bind f "impulse 7"
+}
+scope q2 q3                // two games: from here to the next `scope`, or to the end of the file
+fov 100
+scope                      // from here on every game again
+```
+
+- The names: `qw` or `q1` for Quake and QuakeWorld (one game here, with one set of settings), `q2` for Quake II, `q3`
+  for Quake III; the folders (`baseq2`) too. A name that is no game's gives a warning, and its lines are passed over.
+- A setting in it is that game's own value, the same as `--one-game`: it is kept while another game is played, and it
+  beats a plain line read later.
+- A key, an alias or any other command in it runs only when that game is the one started.
+- It ends with its file: a config run with `exec` inside it has none of its own. Typed in the console it does nothing.
+
+So one config can serve all the games: `<data>/settings/mine.cfg` with a scope for each, run by
+`secli config alias f_start "cfg_load mine"`. The game's own files never have scopes: it writes a game's value as
+`baseq2:fov "100"`.
+
 ## What the game saves, and where
 
 When it quits, the game writes down every setting, key and alias that differs from the defaults **as they are at that

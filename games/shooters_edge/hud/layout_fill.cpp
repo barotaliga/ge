@@ -369,11 +369,12 @@ void fill_hud(Hud& hud, const Status& s, const HudArt& art) {
     f.cells[0].text = std::to_string(std::clamp(s.frags, -99, 999));
   }
   at(sbar_health).sheet = &art.sheet;
-  at(sbar_health).value = std::to_string(s.health);
+  // Three places: more (a warm-up's thousand) reads 999, never its last three figures.
+  at(sbar_health).value = std::to_string(std::min(s.health, 999));
   at(sbar_health).alt = low_health;
   at(sbar_ammo_icon).image = ammo_pic;
   at(sbar_ammo).sheet = &art.sheet;
-  at(sbar_ammo).value = std::to_string(shown_rounds);
+  at(sbar_ammo).value = std::to_string(std::min(shown_rounds, 999));
   at(sbar_ammo).alt = shown_rounds <= 10;
   at(ibar).image = bar.inventory_bar != nullptr ? bar.inventory_bar : &art.inventory_bar;
   {

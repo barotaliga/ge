@@ -405,6 +405,7 @@ const gs::ServerGame& make() {
     s.max_clients = 32;
     s.default_map = "q2dm1";
     s.base_dir = "baseq2";
+    s.scope_names = "q2";
     s.data_folder = shared_data;
     s.shared_game = "q2";
     s.rules = all_rules().data();
