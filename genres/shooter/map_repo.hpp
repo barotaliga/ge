@@ -68,8 +68,8 @@ struct MapRepo {
   // A folder's listing is asked at `list_head + <folder> + list_tail`, a JSON object whose `tree`
   // lists `{path, type}` under that folder; "" both: the address has no listing.
   std::string list_head, list_tail;
-  std::string media;  // where a file kept as a large-file pointer is asked instead ("" none)
-  std::string page;   // an address a person can open in a browser
+  std::string media;     // where a file kept as a large-file pointer is asked instead ("" none)
+  std::string page;      // an address a person can open in a browser
   bool by_name = false;  // `files` holds `%m`, where the map's name goes: the one thing asked
 };
 

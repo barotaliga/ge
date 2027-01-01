@@ -114,8 +114,7 @@ inline bool gen3_level_right(const ge::gen3::PackGame& game, const Remote& r,
 // The sites asked for the level `map`, `held` the packs the window has for it; true when they were.
 inline bool gen3_sites_start(const ge::gen3::PackGame& game, Remote& r, Gen3Sites& q,
                              std::string_view system_info, const std::string& map,
-                             std::span<const ge::gen3::Pack> held,
-                             std::vector<std::string>& said) {
+                             std::span<const ge::gen3::Pack> held, std::vector<std::string>& said) {
   if (q.asked_for == map || !r.keep_pack || gen3_level_right(game, r, system_info, map))
     return false;
   std::vector<uint32_t> wanted;

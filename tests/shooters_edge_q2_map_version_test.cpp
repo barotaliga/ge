@@ -45,10 +45,10 @@ Bytes hall(float height) {
     const float lo[3] = {x0, y0, z0}, hi[3] = {x1, y1, z1};
     return br::box_brush(lo, hi, ge::shooter::kSqSolid, "world/wall");
   };
-  w.models[0] = {
-      box(-1024, -1024, -16, 1024, 1024, 0), box(-1040, -1024, -16, -1024, 1024, height),
-      box(1024, -1024, -16, 1040, 1024, height), box(-1040, 1024, -16, 1040, 1040, height),
-      box(-1040, -1040, -16, 1040, -1024, height)};
+  w.models[0] = {box(-1024, -1024, -16, 1024, 1024, 0), box(-1040, -1024, -16, -1024, 1024, height),
+                 box(1024, -1024, -16, 1040, 1024, height),
+                 box(-1040, 1024, -16, 1040, 1040, height),
+                 box(-1040, -1040, -16, 1040, -1024, height)};
   br::Entity e;
   e.pairs = {{"classname", "info_player_deathmatch"}, {"origin", "-400 -400 24"}};
   w.entities.push_back(e);
@@ -60,8 +60,8 @@ Bytes hall(float height) {
 
 // The player's side of a join of a server on `maps/hall.bsp`, and what it did with his files.
 struct Join {
-  std::map<std::string, Bytes> site;  // what his map site holds, by path
-  Bytes own;                          // his own copy (empty: none)
+  std::map<std::string, Bytes> site;                    // what his map site holds, by path
+  Bytes own;                                            // his own copy (empty: none)
   std::vector<std::pair<std::string, Bytes>> versions;  // kept from before
   bool server_sends = false;
 

@@ -148,8 +148,7 @@ void take_source_version(QwClientEnd& c, const ge::shooter::MapRepoFetch& done) 
   const bool got = c.models.size() >= 2 && ge::shooter::map_repo_map(done, &bytes, &why) &&
                    take_version(c, bytes);
   if (got)
-    c.repo_said.push_back(
-        map_came_words(map_word(c.models[1]), ge::shooter::map_repo_page(done)));
+    c.repo_said.push_back(map_came_words(map_word(c.models[1]), ge::shooter::map_repo_page(done)));
   else
     c.version_unfetched = true;
 }

@@ -103,7 +103,8 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
   for (size_t n = 0; n < shut.size(); n++)
     shut[n] = out.vfs.sources[n].kind == ge::vfs::SourceKind::zip &&
               read_map_version_name(fs::path(out.vfs.sources[n].path).stem().string()).has_value();
-  if (std::find(shut.begin(), shut.end(), true) != shut.end()) ge::vfs::shut_sources(&out.vfs, shut);
+  if (std::find(shut.begin(), shut.end(), true) != shut.end())
+    ge::vfs::shut_sources(&out.vfs, shut);
   out.folder = (root / game).string();
   return true;
 }

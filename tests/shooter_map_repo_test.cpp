@@ -304,8 +304,8 @@ TEST(the_version_wanted_is_found_among_the_repositories) {
   gn::file_server_close(s.server);
 }
 
-// A site asked by the map's name alone (`%m`): its answer is a pack, a zip holding the map, the map,
-// or a page of words, which is none.
+// A site asked by the map's name alone (`%m`): its answer is a pack, a zip holding the map, the
+// map, or a page of words, which is none.
 TEST(a_site_asked_by_the_maps_name_gives_a_pack_or_a_map) {
   sh::MapRepo site;
   CHECK(sh::read_map_repo("https://host.invalid/maps/download/%m", &site));
@@ -321,8 +321,7 @@ TEST(a_site_asked_by_the_maps_name_gives_a_pack_or_a_map) {
   s.files["flat/none.pk3"] = vfs::write_stored_zip({{"maps/none.bsp", text("NONE")}});
   s.files["flat/arena.bsp"] = text("LOOSE");
   const std::string host = "http://127.0.0.1:" + std::to_string(s.server.listener.local.port);
-  const std::vector<sh::MapRepo> repos =
-      sh::read_map_repos(host + "/get/%m " + host + "/flat/");
+  const std::vector<sh::MapRepo> repos = sh::read_map_repos(host + "/get/%m " + host + "/flat/");
   CHECK(repos.size() == 2);
   double now = 0;
   const auto fetch = [&](const std::string& map, const sh::MapRepoOptions& o = {}) {

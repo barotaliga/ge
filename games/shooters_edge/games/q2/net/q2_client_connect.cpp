@@ -189,14 +189,16 @@ void read_oob(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   }
 }
 
-// The player's copy of the level's map is another version than the server's, which is being fetched:
-// it is as good as lacked, and a part of a file kept from a download cut short may be of any.
+// The player's copy of the level's map is another version than the server's, which is being
+// fetched: it is as good as lacked, and a part of a file kept from a download cut short may be of
+// any.
 static bool version_hunted(Q2ClientEnd& c, const std::string& path) {
   return c.version_wanted && path == level_map(c);
 }
 
 bool lacks(Q2ClientEnd& c, const std::string& path) {
-  return c.downloaded.count(path) == 0 && (version_hunted(c, path) || !c.cfg.read_file || c.cfg.read_file(path).empty());
+  return c.downloaded.count(path) == 0 &&
+         (version_hunted(c, path) || !c.cfg.read_file || c.cfg.read_file(path).empty());
 }
 
 // Lacked, never asked for on this connection, and let through by the player's download switches.
@@ -377,8 +379,8 @@ void fetch_level(Q2ClientEnd& c) {
   // A map the game lacks whose server named its pack: the pack first, the rest after it.
   const std::string pack = std::exchange(c.map_pack, {});
   const std::string_view stem = ge::vfs::map_pack_stem(pack);
-  if (!stem.empty() && !c.version_wanted && models.size() > 1 && std::string(stem) + ".bsp" == models[1] &&
-      wanted(c, models[1]) && wanted(c, pack)) {
+  if (!stem.empty() && !c.version_wanted && models.size() > 1 &&
+      std::string(stem) + ".bsp" == models[1] && wanted(c, models[1]) && wanted(c, pack)) {
     c.asked.insert(pack);
     c.fetch_queue.push_back(pack);
     c.map_pack_fetch = pack;

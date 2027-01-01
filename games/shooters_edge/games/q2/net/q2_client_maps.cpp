@@ -102,16 +102,16 @@ bool map_still_lacked(Q2ClientEnd& c) {
   }
   const std::string word = map_word(map);
   if (allowed)
-    c.map_nowhere = map_nowhere_words(
-        word, !c.version_wanted, !ge::shooter::read_map_repos(c.cfg.map_sources).empty(),
-        word + ".bsp");
+    c.map_nowhere =
+        map_nowhere_words(word, !c.version_wanted,
+                          !ge::shooter::read_map_repos(c.cfg.map_sources).empty(), word + ".bsp");
   else
-    c.map_nowhere = (c.version_wanted
-                         ? "the server plays another version of " + word + " than yours"
-                         : "you don't have " + word) +
-                    ". Set allow_download and allow_download_maps to 1 to fetch it";
-  // No copy at all may still be another game's map, which the window reads from that game: said, and
-  // the window ends the join if it finds none either.
+    c.map_nowhere =
+        (c.version_wanted ? "the server plays another version of " + word + " than yours"
+                          : "you don't have " + word) +
+        ". Set allow_download and allow_download_maps to 1 to fetch it";
+  // No copy at all may still be another game's map, which the window reads from that game: said,
+  // and the window ends the join if it finds none either.
   if (!c.version_wanted) {
     if (c.sites_asked && !c.cfg.map_sources.empty())
       c.http.said.push_back("None of your map sites (cl_map_sources) has " + word + ".");

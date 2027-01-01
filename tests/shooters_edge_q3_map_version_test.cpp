@@ -148,9 +148,9 @@ struct Join {
     if (s.state == nullptr) return false;
 
     gc::SearchPath files;
-    CHECK_MSG(gc::open_game_dir((root() / "window").string(), "", files, error,
-                                *gc::find_profile("q3")),
-              error);
+    CHECK_MSG(
+        gc::open_game_dir((root() / "window").string(), "", files, error, *gc::find_profile("q3")),
+        error);
     const auto level_now = [&files] {
       Bytes store;
       const auto got = gc::find_file(files, "maps/yard.bsp", store);
@@ -184,8 +184,9 @@ struct Join {
       if (q3_remote(remote).sites.fetch.state == ge::shooter::MapRepoState::running)
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
       gs::server_frame(s);
-      remote_step(remote, double(s.now_us - before) * 1e-6, said);
-      playing = heard("playing on ");
+      // The level is the window's to draw: what it lacked is in, or played without.
+      playing =
+          remote_step(remote, double(s.now_us - before) * 1e-6, said) == RemoteStep::new_level;
     }
     why = remote.why;
     level = level_now();
@@ -214,8 +215,7 @@ TEST(a_q3_window_joins_with_the_servers_version_from_the_players_map_sites) {
       CHECK_MSG(j.heard("Got the server's version of yard from http://127.0.0.1:"), j.all());
       // Kept beside his own, which is as it was and is read again once he has left.
       CHECK(read_file(j.here() / "yard.pk3") == mine && j.level_after == floor_of(64));
-      CHECK(read_file(j.here() / (gc::map_version_name("yard", id_of(theirs)) + ".pk3")) ==
-            theirs);
+      CHECK(read_file(j.here() / (gc::map_version_name("yard", id_of(theirs)) + ".pk3")) == theirs);
       // The next time it is played at once.
       if (!j.run(theirs, false)) return;
       CHECK_MSG(j.playing && j.level == floor_of(96) && j.level_after == floor_of(64), j.all());
@@ -233,8 +233,7 @@ TEST(a_q3_servers_own_version_is_kept_beside_the_players) {
   j.server_sends = true;
   if (!j.run(theirs)) return;
   CHECK_MSG(j.playing && j.level == floor_of(96), j.all());
-  CHECK(j.asked == 0 && read_file(j.here() / "yard.pk3") == mine &&
-        j.level_after == floor_of(64));
+  CHECK(j.asked == 0 && read_file(j.here() / "yard.pk3") == mine && j.level_after == floor_of(64));
   ge::test::clear_dir(j.root());
 }
 

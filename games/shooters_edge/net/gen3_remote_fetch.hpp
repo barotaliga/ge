@@ -229,17 +229,16 @@ void fetch_next(Gen3Fetching& q, ge::gen3::ClientEnd<EG>& end, std::vector<std::
   said.push_back("Fetching " + q.fetching.front() + " from the server");
 }
 
-// A pack the server would not send while the window holds no such level: told as the join ends, with
-// what the player can do.
+// A pack the server would not send while the window holds no such level: told as the join ends,
+// with what the player can do.
 inline std::string refused_words(const Gen3Fetching& q) {
   std::string why = q.sites.refused_why;
   while (!why.empty() && (why.back() == '.' || why.back() == '\n')) why.pop_back();
   const std::string& name = q.sites.refused;
   const size_t slash = name.find('/');
   return "The server will not send " + name + ": " + why +
-         (q.sites.asked_for == q.loading
-              ? ", and none of your map sites (cl_map_sources) has it"
-              : std::string()) +
+         (q.sites.asked_for == q.loading ? ", and none of your map sites (cl_map_sources) has it"
+                                         : std::string()) +
          ". To play here, put " + name.substr(slash + 1) + " in your " + name.substr(0, slash) +
          " folder.";
 }
@@ -340,7 +339,8 @@ void gen3_sites_over(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
   const bool held = gen3_remote_detail::holds_level(r, q);
   if (held)
     said.push_back("None of your map sites (cl_map_sources) has the server's version of " +
-                   q.loading + ". You play yours, which may differ. Ask the people who run the "
+                   q.loading +
+                   ". You play yours, which may differ. Ask the people who run the "
                    "server where theirs is from.");
   else
     r.map_nowhere = map_nowhere_words(q.loading, true, true, q.loading + ".pk3");
