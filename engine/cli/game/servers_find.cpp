@@ -63,7 +63,7 @@ bool whole_number(const std::string& text) {
 // The search line the words and flags make; a fault in `error`.
 std::string search_line(const Ctx& ctx, std::string& error) {
   std::string line;
-  for (const std::string& w : ctx.words) line += (line.empty() ? "" : " ") + w;
+  for (const std::string& w : ctx.words) line.append(line.empty() ? "" : " ").append(w);
   for (const WordFlag& f : kWordFlags) {
     if (!ctx.has(f.flag)) continue;
     std::string value = ctx.flag(f.flag);
@@ -72,8 +72,8 @@ std::string search_line(const Ctx& ctx, std::string& error) {
       error = std::string("--") + f.flag + "=" + value + (f.number ? " is no number" : " is empty");
       return {};
     }
-    if (!f.number) value = '"' + value + '"';
-    line += (line.empty() ? "" : " ") + std::string(f.before) + value;
+    const char* quote = f.number ? "" : "\"";
+    line.append(line.empty() ? "" : " ").append(f.before).append(quote).append(value).append(quote);
   }
   return line;
 }
@@ -405,7 +405,6 @@ int cmd_servers_filters(Ctx& ctx) {
     text += std::string("  ") + w.word + "\n      " + w.what + "\n";
   }
   text += "flags: " + std::string(ctx.spec.cli) + " help servers find\n";
-  std::string first_saved;
   for (const GameSearch& s : all) {
     std::vector<std::string> own, saved;
     text += s.title + (s.word.empty() ? "" : " (--game=" + s.word + ")") + "\n";
@@ -422,7 +421,7 @@ int cmd_servers_filters(Ctx& ctx) {
     const auto& slots = s.page->saved_filters();
     for (size_t i = 0; i < slots.size(); i++) {
       if (slots[i].words.empty()) continue;
-      saved.push_back(json_obj({{"number", json_num(static_cast<long long>(i + 1))},
+      saved.push_back(json_obj({{"number", json_num(static_cast<long long>(i) + 1)},
                                 {"name", json_str(slots[i].name)},
                                 {"words", json_str(slots[i].words)},
                                 {"on", json_bool(slots[i].on)}}));
