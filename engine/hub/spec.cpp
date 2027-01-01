@@ -20,6 +20,7 @@ std::vector<HubGame> hub_plays(const HubSpec& spec) {
   one.browse = spec.browse;
   one.known_masters = spec.known_masters;
   one.map_files = spec.map_files;
+  one.preview_files = spec.preview_files;
   one.map_shown = spec.map_shown;
   return {std::move(one)};
 }

@@ -34,6 +34,7 @@
 #include <unistd.h>
 #endif
 
+#include "hub/controls.hpp"
 #include "hub/pages.hpp"
 #include "lab/png.hpp"
 #include "lab/raster.hpp"
@@ -47,6 +48,11 @@ inline std::string hub_standalone(const std::string& page) {
   const size_t at = out.find(link);
   if (at != std::string::npos) {
     out.replace(at, link.size(), "<style>" + ge::hub::hub_stylesheet() + "</style>");
+  }
+  const std::string tag(ge::hub::controls_tag());
+  if (const size_t js = out.find(tag); js != std::string::npos) {
+    out.replace(js, tag.size(), "");  // after the page, as its `defer` has it
+    out += "<script>" + std::string(ge::hub::controls_script()) + "</script>";
   }
   return out;
 }

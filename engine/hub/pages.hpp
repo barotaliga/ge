@@ -67,6 +67,8 @@ struct Site {
   // page needs comes from the visitor's own copy (files_page.hpp).
   std::string free_dir = {};
   std::string have = {};  // the copy of the file asked for that the browser keeps (Answer::etag)
+  const Stills* picks = nullptr;  // the settings' choices drawn (pick_window.hpp; null: none)
+  std::string content = {};       // the hub's --content word, for a hook that reads the game's own
   bool free() const { return !free_dir.empty(); }
 };
 

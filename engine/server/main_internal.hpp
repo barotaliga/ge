@@ -184,6 +184,7 @@ struct ServerRun {
 
   void close_all();
   void rec_write();
+  void tv_open();  // the TV on its port, for the game's viewers and for browsers
   void tv_off();
   void master_say();
   void master_keep(const std::string& path);

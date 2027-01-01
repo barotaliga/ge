@@ -170,6 +170,7 @@ and another did not is on in its own game and off in the others
 | A jump in time that leaves nobody frozen, the scores at the end (M161) | `client/demos/` | a drawer of its own that keeps a figure's state forgets it when the count of jumps moves | a demo sought back and forward in `se-demos` | always |
 | Watched on the hub, live and recorded (M162), and heard (M208) | `net/tv_pages.hpp`, `hub/plays.hpp` | `NetModule::tv_open`, `NetModule::tv_watch_web`; `GameAdapter::page_files` (its sounds too: the ones the client starts by itself, and the folders a live match starts as `heard`); `ServerGame::fill_status`; on our server and on a stock one | lab `hub-viewer` | on |
 | The log and the scores beside the picture on the hub (M207) | `client/demos/match_told.hpp`, `web/page_panel.hpp` | nothing: the lines are `DemoState::prints` (one kept off the picture as `DemoPrint::quiet` is told too) and the scores `ClientModule::demo_board` | `shooters_edge_match_told_test`; a demo's page on the hub, its Log and Scores tabs | on |
+| Auto tracking by a button and a player followed by his name, on the hub (M232) | `engine/hub/follow.hpp`, `engine/web/follow.hpp` | its watching viewer each frame: `page_auto_track`, `page_following`, and `page_follow` answered; its board on the hub names its players already | `hub_follow_test`, `web_follow_test` | the page's half is in; the games' half is each viewer's |
 | Its upscaled files under the names other clients read, and all of them in one pack for a friend (M200) | `classic/enhance/layout.hpp`, `enhance/share.hpp` | nothing: its content row; a kind of picture the older clients look for under another name goes in `layout.hpp`, and what to tell whoever gets the pack in `share_words` | `secli upscale <game> --out=up.pak`, loaded in the client people play it with; `classic_enhance_layout_test`, `shooters_edge_enhance_share_test` | a command |
 | Sharper graphics on the hub (M185) | `hub/enhancer.hpp`, `hub/fine.hpp`, `hub/finer.hpp`, `web/finer_look.hpp` | its pictures through the shared readers; its own drawing takes the finer ones as they come | lab `hub-viewer` with the hub's cache filled; `shooters_edge_hub_finer_test` | on |
 | Its files locked, and a visitor's own copy (M203) | `engine/hub/lock.hpp`, `engine/hub/files_page.hpp`, `engine/web/own_files.hpp` | the lock: nothing; `HubGame::own_folders`; `FileStore::own_walk` in its page; a new game hands in nothing more: the folders come from its content row and its look (`hub/plays.cpp`), the walk from its `page_files` rows, whose `match` names the folders its items, weapons and sounds lie in | the hub's `/files`, then a page with `hub_download 2` | every game |
@@ -188,7 +189,7 @@ and another did not is on in its own game and off in the others
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
 | Servers found over every game and joined from the CLI (M220) | `engine/cli/game/server_finder.hpp`, `engine/serverlist/server_browser.hpp` | `Spec::browser_game`: the filters, words, `has_map` and `needs` its window gives its page; the password in `join_words` and `spectate_words` | `secli servers filters --game=<word>`; `secli servers find` with a local server; `gamecli_servers_test` | every shared filter; the games' own are open in M220 |
-| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its server (`Spec::server_game_of`) and its word for `--game` (`Spec::game_words`); `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
+| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its word for `--game` (`Spec::game_words`), and its server's rules made with no map (`GameModule::manual` or `make_rules`) for their real defaults; a mode that holds a setting does it by `Cvars::lock`, which the trace then names. Now: every game | `secli settings trace fov`, `secli config list`, `secli settings trace timelimit --side=server`, each with `--game=<its word>`; `shooters_edge_settings_report_test` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
 ## Nothing to connect: look, and tick it off
@@ -204,6 +205,9 @@ These reach a game by themselves once the steps before them are done. Open each 
   program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
+- The hub's own sliders, checkboxes and dropdowns (M226); a game's choices picked by their pictures
+  come with its rows (`HubSpec::setting_pictures`). The game standing beside the settings as they
+  change: `HubSpec::preview_map`, `preview_files` (what it draws, so a visitor does not wait for a whole match's files) and a viewer that knows `--preview` (`docs/hub.md`).
 - The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - A demo taken while it was recorded gives way to the whole, and a server that never answers is named in the log (M233): a game hands in nothing.
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
@@ -225,6 +229,5 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
-- Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its
-  multiplayer's own pictures (`ui_mp/`: flags, boards, the page of the sides) upscaled (M185).
+- Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide).
 - Every game: maps from the web outside QuakeWorld (M181).
