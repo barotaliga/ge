@@ -88,7 +88,8 @@ std::unique_ptr<Q3HeadCut> Q3Moved::read(const ThingsRead& r, const cc::Q3Figure
         if (here[corner] == kNew) {
           here[corner] = uint32_t(cut->corner.size());
           cut->corner.push_back(corner);
-          out.st.insert(out.st.end(), {fine.uv[size_t{corner} * 2], fine.uv[size_t{corner} * 2 + 1]});
+          out.st.insert(out.st.end(),
+                        {fine.uv[size_t{corner} * 2], fine.uv[size_t{corner} * 2 + 1]});
         }
         out.indices.push_back(here[corner]);
       }
