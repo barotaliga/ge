@@ -20,6 +20,8 @@
 #include "shooters_edge/games/q3/menu/q3_pages.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/main_menu_internal.hpp"
+#include "shooters_edge/menu/screen_page.hpp"
+#include "shooters_edge_screen_desk.hpp"
 
 namespace {
 
@@ -54,9 +56,14 @@ TEST(the_words_of_every_game_bring_the_right_row_first) {
       {"max fps", "Video/Max FPS"},
       {"swapinterval", "Video/V-Sync"},
       {"vsync", "Video/V-Sync"},
-      {"resolution", "Video/Display Mode"},
+      {"resolution", "Video/Resolution"},
       {"fullscreen", "Video/Display Mode"},
-      {"r_mode", "Video/Display Mode"},
+      {"r_mode", "Video/Resolution"},
+      {"gl_mode", "Video/Resolution"},
+      {"r_fullscreen", "Video/Display Mode"},
+      {"refresh rate", "Video/Refresh Rate"},
+      {"monitor", "Video/Display"},
+      {"widescreen", "Video/Aspect Ratio"},
       {"cg_drawfps", "Video/Show FPS"},
       {"antialiasing", "Graphics/Anti-Aliasing"},
       {"anisotropy", "Graphics/Texture Filter"},
@@ -82,7 +89,11 @@ TEST(the_words_of_every_game_bring_the_right_row_first) {
     const sm::MenuTable* t = modern.build(*game, nullptr);
     CHECK(t != nullptr);
     if (t == nullptr) continue;
-    const ge::ui::Menu menu = sm::build_menu(*t);
+    ge::ui::Menu menu = sm::build_menu(*t);
+    test_screen::FixedDesk desk;
+    sm::ScreenPage screen;
+    screen.set_desk(&desk);
+    screen.build(menu, true);
     for (const ge::ui::MenuHit& hit : mm::find_rows(menu, "crosshair"))
       CHECK_MSG(hit.item != "search" && hit.item != "reset", "the foot of " + hit.page);
     for (const auto& [typed, row] : asked)

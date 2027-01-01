@@ -69,6 +69,21 @@ TEST(the_modes_settings_resize_the_window_and_list_the_table) {
   CHECK(said.size() == 3 && said[0] == "Mode  0: 300x200" && said[2] == "Mode  2: 900x500 (wide)");
 }
 
+TEST(a_mode_the_list_does_not_name_is_asked_of_the_display) {
+  con::Console c;
+  con::Cvars& v = c.cvars();
+  v.add({.name = "vid_fullscreen", .fallback = "0"});
+  v.add({.name = "vid_modelist", .fallback = "desktop 300x200@60", .kind = con::CvarKind::text});
+  v.add({.name = "vid_resolution", .fallback = "", .kind = con::CvarKind::text});
+  gc::add_classic_mode_settings(c, {.table = kTable, .fallback_mode = 1});
+  c.execute("vid_fullscreen 1; r_mode 2\n");
+  CHECK(v.find("vid_resolution")->value == "900x500" && v.find("vid_fullscreen")->value == "1");
+  c.execute("r_displayrefresh 75\n");
+  CHECK(v.find("vid_resolution")->value == "900x500@75");
+  c.execute("r_mode 0\n");  // the list names this one: no resolution stands over it
+  CHECK(v.find("vid_resolution")->value.empty() && v.find("vid_fullscreen")->value == "2");
+}
+
 TEST(a_game_loaded_again_moves_no_window) {
   con::Console c;
   con::Cvars& v = c.cvars();

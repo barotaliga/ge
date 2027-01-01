@@ -38,6 +38,7 @@
 #include "gpu/frame_gate.hpp"
 #include "gpu/surface.hpp"
 #include "gpu/target.hpp"
+#include "hud/crosshair_code.hpp"
 #include "hud/spinner.hpp"
 #include "input/names.hpp"
 #include "input/state.hpp"
@@ -327,6 +328,23 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
       });
   gpu_debug.shot.build = ge::capture::build_info_line(ge::capture::build_info());
   gpu_debug.shot.to_clipboard = ge::platform::set_clipboard_png;
+  // The crosshair's code (`crosshair_code`, the Crosshair page), in the loaded game's colours.
+  menu_host.colours = [&files, &adapter]() -> std::vector<uint8_t> {
+    if (adapter.game == nullptr || sp::content_of(*adapter.game).palette.empty()) return {};
+    std::vector<uint8_t> store;
+    const std::span<const uint8_t> rgb =
+        cl::game_palette(files, store, sp::content_of(*adapter.game));
+    return {rgb.begin(), rgb.end()};
+  };
+  menu_host.copy = [](std::string_view text) { return ge::platform::set_clipboard_text(text); };
+  menu_host.paste = [] { return ge::platform::clipboard_text(); };
+  ge::hud::add_crosshair_code_command(
+      console, early.hud.crosshair,
+      [colours = menu_host.colours, kept = std::vector<uint8_t>()]() mutable {
+        kept = colours();
+        return std::span<const uint8_t>(kept);
+      },
+      menu_host.copy);
   chat.places = &places;
   sn::wire_team_chat(chat, listen, remote);  // said to the server joined, else the match hosted
   controls.choice.deathmatch = [&] {
