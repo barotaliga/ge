@@ -2,7 +2,7 @@
 // loop tags, and the whole-file reads over any of the four.
 //
 // ge:summary Sound files told apart, the WAV and FLAC streams, loop tags, the whole-file reads
-// ge:keywords sound-file open_sound sound_format loop-tags stand-in wav-stream flac-stream to_stereo
+// ge:keywords sound-file open_sound sound_format loop-tags stand-in wav-stream flac-stream
 // ge:skill audio
 // ge:test tests/audio_sound_file_test.cpp
 #include "audio/sound_file.hpp"

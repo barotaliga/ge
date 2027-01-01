@@ -23,7 +23,7 @@
 //
 // ge:summary WAV, FLAC, OGG and MP3 read by content: whole to mono or stereo, or a piece at a time
 // ge:keywords sound-file wav flac ogg vorbis mp3 compressed decode open_sound read_sound_mono
-// ge:keywords read_sound_channels SoundStream loopstart looplength loopend loop-tags gapless
+// ge:keywords read_sound_channels sound-stream loopstart looplength loopend loop-tags gapless
 // ge:keywords encoder-padding wav_as_flac stand-in sound_names sound_format id3 streaming
 // ge:skill audio
 // ge:test tests/audio_sound_file_test.cpp

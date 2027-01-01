@@ -56,7 +56,7 @@
 // ge:keywords synth instrument dsp-graph render block one-shot layer bus fader echo delay
 // ge:keywords limiter compressor ring spsc command producer consumer render-thread device
 // ge:keywords voice-pool steal stats offline-render room reverb stream feed queued starved pcm
-// ge:keywords stereo-stream StreamRing StreamSpec hold
+// ge:keywords stereo-stream stream-ring stream-spec hold
 // ge:keywords reads pcm-lifetime use-after-free free-recording muffle high-shelf underwater-sound
 // ge:keywords swap_stereo s_swapstereo
 // ge:skill audio

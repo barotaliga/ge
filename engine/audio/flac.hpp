@@ -16,7 +16,8 @@
 //
 // ge:summary Writes and reads FLAC: lossless audio, fixed predictors, Rice partitions, tags, CRCs
 // ge:keywords flac lossless audio codec encode decode rice fixed-predictor lpc stereo mid-side
-// ge:keywords vorbis-comment tags crc8 crc16 streaminfo flac_encode flac_decode FlacReader seek music soundtrack
+// ge:keywords vorbis-comment tags crc8 crc16 streaminfo flac_encode flac_decode flac-reader
+// ge:keywords seek music soundtrack
 // ge:skill audio
 // ge:test tests/audio_flac_test.cpp
 #pragma once
