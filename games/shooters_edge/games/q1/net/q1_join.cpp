@@ -501,9 +501,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (qj.end.cfg.live_mic) {
     qj.end.mic_talking = remote_talking(r);
     // The key held names who hears it (everyone, the team, the players near).
-    if (qj.end.mic_talking && r.talk != nullptr && ge::console::talk_voice(*r.talk).on)
-      qw_voice_target(qj.end,
-                      std::string(ge::console::chat_to_word(ge::console::talk_voice(*r.talk).to)));
+    if (const std::string to = remote_voice_route(r); !to.empty()) qw_voice_target(qj.end, to);
   }
   r.owed_s += wall_s;
   // What the player's place was before this frame's packets, for the correction they make.

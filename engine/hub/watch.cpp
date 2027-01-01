@@ -18,6 +18,7 @@
 #include "hops/forward/forward.hpp"
 #include "hub/archive.hpp"
 #include "hub/board.hpp"
+#include "hub/carry.hpp"
 #include "hub/content.hpp"
 #include "hub/demo_pictures.hpp"
 #include "hub/files_page.hpp"
@@ -141,6 +142,13 @@ std::string own_files_words(const Site& site, const HubSpec& spec,
   return words;
 }
 
+// A live stream's path made an address of the hub the page came from (carry.hpp): `wss:` on a page
+// on https, where a browser refuses `ws:`. The page does it, since a proxy before the hub may
+// not say what the visitor typed.
+constexpr const char* kOwnAddress =
+    ".map(function(a){return a.replace(/^(--(?:tv|join)=)(?=\\/live\\/)/,function(m){return "
+    "m+location.protocol.replace(\"http\",\"ws\")+\"//\"+location.host;});})";
+
 // The picture's place: the viewer started with `args`, or the reason there is none.
 // `content`: the only pack handed on (what a demo or a map needs, content.hpp); else every pack
 // beside the viewer, then `last` ("" none) over them all (a live match's map from a folder).
@@ -157,7 +165,11 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
                         "");
   }
   std::string list;
-  for (const std::string& a : args) list += (list.empty() ? "" : ",") + script_str(a);
+  bool live = false;
+  for (const std::string& a : args) {
+    list += (list.empty() ? "" : ",") + script_str(a);
+    live = live || a.find("=" + std::string(kLivePath)) != std::string::npos;
+  }
   if (!content.empty()) {
     list += "," + script_str("--pack=/" + content);  // only what the demo needs (content.hpp)
   } else if (!several_games(site) &&
@@ -185,8 +197,8 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   h += "<noscript><p class=\"none\">The viewer needs script; open it in the game "
        "instead.</p></noscript>";
   h += "<script>var Module={canvas:document.getElementById(\"view\"),arguments:[" + list + "]" +
-       own_files_words(site, spec, args, content) + "};</script>" + page_settings_script(spec) +
-       (site.free() ? "" : finer_script(spec));
+       (live ? kOwnAddress : "") + own_files_words(site, spec, args, content) + "};</script>" +
+       page_settings_script(spec) + (site.free() ? "" : finer_script(spec));
   // A viewer that stops (the game's own abort, an error it did not catch) leaves its last line
   // standing, as if it were still at it: say that it stopped, at what, and what it said last.
   h +=
@@ -400,7 +412,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     h += gate.html;
-    std::vector<std::string> args = {"--tv=ws://" + host_of(node) + ":" + web + "/",
+    std::vector<std::string> args = {"--tv=" + live_path(node),
                                      "--stream=" + std::to_string(stream)};
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content, false, map_pack);
@@ -712,7 +724,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
     const std::string ws = status_key(fwd->status, ge::forward::kWebSocketKey);
     if (!wt.empty() && !cert.empty())
       args = {"--join=https://" + host_of(fwd->address) + ":" + wt + to, "--cert=" + cert};
-    if (!ws.empty()) args.push_back("--join=ws://" + host_of(fwd->address) + ":" + ws + to);
+    if (!ws.empty()) args.push_back("--join=" + live_path(fwd->address, server));
   }
   ContentPack pack;
   std::string why;

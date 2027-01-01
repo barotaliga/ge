@@ -655,10 +655,24 @@ void remote_command(Remote& r, const std::string& line) {
   if (r.joined != nullptr) r.joined->remote_command(r, line);
 }
 
-bool remote_talking(const Remote& r) {
+bool remote_has_voice(const Remote& r) {
   if (!r.active || r.joined == nullptr) return false;
-  if (const JoinedEnd* j = joined_end(r); j == nullptr || !j->voice_on)
-    return false;  // our server's only
+  const JoinedEnd* j = joined_end(r);
+  return j != nullptr && j->voice_on;  // our server's only
+}
+
+std::string remote_voice_route(Remote& r) {
+  if (!remote_talking(r)) return "";
+  const bool all = std::exchange(r.voice_to_all, false);
+  if (r.talk != nullptr)
+    if (const auto held = ge::console::talk_voice(*r.talk); held.on)
+      return std::string(ge::console::chat_to_word(held.to));
+  return all ? "all" : "";
+}
+
+bool remote_talking(const Remote& r) {
+  if (!remote_has_voice(r)) return false;
+  if (r.voice_open) return true;
   if (r.talk != nullptr && ge::console::talk_voice(*r.talk).on) return true;
   return r.voip_key != nullptr && r.voip_key->down();
 }

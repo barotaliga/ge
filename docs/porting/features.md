@@ -123,7 +123,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
-| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture (a game in the window of Shooter's Edge: nothing, `menu/mic_page.hpp` and `mic_frame` do it for all) | `platform_microphone_test`, `shooters_edge_menu_mic_test`, `shooters_edge_talk_gate_test`; lab `mic-test` | on; Wolfenstein: the shared rows not looked at |
 
 ## Fair play
 
@@ -204,6 +204,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
+- A live match reaches the page through the hub's own port, on http and https alike (M223).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
   console synonyms it registers. A name its players know that is no synonym goes in
   `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.

@@ -364,6 +364,7 @@ bool http_open(HttpServer& s, const gn::Address& bind, std::string& error) {
 void http_close(HttpServer& s) {
   for (HttpConn& c : s.conns) gn::tcp_close(c.stream);
   s.conns.clear();
+  carry_close(s.carry);
   gn::tcp_close_listener(s.listener);
 }
 
@@ -462,6 +463,18 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
       } else if (const std::string to = local_host(req.host); !to.empty()) {
         s.stats.answered++;  // the same page on a host the browser counts as secure
         send(c, http_redirect("http://" + to + req.target));
+      } else if (path.rfind(kLivePath, 0) == 0 && req.method == "GET") {
+        const std::span<const uint8_t> asked(reinterpret_cast<const uint8_t*>(c.in.data()),
+                                             c.in.size());
+        Answer no;
+        if (carry_take(s.carry, p, c.stream, {req.target, asked, counted_sender(c, req)}, now_us,
+                       no)) {
+          c.stream.closed = true;  // the stream is the carry's now: this place is free
+          s.stats.streams++;
+          continue;
+        }
+        s.stats.errors++;
+        send(c, http_response(no, false));
       } else if (Answer busy; busy_answer(path, shown_jobs(), busy)) {
         s.stats.answered++;
         send(c, http_response(busy, req.method == "HEAD"));
@@ -546,6 +559,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
     }
   }
 
+  carry_update(s.carry, now_us);
   for (HttpConn& c : s.conns) {  // an upload whose sender went away frees its place
     if (c.uploading && c.stream.closed && s.uploads != nullptr) {
       upload_release(*s.uploads, c.upload, c.from);
