@@ -629,7 +629,8 @@ which stands alone under it: a recording's map and file, a match's bot and ready
 so the match goes on), the theatre and the whole screen. Where the game draws a playback bar they
 lie in the bar's row and come and go with it: the viewer says each paint whether a bar was drawn and
 where (`ui::play_bar_page`, the page's `playbar` event), and the bar keeps its clock, title and live
-button clear of the share of the row they take. Where it draws none they show for three seconds
+button clear of the share of the row they take. A picture shown small, as on a
+phone held upright, gets a larger bar, so its clock can be read (`PlayBarPage::shown`). Where it draws none they show for three seconds
 after the pointer moves. In a game played here they are at the top, clear of its status bar, and
 away while the game has the mouse; on a touch screen a tap near the top brings them. A picture under
 380 pixels high has them above the bar. Until the picture is drawn they stand at the loading

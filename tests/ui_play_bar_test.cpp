@@ -116,3 +116,18 @@ TEST(a_pages_controls_keep_the_rows_right_end_and_hear_where_it_is) {
   CHECK(page.drawn && page.row > 0.04f && page.row < 0.05f && page.over > 0.09f);
   page = {};
 }
+
+TEST(a_picture_shown_small_gets_a_larger_bar) {
+  const gu::PlayBarLayout alone = gu::play_bar_layout(1280, 720);
+  gu::PlayBarPage& page = gu::play_bar_page();
+  page.shown = 0.9f;  // a desktop's page
+  CHECK(gu::play_bar_layout(1280, 720).scale == alone.scale);
+  page.shown = 360.0f / 1280.0f;  // a phone held upright
+  const gu::PlayBarLayout l = gu::play_bar_layout(1280, 720);
+  CHECK(21 * l.scale * page.shown >= 13);  // the clock's height on the page
+  CHECK(l.panel.bottom() == 720 && l.panel.h <= 0.4f * 720 + 0.01f && l.track.y > l.panel.y);
+  CHECK(gu::play_bar_time(l, l.track.right(), 100) == 100);
+  page.shown = 0.01f;  // hardly there: the bar still leaves the picture most of its height
+  CHECK(gu::play_bar_layout(1280, 720).panel.h <= 0.4f * 720 + 0.01f);
+  page.shown = 0;
+}
