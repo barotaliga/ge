@@ -17,6 +17,7 @@
 #include "core/math.hpp"
 #include "movie/faces.hpp"
 #include "movie/flights.hpp"
+#include "movie/lens.hpp"
 #include "movie/page.hpp"
 
 namespace ge::movie {
@@ -34,7 +35,7 @@ constexpr double kSteady = 0.3;            // a lens' aim is steadied over this 
 constexpr double kFollowSteady = 0.5;      // a following camera's place, s
 constexpr double kTurnSteady = 0.9;        // and the way it looks from, s
 constexpr double kGive = 0.4;              // a wall is seen coming this early, s
-constexpr double kGate = 0.015 * 24;       // render/dof.hpp's kDofWidest of the picture, mm
+constexpr double kMostWidened = 2;
 
 Vec3 add(const Vec3& a, const Vec3& b, double k = 1) {
   return {a.x + b.x * k, a.y + b.y * k, a.z + b.z * k};
@@ -188,15 +189,6 @@ double turned(const Plan& plan, const std::vector<Gaze>& goals, double t, double
   const double from = turned(plan, goals, t, rate, goal, last - 1, scene);
   const double now = first + core::angle_diff(first, to - from);
   return from + now * w;
-}
-
-// Which way a move is going, `t` into it: over a stretch of it, so corners are leant into.
-double heading_along(const Move& m, double t) {
-  constexpr double kAhead = 18;
-  const double s = travelled(m.at.back(), m.seconds, t, m.ease);
-  const double a = core::clamp(s - kAhead / 3, 0, std::max(0.0, m.at.back() - kAhead));
-  const Vec3 from = along(m.way, m.at, a), to = along(m.way, m.at, a + kAhead);
-  return libm::atan2(to.x - from.x, to.z - from.z);
 }
 
 struct Figured {
@@ -722,6 +714,21 @@ struct Filming {
     pitch = core::clamp(pitch + tilt, -1.55, 1.55);
   }
 
+  // Upright, two it looks at may stand on either side of the picture: a wider lens takes both in,
+  // up to a point.
+  double wide_enough(const camera::Pose& pose, double tan_half) const {
+    const auto need_of = [&](const Aim& aim) {
+      std::vector<Vec3> points;
+      for (size_t i = 0; aim.at.size() > 1 && i < aim.at.size(); i++)
+        points.push_back(on({{aim.at[i]}}, t));
+      return tan_half_for(pose, points, plan.stage.unit_m);
+    };
+    double need = need_of(c.aim);
+    for (const LensMove& m : c.moves)
+      if (m.verb == Verb::aim && t >= m.from_s) need = core::lerp(need, need_of(m.aim), done(m));
+    return std::max(tan_half, std::min(need, tan_half * kMostWidened));
+  }
+
   void unsteady(camera::Pose& pose) const {
     double hand = c.line->handheld, shake = 0;
     for (const LensMove& m : c.moves) {
@@ -813,17 +820,11 @@ camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens, cam
   p.fov_y = 2 * libm::atan(core::clamp(tan_half, 0.005, 6));
   f.aimed(p.eye, f.c.moves.size(), p.yaw, p.pitch, p.roll);
   p.roll += f.open(t).lean;
+  if (plan.script.upright) p.fov_y = 2 * libm::atan(f.wide_enough(p, libm::tan(p.fov_y / 2)));
   if (lens) f.glass(p, *lens);
   if (steady) *steady = p;
   f.unsteady(p);
   return p;
-}
-
-double lens_blur(const Lens& lens, double unit_m, double sensor_mm) {
-  if (lens.aperture <= 0 || lens.focus <= 0) return 0;
-  const double focus = std::max(lens.focus * unit_m * 1000, lens.mm * 1.5);
-  const double circle = lens.mm * lens.mm / lens.aperture / (focus - lens.mm);
-  return std::min(circle / (kGate * sensor_mm / 24), 4.0);
 }
 
 namespace {
@@ -845,7 +846,7 @@ camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens,
   } else {
     f.head(t, f.body(t), p.yaw, p.pitch);
   }
-  p.fov_y = camera::fov_y_of(std::min(plan.script.fov, 170.0) * core::kPi / 180);
+  p.fov_y = fov_y_across(plan.script, plan.script.fov);
   lens.mm = plan.script.sensor / 2 / libm::tan(p.fov_y / 2);
   steady = p;
   return p;

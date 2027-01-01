@@ -197,6 +197,15 @@ bool pack_film(const fs::path& ges, const fs::path& out, Packed& packed, std::st
       std::vector<uint8_t>(film.text().begin(), film.text().end()));
   const fs::path folder = ges.parent_path();
   std::vector<std::string> named = files_of(script);
+  if (script.shaped) {  // what only its upright self names
+    Script upright;
+    if (!read_script(film.text(), upright, problems, true)) {
+      error = "the film does not read upright:\n" + problem_text(problems);
+      return false;
+    }
+    for (std::string& f : files_of(upright))
+      if (std::ranges::find(named, f) == named.end()) named.push_back(std::move(f));
+  }
   for (size_t i = 0; i < named.size(); i++) {
     const std::string f = named[i];
     std::vector<uint8_t> bytes;

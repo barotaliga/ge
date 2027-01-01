@@ -11,8 +11,11 @@
 #include <cmath>
 #include <cstdio>
 
+#include "capture/phone.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/hits.hpp"
+#include "movie/lens.hpp"
 
 namespace ge::movie {
 namespace {
@@ -37,6 +40,7 @@ constexpr size_t kMostTold = 40;
 
 constexpr double degrees(double r) { return r * 180 / core::kPi; }
 Vec3 less(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+double half_of(const camera::Pose& p) { return core::libm::tan(p.fov_y / 2); }
 double size(const Vec3& v) { return core::hypot3(v.x, v.y, v.z); }
 
 template <class... A>
@@ -271,6 +275,13 @@ void Trace::next() {
     }
     d.moved = cut || put(t, m.t);
     thing(m, d, false);
+    if (plan_.script.upright && a.speaking && m.camera >= 0) {
+      // In the wide picture, and not in this one.
+      const InLens is = seen_by(m.pose, a.pos);
+      const double off = std::fabs(is.side) / std::max(1.0, is.deep), all = half_of(m.pose);
+      if (is.deep > 0 && off > all * capture::kPhoneShape && off < all)
+        fault("outside", t.name, m.t, off / (all * capture::kPhoneShape) - 1);
+    }
   }
   if (drawn_) {
     std::vector<Drawn> all;
@@ -324,12 +335,18 @@ std::vector<Fault> Trace::faults() const {
       f.says = words("swings its flame %.0f degrees in one picture", g.most);
     else if (kind == "fixed")
       f.says = words("never turns, while its way turns %.0f degrees", g.most);
+    else if (kind == "outside")
+      f.says =
+          words("speaks outside the upright picture, %.0f%% too far to the side", g.most * 100);
     else if (kind == "backwards")
       f.says = words("goes back %.0f frames", g.most) + of;
     else
       f.says = words("slides at %.0f units a second on one frame", g.most) + of;
     out.push_back(std::move(f));
   }
+  for (const Miss& x : misses(plan_))
+    if (x.at_s >= double(first_) * kDt && x.at_s < double(next_) * kDt)
+      out.push_back({x.at_s, x.at_s, x.who, x.says});
   std::ranges::stable_sort(out, {}, &Fault::from_s);
   return out;
 }

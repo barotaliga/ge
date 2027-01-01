@@ -5,6 +5,7 @@
 //   game quake
 //   map e1m1
 //   picture 2.39                       the picture's shape: bars above and below
+//   only upright camera c at 9 9 9     a line for one shape only: saved for a phone, or `only wide`
 //   config night.cfg                   the picture's and the sound's settings; also in a scene,
 //   set r_quality 8                    for that scene (movie/look.hpp)
 //   mark hall 500 200 88 facing 270    a named place; x y z as the game counts them
@@ -352,6 +353,9 @@ struct Script {
   double picture = 0;  // width over height; 0: the window's own
   double fov = 75;     // the film's own field of view, degrees across a 4:3 picture
   double sensor = 24;  // the camera's sensor, mm high (24: a full frame, 36 x 24)
+  // For a phone (capture/phone.hpp): the camera on its side, so `sensor` is its width.
+  bool upright = false;
+  bool shaped = false;  // it has lines for one shape only
   std::vector<LookLine> looks;
   std::vector<FontLine> fonts;
   TextStyle titles, subtitles;
@@ -368,8 +372,10 @@ struct Script {
   int camera(std::string_view name) const;  // -1: none
 };
 
-// Every line read; false when a line has an error (all of them are in `problems`).
-bool read_script(std::string_view text, Script& script, std::vector<Problem>& problems);
+// Every line read; false when a line has an error (all of them are in `problems`). `upright`: as
+// the film is for a phone, without its `only wide` lines.
+bool read_script(std::string_view text, Script& script, std::vector<Problem>& problems,
+                 bool upright = false);
 
 // The guide to making films (consumer-skills/movie/SKILL.md), as text.
 std::string film_guide();

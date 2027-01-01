@@ -122,4 +122,12 @@ Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s
   return mix(way[i - 1], way[i], gap > 0 ? (s - at[i - 1]) / gap : 1);
 }
 
+double heading_along(const Move& m, double t) {
+  constexpr double kAhead = 18;
+  const double s = travelled(m.at.back(), m.seconds, t, m.ease);
+  const double a = core::clamp(s - kAhead / 3, 0, std::max(0.0, m.at.back() - kAhead));
+  const Vec3 from = along(m.way, m.at, a), to = along(m.way, m.at, a + kAhead);
+  return core::libm::atan2(to.x - from.x, to.z - from.z);
+}
+
 }  // namespace ge::movie

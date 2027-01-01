@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "capture/phone.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 
@@ -55,8 +56,12 @@ Vec3 page_place(const Plan& plan, const ActorTrack& a, const Posed& p) {
   // The bars take from the picture's height, so a share of the picture is less of the lens.
   const double shape = plan.script.picture > 0 ? plan.script.picture : kWindow;
   const double half = kPageTan * std::min(1.0, kWindow / shape);
-  const double height = tall(plan, a), off = height / (2 * half * p.size);
-  return {(p.x - 0.5) * 2 * half * shape * off, (0.5 - p.y) * 2 * half * off - height / 2, off};
+  // Upright, a share of the height is of what was the height: now the width (words.hpp).
+  const bool up = plan.script.upright;
+  const double size = up ? p.size * capture::kPhoneShape : p.size;
+  const double y = up ? capture::clear_y(p.y) : p.y;
+  const double height = tall(plan, a), off = height / (2 * half * size);
+  return {(p.x - 0.5) * 2 * half * shape * off, (0.5 - y) * 2 * half * off - height / 2, off};
 }
 
 Flat flat_at(const Block& b, double t) {

@@ -50,6 +50,8 @@ bool read_film_kind(std::string_view word, FilmOptions& o) {
 
 bool read_film_size(std::string_view word, FilmOptions& o) {
   if (word == "rough") word = "640x360@30";  // to see how it goes
+  if (word == "upright" || word == "phone") word = "1080x1920@60";
+  if (word == "upright30") word = "1080x1920@30";
   double a = 0, b = 0, fps = 0;
   if (!take_number(word, a) || word.empty()) return false;
   const char kind = word[0];
