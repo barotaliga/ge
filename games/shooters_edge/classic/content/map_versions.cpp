@@ -12,6 +12,9 @@
 #include <sstream>
 #include <system_error>
 
+#include "shooters_edge/classic/content/game_homes.hpp"
+#include "vfs/search.hpp"
+
 namespace ge::classic::content {
 
 namespace fs = std::filesystem;
@@ -87,6 +90,16 @@ std::string keep_version(const fs::path& folder, std::string_view map, uint32_t 
     why = "could not write " + (folder / path).string();
     return {};
   }
+  return path;
+}
+
+std::string keep_version(SearchPath& files, std::string_view map, uint32_t key,
+                         const std::vector<uint8_t>& bytes, std::string& why) {
+  const fs::path dir = kept_path(files.folder);
+  std::string path = keep_version(dir, map, key, bytes, why);
+  if (!path.empty() &&
+      !ge::vfs::add_file(&files.vfs, dir.string(), path, dir.filename().string(), &why))
+    return {};
   return path;
 }
 

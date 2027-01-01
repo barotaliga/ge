@@ -7,13 +7,13 @@
 //
 // - A GAME SAYS WHERE ITS FACES ARE as lines of engine/face/marks.hpp, one a model file
 //   (`FrontFace`, ClientModule::front_face), read off a picture of the head from in front.
-// - THE INSIDE OF THE MOUTH is a small mesh of its own in a picture of its own (`mouth_picture`):
-//   whoever draws the figure draws it in the same place and light.
+// - TEETH, LASHES AND EYE BALLS are a small mesh of their own in a picture of its own
+//   (`inside_picture`): whoever draws the figure draws it in the same place and light.
 // - WHAT A HAND HOLDS goes where the hand went (`hand_way`).
 //
-// ge:summary Wears a film's expression and bent limbs on a figure's frame, with the mouth's inside
-// ge:keywords moved-face front-face front_face wear_face bend_limbs hand_way mouth_picture smile
-// ge:keywords wink squint film machinima face-marks limbs elbow
+// ge:summary Wears a film's expression and bent limbs on a figure's frame, with teeth and eye balls
+// ge:keywords moved-face front-face front_face wear_face bend_limbs hand_way inside_picture smile
+// ge:keywords wink squint teeth eye-balls lashes film machinima face-marks limbs elbow
 // ge:skill shooter assets movie
 // ge:test tests/shooters_edge_moved_face_test.cpp
 #pragma once
@@ -38,13 +38,16 @@ namespace shooters_edge::client {
 std::shared_ptr<const ge::face::Face> cut_face(const FrontFace& mark, const ge::face::Skin& skin,
                                                const ge::face::Stance& stance, double unit);
 
-// The inside of a mouth: a point and a place in `mouth_picture` each. Every face's has as many.
-struct MouthMesh {
+// What a face has no paint for (`Patch::inside`: teeth, lashes, eye balls) as one mesh for every
+// face: a point's corner of `Patch::inside` as a face whose mouth opens has them, and its place in
+// `inside_picture`, where every triangle has its colours to itself.
+struct InsideMesh {
+  std::vector<uint32_t> corner;
   std::vector<float> uv;
   std::vector<uint32_t> tris;
 };
-const MouthMesh& mouth_mesh();
-const ge::assets::Image& mouth_picture();
+const InsideMesh& inside_mesh();
+const ge::assets::Image& inside_picture();
 
 // A face as one figure wears it; kept from picture to picture, so that it is bent again only when
 // the expression changes.
@@ -52,8 +55,9 @@ struct WornFace {
   const ge::face::Face* face = nullptr;
   ge::face::Expression on;
   ge::face::Patch patch;
-  std::vector<float> at, normals;              // three each, a corner of `patch`
-  std::vector<float> mouth_at, mouth_normals;  // of `mouth_mesh`; all in one place while shut
+  std::vector<float> at, normals;                // three each, a corner of `patch`
+  std::vector<float> inside_at, inside_normals;  // of `inside_mesh`; what does not show in a point
+  std::vector<float> hung, hung_normals;         // the same by `Patch::inside`
 };
 void wear_face(WornFace& worn, const ge::face::Face& face, const ge::face::Expression& on,
                std::span<const float> frame, std::span<const float> normals);

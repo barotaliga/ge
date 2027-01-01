@@ -28,6 +28,9 @@ constexpr std::string_view kPointer = "version https://git-lfs.github.com/spec/"
 // The stages: the two packs and the map under `maps/`, then (a repository's top only) the flat
 // mirror's three (`<name>.bsp`, `<name>.pk3`, `<name>.bsp.zip`), then the package folder's listing.
 constexpr int kStageFlat = 3, kStageFlatZip = 5, kStageList = 6;
+// A site asked by the map's name (`MapRepo::by_name`): its one stage.
+constexpr int kStageNamed = 7;
+constexpr std::string_view kNameHere = "%m";
 
 std::string folded(std::string_view text) {
   std::string out(text);
@@ -80,6 +83,14 @@ std::string asked(const MapRepoFetch& f, int stage) {
   }
 }
 
+// `address` with the map's name where it goes.
+std::string named_url(std::string address, std::string_view map) {
+  const std::string name = gn::url_escape(std::string(map));
+  for (size_t at = 0; (at = address.find(kNameHere, at)) != std::string::npos; at += name.size())
+    address.replace(at, kNameHere.size(), name);
+  return address;
+}
+
 bool is_pack_stage(int stage) { return stage == 0 || stage == 1 || stage == 4; }
 
 // A zip holding the map (a flat mirror's `<name>.bsp.zip`): the map's bytes out of it, at its top
@@ -129,6 +140,20 @@ bool wanted_version(MapRepoFetch& f, std::span<const uint8_t> map) {
   return false;
 }
 
+// ... and the same of a pack, by its own bytes (`accept_pack`) and by its map's (`accept`).
+bool wanted_pack(MapRepoFetch& f, const ge::vfs::SearchPath& pack,
+                 const std::vector<uint8_t>& bytes) {
+  if (f.options.accept_pack && !f.options.accept_pack(bytes)) {
+    f.said.push_back(f.repos[f.repo].named + ": its " + f.map + " is another version");
+    return false;
+  }
+  if (!f.options.accept) return true;
+  std::vector<uint8_t> map;
+  std::string why;
+  const ge::vfs::FileRef* ref = ge::vfs::find(pack, map_file(f));
+  return ref == nullptr || !ge::vfs::read(pack, *ref, &map, &why) || wanted_version(f, map);
+}
+
 void ask(MapRepoFetch& f, gn::HttpFetch& fetch, const std::string& url, double now_s) {
   gn::HttpOptions o = f.options.http;
   o.most_bytes = size_t(std::min<uint64_t>(o.most_bytes, f.options.most_bytes));
@@ -161,12 +186,19 @@ void next_repo(MapRepoFetch& f, double now_s) {
 
 void start_stage(MapRepoFetch& f, double now_s) {
   const MapRepo& r = f.repos[f.repo];
+  if (r.by_name) {
+    f.stage = kStageNamed;
+    ask(f, f.one, named_url(r.files, f.map), now_s);
+    return;
+  }
+  // Only packs wanted: what may hold the map on its own is passed over.
+  while (f.options.accept_pack && f.stage < kStageList && !is_pack_stage(f.stage)) ++f.stage;
   if (f.stage >= kStageFlat && f.stage <= kStageFlatZip && f.game != ".") f.stage = kStageList;
   if (f.stage < kStageList) {
     ask(f, f.one, r.files + gn::url_escape(under(f) + asked(f, f.stage)), now_s);
     return;
   }
-  if (r.list_head.empty() && r.list_tail.empty()) {
+  if ((r.list_head.empty() && r.list_tail.empty()) || f.options.accept_pack) {
     next_repo(f, now_s);
     return;
   }
@@ -276,6 +308,37 @@ bool step_package(MapRepoFetch& f, double now_s) {
   return true;
 }
 
+// A site's answer to the map's name: the map's pack, a zip holding the map, or the map itself.
+// Anything else, and another version, gives way to the next repository.
+bool take_named(MapRepoFetch& f, double now_s) {
+  const std::string pack_path = "maps/" + f.map + ".pk3";
+  std::vector<uint8_t>& body = f.one.body;
+  ge::vfs::SearchPath pack;
+  std::string why;
+  MapRepoShape shape = MapRepoShape::none;
+  const bool is_pack = ge::vfs::open_map_pack(pack_path, body, map_file(f), &pack, &why);
+  if (is_pack) {
+    if (wanted_pack(f, pack, body)) shape = MapRepoShape::pack;
+  } else if (!f.options.accept_pack) {
+    std::vector<uint8_t> map;
+    if (unzip_map(f, body, &map)) body = std::move(map);
+    // A page of words where the map would be (the site has none of that name).
+    const size_t word = size_t(
+        std::find_if(body.begin(), body.end(), [](uint8_t c) { return c > ' '; }) - body.begin());
+    if ((word == body.size() || body[word] != '<') && wanted_version(f, body))
+      shape = MapRepoShape::map;
+  }
+  if (shape == MapRepoShape::none) {
+    next_repo(f, now_s);
+    return f.state != MapRepoState::running;
+  }
+  f.bytes = body.size();
+  f.files.clear();
+  f.files.emplace_back(is_pack ? pack_path : map_file(f), std::move(body));
+  finish(f, shape);
+  return true;
+}
+
 // One candidate's answer handled; true when the fetch as a whole is over.
 bool step_one(MapRepoFetch& f, double now_s) {
   if (!gn::http_step(f.one, now_s)) return false;
@@ -292,6 +355,11 @@ bool step_one(MapRepoFetch& f, double now_s) {
     } else {
       next_repo(f, now_s);
     }
+    return f.state != MapRepoState::running;
+  }
+  if (f.stage == kStageNamed) {
+    if (ok) return take_named(f, now_s);
+    next_repo(f, now_s);
     return f.state != MapRepoState::running;
   }
   if (ok && is_pointer(f.one.body) && !r.media.empty() && !starts(f.one.url, r.media)) {
@@ -320,10 +388,7 @@ bool step_one(MapRepoFetch& f, double now_s) {
         start_stage(f, now_s);
         return f.state != MapRepoState::running;
       }
-      std::vector<uint8_t> map;
-      if (const ge::vfs::FileRef* ref = ge::vfs::find(pack, map_file(f));
-          ref != nullptr && f.options.accept && ge::vfs::read(pack, *ref, &map, &why))
-        fits = wanted_version(f, map);
+      fits = wanted_pack(f, pack, f.one.body);
     } else {
       fits = wanted_version(f, f.one.body);
     }
@@ -408,8 +473,15 @@ bool read_map_repo(std::string_view text, MapRepo* out) {
     return true;
   } else if (starts(low, "https://") || starts(low, "http://")) {
     gn::HttpUrl url;
-    if (!gn::read_http_url(text, url)) return false;
+    if (!gn::read_http_url(named_url(std::string(text), "map"), url)) return false;
     out->files = std::string(text);
+    if (const size_t at = text.find(kNameHere); at != std::string_view::npos) {
+      // The name belongs in the path: the host is the player's choice, never the map's.
+      if (const size_t path = text.find('/', text.find("://") + 3); at < path) return false;
+      out->by_name = true;
+      out->page = std::string(text.substr(0, at));
+      return true;
+    }
     if (out->files.back() != '/') out->files += '/';
     out->page = out->files;
     return true;
@@ -495,13 +567,13 @@ void map_repo_cancel(MapRepoFetch& f) {
 
 uint64_t map_repo_received(const MapRepoFetch& f) {
   uint64_t n = f.bytes;
-  if (f.state == MapRepoState::running && f.stage < kStageList) n += gn::http_received(f.one);
+  if (f.state == MapRepoState::running && f.stage != kStageList) n += gn::http_received(f.one);
   for (const MapRepoFetch::Slot& s : f.slots) n += gn::http_received(s.fetch);
   return n;
 }
 
 uint64_t map_repo_total(const MapRepoFetch& f) {
-  const bool one = f.state == MapRepoState::running && f.stage < kStageList;
+  const bool one = f.state == MapRepoState::running && f.stage != kStageList;
   return one && f.one.status == 200 && f.one.length > 0 ? static_cast<uint64_t>(f.one.length) : 0;
 }
 

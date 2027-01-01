@@ -160,6 +160,18 @@ TEST(help_catalog_and_skill_cover_every_row) {
     CHECK_MSG(out.find("`secli " + n) != std::string::npos, "skill lacks " + n);
   CHECK(run({"help", "servers"}, out, root) == 0);
   CHECK(out.find("--has=<text>") != std::string::npos);
+  // Asked of a command itself, and of a group by its first word: the same answer.
+  const auto asks_as = [&](const std::vector<std::string>& flag, const std::string& command) {
+    std::string said, helped;
+    CHECK_MSG(run(flag, said, root) == 0 && run({"help", command}, helped, root) == 0, said);
+    CHECK_MSG(said == helped, said);
+  };
+  asks_as({"servers", "--help"}, "servers");
+  asks_as({"settings", "set", "fov", "--help"}, "settings set");
+  asks_as({"settings", "--help"}, "settings");
+  CHECK(run({"--help"}, out, root) == 0);
+  CHECK(out.find("settings set") != std::string::npos);
+  CHECK(run({"fly", "--help"}, out, root) == 2);
   ge::test::clear_dir(root);
 }
 

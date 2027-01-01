@@ -289,7 +289,7 @@ int cmd_config_alias(Ctx& ctx) {
 }
 
 int cmd_config_backups(Ctx& ctx) {
-  if (!need_places(ctx)) return 1;
+  try_places(ctx);  // a file changed by its path has a backup with no game there too
   std::vector<std::string> rows;
   std::string text;
   for (const Backup& b : backups(ctx)) {
@@ -308,7 +308,7 @@ int cmd_config_backups(Ctx& ctx) {
 int cmd_config_restore(Ctx& ctx) {
   if (ctx.words.size() != 1)
     return refuse(ctx, 2, "config restore takes a backup's id", cli(ctx) + " config backups");
-  if (!need_places(ctx)) return 1;
+  try_places(ctx);
   for (const Backup& b : backups(ctx)) {
     if (b.id != ctx.words[0]) continue;
     std::string text, backup;

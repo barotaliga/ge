@@ -150,7 +150,7 @@ TEST(a_players_own_file_stays_until_forced) {
 
   CHECK(run({"movie", path}, out, root) == 2);
   CHECK(run({"--path=" + (root / "nowhere").string()}, out, root) == 1);
-  CHECK(run({"--path", root.string()}, out, root) == 2);
+  CHECK(run({"--path", root.string()}, out, root) == 0);  // as --path=<dir>
   CHECK(run({"--global", path}, out, root) == 2);
   fs::remove_all(root);
 }
