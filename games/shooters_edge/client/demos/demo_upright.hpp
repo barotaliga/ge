@@ -28,7 +28,7 @@
 
 namespace shooters_edge::client {
 
-inline constexpr size_t kPhoneRows = 3;    // the most rows one line of chat takes
+inline constexpr size_t kPhoneRows = 3;   // the most rows one line of chat takes
 inline constexpr size_t kCornerRows = 7;  // the most the corner's words take with what is read
 
 // A screen `width` x `height` px drawn `scale` times as large with its corner at (x, y).
