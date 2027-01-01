@@ -349,9 +349,9 @@ A large preview stands at the top, over a bright and a dark background.
 | Colour | Game, eight colours, Custom, By Health | `crosshair_color`; By Health: Q3 `cg_crosshairhealth`, W `cg_crosshairHealth` | S C |
 | Size | 50 to 300 % | `crosshair_size` | S |
 | Opacity | 0 to 100 % | `crosshair_alpha` | S C |
-| Gap, Thickness, Outline | sliders | new | A |
 | Picture | your own | `crosshair_image` | A |
-| Copy / Paste Code | share a crosshair | new | A |
+| Gap, Thickness, Outline | -20 to 40; 25 to 500 %; 0 to 500 % | `crosshair_gap`, `crosshair_thickness`, `crosshair_outline` | A |
+| Copy / Paste Code | share a crosshair | `crosshair_code` | A |
 
 ### 3.8 Online
 
