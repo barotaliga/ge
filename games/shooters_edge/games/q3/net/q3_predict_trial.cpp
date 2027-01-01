@@ -117,6 +117,8 @@ Q3PredictTrialReport run_q3_predict_trial(const Q3PredictTrialOptions& options) 
           player = gc::q3_spawn_state({0, 0, kRest});
           in_game = false;
           break;
+        case Q3ServerEvent::Kind::tail:
+          break;
         case Q3ServerEvent::Kind::began:
           in_game = true;
           [[fallthrough]];
