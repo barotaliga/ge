@@ -87,6 +87,8 @@ struct ViewStyle {
   bool labels = false;  // the joints' names beside the bones
   bool baked = false;   // every vertex at its material's own colour: light baked into it (a map's
                         // lightmaps), no key, fill or ambient over it
+  bool wound = false;   // a face is turned away by its corners' order, not by its normals: one
+                        // cut into small ones over smooth normals keeps a clean outline
   bool floor = true;    // a grid on the box's floor, a line a metre
   Rgba background{24, 26, 32};
   Rgba edge{255, 255, 255, 70};

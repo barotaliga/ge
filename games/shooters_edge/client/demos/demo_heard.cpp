@@ -105,7 +105,10 @@ void DemoHearing::level(const DemoState& s, const SearchPath& files, const ge::b
     sounds_->drawn_from(game.drawn);
     files_ = &files;
   }
-  if (!voices_) voices_ = std::make_unique<DemoVoices>(synth_);
+  if (!voices_) {
+    voices_ = std::make_unique<DemoVoices>(synth_);
+    voices_->hear_at(voice_volume_, voice_most_s_);
+  }
   heard_ = heard;
   sounds_->hear_as(heard, theirs, things);
   sounds_->level(s, map);

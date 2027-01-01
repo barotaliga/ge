@@ -83,6 +83,7 @@
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
+#include "shooters_edge/menu/mic_page.hpp"
 #include "shooters_edge/menu/modern/modern_menu.hpp"
 #include "shooters_edge/menu/own_look.hpp"
 #include "shooters_edge/menu/own_screen.hpp"
@@ -229,6 +230,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // OPTIONS ▸ STREAMING (stream_page.hpp), filled from the window's desk each frame it is up.
   // The window's screen, for the modern menu's video page (screen_page.hpp); it outlives the menu.
   void set_screen(ge::ui::ScreenDesk* desk);
+  // The player's microphone, for its audio page (mic_page.hpp); it outlives the menu too.
+  void set_microphone(ge::ui::MicDesk* desk);
   StreamPage& stream_page() { return stream_page_; }
   // The server browser (JOIN A GAME), and whether it is the page up.
   ServersPage& servers() { return servers_; }
@@ -460,6 +463,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   StreamPage stream_page_;
   ScreenPage screen_page_;
+  MicPage mic_page_;
   CrosshairPage crosshair_page_;
   ServerPage server_page_;
   QuestionPage question_page_;
