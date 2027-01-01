@@ -61,7 +61,7 @@ bool env_on(const char* name) {
 struct Page {
   std::string id, title, caption;
   const Backdrop* backdrop;
-  const char* page;  // "root", "options", or "instruments" (the panel of shapes)
+  const char* page;  // "root", "options", "brightness", or "instruments" (shapes)
   Viewport viewport;
 };
 
@@ -84,7 +84,7 @@ void run(ge::lab::Lab& lab) {
   const MenuStyle st = front_style();
 
   std::vector<Page> pages;
-  pages.reserve(scenes.backdrops.size() + viewports.size() * 3);
+  pages.reserve(scenes.backdrops.size() + viewports.size() * 3 + 1);
   const Viewport& main = viewports.front();
   for (const Backdrop& b : scenes.backdrops) {
     pages.push_back({"door-" + std::string(b.id), "FRONT DOOR OVER " + std::string(b.id) + ", GPU",
@@ -109,6 +109,10 @@ void run(ge::lab::Lab& lab) {
                          size + ", drawn by the GPU's 2D pass.",
                      &scenes.backdrops[3], "instruments", v});
   }
+  pages.push_back({"brightness-" + std::to_string(main.w) + "x" + std::to_string(main.h),
+                   "THE BRIGHTNESS PICTURE, GPU",
+                   "The brightness row with its test picture at 140%, drawn by the GPU's 2D pass.",
+                   &scenes.backdrops[3], "brightness", main});
   const Image frame = panel_frame();
 
   Gpu gpu;
@@ -144,7 +148,7 @@ void run(ge::lab::Lab& lab) {
     if (std::string(p.page) == "instruments") {
       instruments(dl, w, h, scenes.range, frame, ui_font(Weight::semibold));
     } else {
-      Menu m = front_door();
+      Menu m = std::string(p.page) == "brightness" ? brightness_page(1.4) : front_door();
       if (std::string(p.page) == "options") m.open("options");
       m.input({});
       if (std::string(p.page) == "options") m.focus("volume");

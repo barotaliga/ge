@@ -21,6 +21,7 @@
 #include <chrono>
 #include <cmath>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -238,6 +239,35 @@ void run(ge::lab::Lab& lab) {
     shoot_page("screen-keep", "KEEP IT OR GO BACK",
                "APPLY pressed: the choice is on the screen for 15 seconds, 12 of them left.",
                "the seconds left over the two answers; GO BACK has the focus");
+  }
+
+  // The brightness row with its test picture: too dark, right, too bright, and held by a look.
+  for (const auto& [id, gamma, what] : {std::tuple{"dark", 0.6, "TOO DARK"},
+                                        {"right", 1.0, "AS IT IS"},
+                                        {"bright", 2.2, "TOO BRIGHT"}}) {
+    Menu m = brightness_page(gamma);
+    m.input({});
+    MenuView view;
+    view.settle(m, layout_menu(m, main.w, main.h, st));
+    shoot(std::string("brightness-") + id, std::string("THE BRIGHTNESS PICTURE, ") + what,
+          "The slider at " + std::to_string(std::lround(gamma * 100)) +
+              "%: marks on black and on white, a scale of greys and a dim passage, each colour "
+              "through the setting.",
+          "too dark, the first marks on black are gone and so are the posts in the passage; as it "
+          "is, the faintest mark of each side is just there; too bright, all the black's marks "
+          "stand out and the passage is grey. OUTLINE says OFF at 0",
+          m, view, image, main.w, main.h, 0);
+  }
+  {
+    Menu m = brightness_page(1, "CLASSIC");
+    m.input({});
+    MenuView view;
+    view.settle(m, layout_menu(m, main.w, main.h, st));
+    shoot(
+        "brightness-held", "THE BRIGHTNESS HELD BY A LOOK",
+        "The look keeps the brightness the game was made with, so the row cannot be changed.",
+        "BRIGHTNESS dimmed with CLASSIC where its value would be; no picture; the focus on OUTLINE",
+        m, view, image, main.w, main.h, 0);
   }
 
   // 3. Driven: the focus moved down twice, the highlight caught 2 and 5 frames into its glide,
