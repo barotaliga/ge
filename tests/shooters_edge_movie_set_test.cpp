@@ -18,6 +18,7 @@
 
 #include "check.hpp"
 #include "movie/script.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
 
@@ -125,6 +126,27 @@ TEST(a_staged_player_leans_with_the_look) {
   const sh::Vec3f turn = cl::player_turn(now, 0, now.players[0]);
   CHECK(std::fabs(turn.x - 10) < 0.1f);  // a third of it, a model's pitch up positive
   CHECK(std::fabs(cl::player_look(now, 0, now.players[0]).x + 30) < 0.1f);
+}
+
+TEST(a_staged_figure_wears_the_films_face_and_limbs) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  wait 1\n"
+          "  ann smiles 1\n  ann bends left elbow 60\n  wait 3\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& before = set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard);
+  CHECK(before.players[0].face.moved == nullptr);
+  const cl::DemoState& now =
+      set.frame(plan, gm::moment_at(plan, plan.seconds - 0.1), 0.5, -1, {}, heard);
+  const cl::ToldFace& told = now.players[0].face;
+  CHECK(told.told && told.moved != nullptr);
+  if (told.moved == nullptr) return;
+  CHECK(told.moved->face.corner[0] > 0.9 && told.moved->face.corner[1] > 0.9);
+  CHECK(told.moved->limbs.size() == 1 && told.moved->limbs[0].side == 1);
 }
 
 TEST(a_rocket_flies_then_bursts_once) {
@@ -288,6 +310,27 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   const gm::Drawn after = take(1.09);
   CHECK(!after.moved && std::fabs(after.mix - 0.5) < 0.01);
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
+}
+
+// A missile's tail starts where it is drawn and points along its way, up as well.
+TEST(a_trace_tells_where_a_missile_trails) {
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> out;
+  cl::ThingsTrace::Flying m{.entity = 7, .at = {}};
+  for (int i = 0; i < 3; i++) {
+    m.at = {float(i) * 6, 0, float(i) * 8};
+    out.assign(1, {});
+    out[0].name = "#7 missile";
+    trace.tails(std::span(&m, 1), out);
+    CHECK(out[0].tail.has_value() == (i > 0));
+  }
+  const auto last = out[0].tail;
+  if (!last.has_value()) return;
+  CHECK(last->pos.x == 12 && last->pos.y == 16);
+  CHECK(std::fabs(last->yaw - ge::core::kPi / 2) < 1e-5);
+  CHECK(std::fabs(std::sin(last->pitch) - 0.8) < 1e-5);
+  trace.cut();
+  trace.tails(std::span(&m, 1), out);
 }
 
 TEST(a_trace_knows_what_has_feet) {
