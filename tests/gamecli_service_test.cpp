@@ -160,7 +160,7 @@ TEST(a_windows_task_runs_the_cli_that_keeps_the_program) {
 }
 
 TEST(a_word_that_sets_a_secret_is_found) {
-  const auto secret = [](std::vector<std::string> w) { return gc::secret_word(w); };
+  const auto secret = [](const std::vector<std::string>& w) { return gc::secret_word(w); };
   CHECK(secret({"--port=1", "--password=x"}) == "--password");
   CHECK(secret({"--server-password=x"}) == "--server-password");
   CHECK(secret({"+set", "rcon_password", "x"}) == "rcon_password");
