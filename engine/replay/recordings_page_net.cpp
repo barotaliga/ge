@@ -18,6 +18,11 @@ namespace ge::replay {
 namespace {
 
 constexpr size_t kMostAddress = 200;  // bytes
+constexpr double kStillS = 1;         // a search stands this long before a site is asked for it
+
+double seconds() {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 // "3.4 MB"; what is small in KB.
 std::string size_words(uint64_t bytes) {
@@ -68,13 +73,18 @@ bool RecordingsPage::State::listed(const RecordingFacts& f, const Place& place) 
 void RecordingsPage::State::ask_net() {
   net = std::make_shared<RecordingRows>();
   if (setup.net == nullptr) return;
-  setup.net->open(
-      std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+  setup.net->open(seconds());
   net = setup.net->rows();
 }
 
 void RecordingsPage::State::take_net() {
   if (setup.net == nullptr) return;
+  if (words != still_words) {
+    still_words = words;
+    still_s = seconds();
+  } else if (!words.empty() && seconds() - still_s >= kStillS) {
+    setup.net->look_for(words);
+  }
   setup.net->step();
   if (view == RecordingsView::folders) list_folders();
   auto now = setup.net->rows();
@@ -160,6 +170,15 @@ RecordingsResult RecordingsPage::State::press_address(const RecordingsInput& in)
     focus = Focus::rows;
     list_folders();
     folder_at = first + i;
+    return RecordingsResult::none;
+  }
+  if (in.up || in.down) {
+    const std::vector<KnownSite> known = setup.net->known();
+    if (known.empty()) return RecordingsResult::none;
+    const size_t n = known.size();
+    known_at = known_at >= n ? (in.up ? n - 1 : 0) : (known_at + (in.up ? n - 1 : 1)) % n;
+    address = known[known_at].words;
+    note = known[known_at].what;
     return RecordingsResult::none;
   }
   if (in.remove) address.clear();

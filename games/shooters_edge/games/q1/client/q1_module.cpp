@@ -20,6 +20,7 @@
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_dzip.hpp"
 #include "shooters_edge/games/q1/client/q1_demo_write.hpp"
+#include "shooters_edge/games/q1/client/q1_face_marks.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/client/q1_skies.hpp"
@@ -120,6 +121,7 @@ const ClientModule q1_client_module{
         "a .dem converts to a .mvd, a .qwd or a protocol 15 .dem, a .mvd to a .qwd or a "
         ".dem of one player's view, and a .qwd to a .mvd or a .dem",
     .corpse_marks = &q1_corpse_marks,
+    .face_marks = &q1_face_marks,
     .carriers = kFlags,
     .preset = &kNquakePreset,
     .campaign = &kQ1CampaignRow,

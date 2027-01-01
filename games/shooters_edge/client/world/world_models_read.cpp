@@ -674,6 +674,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       }
       make_up_kind(k, morphs[k.first], model, name, kept_as, load.memo,
                    from_own && !item ? load.own_figure : nullptr);
+      if (!from_own) give_face(k, morphs[k.first], model, name);
       if (k.effect == "monster.gun") quiet_flash(model, k, std::span(morphs).subspan(k.first));
       if (load.caches != nullptr && !wears_own && (!any_stand_in || opened.own_colours)) {
         // Another game's model has its enhanced copies in that game's cache.
@@ -803,6 +804,8 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       most_indices = std::max(most_indices, uint32_t(morphs[k.first].indices.size()));
     }
   if (most_verts > 0) list_fallen_pool(morphs, most_verts, most_indices, m.fallen);
+  const std::vector<ModelKind>* const all[] = {&m.kinds, &m.figure_kinds};
+  list_talk_pool(morphs, all, m.talking);
   // Ours halved once more is better than no model at all.
   if (!fit_atlas(morphs, m.own_sheets, 2) && !fit_full_colour(morphs, m.own_sheets, only_picture))
     ge::core::output::status("shooters_edge: the models' skins do not fit the atlas");

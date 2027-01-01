@@ -50,11 +50,13 @@
 #include "input/mouse_capture.hpp"
 #include "input/names.hpp"
 #include "input/state.hpp"
+#include "net/net_cvars.hpp"
 #include "net/voice_codec.hpp"
 #include "platform/audio.hpp"
 #include "platform/controls_deck.hpp"
 #include "platform/devices.hpp"
 #include "platform/menu_keys.hpp"
+#include "platform/microphone.hpp"
 #include "platform/pacing.hpp"
 #include "platform/reveal.hpp"
 #include "platform/screen_settings.hpp"
@@ -68,6 +70,7 @@
 #include "shooters_edge/client/chat/aimed_player.hpp"
 #include "shooters_edge/client/chat/place_names.hpp"
 #include "shooters_edge/client/chat/place_seen.hpp"
+#include "shooters_edge/client/chat/talk_gate.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/content/cinematic.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
@@ -341,6 +344,11 @@ struct MainEarly {
   // The window's sound (client/listen/listen_sound.hpp, client/demos/demo_heard.hpp), at `volume`.
   ge::audio::MusicConsole music;  // the kept soundtrack (`cd`, `bgmvolume`): outlives the synth
   ge::audio::Synth synth;         // outlives the device that pulls it (opened with the window)
+  // Voice chat: its settings (net/net_cvars.hpp), the microphone and when it is sent (mic_frame).
+  ge::net::VoiceConfig voice_config;
+  ge::net::VoiceCvars voice_cvars{.config = &voice_config};
+  TalkGate talk_gate;
+  ge::platform::Microphone microphone;
   ge::platform::WindowDesk desk{win, console};  // the screen, as the menu's rows ask it
   shooters_edge::menu::GameMenu game_menu;
   DemoLibrary demos;        // the recordings DEMOS lists and searches (demo_library.hpp)
@@ -558,9 +566,9 @@ struct MainRun {
   std::string& pack_ask;
   bool& pictures_enhanced;
   std::unique_ptr<ge::platform::Window>& window;
-  // The microphone (opened at the first talk key) and the mouse's focus (mic_frame, mouse_frame).
-  std::unique_ptr<ge::platform::AudioIn>& mic;
+  // The microphone (wanted from the first talk key on) and the mouse's focus.
   bool& mic_tried;
+  bool& mic_missing;  // none could be opened, and he was told
   std::vector<float>& mic_samples;
   bool& focused;
   bool& mouse_off_said;
@@ -801,6 +809,9 @@ shooters_edge::client::GameBindings game_bindings(MainEarly& early);
 
 // The game folder opened or not, told; false when the window cannot go on without it.
 bool tell_game_opened(MainEarly& early, bool opened);
+// Whether a window never shown (-hidden) can come to its end: nobody is there to pick a game or to
+// see that the file it was to run is not there. False once it has said why.
+bool hidden_can_end(const MainEarly& early, const Args& args, bool opened);
 
 // Videos saved from the game (main_videos.cpp): DEMOS and `demo_video` given `early.videos`, then
 // each frame what was asked of the menu and over the demo watched, and what the saver tells.

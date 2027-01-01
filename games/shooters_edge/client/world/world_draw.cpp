@@ -554,12 +554,15 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                                            .eye = view.eye,
                                                            .jumps = fx.jumps,
                                                            .told = fx.told_deaths});
+  // And the living who speak in a film, their faces in this picture (talking_draw.hpp).
+  const std::span<const Placed> with_faces =
+      face_models(&d, f.models, with_fallen, view.time_s, f.face_models);
   std::span<const Placed> drawn =
       f.picture ? filtered_models(
                       f.models,
                       {f.picture->gib_filter, f.picture->dead_body_filter, !f.picture->draw_flame},
-                      look::drawn_models(*f.picture, with_fallen), f.kept_models)
-                : with_fallen;
+                      look::drawn_models(*f.picture, with_faces), f.kept_models)
+                : with_faces;
   // What another game lends the rules (`cr_items`) its own things draw.
   if (f.materials) drawn = own_models(*f.materials, drawn, f.rules_models);
   drawn = f.behind_sky.models(view, drawn);

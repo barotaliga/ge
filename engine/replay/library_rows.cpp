@@ -144,6 +144,10 @@ RecordingRef make_recording(RecordingFacts facts, const PlainName& plain, int64_
   end(kFieldServer);
   text += plain_letters(facts.mode);
   end(kFieldMode);
+  text += plain_letters(facts.event);
+  end(kFieldEvent);
+  text += plain_letters(facts.folder);
+  end(kFieldFolder);
   text += date_words(demo_clock(facts.when_s(), utc_offset_s));
   end(kFieldDate);
   put_scores(facts, *out);

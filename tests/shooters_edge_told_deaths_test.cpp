@@ -15,6 +15,7 @@
 
 #include "check.hpp"
 #include "movie/script.hpp"
+#include "shooters_edge/client/figures/fallen.hpp"  // the GPU client library: not built without it
 #include "shooters_edge/client/movie/film_gibs.hpp"
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"

@@ -1,11 +1,13 @@
 // A recording read through for a film (movie_reel.hpp's `read_footage`).
 //
 // ge:summary Every player's place, view and lives over a whole recording, for a film's cameras
-// ge:keywords footage read_footage player-tracks film recording-players places-over-time
+// ge:keywords footage flights rockets-in-the-air read_footage player-tracks film
+// ge:keywords recording-players places-over-time
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_footage_test.cpp
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <string_view>
 #include <utility>
@@ -21,6 +23,7 @@
 namespace shooters_edge::client {
 
 namespace gm = ge::movie;
+using ge::core::Vec3;
 
 namespace {
 
@@ -105,6 +108,74 @@ std::vector<gm::FootageEvent> events_of(const DemoScan& scan) {
   return out;
 }
 
+// What flies through a recording, each from the frame it is first seen in until it is gone.
+class Flights {
+ public:
+  explicit Flights(gm::Footage& into) : into_(into) {}
+
+  void frame(const std::vector<ge::shooter::MatchShot>& shots, double at_s,
+             const std::array<Seen, kSlots>& seen) {
+    constexpr double kFastest = 2500;  // units a second: an entity further off is another shot
+    for (Open& o : open_) o.gone = true;
+    for (const ge::shooter::MatchShot& s : shots) {
+      if (!s.missile && !s.grenade) continue;
+      const Vec3 at{double(s.origin.x), double(s.origin.z), double(s.origin.y)};
+      const auto it = std::ranges::find(open_, s.entity, &Open::entity);
+      if (it != open_.end()) {
+        gm::FootageFlight& f = into_.flights[it->flight];
+        const gm::FootageFlight::At& last = f.frames.back();
+        if (at_s <= last.at_s) {
+          it->gone = false;
+          continue;
+        }
+        if (apart(at, last.pos) < 64 + kFastest * (at_s - last.at_s)) {
+          f.frames.push_back({at_s, at});
+          it->gone = false;
+          continue;
+        }
+        open_.erase(it);
+      }
+      open_.push_back({s.entity, into_.flights.size(), false});
+      into_.flights.push_back({.what = s.missile ? "rocket" : "grenade",
+                               .by = shooter(at, seen),  // his slot, until `settle`
+                               .frames = {{at_s, at}}});
+    }
+    std::erase_if(open_, [](const Open& o) { return o.gone; });
+  }
+  void cut() { open_.clear(); }  // another level
+
+  // Slots to players, `player_of` each slot's; what was seen once alone went nowhere.
+  void settle(const std::array<int, kSlots>& player_of) {
+    std::erase_if(into_.flights, [](const gm::FootageFlight& f) { return f.frames.size() < 2; });
+    for (gm::FootageFlight& f : into_.flights)
+      if (f.by >= 0) f.by = player_of[static_cast<size_t>(f.by)];
+  }
+
+ private:
+  struct Open {
+    int entity = 0;
+    size_t flight = 0;
+    bool gone = false;
+  };
+  static double apart(const Vec3& a, const Vec3& b) {
+    return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  }
+  // Whoever stands nearest where it is first seen; -1: nobody near enough to have shot it.
+  static int shooter(const Vec3& at, const std::array<Seen, kSlots>& seen) {
+    double best = 160;
+    int who = -1;
+    for (size_t k = 0; k < kSlots; k++) {
+      if (seen[k].player.frames.empty() || !seen[k].player.frames.back().there) continue;
+      const double d = apart(at, seen[k].player.frames.back().pos);
+      if (d < best) best = d, who = static_cast<int>(k);
+    }
+    return who;
+  }
+
+  gm::Footage& into_;
+  std::vector<Open> open_;
+};
+
 }  // namespace
 
 bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& footage,
@@ -119,6 +190,7 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
   double kept = -1;
   DemoScanner scan;
   scan.begin(t.demo);
+  Flights flights(footage);
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
     if (st == TimedemoStep::error) return false;
@@ -127,6 +199,8 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
     const double at = t.timeline.t;
     scan.frame(t.demo, at, st == TimedemoStep::new_level);
     footage.seconds = at;
+    if (st == TimedemoStep::new_level) flights.cut();
+    flights.frame(scan.shots(), at, seen);
     if (kept >= 0 && at < kept + kFootageStepS) continue;
     kept = at;
     const bool single = s.format == DemoFormat::single;
@@ -161,13 +235,17 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
   scan.finish();
   footage.events = events_of(scan.out);
   slots.clear();
+  std::array<int, kSlots> player_of;
+  player_of.fill(-1);
   for (size_t k = 0; k < kSlots; k++) {
     if (!seen[k].ever) continue;
     if (seen[k].player.name.empty())
       seen[k].player.name = player_name(s.names, static_cast<int>(k));
+    player_of[k] = static_cast<int>(slots.size());
     slots.push_back(static_cast<int>(k));
     footage.players.push_back(std::move(seen[k].player));
   }
+  flights.settle(player_of);
   if (footage.players.empty()) {
     error = "nobody plays in " + file;
     return false;

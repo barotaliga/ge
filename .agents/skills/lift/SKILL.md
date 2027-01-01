@@ -258,10 +258,13 @@ When it flags a function of ours:
    table a standard defines, a switch of names, a test's run of checks), add it to
    [`gpl-reviewed.json`](gpl-reviewed.json) with its file, name, level and the reason in words
    about our code. A unit that rises above its listed level is flagged again, and an entry that no
-   longer matches anything fails the audit as stale (delete it).
-   An entry goes stale when your new code makes its idiom common in our tree (a second UTF-8
-   encoder did): the whole audit then says `STALE` and is red. Precheck reads only the changed
-   files and misses it, so run `make gpl-audit` whole when a change adds small codec helpers.
+   longer matches anything is stale.
+   An entry goes stale when its code changes or goes, or when code anywhere makes its idiom common
+   in our tree (a second UTF-8 encoder did). Precheck scores every listed unit beside the changed
+   files, in all three lists, and is red with the lines to delete: delete them, whoever's change
+   it was. CI fails on it too and prints the same lines. Another merge can make an entry stale
+   between a pull request's checks and the queue: when the queue ejects yours for it, delete the
+   lines, merge main in and arm it again.
 2. Otherwise it is taint until shown not to be: tell the person, and either move the code to a GPL
    directory (when only GPL games use it) or rewrite it by § 3, with the source being whichever
    the auditor names.
@@ -334,10 +337,9 @@ When it flags a function of yours (you are in a session of that licence, § 0):
    PR that rewrites it. The traces found on 2026-12-02 (170 units of 22,459, 42 fail and 128
    warn, against the classic games and the community sources) are listed this way under M72a to
    M72d. A NEW rewrite is never listed as open: it lands passing.
-4. A reviewed entry that no longer matches anything fails the run as stale: delete it. An open
-   entry that no longer flags prints as GONE and fails nothing (another thread's rewrite, or code
-   elsewhere that moved what counts as an idiom, must not stop your change): delete it when you
-   next change the list.
+4. A reviewed entry that no longer matches anything is stale and fails the run: delete the lines
+   it names. An open entry that no longer flags prints as GONE and fails nothing: delete it when
+   you next change the list.
 
 A source the manifest does not list is a source this audit cannot see: a community client or a
 mod read for a port joins `gpl-sources.json` in the PR that first reads it (§ 5), and both audits
