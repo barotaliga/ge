@@ -193,7 +193,7 @@ void landing(const FilmShown& shown, const FilmScene& film, int32_t now,
       default:
         return;
     }
-  } else if (shown.effect != nullptr) {
+  } else if (shown.effect != nullptr && shown.flight_s <= 0) {
     ask.event = shown.effect->shows.code;
     ask.weapon = shown.effect->shows.count;
   }
@@ -242,19 +242,17 @@ void put(const FilmScene& film, DemoState& s) {
     for (size_t i = had; i < live.size(); i++) live[i].listed = b.death.since_s > kBurstNewS;
   }
   for (const FilmShown& w : film.shown) {
-    if (w.shot != nullptr && w.age_s < w.flight_s) {
-      const Vec3f way = w.to - w.from;
-      const float share = float(w.age_s / w.flight_s);
-      const Vec3f rate = way * float(1 / w.flight_s);
+    if (w.age_s >= 0 && w.age_s < w.flight_s) {
+      const Vec3f way = w.vel;
       const float flat = std::hypot(way.x, way.y);
       constexpr float kDegrees = 57.29577951f;
       scene.shots.push_back(
           {.entity = kFirstBody + w.id,
-           .weapon = weapon_of(w.shot),
-           .origin = w.from + way * share,
+           .weapon = w.shot != nullptr ? weapon_of(w.shot) : w.effect->shows.count,
+           .origin = w.at,
            .angles = {-std::atan2(way.z, flat) * kDegrees, std::atan2(way.y, way.x) * kDegrees, 0},
-           .velocity = rate,
-           .launch = rate});
+           .velocity = way,
+           .launch = way});
     }
     landing(w, film, scene.time_ms, live);
   }
@@ -382,6 +380,13 @@ FilmEffect effect(const char* name, double seconds, int32_t event, int32_t weapo
   return e;
 }
 
+// What flies to where the film sends it, drawn as `weapon` throws it; it lands without a word.
+FilmEffect missile(const char* name, float speed, int32_t weapon) {
+  FilmEffect e;
+  e.name = name, e.speed = speed, e.shows.count = weapon;
+  return e;
+}
+
 FilmShot shot(const char* name, float speed, const char* sound, const char* lands) {
   FilmShot s;
   s.name = name, s.speed = speed, s.sound = sound, s.lands_sound = lands;
@@ -410,6 +415,8 @@ void q3_film_cast(FilmCast& cast) {
       shot("bfg", 2000, "weapons/bfg/bfg_fire.wav", kBlast),
   };
   cast.effects = {
+      missile("rocket", 900, gc::kQ3RocketLauncher),
+      missile("grenade", 700, gc::kQ3GrenadeLauncher),
       effect("explosion", 1, gc::kQ3EvMissileMiss, gc::kQ3RocketLauncher, kBlast),
       effect("plasma", 0.6, gc::kQ3EvMissileMiss, gc::kQ3PlasmaGun, kFizz),
       effect("bfg", 0.6, gc::kQ3EvMissileMiss, gc::kQ3Bfg, kBlast),

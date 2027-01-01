@@ -62,6 +62,13 @@ struct FilmFace {
 // Its face in `faces`, else `other`.
 float film_eyes(std::span<const FilmFace> faces, std::string_view figure, float other);
 
+// One thrown by hand: how long after the thrower begins it leaves him, and from where (ahead, to
+// his left and up from his place, units).
+struct FilmThrow {
+  double at_s = 0;
+  ge::shooter::Vec3f from{};
+};
+
 // Something fired from the hand.
 struct FilmShot {
   std::string name{};     // as `holds` says it
@@ -74,6 +81,7 @@ struct FilmShot {
   bool beam = false;            // `lands` is drawn from the hand to where it lands
   const char* sound = nullptr;  // files under the sounds' folder
   const char* lands_sound = nullptr;
+  std::vector<FilmThrow> thrown{};  // by hand, each in its turn; none: from a gun at the chest
   // Seen from behind it, for a held model whose frames its rules play: a shot's first and last, and
   // the last of the idle run after them. -1: the model has a clip of its own for a shot.
   int hand_first = -1, hand_last = -1, hand_idle = -1;
@@ -124,6 +132,8 @@ struct FilmShown {
   ge::shooter::Vec3f from{}, to{};
   double age_s = 0, flight_s = 0;  // since it began; until it lands
   bool landed_new = false;         // it landed since the picture before
+  // While it flies: where it is on its way, however that bends, and its speed there.
+  ge::shooter::Vec3f at{}, vel{};
 };
 
 struct FilmScene {
@@ -155,6 +165,9 @@ struct FilmCast {
   void (*put)(const FilmScene& scene, DemoState& frame) = nullptr;
   // What `figure` is blown into, the chances drawn from `seed`; none: it never is.
   std::vector<FilmPiece> (*pieces)(const FilmFigure& figure, uint32_t seed) = nullptr;
+  // Whether `model` lies about for a player to take: the map's own is gone once one of the film's
+  // has walked over it.
+  bool (*taken)(std::string_view model) = nullptr;
   // Whoever recorded the match shown as everyone else is: the camera is nobody's eyes.
   void (*outside)(DemoState& frame) = nullptr;
   // The player in `slot` turned to look so (degrees, the pitch down), in its own scene of the

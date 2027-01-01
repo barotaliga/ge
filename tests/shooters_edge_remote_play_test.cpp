@@ -306,6 +306,11 @@ TEST(the_window_hears_the_other_player_talk_and_its_microphone_is_heard_while_vo
   const int64_t sent = shooters_edge::net::q1_join(rig.remote).end.voice_sent;
   run(20);
   CHECK(shooters_edge::net::q1_join(rig.remote).end.voice_sent == sent);
+  rig.remote.voice_open = true;  // voice_mode 1 or 2: no key
+  run(20);
+  CHECK(shooters_edge::net::q1_join(rig.remote).end.voice_sent > sent);
+  rig.remote.voice_to_all = true;
+  CHECK(cn::remote_voice_route(rig.remote) == "all" && cn::remote_voice_route(rig.remote).empty());
 }
 
 TEST(the_move_rate_is_the_servers_lowered_by_cl_physfps) {

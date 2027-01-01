@@ -27,6 +27,7 @@ struct RecordingsPage::State {
     uint32_t row = 0;
     enum class In : uint8_t { read, packed, net } in = In::read;
     uint32_t by = 0;  // the one of its copies the order placed it by
+    uint8_t how = 0;  // `RecordingHit::how`
   };
   enum class Focus : uint8_t { rows, folders, search, tags, address };
   struct Place {
@@ -61,6 +62,9 @@ struct RecordingsPage::State {
   int32_t order = -kByDate, found_order = -kByDate;
   uint64_t found_marks = 0;
   size_t at = 0, top = 0, fits = 10;
+  size_t known_at = 0;  // while an address is typed: which known one it shows, past the last none
+  std::string still_words;  // the search as it stood, and since when
+  double still_s = 0;
   bool held = false;  // the player picked this row: it stays picked wherever more rows move it
   Focus focus = Focus::rows;
   RecordingsView view = RecordingsView::list;

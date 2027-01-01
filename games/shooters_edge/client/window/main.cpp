@@ -463,6 +463,7 @@ int run_main(int argc, char** argv) {
                                         sp::content_of(sp::game_or_home(args.profile)));
   files.own = own_files;
   if (!main_window::tell_game_opened(early, opened)) return 2;
+  if (!main_window::hidden_can_end(early, args, opened)) return 2;
   sn::wire_remote_files(remote, files, args.basedir, args.game, args.profile, locs_fetched);
   if (!args.mapstill.empty()) return cl::map_still_main(args, files);
   if (!args.demopictures.empty())
@@ -483,6 +484,7 @@ int run_main(int argc, char** argv) {
                                            .hidden = args.hidden});
   if (!window) return 1;
   game_menu.set_screen(&early.desk);
+  game_menu.set_microphone(&early.microphone);
   auto device = ge::gpu::create_device();
   // The window's later state, owned here and read by the frame's stages (main_internal.hpp).
   MainLate late;
@@ -667,8 +669,9 @@ int run_main(int argc, char** argv) {
   const bool measured = !args.timedemo.empty() || !args.playdemo.empty() || args.frames != 0;
   bool on_title = next_map.empty() && !measured && args.tv.empty() && !remote.active;
   bool menu_at_start = on_title;
-  bool attract_at_start = on_title && opened && !game_menu.attract().empty();
-  if (next_map.empty() && !attract_at_start && !remote.active) next_map = game_content.first_map;
+  const bool title_plays = on_title && opened && !game_menu.attract().empty();
+  bool attract_at_start = title_plays && !args.hidden;  // nobody would see them
+  if (next_map.empty() && !title_plays && !remote.active) next_map = game_content.first_map;
   if (main_window::set_listen_options(early, late,
                                       {adapter, args, base, base_seen, measured, opened, prefs}))
     on_title = menu_at_start = attract_at_start = false;
@@ -733,10 +736,9 @@ int run_main(int argc, char** argv) {
   const std::unique_ptr<ge::platform::AudioOut> speaker = ge::platform::open_audio(
       {.rate = ge::audio::kRate, .pull = main_window::pull_streamed, .user = &sounded});
   cl::add_sound_status_commands(console, speaker ? speaker->driver() : nullptr, synth);
-  // The microphone, opened the first time a talk key is held on a server joined (the system asks
-  // the player's leave then, never at start) and read every frame after (net/remote.hpp).
-  std::unique_ptr<ge::platform::AudioIn> mic;
-  bool mic_tried = false;
+  // The microphone (main_calls.cpp, mic_frame) is opened the first time it is wanted (the system
+  // asks the player's leave then, never at start) and read every frame after (net/remote.hpp).
+  bool mic_tried = false, mic_missing = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
   bool focused = ge::platform::has_focus(*window);
   // The player's faders on the synth's buses (audio/faders.hpp): `volume` the master over the
@@ -908,8 +910,8 @@ int run_main(int argc, char** argv) {
                     .pack_ask = pack_ask,
                     .pictures_enhanced = pictures_enhanced,
                     .window = window,
-                    .mic = mic,
                     .mic_tried = mic_tried,
+                    .mic_missing = mic_missing,
                     .mic_samples = mic_samples,
                     .focused = focused,
                     .mouse_off_said = mouse_off_said,

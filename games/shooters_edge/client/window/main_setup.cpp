@@ -556,6 +556,8 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   });
   console.add_command_synonym("delbot", "removebot");  // the window's bots, by either name
   ge::console::add_talk(console, con_view, talk);
+  ge::net::add_voice_cvars(console.cvars(), early.voice_cvars);
+  early.microphone.bind(console);  // voice_device, voice_echo, voice_devices, voice_test
   remote.talk = &talk;
   sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
   sn::add_window_words(console, con_view, listen, remote, next_map, &word_first,
@@ -610,6 +612,31 @@ cl::GameBindings game_bindings(MainEarly& early) {
   for (const sn::NetModule* m : sn::net_modules())  // each joined game's own settings
     if (m->remote_bindings != nullptr) m->remote_bindings(remote, bindings);
   return bindings;
+}
+
+bool hidden_can_end(const MainEarly& early, const Args& args, bool opened) {
+  if (!args.hidden) return true;
+  const auto asked = [&](std::string_view word) {
+    return std::ranges::find(args.plus, word) != args.plus.end();
+  };
+  for (size_t w = 0; w + 1 < args.plus.size(); w++) {
+    std::string text;
+    if (args.plus[w] != "+exec" ||
+        early.console.read_file(ge::console::cfg_file_name(args.plus[w + 1]), text))
+      continue;
+    out::error("shooters_edge: +exec " + args.plus[w + 1] +
+               ": no such file, so this hidden run would never end; next: put it in the game's "
+               "folder, or name one that is there");
+    return false;
+  }
+  if (opened || args.recipes || args.frames != 0 || !args.manual.empty() || !args.tv.empty() ||
+      !args.demovideo.empty() || !args.playdemo.empty() || !args.timedemo.empty() ||
+      asked("+connect") || asked("+quit"))
+    return true;
+  out::error("shooters_edge: no game to open (" + early.error +
+             "), and -hidden has nobody to pick one; next: name its folder, +set fs_basegame q1 "
+             "+set fs_basedir_q1 <folder>");
+  return false;
 }
 
 // The game folder opened or not, told; false when the window cannot go on without it (a map other

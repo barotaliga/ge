@@ -65,7 +65,10 @@ void ListenHearing::frame(Listen& l, const SearchPath& files, float dt, std::str
   sounds_->frame(st, l.sounds, {}, me.entity, dt);
   l.sounds.clear();
   if (!l.voices.empty()) {
-    if (!voices_) voices_ = std::make_unique<DemoVoices>(synth_);
+    if (!voices_) {
+      voices_ = std::make_unique<DemoVoices>(synth_);
+      voices_->hear_at(voice_volume_, voice_most_s_);
+    }
     for (const DemoVoice& v : l.voices) voices_->play(v);
     l.voices.clear();
   }

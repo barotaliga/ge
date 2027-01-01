@@ -1,14 +1,17 @@
 // engine/net/tls_stream.hpp: a client and a server session carried to each other in memory (no
 // socket): the handshake on a certificate made on the spot, bytes both ways, a client that trusts
 // only that certificate, one that trusts another and fails in the words a player reads, one asked
-// for another name, and one that checks nothing.
+// for another name, and one that checks nothing. Sessions on several threads at once leave each
+// other's keys alone (the leak checker sees when they do not).
 //
 // ge:summary Test: TLS sessions in memory: handshake, bytes both ways, trust and names refused
 // ge:keywords test net tls mbedtls self-signed handshake certificate trust insecure
 // ge:skill net testing
 #include "net/tls_stream.hpp"
 
+#include <atomic>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -103,6 +106,31 @@ TEST(tls_refuses_an_untrusted_certificate_or_another_name) {
   carry(r);
   CHECK_MSG(tls_error(*r.client).empty(), tls_error(*r.client));
   CHECK(r.got_server == "hi");
+}
+
+TEST(tls_sessions_on_several_threads_leave_each_other_alone) {
+  std::string cert, key;
+  CHECK(tls_self_signed("localhost", cert, key));
+  constexpr int kHands = 8;
+  std::atomic<int> ready = 0, good = 0;
+  std::vector<std::thread> hands;
+  hands.reserve(kHands);
+  for (int i = 0; i < kHands; i++)
+    hands.emplace_back([&] {
+      std::string err;
+      TlsOptions o;
+      o.ca_pem = cert;
+      Pair p;
+      p.client = tls_client("localhost", o);
+      p.server = tls_server(cert, key, &err);
+      say(*p.client, "ask");
+      ready++;
+      while (ready < kHands) std::this_thread::yield();
+      carry(p);
+      if (p.got_server == "ask") good++;
+    });
+  for (std::thread& h : hands) h.join();
+  CHECK_MSG(good == kHands, std::to_string(good));
 }
 
 TEST(tls_server_refuses_what_does_not_read) {
