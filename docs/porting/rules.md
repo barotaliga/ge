@@ -113,10 +113,10 @@ The arena's own rules, its digests and its pins are unchanged without the switch
 plays both from one seed.
 
 Quake II's mission packs play their rules in C++ beside the base game's, behind the pack switch
-(`games/q2/server/q2_pack.hpp`: the game folder picks it). A pack's items, weapons, shots, monsters and
+(`games/shooters_edge/games/q2/defs/q2_pack.hpp`: the game folder picks it). A pack's items, weapons, shots, monsters and
 map things are rows that carry their pack, and only that pack registers their models and sounds,
 so the base game's lists, goldens and digests do not move. What two games share is one table:
-the timed powers (`games/q2/server/q2_powers.hpp`: the quad, The Reckoning's dual fire, invulnerability,
+the timed powers (`games/shooters_edge/games/q2/server/q2_powers.hpp`: the quad, The Reckoning's dual fire, invulnerability,
 the suit and the rebreather, each with its tint, warning, shell and drop rule) feed the timer, the
 view's tint, the shell, the drops and `use` alike. The Reckoning's rules are in
 `games/q2/server/q2_reckoning.hpp` (its map things, its thinking shots, the trap) and `games/q2/server/q2_choose.cpp`

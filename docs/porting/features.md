@@ -209,6 +209,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
   topic that says what each game does gets the new game's line. To see it: `secli install-skills
   --path=<an empty folder>`.
+- Shooter's Edge's readme (`games/shooters_edge/README.md`, M239): the new game's name among the games, its `make` target,
+  and its line in the table of servers' ports. To see it: read the page as a player would.
 - The hosting guide for a player's agent (`games/shooters_edge/cli/skills/hosting/`, M216): a new game's words, port,
   play table and TV line go in. To see it: an agent with only the skill, asked to host the game.
 - A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any

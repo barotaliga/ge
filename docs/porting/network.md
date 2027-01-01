@@ -25,7 +25,7 @@ server's behaviour is [`server.md`](server.md); recordings and TV are [`demos.md
 | Shooter kit | `genres/shooter/usercmd.hpp`, `predict.hpp` | The client's commands and prediction (`movement.md`) |
 | Shell | `games/shooters_edge/net/protocol.hpp` | The family named in the game's net namespace |
 | Genre | `genres/shooter/antilag.hpp` | Lag compensation: the past places, the moment, the rewound shot, cover |
-| Shell | `games/shooters_edge/net/qw_hits.hpp` | Shots and hits per weapon |
+| Shell | `games/shooters_edge/games/q1/net/qw_hits.hpp` | Shots and hits per weapon |
 | Shell | `games/shooters_edge/games/q1/net/qw_browse.hpp` | The classic status query and master list for the engine's server list |
 | Shell | `games/shooters_edge/games/q1/net/qw_trial.hpp` | One classic session over the simulated network, measured (`se-net`) |
 

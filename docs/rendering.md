@@ -146,7 +146,7 @@ experimental sampling resource table (bindless: any texture by index from any sh
 subgroups and their size control, multi-draw indirect, and the shared texture, buffer and fence
 memory the native side path stands on.
 
-**Alternatives** (the full comparison is in `docs/research.md` § GPU API):
+**Alternatives**:
 
 - **Vulkan everywhere, with MoltenVK or KosmicKrisp on Apple.** One API with bindless,
   async compute and full control. It was rejected because agents would own manual
