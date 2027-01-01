@@ -2,7 +2,7 @@
 title: A watched player's run plays back only by the clock and the rules his match ran by
 date: 2027-01-01
 scope: games/shooters_edge/client/demos/watched_moments.cpp
-concepts: [controls_record, watched-player, broadcast-clock, tick-length, spawn-pads, start-speed, doors]
+concepts: [controls-record, watched-player, broadcast-clock, tick-length, spawn-pads, start-speed, doors]
 ---
 
 Every large miss while recording watched players was one of four, none of them in the key fitting:
