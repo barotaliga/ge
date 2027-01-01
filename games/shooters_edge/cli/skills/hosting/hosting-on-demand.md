@@ -31,6 +31,7 @@ Read the file, then change only what the user wants otherwise:
 ```
 scale_games "qw qw_duel q2"     // which games, by their ids: qw, q2, q3
 scale_max_servers 8             // all together
+scale_max_players 40            // places for players on all of them together; 0: no limit
 scale_max_cpu 50                // percent of the whole machine; 0: all but one core
 scale_max_memory 2000           // megabytes; 0: half of what is free at the start
 scope qw {
@@ -53,6 +54,11 @@ scope q2 {
 - A kind of play of its own (`qw_duel`) needs its file first: `servers/duel.cfg` in the game's own folder, beside its `server.cfg`
   (`secli server settings --fs_basegame=q1` names it), with what differs. `secli host new qw-1on1 --as=duel` makes a whole one for a
   competition and answers with the scope to add, a mod's words among them (`secli host templates`: duels, teams, flags...).
+- **Recordings to watch when nobody plays**: `scale_demo_tv_port 27990` is one TV that always stands ready and plays the page's
+  recordings, of every game; `scale_demo_tv_web_port` the same for browsers. It needs the page (`scale_hub`) and a first recording:
+  `sv_autorecord 1` in a game's `server.cfg` makes them. Without one it tries again later, at most ten minutes apart.
+- **A limit on players** counts places, not heads: a server takes up all its `sv_maxclients`, since it may fill. Ten duels are 20 places, two
+  servers for 4on4 are 16, so each kind's file must set `sv_maxclients`. Inside a scope `scale_max_players` is for that game's servers alone.
 - `scale_keep_warm 1` keeps one server of each game up, so the first one to join waits for nothing.
 - A game whose files were not found by `secli path <game>`: `scale_args "+set fs_basedir_q2 /srv/quake2"` in its scope.
 
@@ -86,7 +92,7 @@ is empty, and the program with the last one (`secli scale` then says none run). 
 
 ## 4. Let people in, and prove it
 
-One port a game to open (`hosting.md` § 5), not one a server. The TVs, the forwarder and the page each need theirs.
+One port a game to open (`hosting.md` § 5), not one a server. The TVs, the recordings' TV, the forwarder and the page each need theirs.
 
 1. `secli server info 127.0.0.1:27500 --fs_basegame=q1` answers while `secli scale` says `asleep`.
 2. Join from a game. The first one to come waits about two seconds longer than usual. `secli scale` now shows the server and one player.

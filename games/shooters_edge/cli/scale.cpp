@@ -106,10 +106,19 @@ int cmd_check(gc::Ctx& ctx) {
   }
   const bool hub = set.hub != nullptr && set.hub_on != 0;
   if (hub) text += "hub  its pages on port " + std::to_string(set.hub_port) + "\n";
+  const bool tv = set.demo_tv != nullptr && set.demo_tv_port != 0;
+  if (tv) {
+    text += "recordings' TV  port " + std::to_string(set.demo_tv_port);
+    if (set.demo_tv_web_port != 0)
+      text += ", its page on port " + std::to_string(set.demo_tv_web_port);
+    text += "\n";
+  }
   return gc::answer(ctx,
                     json_obj({{"cfg", json_str(cfg)},
                               {"games", json_arr(rows)},
                               {"hub_port", json_num(hub ? set.hub_port : 0)},
+                              {"demo_tv_port", json_num(tv ? set.demo_tv_port : 0)},
+                              {"max_players", json_num(set.max_players)},
                               {"max_servers", json_num(set.max_servers)}}),
                     text, cfg + " reads well", start_words(cfg));
 }
@@ -178,6 +187,11 @@ int cmd_status(gc::Ctx& ctx) {
     for (const JsonNode& g : games->items) text += game_text(g);
   if (number(state, "hub_port") > 0)
     text += "hub  http://localhost:" + whole(number(state, "hub_port")) + "/\n";
+  if (number(state, "demo_tv_port") > 0)
+    text += "recordings' TV  port " + whole(number(state, "demo_tv_port")) + "\n";
+  if (number(state, "max_players") > 0)
+    text += whole(number(state, "places")) + " of " + whole(number(state, "max_players")) +
+            " places for players\n";
   char used[160];
   std::snprintf(used, sizeof used, "%s of %s servers, %.0f%% of a core of %.0f%%, %.0f of %.0f MB",
                 whole(number(state, "servers")).c_str(),

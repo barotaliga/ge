@@ -18,6 +18,7 @@ TEST(every_row_has_its_port_and_its_words) {
   const ge::server::ServerGame empty;
   const ge::server::ServerGame& g = sn::scaled_server_game(empty);
   CHECK(g.scale_hub != nullptr);
+  CHECK(g.scale_demo_tv != nullptr);
   std::set<int> ports;
   std::set<std::string> ids;
   for (int i = 0; i < g.scale_count; i++) {
