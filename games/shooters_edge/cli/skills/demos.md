@@ -29,8 +29,9 @@ secli demos play 1                     the first of that list: fetched if need b
 
 Read the answer before you choose:
 
-- `fits` says how a "vs" was met. `both names` is sure. `the file's name` is nearly so: old demos often name
-  the clans only there. `within the file's name` and `part of a name` are guesses: say so when you play one.
+- `fits` says how a "vs" was met. `both names` is sure. `the file's name` and `within the file's name` are
+  nearly so: old demos often name the clans only there. `its folder's name` is a demo kept beside theirs,
+  often another match, and `part of a name` a guess: say so when you play one.
 - `sides`, `map`, `date`, `event` and `folder` tell two matches apart.
 - One fits, or one clearly fits best: play it and say which it is. Several maps of one meeting: play the
   first and name the others with their numbers. Several different meetings: give a short list (who, map,

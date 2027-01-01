@@ -8,11 +8,13 @@
 #include "shooters_edge/cli/demo_finder.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <memory>
 #include <optional>
+#include <set>
 #include <thread>
 #include <utility>
 
@@ -246,9 +248,13 @@ std::string score_text(int32_t n) { return n == gr::kNoFigure ? "null" : std::to
 
 // How well a line with "vs" in it was met, for an answer.
 const char* fits(int how) {
-  constexpr const char* kFits[] = {"", "both names", "the file's name", "within the file's name",
-                                   "part of a name"};
-  return how >= 0 && how < 5 ? kFits[how] : "";
+  constexpr std::array kFits = {"",
+                                "both names",
+                                "the file's name",
+                                "within the file's name",
+                                "its folder's name",
+                                "part of a name"};
+  return how >= 0 && static_cast<size_t>(how) < kFits.size() ? kFits[static_cast<size_t>(how)] : "";
 }
 
 std::string found_json(const Found& f, int number) {
@@ -304,7 +310,7 @@ std::string found_text(const Found& f, int number) {
   std::vector<std::string> facts = {f.in->title};
   for (std::string word : {r.map, r.mode, day_of(r), length_of(r), plain(r.event)})
     if (!word.empty()) facts.push_back(std::move(word));
-  if (f.how > 1) facts.push_back("(by " + std::string(fits(f.how)) + ")");
+  if (f.how > 1) facts.push_back("(" + std::string(fits(f.how)) + ")");
   std::string where = f.site.empty() ? "here: " + r.path : r.name;
   if (!f.site.empty() && !r.folder.empty()) where = r.folder + "/" + where;
   facts.push_back(where);
@@ -412,6 +418,12 @@ int cmd_demos_find(gc::Ctx& ctx) {
     if (a.how != b.how) return a.how < b.how;
     return gr::stands_before(*a.what, *b.what, order, a.in->marks.find(a.what->facts),
                              b.in->marks.find(b.what->facts));
+  });
+  // A copy of one file in two of his folders is one demo.
+  std::set<std::pair<std::string, uint64_t>> files;
+  std::erase_if(all, [&files](const Found& f) {
+    const gr::RecordingFacts& r = f.what->facts;
+    return f.site.empty() && !files.emplace(r.name, r.bytes).second;
   });
   const size_t found = all.size();
   size_t most = kShown;
