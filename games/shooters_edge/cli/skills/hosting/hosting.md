@@ -152,7 +152,8 @@ this; nobody wants to go back to a terminal to change the map.
 | The internet, a server at home | The router must send the UDP port to this machine: `hosting-machine.md` § At home |
 | The internet, a rented machine | Its firewall and the provider's must let the UDP port in: `hosting-machine.md` § A rented machine |
 
-**In the public lists?** Only when they want strangers. Nothing is announced until you say so:
+**In the public lists?** Only when they want strangers. Nothing is announced until you say so, except a Quake III server, which tells three public
+lists at its start: for a private one put `sv_master1 none`, `sv_master2 none` and `sv_master3 none` in its `server.cfg` before it first runs.
 
 ```sh
 secli masters --game=q1                                                    # where its servers are listed

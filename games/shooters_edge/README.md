@@ -63,8 +63,8 @@ Edge is not made or endorsed by id Software. It is built on [gameengine2](../../
 ## Install and play
 
 There is no ready-made download of the game yet, so it is built on your machine, with three
-commands. The first build downloads what it needs and takes from ten minutes to an hour; later ones
-only build what changed. It needs about 4 GB of memory and 15 GB of disk.
+commands. The first build downloads what it needs and takes long: up to two hours on a machine with
+four cores, less on a faster one. Later ones only build what changed. It needs about 4 GB of memory and 15 GB of disk.
 
 ```sh
 git clone https://github.com/barotaliga/ge.git && cd ge
@@ -167,7 +167,9 @@ secli host list                                       # what runs; secli host st
 | Return to Castle Wolfenstein | `rtcw` | 27960 (`--port=27961` beside Quake III) |
 
 Settings are in each game's `server.cfg`; `secli server settings --fs_basegame=q1` says where it is and what
-each setting ends as. Nothing is listed publicly until you ask for it. A server on the internet needs its
+each setting ends as. No server is listed publicly until you ask for it, except
+Quake III Arena's: it tells three public lists that it is up, as the original did. For a private one put
+`sv_master1 none`, `sv_master2 none` and `sv_master3 none` in its `server.cfg`. A server on the internet needs its
 port opened in the router or the firewall, and `secli service add` keeps it running after a restart:
 [the hosting topic](cli/skills/hosting/hosting.md) goes through it all, and
 [docs/servers.md](../../docs/servers.md) describes the server itself.
@@ -182,10 +184,10 @@ recordings that play in the page, and an archive of recordings. It is one progra
 folder with its settings in `hub.cfg`.
 
 ```sh
-make run:hub                # a hub with its servers and TV on this machine: http://localhost:28080/
+make run:hub                # the hub on this machine, http://localhost:28080/: it finds the servers that run here
 make run:hub HUB_WEB=0      # the same without the player in the page, much quicker to build
 make install:hub            # the sehub command, for a hub that stays
-make build:web              # the player that draws matches in the page
+make build:web              # the player that draws matches in the page; as long as a first build again
 ```
 
 Around it, each a program of its own and each optional:
@@ -208,25 +210,39 @@ staged with a game's own figures or cut from recordings. The game plays it, and 
 ```ges
 movie "Night watch"
 game quake
-map e1m1
-mark gate 480 -300 88
-actor ada figure player holds shotgun at gate facing 90
-camera wide at 560 -420 180 looks at ada lens 35
+map start
+mark here 470 640 -40 facing 0
+mark there 640 640 -40 facing 180
+actor ranger figure player holds shotgun at here
+actor ogre figure ogre at there
+camera two at 555 470 14 looks at ranger and ogre lens 24
+camera close at 540 614 -22 looks at ranger lens 65
 
-scene "The gate"
-  cut to wide
-  wide pushes in 60 over 3
-  ada says "Who is there?"
-  ada walks to 480 100 88
+scene "The hall"
+  cut to two
+  two pushes in 25 over 4
+  ranger says "How long have you been standing here?"
+  ogre says "Since 1996."
+  cut to close
+  ranger says "I brought you something."
 
 page "The end"
   title "The end" for 2
 ```
 
 ```sh
+make install:cli install:shooters_edge # once; then add the game: secli games add <folder> --yes
+secli path --fs_basegame=q1            # shows the movies folder a Quake film goes in
 secli movie guide                      # every word of the language, and how to work
 secli movie check night.ges            # what does not read, by line
 se +set fs_basegame q1                 # then in its console: movie_play night, movie_save night
+```
+
+On Linux the video is saved as AV1 with Opus, which iPhones and some other players do not open. This turns it into one
+that plays everywhere:
+
+```sh
+ffmpeg -i night.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart night-phone.mp4
 ```
 
 It all works with no window too, so an agent can write the film, look at its pictures and save it: install
