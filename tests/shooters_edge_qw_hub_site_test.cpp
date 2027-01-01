@@ -41,8 +41,8 @@ std::string games() {
 
 TEST(a_match_is_found_and_the_key_stays_in_the_headers) {
   std::vector<std::string> asked;
-  const cl::HubGet get = [&](const std::string& url, const auto& headers, std::string& body,
-                             std::string&) {
+  const ge::replay::SiteGet get = [&](const std::string& url, const auto& headers,
+                                      std::string& body, std::string&) {
     asked.push_back(url);
     CHECK(headers.empty() == url.starts_with(cl::kHubPage));
     if (!headers.empty()) CHECK(headers[0].first == "apikey" && headers[0].second == "not-a-key");
@@ -63,7 +63,7 @@ TEST(a_match_is_found_and_the_key_stays_in_the_headers) {
   CHECK_MSG(r.facts.name == "4on4_left_vs_right[dm3]20261102-2015.mvd.gz", r.facts.name);
   CHECK(r.url == std::string("https://demos.example/ab3/") + kSha + ".mvd.gz");
   CHECK(r.facts.map == "dm3" && r.facts.mode == "4on4" && r.facts.server == "Ours");
-  CHECK(r.facts.start_s == 1793650530);
+  CHECK(r.facts.event == "ladder" && r.facts.start_s == 1793650530);
   CHECK(r.facts.teams.size() == 2 && r.facts.teams[0].score == 170);
   CHECK(r.facts.players.size() == 2 && r.facts.players[1].score == -2);
   CHECK(r.facts.players[0].top == 13 && r.facts.players[0].bottom == 4);
@@ -90,7 +90,8 @@ TEST(a_players_words_are_the_hubs_question) {
 }
 
 TEST(a_page_that_says_no_way_in_did_not_answer) {
-  const cl::HubGet get = [](const std::string&, const auto&, std::string& body, std::string&) {
+  const ge::replay::SiteGet get = [](const std::string&, const auto&, std::string& body,
+                                     std::string&) {
     body = kPage;
     return true;
   };

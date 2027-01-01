@@ -154,7 +154,7 @@ std::string name_off(std::string_view url) {
 
 }  // namespace
 
-bool read_hub_way(const HubGet& get, HubWay& out, std::string& why) {
+bool read_hub_way(const gr::SiteGet& get, HubWay& out, std::string& why) {
   const std::string site(kHubPage);
   std::string page;
   if (!get(site + "/games/", {}, page, why)) return false;
@@ -231,6 +231,7 @@ bool read_hub_games(std::string_view body, const HubWay& way, std::vector<gr::Si
     f.map = text(g + "map");
     f.mode = text(g + "mode");
     f.server = text(g + "server_hostname");
+    f.event = text(g + "matchtag");
     f.start_s = f.written_s = seconds_of(text(g + "timestamp"));
     for (size_t k = 0; j.contains(g + "teams." + std::to_string(k) + ".name"); k++) {
       const std::string t = g + "teams." + std::to_string(k) + ".";
@@ -258,7 +259,7 @@ bool read_hub_games(std::string_view body, const HubWay& way, std::vector<gr::Si
   return true;
 }
 
-bool find_at_hub(const HubGet& get, std::string_view words, int64_t today,
+bool find_at_hub(const gr::SiteGet& get, std::string_view words, int64_t today,
                  std::vector<gr::SiteRecording>& out, std::string& why) {
   // Words it can not be asked with cost it no request.
   if (hub_question({}, words, today).empty()) return true;

@@ -185,7 +185,7 @@ std::string search_line(const gc::Ctx& ctx) {
 
 // The sites asked until all have answered and their rows stand, `wait` seconds at most; false when
 // some have not.
-bool ask_sites(const Games& games, [[maybe_unused]] const std::string& words, double wait) {
+bool ask_sites(const Games& games, const std::string& words, double wait) {
   for (const auto& g : games) {
     g->net.look_for(words);
     g->net.open(now_s());
@@ -387,17 +387,19 @@ int cmd_demos_find(gc::Ctx& ctx) {
   if (order == 0)
     return gc::refuse(ctx, 2, "--sort=" + ctx.flag("sort") + " is no order",
                       "--sort=newest, oldest, name, map, longest, shortest, seen or favourites");
-  if (ctx.has("source")) {
-    gr::RecordingSite site;
-    std::string why;
-    for (const std::string& w : gr::site_words(ctx.flag("source")))
-      if (const gr::SiteReading how = cl::site_reading("", {}); !gr::read_site(w, site, why, &how))
-        return gc::refuse(ctx, 2, "--source=" + w + ": " + why, "secli demos sources");
-  }
   int exit = 0;
   std::vector<std::string> not_added;
   const Games games = open_games(ctx, exit, not_added);
   if (games.empty()) return exit;
+  for (const std::string& w : gr::site_words(ctx.flag("source"))) {
+    std::string why;
+    const bool good = std::ranges::any_of(games, [&](const auto& g) {
+      gr::RecordingSite site;
+      const gr::SiteReading how = cl::site_reading(std::string(g->game->id), {});
+      return gr::read_site(w, site, why, &how);
+    });
+    if (!good) return gc::refuse(ctx, 2, "--source=" + w + ": " + why, "secli demos sources");
+  }
   for (const auto& g : games) {
     open_library(*g, sites_asked(ctx, *g));
     g->library.run_now();

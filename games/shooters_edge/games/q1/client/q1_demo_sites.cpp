@@ -18,8 +18,8 @@ namespace shooters_edge::client {
 void q1_demo_sites(ge::replay::SiteReading& out) {
   out.own.push_back(
       {.word = "qwhub:",
-       .find = [](const HubGet& get, const ge::replay::RecordingSite&, std::string_view words,
-                  ge::replay::SiteListing& list, std::string& why) {
+       .find = [](const ge::replay::SiteGet& get, const ge::replay::RecordingSite&,
+                  std::string_view words, ge::replay::SiteListing& list, std::string& why) {
          return find_at_hub(get, words, ge::replay::player_today(), list.recordings, why);
        }});
   out.known.push_back({"qwhub:", "QuakeWorld Hub: the matches played on today's servers"});

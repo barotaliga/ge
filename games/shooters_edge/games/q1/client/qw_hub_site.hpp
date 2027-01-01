@@ -22,10 +22,8 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "replay/recording_site.hpp"
@@ -35,22 +33,17 @@ namespace shooters_edge::client {
 inline constexpr std::string_view kHubPage = "https://hub.quakeworld.nu";
 inline constexpr size_t kMostHubGames = 300;  // the newest of those that fit
 
-// One request; the headers are for it alone.
-using HubGet = std::function<bool(const std::string& url,
-                                  const std::vector<std::pair<std::string, std::string>>& headers,
-                                  std::string& body, std::string& why)>;
-
 struct HubWay {
   std::string asked_at, key, demos;
 };
 
-bool read_hub_way(const HubGet& get, HubWay& out, std::string& why);
+bool read_hub_way(const ge::replay::SiteGet& get, HubWay& out, std::string& why);
 // "" when the words say nothing the hub could be asked.
 std::string hub_question(const HubWay& way, std::string_view words, int64_t today);
 bool read_hub_games(std::string_view body, const HubWay& way,
                     std::vector<ge::replay::SiteRecording>& out, std::string& why);
 // All three. Waits for the net.
-bool find_at_hub(const HubGet& get, std::string_view words, int64_t today,
+bool find_at_hub(const ge::replay::SiteGet& get, std::string_view words, int64_t today,
                  std::vector<ge::replay::SiteRecording>& out, std::string& why);
 
 }  // namespace shooters_edge::client
