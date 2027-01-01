@@ -241,6 +241,9 @@ struct OwnKnobs {
 // How many places the last `open` asks for servers, by kind.
 struct BrowserSources {
   int masters{0}, community{0}, web{0}, hubs{0};
+  // Those four as the player named them, also one whose name has no address now, and how many of
+  // them have answered since.
+  int lists{0}, lists_heard{0};
   int named{0};  // favourites and `BrowserGame::also`
   bool lan{false};
   std::string rendezvous;  // its address, "" none

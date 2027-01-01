@@ -263,6 +263,15 @@ TEST(a_strangers_words_are_printed_as_plain_short_text) {
   CHECK_MSG(name.size() < 70 && name.starts_with("Hi9[2Jx"), name);
 }
 
+// No list reached is said as that, never as nobody playing.
+TEST(a_search_that_reached_no_list_says_so) {
+  const Cli cli("ge_gamecli_offline");
+  const ge::core::FlatJson j =
+      cli.json({"servers", "find", "--game=alpha", "--master=127.0.0.1:1", "--wait=0.3"});
+  CHECK(j.at("result.lists").number == 1 && j.at("result.lists_answered").number == 0);
+  CHECK(has(j.at("summary").text, "none of the 1 server lists answered"));
+}
+
 TEST(the_filters_are_listed_with_each_games_own) {
   const Cli cli("ge_gamecli_filters");
   const ge::core::FlatJson j = cli.json({"servers", "filters"});

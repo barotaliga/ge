@@ -29,6 +29,7 @@ same filters. It takes up to 10 seconds (`--wait=<s>`).
 | They say | Add |
 | --- | --- |
 | a duel; team games; free for all | `duel`, `team`, `ffa` as a word: it is looked for in the name, map, mode and mod. `--mode=duel` holds the mode alone, and servers write modes in their own ways (`1on1`, `2on2`, `4on4`), so start with the word |
+| where are people on right now? | `--not-empty --sort=players` |
 | people, somebody to play | `--people=1`, or as many as they want. Bots never count as people |
 | room for me; for the three of us | `--free=1`; `--free=3` |
 | near, low ping | `--ping=60`; loosen to 100 before giving up. Between 60 and 100 is fine for most |
@@ -48,9 +49,9 @@ filters (rulesets, mods, game types) are in `servers filters --game=<word>` and 
 `--filter="NAME=CHOICE"`.
 
 **Nothing found?** `left_out` counts the servers that answered and did not fit, `next` says what to do. Loosen
-one thing at a time, the ping last if they asked for near, and tell the player what you gave up. When nothing
-answered at all (`asked` is 0), the lists were not reached: the network, or no list is set
-(`<game's CLI> masters`). Evenings have more people on than mornings; say so when everything is empty.
+one thing at a time, the ping last if they asked for near, and tell the player what you gave up. **`lists_answered` 0** is
+not an empty evening: no server list was reached, so say that the internet was not reached, never that nobody
+plays. `<game's CLI> masters` names the lists. Evenings have more people on than mornings; say so when everything is empty.
 
 ## Show a few
 

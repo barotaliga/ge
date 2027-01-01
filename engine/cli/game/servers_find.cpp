@@ -242,17 +242,17 @@ std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view s
 }
 
 // What to do when nothing was found.
-std::string nothing_next(const Ctx& ctx, const std::vector<GameSearch>& all, int hidden) {
-  const bool asked_none = std::all_of(all.begin(), all.end(), [](const GameSearch& s) {
-    const serverlist::BrowserSources from = s.page->sources();
-    return from.masters + from.community + from.web + from.hubs == 0;
-  });
+std::string nothing_next(const Ctx& ctx, int hidden, int lists, int heard) {
   if (hidden > 0)
     return "loosen the search: " + std::to_string(hidden) +
            " servers answered that it leaves out (fewer words, a higher --ping, a lower --people)";
-  if (asked_none)
+  if (lists == 0)
     return "none answered on the LAN, and no master is asked; name one (--master=host:port, or "
            "masters add) or a server (--server=host:port)";
+  if (heard == 0)
+    return std::string("this says nothing about who is playing: see that the machine is online, ") +
+           "then run it again, or ask a server whose address is known (" + ctx.spec.cli +
+           " servers join <address>)";
   return std::string("none answered; check the network, or wait longer (") + ctx.spec.cli +
          " servers find --wait=20)";
 }
@@ -287,7 +287,7 @@ int find(Ctx& ctx, bool every) {
     out.push_back(found_json(*rows[i].search, rows[i].entry));
     text += found_text(*rows[i].search, rows[i].entry, static_cast<int>(i) + 1);
   }
-  int asked = 0, hidden = 0, masters = 0;
+  int asked = 0, hidden = 0, masters = 0, lists = 0, heard = 0;
   bool lan = false;
   std::string rendezvous;
   for (const GameSearch& s : all) {
@@ -296,6 +296,8 @@ int find(Ctx& ctx, bool every) {
     asked += of.known;
     hidden += of.left_out;
     masters += from.masters;
+    lists += from.lists;
+    heard += from.lists_heard;
     lan = lan || from.lan;
     if (rendezvous.empty()) rendezvous = from.rendezvous;
     for (const std::string& u : s.unresolved)
@@ -315,7 +317,10 @@ int find(Ctx& ctx, bool every) {
   }
   std::sort(notes.begin(), notes.end());
   notes.erase(std::unique(notes.begin(), notes.end()), notes.end());
-  if (!settled)
+  if (lists > 0 && heard == 0)
+    notes.push_back("none of the " + std::to_string(lists) +
+                    " server lists answered: the internet was not reached");
+  else if (!settled)
     notes.emplace_back("not every list and server had answered yet; run it again, or --wait=20");
   std::string summary = std::to_string(rows.size()) + (rows.size() == 1 ? " server" : " servers") +
                         (shown < rows.size() ? ", " + std::to_string(shown) + " shown" : "") +
@@ -325,7 +330,7 @@ int find(Ctx& ctx, bool every) {
   for (const std::string& n : notes) summary += "\n" + n;
   std::string next;
   if (rows.empty()) {
-    next = nothing_next(ctx, all, hidden);
+    next = nothing_next(ctx, hidden, lists, heard);
   } else {
     next = "let the player choose, then " + std::string(ctx.spec.cli) + " " +
            join_command(*rows[0].search, rows[0].entry);
@@ -347,6 +352,8 @@ int find(Ctx& ctx, bool every) {
                           {"games", json_arr(games)},
                           {"lan", json_bool(lan)},
                           {"masters", json_num(masters)},
+                          {"lists", json_num(lists)},
+                          {"lists_answered", json_num(heard)},
                           {"rendezvous", json_str(rendezvous)},
                           {"notes", core::json_strs(notes)},
                           {"unresolved", core::json_strs(unresolved)}}),
