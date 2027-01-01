@@ -32,7 +32,7 @@ Viewers: `se -tv <host>:27950`. `--web` is the TCP port browsers and a hub use. 
 
 ```sh
 setv +set fs_basegame q2 --port=27911 --server=127.0.0.1:27910 --name="Ann's TV"
-setv +set fs_basegame q3 --port=27961 --server=127.0.0.1:27970 --name="Ann's TV"     # the server's sv_tvport, set to 27970
+setv +set fs_basegame q3 --port=27966 --server=127.0.0.1:27976 --name="Ann's TV"     # the server's sv_tvport, set to 27976
 secli server info 127.0.0.1:27911 --fs_basegame=q2                                  # the TV answers, with the server's map
 ```
 
@@ -45,7 +45,7 @@ holding baseq3>`, since most servers check a watcher's files.
 - A server with a password: the TV reads it from a file, `--server-password-file=<file>` (its first line, `chmod 600`). Make it the
   watchers' own (`sv_spectatorpassword` on the server), never the players'. `--password-file=` locks the TV itself the same way.
 - A channel of recordings in place of a match: `--playlist=<a file naming a recording a line>`.
-- Ports to open: its `--port` as UDP for the game (27950, 27911, 27961 above), its `--web` as TCP for browsers.
+- Ports to open: its `--port` as UDP for the game (27950, 27911, 27966 above), its `--web` as TCP for browsers.
 
 Quake servers record every match for the demo page with `sv_autorecord 1`; the TV is for live.
 

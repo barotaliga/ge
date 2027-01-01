@@ -39,6 +39,7 @@ hub_servers "203.0.113.7:27500"    // yours, by the address players use; a range
 hub_browse_master ""               // "shared": every public Quake server too
 hub_browse_master_q2 ""
 hub_browse_master_q3 ""
+hub_browse_master_rtcw ""
 hub_serve_master 27900             // the TV and the forwarder report here
 hub_content "/home/games/data"     // the folder holding q1, q2, q3: secli path data
 hub_download 2

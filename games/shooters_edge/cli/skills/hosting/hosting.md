@@ -117,8 +117,8 @@ For an evening with friends start from these. They are starting points: the word
 
 | Play | Quake | Quake II | Quake III |
 | --- | --- | --- | --- |
-| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_maprotation "dm2 dm3 dm4 dm6"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q2dm1 q2dm3 q2dm8"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q3dm6 q3dm7 q3dm17"` |
-| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `sv_maprotation "q3dm6 q3tourney2 q3tourney4"` |
+| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_map dm2`, `sv_maprotation "dm3 dm4 dm6 dm2"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_map q2dm1`, `sv_maprotation "q2dm3 q2dm8 q2dm1"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30`, `sv_map q3dm6`, `sv_maprotation "q3dm7 q3dm17 q3dm6"` |
+| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `sv_map q3dm6`, `sv_maprotation "q3tourney2 q3tourney4 q3dm6"` |
 | Teams of four | `sv_maxclients 8`, `teamplay 2`, `deathmatch 1`, `timelimit 20`, `sv_lobby 1`, maps `dm2 dm3` | `sv_maxclients 8`, `dmflags 64` (one skin, one team), `timelimit 20`, `sv_lobby 1`, `q2dm8` | `sv_maxclients 8`, `g_gametype 3`, `timelimit 20`, `g_dowarmup 1`, `q3dm7` |
 | Capture the flag | the mod, § Mods | the mod `ctf` | `g_gametype 4`, `capturelimit 8`, `q3ctf1` |
 
@@ -127,7 +127,8 @@ Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxcli
 one everyone knows. `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`.
 
 In the others set a `timelimit`: with none and no `fraglimit`, a match never ends and the map never changes. `sv_maprotation` is the maps after the first, in
-turn; the first is `--map=` at the start.
+turn; the first is `--map=` or `sv_map` at the start, named again last so the round closes. In Quake and Quake III the scores stay up
+until a person presses a button, as in the original games: a server with only bots on it waits there, which is no fault.
 
 - `sv_lobby 1` opens every map in warmup: each player types `ready`, a countdown, then the match. Until then the server shows a
   `timelimit` of 0. Tell the user, or their friends stand there waiting.
