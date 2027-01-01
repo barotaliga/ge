@@ -305,21 +305,57 @@ int cmd_players(Ctx& ctx) {
                     e.info.map + ")");
 }
 
+namespace {
+
+// The password for a server's remote console: --password, a file's first line (so that it stands
+// in no process list and no shell's history), or the player's own rcon_password. False when it was
+// refused, `exit` set.
+bool rcon_password(Ctx& ctx, std::string& password, int& exit) {
+  if (ctx.has("password") && ctx.has("password-file")) {
+    exit = refuse(ctx, 2, "--password and --password-file are both given", "pass one of them");
+    return false;
+  }
+  if (ctx.has("password-file")) {
+    const std::string path = ctx.flag("password-file");
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+      exit = refuse(ctx, 1, "the password file '" + path + "' does not open", "check its path");
+      return false;
+    }
+    std::getline(f, password);
+    while (!password.empty() && (password.back() == '\r' || password.back() == ' '))
+      password.pop_back();
+    if (password.empty()) {
+      exit = refuse(ctx, 1, "the first line of the password file '" + path + "' is empty",
+                    "write the server's rcon_password on it");
+      return false;
+    }
+    return true;
+  }
+  password = ctx.has("password") ? ctx.flag("password") : player_setting(ctx, "rcon_password", "");
+  if (!password.empty()) return true;
+  exit = refuse(ctx, 1, "no remote console password",
+                "pass --password-file=<a file holding the server's>, or settings set "
+                "rcon_password <it>");
+  return false;
+}
+
+}  // namespace
+
 int cmd_rcon(Ctx& ctx) {
   const Asks ask = asks(ctx);
   if (ask.rcon == nullptr || ask.read_rcon == nullptr)
     return refuse(ctx, 1, std::string(ctx.spec.title) + " has no remote console",
                   std::string(ctx.spec.cli) + " help");
   if (ctx.words.size() < 2)
-    return refuse(ctx, 2, "rcon takes an address and the command",
-                  std::string(ctx.spec.cli) + " rcon 192.168.1.20 --password=<p> -- status");
+    return refuse(
+        ctx, 2, "rcon takes an address and the command",
+        std::string(ctx.spec.cli) + " rcon 192.168.1.20 --password-file=<file> -- status");
   std::string command;
   for (size_t i = 1; i < ctx.words.size(); i++) command += (i > 1 ? " " : "") + ctx.words[i];
-  const std::string password =
-      ctx.has("password") ? ctx.flag("password") : player_setting(ctx, "rcon_password", "");
-  if (password.empty())
-    return refuse(ctx, 1, "no remote console password",
-                  "pass --password=<the server's>, or settings set rcon_password <it>");
+  std::string password;
+  int refused = 0;
+  if (!rcon_password(ctx, password, refused)) return refused;
   gn::Address a;
   std::string error;
   if (!resolve(ctx.words[0], ask.default_port, a, error))
@@ -358,11 +394,15 @@ int cmd_rcon(Ctx& ctx) {
   if (last < 0)
     return refuse(ctx, 1, gn::to_string(a) + " did not answer the remote console",
                   "check the address and port; the server may not offer a remote console");
-  return answer(ctx,
-                json_obj({{"address", json_str(gn::to_string(a))},
-                          {"command", json_str(command)},
-                          {"reply", json_str(reply)}}),
-                reply, "");
+  // Most settings and orders print nothing when they work: say so, where a blank line says neither.
+  const bool quiet = reply.find_first_not_of(std::string("\0 \r\n\t", 5)) == std::string::npos;
+  return answer(
+      ctx,
+      json_obj({{"address", json_str(gn::to_string(a))},
+                {"command", json_str(command)},
+                {"reply", json_str(reply)}}),
+      quiet ? "" : reply,
+      quiet ? "done: " + gn::to_string(a) + " ran '" + command + "' and had nothing to say" : "");
 }
 
 int cmd_route(Ctx& ctx) {

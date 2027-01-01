@@ -25,7 +25,8 @@ enum class Kind : uint8_t {
   cookie = 4,
   opened = 5,
   packed = 6,
-  coded = 7
+  coded = 7,
+  part = 8  // one half of a frame too large for a datagram
 };
 constexpr uint8_t kMark = 0xA0;
 constexpr uint32_t kPackWithin = 48;  // a reference this far back still sits in the other's ring
@@ -169,6 +170,40 @@ void send_due_copies(LinkEnd& e, int64_t now_us, const FrameOut& out) {
   }
 }
 
+// A frame now, its repeats put by for later.
+void send_frame(LinkEnd& e, const net::Writer& w, int64_t now_us, const FrameOut& out) {
+  emit(e, w, now_us, out);
+  for (int k = 1; k < std::clamp(e.config.repeat, 1, 5); k++) {
+    LinkEnd::Copy c;
+    c.at_us = now_us + e.config.gap_us * k;
+    c.size = static_cast<uint16_t>(w.size);
+    std::memcpy(c.bytes.data(), w.data, w.size);
+    e.copies.push_back(c);
+  }
+}
+
+// One half of a frame: true with the whole frame in `whole` when the other is here already.
+bool take_half(LinkEnd& e, net::Reader& r, std::span<const uint8_t> f,
+               std::vector<uint8_t>& whole) {
+  const uint32_t seq = widen(e.newest, net::read_u16(r));
+  const uint8_t place = net::read_u8(r);
+  if (r.bad || seq == 0 || place > 1) {
+    e.stats.broken++;
+    return false;
+  }
+  Halves& h = e.halves[seq % kHalved];
+  if (h.seq > seq) return false;  // a newer frame is being put together here
+  if (h.seq != seq) h = Halves{};
+  h.seq = seq;
+  h.have[place] = true;
+  h.half[place].assign(f.begin() + static_cast<std::ptrdiff_t>(r.at), f.end());
+  if (!h.have[0] || !h.have[1]) return false;
+  whole = std::move(h.half[0]);
+  whole.insert(whole.end(), h.half[1].begin(), h.half[1].end());
+  h = Halves{};
+  return true;
+}
+
 }  // namespace
 
 void link_send(LinkEnd& e, std::span<const uint8_t> d, int64_t now_us, const FrameOut& out) {
@@ -197,7 +232,7 @@ void link_send(LinkEnd& e, std::span<const uint8_t> d, int64_t now_us, const Fra
     size = pack_datagram(d, kept(ref), pbuf, d.size());
     if (size) kind = Kind::packed;
   }
-  uint8_t buf[net::kMaxDatagram];
+  uint8_t buf[kMostFrame];
   net::Writer w = frame(buf, sizeof buf, kind, e.session);
   net::write_u16(w, static_cast<uint16_t>(seq));
   net::write_u16(w, static_cast<uint16_t>(e.newest));
@@ -211,13 +246,19 @@ void link_send(LinkEnd& e, std::span<const uint8_t> d, int64_t now_us, const Fra
   keep(e.sent[seq % kKept], seq, d);
   e.stats.datagrams_out++;
   e.stats.payload_out += d.size();
-  emit(e, w, now_us, out);
-  for (int k = 1; k < std::clamp(e.config.repeat, 1, 5); k++) {
-    LinkEnd::Copy c;
-    c.at_us = now_us + e.config.gap_us * k;
-    c.size = static_cast<uint16_t>(w.size);
-    std::memcpy(c.bytes.data(), buf, w.size);
-    e.copies.push_back(c);
+  if (w.size <= net::kMaxDatagram) {
+    send_frame(e, w, now_us, out);
+    return;
+  }
+  e.stats.halved++;
+  const size_t first = w.size / 2;
+  for (uint8_t place = 0; place < 2; place++) {
+    uint8_t half[net::kMaxDatagram];
+    net::Writer h = frame(half, sizeof half, Kind::part, e.session);
+    net::write_u16(h, static_cast<uint16_t>(seq));
+    net::write_u8(h, place);
+    net::write_bytes(h, buf + (place == 0 ? 0 : first), place == 0 ? first : w.size - first);
+    send_frame(e, h, now_us, out);
   }
 }
 
@@ -236,9 +277,21 @@ int link_receive(LinkEnd& e, std::span<const uint8_t> f, std::vector<uint8_t>& d
   Kind kind{};
   uint32_t session = 0;
   if (!read_kind(r, kind, session) ||
-      (kind != Kind::data && kind != Kind::ack && kind != Kind::packed && kind != Kind::coded))
+      (kind != Kind::data && kind != Kind::ack && kind != Kind::packed && kind != Kind::coded &&
+       kind != Kind::part))
     return -1;
   e.stats.frames_in++;
+  std::vector<uint8_t> whole;
+  if (kind == Kind::part) {
+    if (!take_half(e, r, f, whole)) return 0;
+    f = whole;
+    r = net::make_reader(f.data(), f.size());
+    if (!read_kind(r, kind, session) || session != e.session ||
+        (kind != Kind::data && kind != Kind::packed && kind != Kind::coded)) {
+      e.stats.broken++;
+      return 0;
+    }
+  }
   // An ack names a datagram this end sent: the one nearest the newest sent with those low bits.
   const auto take_ack = [&](uint16_t low) {
     const uint32_t ack = widen(e.next_seq - 1, low);
@@ -290,6 +343,10 @@ int link_receive(LinkEnd& e, std::span<const uint8_t> f, std::vector<uint8_t>& d
       return 0;
     }
   } else {
+    if (f.size() - r.at > kMostDatagram) {
+      e.stats.broken++;
+      return 0;
+    }
     datagram.assign(f.begin() + static_cast<std::ptrdiff_t>(r.at), f.end());
   }
   if (kind != Kind::coded && !e.got_models.empty()) e.got_models[seq % kKept] = LinkModels{};

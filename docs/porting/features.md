@@ -123,7 +123,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
-| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture (a game in the window of Shooter's Edge: nothing, `menu/mic_page.hpp` and `mic_frame` do it for all) | `platform_microphone_test`, `shooters_edge_menu_mic_test`, `shooters_edge_talk_gate_test`; lab `mic-test` | on; Wolfenstein: the shared rows not looked at |
 
 ## Fair play
 
@@ -209,6 +209,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
   shared drawing, seen in the rows above.
 - The pointer hides with the play bar (M161).
+- Joining through the near and far proxies (M224): the hops carry any game's packets, up to the
+  largest. To see it: several players join a server through `seproxy near` and `seproxy far`.
 - Quake II's capture the flag (M147): one game's own mode. A game with flags has its own rows above
   (the mark over a carrier, the signs).
 - The games' folder under `games/shooters_edge/games/` (M163): where the module is put.

@@ -331,9 +331,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   r.hands.impulse = 0;
   if (c.cfg.live_mic) {  // the voice keys, as on Quake's server (remote.cpp)
     c.mic_talking = remote_talking(r);
-    if (c.mic_talking && r.talk != nullptr && ge::console::talk_voice(*r.talk).on)
-      q2_voice_target(c,
-                      std::string(ge::console::chat_to_word(ge::console::talk_voice(*r.talk).to)));
+    if (const std::string to = remote_voice_route(r); !to.empty()) q2_voice_target(c, to);
   }
   r.owed_s += wall_s;
   int ticks = 0;

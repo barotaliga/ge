@@ -145,6 +145,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `caption_glyphs` | Its letters in a video's captions | The engine's letters |
 | `modelless_is_hidden`, `frame_things`, `view_between`, `view_late` | Who and what stands in a frame, and the picture between two | The view jumps from frame to frame |
 | `effects_missile`, `effects_frame`, `effects_mark`, `flash_ejection`, `shot_colour` | What an effect bit or a flash means | |
+| `missiles_at` | Beside `effects_frame`: its shots put where a picture between two frames of a recording draws them | In films and saved recordings its smoke and flames step beside models that glide |
 | `listen_named`, `listen_blast`, `listen_puff`, `listen_point`, `listen_frame_fx`, `listen_team` | Its rules' events in a match of ours | |
 | `told_own`, `told_round` | Another game's shot drawn as its own, and its own shots' rounds | A borrowed weapon hits without its look |
 | `held`, `status`, `sent_fov`, `joined_status`, `held_view_models` | The weapon in hand and the HUD's numbers under its rules | |
