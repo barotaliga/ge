@@ -418,7 +418,7 @@ fn fs_blob(in: BlobOut) -> FragmentOut {
   s.open = 1.0;
   if (b.go.w > 0.5) {
     // A drop: molten, skinning over as it flies, the small ones first.
-    let cooled = clamp(b.more.z * (0.22 + 0.012 / max(b.at.w, 0.01)), 0.0, 1.0);
+    let cooled = clamp(b.more.z * (0.22 + 0.004 / max(b.at.w, 0.004)), 0.0, 1.0);
     s.kelvin = core + 10.0 - 260.0 * cooled - film.z * (70.0 + 220.0 * cooled) -
                150.0 * pow(1.0 - abs(dot(n0, v)), 2.0);
     s.rough = 0.25;

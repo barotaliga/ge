@@ -341,30 +341,44 @@ void bear_rafts(LavaLake& lake) {
   }
 }
 
-// Drops thrown out of a ring `radius` round (x, z): up to `up` m/s up and `out` m/s out.
+// Drops thrown out of a ring `radius` round (x, z): up to `up` m/s up and `out` m/s out, `size` m
+// in radius. Each flattens as it lands, the largest `splat` m wide, and goes with a fine one that
+// leaves no mark: the melt and its rafts never feel how many of those there are.
 struct Thrown {
   int drops = 0;
-  double radius = 0.3, out = 1, up = 2, size = 0.05;
+  double radius = 0.3, out = 1, up = 2, size = 0.02, splat = 0.13;
 };
+constexpr double kFine = 0.6;  // a fine drop's size over the other's
+LavaDrop thrown_drop(core::Rng& rng, double t, double x, double z, const Thrown& how) {
+  LavaDrop d;
+  const double a = core::range(rng, 0, 2 * kPi);
+  const double out = core::range(rng, 0.25, 1) * how.out;
+  const double off = core::range(rng, 0.2, 0.9) * how.radius;
+  d.x = tile_wrap(x + off * lm::cos(a));
+  d.z = tile_wrap(z + off * lm::sin(a));
+  d.vx = out * lm::cos(a);
+  d.vz = out * lm::sin(a);
+  // A few go high, most hardly clear the surface; most are small.
+  const double u = core::next(rng);
+  d.vy = how.up * (0.35 + 0.65 * u * u);
+  d.t0 = t;
+  d.down = t + 2 * d.vy / kLavaGravity;
+  const double v = core::next(rng);
+  d.size = how.size * (0.25 + 0.75 * v * v * v);
+  d.splat = how.splat * (0.25 + 0.75 * v * v);
+  d.seed = rng.a;
+  return d;
+}
 void throw_drops(LavaLake& lake, double x, double z, const Thrown& t) {
   for (int k = 0; k < t.drops && lake.drops.size() < kLavaDropsMost; ++k) {
-    LavaDrop d;
-    const double a = core::range(lake.rng, 0, 2 * kPi);
-    const double out = core::range(lake.rng, 0.25, 1) * t.out;
-    const double off = core::range(lake.rng, 0.2, 0.9) * t.radius;
-    d.x = tile_wrap(x + off * lm::cos(a));
-    d.z = tile_wrap(z + off * lm::sin(a));
-    d.vx = out * lm::cos(a);
-    d.vz = out * lm::sin(a);
-    // A few go high, most hardly clear the surface; most are small.
-    const double u = core::next(lake.rng);
-    d.vy = t.up * (0.35 + 0.65 * u * u);
-    d.t0 = lake.t;
-    d.down = lake.t + 2 * d.vy / kLavaGravity;
-    const double v = core::next(lake.rng);
-    d.size = t.size * (0.25 + 0.75 * v * v);
-    d.seed = lake.rng.a;
+    const LavaDrop d = thrown_drop(lake.rng, lake.t, x, z, t);
     lake.drops.push_back(d);
+    if (lake.drops.size() >= kLavaDropsMost) return;
+    core::Rng own = core::make_rng(d.seed);
+    LavaDrop fine = thrown_drop(own, lake.t, x, z, t);
+    fine.size *= kFine;
+    fine.splat = 0;
+    lake.drops.push_back(fine);
   }
 }
 
@@ -383,7 +397,8 @@ void burst(LavaLake& lake, const LavaBubble& b) {
                .radius = b.size,
                .out = blast ? 1.7 : 0.9,
                .up = blast ? 6.2 : 3.0,
-               .size = blast ? 0.13 : 0.058});
+               .size = blast ? 0.045 : 0.022,
+               .splat = blast ? 0.338 : 0.1508});
   const auto cx = static_cast<size_t>(b.x / kRaftTile * kGlowSide) % kGlowSide;
   const auto cz = static_cast<size_t>(b.z / kRaftTile * kGlowSide) % kGlowSide;
   lake.glow[cz * kGlowSide + cx] += blast ? 1.4 : 0.25;
@@ -437,10 +452,11 @@ void raise_gas(LavaLake& lake) {
   }
   std::erase_if(lake.drops, [&](const LavaDrop& d) {
     if (lake.t < d.down) return false;
+    if (d.splat <= 0) return true;
     const double air = d.down - d.t0;
     lake.stamps.push_back({.x = tile_wrap(d.x + d.vx * air),
                            .z = tile_wrap(d.z + d.vz * air),
-                           .radius = 2.6 * d.size,
+                           .radius = d.splat,
                            .heat = 0.92,
                            .push = -0.25 * d.vy});
     return true;
@@ -605,7 +621,8 @@ void touch_lava(LavaLake& lake, const LavaTouch& touch) {
                  .radius = touch.radius,
                  .out = 0.7 + 0.7 * strength,
                  .up = 2.4 + 1.3 * strength,
-                 .size = 0.05 + 0.02 * strength});
+                 .size = 0.022 + 0.008 * strength,
+                 .splat = 0.13 + 0.052 * strength});
   } else {
     lake.stamps.push_back({.x = x,
                            .z = z,

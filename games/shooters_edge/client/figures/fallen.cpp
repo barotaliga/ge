@@ -45,6 +45,9 @@ constexpr double kBurstPush = 0.2;       // of a blow that has thrown him, again
 constexpr double kPieceSpeed = 12;       // m/s, what no torn piece quite flies at
 constexpr double kBlastLift = 0.3;       // a blast near the ground throws up as well as away
 constexpr size_t kMostBlows = 32;        // taken in a frame
+constexpr double kToldShare = 0.6;       // of a told push, struck at the chest: he turns with it
+constexpr double kChestUp = 0.2;         // heights over the middle
+constexpr double kToldReachM = 2;        // how near his body that blow is sure to be
 
 Vec3 vec(const double p[3]) { return {p[0], p[1], p[2]}; }
 
@@ -388,7 +391,8 @@ int32_t lay_down(FallenBodies& f, const FallenWorld& world, const Born& born, co
   b.corpse = rg::make_corpse(
       hide.physique, std::span(now).first(parts),
       moved ? std::span<const rg::Placed>(before).first(parts) : std::span<const rg::Placed>{},
-      born.dt, mul(mirrored(born.velocity), 1 / b.scale), b.serial * 2654435761u + 1);
+      born.dt, mul(mirrored(born.velocity), 1 / b.scale),
+      (born.seed != 0 ? born.seed : b.serial) * 2654435761u + 1);
 
   // On a level ground at its feet's height when it stood on one of the moving brushes (a lift, a
   // door), or when the map shows nothing under it at all (it died with its feet in the floor, where
@@ -488,6 +492,120 @@ void step_fallen(FallenBodies& f, const FallenWorld& world, const double eye[3],
     }
     b.steps = std::max(b.steps, due);  // behind, or at rest: the time is let go
   }
+}
+
+void begin_told(FallenBodies& f, double t) {
+  for (Fallen& b : f.bodies)
+    if (b.used && b.told == nullptr) b = Fallen{};
+  f.ways.clear();
+  f.frame++;
+  f.t = t;
+  std::erase_if(f.events, [t](const FallenEvent& e) { return e.t > t || t - e.t > kEventKeepS; });
+}
+
+int32_t told_body(FallenBodies& f, int entity, const ToldDeath& d, double t) {
+  const int32_t at = find(f, entity);
+  if (at < 0) return -1;
+  Fallen& b = f.bodies[size_t(at)];
+  const bool same = b.told != nullptr && b.told->seed == d.seed &&
+                    std::abs(b.born_t - (t - d.since_s)) < 1e-3 &&
+                    double(b.steps - 1) * kStepS <= d.since_s + 1e-3;
+  if (!same) {  // another death, or the clock went back
+    b = Fallen{};
+    return -1;
+  }
+  b.seen = f.frame;
+  return at;
+}
+
+int32_t lay_told(FallenBodies& f, const FallenWorld& world, Born born, const ToldDeath& d,
+                 double t) {
+  const bool room =
+      f.bodies.empty() || std::ranges::any_of(f.bodies, [](const Fallen& b) { return !b.used; });
+  if (!room) return -1;  // none of a film's dead gives way to another: each is asked for again
+  const auto way = [](const ge::shooter::Vec3f& v) {
+    return mul(Vec3{double(v.x), double(v.z), double(v.y)}, ge::bsp::kUnitM);
+  };
+  const Vec3 push = way(d.push), velocity = way(d.velocity);
+  const double force = length(push), born_t = t - d.since_s;
+  FallenWorld alone = world;
+  alone.blows = {};
+  BodyBlow blow;
+  born.seed = d.seed;
+  born.velocity = d.gibbed ? Vec3{0, 0, 0} : velocity;
+  if (!d.gibbed && force > 1e-3) {
+    Vec3 middle{0, 0, 0};
+    double low = 1e30, high = -1e30;
+    for (const Vec3& v : born.verts)
+      middle = add(middle, v), low = std::min(low, v.y), high = std::max(high, v.y);
+    middle = mul(middle, 1.0 / double(std::max<size_t>(1, born.verts.size())));
+    middle.y += kChestUp * (high - low);
+    const Vec3 dir = mul(push, 1 / force);
+    blow.kind = rg::Blow::round;
+    for (int k = 0; k < 3; k++) {
+      blow.at[k] = k == 0 ? middle.x : k == 1 ? middle.y : middle.z;
+      blow.dir[k] = k == 0 ? dir.x : k == 1 ? dir.y : dir.z;
+    }
+    blow.speed = kToldShare * force;
+    blow.reach = std::max(kToldReachM, high - low);
+    blow.t = born_t;
+    alone.blows = {&blow, 1};
+    born.velocity = sub(velocity, mul(push, kToldShare));
+  }
+  const double eye[3] = {born.figure.at[0], born.figure.at[1], born.figure.at[2]};
+  const int32_t place = lay_down(f, alone, born, eye, born_t);
+  if (place < 0) return -1;
+  Fallen& b = f.bodies[size_t(place)];
+  if (d.gibbed) {
+    alone.blows = {};
+    burst_fallen(f, alone, place, born_t);
+    // The pieces go every way, and all of them the way he was thrown.
+    for (size_t i = 0; i < size_t(b.corpse.parts); i++)
+      b.corpse.part[i].v = add(b.corpse.part[i].v, mul(mirrored(velocity), 1 / b.scale));
+  }
+  b.told = std::make_unique<ToldBody>(ToldBody{d.seed, b.corpse, b.corpse});
+  return place;
+}
+
+void step_told(FallenBodies& f, const FallenWorld& world, int32_t place, double t) {
+  Fallen& b = f.bodies[size_t(place)];
+  if (!b.used || b.told == nullptr || !world.there()) return;
+  const double due = std::max(0.0, (t - b.born_t) / kStepS);
+  const auto past = int64_t(std::floor(due + 1e-6));
+  BodySweep sweep{map_of(world, &b), &b};
+  const rg::World around{sweep_body, &sweep};
+  rg::CorpseSettings set;
+  set.gravity = {0, -world.gravity_m / b.scale, 0};
+  set.substeps = rg::kFineSteps;
+  b.corpse = b.told->now;
+  for (; b.steps < past + 1 && !rg::resting(b.corpse); b.steps++) {
+    if (b.steps >= past) b.told->was = b.corpse;
+    rg::step_corpse(b.corpse, around, set, kStepS);
+    tell(f, b, place, std::min(t, b.born_t + double(b.steps + 1) * kStepS));
+  }
+  if (rg::resting(b.corpse)) b.told->was = b.corpse;
+  b.steps = past + 1;
+  b.told->now = b.corpse;
+  const double share = std::clamp(due - double(past), 0.0, 1.0);
+  for (size_t k = 0; k < size_t(b.corpse.parts); k++) {
+    const rg::Placed &from = b.told->was.part[k].at, &to = b.told->now.part[k].at;
+    rg::Placed& at = b.corpse.part[k].at;
+    at.p = add(mul(from.p, 1 - share), mul(to.p, share));
+    const double near =
+        from.q.x * to.q.x + from.q.y * to.q.y + from.q.z * to.q.z + from.q.w * to.q.w;
+    const double a = near < 0 ? share - 1 : 1 - share;
+    const Quat q{a * from.q.x + share * to.q.x, a * from.q.y + share * to.q.y,
+                 a * from.q.z + share * to.q.z, a * from.q.w + share * to.q.w};
+    const double l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    if (l > 1e-9) at.q = {q.x / l, q.y / l, q.z / l, q.w / l};
+  }
+  b.moved++;
+  note_joints(b);
+}
+
+void end_told(FallenBodies& f) {
+  for (Fallen& b : f.bodies)
+    if (b.used && b.told != nullptr && b.seen != f.frame) b = Fallen{};
 }
 
 Vec3 fallen_middle(const Fallen& b) {

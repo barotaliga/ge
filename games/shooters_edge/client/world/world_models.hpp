@@ -76,6 +76,7 @@
 #include "shooters_edge/client/figures/model_filters.hpp"
 #include "shooters_edge/client/figures/model_lamps.hpp"
 #include "shooters_edge/client/figures/own_body.hpp"
+#include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/hud/signs.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
@@ -180,6 +181,7 @@ struct Placed {
   // A fallen body (fallen_figures.hpp): its place in the pool, drawn there about its middle
   // (`origin`) whatever its angles and frame say; -1: a figure as its game animates it.
   int fallen = -1;
+  ToldDeath death;  // a film's: how it died and how long ago (told_death.hpp)
   // Its warp (world_fx.hpp, warps.hpp): short of whole an alias model is drawn dissolving to ash
   // or out of it (render/morph.hpp's MorphWarp).
   ge::render::MorphWarp warp;
