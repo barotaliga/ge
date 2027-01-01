@@ -16,6 +16,7 @@
 
 #include "hub/api.hpp"
 #include "hub/board.hpp"
+#include "hub/files_page.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
@@ -108,7 +109,8 @@ std::string nav(const HubSpec& spec, const char* on) {
          (spec.results ? link("/results", "Results") : std::string()) +
          (plays_maps(spec) ? link("/play", "Play") : std::string()) +
          (spec.page_settings.empty() ? std::string() : link("/settings", "Settings")) +
-         link("/v1", "API") + "</nav></header>\n";
+         (draws_files(spec) ? link("/files", "Your files") : std::string()) + link("/v1", "API") +
+         "</nav></header>\n";
 }
 
 std::string foot(bool game_links) {
@@ -695,6 +697,7 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   if (Answer a; radar_answer(site.archive, spec, target, a)) return a;
   if (Answer a; watch_answer(p, spec, target, now_us, site, a)) return a;
   if (Answer a; settings_answer(spec, target, a)) return a;
+  if (Answer a; files_answer(spec, site, target, a)) return a;
   std::string path = target_path(target);
   if (path == "/v1" || path.rfind("/v1/", 0) == 0)
     return api_answer(p, spec, target, now_us, site.relays);

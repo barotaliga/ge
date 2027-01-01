@@ -102,6 +102,7 @@ void describe(F& f, Stretch& v) {
   f.must("to_ms", v.to_ms);
   f.must("as", v.as);
   f("team", v.team);
+  f("ping_ms", v.ping_ms);
   f("sources", v.sources);
 }
 template <class F>

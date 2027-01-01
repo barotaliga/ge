@@ -315,17 +315,25 @@ The save says so when its film is not of the first kind. Another program makes o
 **`editor`**: a lossless `.mov` for Final Cut Pro, DaVinci Resolve or Premiere Pro. Every pixel is
 kept as it was drawn (QuickTime's Animation codec, 8-bit RGB, every picture a key picture), the sound
 is uncompressed 24-bit in three tracks (Voices, Effects, Music), and the subtitles are left out of the
-picture and written beside it as an `.srt`. It is the one lossless codec all three list for a Mac.
-It is large, at most:
+picture and written beside it as an `.srt`. Nothing can be told from the picture that was drawn, for
+a film that will be worked on for long. It is large, at most:
 
 | | 30 a second | 60 a second |
 | --- | --- | --- |
 | 1920 x 1080 | 11 GB a minute | 22 GB a minute |
 | 3840 x 2160 | 45 GB a minute | 90 GB a minute |
 
-**`prores`**, on a Mac: the same `.mov` with Apple ProRes 422 HQ pictures, made by the system's own
-encoder: about a seventh of the size, and nothing the eye finds missing. `prores422` is a third smaller
-again, `prores4444` keeps the colours as sharp as the light. About:
+**On a Mac, take `prores4444` instead.** The lossless film does not open in macOS itself: QuickTime
+Player and Quick Look have no decoder for the Animation codec (tried on macOS 26.6; the system answers
+that it cannot decode it), and the save says so. Apple's list for Final Cut Pro and Blackmagic's for
+DaVinci Resolve name the codec, but importing it there has not been tried. The file is whole, and other
+programs read it: `ffmpeg -i night.mov -c:v prores_ks -profile:v 4444 -c:a copy -map 0 night-4444.mov`.
+
+**`prores4444`, `prores` and `prores422`**, on a Mac: the same `.mov` with Apple ProRes pictures, made by
+the system's own encoder, and they play everywhere on a Mac. `prores4444` keeps the colours as sharp as
+the light and comes within rounding of the lossless film (75 dB in the lab's film), `prores` is 422 HQ,
+and `prores422` is smaller again (both 46 dB, nothing the eye finds missing). A detailed film is four to
+ten times smaller than the lossless one can be; a plain one may be larger. About:
 
 | | 1080p30 | 1080p60 | 4K60 |
 | --- | --- | --- | --- |
@@ -335,7 +343,7 @@ again, `prores4444` keeps the colours as sharp as the light. About:
 
 ProRes encoders are Apple's to license (its public description, SMPTE RDD 36, speaks of encoder
 licensees), so the engine has none of its own: on Windows and Linux the command says so and offers the
-lossless film, which the same editors read.
+lossless film.
 
 The save is refused at once when the disk has no room for it.
 

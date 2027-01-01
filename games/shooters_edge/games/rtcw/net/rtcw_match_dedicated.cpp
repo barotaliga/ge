@@ -624,6 +624,8 @@ gs::ServerGame made() {
   s.configured = configured;
   s.default_timeout_s = 240;
   s.variant = [](const void*) { return std::string("rtcw"); };
+  s.recorded_game = [](const void*) { return std::string(kRtcwRecorded); };
+  s.plays_recording_of = [](std::string_view game) { return rtcw_names_recording(game); };
   s.serve = serve;
   s.net_frame = net_frame;
   s.match_report = [](void* game, ge::net::MatchReport& out) {

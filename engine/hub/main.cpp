@@ -27,6 +27,7 @@
 #include "hub/finer.hpp"
 #include "hub/games.hpp"
 #include "hub/http.hpp"
+#include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
 #include "hub/poller.hpp"
 #include "hub/relay_demos.hpp"
@@ -180,6 +181,18 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       out.map_backends[""] = value;
     } else if (key.rfind("--map-backends-", 0) == 0 && key.size() > 15) {
       out.map_backends[key.substr(15)] = value;
+    } else if (key == "--lock") {
+      ok = value == "0" || value == "1";
+      out.lock = value == "1" ? 1 : 0;
+    } else if (key == "--lock-maps") {
+      double n = 0;
+      ok = number(value, n) && n >= 0 && n <= 100000;
+      out.lock_maps = static_cast<int>(n);
+    } else if (key == "--download") {
+      ok = value == "0" || value == "1" || value == "2";
+      if (ok) out.download = value[0] - '0';
+    } else if (key == "--free") {
+      out.free = value;
     } else if (key == "--cfg") {
       continue;  // read before the flags (config.hpp)
     } else if (key == "--shared-servers") {
@@ -340,6 +353,14 @@ std::string hub_help(const HubSpec& spec) {
          (spec.games.empty() ? std::string() : std::string("-<game>")) +
          "=<text>   the game's web map sources, as the game reads them: a map a page needs and "
          "the hub lacks is fetched from them into the viewer's folder (needs --viewer)\n"
+         "  --lock=<0|1>              send the game's files locked, the keys only to this hub's "
+         "own pages (default 1; it slows copying, it cannot stop it)\n"
+         "  --lock-maps=<n>           how many maps' keys one visitor is given in an hour (default "
+         "40; 0 no limit)\n"
+         "  --download=<0|1|2>        what is sent of a game: 0 nothing, 1 everything here "
+         "(default), "
+         "2 only what lies in --free; the rest from each visitor's own copy of the game\n"
+         "  --free=<dir>              the folder of free content, laid out as --content\n"
          "  --cfg=<file>              the settings file read first (default hub.cfg in the "
          "folder the hub starts in): each flag is a setting there, hub_ and the name with _ for "
          "- (hub_http 28080), the flags winning\n"
@@ -412,6 +433,11 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     relay_demos_on = false;
   }
   if (relay_demos_on && o.archive.empty()) o.archive = "hub-archive";
+  Lock lock;
+  if (!hub_download_ready(o, error) || (o.lock != 0 && !lock.open(o.archive, error))) {
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), error.c_str());
+    return 1;
+  }
   if ((o.masters.empty() || with_shared) && o.serve_master)
     o.masters += " 127.0.0.1:" + std::to_string(o.serve_master);
   // A master that does not resolve is said and left out, as below: the hub starts offline.
@@ -627,12 +653,21 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   // THE SEVERAL GAMES' OWN FILES (games.hpp), opened on a thread of their own: --content is handed
   // on as it is, a folder or a word the game knows.
   Games several;
-  several.start(spec, games, o.content, o.viewer);
+  const bool free = o.download != 1;
+  several.start(spec, games, o.content, free ? "" : o.viewer, true, free);
+  if (free) http.free_dir = o.free;
+  if (o.lock != 0) {
+    lock.viewer_dir = o.viewer;
+    lock.maps_an_hour = o.lock_maps;
+    http.lock = &lock;
+  }
+  if (const std::string line = hub_download_warning(o); !line.empty())
+    std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
   if (!several.list().empty()) http.games = &several;
   // THE PACKS' FINER FILES (finer.hpp), kept with the packs: after `several`, whose files the game
   // makes them of.
   std::unique_ptr<Finer> finer;
-  if (spec.finer_files && !o.archive.empty() && !o.viewer.empty()) {
+  if (!free && spec.finer_files && !o.archive.empty() && !o.viewer.empty()) {
     finer = std::make_unique<Finer>(spec, o.archive);
     http.finer = finer.get();
   }
@@ -758,6 +793,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
       if (!http.viewer_dir.empty() && spec.demo_files) {
         Site site{&archive, http.unix_s, "", http.viewer_dir};
         site.games = http.games;
+        site.free_dir = http.free_dir;
         int made = 0;
         for (const DemoRow& r : archive.rows) {
           if (made == 4) break;

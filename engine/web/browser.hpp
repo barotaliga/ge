@@ -2,7 +2,8 @@
 // viewer makes on the page that holds it (engine/hub/watch.hpp writes that page).
 //
 // - `fetch_bytes`: a file from the hub (a demo by its `/d/...` path, a content pack) read whole,
-//   the status line and the page's bar following the download when it is named.
+//   the status line and the page's bar following the download when it is named; a file the hub
+//   locked (web/unlock.hpp) comes back opened.
 // - `next_frame`: waits for the page's next paint and answers its time, ms; the viewer's loop
 //   draws one frame a paint, so a hidden tab costs nothing.
 // - `canvas_size`: the canvas's pixel size (the page sets it; 1280 x 720 by default).
@@ -36,6 +37,7 @@
 // ge:keywords websocket ws_open ws_take ws_send
 // ge:keywords take_play_input pointer-lock play-in-browser webtransport wt_open wt_pipe datagram
 // ge:keywords ws_pipe ws_why websocket-fallback touch touchstart fingers
+// ge:keywords show_log page_scores side-panel
 // ge:skill net
 #pragma once
 
@@ -45,6 +47,11 @@
 #include <vector>
 
 #include "net/transport.hpp"
+#include "web/match_log.hpp"
+
+namespace ge::net {
+struct Status;
+}
 
 namespace ge::input {
 struct InputState;
@@ -149,5 +156,13 @@ void say(const std::string& line);
 // has it: the page marks his row in the scores beside it (hub/watch.cpp's follow_script). "" when
 // it follows nobody. Cheap to call every frame: the page hears only of a change.
 void page_following(const std::string& name);
+
+// THE PANEL BESIDE THE PICTURE (hub/side_panel.hpp). `log`'s change since the last call, put in the
+// page's Log tab; once a frame. The tab shows from the first call on.
+void show_log(MatchLog& log);
+// The scores as they stand on the picture, as a server's record says them (names, teams, scores,
+// colours, spectators flagged): the page draws the game's own board from them in place of what the
+// hub last heard from the server. Once a second is plenty; the page hears only of a change.
+void page_scores(const net::Status& s);
 
 }  // namespace ge::web

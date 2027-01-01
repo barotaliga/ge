@@ -145,7 +145,7 @@ void ControlsPlayer::take_frame(const ControlsFrame& f, uint64_t wall_ns, uint64
 }
 
 uint64_t ControlsPlayer::frame(uint64_t wall_ns, Queue& q, WindowMoment& window,
-                               const ControlsPlace* place) {
+                               const ControlsPlace* place, int pictures) {
   q.clear();
   q.read_ns = wall_ns;
   if (first_) release_held(live_, wall_ns, q);
@@ -158,7 +158,19 @@ uint64_t ControlsPlayer::frame(uint64_t wall_ns, Queue& q, WindowMoment& window,
       take_frame(frames[next_], wall_ns, now - frames[next_].t_ns, q, window, place);
     at_ns_ = now;
     clock = clock0_ns_ + now;
+  } else if (next_ < frames.size() && pictures == 0) {
+    const uint64_t length = frames[next_].t_ns - at_ns_;
+    clock0_ns_ += length;
+    wall0_ns_ += length;
+    clock = clock0_ns_ + at_ns_;
   } else if (next_ < frames.size()) {
+    for (; pictures > 1 && next_ + 1 < frames.size(); pictures--) {
+      const ControlsFrame& more = frames[next_++];
+      take_frame(more, wall_ns, 0, q, window, place);
+      clock0_ns_ -= more.t_ns - at_ns_;
+      wall0_ns_ -= more.t_ns - at_ns_;
+      at_ns_ = more.t_ns;
+    }
     const ControlsFrame& f = frames[next_++];
     take_frame(f, wall_ns, 0, q, window, place);
     at_ns_ = f.t_ns;

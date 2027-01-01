@@ -186,6 +186,8 @@ struct OwnBodyUnits {
   double hide = 6;
 };
 
+struct FilmCast;  // client/movie/film_cast.hpp
+
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
   // The cases a gun's flash value throws (`monster`: a monster's flash), null for none.
@@ -301,6 +303,9 @@ struct ClientModule {
   bool (*map_sky)(const ge::bsp::Map& map, std::string& name, std::string& axis,
                   std::string& rotate) = nullptr;
   const GameAdapter& (*adapter)() = nullptr;
+  // Who and what a film made in the game can show (client/movie/film_cast.hpp); null: a film of
+  // it is cut from its recordings alone.
+  void (*film_cast)(FilmCast& cast) = nullptr;
   // THE SKIES ITS MAPS STAND UNDER in the modern look (bsp/sky_row.hpp): a row for
   // each of its own skies by name, or for one map. A game with none keeps its maps' own skies where
   // its materials draw them.

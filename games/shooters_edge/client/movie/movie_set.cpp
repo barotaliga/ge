@@ -1,0 +1,444 @@
+// A film's own scenes (movie_set.hpp).
+//
+// ge:summary MovieSet: a film's figures, shots and effects written into an empty level's frame
+// ge:keywords movie-set movie_set record_set read_cast stage_cast actors missile film-effects
+// ge:skill shooter replay render
+// ge:test tests/shooters_edge_movie_set_test.cpp
+#include "shooters_edge/client/movie/movie_set.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <system_error>
+
+#include "server/hosted.hpp"
+#include "shooters_edge/client/listen/host_dedicated.hpp"
+#include "shooters_edge/net/net_module.hpp"
+
+namespace shooters_edge::client {
+
+namespace gm = ge::movie;
+using ge::core::Vec3;
+
+namespace {
+
+constexpr int kSetPort = 27990;  // the first tried, away from the games' own
+constexpr double kDegrees = 180 / 3.14159265358979323846;
+constexpr int kQ2Look = 255;      // a Quake II player's model and weapon: "his own"
+constexpr double kReach = 2048;   // a shot aimed at nobody lands no further than this
+constexpr double kChest = 0.35;   // a shot leaves this share of the eyes' height over the middle
+constexpr double kHand = 18;      // and this far ahead of him, units
+constexpr double kFlashS = 0.1;   // a gun's flash
+constexpr int kFlashBit = 2;      // the protocol's
+constexpr int kMostActors = 512;  // entity numbers kept for the figures, the missiles after them
+
+sh::Vec3f map_place(const Vec3& p) {
+  return {static_cast<float>(p.x), static_cast<float>(p.z), static_cast<float>(p.y)};
+}
+
+Vec3 along(const Vec3& a, const Vec3& b, double share) {
+  return {a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share, a.z + (b.z - a.z) * share};
+}
+
+double apart(const Vec3& a, const Vec3& b) {
+  return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) +
+                   (a.z - b.z) * (a.z - b.z));
+}
+
+// One of the film's fires: where from, where to and how long it flies.
+struct Fired {
+  const FilmShot* shot = nullptr;
+  Vec3 from{0, 0, 0}, to{0, 0, 0};
+  double flight_s = 0;
+};
+
+Fired fired(const FilmCast& cast, const gm::Plan& plan, const gm::Happening& h,
+            const MovieSet::Trace& clear) {
+  Fired f;
+  f.shot = cast.shot(h.name);
+  if (f.shot == nullptr && !cast.shots.empty())
+    f.shot = &cast.shots[std::min<size_t>(1, cast.shots.size() - 1)];
+  const gm::Moment then = gm::moment_at(plan, h.from_s);
+  const auto who = std::find_if(then.actors.begin(), then.actors.end(),
+                                [&](const gm::ActorMoment& a) { return a.actor == h.actor; });
+  if (who == then.actors.end()) {
+    f.shot = nullptr;
+    return f;
+  }
+  const gm::Figure* fig = plan.actors[static_cast<size_t>(h.actor)].figure;
+  const double eyes = fig != nullptr ? fig->eyes : 22;
+  Vec3 way{std::sin(who->yaw), 0, std::cos(who->yaw)};
+  f.from = {who->pos.x + way.x * kHand, who->pos.y + eyes * kChest, who->pos.z + way.z * kHand};
+  if (h.aimed) {
+    const double d = std::max(1.0, apart(f.from, h.to));
+    way = {(h.to.x - f.from.x) / d, (h.to.y - f.from.y) / d, (h.to.z - f.from.z) / d};
+    f.to = h.to;
+  }
+  if (!h.aimed) f.to = {f.from.x + way.x * kReach, f.from.y, f.from.z + way.z * kReach};
+  if (clear) f.to = along(f.from, f.to, clear(f.from, f.to));
+  if (!f.shot->missile.empty() || (cast.put != nullptr && f.shot->speed > 0))
+    f.flight_s = std::min(kShotMostS, apart(f.from, f.to) / static_cast<double>(f.shot->speed));
+  return f;
+}
+
+}  // namespace
+
+bool record_set(const std::string& game, const std::string& basedir, const std::string& folder,
+                const std::string& map, const std::string& file, std::string& error) {
+  const net::NetModule* module = net::net_module(game);
+  if (module == nullptr) module = net::home_net_module();
+  if (module == nullptr || module->server_game == nullptr) {
+    error = "this game has no server of its own to set a level up with";
+    return false;
+  }
+  char seconds[16];
+  std::snprintf(seconds, sizeof seconds, "%.2f", kSetS);
+  // A socket no one is told of, on this computer alone: a match with none has no recording.
+  const std::string here = "127.0.0.1";
+  const int port = free_port(kSetPort, here);
+  if (port == 0) {
+    error = "no port is free on this computer to set the level up on";
+    return false;
+  }
+  std::vector<std::string> args = {"--root=" + basedir, "--port=" + std::to_string(port),
+                                   "--map=" + map,      "--for=" + std::string(seconds),
+                                   "--record=" + file,  "--status=0"};
+  for (const auto& [name, value] : {std::pair<std::string, std::string>{"fs_basegame", game},
+                                    {"net_ip", here},
+                                    {"sv_master", ""},
+                                    {"sv_visibility", "lan"}})
+    args.insert(args.end(), {"+set", name, value});
+  if (!folder.empty()) args.insert(args.begin() + 1, "--mod=" + folder);
+  std::string said;
+  ge::server::HostedRun run;
+  const auto lines = [&](std::string_view line, bool bad) {
+    if (bad && said.empty()) said = line;
+  };
+  if (!run.open(args, module->server_game(), lines, error)) return false;
+  // Its clock is run ahead of the wall's: the level is ready in a moment.
+  auto now = std::chrono::steady_clock::now();
+  for (int i = 0; i < 4000 && run.step(now); i++) now += std::chrono::milliseconds(10);
+  const int code = run.close();
+  std::error_code ec;
+  if (code != 0 || std::filesystem::file_size(file, ec) == 0 || ec) {
+    error = said.empty() ? "the level " + map + " could not be set up" : said;
+    return false;
+  }
+  return true;
+}
+
+bool read_cast(const ClientModule* module, const GameAdapter& adapter, const SearchPath& files,
+               ReadCast& out) {
+  out = {};
+  if (module == nullptr || module->film_cast == nullptr) return false;
+  FilmCast all;
+  module->film_cast(all);
+  out.cast.shots = std::move(all.shots);
+  out.cast.effects = std::move(all.effects);
+  out.cast.put = all.put;
+  out.cast.outside = all.outside;
+  out.cast.tell = all.tell;
+  if (all.read != nullptr) {
+    all.read(files, out.cast.figures, out.clips);
+    return !out.cast.figures.empty();
+  }
+  for (FilmFigure& f : all.figures) {
+    OpenedModel model;
+    std::string why;
+    if (!adapter.open_model(adapter, files, f.model, model, why) ||
+        model.form != ge::classic::content::ModelForm::morph)
+      continue;
+    out.clips.push_back(film_clips(model.morph));
+    out.cast.figures.push_back(std::move(f));
+  }
+  return !out.cast.figures.empty();
+}
+
+void stage_cast(const ReadCast& cast, gm::Stage& stage) {
+  for (size_t i = 0; i < cast.cast.figures.size(); i++)
+    stage.figures.push_back(film_figure(cast.cast.figures[i], cast.clips[i]));
+  for (const FilmEffect& e : cast.cast.effects)
+    stage.effects.push_back({e.name, e.seconds, static_cast<double>(e.speed)});
+  for (const FilmShot& s : cast.cast.shots) stage.things.push_back(s.name);
+}
+
+MovieSet::MovieSet(const ReadCast& cast, const DemoState& level, bool pitch_down)
+    : cast_(cast), level_(level), pitch_down_(pitch_down) {
+  if (level_.models.empty()) level_.models.emplace_back();
+  if (level_.players.size() < 32 && level_.format != DemoFormat::single) level_.players.resize(32);
+  for (DemoEntity& p : level_.players) p = {};
+  for (std::string& n : level_.names) n.clear();
+  level_.player = 0;
+  level_.eye_unset = level_.intermission = false;
+  level_.effects.clear();
+  level_.started.clear();
+  base_ = std::max<int>(static_cast<int>(level_.entities.size()),
+                        static_cast<int>(level_.players.size()) + 1);
+  level_.entities.resize(static_cast<size_t>(base_));
+}
+
+int MovieSet::model(const std::string& name) {
+  const auto it = std::find(level_.models.begin() + 1, level_.models.end(), name);
+  if (it != level_.models.end()) return static_cast<int>(it - level_.models.begin());
+  level_.models.push_back(name);
+  if (now_.models.size() + 1 == level_.models.size()) now_.models.push_back(name);
+  return static_cast<int>(level_.models.size()) - 1;
+}
+
+void MovieSet::prepare(const gm::Plan& plan) {
+  const auto shot = [&](std::string_view name) {
+    const FilmShot* const s = cast_.cast.shot(name);
+    if (s == nullptr) return;
+    if (!s->missile.empty()) model(s->missile);
+    if (!s->carried.empty()) model(s->carried);
+  };
+  for (const gm::ActorTrack& a : plan.actors) {
+    if (a.player || a.who == nullptr) continue;
+    if (const FilmFigure* f = cast_.cast.figure(a.who->figure))
+      model(f->model);
+    else if (!a.who->model.empty())
+      model(a.who->model);
+    for (const gm::Held& h : a.held) shot(h.thing);
+  }
+  for (const gm::Happening& h : plan.happenings) {
+    if (h.kind == gm::Happening::Kind::fire) shot(h.name);
+    if (const FilmEffect* e = cast_.cast.effect(h.name);
+        h.kind == gm::Happening::Kind::effect && e != nullptr && !e->missile.empty())
+      model(e->missile);
+  }
+  if (cast_.cast.put == nullptr) return;
+  // Its figures' files are read with the world, so the level names everyone the film shows.
+  FilmScene all;
+  for (size_t i = 0; i < plan.actors.size(); i++) {
+    const gm::ActorTrack& a = plan.actors[i];
+    if (a.player || a.who == nullptr) continue;
+    FilmBody b;
+    b.id = b.slot = static_cast<int>(i);
+    b.figure = cast_.cast.figure(a.who->figure);
+    b.name = a.name, b.skin = a.who->skin;
+    if (b.figure != nullptr) all.bodies.push_back(std::move(b));
+  }
+  cast_.cast.put(all, level_);
+}
+
+DemoEntity& MovieSet::entity(int id) {
+  const size_t n = static_cast<size_t>(base_) + static_cast<size_t>(id);
+  if (now_.entities.size() <= n) now_.entities.resize(n + 1);
+  DemoEntity& e = now_.entities[n];
+  e = {};
+  e.present = true;
+  return e;
+}
+
+void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, int& slot) {
+  const gm::ActorTrack& track = plan.actors[static_cast<size_t>(a.actor)];
+  const gm::ActorLine* const who = track.who;
+  if (cast_.cast.put != nullptr) {
+    if (who == nullptr || cast_.cast.figure(who->figure) == nullptr) return;
+    FilmBody b;
+    b.id = b.slot = a.actor;
+    b.figure = cast_.cast.figure(who->figure);
+    b.name = track.name, b.skin = who->skin, b.colours = who->colours;
+    b.origin = map_place(a.pos), b.velocity = map_place(a.vel);
+    b.yaw = static_cast<float>(90 - a.yaw * kDegrees);
+    b.look_yaw = static_cast<float>(90 - a.look_yaw * kDegrees);
+    b.look_pitch = static_cast<float>(a.look_pitch * kDegrees);
+    b.legs = a.legs.clip, b.upper = a.upper.clip, b.upper_s = a.upper.at_s;
+    b.moving = a.moving;
+    b.held = a.holds != nullptr ? cast_.cast.shot(*a.holds) : nullptr;
+    for (const gm::Happening& h : plan.happenings) {
+      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor || h.from_s > t) continue;
+      b.fires++;
+      b.fired_s = t - h.from_s;
+    }
+    scene_.bodies.push_back(std::move(b));
+    return;
+  }
+  const FilmFigure* const f = who != nullptr ? cast_.cast.figure(who->figure) : nullptr;
+  const std::vector<FilmClip>* const clips =
+      f != nullptr ? &cast_.clips[static_cast<size_t>(f - cast_.cast.figures.data())] : nullptr;
+  const bool in_slot = f != nullptr && f->player && level_.format != DemoFormat::single &&
+                       static_cast<size_t>(slot) < now_.players.size();
+  DemoEntity body;
+  body.present = true;
+  body.origin = map_place(a.pos);
+  body.angles = {0, static_cast<float>(90 - a.yaw * kDegrees), 0};
+  body.scale = who != nullptr ? static_cast<float>(who->scale) : 1.0f;
+  if (f != nullptr) {
+    body.model = model(f->model);
+    body.skin = f->skin;
+  } else if (who != nullptr && !who->model.empty()) {
+    body.model = model(who->model);
+  } else {
+    return;
+  }
+  if (who != nullptr && !who->skin.empty() &&
+      who->skin.find_first_not_of("0123456789") == std::string::npos)
+    body.skin = std::atoi(who->skin.c_str());
+
+  // The pose: the film's clip, or the shot's own while the body does nothing else.
+  int clip = a.legs.clip;
+  double clip_s = a.legs.at_s;
+  const FilmShot* const held = a.holds != nullptr ? cast_.cast.shot(*a.holds) : nullptr;
+  bool flash = false;
+  if (clips != nullptr) {
+    const int idle = track.figure != nullptr ? track.figure->clip(track.figure->idle) : -1;
+    for (const gm::Happening& h : plan.happenings) {
+      if (h.kind != gm::Happening::Kind::fire || h.actor != a.actor || h.from_s > t) continue;
+      const double age = t - h.from_s;
+      flash = flash || age < kFlashS;
+      const int fires = film_clip(
+          *clips, f->player && held != nullptr && !held->clip.empty() ? -1.0f : f->attack_frame,
+          held != nullptr && !held->clip.empty() ? held->clip : "attack");
+      if (clip == idle && fires >= 0 &&
+          age < (*clips)[static_cast<size_t>(fires)].count * kFilmFrameS) {
+        clip = fires;
+        clip_s = age;
+      }
+    }
+    if (clip >= 0 && static_cast<size_t>(clip) < clips->size()) {
+      const FilmClip& c = (*clips)[static_cast<size_t>(clip)];
+      body.frame =
+          c.first + std::clamp(static_cast<int>(clip_s / kFilmFrameS + 1e-6), 0, c.count - 1);
+    }
+  }
+  if (flash) body.effects |= level_.format == DemoFormat::q2 ? 0 : kFlashBit;
+
+  if (!in_slot) {
+    entity(a.actor) = body;
+    return;
+  }
+  const size_t k = static_cast<size_t>(slot++);
+  now_.names[k] = track.name;
+  now_.spectator[k] = false;
+  int top = static_cast<int>(k) % 13, bottom = top;
+  if (who != nullptr && !who->colours.empty()) {
+    char* rest = nullptr;
+    top = static_cast<int>(std::strtol(who->colours.c_str(), &rest, 10));
+    bottom = rest != nullptr && *rest != '\0' ? std::atoi(rest) : top;
+  }
+  now_.top[k] = std::clamp(top, 0, 13), now_.bottom[k] = std::clamp(bottom, 0, 13);
+  const bool named_skin = who != nullptr && !who->skin.empty();
+  now_.skins[k] = named_skin ? who->skin : "";
+  if (level_.format == DemoFormat::q2) {  // his figure by his slot's look, his gun by its place
+    now_.looks[k] = !named_skin                                ? "male/grunt"
+                    : who->skin.find('/') == std::string::npos ? "male/" + who->skin
+                                                               : who->skin;
+    body.model = kQ2Look;
+    int place = 0;
+    if (held != nullptr && !held->carried.empty()) {
+      model(held->carried);
+      for (const std::string& m : level_.models) {
+        if (m.empty() || m[0] != '#') continue;
+        place++;
+        if (m == held->carried) break;
+      }
+      body.more[0] = kQ2Look;
+    }
+    body.skin = static_cast<int>(k) | place << 8;
+  }
+  now_.players[k] = body;
+}
+
+void MovieSet::missile(const std::string& name, int bits, const Vec3& from, const Vec3& to,
+                       double share, int id) {
+  DemoEntity& e = entity(id);
+  e.model = model(name);
+  e.effects = bits;
+  e.origin = map_place(along(from, to, std::clamp(share, 0.0, 1.0)));
+  const double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+  const double up = std::atan2(dy, std::sqrt(dx * dx + dz * dz)) * kDegrees;
+  e.angles = {static_cast<float>(pitch_down_ ? -up : up),
+              static_cast<float>(std::atan2(dz, dx) * kDegrees), 0};
+}
+
+const DemoState& MovieSet::frame(const gm::Plan& plan, const gm::Moment& now, double since_s,
+                                 int hide, const Trace& clear, std::vector<DemoSound>& started) {
+  now_ = level_;
+  now_.time = level_.time + now.t;
+  scene_ = {};
+  scene_.t = now.t;
+  scene_.eyes = hide;
+  int slot = 0;
+  for (const gm::ActorMoment& a : now.actors) {
+    if ((a.actor == hide && cast_.cast.put == nullptr) ||
+        plan.actors[static_cast<size_t>(a.actor)].player)
+      continue;
+    figure(plan, a, now.t, slot);
+  }
+  const double t = now.t;
+  const auto began = [&](double at) { return at > since_s && at <= t; };
+  const bool own = cast_.cast.put != nullptr;  // it shows its shots and effects itself
+  const auto show = [&](const DemoEffect& what, const Vec3& at, const Vec3& end, int id) {
+    DemoEffect e = what;
+    e.at = map_place(at);
+    e.end = map_place(end);
+    e.way = {0, 0, 1};
+    e.entity = base_ + id;
+    now_.effects.push_back(std::move(e));
+  };
+  const auto hear = [&](const char* sound, const Vec3& at, int id) {
+    if (sound == nullptr) return;
+    DemoSound s;
+    s.name = sound;
+    s.entity = base_ + id;
+    s.origin = map_place(at);
+    started.push_back(s);
+  };
+  int id = kMostActors;
+  for (const gm::Happening& h : plan.happenings) {
+    id++;
+    if (h.from_s > t) continue;
+    if (h.kind == gm::Happening::Kind::effect) {
+      const FilmEffect* const e = cast_.cast.effect(h.name);
+      if (e == nullptr) continue;
+      if (own)
+        scene_.shown.push_back({.effect = e,
+                                .id = id,
+                                .from = map_place(h.from),
+                                .to = map_place(h.flies ? h.to : h.from),
+                                .age_s = t - h.from_s,
+                                .flight_s = h.flies ? h.to_s - h.from_s : 0,
+                                .landed_new = began(h.flies ? h.to_s : h.from_s)});
+      if (own && began(h.from_s)) hear(e->sound, h.from, id);
+      if (own) continue;
+      if (h.flies && !e->missile.empty()) {
+        if (t < h.to_s)
+          missile(e->missile, e->bits, h.from, h.to,
+                  (t - h.from_s) / std::max(1e-6, h.to_s - h.from_s), id);
+      } else if (began(h.from_s)) {
+        show(e->shows, h.from, h.from, id);
+        hear(e->sound, h.from, id);
+      }
+    } else if (h.kind == gm::Happening::Kind::fire) {
+      if (since_s > h.from_s + kShotMostS) continue;
+      const Fired f = fired(cast_.cast, plan, h, clear);
+      if (f.shot == nullptr) continue;
+      const double lands = h.from_s + f.flight_s;
+      if (began(h.from_s)) hear(f.shot->sound, f.from, h.actor);
+      if (began(lands)) {
+        if (f.shot->lands.count > 0 && !own)
+          show(f.shot->lands, f.shot->beam ? f.from : f.to, f.to, id);
+        hear(f.shot->lands_sound, f.to, id);
+      }
+      if (own)
+        scene_.shown.push_back({.shot = f.shot,
+                                .id = id,
+                                .by = h.actor,
+                                .from = map_place(f.from),
+                                .to = map_place(f.to),
+                                .age_s = t - h.from_s,
+                                .flight_s = f.flight_s,
+                                .landed_new = began(lands)});
+      else if (t < lands)
+        missile(f.shot->missile, f.shot->bits, f.from, f.to, (t - h.from_s) / f.flight_s, id);
+    }
+  }
+  if (own) cast_.cast.put(scene_, now_);
+  return now_;
+}
+
+}  // namespace shooters_edge::client

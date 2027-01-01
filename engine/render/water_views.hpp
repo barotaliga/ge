@@ -74,8 +74,8 @@ struct WaterViews {
   float up_view_proj[16] = {};
 };
 
-// What the game draws this frame for one set: `body`'s mirror and, with `below`, its view up; -1:
-// nothing.
+// What the game draws this frame for one set: `body`'s mirror and, where `wants_view_up`, its view
+// up; -1: nothing.
 struct WaterPick {
   int body = -1;
   bool below = false;  // the eye is under the surface
@@ -148,6 +148,10 @@ struct WaterViewPicker {
 // This frame's picks for the camera `view` (the frame's own) on the targets' screen, `eye_in` as
 // `prepare_water` takes it.
 WaterPicks pick_water_views(gpu::Device& device, Water& water, const FrameView& view, int eye_in);
+
+// Whether a pick's view up is to be drawn: the eye is under its surface, and the water has a window
+// (WaterQuality::window) to see it through.
+bool wants_view_up(const Water& water, const WaterPick& pick);
 
 // The set a body reads its mirror from, -1 none; with `up`, its view up.
 int water_view_set(const Water& water, int body, bool up);

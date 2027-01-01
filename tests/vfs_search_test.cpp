@@ -14,11 +14,14 @@
 // ge:keywords test vfs search-path gamedir pak pk3 pk3dir loose override find golden allocation
 // ge:skill vfs testing
 // test-links: ge_prof_alloc
+#include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -513,4 +516,30 @@ TEST(a_deflated_entry_is_handed_out_as_its_stream) {
   CHECK(!vfs::deflated(sp, {0, 1, 4}, &got));  // stored
   CHECK(!vfs::deflated(sp, {0, 2, 9}, &got));  // past the archive's end
   CHECK(!vfs::deflated(sp, {1, 0, 9}, &got));  // no such source
+}
+
+TEST(an_archive_read_by_place_is_the_archive_in_memory) {
+  const Files files = {{"maps/a.bsp", {1, 2, 3}}, {"sound/b.wav", {4, 5}}};
+  std::vector<uint8_t> pak;
+  std::string error;
+  CHECK(vfs::write_pak(files, &pak, &error));
+  const std::vector<uint8_t> zip = vfs::write_stored_zip(files);
+  for (const std::vector<uint8_t>* whole : {&std::as_const(pak), &zip}) {
+    const auto from = [whole](uint64_t at, std::span<uint8_t> out) {
+      if (at > whole->size() || out.size() > whole->size() - at) return false;
+      std::copy_n(whole->begin() + static_cast<std::ptrdiff_t>(at), out.size(), out.begin());
+      return true;
+    };
+    vfs::SearchPath sp;
+    CHECK(vfs::add_archive_from(&sp, whole == &pak ? "p.pak" : "p.pk3", from, whole->size(), "",
+                                &error));
+    const vfs::FileRef* f = vfs::find(sp, "SOUND/b.wav");
+    std::vector<uint8_t> got;
+    CHECK(f != nullptr && vfs::read(sp, *f, &got, &error) && got == files[1].second);
+    CHECK(vfs::view(sp, *f).empty());
+    CHECK(vfs::stored_name(sp, *f) == "sound/b.wav");
+    // Cut short, it is refused as it is mounted.
+    CHECK(!vfs::add_archive_from(&sp, whole == &pak ? "q.pak" : "q.pk3", from, whole->size() - 1,
+                                 "", &error));
+  }
 }

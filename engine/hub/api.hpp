@@ -41,11 +41,16 @@ struct Answer {
   std::string type = "application/json";
   std::string body;
   int max_age_s = 0;         // Cache-Control's max-age
+  std::string etag;          // ETag: the browser keeps it and asks each time if it is still so
+  size_t whole = 0;          // X-Ge-Size: the body's bytes before any gzip (0: not said)
   std::string encoding;      // Content-Encoding ("gzip": the body is packed; "" plain)
   bool events = false;       // the path asks for an event stream (http.hpp keeps it open)
   net::Address node;         // ... of this node
   std::string cookie;        // Set-Cookie's value ("" none; games.hpp's switch)
   bool vary_cookie = false;  // the page depends on the reader's cookie
+  std::string lock;          // the body is this file of the game's (lock.hpp's id; "" none)
+  std::string ticket;        // X-Ge-Ticket: a drawing page's, for its files' keys (lock.hpp)
+  bool own_page = false;     // for the hub's own pages alone: no CORS
   std::string game;          // the match's own, on the page of one match (the switch marks it)
 };
 

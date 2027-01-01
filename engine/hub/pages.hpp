@@ -62,6 +62,12 @@ struct Site {
   const Games* games = nullptr;
   // The packs' finer files (finer.hpp; null: the hub's game makes none).
   Finer* finer = nullptr;
+  bool locked = false;  // the game's files go out locked (lock.hpp): a page's viewer is told
+  // The hub sends only free content, made out of this folder ("": it sends all it has): what else a
+  // page needs comes from the visitor's own copy (files_page.hpp).
+  std::string free_dir = {};
+  std::string have = {};  // the copy of the file asked for that the browser keeps (Answer::etag)
+  bool free() const { return !free_dir.empty(); }
 };
 
 // Any GET the hub answers: the API under /v1, the archive's paths, a page, the stylesheet, or a

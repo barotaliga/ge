@@ -49,7 +49,9 @@ std::vector<PageRow> score_rows(const RecordingsPage& page, const RecordingFacts
       told[i] = true;
       players.push_back(static_cast<int>(i));
       if (p.spectator)
-        out.push_back({.cells = {page.plain(p.name), "watched", "", "", ""}, .faded = true});
+        out.push_back({.cells = {page.plain(p.name), "watched", "",
+                                 p.ping == kNoFigure ? "" : number(p.ping), ""},
+                       .faded = true});
       else
         out.push_back({.cells = {in + page.plain(p.name), number(p.score), number(p.deaths),
                                  number(p.ping), number(p.minutes)}});
@@ -90,13 +92,67 @@ size_t lit_row(const RecordingsPage& page, const std::vector<int>& players) {
   return lit < 0 || row == players.end() ? SIZE_MAX : static_cast<size_t>(row - players.begin());
 }
 
-void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, const Rect& box,
+void picture_at(PagePen& pen, const ui::Image& image, const Rect& at, bool lit) {
+  ui::Box b;
+  b.rect = at;
+  b.image = &image;
+  b.uv = ui::fit_uv(image, at.w, at.h, ui::Fit::cover);
+  b.border = lit ? std::max(2.0f, pen.letters.line * 0.12f) : 1;
+  b.border_color = lit ? ui::Color{1, 1, 1, 1} : ui::Color{1, 1, 1, 0.35f};
+  pen.out.box(b);
+}
+
+// The pictures inside the recording, at the foot of `box`: its closing scores as large as the
+// `needs` px of scores over them leave room for, then a row of its moments with their times. What
+// is left of `box` for the scores.
+Rect pictures(PagePen& pen, const RecordingsPage& page, const Rect& box, float needs,
+              RecordingsPage::Boxes& boxes) {
+  constexpr size_t kAcross = 3;
+  const ShownPictures* all = page.pictures();
+  if (all == nullptr || all->empty()) return box;
+  const float line = pen.letters.line, gap = pen.em * 0.6f;
+  Rect left = box;
+  const float free = box.h - needs - gap;
+  if (!all->moments.empty()) {
+    const float w = (box.w - gap * (kAcross - 1)) / kAcross, h = w * 9 / 16, row = h + 1.2f * line;
+    const size_t rows = std::min((all->moments.size() + kAcross - 1) / kAcross,
+                                 static_cast<size_t>(std::max(0.0f, free * 0.6f) / row));
+    left.h -= static_cast<float>(rows) * row;
+    const int lit = page.lit_moment();
+    for (size_t i = 0; i < std::min(rows * kAcross, all->moments.size()); i++) {
+      const size_t down = i / kAcross;
+      const Rect at{box.x + static_cast<float>(i % kAcross) * (w + gap),
+                    left.bottom() + static_cast<float>(down) * row, w, h};
+      const bool is_lit = static_cast<int>(i) == lit;
+      picture_at(pen, all->moments[i].image, at, is_lit);
+      pen.words({at.x, at.bottom() + 0.1f * line}, w, clock_text(all->moments[i].time_ms),
+                is_lit ? LetterRole::lit : LetterRole::value);
+      boxes.moments.push_back(at);
+    }
+  }
+  if (all->result) {
+    const ui::Image& image = all->result->image;
+    const float room = left.h - needs - gap;
+    const Rect at = ui::contain_rect(image, {box.x, left.bottom() - room - gap, box.w, room});
+    if (at.w >= box.w * 0.4f) {  // smaller than that it shows nothing
+      left.h -= at.h + gap;
+      picture_at(pen, image, {at.x, left.bottom(), at.w, at.h}, false);
+    }
+  }
+  left.h -= gap;
+  return left;
+}
+
+void scores(PagePen& pen, const RecordingsPage& page, const RecordingFacts& f, const Rect& whole,
             RecordingsPage::Boxes& boxes) {
   const float line = pen.letters.line;
-  pen.words({box.x, box.y}, box.w, map_line(f), LetterRole::lit);
-  const Rect under{box.x, box.y + 1.4f * line, box.w, box.h - 1.4f * line};
+  constexpr size_t kRows = 9;  // of the scores before a picture gives way to them
   std::vector<int> players;
   std::vector<PageRow> rows = score_rows(page, f, players);
+  const float needs = (2.8f + 1.3f * static_cast<float>(std::min(rows.size(), kRows))) * line;
+  const Rect box = pictures(pen, page, whole, needs, boxes);
+  pen.words({box.x, box.y}, box.w, map_line(f), LetterRole::lit);
+  const Rect under{box.x, box.y + 1.4f * line, box.w, box.h - 1.4f * line};
   std::vector<ui::PageColumn> columns = kScores;
   if (rows.empty()) {
     pen.words({under.x, under.y}, under.w, "This demo does not say who played.", LetterRole::faded);

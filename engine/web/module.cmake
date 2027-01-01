@@ -5,12 +5,17 @@
 # `<id>_viewer` is made by `ge_add_web_viewer` (cmake/Web.cmake).
 set(GE_WEB_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/viewer_args.cpp
                     ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/file_list.cpp
-                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/finer.cpp)
+                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/finer.cpp
+                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/lock.cpp
+                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/match_log.cpp
+                    ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/own_files.cpp)
 if(GE_WEB)
   list(APPEND GE_WEB_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/browser.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/fetch_files.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/finer_page.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/inline_threads.cpp
+       ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/own_page.cpp
+       ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/unlock.cpp
        ${CMAKE_CURRENT_SOURCE_DIR}/engine/web/page_audio.cpp)
 endif()
 add_library(ge_web STATIC ${GE_WEB_SOURCES})

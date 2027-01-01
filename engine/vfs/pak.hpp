@@ -25,6 +25,8 @@
 #include <utility>
 #include <vector>
 
+#include "vfs/bytes_at.hpp"
+
 namespace ge::vfs {
 
 struct PakEntry {
@@ -38,6 +40,8 @@ struct Pak {
 
 // The directory of the archive in `bytes`; false with the reason in `*error`.
 bool read_pak(std::span<const uint8_t> bytes, Pak* out, std::string* error);
+// The same of an archive of `size` bytes read by place: its head and its directory alone.
+bool read_pak_in(const BytesAt& from, uint64_t size, Pak* out, std::string* error);
 // The entry stored under `path`, or nullptr. The first wins when a path is stored twice.
 const PakEntry* pak_find(const Pak& pak, std::string_view path);
 // A file's bytes as a view into the archive `bytes` the directory was read from.

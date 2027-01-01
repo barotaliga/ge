@@ -6,7 +6,7 @@ Labs: `se-rtcw-tv`
 **The match recorded (2026-12-22).** `sv_autorecord`, `--record` and the server's own TV port
 (`sv_tvport`) work for a match (`games/rtcw/net/rtcw_tv.hpp`): the match as it stands after each step of
 the rules, over the kit's broadcast stream, and every player's commands beside it with the buttons
-and weapons named. The campaign has no broadcast: one player plays it.
+and weapons named. A campaign level is recorded and broadcast the same way since M197, over its own release's records.
 
 **Watched live and played back (2026-12-22).** `setv +set fs_basegame rtcw --server=<tv port>` passes
 a match on: the game's own program joins it as a server and rides with a player, and our windows

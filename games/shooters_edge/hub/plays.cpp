@@ -6,16 +6,19 @@
 // ge:test tests/shooters_edge_hub_plays_test.cpp
 #include "shooters_edge/hub/plays.hpp"
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "shooters_edge/client/content/play_content.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/enhancer.hpp"
 #include "shooters_edge/hub/installs.hpp"
+#include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/tv_seat.hpp"
@@ -70,6 +73,18 @@ bool open_game(const net::NetModule& m, std::string_view content, ge::vfs::Searc
   return true;
 }
 
+// The folders of its install `open_game` mounts, lowest first, as a visitor's own copy has them.
+std::vector<std::string> pack_folders(std::string_view id) {
+  const ge::classic::content::Profile& row = pf::content_of(*pf::find_game(id));
+  const HubLook* look = hub_look(id);
+  std::vector<std::string> out;
+  for (const std::string_view folder : {row.base_dir, row.multiplayer_dir,
+                                        look != nullptr ? look->mode_folder : std::string_view{}})
+    if (!folder.empty() && std::find(out.begin(), out.end(), folder) == out.end())
+      out.emplace_back(folder);
+  return out;
+}
+
 }  // namespace
 
 ge::net::ServerQuery hub_browse_query(std::string_view id) {
@@ -91,6 +106,7 @@ std::vector<ge::hub::HubGame> hub_plays() {
     g.id = m->id;
     g.name = m->name;
     g.browse = hub_browse_query(m->id);
+    g.own_folders = pack_folders(m->id);
     if (m->asks.install_masters != nullptr)
       g.known_masters = [m] {
         const std::string dir = hub_games_loaded().dir(m->id);

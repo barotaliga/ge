@@ -365,6 +365,8 @@ bool steadied(const Timedemo& t, const DemoState& s) {
   return t.smooth && t.lerp.curve && s.format == DemoFormat::client;
 }
 
+constexpr size_t kMostAhead = 64;  // the most frames the second reader is ahead
+
 // A snapshot taken when the timeline has gone `snap_every_s` past the last one (the first at the
 // first frame drawn), the bytes lent back to the demo rather than copied.
 void snap(Timedemo& t) {
@@ -384,17 +386,41 @@ void snap(Timedemo& t) {
 }  // namespace
 
 void demo_peek(Timedemo& t) {
-  // A copy of the reader (the bytes lent to it, not copied) reads the frame after: the reader
-  // itself stands where it stood.
+  if (!t.ahead_at.empty() && t.ahead_on) {  // the first reader came to the oldest frame read ahead
+    const Timedemo::AheadAt& at = t.ahead_at.front();
+    const DemoState& s = t.demo.state;
+    t.ahead_on = at.pos == t.demo.pos && at.frames == s.frames && at.time == s.time &&
+                 t.ahead.track == t.demo.track;
+    t.ahead_at.pop_front();
+  } else {
+    t.ahead_on = false;
+  }
+  // The bytes are lent to the second reader, never copied.
   std::vector<uint8_t> bytes = std::move(t.demo.bytes);
-  t.ahead = t.demo;
+  if (!t.ahead_on) {
+    lerp_forget_ahead(t.lerp);
+    t.ahead_at.clear();
+    t.ahead = t.demo;
+    t.ahead.spans = nullptr;  // what the first reader lists is listed once
+    t.ahead.hidden_blocks = nullptr;
+    t.ahead_steady = t.steady;
+    t.ahead_on = true;
+    t.ahead_held = false;
+  }
   t.ahead.bytes = std::move(bytes);
   std::string error;
-  const DemoRead r = next_frame(t.ahead, error);
+  while (!t.ahead_held && t.ahead_at.size() < kMostAhead &&
+         (t.ahead_at.empty() || lerp_reach(t.lerp) < t.lerp.to.time + kPaceLook)) {
+    const DemoRead r = next_frame(t.ahead, error);
+    if (r == DemoRead::end) break;  // a broadcast's may go on
+    const DemoState& s = t.ahead.state;
+    t.ahead_held = r != DemoRead::frame || s.levels != t.levels;
+    if (t.ahead_held) break;
+    const double time = steadied(t, s) ? steady_step(t.ahead_steady, s.time) : s.time;
+    t.ahead_held = !lerp_ahead(t.lerp, s, time);
+    if (!t.ahead_held) t.ahead_at.push_back({t.ahead.pos, s.frames, s.time});
+  }
   t.demo.bytes = std::move(t.ahead.bytes);
-  if (r != DemoRead::frame) return;
-  const DemoState& s = t.ahead.state;
-  lerp_ahead(t.lerp, s, steadied(t, s) ? steady_peek(t.steady, s.time) : s.time);
 }
 
 TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
@@ -405,7 +431,10 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
     if (r == DemoRead::error) return TimedemoStep::error;
     // Another player followed is another recording where each has his own: the snapshots kept
     // places in the last one.
-    if (t.demo.bytes.data() != read_from) t.snaps.clear();
+    if (t.demo.bytes.data() != read_from) {
+      t.snaps.clear();
+      t.ahead_on = false;
+    }
     if (r == DemoRead::end) {
       // A series' recording ended: its next one plays on as a new level of the same run, a seek
       // back reaching no further than its start (the snapshots are of the recording before).
@@ -441,13 +470,19 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       continue;
     }
     if (t.each_frame && !t.seeking) t.each_frame(t.demo);
+    const bool new_level = s.levels != t.levels;
+    t.levels = s.levels;
     if (t.smooth) {
-      lerp_frame(t.lerp, s, s.levels != t.levels, t.time);
-      if (t.lerp.curve && !t.seeking) demo_peek(t);
-    } else
+      lerp_frame(t.lerp, s, new_level, t.time);
+      if (t.lerp.curve && !t.seeking)
+        demo_peek(t);
+      else
+        t.ahead_on = false;
+    } else {
       t.lerp.to.levels = -1;  // switched on again later: not drawn from a frame long gone
-    if (s.levels != t.levels) {
-      t.levels = s.levels;
+      t.ahead_on = false;
+    }
+    if (new_level) {
       t.skip = kSkipAfterLevel;
       t.last_ns = 0;
       t.timeline.frame(s, true, t.time);

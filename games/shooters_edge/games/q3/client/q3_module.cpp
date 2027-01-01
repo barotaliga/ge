@@ -21,6 +21,7 @@
 #include "shooters_edge/games/q3/client/q3_demo_fx.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_script.hpp"
+#include "shooters_edge/games/q3/client/q3_film.hpp"
 #include "shooters_edge/games/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/games/q3/client/q3_heard.hpp"
 #include "shooters_edge/games/q3/client/q3_metadata.hpp"
@@ -104,6 +105,7 @@ const ClientModule q3_client_module{
     .effects_frame = &q3_effects_frame,
     .told_round = &q3_round_name,
     .adapter = &q3_adapter,
+    .film_cast = &q3_film_cast,
     .sky_rows = &q3_sky_rows,
     .window_rows = &q3_window_rows,
     .demo_weapon = &q3_demo_weapon,

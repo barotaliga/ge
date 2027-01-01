@@ -13,11 +13,14 @@
 // ge:keywords test q2 q2-server q2-runner spawn-point respawn kill frame-100ms golden
 // ge:keywords sv_speedcheck sv_enforcetime time-budget speed-cheat
 // ge:skill shooter testing
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "bsp/map.hpp"
@@ -196,6 +199,30 @@ TEST(a_strafe_leans_the_view_only_when_run_roll_asks) {
   CHECK(lean(nullptr) == 0);
   const float original = lean("0.005");
   CHECK_MSG(original > 1.4f && original < 1.6f, std::to_string(original));
+}
+
+TEST(a_run_bobs_the_view_only_when_the_bob_settings_ask) {
+  // The most the eye rises over its standing height, and the view rocks, in a second's run.
+  const auto most = [](bool original) {
+    sv::RulesRunner r = start(7, "0");
+    r.connect(0, "one", false, false);
+    if (original)
+      for (const char* line : {"bob_up 0.005", "bob_pitch 0.002", "bob_roll 0.002"})
+        r.console(line);
+    Driver d{r};
+    for (int i = 0; i < 20; i++) d.tick({{0, cmd()}});
+    const float stood = server(r).players[0].seen.offset[2];
+    float rise = 0, rock = 0;
+    for (int i = 0; i < 40; i++) {
+      d.tick({{0, cmd(400)}});
+      rise = std::max(rise, server(r).players[0].seen.offset[2] - stood);
+      rock = std::max(rock, std::abs(server(r).players[0].seen.kick[2]));
+    }
+    return std::pair{rise, rock};
+  };
+  CHECK(most(false) == std::pair(0.0f, 0.0f));
+  const auto [rise, rock] = most(true);
+  CHECK_MSG(rise > 0.5f && rock > 0.2f, std::to_string(rise) + " " + std::to_string(rock));
 }
 
 TEST(the_jump_button_jumps_once_until_let_go) {

@@ -1,0 +1,179 @@
+// games/shooters_edge/client/movie/movie_set.hpp: a level with nobody in it and a film's figures
+// put on it: a player in a player's slot, a monster as an entity, both where the film has them; the
+// figure whose eyes the camera is left out; a rocket on its way between two hands, then its blast
+// once; the clips a model's frame names make.
+//
+// ge:summary Test: a film's figures, shots and effects written into an empty level's frame
+// ge:keywords test movie set film actors movie_set film_clips missile blast eyes
+// ge:skill shooter testing
+#include "shooters_edge/client/movie/movie_set.hpp"
+
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "check.hpp"
+#include "movie/script.hpp"
+#include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/client/movie/movie_trace.hpp"
+
+namespace cl = shooters_edge::client;
+namespace gm = ge::movie;
+
+namespace {
+
+cl::ReadCast cast() {
+  cl::ReadCast c;
+  c.cast.figures = {{.name = "player", .model = "progs/player.mdl", .player = true},
+                    {.name = "ogre", .model = "progs/ogre.mdl"}};
+  c.clips = {{{.name = "stand", .first = 12, .count = 5, .loops = true},
+              {.name = "rockatt", .first = 107, .count = 6}},
+             {{.name = "stand", .first = 0, .count = 9, .loops = true}}};
+  cl::DemoEffect blast;
+  blast.kind = cl::DemoEffectKind::explosion;
+  blast.count = 1;
+  c.cast.shots = {{.name = "rocketlauncher",
+                   .clip = "rockatt",
+                   .missile = "progs/missile.mdl",
+                   .speed = 500,
+                   .lands = blast,
+                   .sound = "weapons/sgun1.wav",
+                   .lands_sound = "weapons/r_exp3.wav"}};
+  return c;
+}
+
+// The film works out on the cast's stage; the plan points into it.
+void plan_of(const cl::ReadCast& c, const char* cameras, gm::Plan& plan) {
+  gm::Stage stage;
+  stage.axes = gm::Axes::z_up;
+  stage.unit_m = 0.025;
+  cl::stage_cast(c, stage);
+  gm::Script script;
+  std::vector<gm::Problem> problems;
+  const std::string text = std::string(
+                               "map halls\n"
+                               "actor ann figure player at 0 0 24 facing 0\n"
+                               "actor og figure ogre at 500 0 24 facing 180\n") +
+                           cameras;
+  const bool ok = gm::read_script(text, script, problems) &&
+                  gm::make_plan(std::move(script), std::move(stage), plan, problems);
+  CHECK_MSG(ok, gm::problem_text(problems));
+}
+
+cl::DemoState level() {
+  cl::DemoState s;
+  s.format = cl::DemoFormat::client;
+  s.map = "halls";
+  s.models = {"", "maps/halls.bsp"};
+  return s;
+}
+
+int players(const cl::DemoState& s) {
+  int n = 0;
+  for (const cl::DemoEntity& p : s.players) n += p.present ? 1 : 0;
+  return n;
+}
+const cl::DemoEntity* with_model(const cl::DemoState& s, const std::string& name) {
+  for (const cl::DemoEntity& e : s.entities)
+    if (e.present && e.model > 0 && s.models[static_cast<size_t>(e.model)] == name) return &e;
+  return nullptr;
+}
+
+constexpr const char* kFight =
+    "camera c at -200 0 60 looks at ann\n"
+    "scene \"s\"\n  cut to c\n  ann holds rocketlauncher\n  wait 1\n  ann fires at og\n  wait 3\n";
+
+}  // namespace
+
+TEST(figures_stand_where_the_film_has_them) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c, kFight, plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  CHECK(players(set.level()) == 0);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& now = set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard);
+  CHECK(players(now) == 1);
+  const cl::DemoEntity& ann = now.players[0];
+  CHECK(std::fabs(ann.origin.x) < 0.1f && std::fabs(ann.origin.z - 24) < 0.1f);
+  CHECK(ann.frame >= 12 && ann.frame < 17);  // her own standing frames
+  const cl::DemoEntity* const og = with_model(now, "progs/ogre.mdl");
+  CHECK(og != nullptr);
+  if (og != nullptr) CHECK(std::fabs(og->origin.x - 500) < 0.1f);
+  CHECK(heard.empty() && with_model(now, "progs/missile.mdl") == nullptr);
+  // Through her eyes she is not in the picture.
+  CHECK(players(set.frame(plan, gm::moment_at(plan, 0.5), 0.4, 0, {}, heard)) == 0);
+}
+
+TEST(a_rocket_flies_then_bursts_once) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c, kFight, plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  double before = 0;
+  float last = -1;
+  int flying = 0, blasts = 0, shots = 0, bursts = 0;
+  for (int k = 1; k * 0.05 < plan.seconds; k++) {
+    const double t = k * 0.05;
+    std::vector<cl::DemoSound> heard;
+    const cl::DemoState& now = set.frame(plan, gm::moment_at(plan, t), before, -1, {}, heard);
+    before = t;
+    if (const cl::DemoEntity* const m = with_model(now, "progs/missile.mdl"); m != nullptr) {
+      flying++;
+      CHECK(m->origin.x > last);  // on its way, never back
+      last = m->origin.x;
+    }
+    blasts += static_cast<int>(now.effects.size());
+    for (const cl::DemoSound& s : heard) {
+      shots += std::string_view(s.name) == "weapons/sgun1.wav";
+      bursts += std::string_view(s.name) == "weapons/r_exp3.wav";
+    }
+  }
+  CHECK(flying >= 15 && flying <= 21);  // about 480 units at 500 a second
+  CHECK(blasts == 1 && shots == 1 && bursts == 1);
+}
+
+TEST(a_cut_back_shows_the_same_picture) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c, kFight, plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const int first = set.frame(plan, gm::moment_at(plan, 1.4), 1.3, -1, {}, heard).players[0].frame;
+  set.frame(plan, gm::moment_at(plan, 3.0), 2.9, -1, {}, heard);
+  CHECK(set.frame(plan, gm::moment_at(plan, 1.4), 1.3, -1, {}, heard).players[0].frame == first);
+}
+
+// A picture's things as numbers: a teleporter's jump told apart from a jump of the drawing's own,
+// and a frame mixed out of the one before it.
+TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
+  cl::DemoState read = level();
+  read.players.resize(32);
+  read.names[2] = "ann";
+  read.players[2].present = true, read.players[2].model = 1;
+  const cl::GameAdapter game;
+  const cl::SearchPath files;
+  cl::ThingsTrace trace;
+  std::vector<gm::Drawn> now;
+  cl::DemoState drawn = read;
+  const auto take = [&](double t) {
+    now.clear();
+    trace.take(drawn, read, t, -1, {}, game, files, now);
+    CHECK(now.size() == 1 && now[0].name == "player 3 ann");
+    return now.empty() ? gm::Drawn{} : now[0];
+  };
+  CHECK(take(1.0).moved);           // there was no picture before
+  drawn.players[2].origin.x = 400;  // the recording has him where he was
+  CHECK(!take(1.02).moved && now[0].pos.x == 400);
+  read.players[2].origin.x = 900, drawn = read;
+  drawn.players[2].frame = 7;
+  const gm::Drawn there = take(1.04);
+  CHECK(there.moved && there.frame == 7 && there.last_frame == 0 && there.mix > 0.99);
+  const gm::Drawn after = take(1.09);
+  CHECK(!after.moved && std::fabs(after.mix - 0.5) < 0.01);
+  CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
+}

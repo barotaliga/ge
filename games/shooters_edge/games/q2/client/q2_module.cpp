@@ -28,6 +28,7 @@
 #include "shooters_edge/games/q2/client/q2_demo_convert.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
+#include "shooters_edge/games/q2/client/q2_film.hpp"
 #include "shooters_edge/games/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/games/q2/client/q2_held.hpp"
 #include "shooters_edge/games/q2/client/q2_listen.hpp"
@@ -255,6 +256,7 @@ const ClientModule q2_client_module{
     .map_version = &q2_map_version,
     .map_sky = &map_sky,
     .adapter = &q2_adapter,
+    .film_cast = &q2_film_cast,
     .sky_rows = &q2_sky_rows,
     .window_rows = &q2_window_rows,
     .demo_weapon = &q2_demo_weapon,

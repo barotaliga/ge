@@ -15,7 +15,7 @@ namespace ge::net {
 
 namespace {
 
-constexpr char kMagic[4] = {'g', 'e', 'M', 'R'};
+constexpr char kMagic[4] = {'M', 'T', 'C', 'H'};
 constexpr uint8_t kVersion = 1;
 constexpr uint8_t kVersionFlagged = 2;  // version 1 and each player's `flagged` after its columns
 constexpr uint8_t kVersionRivals = 3;   // version 2 and each player's rivals after `flagged`
@@ -178,7 +178,7 @@ bool report_read(const uint8_t* data, size_t size, MatchReport& out, std::string
   Reader r = make_reader(data, size);
   const uint8_t* m = read_view(r, 4);
   if (m == nullptr || std::memcmp(m, kMagic, 4) != 0) {
-    error = "not a match report (no geMR at its start)";
+    error = "not a match report (no MTCH at its start)";
     return false;
   }
   const uint8_t version = read_u8(r);

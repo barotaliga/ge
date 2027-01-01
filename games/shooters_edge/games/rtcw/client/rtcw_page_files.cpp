@@ -132,20 +132,29 @@ constexpr std::string_view kFighters[] = {
 // What a match's map stands about without naming its file: a gun on its stand, a barrel, a chair, a
 // door that says only which kind it is, a wall that says only what it is made of. A recording lists
 // each one its server took up; a live match's page is made before a word of the server's is read.
+// The big gates of mp_assault and mp_base are heard by their maps' scripts, which no page reads.
 constexpr std::string_view kPlaced[] = {
-    "models/furniture/barrel/",   "models/furniture/chair/",
-    "models/mapobjects/weapons/", "sound/movers/",
-    "sound/player/gurp1.wav",     "sound/player/gurp2.wav",
-    "sound/world/brickfall.wav",  "sound/world/electro.wav",
-    "sound/world/glassbreak.wav", "sound/world/metalbreak.wav",
+    "models/furniture/barrel/",
+    "models/furniture/chair/",
+    "models/mapobjects/weapons/",
+    "sound/movers/",
+    "sound/player/gurp1.wav",
+    "sound/player/gurp2.wav",
+    "sound/scenaric/assault/big_gate1.wav",
+    "sound/scenaric/assault/big_gate2.wav",
+    "sound/scenaric/assault/big_gate3.wav",
+    "sound/world/brickfall.wav",
+    "sound/world/electro.wav",
+    "sound/world/glassbreak.wav",
+    "sound/world/metalbreak.wav",
     "sound/world/stonefall.wav",
 };
 
-// A live match's page has no recording to say what kind it is: only a match is broadcast.
-constexpr auto kLive = [] {
-  std::array<std::string_view, std::size(kMatch) + std::size(kFighters) + std::size(kPlaced)> all{};
-  std::ranges::copy(kPlaced,
-                    std::ranges::copy(kFighters, std::ranges::copy(kMatch, all.begin()).out).out);
+// A live match's page has no recording to say what kind it is: only a match is broadcast. A visitor
+// who plays from his own folder names a map's files by the same row.
+constexpr auto kAnyMatch = [] {
+  std::array<std::string_view, std::size(kMatch) + std::size(kPlaced)> all{};
+  std::ranges::copy(kPlaced, std::ranges::copy(kMatch, all.begin()).out);
   return all;
 }();
 
@@ -186,7 +195,10 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kRtcwPageFiles{
-    .basics = kAlways, .model_folders = true, .recorded = recorded, .figures = kLive};
+const PageFiles kRtcwPageFiles{.basics = kAlways,
+                               .model_folders = true,
+                               .recorded = recorded,
+                               .figures = kFighters,
+                               .match = kAnyMatch};
 
 }  // namespace shooters_edge::client

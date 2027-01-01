@@ -47,6 +47,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -252,9 +253,20 @@ struct Timedemo {
   // Drawn between frames (demo_lerp.hpp; playdemo's `demo_lerp`): every frame read is kept.
   bool smooth = false;
   DemoLerp lerp;
-  // The frame after the last read, for the curve (demo_lerp.hpp): read by `demo_peek` from this
-  // copy of the reader, kept so its vectors are used again. Not while a seek reads on.
+  // THE SECOND READER, some frames ahead of the first (demo_peek), for the curve and the pace
+  // (demo_lerp.hpp). `ahead_at` are the frames it read that the first has not come to: where each
+  // left the reader. It starts again as a copy of the first (`ahead_on` false) when the first came
+  // to another frame than it did: a seek, another player followed, the next recording of a series.
+  struct AheadAt {
+    size_t pos = 0;
+    int64_t frames = 0;
+    double time = 0;
+  };
   Demo ahead;
+  std::deque<AheadAt> ahead_at;
+  SteadyClock ahead_steady;
+  bool ahead_on = false;
+  bool ahead_held = false;  // it stands at a frame not to be kept (a level's first, a fault)
   bool seeking = false;
   // The last frame read's time on the playback's clock: its own, or a client's recording's on the
   // steady clock while it is drawn on the curve (demo_lerp.hpp § A STEADY CLOCK). The paced run,
@@ -334,9 +346,9 @@ enum class TimedemoStep : uint8_t {
 // The next demo frame. Its `effects` hold every temporary entity read since the last step (the
 // signon's frames before a map too), for the effects (demo_fx.hpp).
 TimedemoStep timedemo_step(Timedemo& t, std::string& error);
-// The frame after the last one read, read ahead from a copy of the reader into the curve's `next`
-// (demo_lerp.hpp's `lerp_ahead`); the reader itself is left as it stood. `timedemo_step` calls it
-// for every frame it keeps while `smooth` and the curve are on.
+// The frames after the last one read, up to `kPaceLook` past it and at least one, read ahead by the
+// second reader into the curve's `coming` (demo_lerp.hpp's `lerp_ahead`); the first is left as it
+// stood. `timedemo_step` calls it for every frame it keeps while `smooth` and the curve are on.
 void demo_peek(Timedemo& t);
 
 // PLAYBACK AT THE DEMO'S OWN PACE (`playdemo <demo>`): the same run, but each drawn frame reads

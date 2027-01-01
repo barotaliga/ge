@@ -17,6 +17,7 @@
 #include <utility>
 
 #include "hub/api.hpp"
+#include "hub/demo_pictures.hpp"
 #include "mod/sha256.hpp"
 #include "net/report.hpp"
 #include "replay/metadata_facts.hpp"
@@ -231,6 +232,7 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
       out.report_server = summary.server;
     }
   }
+  out.pictures = demo_pictures(bytes);
   return true;
 }
 

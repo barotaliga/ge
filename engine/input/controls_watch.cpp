@@ -249,6 +249,7 @@ ControlsFile ControlsWatch::finish() {
     }
   }
   start_.set_fact("player", name_);
+  start_.set_fact("play", "follow");  // to go where he went, not to repeat a fault
   if (exact_) {
     start_.set_fact("controls", "the player's own, command by command");
     if (lost_ > 0)
@@ -293,6 +294,7 @@ ControlsFile ControlsWatch::finish() {
     rest.seconds = pictures_.back().seconds;
     rest.pitch = pictures_.back().pitch;
     rest.yaw = pictures_.back().yaw;
+    rest.place = exact_ ? last_.place : way_;  // where he came to
     pictures_.push_back(rest);
   }
   for (const Picture& p : pictures_) {

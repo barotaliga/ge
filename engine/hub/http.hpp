@@ -36,6 +36,7 @@ class Stills;       // stills.hpp
 struct RelayDemos;  // relay_demos.hpp
 class Games;        // games.hpp
 class Finer;        // finer.hpp
+class Lock;         // lock.hpp
 
 constexpr size_t kMaxRequest = 8192;             // a request's head: more is refused (431)
 constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then: closed
@@ -56,6 +57,10 @@ struct HttpRequest {
   // A demo master's upload (upload.hpp): X-Ge-Server, X-Ge-Claim and X-Ge-Signature.
   std::string upload_server, upload_claim, upload_signature;
   bool expect_continue = false;  // Expect: 100-continue: the body waits for the hub's word
+  std::string visitor;           // X-Ge-Visit: a page opening a visit (lock.hpp)
+  std::string have;              // If-None-Match: the copy the browser keeps (Answer::etag)
+  std::string ticket;            // X-Ge-Ticket: a page's ticket for its files' keys (lock.hpp)
+  bool same_origin = false;      // Sec-Fetch-Site: same-origin, one of the hub's own pages asks
   std::string cookies;           // Cookie: the game the reader picked (games.hpp)
   size_t head_size = 0;          // the bytes the head took, the blank line with it
 };
@@ -124,6 +129,8 @@ struct HttpServer {
   const Games* games = nullptr;             // the hub's several games (games.hpp; null: one)
   Finer* finer = nullptr;                   // the packs' finer files (finer.hpp; null: none)
   const RelayDemos* relay_demos = nullptr;  // the relays' recordings (relay_demos.hpp; null none)
+  Lock* lock = nullptr;  // the game's files go out locked (lock.hpp; null: plain)
+  std::string free_dir;  // only free content is sent, out of here ("": all is)
 };
 
 // Listen on `bind`; false with `error` (the address, the OS's reason, the next action).

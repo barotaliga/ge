@@ -79,6 +79,19 @@ struct ReadFile {
   TogetherView view;
   std::vector<rp::ViewTimeline> marks;  // one a level of the view
 };
+
+// Threads that are waited for where they go out of scope. (std::jthread does the
+// same, but Apple's standard library lacks it.)
+struct Helpers {
+  std::vector<std::thread> threads;
+  Helpers() = default;
+  Helpers(const Helpers&) = delete;
+  Helpers& operator=(const Helpers&) = delete;
+  ~Helpers() {
+    for (std::thread& t : threads) t.join();
+  }
+};
+
 constexpr size_t kReadAtOnce = 3;  // files: the match being watched keeps the rest of the machine
 
 void read_file(TogetherFile f, const ClientModule* module, const std::atomic<bool>& stop,
@@ -232,8 +245,9 @@ bool join_demos(std::vector<TogetherFile> files, const ClientModule* module,
       read_file(std::move(files[i]), module, stop, read[i]);
   };
   {
-    std::vector<std::jthread> beside;
-    for (size_t i = 1; i < std::min(kReadAtOnce, files.size()); i++) beside.emplace_back(work);
+    Helpers beside;
+    for (size_t i = 1; i < std::min(kReadAtOnce, files.size()); i++)
+      beside.threads.emplace_back(work);
     work();
   }
   if (stop) return false;
@@ -384,6 +398,7 @@ TimedemoStep take_view(Together& m, int on, int to, double match_s, Timedemo& t,
   next.run.quit_after = t.quit_after;
   next.run.smooth = t.smooth;
   next.run.lerp.curve = t.lerp.curve;
+  next.run.lerp.even = t.lerp.even;
   next.run.lerp.strides = t.lerp.strides;
   // A demo ends when its last frame is read: stood a moment short of it.
   const TimedemoStep step = demo_seek(next.run, line, error);

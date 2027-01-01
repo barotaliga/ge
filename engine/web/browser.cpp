@@ -20,8 +20,23 @@
 #include "input/event.hpp"
 #include "input/state.hpp"
 #include "net/pieces.hpp"
+#include "net/status.hpp"
+#include "web/unlock.hpp"
 
 namespace {
+
+// The most bytes of the scores' record: twice as many letters must fit a request's head.
+constexpr size_t kScoresRecord = 3000;
+
+std::string hex_of(std::string_view bytes) {
+  constexpr char kHex[] = "0123456789abcdef";
+  std::string hex;
+  for (const char c : bytes) {
+    hex += kHex[static_cast<unsigned char>(c) >> 4];
+    hex += kHex[static_cast<unsigned char>(c) & 15];
+  }
+  return hex;
+}
 
 // 0 with the bytes in a malloc'd block; the HTTP status when it was not 2xx; -1 when no answer.
 // With a label, the status line and the page's bar (#viewer-bar) follow the download.
@@ -76,7 +91,7 @@ EM_ASYNC_JS(double, ge_web_paint, (),
             { return await new Promise(function(done) { requestAnimationFrame(done); }); });
 
 EM_JS(void, ge_web_say, (const char* line), {
-  const t = UTF8ToString(line);
+  const t = Module.geInstead || UTF8ToString(line);
   const e = document.getElementById("viewer-status");
   if (e) e.textContent = t;
   if (t) console.log(t);
@@ -87,6 +102,12 @@ EM_JS(void, ge_web_following, (const char* name), {
   document.documentElement.dataset.following = t;
   dispatchEvent(new CustomEvent("following", {detail : t}));
 });
+
+EM_JS(void, ge_web_log, (const char* json),
+      { dispatchEvent(new CustomEvent("gamelog", {detail : JSON.parse(UTF8ToString(json))})); });
+
+EM_JS(void, ge_web_scores, (const char* record),
+      { dispatchEvent(new CustomEvent("gamescores", {detail : UTF8ToString(record)})); });
 
 EM_JS(char*, ge_web_fragment, (), {
   const t = decodeURIComponent(location.hash ? location.hash.substring(1) : "");
@@ -739,9 +760,12 @@ bool fetch_bytes(const std::string& url, std::vector<uint8_t>& out, std::string&
                        : "the hub answered " + std::to_string(status) + " for " + url;
     return false;
   }
-  out.assign(data, data + len);
+  // A locked file is opened where it lies, before the copy: never twice in memory.
+  size_t at = 0, size = static_cast<size_t>(len);
+  const bool ok = unlock(data, at, size, error);
+  if (ok) out.assign(data + at, data + at + size);
   std::free(data);
-  return true;
+  return ok;
 }
 
 double next_frame() { return ge_web_paint(); }
@@ -772,13 +796,23 @@ void page_following(const std::string& name) {
   static std::string told;
   if (name == told) return;
   told = name;
-  constexpr char kHex[] = "0123456789abcdef";
-  std::string hex;  // the bytes as they are: a classic name is no UTF-8
-  for (const char c : name) {
-    hex += kHex[static_cast<unsigned char>(c) >> 4];
-    hex += kHex[static_cast<unsigned char>(c) & 15];
-  }
-  ge_web_following(hex.c_str());
+  ge_web_following(hex_of(name).c_str());  // a classic name is no UTF-8
+}
+
+void show_log(MatchLog& log) {
+  std::string change;
+  if (log.take(change)) ge_web_log(change.c_str());
+}
+
+void page_scores(const net::Status& s) {
+  static std::string told;
+  net::Status said = s;
+  said.time_left_s = -1;  // the board has no clock: a second gone is no change
+  std::string bytes(kScoresRecord, '\0');
+  bytes.resize(net::status_write(said, reinterpret_cast<uint8_t*>(bytes.data()), bytes.size()));
+  if (bytes == told) return;
+  told = bytes;
+  ge_web_scores(hex_of(bytes).c_str());
 }
 
 }  // namespace ge::web

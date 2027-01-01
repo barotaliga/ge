@@ -9,6 +9,8 @@
 // - **recorded**: what else the lists of a recording's level name, beside its models and its sounds
 //   (`sound/<name>`): the players' figures, the pictures of a status bar. Asked at each level's
 //   start and whenever its lists grow.
+// - **figures**, **match**: what a match on any map draws beyond that, before anyone has said who
+//   plays or what lies on its floors (`watch_files`): a page may have only the files to go by.
 //
 // The map itself, and what the map names in turn (`content_needs`), is the caller's. Names are
 // compared in lower case; one the packs lack is passed over.
@@ -36,6 +38,9 @@ struct PageFiles {
   // The folders of every figure a player may wear, for a live match, whose players are not known
   // when its files are named.
   std::span<const std::string_view> figures = {};
+  // The folders of the items and weapons a map lays out by their class and of what they sound like,
+  // where the basics hold less.
+  std::span<const std::string_view> match = {};
 };
 
 // What any picture of `game` needs whatever is shown (its row's basics and every weapon a player

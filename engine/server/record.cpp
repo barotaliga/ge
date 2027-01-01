@@ -143,6 +143,7 @@ void look_who_is_here(Recording& src, const Server& s) {
       one.stretch.as = as;
       one.stretch.team = team;
     }
+    if (row.ping_ms > 0) one.stretch.ping_ms = row.ping_ms;
     here.push_back(std::move(one));
   }
   for (Seen& gone : src.here) end_stretch(src.about, gone, now);
@@ -245,7 +246,7 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   const int64_t start_s = s.config.unix_us != nullptr ? s.config.unix_us() / 1000000 : 0;
   src.per_block = std::max<int64_t>(1, std::llround(1.0 / s.frame_s));
   replay::StreamHeader h;
-  h.game = s.game->binary;
+  h.game = s.game->recorded_game != nullptr ? s.game->recorded_game(s.state) : s.game->binary;
   h.game_version = static_cast<int32_t>(s.game->version);
   h.meta = {{"map", server_map(s)},
             {"seed", std::to_string(s.config.seed)},

@@ -11,6 +11,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_adapter.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_cvars.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_film.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_game_screen.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_heard_as.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_match_eyes.hpp"
@@ -45,6 +46,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .effects_frame = &rtcw_effects_frame,
                                       .told_round = &rtcw_round_name,
                                       .adapter = &rtcw_adapter,
+                                      .film_cast = &rtcw_film_cast,
                                       .sky_rows = &rtcw_sky_rows,
                                       .window_rows = &rtcw_window_rows,
                                       .demo_weapon = &rtcw_demo_weapon,

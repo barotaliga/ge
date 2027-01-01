@@ -76,9 +76,13 @@ template <class C>
 bool tv_from_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, TvDemoNotes& notes,
                   std::string& error);
 
-// One player's eye of a replay file as a client recording. `player` is a slot, or -1 for the
-// lowest slot in the match. False with `error` for bytes that are not a match of this game, or
-// a player who is never in it.
+// A match nobody is in (a level recorded empty, for a film's own scenes), as its first slot would
+// have been sent it.
+inline constexpr int kNobody = -3;
+
+// One player's eye of a replay file as a client recording. `player` is a slot, `kNobody`, or -1
+// for the lowest slot in the match. False with `error` for bytes that are not a match of this game,
+// or a player who is never in it.
 template <class C>
 bool tv_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
                 TvDemoNotes& notes, std::string& error);

@@ -29,43 +29,68 @@ bool refuse(std::string* error, const std::string& what) {
   return false;
 }
 
-}  // namespace
-
-bool read_pak(std::span<const uint8_t> bytes, Pak* out, std::string* error) {
-  out->entries.clear();
-  if (bytes.size() < kHeader || bytes[0] != 'P' || bytes[1] != 'A' || bytes[2] != 'C' ||
-      bytes[3] != 'K') {
+// Where the directory of an archive of `size` bytes is, by its first bytes.
+bool read_head(std::span<const uint8_t> head, uint64_t size, uint32_t& dir, uint32_t& len,
+               std::string* error) {
+  if (head.size() < kHeader || head[0] != 'P' || head[1] != 'A' || head[2] != 'C' ||
+      head[3] != 'K') {
     return refuse(error, "no PACK magic in the first 4 bytes");
   }
-  const uint32_t dir = u32(bytes, 4), len = u32(bytes, 8);
-  if (dir > bytes.size() || len > bytes.size() - dir) {
+  dir = u32(head, 4), len = u32(head, 8);
+  if (dir > size || len > size - dir) {
     return refuse(error, "the directory (" + std::to_string(len) + " bytes at " +
                              std::to_string(dir) + ") runs past the archive's " +
-                             std::to_string(bytes.size()) + " bytes");
+                             std::to_string(size) + " bytes");
   }
   if (len % kEntry != 0) {
     return refuse(error, "the directory's " + std::to_string(len) + " bytes are not whole " +
                              std::to_string(kEntry) + "-byte entries");
   }
-  out->entries.reserve(len / kEntry);
-  for (size_t i = 0; i < len / kEntry; ++i) {
-    const size_t at = dir + i * kEntry;
+  return true;
+}
+
+// The entries of the directory `bytes`, which lies at `dir` of an archive of `size` bytes.
+bool read_entries(std::span<const uint8_t> bytes, uint32_t dir, uint64_t size, Pak* out,
+                  std::string* error) {
+  out->entries.reserve(bytes.size() / kEntry);
+  for (size_t i = 0; i < bytes.size() / kEntry; ++i) {
+    const size_t at = i * kEntry;
     size_t n = 0;
     while (n < kPath && bytes[at + n] != 0) ++n;
     if (n == kPath || n == 0) {
-      return refuse(error, "entry " + std::to_string(i) + " at byte " + std::to_string(at) +
+      return refuse(error, "entry " + std::to_string(i) + " at byte " + std::to_string(dir + at) +
                                (n == 0 ? " has an empty path" : "'s path is not terminated"));
     }
     PakEntry e;
     e.path.assign(reinterpret_cast<const char*>(&bytes[at]), n);
     e.offset = u32(bytes, at + kPath);
     e.size = u32(bytes, at + kPath + 4);
-    if (e.offset > bytes.size() || e.size > bytes.size() - e.offset) {
+    if (e.offset > size || e.size > size - e.offset) {
       return refuse(error, "entry " + std::to_string(i) + " (" + e.path + ") lies past the end");
     }
     out->entries.push_back(std::move(e));
   }
   return true;
+}
+
+}  // namespace
+
+bool read_pak(std::span<const uint8_t> bytes, Pak* out, std::string* error) {
+  out->entries.clear();
+  uint32_t dir = 0, len = 0;
+  return read_head(bytes, bytes.size(), dir, len, error) &&
+         read_entries(bytes.subspan(dir, len), dir, bytes.size(), out, error);
+}
+
+bool read_pak_in(const BytesAt& from, uint64_t size, Pak* out, std::string* error) {
+  out->entries.clear();
+  uint8_t head[kHeader] = {};
+  uint32_t dir = 0, len = 0;
+  if (size < kHeader || !from(0, head)) return refuse(error, "its first bytes could not be read");
+  if (!read_head(head, size, dir, len, error)) return false;
+  std::vector<uint8_t> entries(len);
+  if (len > 0 && !from(dir, entries)) return refuse(error, "its directory could not be read");
+  return read_entries(entries, dir, size, out, error);
 }
 
 const PakEntry* pak_find(const Pak& pak, std::string_view path) {

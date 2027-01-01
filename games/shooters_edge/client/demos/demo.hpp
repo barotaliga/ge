@@ -518,6 +518,8 @@ struct DemoState {
   // 125); else only the player's own frags stat is known.
   bool scores_told = false;
   bool following = false;  // a game joined as a spectator: he follows a player, the view is his
+  int chased =
+      -1;  // Quake II: the slot of the player a watcher's view rides, `player` his own seat
   int32_t stats[kStatCount] = {};           // health, ammo, items ... (DemoStat)
   std::vector<std::string> models, sounds;  // precache lists, index 1 first ([0] is "")
   // Client: the visible weapons' list the server stuffed (`//vwep`,

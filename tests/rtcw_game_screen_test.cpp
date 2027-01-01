@@ -8,6 +8,7 @@
 // ge:skill testing ui
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -15,7 +16,9 @@
 
 #include "check.hpp"
 #include "hud/crosshair.hpp"
+#include "lab/png.hpp"
 #include "rtcw_tape.hpp"
+#include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -86,6 +89,57 @@ int crosshairs(const cl::RtcwGameScreen& s) {
 
 }  // namespace
 
+// The window that plays a match's recording has the campaign's packs open: the match's HUD comes
+// from the match's own, and the campaign's is back for a recording of the campaign.
+TEST(a_recording_is_drawn_with_the_packs_of_its_own_program) {
+  const std::filesystem::path root =
+      std::filesystem::temp_directory_path() / "ge_rtcw_screen_packs";
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root / "main");
+  // One item, a word: the campaign's HUD says one, the match's another.
+  const auto pack = [&root](const char* name, const std::string& word) {
+    const std::string page =
+        "{ menuDef { name \"left\" visible 1 rect 40 440 100 32\nitemDef { "
+        "rect 5 0 90 32 visible 1 type 0 text \"" +
+        word + "\" textscale .5 forecolor 1 1 1 1 } } }";
+    const auto zip =
+        ge::vfs::write_stored_zip({{"ui/hud.txt", bytes_of("{ loadMenu { \"ui/one.menu\" } }")},
+                                   {"ui_mp/hud.txt", bytes_of("{ loadMenu { \"ui/one.menu\" } }")},
+                                   {"ui/one.menu", bytes_of(page.c_str())}});
+    CHECK(ge::lab::write_file((root / "main" / name).string(), zip));
+  };
+  pack("pak0.pk3", "both");
+  pack("sp_pak1.pk3", "campaign");
+  pack("mp_pak0.pk3", "match");
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(ge::classic::content::open_game_dir(root.string(), "", files, error,
+                                                *ge::classic::content::find_profile("rtcw")),
+            error);
+  cl::Screen2D shared;
+  cl::RtcwGameScreen screen{*cl::client_module("rtcw"), {.files = &files, .shared_2d = &shared}};
+  ge::ui::DrawList list;
+  const auto shows = [&](const cl::DemoState& s, const char* word) {
+    list.begin(1280, 720);
+    return screen.draw_recorded(list, s, nullptr, 0, 1, 1280, 720, {}, nullptr) &&
+           says(screen, word);
+  };
+  Tape<cn::RtcwSpRecords> alone(49);
+  alone.begin();
+  alone.tick();
+  Watch campaign(std::move(alone.file));
+  campaign.next();
+  Tape<cn::RtcwMpRecords> many(60);
+  many.begin();
+  many.tick();
+  Watch match(std::move(many.file));
+  match.next();
+  CHECK(shows(campaign.demo.state, "campaign"));
+  CHECK(shows(match.demo.state, "match"));
+  CHECK(shows(campaign.demo.state, "campaign"));
+  std::filesystem::remove_all(root);
+}
+
 TEST(the_hud_of_the_packs_is_drawn_for_the_watched_player) {
   Tape<cn::RtcwSpRecords> t(49);
   t.now.player.weapon = 3;
@@ -140,6 +194,26 @@ TEST(a_shared_style_is_drawn_in_the_marks_place) {
   Tape<cn::RtcwMpRecords> match(60);
   match.now.player.weapon = 3;
   look(match);
+}
+
+TEST(a_match_says_itself_whom_you_watch_and_that_you_only_watch) {
+  const auto told = [](int32_t side, int32_t flags) {
+    Tape<cn::RtcwMpRecords> t(60);
+    t.now.player.persistant[3] = side;
+    t.now.player.move_flags = flags;
+    t.begin();
+    t.tick();
+    Window w;
+    Watch play(std::move(t.file));
+    play.next();
+    CHECK(w.draw(play.demo.state));
+    const bool says = w.screen.says_watched();
+    w.screen.set_aside();
+    return says;
+  };
+  CHECK(!told(1, 0));  // a player's own eyes
+  CHECK(told(1, ge::classic::kRtcwFlagFollow));
+  CHECK(told(3, 0));  // SPECTATOR
 }
 
 TEST(another_games_crosshair_is_drawn_until_it_is_taken_back) {

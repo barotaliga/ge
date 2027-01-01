@@ -9,6 +9,9 @@
 //   +controls_record [name]  on a key: records while it is held
 //   controls_stop            stop recording, or stop a play-back
 //   controls_play <file> [words]   a file by name (in the folder), by path, or `last`
+//       follow     steered back to the recorded way (input/controls_follow.hpp): a file whose head
+//                  says `play: follow`, as one made of another player's does, is played so unless
+//                  told `exact`
 //       clock      by the wall clock, not frame by frame    fast   without waiting
 //       nolook     this machine's own look (the r_ settings), as for a machine that draws in
 //       software nosettings this machine's own settings and keys     quit   leave the game when it
@@ -16,7 +19,8 @@
 //       log   each line as it begins, and what happens to the player, in the console; log=<s>:
 //       where he is every so often (0.25 s when not said, 0 never)
 //   controls_play_here <file> [clock] [fast]   the controls alone, from where the player stands on
-//                            the map he is on: no map loaded, nobody moved. To bind to a key.
+//                            the map he is on: no map loaded, nobody moved. To bind to a key. A
+//                            way that is followed must be begun from near its start.
 //   controls_at <seconds> <command>   run a command that far into the next or running play-back
 //   controls_folder          the folder shown in the file manager
 //
@@ -45,7 +49,7 @@
 // ge:summary Console commands and frame hook that record a player's controls and play them back
 // ge:keywords controls_record controls_stop controls_play controls_at controls_folder controls-deck
 // ge:keywords controls_play_here bind-recording macro-movement controls-host reproduce-bug
-// ge:keywords movement-script play-log controls-sense
+// ge:keywords movement-script play-log controls-sense follow play-a-way
 // ge:keywords replay-input drive-player record-input playback report
 // ge:skill input
 // ge:test tests/platform_controls_test.cpp
@@ -63,9 +67,11 @@
 
 #include "console/console.hpp"
 #include "console/settings_loan.hpp"
+#include "input/controls_follow.hpp"
 #include "input/controls_log.hpp"
 #include "input/controls_tape.hpp"
 #include "input/controls_watch.hpp"
+#include "input/held_presses.hpp"
 #include "input/move_script.hpp"
 #include "input/state.hpp"
 #include "platform/window.hpp"
@@ -146,6 +152,7 @@ class ControlsDeck {
   void begin_play(uint64_t clock);
   void end_play(std::string_view how, input::Queue* q);
   void play_script(uint64_t now, input::Queue& q);
+  std::string no_way_from_here() const;
   void log_frame(const std::optional<input::ControlsSense>& sense);
   std::optional<input::ControlsSense> sense() const;
   double played_seconds() const { return script_ ? runner_.seconds() : player_.seconds(); }
@@ -164,8 +171,11 @@ class ControlsDeck {
   ControlsHost host_;
   console::SettingsLoan loan_;
   input::InputState live_, given_;  // the devices' own state, and what the game was given
-  int64_t ahead_ = 0;               // the game's clock less the wall's
-  uint64_t clock_ = 0;              // the game's clock last returned
+#ifdef __APPLE__
+  input::HeldPresses held_;  // elsewhere the events' times are not the device's own
+#endif
+  int64_t ahead_ = 0;   // the game's clock less the wall's
+  uint64_t clock_ = 0;  // the game's clock last returned
 
   bool want_record_ = false, want_stop_ = false;
   bool held_record_ = false;  // begun by a key that is held
@@ -179,7 +189,8 @@ class ControlsDeck {
   input::ControlsFile tape_;
   std::vector<uint8_t> state_;
   input::ControlsPlayer player_;
-  std::optional<input::MoveScript> script_;  // instead of the tape, whose `start` is its head
+  std::optional<input::ControlsFollow> follow_;  // the player steered back to the recorded way
+  std::optional<input::MoveScript> script_;      // instead of the tape, whose `start` is its head
   input::MoveRunner runner_;
   std::optional<input::ControlsLog> log_;
   std::string holding_;

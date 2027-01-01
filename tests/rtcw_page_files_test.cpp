@@ -64,9 +64,11 @@ TEST(the_campaign_names_its_own_bar_and_no_match_gear) {
 
 // Nobody knows who will join a match being played: both sides' men and the match's gear go along.
 TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
-  const auto live = cl::kRtcwPageFiles.figures;
-  for (const char* n : {"models/players/multi/", "models/players/multi_axis/",
-                        "models/multiplayer/", "sound/multiplayer/", "ui_mp/hud.menu"})
+  const auto men = cl::kRtcwPageFiles.figures;
+  for (const char* n : {"models/players/multi/", "models/players/multi_axis/"})
+    CHECK_MSG(std::ranges::find(men, n) != men.end(), n);
+  const auto live = cl::kRtcwPageFiles.match;
+  for (const char* n : {"models/multiplayer/", "sound/multiplayer/", "ui_mp/hud.menu"})
     CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
   CHECK(std::ranges::find(live, "ui/hud.menu") == live.end());
 }
@@ -74,10 +76,11 @@ TEST(a_live_match_has_both_sides_and_the_matchs_gear_before_anyone_is_in_it) {
 // The guns on their stands, the barrels, the doors' and the breaking walls' sounds are named by no
 // map: a recording lists the ones its server took up, a live match's page has to bring them all.
 TEST(a_live_match_brings_what_a_map_places_without_naming_its_file) {
-  const auto live = cl::kRtcwPageFiles.figures;
+  const auto live = cl::kRtcwPageFiles.match;
   const std::vector<std::string> recorded = named({"multi"});
-  for (const char* n : {"models/mapobjects/weapons/", "models/furniture/barrel/",
-                        "models/furniture/chair/", "sound/movers/", "sound/world/glassbreak.wav"}) {
+  for (const char* n :
+       {"models/mapobjects/weapons/", "models/furniture/barrel/", "models/furniture/chair/",
+        "sound/movers/", "sound/world/glassbreak.wav", "sound/scenaric/assault/big_gate2.wav"}) {
     CHECK_MSG(std::ranges::find(live, n) != live.end(), n);
     CHECK_MSG(!holds(recorded, n), n);
   }

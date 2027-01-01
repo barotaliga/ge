@@ -8,11 +8,13 @@
 // ge:skill net replay testing
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "replay/commands.hpp"
+#include "replay/stream.hpp"
 #include "rtcw_watched.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
@@ -59,6 +61,13 @@ TEST(a_recorded_match_plays_back_as_each_player_was_shown_it) {
     live.push_back(stepped ? w.views(seats) : live.back());
   }
   gs::record_finish(rec, w.server);
+
+  // Its opening names the game, not the program that served it; one of an older build still plays.
+  ge::replay::StreamReader opening;
+  CHECK_MSG(ge::replay::read_stream_header(rec.bytes, opening, error), error);
+  CHECK_MSG(opening.header.game == "rtcw", opening.header.game);
+  CHECK(cn::rtcw_server_game().plays_recording_of("sesv"));
+  CHECK(!cn::rtcw_server_game().plays_recording_of("quake3"));
 
   gs::Playback pb;
   CHECK_MSG(gs::playback_open(pb, cn::rtcw_server_game(), rec.bytes, error), error);
@@ -132,16 +141,17 @@ TEST(an_entity_for_one_player_is_in_his_view_alone) {
 }
 
 TEST(a_watched_player_is_where_he_stands_and_the_fallen_who_wait_have_no_body) {
-  cn::RtcwTvState m;
+  cn::RtcwWatched watched;
+  auto& m = std::get<cn::RtcwTvState>(watched);
   m.players[5].present = true;
   gc::RtcwPlayerState& ps = m.players[5].state;
   ps.origin[0] = 64;
   ps.velocity[1] = -32;
   ps.view_angles[1] = 90;
   ps.stats[gc::kRtcwStatHealth] = 80;
-  const auto place = [&m](int slot) {
+  const auto place = [&watched](int slot) {
     sv::WatchPlace out;
-    cn::rtcw_watch_place()(&m, slot, out);
+    cn::rtcw_watch_place()(&watched, slot, out);
     return out;
   };
   CHECK(place(5).in && place(5).alive && place(5).origin.x == 64 && place(5).velocity.y == -32 &&

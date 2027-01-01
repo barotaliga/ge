@@ -498,6 +498,13 @@ struct MainLate {
 };
 
 // run_main's state the stages read and change, by reference, and its calls.
+// The films played in the window (main_movie.cpp).
+struct WindowFilms;
+struct WindowFilmsDeleter {
+  void operator()(WindowFilms* f) const;
+};
+using WindowFilmsPtr = std::unique_ptr<WindowFilms, WindowFilmsDeleter>;
+
 struct MainRun {
   MainEarly& early;
   MainLate& late;
@@ -554,7 +561,8 @@ struct MainRun {
   ge::server::RouterKeep& router;
   ge::platform::DevicesPtr& devices;
   ge::platform::ControlsDeck&
-      deck;  // the player's controls recorded and played (main_controls.cpp)
+      deck;               // the player's controls recorded and played (main_controls.cpp)
+  WindowFilmsPtr& films;  // the films (main_movie.cpp)
   uint64_t& frame_start_ns;
   double& game_t;
   ge::gpu::FrameGate& gate;
@@ -816,6 +824,13 @@ std::string setup_note(MainRun& r);  // SELECT GAME's note with no game open: a 
 // The player's controls recorded and played back (main_controls.cpp): what the window answers the
 // deck's questions with (platform/controls_deck.hpp). `stages`: the frame's state, once it is set.
 ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stages);
+
+// The films (main_movie.cpp): the movie_ commands, for a `stages` set later; each frame a film's
+// picture in place of the game's (true: the frame is drawn, or a video takes it); all closed
+// before the GPU goes.
+WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages);
+bool films_frame(MainRun& r, double t, double wall);
+void close_films(WindowFilms& films, ge::platform::AudioOut* speaker);
 
 // Discord (main_discord.cpp): its settings, and each frame what is played told and a friend joined.
 void wire_discord(MainEarly& early);

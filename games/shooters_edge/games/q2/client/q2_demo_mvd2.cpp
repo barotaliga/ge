@@ -697,6 +697,7 @@ struct Mvd2ToQ2 final : ConvertStream {
       // The view's player: the one asked for, or the lowest playing once anyone plays.
       int want = c.options.pov;
       if (want == -1) want = pov >= 0 && !b.level ? pov : lowest_playing();
+      if (want < 0 && c.options.nobody) want = 0;
       if (want >= r.max_clients) want = -2;
       if (want != pov) {
         pov = want;
@@ -704,7 +705,7 @@ struct Mvd2ToQ2 final : ConvertStream {
       }
       if (pov < 0) continue;
       // A view starts once its player is in the game; after that he may leave and come back.
-      if (signon && !r.now.players[size_t(pov)].in) continue;
+      if (signon && !c.options.nobody && !r.now.players[size_t(pov)].in) continue;
       blocks.clear();
       const bool fresh = signon;
       if (signon) write_signon(c);
@@ -759,21 +760,24 @@ bool mvd2_view_has(const DemoConvert& c, int slot) {
 
 bool mvd2_view(std::span<const uint8_t> bytes, int slot, std::vector<uint8_t>& out,
                std::string& error, bool player_stats) {
-  DemoConvert c;
   ConvertOptions o;
   o.pov = slot;
   o.player_stats = player_stats;
-  if (!convert_begin(c, DemoFormat::q2_multiview, DemoFormat::q2, o, error)) return false;
-  convert_feed(c, bytes);
-  convert_end(c);
-  out.clear();
-  if (!convert_take(c, out, error)) return false;
-  if (c.notes.frames == 0) {
-    error = slot >= 0 ? "player " + std::to_string(slot) + " is not in the recording's game"
-                      : "no one plays in the recording";
-    return false;
+  // The lowest slot of a recording nobody is in: read again as the empty level it is.
+  for (const bool nobody : {false, true}) {
+    DemoConvert c;
+    o.nobody = nobody;
+    if (!convert_begin(c, DemoFormat::q2_multiview, DemoFormat::q2, o, error)) return false;
+    convert_feed(c, bytes);
+    convert_end(c);
+    out.clear();
+    if (!convert_take(c, out, error)) return false;
+    if (c.notes.frames > 0) return true;
+    if (slot >= 0) break;
   }
-  return true;
+  error = slot >= 0 ? "player " + std::to_string(slot) + " is not in the recording's game"
+                    : "no one plays in the recording";
+  return false;
 }
 
 bool mvd2_follow(Demo& d, int slot, std::string& error) {
