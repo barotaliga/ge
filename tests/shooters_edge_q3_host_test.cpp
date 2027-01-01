@@ -93,3 +93,30 @@ TEST(a_word_that_is_no_protocol_mode_is_refused_with_the_settings_name) {
   CHECK(!cn::q3_host_open(host, socket, config, error));
   CHECK(error.find("sv_protocol") != std::string::npos);
 }
+
+// The first packet to a server whose program is not known: a community server program reads a
+// second word after `getchallenge` as the name of the client's game and turns the client away.
+TEST(our_client_asks_a_server_for_the_link_in_one_word) {
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport there, here;
+  const ge::net::Address server = ge::net::sim_address(0, 27960);
+  CHECK(ge::net::open_sim_transport(there, net, server));
+  CHECK(ge::net::open_sim_transport(here, net, ge::net::sim_address(1, 27961)));
+  cn::Q3Join join;
+  cn::q3_join_start(join, here, {}, server, true, 7, 0);
+  std::string heard;
+  for (int64_t us = 0; us <= 1'000'000 && heard.empty(); us += 50'000) {
+    ge::net::sim_advance(net, us);
+    cn::q3_join_frame(join, us);
+    cn::q3_join_flush(join, us);
+    uint8_t bytes[2048];
+    ge::net::Address from;
+    const int size = ge::net::transport_receive(there, bytes, sizeof bytes, from, us);
+    if (size > 4) heard.assign(reinterpret_cast<const char*>(bytes) + 4, size_t(size) - 4);
+  }
+  const std::string asked = "getchallenge native" + std::to_string(cn::kNativeVersion);
+  CHECK_MSG(heard == asked, heard);
+  // The ask as it once was is still understood.
+  CHECK(cn::gen3_host_detail::asked_version("native 8") == 8);
+  CHECK(cn::gen3_host_detail::asked_version("native8") == 8);
+}

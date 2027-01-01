@@ -100,7 +100,7 @@ Q3HostTrialReport run_q3_host_trial(const Q3HostTrialOptions& options) {
                   options.seed * 104729ull + uint64_t(c), 0);
     // A client of another version asks with that version's number.
     if (told.other_version)
-      peer.join.end.config.ask = "native " + std::to_string(kNativeVersion + 1);
+      peer.join.end.config.ask = "native" + std::to_string(kNativeVersion + 1);
   }
   const auto peer_at = [&](const gn::Address& address) -> int {
     for (int c = 0; c < count; c++)

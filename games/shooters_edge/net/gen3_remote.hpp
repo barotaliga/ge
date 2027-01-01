@@ -284,16 +284,18 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   // Recorded commands played back are sent each on its own, however short.
   const int32_t in_game = r.by_picture ? 1 : G::kMoveGapMs;
   const int32_t gap = end.stage == Stage::active ? in_game : kLoadingMoveMs;
-  // While the window fetches the level's map itself it makes no move, so the server holds the
-  // player out of the level; it hears from the window all the same.
-  const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running ||
-                            q.sites.fetch.state == ge::shooter::MapRepoState::running;
+  // While the window fetches what the level needs it makes no move, so the server holds the
+  // player out of the level; it hears from the window all the same. Nor before the proof a
+  // server that checks packs waits for: it would put the player out.
+  const bool fetching = !q.fetching.empty() || end.proof_owed ||
+                        q.repo.state == ge::shooter::MapRepoState::running ||
+                        q.sites.fetch.state == ge::shooter::MapRepoState::running;
   // Nor on the step a level is told: what the window lacks of it is settled below, and a move
   // sent first would put the player in the level before its map is in.
   const bool level_told = std::any_of(end.events.begin(), end.events.end(), [](const auto& e) {
     return e.kind == ge::gen3::ClientEvent::Kind::game_state;
   });
-  if (end.stage >= Stage::primed && !r.standing && !fetching_map && !level_told &&
+  if (end.stage >= Stage::primed && !r.standing && !fetching && !level_told &&
       now_ms - q.move_ms >= gap) {
     q.move_long_ms = now_ms - q.move_ms;
     q.move_ms = now_ms;
@@ -301,7 +303,7 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
     q.move_time = move.server_time;
     ge::gen3::client_move(end, move, now_ms);
     r.taps = 0;
-  } else if (r.standing || fetching_map) {
+  } else if (r.standing || fetching) {
     ge::gen3::client_idle(end, now_ms);
   }
 }
@@ -367,7 +369,7 @@ void take_events(Remote& r, typename G::State& q, Gen3Over& over, std::vector<st
     } else if (e.kind == Kind::printed) {
       say_lines(e.text, said);
     } else if (e.kind == Kind::dropped) {
-      over.dropped = e.text;
+      over.dropped = e.text + gen3_unproved_words(G::kPacks, r, system, q.loading, e.text);
       over.gone = true;
       over.banner = e.broken;
     } else if (e.kind == Kind::game_state) {
@@ -383,6 +385,28 @@ void take_events(Remote& r, typename G::State& q, Gen3Over& over, std::vector<st
     }
   }
   end.events.clear();
+}
+
+// What a server still asked says to it, told once a wording: it is full, it wants a password (the
+// join goes on asking, as the server may yet let the player in). Or that none has come at all.
+template <class EG>
+void tell_waiting(const Remote& r, Gen3Join<EG>& join, const std::string& refused,
+                  std::vector<std::string>& said) {
+  constexpr int kSilentAsks = 4;
+  std::string words = refused;
+  while (!words.empty() && (words.back() == '\n' || words.back() == ' ')) words.pop_back();
+  if (!words.empty() && words != join.answered) {
+    join.answered = words;
+    said.push_back(r.server_name + " answers: " + words);
+    said.push_back("Still asking to join. To stop, type disconnect.");
+  }
+  if (join.silence_told || join.dialling || join.end.stage != ge::gen3::ClientStage::asking ||
+      !join.answered.empty() || join.end.tries <= kSilentAsks)
+    return;
+  join.silence_told = true;
+  said.push_back(
+      r.server_name +
+      " has not answered yet. It may be down, or the address may be wrong. Still asking.");
 }
 
 // The stage told on: the shared remote's, and a line when it is news. True when the join is over
@@ -515,6 +539,7 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
   // The window's packs as they are when a level is told: a game started straight onto a server
   // joins before its files are open and handed over, and would prove to a server that checks them
   // that it has none.
+  cc.prove_later = true;  // once nothing the level needs is left to fetch (gen3_ask_packs)
   cc.packs_for = [&r](std::string_view, ge::gen3::PackList& packs) {
     if (r.packs_from == nullptr) return;
     packs.packs = ge::gen3::packs_mounted(G::kPacks, *r.packs_from);
@@ -639,6 +664,7 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
     over.banner = false;
   }
   if (q.join->failed) over.gone = true;
+  if (!over.gone) d::tell_waiting(r, *q.join, over.refused, said);
   if (d::tell_stage<G>(r, q, over, said)) {
     remote_disconnect(r);
     return RemoteStep::dropped;

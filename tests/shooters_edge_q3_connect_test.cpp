@@ -48,6 +48,14 @@ TEST(each_step_says_what_is_awaited_and_how_often_it_was_asked) {
   shown.step = Step::connection;
   shown.asked = 1;
   CHECK(at(client::q3_connect_lines(shown), Place::centre, 128) == "Awaiting connection...1");
+  shown.answer = "Server is full";
+  CHECK(at(client::q3_connect_lines(shown), Place::centre, 192) == "Server is full");
+  shown.answer = "This server wants a password that only the people who play here every week know";
+  lines = client::q3_connect_lines(shown);
+  CHECK(lines.size() == 4);
+  CHECK(at(lines, Place::centre, 192) == "This server wants a password that only the");
+  CHECK(at(lines, Place::centre, 216) == "people who play here every week know");
+  shown.answer.clear();
   shown.step = Step::level;
   lines = client::q3_connect_lines(shown);
   CHECK(at(lines, Place::centre, 128) == "Awaiting gamestate...");

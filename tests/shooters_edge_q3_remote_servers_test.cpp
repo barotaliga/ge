@@ -493,6 +493,113 @@ TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {
   remote_disconnect(s.remote);
 }
 
+// The server's words to the handshake reach the player while the window goes on asking, each once.
+TEST(a_server_that_lets_nobody_in_is_heard_while_it_is_asked) {
+  Session s;
+  if (!s.open(game_folder("ge_q3_remote_password"), true)) return;
+  CHECK(q3_dedicated_game().console(s.server.state, "g_password sesame"));
+  s.run(12);
+  CHECK(s.remote.active && s.new_levels == 0);
+  const auto told = std::count_if(s.said.begin(), s.said.end(), [](const std::string& line) {
+    return line.find(" answers: ") != std::string::npos;
+  });
+  CHECK_MSG(told == 1, std::to_string(told));
+  shooters_edge::client::JoinShown shown;
+  CHECK(s.remote.join_shown && s.remote.join_shown(shown) && !shown.answer.empty());
+  remote_disconnect(s.remote);
+
+  // A server that says nothing: told once.
+  Session quiet;
+  quiet.hops = false;
+  if (!quiet.open(game_folder("ge_q3_remote_silent"), true)) return;
+  std::vector<std::string> said;
+  remote_start(quiet.remote, quiet.mine, gn::sim_address(7, kPortQ3), JoinConfig{});
+  for (int i = 0; i < 2500; i++) (void)remote_step(quiet.remote, 0.01, said);
+  CHECK(std::count_if(said.begin(), said.end(), [](const std::string& line) {
+          return line.find("has not answered yet") != std::string::npos;
+        }) == 1);
+  remote_disconnect(quiet.remote);
+}
+
+// A server that checks packs hears the window's proof after what it lacks has come, not before:
+// the client's game itself is in the pack being fetched, so a proof sent first puts the player out.
+TEST(a_checking_servers_own_program_is_fetched_before_the_window_proves_its_packs) {
+  const fs::path there = game_folder("ge_q3_remote_late_sv", true);
+  const fs::path here = game_folder("ge_q3_remote_late_cl", true);
+  std::vector<uint8_t> filler(64 * 1024);  // some seconds of blocks, not one
+  for (size_t i = 0; i < filler.size(); i++) filler[i] = uint8_t(i * 31);
+  write_pack(there / "baseq3" / "zz-game.pk3", stored_zip({{"vm/cgame.qvm", text("the newer game")},
+                                                           {"vm/ui.qvm", text("the newer menus")},
+                                                           {"filler.bin", filler}}));
+  for (const bool fetches : {true, false}) {
+    Session s;
+    s.window_base = here;
+    s.sends_files = true;
+    s.remote.setting = [&](const std::string& name) {
+      return name == "cl_allowdownload" ? std::string(fetches ? "1" : "0") : std::string();
+    };
+    s.remote.keep_pack = [&](const std::string& name, std::span<const uint8_t> bytes,
+                             std::string& why) {
+      return keep_fetched_pack(s.files, name, bytes, why);
+    };
+    fs::remove(here / "baseq3" / "zz-game.pk3");
+    if (!s.open(there, true)) return;
+    s.run(10);
+    CHECK_MSG(s.remote.active == fetches, s.remote.why);
+    CHECK(q3_dedicated_serve(s.server.state).host.end.unpure == (fetches ? 0 : 1));
+    CHECK(fs::exists(here / "baseq3" / "zz-game.pk3") == fetches);
+    if (!fetches)
+      CHECK_MSG(s.remote.why.find("wants baseq3/zz-game.pk3") != std::string::npos &&
+                    s.remote.why.find("Set cl_allowdownload to 1") != std::string::npos,
+                s.remote.why);
+    remote_disconnect(s.remote);
+  }
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
+}
+
+// Put out for one of the game's own packs, which no server sends: named, with where it is from.
+TEST(a_player_without_the_games_last_update_is_told_to_install_it) {
+  const fs::path there = game_folder("ge_q3_remote_update_sv", true);
+  const fs::path here = game_folder("ge_q3_remote_update_cl", true);
+  write_pack(there / "baseq3" / "pak8.pk3", stored_zip({{"vm/cgame.qvm", text("the updated game")},
+                                                        {"vm/ui.qvm", text("the updated menus")}}));
+  Session s;
+  s.window_base = here;
+  if (!s.open(there, true)) return;
+  s.run(5);
+  CHECK(!s.remote.active);
+  CHECK_MSG(s.remote.why.find("wants baseq3/pak8.pk3") != std::string::npos &&
+                s.remote.why.find("last update (1.32)") != std::string::npos,
+            s.remote.why);
+  ge::test::clear_dir(there);
+  ge::test::clear_dir(here);
+}
+
+// A mod's pack has no folder in a game started without the mod: not fetched, and the player told
+// how to start it.
+TEST(a_mods_pack_is_not_fetched_into_a_game_without_the_mod) {
+  const fs::path here = game_folder("ge_q3_remote_mod_cl");
+  gc::content::SearchPath files;
+  std::string why;
+  CHECK_MSG(
+      gc::content::open_game_dir(here.string(), "", files, why, *gc::content::find_profile("q3")),
+      why);
+  Remote r;
+  r.packs_from = &files.vfs;
+  const std::string system =
+      "\\sv_pure\\1\\sv_referencedPaks\\77\\sv_referencedPakNames\\arena9/zz-mod\\fs_game\\arena9";
+  const std::string words =
+      gen3_unproved_words(kQ3PackGame, r, system, "hall", "Unpure client detected.");
+  CHECK_MSG(words.find("plays the mod arena9") != std::string::npos &&
+                words.find("MODS") != std::string::npos,
+            words);
+  CHECK(gen3_unproved_words(kQ3PackGame, r, system, "hall", "Server is full.").empty());
+  CHECK(gen3_remote_detail::folder_open(r, "baseq3/x.pk3") &&
+        !gen3_remote_detail::folder_open(r, "arena9/zz-mod.pk3"));
+  ge::test::clear_dir(here);
+}
+
 TEST(with_downloads_off_a_level_the_game_lacks_ends_the_join_naming_the_setting) {
   const fs::path there = game_folder("ge_q3_remote_nodl_sv");
   const fs::path here = game_folder("ge_q3_remote_nodl_cl");
