@@ -450,6 +450,7 @@ EM_JS(int, ge_web_attach, (const char* selector, int play), {
   c.addEventListener("pointermove", at);
   c.addEventListener(
       "pointerdown", function(e) {
+        clearTimeout(g.lifted);
         at(e);
         g.b = 1;
         c.focus();
@@ -460,9 +461,16 @@ EM_JS(int, ge_web_attach, (const char* selector, int play), {
         }
       });
   window.addEventListener("pointerup", function() { g.b = 0; });
+  // A lifted finger leaves at once, before the game has looked: its place stays a while, so a tap
+  // brings the play bar up as a moved mouse does.
   c.addEventListener(
-      "pointerleave", function() {
-        if (!g.b) g.x = g.y = -1;
+      "pointerleave", function(e) {
+        if (g.b) return;
+        const gone = function() { g.x = g.y = -1; };
+        if (e.pointerType == "touch")
+          g.lifted = setTimeout(gone, 2500);
+        else
+          gone();
       });
   c.addEventListener(
       "mousedown", function(e) {

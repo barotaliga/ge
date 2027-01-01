@@ -127,7 +127,7 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
          "function room(){var low=v.clientHeight<" +
          std::to_string(kLowPicture) +
          ";v.classList.toggle(\"low\",low);"
-         "Module.geRoom=low||top?0:(k.offsetWidth+12)/Math.max(1,v.clientWidth);}"
+         "Module.geRoom=low||top?0:.02+(k.offsetWidth+12)/Math.max(1,v.clientWidth);}"
          "var see=new ResizeObserver(room);see.observe(v);see.observe(k);"
          "function wake(e){if(document.pointerLockElement==c)return;"
          // A thumb that plays is no hand that looks for a button, but at the picture's top.
