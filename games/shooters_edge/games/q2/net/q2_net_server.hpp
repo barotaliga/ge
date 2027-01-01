@@ -69,6 +69,7 @@
 
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
+#include "replay/watched_wire.hpp"
 #include "server/bans.hpp"
 #include "server/cmdfilter.hpp"
 #include "server/idle.hpp"
@@ -235,6 +236,7 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool antilag_cover = false;  // sv_antilag_cover: nobody is hit behind the cover he has reached
   // sv_teaminfo: players are told of their teammates (spectators of every player either way).
   bool team_info = false;
+  bool demo_inputs = true;  // sv_demo_inputs: a spectator's client may ask for commands
   bool antilag_interp = false;
   bool allow_download = true, allow_players = true, allow_models = true, allow_sounds = true;
   bool allow_maps = true, allow_textures = true, allow_pics = true, allow_others = false;
@@ -341,10 +343,13 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   TalkState talk;                    // its voice's target, mutes (voice_route.hpp)
   std::vector<uint8_t> voice_out;    // voices relayed to it this tick (svc 121 each), unreliable
   int64_t voice_in = 0, voice_heard = 0;  // its voice messages taken; voices relayed to it
-  bool told_back = false;                 // agreed the items coming back (`*ge_ext` bit 512)
-  bool told_arsenal = false;              // agreed its weapons and ammunition (`*ge_ext` bit 4096)
-  bool told_map_pack = false;             // agreed the map's pack named (`*ge_ext` bit 32768)
-  std::vector<uint8_t> arsenal_sent;      // the arsenal's message last sent (empty: none yet)
+  // Agreed the commands of the player he follows watching (`*ge_ext` bit 1048576), and those owed.
+  bool told_watched = false;
+  ge::replay::WatchedSender watched;
+  bool told_back = false;             // agreed the items coming back (`*ge_ext` bit 512)
+  bool told_arsenal = false;          // agreed its weapons and ammunition (`*ge_ext` bit 4096)
+  bool told_map_pack = false;         // agreed the map's pack named (`*ge_ext` bit 32768)
+  std::vector<uint8_t> arsenal_sent;  // the arsenal's message last sent (empty: none yet)
   // THE TEAM'S LINES (games/q2/server/q2_team_info.hpp): the network's time they were last sent,
   // and each slot's line as sent, so a line goes again only when it changed.
   double team_told = -1e9;
@@ -521,6 +526,20 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
 void q2_net_antilag(Q2NetServer& s);
 // One host tick at the network's time.
 void q2_net_frame(Q2NetServer& s, int64_t now_us);
+
+// The weapons a command names (`PlayerCommand::weapon`, `fired`: 1 the first), in SqWeapon's order.
+inline constexpr const char* kQ2CommandWeapons =
+    "blaster shotgun super_shotgun machinegun chaingun grenade_launcher rocket_launcher "
+    "hyperblaster railgun bfg hand_grenade ion_ripper phalanx trap chainfist etf_rifle "
+    "prox_launcher plasma_beam disruptor tesla q1_axe q1_shotgun q1_super_shotgun q1_nailgun "
+    "q1_super_nailgun q1_grenade_launcher q1_rocket_launcher q1_lightning q3_gauntlet "
+    "q3_machinegun q3_shotgun q3_grenade_launcher q3_rocket_launcher q3_lightning q3_railgun "
+    "q3_plasma q3_bfg";
+// Their buttons, bit 0 up.
+inline constexpr const char* kQ2CommandButtons = "attack use bit2 bit3 bit4 bit5 bit6 any";
+// The commands the rules ran in the last frame, each with the weapon in hand, appended to `out`.
+void q2_ran_commands(const shooters_edge::server::RulesRunner& rules,
+                     std::vector<ge::replay::PlayerCommand>& out);
 
 // The arsenal's message (svc 118 after its id, to a client that agreed `*ge_ext` bit 4096): the
 // weapons `body` holds as a 32-bit mask by kSqWeapons' row (the rows past 32 below), the count of

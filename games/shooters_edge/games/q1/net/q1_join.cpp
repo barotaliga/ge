@@ -665,6 +665,8 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     for (size_t i = 0; i < ents.size() && i < r.ents_new.size(); i++)
       ents[i].origin = r.ents_new[i].origin;
   }
+  if (d.state.following)
+    d.state.watched.at = qj.end.players[static_cast<size_t>(d.state.player)].origin;
   predict_others(r, draw_s);
   sh::Vec3f now;
   // The movers the last step's prediction ran over: the newest command predicted from the old

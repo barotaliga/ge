@@ -6,6 +6,8 @@
 // ge:keywords q2 dm2 frame playerinfo packetentities configstring baseline sound varint
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_demo_q2_test.cpp
+#include <cmath>
+
 #include "shooters_edge/client/view/head_knocks.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_dm2_internal.hpp"
 #include "shooters_edge/games/q2/client/q2_own_kick.hpp"
@@ -426,10 +428,11 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
   s.teleport_bit = ext_of(s.protocol) > 0 ? (v.rdflags & 16) != 0 : (v.pm_flags & 128) != 0;
   if (static_cast<size_t>(s.player) < s.players.size()) {
     DemoEntity& me = s.players[static_cast<size_t>(s.player)];
-    me.present = true;
     me.origin = {static_cast<float>(v.origin[0]) * 0.125f, static_cast<float>(v.origin[1]) * 0.125f,
                  static_cast<float>(v.origin[2]) * 0.125f};
-    me.angles = s.angles;
+    // His body's own turn as sent; with none sent, the lean the game gives one who looks so.
+    if (!me.present) me.angles = {std::remainder(s.angles.x, 360.0f) / 3, s.angles.y, 0};
+    me.present = true;
     me.weapon_frame = v.gun_frame;
     s.eye = me.origin;
     s.eye.x += static_cast<float>(v.offset[0]) * 0.25f;

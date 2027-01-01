@@ -84,6 +84,7 @@ enum : uint8_t {
   kGeMatch = 114,       // and the match's phase (net/ge_ext.hpp)
   kGeMatchKept = 116,   // the same as recordings hold it; never sent (a frame's id, q2_proto_in)
   kGeScores = 115,      // and every player's frags (net/ge_ext.hpp)
+  kGeWatched = 112,     // and the commands of the player followed (net/ge_ext.hpp)
 };
 
 // The settings strings' ranges: protocol 34's, and the extended limits' (3434 to 3436), whose

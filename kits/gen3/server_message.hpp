@@ -68,6 +68,10 @@ namespace ge::gen3 {
 
 constexpr uint8_t kSvcNop = 1, kSvcGameState = 2, kSvcConfigString = 3, kSvcBaseline = 4,
                   kSvcServerCommand = 5, kSvcDownload = 6, kSvcSnapshot = 7, kSvcEnd = 8;
+// BEHIND THE END, where a stock client no longer reads: the commands of the player a spectator
+// follows, to a client whose user info asked (`watch_commands 1`): a short length and a packet of
+// replay/watched_wire.hpp.
+constexpr uint8_t kSvcWatched = 112;
 
 constexpr int kConfigStrings = 1024;
 constexpr size_t kGameStateChars = 16000;  // every config string with its end, and one byte
@@ -184,6 +188,7 @@ struct MessageNews {
   // Fields its deltas sent as changed that read as what they were (BitReader): a message with any
   // cannot be written again to the same bytes from what was read.
   uint32_t unchanged_sends = 0;
+  std::vector<uint8_t> watched;  // what `kSvcWatched` brought; empty: nothing
 };
 
 // One message (sequence `sequence`, the channel's or a recording block's) read into `stream`.
@@ -217,6 +222,7 @@ struct SnapshotOut {
   std::span<const uint8_t> areas;
   const typename Records::Player* player = nullptr;
   std::span<const typename Records::Entity> entities;
+  std::span<const uint8_t> watched = {};  // sent behind the message's end (`kSvcWatched`)
 };
 template <class Records>
 void write_snapshot(BitWriter& w, const SnapshotOut<Records>& to, const SnapshotOut<Records>* from,
