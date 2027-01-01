@@ -303,9 +303,10 @@ std::string found_text(const Found& f, int number) {
   std::vector<std::string> facts = {f.in->title};
   for (std::string word : {r.map, r.mode, day_of(r), length_of(r), plain(r.event)})
     if (!word.empty()) facts.push_back(std::move(word));
-  facts.push_back(f.site.empty()
-                      ? "here: " + r.path
-                      : (r.folder.empty() ? "" : r.folder + "/") + r.name + " at " + f.shown);
+  if (f.how > 1) facts.push_back("(by " + std::string(fits(f.how)) + ")");
+  std::string where = f.site.empty() ? "here: " + r.path : r.name;
+  if (!f.site.empty() && !r.folder.empty()) where = r.folder + "/" + where;
+  facts.push_back(where);
   for (const std::string& word : facts) out += "  " + word;
   return out + "\n";
 }
