@@ -241,6 +241,7 @@ bool make_face(const Skin& skin, const Marks& marks, Face& face, std::string& er
   const Spots s = spots_of(face);
   const Vec3 held[4] = {s.eye[0], s.eye[1], s.mouth, s.chin};
   for (int i = 0; i < 4; i++) face.hold[i] = land(face, held[i]);
+  lay_inside(face, {}, face.rest);
   if (!marks.opens) {
     face.half.assign(face.rest.at.size(), 0);
     return true;

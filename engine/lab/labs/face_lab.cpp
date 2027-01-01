@@ -11,7 +11,6 @@
 // ge:skill labs movie
 // ge:test tests/face_test.cpp
 #include <algorithm>
-#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -92,20 +91,23 @@ bool mixed(std::string_view text, gf::Expression& e, std::string& wrong) {
     text.remove_prefix(std::min(word.size() + 1, text.size()));
     double k = 1;
     if (const size_t c = word.find(':'); c != word.npos) {
-      const std::string_view n = word.substr(c + 1);
-      if (std::from_chars(n.data(), n.data() + n.size(), k).ptr != n.data() + n.size())
-        return wrong = word, false;
+      if (!gf::read_number(word.substr(c + 1), k)) return wrong = word, false;
       word = word.substr(0, c);
     }
-    if (const gf::Named* n = gf::expression(word)) {
+    // "left lid", "right brow": one side of a part there are two of.
+    const int only = word.starts_with("left ") ? 0 : word.starts_with("right ") ? 1 : -1;
+    const std::string_view asked = word;
+    if (only >= 0) word.remove_prefix(word.find(' ') + 1);
+    if (const gf::Named* n = gf::expression(word); n && only < 0) {
       e = gf::add(e, n->full, k);
       continue;
     }
     const auto parts = gf::parts();
     const auto p =
         std::find_if(parts.begin(), parts.end(), [&](const gf::Part& q) { return q.name == word; });
-    if (p == parts.end()) return wrong = word, false;
-    for (int i = 0; double* d = p->of(e, i); i++) *d += k;
+    if (p == parts.end() || (only >= 0 && !p->pair)) return wrong = asked, false;
+    for (int i = 0; double* d = p->of(e, i); i++)
+      if (only < 0 || i == only) *d += k;
   }
   e = gf::held(e);
   return true;

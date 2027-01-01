@@ -77,9 +77,11 @@ struct Patch {
   std::vector<float> uv;           // two a corner
   std::vector<uint32_t> indices;   // the whole model's triangles, the face's cut fine
   std::vector<uint32_t> triangle;  // which of the model's triangles each came from
-  // What the paint has no picture of: the inside of an open mouth, and the balls of eyes opened
-  // wide. Corners kept the same way, three bytes of colour each. Empty with the lips together and
-  // the eyes as painted.
+  // What the paint has no picture of: the inside of an open mouth, and for each eye its lashes when
+  // shut and its ball when opened wide, turned well aside or open while the other winks. Corners
+  // kept the same way, three bytes of colour each. For one face always as many corners, in the same
+  // order, with the same colours and triangles, `Face::rest` included: what does not show is folded
+  // onto one point under the skin. So a game can take all but the places once.
   std::vector<Landing> inside;
   std::vector<uint8_t> inside_rgb;
   std::vector<uint32_t> inside_indices;

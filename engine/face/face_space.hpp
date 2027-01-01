@@ -42,4 +42,7 @@ Landing land(const Face& f, const Vec3& p);
 // Where that is at rest, without its push.
 Vec3 landed_at(const Face& f, const Landing& l);
 
+// `Patch::inside` for an expression: what shows laid out, the rest folded away.
+void lay_inside(const Face& f, const Expression& e, Patch& out);
+
 }  // namespace ge::face
