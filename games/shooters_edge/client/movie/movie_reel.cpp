@@ -445,7 +445,8 @@ ge::render::FrameView MovieReel::first_view(const Open& o) {
 
 // One wanted now that is still being loaded: its thread let finish, and its world read again.
 void MovieReel::settle(Open& o) {
-  if (o.job.valid()) o.job.get();  // a recording it could not read says so when it is read
+  // A recording it could not read says so when it is read.
+  if (o.job.valid()) static_cast<void>(o.job.get());
   if (!std::exchange(o.ahead, false)) return;
   if (o.world != nullptr) return settle_world(*o.world);
   if (o.made.world.valid()) o.made.world.wait();
