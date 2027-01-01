@@ -455,12 +455,18 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, c
   };
   const std::string only = picked_game(spec, target);  // "" on a hub of one game
   std::vector<Row> rows;
-  size_t servers = 0;
+  size_t servers = 0, bots = 0;
+  int playing = 0;
   for (const HubNode& n : p.nodes) {
     if (!n.have || n.kind != gn::NodeKind::game) continue;
     if (!only.empty() && skin_game(spec, stills, n.status) != only) continue;
     servers++;
-    for (const gn::StatusPlayer& pl : n.status.players) rows.push_back({&pl, &n});
+    for (const gn::StatusPlayer& pl : n.status.players) {
+      rows.push_back({&pl, &n});
+      bots += (pl.flags & gn::kPlayerBot) ? 1 : 0;
+    }
+    const Counts c = counts(n.status);
+    playing += c.people - c.bots;
   }
   std::stable_sort(rows.begin(), rows.end(), [&](const Row& a, const Row& b) {
     const bool ab = a.player->flags & gn::kPlayerBot, bb = b.player->flags & gn::kPlayerBot;
@@ -470,7 +476,10 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, c
     return a.player->score > b.player->score;
   });
   std::string h = head(spec, "Players", true) + nav(spec, "Players") + "<main>";
-  h += "<p class=\"sum\">" + sum_count(rows.size(), " person", " people") + "<span>on</span>" +
+  // Counted as the Servers page counts: a bot plays but is nobody. Who watches is on, not playing.
+  h += "<p class=\"sum\">" + sum_count(rows.size() - bots, " person on", " people on") +
+       "<span class=\"live\"><b>" + std::to_string(playing) + "</b> playing</span>" +
+       (bots > 0 ? sum_count(bots, " bot", " bots") : std::string()) +
        sum_count(servers, " server", " servers") + "</p>";
   h += "<table class=\"players\"><tr><th>name</th><th>doing</th><th>server</th><th>mode</th><th>" +
        html_escape(spec.score) + "</th></tr>";
