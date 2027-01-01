@@ -132,8 +132,7 @@ class DemoSounds {
   // (`player/step*`), 1 a step by the surface under it
   // (shooters_edge/games/q2/defs/q2_footsteps.hpp: the level's
   // `.mat` materials and step sets, read with the level), 2 the default set's; `s_ambient` 0 no
-  // entity's loop, 2 only one with a model, 3 only the listener's own; `cl_hit_markers` under 2 no
-  // `weapons/marker.wav` (the hit's sound).
+  // entity's loop, 2 only one with a model, 3 only the listener's own.
   void switches_from(const ge::classic::Q2FxSwitches* q2) { q2_ = q2; }
   // THE DOPPLER SHIFT (audio/channels.hpp's `set_doppler`): `*strength` (a game's `s_doppler`, 0
   // off; null: off, every game but the one that sets it) at `sound_speed` units a second. A sound

@@ -57,6 +57,7 @@
 #include "shooters_edge/client/chat/place_names.hpp"
 #include "shooters_edge/client/chat/place_seen.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/content/cinematic.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
@@ -535,6 +536,9 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   cl::add_demo_commands(console, bench_ask, play_ask, &early.with_ask);
   cl::hold_host_words(console, early.held_hosts);  // before the configs and the command line
   sn::add_remote_commands(console, remote);
+  remote.ignore.here = [&listen, &remote] {  // the players of his own match, while none is joined
+    return remote.active ? ge::console::ChatRoster{} : cl::listen_roster(listen);
+  };
   remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays

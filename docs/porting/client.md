@@ -49,7 +49,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Footsteps and loops heard | the sounds as sent | `cl_footsteps` 0 and `s_ambient` (`client/demos/demo_sound.hpp`'s `switches_from`) | its own | its own |
 | Sound out of focus | always heard | `s_autofocus` (`platform/window_cvars.hpp`, every game) | the engine's | the engine's |
 | Music | `cd`, `bgmvolume` | `ogg_enable`, `ogg_volume` over the engine's music (`audio/music_console.hpp`) | the arena's track (`games/q3/client/q3_music`) | its own |
-| Hit markers | none | `cl_hit_markers`, `scr_hit_marker_time` on temporary entity 128 (`games/q2/client/q2_bar.cpp`'s `draw_q2_hit_marker`), sent by our server to a client that asks (`*ge_ext` bit 1024) | its own | its own |
+| Hit markers | none in the original; the shared mark (`cl_hit_markers`, `client/hud/hit_mark.hpp`) on `DemoState::hits`, told by our own rules to a client that asks (`*ge_ext` bit 1024, message 118) | the same, on temporary entity 128 | the same, on the player state's count of hits; the game's own beep stands in for the tick (`ClientModule::beeps_on_hit`) | not connected yet |
 | Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`games/q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
 | A download in words | the shell's box over the console, outside classic mode (`client/join/download_box.hpp`); a game tells what comes (`NetModule::remote_fetching`) | the same | its connecting screen | its own |
 | A save's picture | the shell's, for every save written through it (`client/window/save_shot.hpp`), beside the page's rows outside classic mode | the same | the same, on its own page | its own |

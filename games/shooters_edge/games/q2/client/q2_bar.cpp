@@ -23,6 +23,7 @@
 #include "shooters_edge/games/q2/defs/q2_limits.hpp"
 #include "shooters_edge/games/q2/defs/q2_look.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
+#include "shooters_edge/hud/mute_sign.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::client {
@@ -258,26 +259,6 @@ bool q2_world_of(const DemoState& ds, server::RulesWorld& out) {
   return true;
 }
 
-void draw_q2_hit_marker(ge::ui::DrawList& dl, Q2Bar& bar, int64_t hits, int width, int height) {
-  if (hits > bar.hits_seen) bar.hit_at = bar.now;  // a new hit: the fade starts over
-  bar.hits_seen = hits;                            // (fewer: a new recording or a seek back)
-  const float alpha =
-      bar.fx != nullptr ? ge::classic::q2_hit_marker_alpha(*bar.fx, bar.now - bar.hit_at) : 0;
-  if (alpha <= 0 || hidden_2d(bar)) return;
-  const BarPicture* mark = picture(bar, hud::layout_picture_path("marker"));
-  if (mark == nullptr) return;  // the pack has no marker picture: none drawn
-  const auto u = static_cast<float>(q2_bar_scale(bar, width, height));
-  ge::ui::Box b;
-  b.fill = ge::ui::solid({1, 0, 0, alpha});
-  b.rect = {(static_cast<float>(width) - mark->width() * u) / 2,
-            (static_cast<float>(height) - mark->height() * u) / 2, mark->width() * u,
-            mark->height() * u};
-  b.image = &mark->image;
-  b.nearest = mark->k == 1;
-  b.feather = 0;
-  dl.box(b);
-}
-
 void add_q2_turtle(Q2Bar& bar, uint8_t trouble, int width, int height) {
   const int turtle = bar.screen != nullptr ? bar.screen->turtle : 1;
   if (turtle <= 0 || trouble == 0 || hidden_2d(bar)) return;
@@ -302,13 +283,13 @@ bool draw_recorded_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, const DemoState& ds,
                           const ge::hud::CrosshairSettings* crosshair) {
   if (!bar.recorded) bar.recorded = std::make_shared<server::RulesWorld>();
   if (!q2_world_of(ds, *bar.recorded)) return false;
+  bar.muted = ds.muted;
   run_q2_bar(bar, *bar.recorded, ds.player, ds.frames, width, height);
   if (crosshair != nullptr)
     draw_q2_crosshair(dl, bar, *crosshair, width, height, ds.stats[kStatHealth]);
   add_q2_turtle(bar, ds.q2_trouble, width, height);
   add_q2_screen(bar, 0, centre, width, height);
   draw_q2_bar(dl, bar, q2_bar_scale(bar, width, height));
-  draw_q2_hit_marker(dl, bar, ds.hits, width, height);
   return true;
 }
 
@@ -460,6 +441,7 @@ void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t f
   in.height = height / scale;
   in.frame = frame;
   in.self = slot;
+  in.muted = bar.muted;
   if (bar.cross) {
     in.scope_scale = static_cast<float>(bar.cross->size);
     in.scope_x = static_cast<int>(bar.cross->offset[0]);
@@ -630,6 +612,12 @@ bool draw_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, int scale) {
                 static_cast<float>(op.w) * f, static_cast<float>(op.h) * f};
       b.feather = 0;
       dl.box(b);
+      drew = true;
+      continue;
+    }
+    if (op.kind == hud::LayoutOp::Kind::muted) {
+      hud::draw_mute_sign(dl, {static_cast<float>(op.x) * f, static_cast<float>(op.y) * f,
+                               static_cast<float>(op.w) * f, static_cast<float>(op.h) * f});
       drew = true;
       continue;
     }

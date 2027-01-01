@@ -128,6 +128,15 @@ struct TraceHooks {
   void (*statement)(void* ctx, const Vm& vm, int32_t fn, int32_t statement) = nullptr;
 };
 
+// One bytecode function a game wants to know the calls of (a server that reads what a program's
+// damage function did). `enter` sees the parameters in place, `leave` what it changed; a call that
+// ends in a fault never leaves. Costs a compare a call, so it may stay set while a map runs.
+struct Watch {
+  int32_t fn = -1;  // the function's index (-1: none)
+  void (*enter)(Vm& vm) = nullptr;
+  void (*leave)(Vm& vm) = nullptr;
+};
+
 struct Vm {
   const Progs* progs = nullptr;
   std::vector<uint32_t> globals;
@@ -150,6 +159,7 @@ struct Vm {
   const void* native_data = nullptr;  // what they read (native.hpp's NativeOffsets)
   void* user = nullptr;               // the game's, for its builtins
   const TraceHooks* trace = nullptr;  // when set, every hook runs (slower)
+  Watch watch;                        // one function's calls told to the game
 
   // The stacks (sized at creation).
   int depth = 0;

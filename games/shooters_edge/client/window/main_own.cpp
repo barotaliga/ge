@@ -417,6 +417,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                    listen.blows.empty() ? ge::shooter::Vec3f{} : listen.blows.back().from);
     cl::overlay_frame(cl::game_hud(hud, *adapter.game), listen, places, t);  // feed, team
     // A game's own bar (its own, or over the classic status while wearing its things) or ours.
+    for (const auto& s : game_cvars.screens) s->muted = listen.muted;  // marked on its scoreboard
     const se::HudArt* worn_art = nullptr;
     cl::GameScreen* own_bar = cl::draw_listen_bar(
         game_cvars.screens, overlay, listen.rules, files, remix, hud_status, !listen.campaign_host,
@@ -452,6 +453,11 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
   cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(&listen));
   cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art), pacing.times,
                          win.show_turtle, false);
+  r.late.hit_mark.frame(game_cvars.hit_marks, listen.entries, listen.hits,
+                        cl::hit_heard(remix, cl::client_module(adapter.game->id)), t, synth);
+  r.late.hit_mark.draw(overlay, game_cvars.hit_marks, hud,
+                       listen.campaign.end == cl::LevelEnd::none && game_cvars.screen_2d.draw2d > 0,
+                       t, w, h);
   voice.draw(overlay, w, h);  // cr_awards' medal (remix_medals.hpp)
   cl::draw_screens_page(game_cvars.screens, overlay, t, w, h);
   cl::draw_cinematic(overlay, listen.film, w, h);

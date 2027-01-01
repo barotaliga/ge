@@ -76,7 +76,7 @@ enum class Q3Anchor : uint8_t { centre, left, right };
 
 // One thing drawn, its top left on the field.
 struct Q3HudOp {
-  enum class Kind : uint8_t { picture, text, fill, figure };
+  enum class Kind : uint8_t { picture, text, fill, figure, muted };  // muted: hud/mute_sign.hpp
   Kind kind = Kind::picture;
   float x = 0, y = 0, w = 0, h = 0;  // text: `w` by `h` is one letter's cell
   Q3Tint tint;
