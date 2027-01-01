@@ -843,7 +843,9 @@ at its slant to the sun) and on the bed seen through the surface from above. THE
 ray under the water is marched in sixteen steps out to 24 m (offset per pixel and frame for the
 resolve), each step lit by one slice of the same net carried down the light's way (`net_shaft`, so a
 shaft is one thread of it all the way down), dimmed per band over the way down and the way back, times Henyey-Greenstein's
-forward scattering (g 0.8, capped at the peak): shafts fanning down toward the sun's side and
+forward scattering (g 0.8, capped at the peak), in the hue of what the water SCATTERS
+(`Optics::shaft`; never of its whole attenuation, which in clear water is mostly the red it
+swallows, and drew orange shafts under a white moon): shafts fanning down toward the sun's side and
 swaying with the waves, darker water between (never by more than a third). The `gpu-underwater`
 lab shows each off beside on (`caustics`, `shafts`) and fails when either adds no contrast; the
 window is measured as the radius where the mean luma round a ring crosses halfway (the waves break
