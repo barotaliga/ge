@@ -38,6 +38,7 @@
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/tv/watched_player.hpp"
 #include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/page_look.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/client/window/touch_play.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
@@ -283,11 +284,21 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   surface.configure(*device, w, h);
 
   const cl::GameAdapter& game = cl::home_adapter();
+  cl::WatchedPlayer own;  // his weapon and his status bar
+  cl::PageSettings set(own.hud());
+  set.words({"ready", "break", "team"}, [&](const std::string& line) {
+    net::remote_lobby(remote, line);
+    // What he last said: a server's own word on it differs from mod to mod.
+    if (line == "ready" || line == "break") ge::web::show_ready(line == "ready");
+  });
+  set.run(ge::web::page_config());
+  cl::PageLook look(page_look());  // the page's picture, or classic graphics
+  look.step(set, own.hud(), own.held());
   FinerLook finer(args, kept);  // what the hub upscaled of these packs
+  finer.plain(look.classic());
   finer.first();
-  const look::Picture look = page_look();
   cl::FxState fx_state;
-  fx_state.on = cl::fx_switches(look);
+  fx_state.on = cl::fx_switches(look.picture);
   {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> pal = cl::find_file(files, "gfx/palette.lmp", store);
@@ -307,15 +318,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   size_t world_models = 0;
   bool signing = false;  // the next level's lists are coming
   cl::DemoFx demo_fx;
-  cl::WatchedPlayer own;  // his weapon and his status bar
   own.open(files, game);
-  cl::PageSettings set(own.hud());
-  set.words({"ready", "break", "team"}, [&](const std::string& line) {
-    net::remote_lobby(remote, line);
-    // What he last said: a server's own word on it differs from mod to mod.
-    if (line == "ready" || line == "break") ge::web::show_ready(line == "ready");
-  });
-  set.run(ge::web::page_config());
   const cl::ControlSettings& controls = set.controls;
   // The game heard on the page (web/page_audio.hpp), as the window hears a joined game.
   ge::audio::Synth synth;
@@ -400,7 +403,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       demo_fx = {};
       std::vector<uint8_t> palette = std::move(fx_state.palette);
       fx_state = {};
-      fx_state.on = cl::fx_switches(look);
+      fx_state.on = cl::fx_switches(look.picture);
       fx_state.palette = std::move(palette);
       fx_state.book = &book;
       net::remote_world(remote, &map->spec.models);
@@ -418,7 +421,9 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       hearing.frame(s, heard, static_cast<float>(dt), printed, centre);
       ge::web::audio_pump(synth, dt);
     }
-    if (finer.step(now_ms / 1000.0)) {
+    const bool restyled = look.step(set, own.hud(), own.held());
+    finer.plain(look.classic());
+    if (finer.step(now_ms / 1000.0) || restyled) {
       world.reset();
       own.forget();
       own.open(files, game);
@@ -427,7 +432,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
       // Before the next is made: a page has no room for two.
       fx_state.models = nullptr;
       world.reset();
-      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look,
+      world = cl::create_world_draw(*device, files, *map, w, h, surface.format(), look.picture,
                                     own.weapons(), error, {s.models, {}, cl::demo_vweps(s)}, game);
       if (!world)
         return fail(
@@ -442,6 +447,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     ge::render::FrameView view = cl::demo_view(s, set.fov_y(), t);
     view.frame = frame;
     fx_state.models = &cl::world_models(*world);
+    fx_state.on = cl::fx_switches(look.picture);
     cl::demo_fx_scene(s, demo_fx, map.get(), view, scene);
     cl::step_fx(scene, fx_state, t, dt, fx);
     const view::HandFrame* hand = own.hand(s, view, t, dt);
@@ -453,7 +459,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     overlay.begin(static_cast<int>(w), static_cast<int>(h));
     own.scores = ge::input::key_held(in, kTab);
     own.bar(overlay, s, s, t, static_cast<int>(w), static_cast<int>(h));
-    view.shift_y = own.view_rise(static_cast<int>(h));
+    view.shift_y = own.view_rise();
     cl::draw_touch(touch, overlay, static_cast<int>(w), static_cast<int>(h));
     cl::draw_world(*device, *world, view, fx, hand, dt, overlay, target);
     surface.present();

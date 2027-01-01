@@ -12,6 +12,9 @@
 #include <utility>
 #include <vector>
 
+#include <cmath>
+#include <string>
+
 #include "check.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
@@ -95,6 +98,38 @@ TEST(the_page_shows_the_followed_players_weapon_and_bar_and_the_next_ones_when_h
   over.intermission = true;
   CHECK(!held(over)->drawn);
   CHECK(bar_of(p, over, px).empty() && px == 0);
+}
+
+// The world is shown half the bar's height up, so the middle his shots fly to is there too: the dot
+// stands on it in every frame but a page's first.
+TEST(the_crosshair_stands_where_the_view_over_the_bar_has_its_middle) {
+  const cl::SearchPath files = weapons();
+  cl::WatchedPlayer p;
+  p.open(files, cl::home_adapter());
+  p.hud().look = "classic";
+  p.hud().crosshair.style = 1;
+  const auto dot_y = [&](const cl::DemoState& s) {
+    ge::ui::DrawList list;
+    list.begin(640, 360);
+    p.bar(list, s, s, 1, 640, 360);
+    float y = -1;
+    for (const ge::ui::Cmd& c : list.cmds()) {
+      const auto& r = c.box.rect;
+      if (r.w > 0 && r.w < 12 && r.h < 12 && std::abs(r.x + r.w / 2 - 320) < 1.01f &&
+          std::abs(r.y + r.h / 2 - 180) < 60)
+        y = r.y + r.h / 2;
+    }
+    return y;
+  };
+  dot_y(through(0));
+  const float y = dot_y(through(0));
+  CHECK(p.view_rise() > 0.05);  // the classic bar takes its share
+  const float middle = 180 - static_cast<float>(p.view_rise()) * 180;
+  CHECK_MSG(std::abs(y - middle) < 1.01f, std::to_string(y) + " for " + std::to_string(middle));
+  cl::DemoState over = through(0);
+  over.intermission = true;
+  dot_y(over);
+  CHECK(p.view_rise() == 0);  // no bar: the view stands in the whole picture again
 }
 
 // TAB on a hub's page: the game's own board in its own pictures, as the window draws it.

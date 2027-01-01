@@ -144,6 +144,14 @@ void practice_recording(Footage& f) {
   f.seconds = 20;
   f.events = {{4.5, "Ada caught Bo at the door"}, {13, "Bo fell"}};
   f.players = {{"Ada", 22, {}}, {"Bo", 22, {}}};
+  // Ada shoots across the hall at 0:13; the ball she throws at 0:17 comes down on the far side.
+  f.flights = {{"rocket", 0, {}}, {"grenade", 0, {}}};
+  for (int i = 0; i <= 24; i++)
+    f.flights[0].frames.push_back({13 + i / 30.0, {120 + 20.0 * i, 40, 200}});
+  for (int i = 0; i <= 40; i++) {
+    const double t = i / 30.0;
+    f.flights[1].frames.push_back({17 + t, {120 + 300 * t, 24 + 533 * t - 400 * t * t, 120}});
+  }
   for (int i = 0; i <= 20 * 30; i++) {
     const double t = i / 30.0;
     for (int k = 0; k < 2; k++) {
