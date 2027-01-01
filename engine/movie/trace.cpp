@@ -215,8 +215,8 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
   s.pictures++, s.at = next_;
 }
 
-// What flies goes evenly, and its flame and smoke start from it and point back along its way: placed
-// by another clock than the missile's, they run to and fro behind it.
+// What flies goes evenly, and its flame and smoke start from it and point back along its way:
+// placed by another clock than the missile's, they run to and fro behind it.
 void Trace::missile(const Moment& m, const Drawn& d, const Seen& s, const Vec3& step) {
   if (s.pictures > 2 && size(step) > 1 && size(s.step0) > 1 &&
       size(s.step) < kStall * std::min(size(step), size(s.step0)))
@@ -316,7 +316,8 @@ std::vector<Fault> Trace::faults() const {
     else if (kind == "skips")
       f.says = words("skips %.0f frames", g.most) + of;
     else if (kind == "stalls")
-      f.says = words("goes by fits and starts: stands still, then %.0f units in one picture", g.most);
+      f.says =
+          words("goes by fits and starts: stands still, then %.0f units in one picture", g.most);
     else if (kind == "strays")
       f.says = words("does not keep its trail: that jumps %.0f units against it", g.most);
     else if (kind == "swings")

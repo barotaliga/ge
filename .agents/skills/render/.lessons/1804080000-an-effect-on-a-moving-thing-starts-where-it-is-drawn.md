@@ -2,7 +2,7 @@
 title: An effect on a moving thing starts where the thing is drawn, and its flicker has a film's pace
 date: 2027-01-01
 scope: engine/render/strands.cpp, engine/render/strands.wgsl, engine/movie/trace.cpp
-concepts: [strand, trail, rocket, flame, flicker, slow-motion, packet, movie_trace, tail]
+concepts: [strand, trail, rocket, flame, flicker, slow-motion, packet, movie-trace, tail]
 ---
 
 A rocket's model flew evenly while its flame swung round and its trail jumped: the model was drawn

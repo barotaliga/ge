@@ -82,7 +82,7 @@ class Trace {
     double yaw0 = 0, pitch0 = 0, went = 0, bent = 0;  // since it was first seen
     Vec3 way0{0, 0, 0};
     bool turned = false;
-    Vec3 step0{0, 0, 0};       // the step before `step`
+    Vec3 step0{0, 0, 0};  // the step before `step`
     std::optional<Tail> tail{};
     double still = 0;  // pictures at the recording's own speed, over the ground on one frame
   };
