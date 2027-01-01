@@ -189,7 +189,7 @@ Bank make_bank() {
 }  // namespace
 
 const Bank& bank() {
-  static const Bank b = make_bank();
+  static const Bank& b = *new Bank(make_bank());  // never destroyed, like Reader::standard
   return b;
 }
 

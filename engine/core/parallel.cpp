@@ -103,7 +103,9 @@ class Pool {
     }
   }
 
-  ~Pool() {
+  // The threads ended, their last bands done. The pool itself stays usable: a call from now on
+  // runs every band on its own thread.
+  void stop() {
     {
       const std::lock_guard<std::mutex> lock(m_);
       stop_ = true;
@@ -191,10 +193,19 @@ class Pool {
   std::atomic<size_t> sleepers_{0};
 };
 
+// The pool's threads end with the process; its memory is never given back, because a background
+// thread's bake may still be in a call while the statics go. For the same reason a static object
+// that holds memory and is read by a bake is never destroyed: `static const T& one = *new T(...)`.
+struct PoolEnd {
+  Pool& pool;
+  ~PoolEnd() { pool.stop(); }
+};
+
 }  // namespace
 
 void run_bands(const BandJob& job) {
-  static Pool pool;
+  static Pool& pool = *new Pool;
+  static const PoolEnd end{pool};
   if (pool.run(job)) return;
   for (size_t b = 0; b < job.bands; b++) {
     job.run(job.body, job.count * b / job.bands, job.count * (b + 1) / job.bands);
