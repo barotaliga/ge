@@ -25,8 +25,9 @@ bool q3_stock_pack(std::string_view name);
 // arena file, a menu or a level picture, which every pack's are read from alike.
 bool q3_pack_read_counts(std::string_view name);
 
-inline constexpr ge::gen3::PackGame kQ3PackGame{"vm/qagame.qvm", "vm/cgame.qvm", "vm/ui.qvm",
-                                                &q3_stock_pack, &q3_pack_read_counts};
+inline constexpr ge::gen3::PackGame kQ3PackGame{
+    "vm/qagame.qvm", "vm/cgame.qvm",       "vm/ui.qvm",
+    &q3_stock_pack,  &q3_pack_read_counts, "Quake III Arena's last update (1.32)"};
 
 // The shared calls that take the game's part, with Quake III Arena's.
 inline std::vector<ge::gen3::Pack> q3_packs_mounted(const ge::vfs::SearchPath& files) {

@@ -12,8 +12,10 @@
 // classic never offers it, native refuses a client that connects around it, in a player's words.
 //
 // THE OFFER rides the game's own handshake, so a stock program on either side sees nothing new:
-// our client asks for its challenge with `native <version>` after the request's word, and a
-// server of that version answers with `native` after the challenge's number. A stock server
+// our client asks for its challenge with `native<version>` after the request's word, and a
+// server of that version answers with `native` after the challenge's number. The ask is ONE word:
+// a community server program reads a second one as the name of the client's game, and turns away
+// a client whose game is not its own. A stock server
 // answers with the number alone and a stock client asks plainly; either way the session is the
 // classic one. A server of another version makes no offer, and where it takes only its own
 // protocol its refusal says which side is behind.
@@ -87,6 +89,8 @@ struct Gen3Join {
   bool dialling = false;      // the route is not up yet: nothing of the game's is sent
   bool through_hops = false;  // the session goes by a route
   std::string route_failed;   // why the route did not come up ("": it did, or none was asked)
+  std::string answered;       // the server's words to the handshake, as last told the player
+  bool silence_told = false;  // that it has not answered at all
 };
 
 namespace gen3_host_detail {
@@ -96,7 +100,13 @@ inline constexpr std::string_view kOfferWord = "native";
 
 inline int32_t ms_of(int64_t us) { return int32_t(us / 1000); }
 
-// The version in an ask of "native <n>"; 0 when the ask is not for the link.
+// The ask for the link: one word (§ THE OFFER).
+inline std::string offer_ask(uint32_t version) {
+  return std::string(kOfferWord) + std::to_string(version);
+}
+
+// The version in an ask of "native<n>" (or "native <n>", as it once was); 0 when the ask is not
+// for the link.
 inline uint32_t asked_version(std::string_view asked) {
   if (asked.substr(0, kOfferWord.size()) != kOfferWord) return 0;
   std::string_view number = asked.substr(kOfferWord.size());
@@ -219,8 +229,7 @@ void gen3_join_start_through(Gen3Join<EG>& join, ge::net::Transport& socket,
   join.failed = false;
   join.route_failed.clear();
   ge::gen3::ClientConfig asking = config;
-  asking.ask =
-      native ? std::string(d::kOfferWord) + " " + std::to_string(kNativeVersion) : std::string();
+  asking.ask = native ? d::offer_ask(kNativeVersion) : std::string();
   Gen3Join<EG>* j = &join;
   ge::gen3::client_start(join.end, asking,
                          [j](const gn::Address& to, std::span<const uint8_t> datagram) {

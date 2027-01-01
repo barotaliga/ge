@@ -55,6 +55,8 @@ struct PackGame {
   // Whether reading the file `name` makes its pack used by a level (scripts, texts and pictures
   // every pack's are read from alike do not).
   bool (*read_counts)(std::string_view name) = nullptr;
+  // Where a player gets one of the game's own packs he lacks, in his words ("the last update").
+  std::string_view own_packs_from = {};
 };
 
 constexpr std::string_view kPackEnding = ".pk3";
@@ -125,6 +127,8 @@ std::vector<std::string> packs_missing(const PackGame& game, std::string_view sy
 // `mine` cut to the packs named, in the server's order, each once, wanted as `packs_want` with no
 // map marks them: what `pure_claim` is made of.
 PackList packs_listed(const PackList& mine, std::string_view system_info);
+// The packs a server reads the level from that are not among `mine`, in its order.
+std::vector<NamedPack> packs_unheld(std::string_view system_info, std::span<const Pack> mine);
 // A flag a source of `files`: a zip the server does not name, to be passed over while its level is
 // played (vfs `shut_sources`). Empty when all are left.
 std::vector<bool> packs_unlisted(const ge::vfs::SearchPath& files, std::string_view system_info);

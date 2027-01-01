@@ -27,6 +27,20 @@ std::vector<Q3ConnectLine> q3_connect_lines(const JoinShown& shown) {
                    : shown.step == Step::connection ? "Awaiting connection..." + asked
                                                     : std::string("Awaiting gamestate..."),
                    Place::centre, 128});
+    // The server's words, a line each and broken between words where the screen ends.
+    constexpr size_t kLineLetters = 48, kMostLines = 6;
+    float y = 192;
+    for (std::string_view left = shown.answer; !left.empty() && out.size() < 2 + kMostLines;) {
+      size_t stop = std::min(left.find('\n'), left.size());
+      if (stop > kLineLetters) {
+        const size_t space = left.substr(0, kLineLetters + 1).rfind(' ');
+        stop = space == left.npos || space == 0 ? kLineLetters : space;
+      }
+      out.push_back({std::string(left.substr(0, stop)), Place::centre, y});
+      left.remove_prefix(stop);
+      if (!left.empty() && (left.front() == ' ' || left.front() == '\n')) left.remove_prefix(1);
+      y += 24;
+    }
     return out;
   }
   // The rows of a download: the file, the time left, the bytes come, the rate.
