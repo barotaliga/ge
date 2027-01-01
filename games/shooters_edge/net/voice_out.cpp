@@ -9,10 +9,25 @@
 
 namespace shooters_edge::net {
 
+namespace {
+
+bool same(const ge::net::VoiceCodecConfig& a, const ge::net::VoiceCodecConfig& b) {
+  return a.bitrate == b.bitrate && a.fec == b.fec && a.loss_percent == b.loss_percent &&
+         a.complexity == b.complexity;
+}
+
+}  // namespace
+
+ge::net::VoiceCodecConfig& voice_codec() {
+  static ge::net::VoiceCodecConfig codec;
+  return codec;
+}
+
 bool voice_out_open(VoiceOut& v) {
+  v.codec = voice_codec();
   v.encoder = std::make_unique<ge::net::VoiceEncoder>();
   std::string error;
-  if (!v.encoder->open(ge::net::VoiceCodecConfig{}, error)) v.encoder.reset();
+  if (!v.encoder->open(v.codec, error)) v.encoder.reset();
   return v.encoder != nullptr;
 }
 
@@ -20,6 +35,7 @@ int voice_out_cut(VoiceOut& v, std::span<const float> samples, bool talking,
                   std::vector<uint8_t>& data, int& first_seq) {
   data.clear();
   first_seq = v.seq;
+  if (v.encoder && !same(v.codec, voice_codec())) voice_out_open(v);
   v.mic.insert(v.mic.end(), samples.begin(), samples.end());
   int frames = 0;
   size_t at = 0;

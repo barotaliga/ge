@@ -36,6 +36,8 @@ using State = cl::WindowStream::State;
 namespace {
 
 constexpr const char* kKey = "live_4711_AbCdEf-secret";
+// The piece of it looked for: never digits alone, which the server's own port may hold (47110).
+constexpr const char* kKeyPiece = "_4711_";
 constexpr uint32_t kW = 1000, kH = 500;  // twice as wide as high: bars above and below at 16:9
 
 uint64_t now() {
@@ -239,9 +241,9 @@ TEST(the_window_reaches_the_server_and_the_light_does_not) {
     CHECK(colours);
     CHECK(dark);
     // The key is in nothing kept, said or sent with the pictures.
-    CHECK(!p.told("4711"));
+    CHECK(!p.told(kKeyPiece));
     const std::vector<uint8_t>& bytes = got.file.bytes();
-    CHECK(std::string(bytes.begin(), bytes.end()).find("4711") == std::string::npos);
+    CHECK(std::string(bytes.begin(), bytes.end()).find(kKeyPiece) == std::string::npos);
     desk.forget();
     CHECK(!desk.view().key_kept);
     CHECK(!p.stream.start(now()));
@@ -257,7 +259,7 @@ TEST(a_refused_key_ends_the_stream_with_the_reason) {
   p.until([&] { return p.stream.state() == State::off; });
   CHECK(p.stream.says().starts_with("The stream stopped: "));
   CHECK(p.stream.light(now()).hue == cl::StreamLight::Hue::stopped);
-  CHECK(!p.told("4711"));
+  CHECK(!p.told(kKeyPiece));
   std::printf("%s\n", p.stream.says().c_str());
 }
 
@@ -271,7 +273,7 @@ TEST(a_key_pasted_with_the_address_is_kept_for_that_server) {
   const shooters_edge::menu::StreamDesk desk = p.stream.desk();
   desk.look();
   CHECK(desk.view().key_kept);
-  CHECK(!p.told("4711"));
+  CHECK(!p.told(kKeyPiece));
   // Another server never gets it.
   p.con.execute("stream_server \"rtmps://elsewhere.example.test/app\"");
   p.con.run();

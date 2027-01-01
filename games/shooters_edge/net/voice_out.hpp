@@ -23,8 +23,13 @@ namespace shooters_edge::net {
 
 inline constexpr int kVoiceOpus = 2;  // the voice message's codec (the generation's high nibble)
 
+// How a player's voice is coded, the same for every way he speaks: the window's player sets it
+// (`voice_bitrate`, `voice_fec`, `voice_loss`), and a voice being sent takes a change at once.
+ge::net::VoiceCodecConfig& voice_codec();
+
 struct VoiceOut {
   std::unique_ptr<ge::net::VoiceEncoder> encoder;  // null: the codec did not open (nothing sent)
+  ge::net::VoiceCodecConfig codec;                 // the encoder's own
   std::vector<float> mic;                          // samples not yet a whole frame
   int seq = 0;                                     // frames sent, mod 256
   int64_t sent = 0;                                // frames sent

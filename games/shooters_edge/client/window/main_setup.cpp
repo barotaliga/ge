@@ -552,6 +552,8 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   });
   console.add_command_synonym("delbot", "removebot");  // the window's bots, by either name
   ge::console::add_talk(console, con_view, talk);
+  ge::net::add_voice_cvars(console.cvars(), early.voice_cvars);
+  early.microphone.bind(console);  // voice_device, voice_echo, voice_devices, voice_test
   remote.talk = &talk;
   sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
   sn::add_window_words(console, con_view, listen, remote, next_map, &word_first,
