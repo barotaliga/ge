@@ -97,6 +97,7 @@
 #include "shooters_edge/client/chat/place_names.hpp"
 #include "shooters_edge/client/chat/place_seen.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
+#include "shooters_edge/client/chat/voices_heard.hpp"
 #include "shooters_edge/client/content/cinematic.hpp"
 #include "shooters_edge/client/content/classic_pictures.hpp"
 #include "shooters_edge/client/content/files.hpp"
@@ -158,6 +159,7 @@
 #include "shooters_edge/client/window/manual.hpp"
 #include "shooters_edge/client/window/save_shot.hpp"
 #include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/client/window/settings_report.hpp"
 #include "shooters_edge/client/window/title.hpp"
 #include "shooters_edge/client/window/window_cvars.hpp"
 #include "shooters_edge/client/window/window_frame_gen.hpp"
@@ -374,7 +376,8 @@ int run_main(int argc, char** argv) {
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";
   cl::add_save_global_command(console, series);  // the player's own config, not this copy's
   cl::add_auto_save_setting(console, series);
-  const auto saves = [&console, &series, &con_view](const auto& save) {
+  const auto saves = [&console, &series, &con_view, &early](const auto& save) {
+    cl::let_go_keys(early.controls);  // a toggled zoom's view and mouse are not the player's own
     save(console, series.empty() ? std::filesystem::path() : series.back());
     con_view.save_history();  // the typed lines, beside the config
   };
@@ -444,11 +447,15 @@ int run_main(int argc, char** argv) {
   // controls_record, controls_play and the rest: before the + lines, which may play one.
   ge::platform::ControlsDeck deck(console, main_window::controls_host(early, stages));
   main_window::WindowFilmsPtr films = main_window::window_films(early, stages);  // movie_play ...
+  ge::render::add_speeds_cvar(console.cvars(), early.speeds);  // r_speeds: the frame's counters
+  if (!args.report.empty()) args.plus = cl::without_game_words(args.plus);
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
   cl::settle_settings(console.cvars(), chosen, data.folders);
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
+  if (!args.report.empty()) return cl::report_main(console, args.report);
+  const ge::core::RunningMark running = cl::hold_running_mark(console, series);
 
   // The HUD's type: the loaded classic game's glyph sheet writes its messages (hud/layout.hpp).
   const auto hud_look = [&] { return se::hud_style(cl::hud_art_of(files, classic_art, free_art)); };
@@ -851,6 +858,7 @@ int run_main(int argc, char** argv) {
   const auto hear_here = [&](double dt) {
     set_faders();
     voice.own_hits = fx_state.own_hits;  // cr_hitsound where the rules report no hits
+    cl::drop_voices(remote.ignore, game_cvars.voice_from, listen);  // and who is muted
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   size_t printed = 0, centred = 0;

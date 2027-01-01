@@ -260,6 +260,21 @@ TEST(a_tv_node_naming_its_server_puts_a_watch_on_that_servers_record) {
   CHECK(p.nodes[0].status.streams[0].node == tv.address);
   CHECK(p.nodes[0].status.streams[0].viewers == 3);
   CHECK(p.nodes[2].status.streams.empty());
+  // One a browser can watch goes before one it cannot, and one of every view before a spectator's.
+  HubNode page = tv, every = tv;
+  page.address.port = 27901;
+  page.status.keys.emplace_back("web", "27901");
+  every.address.port = 27902;
+  every.status.keys.emplace_back("web", "27902");
+  every.status.keys.emplace_back(std::string(kViewsKey), "all");
+  p.nodes.push_back(page);
+  p.nodes.push_back(every);
+  poller_attach_broadcasts(p);
+  const auto& three = p.nodes[0].status.streams;
+  CHECK(three.size() == 3);
+  CHECK(three.size() == 3 && three[0].node == every.address && three[1].node == page.address &&
+        three[2].node == tv.address);
+  p.nodes.resize(3);
   // Again: the stream is laid once, not twice; gone with the node's record, gone from the card.
   poller_attach_broadcasts(p);
   CHECK(p.nodes[0].status.streams.size() == 1);
@@ -291,6 +306,31 @@ TEST(a_server_named_by_hand_is_asked_with_no_master) {
   w.run_s(3);
   n = poller_find(w.poller, sim_address(40, 27500));
   CHECK(n && n->have);  // back within a busy period
+}
+
+TEST(a_server_named_by_hand_that_never_answers_is_told_of_once) {
+  PollerConfig c = quick();
+  c.servers = {sim_address(40, 27500), sim_address(41, 27500), loopback_v4(27500)};
+  World w(c);
+  w.add(40, NodeKind::game, 1, 0);
+  CHECK(poller_silent(w.poller).empty());  // not asked yet
+  w.run_s(10);
+  std::vector<std::string> said = poller_silent(w.poller);
+  CHECK(said.size() == 1);  // neither the one that answers nor this machine's own
+  CHECK_MSG(said[0].find(to_string(sim_address(41, 27500))) == 0, said[0]);
+  CHECK(said[0].find("next: check its address") != std::string::npos);
+  w.run_s(10);
+  CHECK(poller_silent(w.poller).empty());  // once
+}
+
+// A socket on loopback hears no other machine, so a hub kept to this one asks from every address.
+TEST(a_hub_kept_to_this_machine_asks_from_every_address) {
+  CHECK(asking_from(loopback_v4(28900)) == ipv4(0, 0, 0, 0, 28900));
+  Address six;
+  CHECK(parse_address("[::1]:28900", six));
+  CHECK(asking_from(six) == ipv4(0, 0, 0, 0, 28900));
+  const Address named = ipv4(192, 0, 2, 7, 28900);
+  CHECK(asking_from(named) == named);
 }
 
 TEST(a_record_of_a_game_not_shown_is_passed_by) {

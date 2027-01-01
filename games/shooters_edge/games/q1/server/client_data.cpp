@@ -65,6 +65,7 @@ float ideal_pitch(const sh::Server& sv, int e, float current, float scale) {
 }
 
 void take_client_data(QcServer& s) {
+  tell_hits(s);
   const pg::LayoutFields& f = s.q.layout->f;
   if (f.dmg_take < 0 || f.dmg_save < 0 || f.dmg_inflictor < 0) return;
   pg::Vm& vm = s.q.vm;

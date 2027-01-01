@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 
+#include "shooters_edge/hud/mute_sign.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
 #include "shooters_edge/menu/level_screens.hpp"
 
@@ -91,6 +92,8 @@ void player_rows(const ClassicPen& pen, const ClassicType& type, const Scoreboar
       pen.dl.rect(pen.at(x, y, name_x + 8.0f * kNameChars - x, 8), ui::hex(0xffffff, 0.22f));
       type.glyph(13, x - 8, y);
     }
+    if (b.colour(k).muted)
+      hud::draw_mute_sign(pen.dl, pen.at(std::max(x - 10, -1.0f), y - 1, 9, 9));
     if (r.spectator) {
       // Over the columns he has nothing in; with too few of them his name moves on.
       type.text("(spectator)", x + 40, y);

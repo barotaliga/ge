@@ -43,6 +43,9 @@ struct QwIgnore {
   // their aliases run in.
   ge::console::ReTriggers triggers;
   ge::console::Console* con = nullptr;
+  // The players of the window's own match, `me` -1 while none is played (voices_heard.hpp's
+  // `listen_roster`): then the lists and the commands are about them. Null: a server joined only.
+  std::function<ge::console::ChatRoster()> here;
   ChatExtras chat;  // each kept line's sound, filter, stamp and mark (chat_lines.hpp)
 };
 
@@ -60,6 +63,10 @@ ge::console::ChatLine chat_line_of(const DemoState& s, const DemoPrint& p);
 // the stamp and the mark (at `clock`, the local time).
 void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, double now_s,
                   std::string* centre = nullptr, const ChatClock& clock = chat_clock_now());
+
+// A third-generation server's chat (its lines carry colour marks): the lists alone put to
+// `s.prints`, its own client printing and sounding what is left.
+void drop_ignored_chat(QwIgnore& g, DemoState& s);
 
 // A line the window's own game printed at `level` (0 low .. 3 chat), at `now_s`: through the
 // regex triggers (false: one took it away, so it is not shown), then the message triggers of its

@@ -115,6 +115,8 @@ struct Sheet {
   void line(const Q3BoardRow& r, float y) {
     marker(r, y);
     figure(r.head_model, r.head_icon, kHeadX, y - form.head_lift, form.head);
+    if (r.muted)  // between his head and his score, in the line of the words
+      add(Q3HudOp::Kind::muted, kHeadX + form.head + 6, y, kCell, kCell, {1, 1, 1, fade});
     char numbers[64];
     if (r.ping == -1)
       std::snprintf(numbers, sizeof numbers, " connecting    ");

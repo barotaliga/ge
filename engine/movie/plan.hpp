@@ -126,6 +126,23 @@ struct Flight {
   double length() const;
 };
 
+// A face or a limb set to something (faces.hpp) from `from_s`, over `seconds` of the world's clock.
+struct FaceCue {
+  double from_s = 0, seconds = 0;
+  FaceWord word;
+  Aim aim;  // `eyes at`
+  Ease ease = Ease::gentle;
+  bool back = false;  // where `for` ends: gone when another line comes before it
+};
+struct LimbCue {
+  double from_s = 0, seconds = 0;
+  ragdoll::Bent to;
+  bool sized = false;  // `to.size`, else the bend
+  bool all = false;    // everything back (`relaxes`)
+  Ease ease = Ease::gentle;
+  bool back = false;
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -147,6 +164,8 @@ struct ActorTrack {
   std::vector<Leap> leaps;  // in their order: no camera glides over one
   std::vector<Posed> posed;
   std::vector<Death> deaths;
+  std::vector<FaceCue> face;
+  std::vector<LimbCue> limbs;
   // Null while it lives.
   const Death* dead(double t) const;
 };

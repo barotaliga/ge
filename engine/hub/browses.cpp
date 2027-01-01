@@ -61,7 +61,7 @@ bool browses_open(Browses& b, const HubSpec& spec, const HubOptions& o,
     }
     auto one = std::make_unique<GameBrowse>();
     one->name = g.name;
-    gn::Address from = at;
+    gn::Address from = asking_from(at);
     from.port = 0;
     std::string why;
     if (!gn::open_udp_transport(one->socket, from, &why)) {

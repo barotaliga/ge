@@ -169,6 +169,8 @@ struct RulesCommon {
   std::string load_note;
   std::string pending_map;  // a `map`, `changelevel` or `restart` console line: the change made
   MapChange pending_change = MapChange::new_game;  // which of the three `pending_map` is
+  // The program's own `changelevel` asked for it (once a map), not someone at the console.
+  bool changelevel_queued = false;
 
   // The flags a game carries from map to map (the program's `serverflags`, written at each map's
   // start; a campaign's runes). The host keeps them across a level change.

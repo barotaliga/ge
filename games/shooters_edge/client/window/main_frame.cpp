@@ -424,6 +424,12 @@ FrameEnd main_frame(MainRun& r) {
   const bool playing =
       !(con_keys.held || (!captured && !args.recipes && !replayed) || was_open || page_up);
   const ge::input::InputState& played = playing ? held : idle;
+  // The keys set to toggle (cl_crouch_toggle ...): how the player stood in the last frame drawn.
+  const cl::RemixFiles& remixed = r.late.remix;
+  cl::stand_keys(controls, cl::key_footing(r.early.chat.status, adapter.game->id,
+                                           remixed.state.on ? remixed.body : std::string_view(),
+                                           bench.active || sn::remote_watching(remote),
+                                           remote.active ? -1 - remote.levels : listen.entries));
   // The mouse's buttons and wheel to the game's binds (the keyboard's went with the console's
   // keys above); the moves let go while the menu or the console has the keys.
   if (playing && !game_menu.open()) {

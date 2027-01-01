@@ -21,7 +21,6 @@ Q2GameScreen::Q2GameScreen(const ClientModule& m, const ScreenSetup& setup)
   bar.binds = setup.binds;
   bar.screen = &screen;
   bar.shared_2d = setup.shared_2d;
-  bar.fx = setup.fx;
   bar.gamma = setup.gamma;
   if (setup.console != nullptr)
     add_q2_bar_commands(*setup.console, bar);  // dumpstatusbar, dumplayout, aashot, aadump
@@ -36,6 +35,7 @@ void Q2GameScreen::pictures(const ClassicPictures& pics) { bar_pictures(bar, pic
 
 void Q2GameScreen::remix_reset(const RemixFiles& remix) {
   worn_hud_reset(worn, remix);
+  bar.muted = worn.bar.muted = muted;
   worn.bar.files = &remix.files;
 }
 

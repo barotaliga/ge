@@ -136,6 +136,22 @@ TEST(a_servers_file_opens_as_one_players_eye_and_changes_to_anothers) {
   }
   gs::record_finish(rec, w.server);
 
+  // The level's clock runs ahead of the file's by the frames a level is settled in, more after the
+  // second level: what the players pressed is timed by it.
+  std::vector<uint8_t> eye;
+  std::vector<ge::gen3::TvClockStep> clock;
+  CHECK_MSG(cn::rtcw_replay_eye(rec.bytes, 7, eye, clock, error) == 1, error);
+  CHECK(clock.size() >= 2);
+  if (clock.size() >= 2)
+    CHECK(clock.front().ahead_ms > 0 && clock.back().ahead_ms > clock.front().ahead_ms);
+  const auto live = cn::rtcw_live_eye(rec.bytes);
+  CHECK(live != nullptr);
+  if (live == nullptr || clock.empty()) return;
+  eye.clear();
+  (void)live->more(rec.bytes, eye, error);  // false at the recording's end
+  CHECK_MSG(error.empty() && !eye.empty(), error);
+  for (const ge::gen3::TvClockStep& s : clock) CHECK(live->ahead_ms(s.stream_ms) == s.ahead_ms);
+
   cl::Demo demo;
   CHECK_MSG(cl::open_demo(rec.bytes, demo, error, cl::client_module("rtcw")), error);
   CHECK(demo.replay_v2 && demo.eyes_source != nullptr);

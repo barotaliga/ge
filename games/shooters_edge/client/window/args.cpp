@@ -64,7 +64,8 @@ bool flag_like(std::string_view w) {
 
 bool played_live(const Args& a) {
   return a.timedemo.empty() && a.playdemo.empty() && a.demovideo.empty() && a.mapstill.empty() &&
-         a.demopictures.empty() && a.manual.empty() && a.frames == 0 && !a.hidden;
+         a.demopictures.empty() && a.manual.empty() && a.report.empty() && a.frames == 0 &&
+         !a.hidden;
 }
 
 bool known_flag(std::string_view word) {
@@ -136,7 +137,7 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
        {std::pair{"commands", &Args::commands}, std::pair{"progs", &Args::progs},
         std::pair{"models", &Args::models}, std::pair{"timedemo", &Args::timedemo},
         std::pair{"playdemo", &Args::playdemo}, std::pair{"manual", &Args::manual},
-        std::pair{"demopictures", &Args::demopictures}})
+        std::pair{"report", &Args::report}, std::pair{"demopictures", &Args::demopictures}})
     if (!has_value && name == word && i + 1 < argc) {
       a.*field = expand_home(argv[++i]);
       return Took::flag;

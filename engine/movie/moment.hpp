@@ -46,8 +46,10 @@ struct ActorMoment {
   const Death* dead = nullptr;
   double dead_s = 0;
   bool speaking = false;
-  double mouth = 0;          // 0 shut .. 1
-  const std::string* holds;  // never null
+  double mouth = 0;                  // 0 shut .. 1
+  face::Expression face;             // all of it, the mouth's speech too (Figure::face)
+  std::vector<ragdoll::Bent> limbs;  // over what its animation does (Figure::limbs); often none
+  const std::string* holds;          // never null
 };
 
 // A player of the recording whom the film turns (`ada looks up 20`), or whose recording does not
@@ -55,6 +57,13 @@ struct ActorMoment {
 struct Faced {
   int player = 0;  // Footage::players
   double yaw = 0, pitch = 0;
+};
+
+// A player of the recording whose face or limbs the film moves.
+struct Made {
+  int player = 0;  // Footage::players
+  face::Expression face;
+  std::vector<ragdoll::Bent> limbs;
 };
 
 struct Lens {
@@ -98,6 +107,7 @@ struct Moment {
   double t = 0;
   std::vector<ActorMoment> actors;  // those that are there
   std::vector<Faced> faced;
+  std::vector<Made> made;
   int shot = 0;    // Plan::shots
   int camera = 0;  // -1: through the eyes of
   int eyes = -1;   // this actor; -1 too: a page as it lies

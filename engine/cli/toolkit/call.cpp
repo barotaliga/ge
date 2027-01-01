@@ -8,6 +8,7 @@
 
 #include <vector>
 
+#include "cli/toolkit/bug.hpp"
 #include "cli/toolkit/controls.hpp"
 #include "cli/toolkit/controls_demo.hpp"
 #include "cli/toolkit/map.hpp"
@@ -38,7 +39,7 @@ std::span<const Row> rows() {
     std::vector<Row> v;
     for (std::span<const Row> group :
          {pak_rows(), qc_rows(), mod_rows(), map_rows(), pmove_rows(), replay_rows(),
-          controls_rows(), controls_demo_rows(), movie_rows()})
+          controls_rows(), controls_demo_rows(), movie_rows(), bug_rows()})
       v.insert(v.end(), group.begin(), group.end());
     return v;
   }();

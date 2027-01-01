@@ -111,6 +111,13 @@ pose it died in.
 - **Gear.** A gun is a part of its own (`tissue gear`): it falls from the hand when the grip goes
   (event `let_go`), never bleeds and shows no stump.
 
+## Posed, and alive
+
+`engine/ragdoll/posture.hpp` bends a body that lives by the same marks: `bend_body` turns the named joints
+of any frame (an elbow, the neck, both knees), held to what each can do, and makes a part larger or
+smaller. What the hand holds goes along. A film's `bends` and `size` use it (`docs/movies.md` § Faces
+and limbs); nothing in play does.
+
 ## Many at once
 
 A game keeps a fixed number of corpses. `room_for` always answers with a place for a new one: a free

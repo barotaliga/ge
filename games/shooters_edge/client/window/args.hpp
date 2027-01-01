@@ -70,6 +70,9 @@ struct Args {
   // demo_video_fps, demo_video_codec and demo_video_size for those that were not (video_cfg.hpp).
   bool fps_given = false, codec_given = false, size_given = false;
   std::string manual;  // -manual <file>: the reference manual's source written there, then quit
+  // -report <file>: the start made, the file's console lines run (`cfg_report`), then quit with no
+  // window opened and no config saved (client/window/settings_report.hpp)
+  std::string report;
   std::vector<std::string> plus;  // the command line from the first `+` word on
 };
 
@@ -113,6 +116,9 @@ inline constexpr Flag kFlags[] = {
      "changes a setting this way)."},
     {"-manual", "<file>",
      "Write every setting, command and flag of every game for the reference manual, then quit."},
+    {"-report", "<file>",
+     "Read the settings as a start does, run this file's console lines on them, then quit: no "
+     "window, nothing saved (the player's CLI asks this way)."},
     {"--frames=", "N", "Quit after drawing this many frames."},
     {"--size=", "<WxH|720p|1080p|1440p|4k>", "The window's or the video's size.", "--resolution="},
     {"--fps=", "N", "The video's frames a second (-demovideo)."},
@@ -130,7 +136,8 @@ inline constexpr Flag kFlags[] = {
 bool known_flag(std::string_view word);
 
 // Whether the window is one a player sits at: no run that measures, records, writes and quits
-// (`-timedemo`, `-playdemo`, `-demovideo`, `-demopictures`, `-manual`, `--frames`, `-hidden`).
+// (`-timedemo`, `-playdemo`, `-demovideo`, `-demopictures`, `-manual`, `-report`, `--frames`,
+// `-hidden`).
 bool played_live(const Args& a);
 // The flags for the reference manual (play/session_flags.hpp's -config and -logfile first).
 std::vector<ge::console::FlagDoc> flag_docs();

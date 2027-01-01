@@ -155,6 +155,11 @@ bool fight_anyflag(const Q2Server& s, int bit);
 // Whether players `a` and `b` are on one team by `dmflags` 64 (the skin) or 128 (the model), in
 // any mode: a skin with no slash is a team by its whole name, an empty one no team.
 bool fight_skin_mates(const Q2Server& s, int a, int b);
+// Tells our clients what makes two players a team here, which the game's own protocol never says:
+// server info `teams_by`, `skin`, `model` or `all` (a cooperative game), empty once it ends.
+// Capture the flag's sides show in the skins themselves. Run each frame; it writes only on a
+// change.
+void fight_tell_teams(Q2Server& s);
 
 // The world's rows the fight writes: each live missile and dropped item, and every player's held
 // weapon numbers.

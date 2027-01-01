@@ -181,9 +181,12 @@ TEST(a_shared_style_is_drawn_in_the_marks_place) {
     const size_t plain = w.list.size();
     w.crosshair.style = 1;
     w.crosshair.alpha = 0.5;
+    w.crosshair.gap = 6, w.crosshair.thickness = 2, w.crosshair.outline = 0;
     CHECK(w.draw(s) && w.list.size() > plain);
     CHECK(std::ranges::count(w.screen.ops, shooters_edge::hud::kRtcwStyledMark, &Op::name) == 1);
     CHECK(w.screen.art.crosshair_style.alpha == 1);  // as solid as the game's default gets
+    CHECK(w.screen.art.crosshair_style.gap == 6);
+    CHECK(w.screen.art.crosshair_style.thickness == 2 && w.screen.art.crosshair_style.outline == 0);
     CHECK(crosshairs(w.screen) == 1);
     CHECK(w.draw(s, false) && crosshairs(w.screen) == 0);
     w.screen.set_aside();

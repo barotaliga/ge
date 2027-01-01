@@ -207,6 +207,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   Q2SquadClient* self = q.get();
   Q2ClientConfig cc;
   cc.name = j.name;
+  cc.password = j.password;
   // A team that names a look is worn; any other plays deathmatch in the stock look.
   const bool look = j.team.find('/') != std::string::npos;
   if (look) cc.skin = j.team;
