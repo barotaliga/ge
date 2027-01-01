@@ -17,12 +17,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <thread>
 
 #include "bsp/cli/commands.hpp"
 #include "capture/screenshot.hpp"
@@ -57,7 +59,9 @@
 #include "shooters_edge/client/demos/demo_radar.hpp"
 #include "shooters_edge/client/demos/demo_timeline.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/packing_fetch.hpp"
 #include "shooters_edge/client/listen/coop_mode.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/window/args.hpp"
 #include "shooters_edge/client/window/controls.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
@@ -216,6 +220,7 @@ int cmd_demos_show(gc::Ctx& ctx) {
     std::vector<std::string> teams, players;
     text += file.filename().string() + "\n  " + f.map + "  " + f.mode + "  " + minutes +
             (f.server.empty() ? "" : "  " + f.server) + "\n";
+    if (!f.recorder.empty()) text += "  seen by " + plain(f.recorder) + "\n";
     for (const ge::replay::RecordedTeam& t : f.teams) {
       teams.push_back(
           json_obj({{"name", json_str(plain(t.name))}, {"score", score(t.score, "null")}}));
@@ -316,6 +321,48 @@ int cmd_demos_pack(gc::Ctx& ctx) {
       "secli demos play " + out.filename().string());
 }
 
+// The slot of the player `who` names as a person types him (plain letters, any case, a part of the
+// name; or the slot itself) in `file`, a replay file or a series. False with `error`, which names
+// those who play in it.
+bool slot_in(const std::vector<uint8_t>& file, const std::string& who, int& slot,
+             std::string& error) {
+  const auto easy = [](const std::string& name) {
+    std::string s = ge::classic::plain_text(name);
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+  };
+  if (!who.empty() && who.size() < 6 && who.find_first_not_of("0123456789") == std::string::npos) {
+    slot = std::stoi(who);
+    return true;
+  }
+  ge::replay::ExportAsk all;
+  all.plan = true;
+  ge::replay::ExportResult made;
+  if (!ge::replay::export_demos(file, all, se_demo_formats(), made, error)) return false;
+  std::string names;
+  for (const ge::replay::ExportFile& f : made.files) {
+    if (easy(f.player.name).find(easy(who)) != std::string::npos) {
+      slot = f.player.id;
+      return true;
+    }
+    names += (names.empty() ? "" : ", ") + ge::classic::plain_text(f.player.name);
+  }
+  error = "nobody in it is called " + who + "; its players: " + names;
+  return false;
+}
+
+// The same for a recording of any format.
+bool slot_of(std::vector<uint8_t> file, const std::string& who, int& slot, std::string& error) {
+  if (slot_in(file, who, slot, error)) return true;
+  std::vector<uint8_t> packed;
+  client::DemoPackOptions options;
+  options.describe = false;  // packed only to be looked into
+  std::string why;
+  return client::unwrap_recording(file, why) && client::pack_demo(file, packed, why, options) &&
+         slot_in(packed, who, slot, error);
+}
+
 int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
   std::string ext = out.extension().string();
   if (!ext.empty()) ext.erase(0, 1);
@@ -329,9 +376,10 @@ int module_convert(gc::Ctx& ctx, const fs::path& file, const fs::path& out) {
       return gc::refuse(ctx, 1, "cannot read " + file.string(), "check the file's permissions");
     read = true;
     int pov = -1;
-    if (ctx.has("pov")) pov = std::atoi(ctx.flag("pov").c_str());
     std::vector<uint8_t> converted;
     std::string said, error;
+    if (ctx.has("pov") && !slot_of(bytes, ctx.flag("pov"), pov, error))
+      return gc::refuse(ctx, 1, error, "--pov=<one of those>");
     const int done = m->demo_convert(bytes, ext, pov, converted, said, error);
     if (done == 0) continue;
     if (done < 0)
@@ -487,10 +535,13 @@ int cmd_demos_convert(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, "cannot read " + file.string(), "check the file's permissions");
   std::vector<uint8_t> converted;
   client::ConvertNotes notes;
+  client::ConvertOptions options;
   std::string error;
+  if (ctx.has("pov") && !slot_of(bytes, ctx.flag("pov"), options.pov, error))
+    return gc::refuse(ctx, 1, error, "--pov=<one of those>");
   // A recording already of the format asked for is written as it is: only its packing changes.
   if (!recording_as_is(bytes, to, converted) &&
-      !client::convert_demo(std::move(bytes), to, {}, converted, notes, error))
+      !client::convert_demo(std::move(bytes), to, options, converted, notes, error))
     return gc::refuse(ctx, 1, file.filename().string() + " does not convert: " + error,
                       "secli demos convert <a .dem> <name>.mvd");
   if (packing != nullptr) {
@@ -527,7 +578,7 @@ int cmd_demos_convert(gc::Ctx& ctx) {
                               {"dropped", json_arr(dropped)},
                               {"rewritten", json_arr(rewritten)}}),
                     text, "converted to a " + client::format_words(to),
-                    "secli demos play " + out.filename().string());
+                    "secli demos play " + out.string());
 }
 
 int cmd_demos_unpack(gc::Ctx& ctx) {
@@ -548,8 +599,8 @@ int cmd_demos_unpack(gc::Ctx& ctx) {
   if (packing != nullptr ? !packing->unpack(bytes, plain, cut)
                          : !client::unpack_demo(bytes, plain, cut))
     return gc::refuse(ctx, 1, file.string() + " does not open: " + cut,
-                      packing != nullptr && packing->look_in != nullptr
-                          ? "put its files there, then unpack it again"
+                      packing != nullptr && packing->files != nullptr && packing->files->missing()
+                          ? "secli demos fetch-files, then unpack it again"
                           : "pack the recording again");
   client::Demo opened;  // its format names the file
   std::string not_opened;
@@ -571,6 +622,42 @@ int cmd_demos_unpack(gc::Ctx& ctx) {
       out.string() + "  " + kib(plain.size()) + "\n",
       cut.empty() ? "unpacked " + file.filename().string() : "unpacked what was whole: " + cut,
       "secli demos play " + out.filename().string());
+}
+
+int cmd_demos_fetch_files(gc::Ctx& ctx) {
+  if (!ctx.words.empty())
+    return gc::refuse(ctx, 2, "demos fetch-files takes no name", "secli demos fetch-files");
+  if (!gc::need_places(ctx)) return 1;
+  const auto now_s = [] {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+  };
+  std::vector<std::string> rows;
+  std::string text;
+  for (const client::ClientModule* m : client::client_modules())
+    for (const client::DemoPacking& p : m->packings) {
+      if (p.files == nullptr) continue;
+      const bool missing = p.files->missing();
+      client::PackingFetch fetch;
+      if (missing) {
+        client::packing_fetch_start(fetch, *p.files, ctx.flag("from"), "", now_s());
+        while (!client::packing_fetch_step(fetch, now_s()))
+          std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        if (fetch.where.empty())
+          return gc::refuse(
+              ctx, 1, std::string(p.files->what) + " could not be downloaded: " + fetch.error,
+              std::string("put ") + p.files->files + ", from " + p.files->version + ", in " +
+                  p.files->folder() + " yourself, or give another address of it with --from=<url>");
+      }
+      rows.push_back(json_obj({{"program", json_str(p.files->what)},
+                               {"recordings", json_str(p.ending)},
+                               {"fetched", missing ? "true" : "false"},
+                               {"folder", json_str(fetch.where)}}));
+      text += std::string("  ") + p.files->what + " (." + p.ending +
+              "): " + (missing ? "downloaded into " + fetch.where : "already there") + "\n";
+    }
+  return gc::answer(ctx, json_obj({{"files", json_arr(rows)}}), text,
+                    "every packed recording has the files it needs", "secli demos");
 }
 
 bool as_series_part(const fs::path& file, std::vector<uint8_t>& bytes, std::string& error) {
@@ -670,22 +757,29 @@ int cmd_demos_export(gc::Ctx& ctx) {
     return gc::refuse(ctx, 1, "no recording is called '" + ctx.words[0] + "'", "secli demos");
   ge::replay::ExportAsk ask;
   ask.stem = entry_name(file);
-  ask.player = ctx.flag("pov");
   ask.extension = ctx.flag("as");
   const std::vector<ge::replay::DemoFormat> formats = se_demo_formats();
   ge::replay::ExportResult made;
   std::string error;
-  if (!ge::replay::export_demos(bytes, ask, formats, made, error)) {
+  const auto take = [&](const std::vector<uint8_t>& from, std::string& why) {
+    int slot = -1;
+    if (ctx.has("pov") && !slot_in(from, ctx.flag("pov"), slot, why)) return false;
+    ask.player = slot < 0 ? "" : std::to_string(slot);
+    return ge::replay::export_demos(from, ask, formats, made, why);
+  };
+  if (!take(bytes, error)) {
     // Not a replay file or a series: a plain multiview recording is one once packed.
     std::vector<uint8_t> packed;
     std::string why;
     client::DemoPackOptions options;
     options.describe = false;  // packed only to be taken apart
     if (!client::unwrap_recording(bytes, why) || !client::pack_demo(bytes, packed, why, options) ||
-        !ge::replay::export_demos(packed, ask, formats, made, why))
-      return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
-                        "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
-                        "[--pov=<player>] [--as=<format>]");
+        !take(packed, why))
+      return gc::refuse(
+          ctx, 1, file.filename().string() + " does not export: " + (why.empty() ? error : why),
+          "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
+          "[--pov=<player>] [--as=<format>]; players' own demos joined: secli demos split, then "
+          "secli demos convert");
   }
   std::vector<std::string> rows;
   std::string text;

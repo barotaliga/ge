@@ -186,7 +186,7 @@ std::vector<Unused> unused_of(const Asked& a) {
   for (const con::ReportSetting& s : a.then.settings) {
     const con::ReportSet* last = nullptr;
     for (const con::ReportSet& x : s.sets)
-      if (files.contains(x.file)) last = &x;
+      if (files.contains(x.file) && (x.scope.empty() || x.scope == a.then.game)) last = &x;
     if (last == nullptr) continue;
     // What it asks for is so already, with or without it.
     const con::ReportSetting* had = a.now.find(s.name);
@@ -482,9 +482,12 @@ int cmd_settings_trace(Ctx& ctx) {
       text += command_text(*c, r);
       continue;
     }
-    if (s == nullptr)
-      return refuse(ctx, 1, "no setting is called '" + name + "'",
-                    cli(ctx) + " settings search " + name + " --side=all");
+    if (s == nullptr) {
+      std::error_code ec;
+      return refuse_unknown(ctx, name, "",
+                            a.from_game || ctx.side != Side::client ||
+                                fs::exists(fs::path(ctx.places.settings) / con::kCatalogFile, ec));
+    }
     rows.push_back(con::setting_json(*s));
     text += s->name + ": " + s->help + "\n";
     for (const std::string& l : s->trace) text += l + "\n";

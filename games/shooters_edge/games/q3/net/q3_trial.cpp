@@ -294,6 +294,8 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
           q3_server_set_string(server, kPlayerStrings + e.slot,
                                "n\\" + ge::gen3::packet_info_value(e.text, "name") + "\\t\\0");
           break;
+        case Q3ServerEvent::Kind::tail:
+          break;
         case Q3ServerEvent::Kind::began:
           world.spawn(e.slot);
           break;

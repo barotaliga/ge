@@ -64,6 +64,47 @@ player carries in the third person. The held weapon in the first person is its o
 8. Its gibs, filters and statics; the live map's icon for each of its items (`livemap/icons.hpp`).
    Its players show there with nothing done here (a little person in his side's colour,
    `livemap/pawn.hpp`) until the map can draw their model ([demos](demos.md) step 7).
+9. **Faces that act and limbs that bend, for films** (M230; § Figures that can act): the marks of every
+   player figure and of every monster with a face.
+
+## Figures that can act
+
+A film made in a game (`docs/movies.md`) says `smiles`, `winks left`, `looks surprised`, `bends left elbow 60`. A
+game whose figures are MODELS gives them that as part of its port, or no film of it has a close-up. It needs no
+animation of the game's own and no new model: the engine cuts the painted face fine and bends it
+(`engine/face`), and bends the limbs by the skeleton its dead fall with (`engine/ragdoll/posture.hpp`).
+
+1. **Who.** Every player figure first, then each monster with two eyes and a mouth. A closed helmet or a visor has no
+   face: leave it without marks, and the film says so by name. Write down who was left out and why.
+2. **The face's marks**, one line of text a figure (`engine/face/marks.hpp`), kept in the game's
+   `client/<id>_front_faces.cpp`. Read them off a picture of the head from straight in front, in a frame you name and
+   in the file's own units, never off the skin's texture: his left eye, his right eye, the mouth's two corners, the
+   chin. What covers a mark takes it (a cigar, a visor's rim): put it on the skin beside it. `shut` is a mouth that
+   must not open.
+3. **Look at it before any of it is wired**: `labs face --model=<figure.glb> --marks=<file> --name=<figure>` draws
+   every expression on it, and `--do="left lid"` one alone. Most faces take two or three rounds of moved numbers. The
+   model comes from the player's own files and is never committed.
+4. **The limbs** ask for nothing more once step 6 of the list above is done: they use the same marks as the limp body
+   (`ClientModule::corpse_marks`). See that what the hand holds goes with the bent hand.
+5. **Hand them in**: `ClientModule::front_face` gives a model file's `FrontFace` (the model, the frame, the line).
+   Figures the vertex models' pass draws need nothing more. One made of several models marks the head's file alone,
+   and sets `FilmFigure::face`, draws `FilmBody::moved` and takes a recording's players by `FilmCast::moved` (the
+   pattern is Quake III's, `games/q3/client/q3_moved.hpp`). Add the game's file to `every_games_marks_read` in
+   `tests/shooters_edge_moved_face_test.cpp`.
+   What shows inside a face (eyes, teeth, lashes) is drawn with `inside_mesh()` and `inside_picture()` of
+   `client/figures/moved_face.hpp`: one mesh and one picture serve every face. Keep the picture's sides powers of
+   two where the game's renderer rescales any other.
+6. **Done when** a staged scene, close up (`movie_sheet`; `tilt` the camera for a tall figure), shows each of these on
+   one player and one monster: a smile, anger, surprise, a wink, a glance to each side, a spoken line, a bent elbow.
+   HIS left is the left: check the wink and the elbow, as `winks left` shuts the eye on the picture's right. Look at
+   every marked face, as no test sees a wrong one, and run `movie_trace` on the film. Nothing of it runs outside a
+   film.
+
+**A game of sprites is left out, on purpose.** Its figures are pictures painted from a few sides: there is no
+surface to slide the paint over, and each frame and each side would need marks and a hand-drawn change of its
+own. Its films still have its figures: they walk, shoot, speak in subtitles and voices, and die in the frames they
+have. Hand in no marks, and the film's words for faces and limbs name the figure as one that cannot. Another
+game's 3D figure cast in its maps keeps its face.
 
 ## Brought and left behind
 
