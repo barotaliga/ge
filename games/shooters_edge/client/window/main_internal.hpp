@@ -813,9 +813,14 @@ void pull_streamed(float* out, int frames, void* user);
 
 // The data folders (main_data.cpp): opened at the start with the series config's files and the game
 // chosen in them, returning an install to take in first ("" none); each frame, a change of them.
+// `prefs_folder`: where what is the program's own is kept, by the command line in `args`.
+std::string prefs_folder(const Args& args);
 std::string start_folders(DataSwitch& data, Args& args, const std::string& prefs,
                           const std::vector<FoundInstall>& installs,
                           std::vector<std::filesystem::path>& series, BaseGame& base);
+// The settings and the servers of the game in `basedir`, its own folder's or the shared ones, from
+// here on. True when the settings are another file now.
+bool follow_home(MainRun& r, const std::string& basedir);
 void data_frame(MainRun& r);
 std::string setup_note(MainRun& r);  // SELECT GAME's note with no game open: a folder not there
 

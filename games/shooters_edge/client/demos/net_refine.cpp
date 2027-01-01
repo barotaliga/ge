@@ -24,6 +24,7 @@
 #include "bsp/read.hpp"
 #include "shooterbots/roles.hpp"
 #include "shooterbots/where.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 
@@ -443,7 +444,10 @@ class Worker {
       NetRefine got;
       if (!ge::classic::content::open_game_dir(job.root, job.folder, files, error) ||
           !refine_where(std::move(job.bytes), job.name, files,
-                        fs::path(job.root) / job.folder / kNetsFolder, got, error))
+                        fs::path(ge::classic::content::kept_path(
+                            (fs::path(job.root) / job.folder).string())) /
+                            kNetsFolder,
+                        got, error))
         line = "sv_botnets: " + error;
       else
         line = said_of(job, got);

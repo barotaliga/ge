@@ -20,6 +20,7 @@
 
 #include "bsp/areas.hpp"
 #include "net/address.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q2/server/q2_campaign.hpp"
 #include "shooters_edge/games/q2/server/q2_native_host.hpp"
 #include "shooters_edge/games/q2/server/q2_server.hpp"
@@ -888,10 +889,13 @@ std::unique_ptr<NativeQ2> load_native_q2(const NativeQ2Options& opt, std::string
   native_setting(h, kUnsafeSavesSetting, "0", 0);
   native_setting(h, "map_noareas", "0", 0);  // the engine's: every area joined while set
   // The files the extended interface reads: the library's folder, then the base folder beside it.
-  h.write_dir = opt.library.parent_path();
-  h.base_dir = h.write_dir.parent_path() / "baseq2";
-  h.folders = {h.write_dir};
-  if (h.base_dir != h.write_dir) h.folders.push_back(h.base_dir);
+  const std::filesystem::path folder = opt.library.parent_path();
+  h.write_dir = ge::classic::content::kept_path(folder.string());
+  h.base_dir = folder.parent_path() / "baseq2";
+  h.game_dirs = {h.write_dir};
+  if (folder != h.write_dir) h.game_dirs.push_back(folder);
+  h.folders = h.game_dirs;
+  if (h.base_dir != folder) h.folders.push_back(h.base_dir);
   for (const auto& [name, value] : opt.settings)
     native_set(h, native_setting(h, name, value, 0), value, true);
   native_make_current(&h);

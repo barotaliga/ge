@@ -1016,8 +1016,13 @@ const MenuTable& classic_menu() {
 
 std::span<const Entry> entries() {
   static const std::vector<Entry> all = [] {
-    std::vector<Entry> out(std::begin(kEntries), std::end(kEntries));
-    out.insert(out.end(), films_entries().begin(), films_entries().end());
+    const std::span<const Entry> films = films_entries();
+    std::vector<Entry> out;
+    // The whole room at once: grown after the first rows, GCC 13 on arm64 warns of a move past
+    // the end that cannot happen (-Warray-bounds).
+    out.reserve(std::size(kEntries) + films.size());
+    out.insert(out.end(), std::begin(kEntries), std::end(kEntries));
+    out.insert(out.end(), films.begin(), films.end());
     return out;
   }();
   return all;

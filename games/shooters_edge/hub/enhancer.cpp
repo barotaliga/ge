@@ -150,7 +150,7 @@ struct Enhancer::State {
 
 Enhancer::Enhancer(std::filesystem::path root, const ce::RunOptions* how)
     : s_(std::make_unique<State>()) {
-  s_->root = root.empty() ? ge::classic::default_cache_root() : std::move(root);
+  s_->root = std::move(root);  // empty: each game's own (cache.hpp's `cache_root_for`)
   if (how != nullptr) s_->asked = *how;
 }
 
@@ -164,7 +164,7 @@ Enhancer::~Enhancer() {
 }
 
 void Enhancer::want(const std::string& game, const std::string& name, const std::string& install) {
-  if (install.empty() || s_->root.empty()) return;
+  if (install.empty() || (s_->root.empty() && ge::classic::cache_root_for(install).empty())) return;
   {
     const std::lock_guard hold(s_->lock);
     if (s_->find(game) != nullptr) return;

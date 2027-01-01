@@ -5,6 +5,7 @@
 // ge:keywords q2-dedicated-server create bots change-level autosave classic-master-announce
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 
@@ -263,7 +264,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->masters.is_public = p->second == "1";
   // The ban list beside the game's files, where `writeip` keeps it.
   if (!g->files.folder.empty())
-    g->cfg.ban_file = (std::filesystem::path(g->files.folder) / "listip.cfg").string();
+    g->cfg.ban_file =
+        (std::filesystem::path(ge::classic::content::kept_path(g->files.folder)) / "listip.cfg")
+            .string();
   MapRepoSettings repo;
   if (!read_map_repo_settings(c, repo, error)) return nullptr;
   g->cfg.map_repo_told = open_map_repo(g->repo, repo, g->files);
@@ -484,7 +487,8 @@ void change_level(Game& g) {
     next = cl::load_remixed_map(g.files, asked, &g.remix, error);  // held already (or remixed)
     if (next) mend(g, *next);
     if (next)  // one a repository gave renewed in the book of kept maps (sv_map_repo_keep)
-      ge::shooter::map_repo_played(g.files.folder, asked, static_cast<int64_t>(std::time(nullptr)));
+      ge::shooter::map_repo_played(ge::classic::content::kept_path(g.files.folder), asked,
+                                   static_cast<int64_t>(std::time(nullptr)));
   }
   if (!next && g.host == nullptr) {  // a map the server lacks: from its map repositories first
     Q2NetServer* to = g.net.get();

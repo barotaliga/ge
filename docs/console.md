@@ -403,7 +403,8 @@ for the session. `f_exit` runs at every value.
 
 **The classic games' configs** (`games/shooters_edge/classic/game_configs.hpp`,
 `client/window/settings.hpp`). Every classic game reads the series' one config (`<data
-folder>/settings/config.cfg`) and then its own file of the meanings only it has (`<game
+folder>/settings/config.cfg`; a game played from a folder of the player's own reads and saves the one
+in that folder's `se/`, `docs/shooters-edge.md` § A game folder that carries everything) and then its own file of the meanings only it has (`<game
 folder>/settings/config.cfg`). Each game's folder is in neither, but in `<data folder>/games/<id>.cfg`,
 read first (`client/content/kept_games.hpp`). Over both, a game may have its OWN CONFIG, `config.<game>.cfg` in
 the same folder (`<game>` the game's scope: `config.baseq3.cfg`):

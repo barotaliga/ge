@@ -6,6 +6,7 @@
 // ge:keywords q2-endpoint-settings net_settings live-settings sv_password sv_maxrate sv_banmode
 // ge:skill net shooter
 // ge:test tests/shooters_edge_live_settings_test.cpp
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/q2/net/q2_game_internal.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 
@@ -104,7 +105,10 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
     m.maxsize_kb = maxsize;
     m.maxtime_min = maxtime;
     if (const auto it = c.rules.find("tv_password"); it != c.rules.end()) m.password = it->second;
-    m.demos = (std::filesystem::path(c.root) / base / "demos").string();
+    m.demos = (std::filesystem::path(ge::classic::content::kept_path(
+                   (std::filesystem::path(c.root) / base).string())) /
+               "demos")
+                  .string();
   }
   {  // the relay
     int timeout = 90;
@@ -220,7 +224,7 @@ void mvd_limits(const Q2NetConfig& cfg, Q2MvdConfig& mvd) {
 // `sv_matchlog` and `sv_matchlog_sync` taken: the file named, and the rules told to keep the lines.
 bool match_log_take(Game& g, const gs::ServerConfig& c, std::string& error) {
   if (!ge::classic::match_log_settings(c, g.match_log, error)) return false;
-  g.match_log.folder = g.files.folder;
+  g.match_log.folder = ge::classic::content::kept_path(g.files.folder);
   if (sv::Q2Server* sq = sv::q2_of(g.rules); sq != nullptr)
     sq->match_log.on = !g.match_log.name.empty();
   return true;

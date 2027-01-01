@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "shooterbots/hotspots.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/put_file.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_hotspots.hpp"
@@ -188,7 +189,8 @@ std::string hot_recorded(const ge::server::ServerConfig& config, std::string_vie
     return "sv_hotspots: cannot read " + path + ": check that the recording is there";
   job.path = path;
   job.name = fs::path(path).filename().string();
-  job.dir = fs::path(config.root) / folder / kHotFolder;
+  job.dir = fs::path(ge::classic::content::kept_path((fs::path(config.root) / folder).string())) /
+            kHotFolder;
   worker().add(std::move(job));
   return {};
 }

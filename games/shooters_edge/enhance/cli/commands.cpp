@@ -44,7 +44,7 @@ int cmd_content(gamecli::Ctx& ctx) {
                               {"release", json_str(p.known ? p.known->what : "")}}));
     later_text += "  " + p.name + "  " + (p.known ? p.known->what : "the player's own copy") + "\n";
   }
-  const std::filesystem::path root = classic::default_cache_root();
+  const std::filesystem::path root = classic::cache_root_for(src.path);
   const std::filesystem::path dir = root.empty() ? root : classic::pack_dir(root, src.set_sha256);
   std::vector<std::string> stages;
   std::string stage_text;

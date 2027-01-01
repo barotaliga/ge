@@ -58,7 +58,7 @@
 
 namespace ge::classic {
 
-// The cache folder of the pack with these bytes under `root` (default_cache_root() when empty);
+// The cache folder of the pack with these bytes under `root` (its `cache_root_for` when empty);
 // an empty path when neither its textures nor its pictures were enhanced there. The pack's digest
 // is worked once for the bytes where they lie (any thread), so asking again is a few file lookups.
 std::filesystem::path find_cache(std::span<const uint8_t> pack,

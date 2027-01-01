@@ -13,6 +13,7 @@
 #include <system_error>
 
 #include "console/lex.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 
@@ -59,10 +60,16 @@ std::string without_folders(const std::string& text) {
 
 }  // namespace
 
+fs::path shared_config_of(const fs::path& series) {
+  if (series.empty() || ge::classic::content::home_of(series.string()).empty()) return series;
+  return ge::classic::content::game_homes().shared_config;
+}
+
 std::vector<fs::path> game_files(const fs::path& series) {
   std::vector<fs::path> out;
-  if (series.empty()) return out;
-  const fs::path dir = series.parent_path().parent_path() / "games";
+  const fs::path shared = shared_config_of(series);
+  if (shared.empty()) return out;
+  const fs::path dir = shared.parent_path().parent_path() / "games";
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     out.push_back(dir / (std::string(p.id) + ".cfg"));
   return out;

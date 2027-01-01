@@ -35,6 +35,7 @@
 #include "server/process.hpp"
 #include "shooters_edge/client/content/data_folders.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/demos/hot_append.hpp"
@@ -95,7 +96,11 @@ void root_from_window(const std::string& game, const std::string& placed,
 bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std::string>& owned,
                bool& help, const shooters_edge::net::NetModule*& module,
                const shooters_edge::client::FolderWords& said) {
-  const std::string id = plus_value(argc, argv, "fs_basegame");
+  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
+  cl::DataFolders folders =
+      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
+  std::string id = plus_value(argc, argv, "fs_basegame");
+  if (id.empty()) id = folders.only;  // started in a game's own folder: that game
   module = nullptr;
   if (!id.empty()) {
     module = shooters_edge::net::net_module(id);
@@ -133,17 +138,19 @@ bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std:
   }
   const shooters_edge::net::NetModule* served =
       module != nullptr ? module : shooters_edge::net::home_net_module();
-  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
-  cl::DataFolders folders =
-      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
-  shooters_edge::net::set_shared_data(folders.root);  // the masters every program shares
+  const std::string game(served != nullptr ? served->id : "");
+  if (served != nullptr) cl::place_game(folders, said, game, placed);
+  if (const std::string note = cl::use_folders(folders, placed); !note.empty())
+    std::fprintf(stderr, "sesv: %s\n", note.c_str());
+  // The masters every program shares, or those this game's own folder keeps.
+  const auto own = folders.games.find(game);
+  shooters_edge::net::set_shared_data(
+      cl::shared_data_of(folders, own != folders.games.end() ? own->second : std::string()));
   if (rooted || served == nullptr) return true;
-  const std::string game(served->id);
   if (const std::string dir = plus_value(argc, argv, "fs_basedir_" + game); !dir.empty()) {
     owned.push_back("--root=" + from_self(dir, argv[0]));
     return true;
   }
-  cl::place_game(folders, said, game, placed);
   std::string why;
   if (const std::string dir = cl::chosen_install(folders, game, &why); !dir.empty())
     owned.push_back("--root=" + dir);

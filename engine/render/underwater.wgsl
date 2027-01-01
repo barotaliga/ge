@@ -24,6 +24,7 @@ struct Under {
   top_level: vec4f,       // their levels
   top_share: vec4f,       // how far under each the eye counts as, 0..1
   room: vec4f,  // the room's light round the eye, shares of a white face's; 1 where it is known
+  shaft: vec4f,  // what the water turns of a sunbeam toward the eye, rgb (1/m)
 }
 
 @group(1) @binding(0) var<uniform> under: Under;
@@ -226,9 +227,7 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   // Capped a little off the peak, which the sun's own disc in the window already stands for.
   let phase = min((1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)), 1.2);
   let light = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
-  // About a quarter of a clear water's attenuation is scattering, and of what it scatters into the
-  // shafts' pattern (over the mean the veil carries) the eye takes about two thirds.
-  return light * 0.15 * under.c.rgb * phase * sum;
+  return light * under.shaft.rgb * phase * sum;
 }
 
 // The room's light round the water, as a face of the room's albedo lit by it: the light on the
