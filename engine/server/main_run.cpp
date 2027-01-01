@@ -183,7 +183,7 @@ int ServerRun::open() {
       return 1;
     }
     if (want_tv) {
-      server_tv_open(tv, s, tv_sock);
+      tv_open();
       say(stdout, "tv: spectators on %s, %g s behind the match\n",
           gn::to_string(tv_sock.local).c_str(), c.tv_delay_s);
     }
@@ -210,6 +210,15 @@ void ServerRun::rec_write() {
     say(stderr, "%s: the TV stopped: %s\n", game.binary, tv.error.c_str());
     tv.error = "said";  // once
   }
+}
+
+void ServerRun::tv_open() {
+  server_tv_open(tv, s, tv_sock);
+  std::string why;
+  if (!server_tv_browsers(tv, tv_sock.local, why))
+    say(stderr,
+        "%s: the TV takes no browsers: %s. Free that TCP port, or pick another sv_tvport.\n",
+        game.binary, why.c_str());
 }
 
 void ServerRun::tv_off() {

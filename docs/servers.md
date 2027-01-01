@@ -1053,7 +1053,9 @@ it reads the rules, not a network endpoint.
 `sv_tvport` set (`--tvport=N`), the dedicated server records its match and feeds the same bytes to
 a TV node of its own (engine/tv) on that port, which holds every block back by `sv_tvdelay`
 seconds (`--tvdelay=S`, 45 by default) and fans it out to up to `sv_tvmaxviewers` spectators: a
-viewer, a relay, a browser's page. A spectator who comes late starts at the newest keyframe out, and
+viewer, a relay, and over TCP on the same port number a browser's page (so a server behind a
+router forwards both). Its record says `views` `all`: a hub that also has one spectator's broadcast of the match opens this
+one, where any player can be followed. A spectator who comes late starts at the newest keyframe out, and
 watches any player's view through the game's watch hooks, as a recording is watched. The delay is
 what keeps a spectator from telling a player where his opponent is, so no vote may change it
 (`sv_tv*` is on the default deny list). A server beating to masters lists its TV beside it, as a

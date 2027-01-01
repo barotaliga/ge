@@ -310,8 +310,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   const std::string tv_delay = core::num::to_string(c.tv_delay_s);
   const std::string tv_viewers = std::to_string(c.tv_max_viewers);
   bind("sv_tvport", tv_port, latched,
-       "The UDP port the server's own TV serves spectators on, a match's every view behind a "
-       "delay.",
+       "The port the server's own TV serves spectators on, a match's every view behind a delay: "
+       "UDP for the game, TCP for a hub's page in a browser.",
        CvarKind::integer, 0, 65535, "0: no TV (the default); 1..65535: that port", &c.tv_port);
   bind("sv_tvdelay", tv_delay, latched,
        "How far behind the match the server's TV shows it, in seconds, so spectators cannot tell "

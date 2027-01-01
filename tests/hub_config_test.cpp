@@ -193,6 +193,41 @@ TEST(demo_folders_take_recordings_where_they_lie) {
   ge::test::clear_dir(fs::temp_directory_path() / "ge_hub_config_test");
 }
 
+TEST(a_demo_taken_while_it_was_recorded_gives_way_to_the_whole) {
+  const fs::path dir = scratch("demos"), store = scratch("archive");
+  const std::vector<uint8_t> whole = demo("dm6");
+  const std::vector<uint8_t> start(whole.begin(), whole.end() - 20);  // no trailer yet
+  CHECK(!ge::replay::read_trailer(start) && ge::replay::read_trailer(whole));
+  const fs::path file = dir / "duel.ged";
+  write(file, start);
+  age(file);  // as long ago as the other tests' finished ones
+  Archive a;
+  std::string err;
+  CHECK(archive_open(a, store.string(), err));
+  const HubSpec s = two_games();
+  DemoFolders f;
+  f.dirs = {dir.string()};
+  std::vector<std::string> errors;
+  f.open_s = int64_t{1} << 40;
+  CHECK(demo_folders_scan(f, a, s, now_s(), errors) == 0 && errors.empty());  // still waiting
+  f.open_s = 0;
+  CHECK(demo_folders_scan(f, a, s, now_s(), errors) == 1);  // given up on: kept, cut short
+  const DemoRow cut = a.rows[0];
+  CHECK(cut.duration_ms == -1 && fs::exists(store / row_path(cut)));
+  CHECK(archive_add(a, demo("dm4"), now_s(), {}, err) == AddResult::added);  // another match
+  CHECK(a.rows.size() == 2);
+  DemoRow row;
+  CHECK(archive_add(a, whole, now_s(), {}, err, &row) == AddResult::added);
+  CHECK(a.rows.size() == 2 && archive_find(a, cut.sha) == nullptr &&
+        !fs::exists(store / row_path(cut)));
+  const DemoRow* kept = archive_find(a, row.sha);
+  CHECK(kept != nullptr && kept->tags == std::vector<std::string>{kLocalTag});
+  CHECK(a.bytes == a.rows[0].size + a.rows[1].size);
+  Archive again;  // as written, so a hub started again says the same
+  CHECK(archive_open(again, store.string(), err) && again.rows.size() == 2);
+  ge::test::clear_dir(fs::temp_directory_path() / "ge_hub_config_test");
+}
+
 TEST(the_shared_servers_folder_gives_the_hub_the_players_masters) {
   const fs::path data = scratch("shared");
   std::string err;

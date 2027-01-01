@@ -15,6 +15,7 @@
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "movie/deaths.hpp"
+#include "movie/faces.hpp"
 #include "movie/flights.hpp"
 #include "movie/moment.hpp"
 
@@ -546,6 +547,16 @@ struct Maker {
           warn(d.line, a.name + " is walking: the feet will slide while this animation plays");
         a.clips.push_back({t, done, c, k.loops || lasts > k.seconds * 1.01, d.stays});
         return done;
+      }
+      case Verb::face:
+      case Verb::bend: {
+        const bool face = d.verb == Verb::face;
+        if (!a.player && (!a.figure || !(face ? a.figure->face : a.figure->limbs)))
+          warn(d.line, a.name + (face ? " has no face that moves: a helmet, or a model whose face "
+                                        "the game does not know"
+                                      : " has no joints the game knows, so nothing bends"));
+        direct_face(plan, a, d, aim(d.places), t);
+        return t;
       }
       case Verb::say:
         return say(a, d, t);

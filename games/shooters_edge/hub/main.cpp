@@ -50,11 +50,9 @@
 #include "shooters_edge/hub/installs.hpp"
 #include "shooters_edge/hub/looks.hpp"
 #include "shooters_edge/hub/map_fetch.hpp"
-#include "shooters_edge/hub/plays.hpp"
 #include "shooters_edge/hub/relay_names.hpp"
 #include "shooters_edge/hub/settings.hpp"
 #include "shooters_edge/hub/watch.hpp"
-#include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
 #include "shooters_edge/hub/still.hpp"
@@ -63,10 +61,7 @@
 namespace {
 
 ge::hub::HubSpec spec() {
-  ge::hub::HubSpec s;
-  s.game = "Shooter's Edge";
-  s.id = "shooters_edge";
-  s.protocol = ge::net::protocol_id("shooters_edge", 1);
+  ge::hub::HubSpec s = shooters_edge::hub::plain_spec();
   s.modes = {{"4on4", 9}, {"2on2", 8}, {"1on1", 7}, {"ctf", 6},
              {"coop", 5}, {"race", 4}, {"ffa", 3}};
   s.score = "frags";
@@ -75,15 +70,6 @@ ge::hub::HubSpec spec() {
                 "Aim spread: how far a player's shots stray over the players they hit, edge to "
                 "edge 1. A hand reads 0.6 to 0.8; near 0 every shot sits on one point."}};
   s.look = "arena";
-  s.http_port = 28080;
-  // Every game built in: its servers in its own protocol, the masters its install names, its files
-  // and maps (hub/plays.hpp).
-  s.plays = shooters_edge::hub::hub_plays();
-  for (const ge::hub::HubGame& g : s.plays) s.games.push_back(g.id);
-  // The masters every program shares: the player's servers folder and those each game ships, as
-  // the window's JOIN A GAME asks them.
-  s.data_folder = [] { return shooters_edge::hub::hub_data_folders().root; };
-  s.shipped = shooters_edge::net::shipped_masters();
   // A browsed server's match on a relay of the community's (engine/hub/relays.hpp): `setv`
   // takes the relay's stream and broadcasts it on our TV wire and to browsers, as the match of
   // that server (games/q1/net/qw_relay_web.hpp). No delay of its own: the relay holds the match
@@ -145,9 +131,7 @@ ge::hub::HubSpec spec() {
     const auto* m = shooters_edge::client::module_of_recordings(r.game);
     return m != nullptr ? std::string(m->id) : std::string();
   };
-  // This machine: a hosted match's and a dedicated server's ports (QuakeWorld's six, Quake II's,
-  // Quake III Arena's), and the window's data folder, where a player's recordings land.
-  s.local_servers = "127.0.0.1:27500-27505 127.0.0.1:27910 127.0.0.1:27960";
+  // The window's data folder, where a player's recordings land.
   s.local_demos = [] {
     std::vector<std::string> out;
     const std::string data = ge::gamecli::prefs_dir("gameengine2", "shooters_edge");

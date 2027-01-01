@@ -73,6 +73,8 @@
 #include <vector>
 
 #include "core/quat.hpp"
+#include "face/expression.hpp"
+#include "ragdoll/posture.hpp"
 
 namespace ge::movie {
 
@@ -182,6 +184,8 @@ enum class Verb : uint8_t {
   say,
   play,
   hold,
+  face,  // smiles, blinks, eyes at, relaxes (faces.hpp)
+  bend,  // a joint, or a part of another size
   fire,
   die,
   // A camera's.
@@ -274,6 +278,13 @@ struct FontLine {
 // How a camera's move begins and ends.
 enum class Ease : uint8_t { gentle, even, sudden };
 
+// What a line sets on a face: one layer of it, to lie under or over the others (faces.hpp).
+struct FaceWord {
+  enum class Kind : uint8_t { set, eyes_at, blink, wink, stare, relax } kind = Kind::set;
+  std::string layer;
+  face::Expression goal;
+};
+
 struct Direction {
   int line = 0;
   Verb verb = Verb::wait;
@@ -308,7 +319,11 @@ struct Direction {
   // way it is thrown, or where from (`away`).
   enum class Dying : uint8_t { own, clip, limp, gibbed } dying = Dying::own;
   bool away = false;
-  bool stays = false;  // an animation's last picture kept
+  bool stays = false;                // an animation's last picture kept
+  std::vector<FaceWord> face;        // `face`: and with `for`, back after
+  std::vector<ragdoll::Bent> limbs;  // `bend`: what is bent, or (`sized`) how big it is
+  double lasts = -1;                 // so long; negative: until another line
+  bool sized = false;
   bool meanwhile = false;
   std::vector<Direction> inside;
 };
