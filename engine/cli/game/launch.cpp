@@ -88,6 +88,18 @@ std::string joined(const std::vector<std::string>& argv) {
   return s;
 }
 
+// The line as it is shown and kept: a password is its owner's to share, never printed back. A
+// game's words carry it as a flag (`--password=<it>`) or as a word of its own, a setting's value
+// (`+sv_password <it>`): either is shown as ***.
+std::string shown_line(std::vector<std::string> argv, const std::string& password) {
+  for (std::string& a : argv) {
+    if (password.empty()) break;
+    if (a == "--password=" + password) a = "--password=***";
+    if (a == password) a = "***";
+  }
+  return joined(argv);
+}
+
 // Whether a server answers its status query on this machine's `port` within `wait_ms`.
 bool answers(const Ctx& ctx, int port, int wait_ms) {
   const Asks ask = asks(ctx);
@@ -273,15 +285,7 @@ int cmd_host(Ctx& ctx) {
   ctx.spec.listen_words(ctx, ask, argv);
   const std::string log =
       (fs::path(ctx.places.logs) / ("listen-" + std::to_string(ask.port) + ".log")).string();
-  // The password is the host's to share, never kept in the record or printed back.
-  // The game's words may carry it as a flag (`--password=<it>`) or a setting's value
-  // (`+sv_password <it>`): either is shown as ***.
-  std::vector<std::string> masked = argv;
-  for (size_t i = 0; i < masked.size() && !ask.password.empty(); i++) {
-    if (masked[i] == "--password=" + ask.password) masked[i] = "--password=***";
-    if (masked[i] == "+sv_password" && i + 1 < masked.size()) masked[++i] = "***";
-  }
-  const std::string shown = joined(masked);
+  const std::string shown = shown_line(argv, ask.password);
   if (ctx.has("dry-run"))
     return answer(ctx,
                   json_obj({{"kind", json_str("listen")},
@@ -398,7 +402,7 @@ std::string window_path(const Ctx& ctx) { return program_path(bin_dir(ctx), ctx.
 int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::string& log_name,
                  const std::string& what, const std::string& address) {
   const std::string log = (fs::path(ctx.places.logs) / (log_name + ".log")).string();
-  const std::string shown = joined(argv);
+  const std::string shown = shown_line(argv, ctx.flag("password"));
   if (ctx.has("dry-run"))
     return answer(ctx, json_obj({{"address", json_str(address)}, {"command", json_str(shown)}}),
                   shown, "would start the game " + what + " (--dry-run: nothing started)");

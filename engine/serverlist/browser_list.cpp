@@ -351,6 +351,7 @@ namespace {
 void ask_again(ServerBrowser::State& st, bool pressed) {
   st.choose_sources(pressed);
   st.listed_us = st.now_us;
+  st.framed = false;
   net::server_list_refresh(st.list, st.now_us);
   st.lay_known();
   if (st.dir_on) net::directory_refresh(st.dir, st.now_us);
@@ -400,6 +401,7 @@ void ServerBrowser::frame(double seconds) {
   refresh_hook(st);
   step_routes(st);
   st.step_quick(*this);
+  st.framed = true;
   const int at = st.pick_entry();
   const net::Address was =
       at >= 0 ? st.list.entries[static_cast<size_t>(at)].address : net::Address{};
@@ -530,6 +532,32 @@ std::string ServerBrowser::path_summary() const {
   std::ostringstream said;
   said << "ROUTE " << legs << (legs > 1 ? " HOPS " : " HOP ") << way.ping_ms << " MS";
   return said.str();
+}
+
+bool ServerBrowser::settled() const {
+  const State& st = *st_;
+  if (!st.opened) return true;
+  if (!st.framed || !net::server_list_done(st.list, st.now_us)) return false;
+  if (st.dir_on && !net::directory_done(st.dir, st.now_us)) return false;
+  for (const HttpListing& w : st.web)
+    if (w.going) return false;
+  for (const HubListing& h : st.hubs)
+    if (h.going || h.reading.valid()) return false;
+  const bool routes = st.k.hops.find && st.game.routes.ask != nullptr;
+  return !routes || (st.routes.started ? !st.routes.finding : st.list.entries.empty());
+}
+
+BrowserSources ServerBrowser::sources() const {
+  const State& st = *st_;
+  BrowserSources s;
+  s.masters = static_cast<int>(st.masters.size());
+  s.community = static_cast<int>(st.own_masters.size());
+  s.web = static_cast<int>(st.web.size());
+  s.hubs = static_cast<int>(st.hubs.size());
+  s.named = static_cast<int>(st.named.size() + st.game.also.size());
+  s.lan = !st.list.config.lan.empty();
+  if (st.dir_on) s.rendezvous = net::to_string(st.dir.config.rendezvous);
+  return s;
 }
 
 bool ServerBrowser::asks_masters() const {

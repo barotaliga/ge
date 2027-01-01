@@ -67,7 +67,10 @@ int cmd_config_alias(Ctx& ctx);
 int cmd_config_backups(Ctx& ctx);
 int cmd_config_restore(Ctx& ctx);
 
-int cmd_servers(Ctx& ctx);
+int cmd_servers(Ctx& ctx);  // servers_find.cpp
+int cmd_servers_find(Ctx& ctx);
+int cmd_servers_filters(Ctx& ctx);
+int cmd_servers_join(Ctx& ctx);  // servers_join.cpp
 // masters.cpp: the shared servers folder (net/shared_servers.hpp), `--shared-servers` or the
 // player's own, and its files.
 std::string shared_folder(const Ctx& ctx);
@@ -108,6 +111,7 @@ int cmd_ranked_leave(Ctx& ctx);
 
 // The window's program, and the window started with `argv` (its output in `<logs>/<log_name>.log`;
 // `--dry-run` shows the command only); `what` finishes "the game is starting ...".
+// A `--password` on the command line is shown as ***.
 std::string window_path(const Ctx& ctx);
 int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::string& log_name,
                  const std::string& what, const std::string& address);

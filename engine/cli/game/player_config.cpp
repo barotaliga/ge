@@ -37,14 +37,14 @@ bool read_text(const fs::path& p, std::string& out) {
   return true;
 }
 
-bool load_player(Ctx& ctx, Player& p, bool run_config) {
+bool load_player(Ctx& ctx, Player& p, bool run_config, bool catalog) {
   if (!need_places(ctx)) return false;
   p.dir = ctx.places.settings;
   p.console->set_sink([](std::string_view) {});
   if (ctx.spec.add_cvars != nullptr) ctx.spec.add_cvars(*p.console);
   std::string text, error;
   std::error_code ec;
-  if (!fs::exists(p.dir / con::kCatalogFile, ec)) have_catalog_written(ctx);
+  if (catalog && !fs::exists(p.dir / con::kCatalogFile, ec)) have_catalog_written(ctx);
   if (read_text(p.dir / con::kCatalogFile, text)) {
     if (!con::read_catalog(text, p.catalog, error)) {
       refuse(ctx, 1, (p.dir / con::kCatalogFile).string() + ": " + error,

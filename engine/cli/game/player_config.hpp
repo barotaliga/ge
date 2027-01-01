@@ -45,7 +45,8 @@ struct Player {
   size_t written = 0;  // the first of `files` a change may go to
 };
 
-bool load_player(Ctx& ctx, Player& p, bool run_config = true);
+// `catalog`: the game is started hidden once to write its catalog when there is none yet.
+bool load_player(Ctx& ctx, Player& p, bool run_config = true, bool catalog = true);
 
 // What an answer says when the game has written no catalog yet, so nothing can be checked.
 std::string no_catalog_note(const Ctx& ctx);

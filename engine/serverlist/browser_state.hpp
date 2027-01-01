@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <map>
@@ -154,6 +155,7 @@ struct ServerBrowser::State {
   void put(std::string_view name, std::string_view value);
   void say(std::string_view line);
   const console::Cvar* other(std::string_view name) const;
+  std::filesystem::path servers_folder() const;  // browser_shared.cpp; empty: none
   // The kept servers and the search (browser_known.cpp).
   int64_t unix_s() const;
   void open_known();
@@ -254,6 +256,7 @@ struct ServerBrowser::State {
   bool dir_on{false};
   bool community{false};
   bool opened{false};
+  bool framed{false};  // a frame since the sources were last asked
   bool hook_ran{false};
 
   // Every source this open names; `list.config` holds the ones asked this time.

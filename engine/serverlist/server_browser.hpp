@@ -99,7 +99,14 @@ struct BrowserGame {
   std::string hub_game;
   // The servers met are kept in `<folder>/servers/<id>.servers`; either "": in memory alone.
   std::string folder;
-  std::string id;     // the game's, as its folder names it
+  std::string id;  // the game's, as its folder names it
+  // The servers folder itself, in place of `<folder>/servers`; "": that one.
+  std::string servers_folder;
+  // For a program beside the game: servers asked every time and never taken for favourites; and
+  // whether the player's own lists (sb_masters) may be moved into the servers folder, which a
+  // program that only reads his settings leaves to the game.
+  std::vector<net::Address> also;
+  bool moves_lists{true};
   ServerWords words;  // how the search reads its names and maps
   std::function<std::optional<std::string>(const std::string& name)> read;
   // What a join takes, each null where the game does not say: whether the player has the map, what
@@ -196,6 +203,7 @@ struct FilterRow {
 
 struct ServerFacts {
   bool locked{false};
+  bool full{false};  // no place for a player
   bool map_missing{false};
   std::vector<std::string> needs;
   bool watchable{false};
@@ -228,6 +236,14 @@ struct BrowserDress {
 // (the start).
 struct OwnKnobs {
   int32_t column{99};
+};
+
+// How many places the last `open` asks for servers, by kind.
+struct BrowserSources {
+  int masters{0}, community{0}, web{0}, hubs{0};
+  int named{0};  // favourites and `BrowserGame::also`
+  bool lan{false};
+  std::string rendezvous;  // its address, "" none
 };
 
 class ServerBrowser {
@@ -265,6 +281,12 @@ class ServerBrowser {
 
   // Read by either look.
   bool refreshing() const;
+  // Nothing more is on its way: every server, list, hub and route asked has answered or been given
+  // up. True for the first time after a `frame`.
+  bool settled() const;
+  BrowserSources sources() const;
+  // A server's own words as plain letters: the game's decoration off, printable ASCII alone.
+  std::string plain(std::string_view words) const;
   bool asks_masters() const;  // any master, a community one or a web list
   bool hide_full() const;
   bool hide_empty() const;
@@ -300,6 +322,15 @@ class ServerBrowser {
   // Every filter as a row, the standing ones and then the game's; `way` -1 or 1 steps its value.
   std::vector<FilterRow> filter_rows() const;
   void step_filter(int row, int way);
+  // For a caller that names what it wants in place of stepping to it. `clear_filters`: every
+  // filter shows everything again, the saved searches are off, the words are gone. `set_filter`:
+  // the game's filter `name` at the choice `words` ("" or "all": every server), any case; false
+  // when there is none. `sort_by`: a column's word ("ping", "players", "time limit"; a "-" before
+  // it turns it round, players start with the most); false for no column.
+  void clear_filters();
+  bool set_filter(std::string_view name, std::string_view words);
+  bool sort_by(std::string_view word);
+  static std::vector<std::string> sort_columns();
 
   // By entry, as `rows` holds them. The favourites are what sb_servers and the address book name.
   ServerGroup group(int index) const;

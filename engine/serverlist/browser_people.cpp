@@ -261,6 +261,7 @@ ServerFacts ServerBrowser::facts(int index) const {
   const net::ServerEntry& e = st.list.entries.at(static_cast<size_t>(index));
   ServerFacts f;
   f.locked = e.info.locked;
+  f.full = full_house(e);
   f.map_missing = st.lacks_map(e.info.map);
   if (st.game.needs) f.needs = st.game.needs(e.info);
   f.watchable = !st.watch_words(e).empty();
