@@ -141,3 +141,33 @@ TEST(too_many_shadows_leave_the_far_ones_out) {
   CHECK((pick(3, nullptr) == std::vector<uint32_t>{9, 8, 7}));
   CHECK(pick(10, eye) == pick(10, nullptr));  // room for all: nothing changes
 }
+
+// A rocket flies past somebody who stands among torches, at 25 m a second and 60 frames: for the
+// fifth of a second it is near he throws its whole shadow, and the torches' shadows stay as they
+// were.
+TEST(a_lamp_that_moves_has_a_place_of_its_own) {
+  std::vector<r::RelightHold> holds;
+  const std::vector<uint8_t> here(6, 1);
+  const std::vector<r::RelightRound> figures = {at(0)};
+  float seen = 0;
+  for (int frame = 0; frame < 60; frame++) {
+    const double off = (frame - 30) * 25.0 / 60;
+    std::vector<r::RelightWish> wishes;
+    for (uint32_t l = 0; l < 5; l++) wishes.push_back({0, l, 2.0 - 0.1 * l, false});
+    const double gives = 4 / (off * off + 1.5);
+    if (gives > 0.3) wishes.push_back({0, 5, gives, false, true});
+    const auto now =
+        shares(r::pick_relight_pairs(holds, figures, wishes, here, 3, 64, kStep, nullptr, 2), 0);
+    for (uint32_t l = 0; l < 3; l++) CHECK(of(now, l) == 1);
+    CHECK(of(now, 3) == 0 && of(now, 4) == 0);
+    if (std::fabs(off) < 2.5) CHECK(of(now, 5) == 1);
+    seen += of(now, 5);
+  }
+  CHECK(seen > 10);
+  // Gone with its rocket.
+  CHECK(of(shares(r::pick_relight_pairs(holds, figures, {{0, 0, 2, false}},
+                                        std::vector<uint8_t>{1, 1, 1, 1, 1, 0}, 3, 64, kStep,
+                                        nullptr, 2),
+                  0),
+           5) == 0);
+}

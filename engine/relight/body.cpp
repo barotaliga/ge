@@ -21,12 +21,16 @@ namespace {
 struct Reach {
   uint16_t lamp;
   double worth;
+  double beside;  // what it gives a place beside the figure: no more than `worth`
 };
 
 // A golden angle on, 2.39996323 rad: each ray of a round from the one before.
 constexpr double kGoldenCos = -0.7373688780783197, kGoldenSin = 0.6754902942615238;
 
 constexpr double kLittle = 0.08;    // of a figure's light: too little to look for
+constexpr double kBeside = 2.5;     // half heights from a lamp: no nearer than this is beside it
+constexpr int kMovers = 2;          // guests that are named before a still lamp is
+constexpr double kSeen = 0.1;       // of its strongest lamp: a guest as strong as this is one
 constexpr double kFar = 0.5;        // m: gone farther than this since the last time, all is new
 constexpr double kStep = 0.05;      // m: gone less than this, a part of what it knows still holds
 constexpr uint32_t kLong = 96;      // times asked: a part older than this is looked at again
@@ -80,9 +84,11 @@ double distance2(const Asked& a, const bake::Light& l) {
   return d2;
 }
 
-double worth_of(const Asked& a, const bake::Light& l, double level) {
+// What it gives the figure's middle, or a place `least` from it when the figure is nearer.
+double worth_of(const Asked& a, const bake::Light& l, double level, double least = 0) {
   const bool sun = l.kind == bake::LightKind::sun;
-  return most(l.colour) * level * (sun ? 1.0 : lamp_fall(l, std::sqrt(distance2(a, l))));
+  const double fall = sun ? 1.0 : lamp_fall(l, std::max(std::sqrt(distance2(a, l)), least));
+  return most(l.colour) * level * fall;
 }
 
 // The lamps first .. last - 1 it sees, the strongest first, as many as `seen` has room for.
@@ -96,7 +102,8 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, std::span<BodyS
     const double reach = i < still && i < learnt.size() ? learnt[i].reach : made.reach;
     if (made.kind != bake::LightKind::sun && reach > 0 && distance2(a, made) >= reach * reach)
       continue;
-    const double worth = worth_of(a, lamp_of(a, i), level_of(a, i));
+    const bake::Light l = lamp_of(a, i);
+    const double worth = worth_of(a, l, level_of(a, i));
     if (worth < a.spec.faint) continue;
     // Kept in order, the strongest first.
     size_t at = count < near.size() ? count++ : near.size();
@@ -105,12 +112,13 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, std::span<BodyS
       at--;
     }
     for (; at > 0 && near[at - 1].worth < worth; at--) near[at] = near[at - 1];
-    near[at] = {static_cast<uint16_t>(i), worth};
+    near[at] = {static_cast<uint16_t>(i), worth, worth_of(a, l, level_of(a, i), kBeside * a.half)};
   }
   size_t found = 0;
   double got = 0;
   for (size_t i = 0; i < count && found < seen.size(); i++) {
-    // All that is left together is too little to see beside what it has.
+    // All that is left together is too little to see beside what it has: on the floor round it, or
+    // the flash at a gun's muzzle would put out every blast, and the shadow it throws.
     if (near[i].worth * static_cast<double>(count - i) < kLittle * got) break;
     const bake::Light l = lamp_of(a, near[i].lamp);
     BodySeen& s = seen[found];
@@ -126,7 +134,7 @@ size_t lamps_seen(const Asked& a, uint32_t first, uint32_t last, std::span<BodyS
     }
     if (open == 0) continue;
     if (!named) s.seen[0] = s.seen[2] = 1;
-    got += near[i].worth * (named ? open / 3.0 : 1.0);
+    got += near[i].beside * (named ? open / 3.0 : 1.0);
     found++;
   }
   return found;
@@ -303,12 +311,21 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
   auto worth = [&](const BodySeen& s) {
     return worth_of(a, lamp_of(a, s.lamp), level_of(a, s.lamp));
   };
-  for (size_t i = 0, j = 0, n = 0; i < m.lamps || j < movers; n++) {
+  // Only a lamp that is named throws the figure's shadow: a rocket that goes by has a place,
+  // however many torches hang there.
+  const double most_worth =
+      std::max(m.lamps > 0 ? worth(m.lamp[0]) : 0.0, movers > 0 ? worth(moving[0]) : 0.0);
+  size_t kept = 0;
+  while (kept < std::min<size_t>(movers, kMovers) && worth(moving[kept]) >= kSeen * most_worth)
+    kept++;
+  for (size_t i = 0, j = 0, n = 0; i < m.lamps || j < movers;) {
     const bool guest = i >= m.lamps || (j < movers && worth(moving[j]) > worth(m.lamp[i]));
     const BodySeen& s = guest ? moving[j++] : m.lamp[i++];
-    if (n < size_t{kBodyLamps}) {
+    const size_t waiting = kept > j ? kept - j : 0;
+    if (n + (guest ? 0 : waiting) < size_t{kBodyLamps}) {
       out.lamp[n] = s.lamp;
       std::copy_n(s.seen, 3, out.seen[n]);
+      n++;
     } else {
       add_to_ways(a, s, double{m.gain}, out.cube);
     }

@@ -12,6 +12,7 @@ namespace ge::render {
 namespace {
 
 constexpr double kFirmer = 1.3;    // a lamp cast from counts this much more than it gives
+constexpr float kSooner = 4;       // a moving lamp's shadow comes and goes this much faster
 constexpr float kFollowed = 0.6f;  // m: a figure farther off than this, and than its round, is new
 constexpr double kAtHand = 4;      // m: nearer the eye than this a shadow counts no more
 constexpr float kLike = 1.7f;      // how much a figure's round may grow or shrink in a frame
@@ -58,7 +59,8 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
                                             std::span<const RelightRound> figures,
                                             std::vector<RelightWish> wishes,
                                             std::span<const uint8_t> here, uint32_t each,
-                                            uint32_t most, float step, const float* eye) {
+                                            uint32_t most, float step, const float* eye,
+                                            uint32_t moving) {
   // A lamp that is gone, or whose name another has now, was cast from by nobody.
   for (RelightHold& h : holds) {
     const auto end = std::remove_if(h.lamps, h.lamps + h.count, [&](const RelightHold::Lamp& l) {
@@ -72,8 +74,10 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
     if (share_of(was[w.figure], w.lamp) > 0) w.worth *= kFirmer;
   std::stable_sort(wishes.begin(), wishes.end(),
                    [](const RelightWish& a, const RelightWish& b) { return a.worth > b.worth; });
-  std::vector<uint32_t> got(figures.size(), 0);
-  std::erase_if(wishes, [&](const RelightWish& w) { return got[w.figure]++ >= each; });
+  std::vector<uint32_t> got(figures.size(), 0), got_moving(figures.size(), 0);
+  std::erase_if(wishes, [&](const RelightWish& w) {
+    return w.moving && moving > 0 ? got_moving[w.figure]++ >= moving : got[w.figure]++ >= each;
+  });
   if (wishes.size() > most) {
     if (eye != nullptr) {
       for (RelightWish& w : wishes) {
@@ -90,10 +94,10 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
 
   std::vector<RelightHold> now(figures.size());
   std::vector<RelightPick> picks;
-  auto add = [&](uint32_t f, uint32_t lamp, float share) {
+  auto add = [&](uint32_t f, uint32_t lamp, float share, bool moves) {
     RelightHold& hold = now[f];
     if (share <= 0 || hold.count >= kRelightHeld || picks.size() >= most) return;
-    hold.lamps[hold.count++] = {lamp, share};
+    hold.lamps[hold.count++] = {lamp, share, moves};
     picks.push_back({f, lamp, share});
   };
   // Those of the last frame first, so none goes for want of room.
@@ -105,13 +109,15 @@ std::vector<RelightPick> pick_relight_pairs(std::vector<RelightHold>& holds,
       const bool wanted = std::any_of(wishes.begin(), wishes.end(), [&](const RelightWish& w) {
         return w.figure == f && w.lamp == l.lamp;
       });
-      add(f, l.lamp, wanted ? std::min(l.share + step, 1.0f) : l.share - step * 0.5f);
+      const float by = l.moving ? step * kSooner : step;
+      add(f, l.lamp, wanted ? std::min(l.share + by, 1.0f) : l.share - by * 0.5f, l.moving);
     }
   }
   for (const RelightWish& w : wishes) {
     if (share_of(was[w.figure], w.lamp) > 0) continue;
     const bool at_once = w.sudden || was[w.figure] == nullptr;
-    add(w.figure, w.lamp, at_once ? 1.0f : std::min(step, 1.0f));
+    add(w.figure, w.lamp, at_once ? 1.0f : std::min(w.moving ? step * kSooner : step, 1.0f),
+        w.moving);
   }
   std::erase_if(now, [](const RelightHold& h) { return h.radius <= 0; });
   holds = std::move(now);
