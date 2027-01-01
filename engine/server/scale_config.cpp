@@ -45,6 +45,14 @@ constexpr const char* kHelpArgs =
     "More words for this game's servers' command line, such as +set sv_maxclients 8. Never a "
     "password: put that in server.cfg.";
 
+constexpr const char* kHelpHub =
+    "1: a hub runs beside the servers, a web page with every game here to join, matches to watch "
+    "and "
+    "recordings to play, with no server running too. 0: none. Its settings are in hub.cfg beside "
+    "this "
+    "file; without one it gives nobody the games' own files, only what is free to give.";
+constexpr const char* kHelpHubPort = "The hub's web port.";
+constexpr const char* kHelpHubArgs = "More words for the hub's command line.";
 constexpr const char* kHelpTv =
     "The ports for this game's TVs, one for each of its servers: \"27950-27953\". A TV lets many "
     "watch on one spectator's place. \"\": no TV.";
@@ -88,6 +96,9 @@ void bind_host(cn::Console& con, ScaleSettings& s) {
                     .min = 10,
                     .max = 86'400},
                    &s.close_after_s);
+  integer(con, "scale_hub", &s.hub_on, 0, 1, kHelpHub);
+  integer(con, "scale_hub_port", &s.hub_port, 1, 65535, kHelpHubPort);
+  text(con, "scale_hub_args", &s.hub_args, kHelpHubArgs);
   text(con, "scale_ip", &s.ip, kHelpIp);
 }
 
@@ -247,6 +258,7 @@ int scale_range_port(const std::string& range, int slot) {
 
 ScaleSettings scale_defaults(const ServerGame& game) {
   ScaleSettings s;
+  s.hub = game.scale_hub;
   for (int i = 0; i < game.scale_count; i++) {
     const ScaleEntry& e = game.scale_games[i];
     ScaleGameSettings g{.id = e.id, .title = e.title, .own_args = e.args, .port = e.port};
@@ -366,6 +378,14 @@ bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>&
         }
     }
   }
+  if (s.hub != nullptr && s.hub_on != 0)
+    for (const ScaleGameSettings* g : out) {
+      int from = 0, to = 0;
+      if (!range_of(g->tv_web_ports, from, to) || s.hub_port < from || s.hub_port > to) continue;
+      error = "the scale_hub_port and the scale_tv_web_ports of " + g->id + " are both " +
+              std::to_string(s.hub_port) + ": give each its own port";
+      return false;
+    }
   return true;
 }
 
@@ -423,6 +443,10 @@ std::string scale_cfg_text(const ServerGame& game) {
   line("scale_max_memory", "0", kHelpMemory);
   line("scale_close_after", "60", kHelpClose);
   line("scale_keep_warm", "0", kHelpWarm);
+  if (s.hub != nullptr) {
+    line("scale_hub", "1", kHelpHub);
+    line("scale_hub_port", std::to_string(s.hub_port), kHelpHubPort);
+  }
   out +=
       "// Each game: its one port, the most servers it may have (0: only the limit for all), and\n"
       "// more words for its servers' command line (never a password).\n";

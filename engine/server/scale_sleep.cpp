@@ -208,9 +208,9 @@ bool hear_own(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
   if (gn::is_status_ask(data, size)) {
     if (takes != SleepTakes::all) return false;
     uint8_t b[gn::kMaxPacket];
-    if (!s.has_status || !may_say(s, from, now_us)) return true;
+    if (!s.known.has_status || !may_say(s, from, now_us)) return true;
     const size_t n =
-        gn::status_answer(data, size, from, own, s.secret, now_us, s.status, b, sizeof b);
+        gn::status_answer(data, size, from, own, s.secret, now_us, s.known.status, b, sizeof b);
     if (n > 0) out.push_back({from, std::string(view(b, n))});
     return true;
   }
@@ -245,8 +245,26 @@ bool hear_own(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
   return true;
 }
 
-// The questions asked while learning, in order: the game's, its challenge, the engine's status.
-size_t steps(const Sleeper& s) { return s.talk->asks.size() + s.talk->challenges.size() + 1; }
+// The questions asked while learning, in order: the game's, its challenge's forms, the engine's
+// status twice (the first is answered with a cookie to bring back).
+size_t steps(const Sleeper& s) { return s.talk->asks.size() + s.talk->challenges.size() + 2; }
+
+// What was just learned put in use. A question that went unanswered this time keeps its old answer:
+// a server on its way out answers none.
+void sleep_take_fresh(Sleeper& s) {
+  const auto keep = [](auto& now, auto& was) {
+    for (size_t i = 0; i < now.size() && i < was.size(); i++)
+      if (now[i].empty()) now[i] = std::move(was[i]);
+  };
+  keep(s.fresh.said, s.known.said);
+  keep(s.fresh.challenge_said, s.known.challenge_said);
+  if (!s.fresh.has_status && s.known.has_status) {
+    s.fresh.has_status = true;
+    s.fresh.status = std::move(s.known.status);
+  }
+  s.known = std::move(s.fresh);
+  s.fresh = {};
+}
 
 }  // namespace
 
@@ -266,7 +284,9 @@ bool sleep_join(const Sleeper& s, const uint8_t* data, size_t size) {
 }
 
 void sleep_forget(Sleeper& s) {
+  s.known = {};
   s.learned = false;
+  s.rounds = 0;
   s.step = 0;
   s.asked_us = 0;
   s.cookie = 0;
@@ -303,20 +323,21 @@ bool sleep_hear(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
   for (size_t i = 0; i < t.challenges.size(); i++) {
     if (!asks(v, t.challenges[i], word)) continue;
     size_t begin = 0, end = 0;
-    if (word.size() <= kMostWord && i < s.challenge_said.size() &&
-        number_at(s.challenge_said[i], 0, begin, end) && may_say(s, from, now_us)) {
-      std::string b = s.challenge_said[i];
+    if (word.size() <= kMostWord && i < s.known.challenge_said.size() &&
+        number_at(s.known.challenge_said[i], 0, begin, end) && may_say(s, from, now_us)) {
+      std::string b = s.known.challenge_said[i];
       b.replace(begin, end - begin, std::to_string(number_for(s, from)));
       out.push_back({from, t.challenges[i].echo ? replaced(std::move(b), kEcho, word) : b});
     }
     return true;
   }
   if (takes == SleepTakes::joins) return hear_own(s, takes, data, size, from, now_us, out);
-  for (size_t i = 0; i < t.asks.size() && i < s.said.size(); i++) {
+  for (size_t i = 0; i < t.asks.size() && i < s.known.said.size(); i++) {
     const SleepAsk& a = t.asks[i];
     if (!asks(v, a, word)) continue;
-    if (word.size() > kMostWord || s.said[i].empty() || !may_say(s, from, now_us)) return true;
-    for (const std::string& part : s.said[i])
+    if (word.size() > kMostWord || s.known.said[i].empty() || !may_say(s, from, now_us))
+      return true;
+    for (const std::string& part : s.known.said[i])
       out.push_back({from, a.echo ? replaced(part, kEcho, word) : part});
     return true;
   }
@@ -325,7 +346,8 @@ bool sleep_hear(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
 
 bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
   if (s.talk == nullptr) return false;
-  if (s.learned) return true;
+  if (s.learned && s.asked_us == 0 && s.rounds > 1 && now_us - s.learned_us < kLearnAgainUs)
+    return true;
   const SleepTalk& t = *s.talk;
   const gn::Address as = sleep_probe_address();
   const auto ask = [&](std::string bytes) { out.push_back({as, std::move(bytes), true}); };
@@ -333,16 +355,21 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
     if (now_us - s.asked_us < kAskUs) return false;
     s.step++;
   } else {
-    s.said.assign(t.asks.size(), {});
-    s.challenge_said.assign(t.challenges.size(), {});
+    s.fresh = {};
+    s.fresh.said.resize(t.asks.size());
+    s.fresh.challenge_said.resize(t.challenges.size());
+    s.cookie = 0;
     s.step = 0;
   }
   const size_t first = t.asks.size(), own = first + t.challenges.size();
-  if (s.step == own && t.protocol == 0) s.step++;
+  if (s.step == own && t.protocol == 0) s.step += 2;
   s.asked_us = now_us;
   if (s.step >= steps(s)) {
+    sleep_take_fresh(s);
+    s.asked_us = 0;
     s.learned = true;
     s.learned_us = now_us;
+    s.rounds++;
     return true;
   }
   if (s.step < first) {
@@ -351,24 +378,25 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
     ask(question(t.challenges[s.step - first]));
   } else {
     uint8_t b[gn::kStatusAskSize];
-    ask(std::string(view(b, gn::status_ask(t.protocol, kNonce, 0, b))));
+    ask(std::string(view(b, gn::status_ask(t.protocol, kNonce, s.cookie, b))));
   }
   return false;
 }
 
 void sleep_learn(Sleeper& s, const uint8_t* data, size_t size) {
-  if (s.talk == nullptr || s.learned || s.asked_us == 0) return;
+  if (s.talk == nullptr || s.asked_us == 0) return;
   const std::string_view v = view(data, size);
-  if (s.step < s.said.size()) {
-    if (s.said[s.step].size() < kMostParts) s.said[s.step].emplace_back(v);
-  } else if (const size_t form = s.step - s.said.size(); form < s.challenge_said.size()) {
-    if (s.challenge_said[form].empty()) s.challenge_said[form] = v;
+  if (s.step < s.fresh.said.size()) {
+    if (s.fresh.said[s.step].size() < kMostParts) s.fresh.said[s.step].emplace_back(v);
+  } else if (const size_t form = s.step - s.fresh.said.size();
+             form < s.fresh.challenge_said.size()) {
+    if (s.fresh.challenge_said[form].empty()) s.fresh.challenge_said[form] = v;
   } else {
     gn::Status read;
     const gn::StatusReply r = gn::status_read_reply(data, size, kNonce, s.cookie, read);
     if (r != gn::StatusReply::status) return;
-    s.status = std::move(read);
-    s.has_status = true;
+    s.fresh.status = std::move(read);
+    s.fresh.has_status = true;
   }
 }
 
@@ -435,9 +463,9 @@ bool sleep_number(Sleeper& s, const gn::Address& peer, const uint8_t* data, size
   size_t begin = 0, end = 0;
   // Its words up to the number are those of the answer learned.
   size_t known = 0, known_end = 0;
-  if (s.challenge_said.empty() || !number_at(v, 0, begin, end) ||
-      !number_at(s.challenge_said[0], 0, known, known_end) ||
-      v.substr(0, begin) != std::string_view(s.challenge_said[0]).substr(0, known))
+  if (s.known.challenge_said.empty() || !number_at(v, 0, begin, end) ||
+      !number_at(s.known.challenge_said[0], 0, known, known_end) ||
+      v.substr(0, begin) != std::string_view(s.known.challenge_said[0]).substr(0, known))
     return false;
   std::string theirs(v.substr(begin, end - begin));
   std::string join = with_number(s, *it, theirs);

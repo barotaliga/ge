@@ -50,7 +50,7 @@ constexpr int kMostSlots = 256;
 constexpr int64_t kSecond = 1'000'000;
 constexpr int64_t kMeasureUs = 2 * kSecond;
 constexpr int64_t kStateUs = 5 * kSecond;
-constexpr int64_t kLearnUs = 3 * kSecond;  // one that was started to be asked stays this long
+constexpr int64_t kLearnUs = 5 * kSecond;  // up so long, a server knows all of its own answers
 constexpr int64_t kEndUs = 20 * kSecond;   // asked to end and still there: made to
 
 int64_t now_us() {
@@ -65,7 +65,7 @@ struct Child {
   long pid = 0;
   std::string log, map;
   int seated = 0, watchers = 0;
-  int64_t started_us = 0, closing_us = 0, asked_us = 0;
+  int64_t started_us = 0, ready_us = 0, closing_us = 0, asked_us = 0;
   double own_cpu = 0, own_mb = 0;  // without its TV
   double cpu_s = -1;               // its processor time at the last measure
   int code = -1;                   // what it ended with
@@ -151,6 +151,7 @@ struct Scaler {
   bool drain = false, ending = false;
   int64_t ending_us = 0;
   BesideHost beside;
+  Beside hub;
   double own_cpu = 0, own_cpu_s = -1;
   int64_t own_us = 0;
   cn::Console con{true};
@@ -168,7 +169,7 @@ struct Scaler {
     return n;
   }
   double cores() const {
-    double v = own_cpu;
+    double v = own_cpu + hub.cpu;
     for (const auto& g : games) {
       v += g->forward.cpu + g->proxy.cpu;
       for (const Child& c : g->children) v += c.s.cpu;
@@ -176,7 +177,7 @@ struct Scaler {
     return v;
   }
   double megabytes() const {
-    double v = 0;
+    double v = hub.memory_mb;
     for (const auto& g : games) {
       v += g->forward.memory_mb + g->proxy.memory_mb;
       for (const Child& c : g->children) v += c.s.memory_mb;
@@ -196,6 +197,7 @@ struct Scaler {
   void hear(Game& g, int64_t at);
   void reap(Game& g, int64_t at);
   void run_beside(Game& g, int64_t at);
+  void run_hub(int64_t at);
   void measure(int64_t at);
   void plan(int64_t at);
   void tell(const std::string& whom, const std::string& line);
@@ -332,6 +334,7 @@ void Scaler::hear(Game& g, int64_t at) {
     if (f.at.family == net::Family::none) continue;
     if (!c.s.ready) {
       c.s.ready = true;
+      c.ready_us = at;
       g.fails = 0;
       g.trouble.clear();
       say(stdout, "%s is up after %.1f s, on %s\n", name(g, c.s.slot).c_str(),
@@ -361,9 +364,9 @@ void Scaler::hear(Game& g, int64_t at) {
     if (g.sleeps() && c.s.empty_us != 0 && c.s.slot == g.front.open)
       c.s.empty_us = std::max(c.s.empty_us, g.front.knock_us);
     c.played = c.played || c.s.people > 0;
-    // Started to be asked: kept a moment more, for what it tells the masters as it comes up.
-    c.s.brief = g.sleeps() && g.front.sleep.learned && !c.woken && !c.played &&
-                at - g.front.sleep.learned_us > kLearnUs && at - g.front.knock_us > kLearnUs;
+    // Started to be asked: until it was asked twice, the second time when it had settled.
+    c.s.brief = g.sleeps() && g.front.sleep.rounds > 1 && !c.woken && !c.played &&
+                at - g.front.knock_us > kLearnUs;
   }
 }
 
@@ -458,6 +461,28 @@ void Scaler::run_beside(Game& g, int64_t at) {
   for (const std::string& line : said) say(stdout, "%s\n", line.c_str());
 }
 
+// The hub, from the start to the end: it shows the ports that answer, with no server running too.
+void Scaler::run_hub(int64_t at) {
+  std::vector<std::string> words, said;
+  if (set.hub != nullptr && set.hub_on != 0 && !ending) {
+    std::string servers;
+    for (const auto& g : games)
+      if (!g->leaving)
+        servers += (servers.empty() ? "127.0.0.1:" : ",127.0.0.1:") + std::to_string(g->set.port);
+    std::error_code ec;
+    const fs::path own = fs::path(folder) / "hub.cfg";
+    const bool has = fs::exists(own, ec);
+    words = beside_words(set.hub, {{"port", std::to_string(set.hub_port)},
+                                   {"servers", servers},
+                                   {"cfg", has ? own.string() : ""},
+                                   {"careful", has ? "" : "2"}});
+    for (std::string& w : scale_words(set.hub_args)) words.push_back(std::move(w));
+  }
+  hub.name = "hub";
+  beside_step(hub, beside, words, at, said);
+  for (const std::string& line : said) say(stdout, "%s\n", line.c_str());
+}
+
 void Scaler::measure(int64_t at) {
   const auto step = [at](long pid, double& cpu, double& last_s, int64_t& last_us, double* mb) {
     ProcessUse u;
@@ -474,6 +499,7 @@ void Scaler::measure(int64_t at) {
   const auto step_beside = [&step](Beside& b) {
     if (b.pid != 0) step(b.pid, b.cpu, b.cpu_s, b.measured_us, &b.memory_mb);
   };
+  step_beside(hub);
   for (auto& g : games) {
     step_beside(g->forward);
     step_beside(g->proxy);
@@ -527,7 +553,8 @@ void Scaler::plan(int64_t at) {
       who.push_back(g.get());
     }
     ScaleLimits l = limits;
-    l.cpu = std::max(0.0, l.cpu - own_cpu);
+    l.cpu = std::max(0.0, l.cpu - own_cpu - hub.cpu);
+    l.memory_mb = std::max(0.0, l.memory_mb - hub.memory_mb);
     for (const auto& g : games) {
       l.cpu = std::max(0.0, l.cpu - g->forward.cpu - g->proxy.cpu);
       l.memory_mb = std::max(0.0, l.memory_mb - g->forward.memory_mb - g->proxy.memory_mb);
@@ -569,8 +596,11 @@ void Scaler::plan(int64_t at) {
     }
   }
   for (auto& g : games) {
-    const bool quiet = std::none_of(g->children.begin(), g->children.end(),
-                                    [](const Child& c) { return c.s.people + c.viewers > 0; });
+    const bool first = !g->front.sleep.learned;
+    const bool quiet = std::all_of(g->children.begin(), g->children.end(), [&](const Child& c) {
+      return c.s.people + c.viewers == 0 &&
+             (c.s.slot != g->front.open || first || at - c.ready_us > kLearnUs);
+    });
     front_sleep(g->front, quiet, at);
   }
   // A game that has left and is empty gives its port back; one waiting for the port comes back.
@@ -623,6 +653,11 @@ void Scaler::end(const std::string& why) {
 
 std::string Scaler::status() const {
   std::string out = used() + (drain ? " (draining: each server ends as it empties)" : "");
+  if (hub.pid != 0)
+    out += "\nhub: http://localhost:" + std::to_string(set.hub_port) + "/, " +
+           text_of("%.1f", hub.cpu * 100) + "% of a core, " + text_of("%.0f", hub.memory_mb) +
+           " MB";
+  if (!hub.trouble.empty()) out += "\nhub: " + hub.trouble;
   for (const auto& g : games) {
     out += "\n" + g->set.id + " (" + g->set.title + "), port " + std::to_string(g->set.port) + ":";
     if (g->children.empty())
@@ -699,6 +734,7 @@ void Scaler::write_state() const {
                                     {"written", json_num(main_detail::wall_unix_us() / 1000000)},
                                     {"cfg", json_str(cfg)},
                                     {"draining", json_bool(drain)},
+                                    {"hub_port", json_num(hub.pid != 0 ? set.hub_port : 0)},
                                     {"servers", json_num(static_cast<long long>(running()))},
                                     {"max_servers", json_num(limits.most)},
                                     {"cores", real(cores())},
@@ -783,11 +819,13 @@ int Scaler::loop() {
       reap(*g, at);
       run_beside(*g, at);
     }
+    run_hub(at);
     if (ending || drain) {
       const bool beside_left = std::any_of(games.begin(), games.end(), [](const auto& g) {
         return g->forward.pid != 0 || g->proxy.pid != 0;
       });
-      if (running() == 0 && !beside_left) {
+      if (!beside_left && running() == 0 && !ending && hub.pid != 0) end("drained");
+      if (running() == 0 && !beside_left && hub.pid == 0) {
         for (auto& g : games) front_farewell(g->front, at);
         std::error_code ec;
         fs::remove(scale_state_path(cfg), ec);

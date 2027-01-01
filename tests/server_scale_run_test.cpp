@@ -21,6 +21,7 @@
 #include "net/address.hpp"
 #include "net/node.hpp"
 #include "net/session.hpp"
+#include "net/status.hpp"
 #include "net/transport.hpp"
 #include "server/process.hpp"
 #include "server/sample.hpp"
@@ -117,6 +118,38 @@ TEST(scale_run_one_port_a_second_server_and_the_end) {
   // Nothing runs: the port answers in a server's words, learned from one that has ended again.
   CHECK_MSG(until([&] { return read(log).find("its port answers") != std::string::npos; }, false),
             read(log));
+  CHECK_MSG(until([&] { return read(log).find("base#1 has ended") != std::string::npos; }, false),
+            read(log));
+  // A browser's question gets the engine's own record, as from a server that runs.
+  {
+    gn::Transport hub;
+    gn::Address any;
+    gn::parse_address("127.0.0.1:0", any);
+    gn::open_udp_transport(hub, any, nullptr);
+    uint64_t cookie = 0;
+    gn::Status told;
+    bool have = false;
+    int64_t asked = 0;
+    CHECK_MSG(until(
+                  [&] {
+                    uint8_t b[gn::kMaxDatagram];
+                    gn::Address from;
+                    for (int n;
+                         (n = gn::transport_receive(hub, b, sizeof b, from, clock_us())) >= 0;)
+                      have = gn::status_read_reply(b, static_cast<size_t>(n), 9, cookie, told) ==
+                                 gn::StatusReply::status ||
+                             have;
+                    if (clock_us() - asked > 200'000) {
+                      asked = clock_us();
+                      const size_t n = gn::status_ask(gs::sample_game().protocol, 9, cookie, b);
+                      gn::transport_send(hub, gn::loopback_v4(kPort), b, n, asked);
+                    }
+                    return have;
+                  },
+                  false),
+              read(log));
+    gn::close_transport(hub);
+  }
   // The first player's join starts one, the next one's a second, the third finds both full.
   one.join(kPort);
   CHECK_MSG(until([&] { return one.seated(); }, false), read(log));

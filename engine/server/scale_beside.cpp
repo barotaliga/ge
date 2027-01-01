@@ -36,9 +36,9 @@ void start(Beside& b, const BesideHost& host, int64_t now_us, std::vector<std::s
     spawn_detached(argv, "", b.log, b.pid, error);
   if (!error.empty()) {
     b.pid = 0;
-    b.trouble = error;
     b.not_before_us = now_us + 60 * kSecond;
-    said.push_back(b.name + " did not start: " + error);
+    if (b.trouble != error) said.push_back(b.name + " did not start: " + error);  // once
+    b.trouble = error;
     return;
   }
   if (host.keeper != nullptr) keeper_add(*host.keeper, b.pid);

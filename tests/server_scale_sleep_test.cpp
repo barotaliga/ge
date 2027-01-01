@@ -67,11 +67,12 @@ struct Server {
   gn::FrontLink link;
   gn::Transport game;
   int number = 0;
+  std::string map = "dm4";
   std::vector<std::string> joined;  // "<address> <join unpacked>"
   void step(int64_t now) {
     gn::front_link_update(link, {}, now);
     for (const auto& [from, v] : read(game, now)) {
-      if (v == OOB "status\n") send(game, from, OOB "n\\map\\dm4", now);
+      if (v == OOB "status\n") send(game, from, OOB "n\\map\\" + map, now);
       if (v.starts_with(OOB "info ")) send(game, from, OOB "told " + v.substr(9) + " dm4", now);
       if (v.starts_with(OOB "getnumber"))
         send(game, from,
@@ -161,6 +162,22 @@ TEST(sleep_answers_are_learned_and_said_again) {
   CHECK_MSG(info == OOB "told abc dm4", info);
   CHECK(w.told(OOB "what\n").empty());
   CHECK(!sleep_wanted(w.front->sleep));
+}
+
+// A server that runs with nobody on it is asked again; one that no longer answers changes nothing.
+TEST(sleep_answers_are_learned_again) {
+  World w;
+  w.start(1);
+  w.server->map = "early";
+  w.step(false);
+  for (int i = 0; i < 40 && !w.front->sleep.learned; i++) w.step(true);
+  w.server->map = "settled";
+  for (int i = 0; i < 40 && w.front->sleep.rounds < 2; i++) w.step(true);
+  CHECK(w.front->sleep.rounds == 2);
+  w.server->map = "";
+  w.step(false);
+  w.stop();
+  CHECK(w.told(OOB "status\n") == OOB "n\\map\\settled");
 }
 
 TEST(sleep_masters_hear_of_the_port_and_its_goodbye_waits) {

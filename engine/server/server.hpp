@@ -390,6 +390,11 @@ struct ServerGame {
   const GameMeta* metas = nullptr;  // the game's meta-cvars' levels (GameMeta), `meta_count`
   int meta_count = 0;
   int scale_count = 0;
+  // The hub `--scale` runs beside them, a page of every server and recording: its program and its
+  // words (ScaleEntry::tv), `{port}` its web port, `{servers}` every port served, `{cfg}` the
+  // hub.cfg beside scaling.cfg, and `{careful}` 2 when there is none: what it sends of the games'
+  // files is then only what is free to send. Null: none.
+  const char* scale_hub = nullptr;  // "sehub --http={port} --servers={servers} --cfg={cfg} ..."
   const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).

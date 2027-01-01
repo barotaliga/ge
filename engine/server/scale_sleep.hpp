@@ -40,7 +40,8 @@ namespace ge::server {
 constexpr int64_t kWakeUs = 10'000'000;      // between two wakes by one address
 constexpr int64_t kJoinHeldUs = 20'000'000;  // a join held longer is let go
 constexpr int64_t kBeatUs = 300'000'000;     // a master is told again this often
-constexpr int kSaidPerS = 200;               // answers a second, every address together
+constexpr int64_t kLearnAgainUs = 60'000'000;
+constexpr int kSaidPerS = 200;  // answers a second, every address together
 
 // A datagram to send: to the public side (`to` a peer), or to the server as if from `to`.
 struct SleepOut {
@@ -69,16 +70,21 @@ struct Sleeper {
   // it. "": one may.
   std::string refusal;
 
-  // Learned.
+  // Learned, and in use; learned again beside that while a server runs with nobody on it, since a
+  // server may not know all of its answers in its first moments.
+  struct Known {
+    std::vector<std::vector<std::string>> said;  // by question, each answer's datagrams
+    std::vector<std::string> challenge_said;     // by form of the question
+    bool has_status = false;
+    net::Status status;
+  };
+  Known known, fresh;
   bool learned = false;
   int64_t learned_us = 0;
+  int rounds = 0;   // how often everything was asked
   size_t step = 0;  // the question being asked of the server
   int64_t asked_us = 0;
   uint64_t cookie = 0;
-  std::vector<std::vector<std::string>> said;  // by question, each answer's datagrams
-  std::vector<std::string> challenge_said;     // by form of the question
-  bool has_status = false;
-  net::Status status;
   struct Beat {
     net::Address to;
     std::string bytes;
@@ -126,7 +132,9 @@ bool sleep_join(const Sleeper& s, const uint8_t* data, size_t size);
 bool sleep_wanted(const Sleeper& s);
 
 // LEARNING, with a server up and nobody on it: called a few times a second; the questions go to
-// `out` inward, the answers come back through sleep_learn. True when everything is known.
+// `out` inward, the answers come back through sleep_learn. True when everything is known. They
+// are asked a second time at once and then every kLearnAgainUs, the old answers in use until the
+// new ones are all there.
 bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out);
 void sleep_learn(Sleeper& s, const uint8_t* data, size_t size);
 // Everything forgotten, to be learned again (the settings changed).
