@@ -255,9 +255,11 @@ struct WaterQuality {
   bool screen = true;
   // SNELL'S WINDOW seen from under the surface. Off (a competition's rules): nothing over the water
   // is read, no view up, march or sky, so nobody there shows, not as a shade either; the surface is
-  // one unbroken sheet of waves that mirrors the water below at every angle, with the average light
-  // over it coming through (water_surface.wgsl's `shut_light`). The top seen through a pool's floor
-  // closes too. The game's view up is not wanted (`wants_view_up`).
+  // a clean mirror of the water below at every angle, in its waves, lit by what falls on each spot
+  // of it from over the water (water_surface.wgsl's `shut_light`, off the body's grid of light).
+  // The top seen through a pool's floor closes too. The game's view up is not wanted
+  // (`wants_view_up`). Who and what the mirror shows is the game's: the picture it hands in, and
+  // `screen`.
   bool window = true;
 };
 
