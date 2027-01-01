@@ -49,6 +49,7 @@
 #include "shooters_edge/menu/lobby_screen.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/web/finer_look.hpp"
+#include "shooters_edge/web/page_panel.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
@@ -198,6 +199,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   ge::web::show_ready(ready);
   int told = -1;  // the status line's last word on the pointer: 1 locked, 0 not
 
+  PagePanel panel;  // the log and the scores beside the picture
   double t = 0;
   double last_ms = ge::web::next_frame();
   for (uint64_t frame = 0;; frame++) {
@@ -295,6 +297,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     const int frames = net::page_bots_advance(bots, l, dt, cmd);
     heard.frame(l, files, static_cast<float>(dt));  // the game heard (web/page_audio.hpp)
     ge::web::audio_pump(synth, dt);
+    panel.played(l);
     if (std::exchange(l.restarted, false)) {  // the match began: the warmup's leftovers go
       shown = {};
       fx_state.models = nullptr;
