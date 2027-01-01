@@ -405,6 +405,7 @@ const gs::ServerGame& make() {
     s.max_clients = 32;
     s.default_map = "q2dm1";
     s.base_dir = "baseq2";
+    s.scope_names = "q2";
     s.data_folder = shared_data;
     s.shared_game = "q2";
     s.rules = all_rules().data();
@@ -427,6 +428,7 @@ const gs::ServerGame& make() {
     s.frame = frame;
     s.seated = seated;
     s.people = people;
+    s.joined_bots = joined_bots;
     s.rest = rest;
     s.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
     s.hash = hash;

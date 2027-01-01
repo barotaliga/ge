@@ -423,6 +423,17 @@ int people(const void* g) {
   return n;
 }
 
+// Those of them that are bots come over the network as a person does, and say so (`*bot`).
+int joined_bots(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.coop || !game.qw) return 0;
+  return static_cast<int>(std::count_if(std::begin(game.qw->clients), std::end(game.qw->clients),
+                                        [](const QwClient& c) {
+                                          return c.state != ConnState::free && !c.local &&
+                                                 !info_get(c.userinfo, sp::kInfoBotKey).empty();
+                                        }));
+}
+
 // ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
 void rest(void* g, bool resting) {
   Game& game = *static_cast<Game*>(g);
@@ -604,6 +615,7 @@ gs::ServerGame make() {
   g.max_clients = 32;
   g.default_map = "arena";
   g.base_dir = kGameFolder;
+  g.scope_names = "qw q1";
   g.data_folder = shared_data;
   g.shared_game = "q1";
   g.rules = all_rules().data();
@@ -618,6 +630,7 @@ gs::ServerGame make() {
   g.frame = frame;
   g.seated = seated;
   g.people = people;
+  g.joined_bots = joined_bots;
   g.rest = rest;
   g.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
   g.hash = hash;

@@ -139,6 +139,7 @@ const NetModule q1_net_module{
     .id = "q1",
     .name = "Quake",
     .server_game = &qw_game,
+    .scale = &qw_scale,
     .served_id = "qw",
     .served_name = "QuakeWorld",
     .tv_port = kTvPort,

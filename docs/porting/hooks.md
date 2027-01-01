@@ -95,7 +95,7 @@ The build finds a row by its file and its name (`se_module_table` in
 
 | Members | What for |
 | --- | --- |
-| `id`, `name`, `served_id`, `served_name`, `server_game`, `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
+| `id`, `name`, `served_id`, `served_name`, `server_game`, `scale` (its row for `sesv --scale`), `server_manual`, `release_defaults`, `rulesets`, `ladder`, `base_folder` | Its dedicated server and what it reports |
 | `port`, `rcon_unjoined`, `connect_second`, `login_by_message`, `stuffed_local`, `proxy_chain` | Joining: the port and the words |
 | `remote_new`, `remote_free`, `remote_start`, `remote_step`, `remote_stop`, `remote_end`, `remote_frame`, `remote_multiplayer`, `remote_fetching` | The client on a server, from the join to the goodbye |
 | `remote_command`, `remote_commands`, `remote_settings`, `remote_bindings`, `remote_user_info`, `weapon_command`, `remote_status`, `remote_foot`, `remote_spectator`, `remote_live_mic` | What the player types, sets and reads while joined |

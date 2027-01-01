@@ -179,6 +179,7 @@ const NetModule q3_net_module{
     .id = "q3",
     .name = "Quake III Arena",
     .server_game = &q3_dedicated_game,
+    .scale = &q3_scale,
     .server_manual = &q3_server_manual,
     .tv_port = Q3Relayed::kTvPort,
     .tv_open = &gen3_tv_open<Q3Relayed>,

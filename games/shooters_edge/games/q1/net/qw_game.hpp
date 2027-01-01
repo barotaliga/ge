@@ -62,6 +62,8 @@ namespace shooters_edge::net {
 inline constexpr const char* kGameFolder = "id1";
 
 const ge::server::ServerGame& qw_game();
+// Its row for `sesv --scale` (net/scale_games.hpp).
+ge::server::ScaleEntry qw_scale();
 
 // A listen server's options with its matches on `qw_game()` and a coop campaign's door
 // `qw_coop()` (qw_coop.hpp).

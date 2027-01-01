@@ -341,6 +341,7 @@ file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/live_settings.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/server_asks.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/shared_masters.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/scale_games.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)
 se_drop_unbuilt(SHOOTERS_EDGE_CLASSIC_SOURCES)
@@ -726,7 +727,8 @@ if(TARGET ge_gamecli)
   else()
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/games.cpp cli/controls_ways.cpp
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/games.cpp cli/scale.cpp
+                                           cli/controls_ways.cpp
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
                                            ${se_bots_train} cli/bots_keys.cpp

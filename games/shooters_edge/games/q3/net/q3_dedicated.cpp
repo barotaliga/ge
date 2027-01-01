@@ -172,6 +172,21 @@ int seated(const void* game) {
 // The people: every connected client is one (a bot holds no client's slot).
 int people(const void* game) { return ge::gen3::server_people(of(game).serve.host.end); }
 
+// Those of them that are bots come over the network as a person does, and say so (`*bot`).
+int joined_bots(const void* game) {
+  const Game& g = of(game);
+  const auto& slots = g.serve.host.end.slots;
+  const sv::Q3Game* played = g.serve.game.get();
+  int n = 0;
+  for (size_t i = 0; played != nullptr && i < slots.size() && i < std::size(played->user_info); i++)
+    n += slots[i].state >= Q3SlotState::connected &&
+                 !ge::gen3::info_get(played->user_info[i], ge::classic::protocol::kInfoBotKey)
+                      .empty()
+             ? 1
+             : 0;
+  return n;
+}
+
 // ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
 void rest(void* game, bool resting) { of(game).serve.resting = resting; }
 
@@ -458,6 +473,7 @@ const gs::ServerGame& make() {
     s.default_map = kFirstMap;
     s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
+    s.scope_names = "q3";
     s.data_folder = shared_data;
     s.shared_game = "q3";
     s.rules = all_rules().data();
@@ -478,6 +494,7 @@ const gs::ServerGame& make() {
     s.frame = frame;
     s.seated = seated;
     s.people = people;
+    s.joined_bots = joined_bots;
     s.rest = rest;
     // The core's `timescale` and `fixedtime` (cheats): the server's frames at the game's speed.
     s.game_speed = true;

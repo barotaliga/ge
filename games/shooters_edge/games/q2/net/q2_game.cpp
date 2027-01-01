@@ -131,6 +131,17 @@ int people(const void* g) {
   return (game.host != nullptr ? 1 : 0) + (game.net ? q2_net_clients(*game.net) : 0);
 }
 
+// Those of them that are bots come over the network as a person does, and say so (`*bot`).
+int joined_bots(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  int n = 0;
+  for (int i = 0; game.net && i < q2_net_slots(*game.net); i++) {
+    const Q2NetClient& c = game.net->clients[i];
+    n += q2_held(c) && !info_get(c.userinfo, sp::kInfoBotKey).empty() ? 1 : 0;
+  }
+  return n;
+}
+
 // ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
 void rest(void* g, bool resting) {
   Game& game = *static_cast<Game*>(g);

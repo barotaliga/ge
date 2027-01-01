@@ -24,6 +24,7 @@ The other files of this topic, each read when you get there:
 | Read | When |
 | --- | --- |
 | `hosting-machine.md` | The programs are missing, it is a rented machine, a port must be opened, it must survive a reboot, or it is time to update |
+| `hosting-on-demand.md` | More than one game, or servers that should take nothing while nobody plays |
 | `hosting-tv.md` | People should watch, or players far away need a better way in: TV, forwarder, proxy |
 | `hosting-hub.md` | They want a website with live matches and demos |
 
@@ -142,7 +143,7 @@ setting can be sent at once with `host send` and written with `server set` as we
 this; nobody wants to go back to a terminal to change the map.
 
 **Several servers**: give each its `--port`, and what differs goes in `servers/<port>.cfg` beside `server.cfg`
-(`sv_hostname "Duel"`, `sv_maxclients 2`).
+(`sv_hostname "Duel"`, `sv_maxclients 2`). More than one game, or servers only while somebody plays: `hosting-on-demand.md`.
 
 ## 5. Let people in
 

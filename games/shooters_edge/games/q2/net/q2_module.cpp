@@ -314,6 +314,7 @@ const NetModule q2_net_module{
     .id = "q2",
     .name = "Quake II",
     .server_game = &q2_game,
+    .scale = &q2_scale,
     .tv_port = kTvPort,
     .tv_open = &tv_open,
     .tv_watch_web = true,

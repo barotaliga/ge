@@ -326,6 +326,15 @@ what `join --reach` takes, and the answer's next step names the join for the fir
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
 
+## Servers started as people come
+
+`secli scale` (`games/shooters_edge/cli/scale.cpp`) is for `sesv --scale` (`docs/servers.md` § Servers that start as they
+are needed): `scale init` writes `servers/scaling.cfg` with every setting explained and starts
+nothing, `scale check` reads it as the server's program does and says what would be served on which
+port or the line that is wrong, and `scale` alone tells the program's state file: each game's port,
+its servers and who is on them, what is used, and why no more start. Each takes the file's path when
+it is somewhere else.
+
 ## A service
 
 `service add <name> -- <program> [<its arguments>...]` has the system keep one of the game's programs

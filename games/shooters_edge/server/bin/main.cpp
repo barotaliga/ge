@@ -43,6 +43,7 @@
 #include "shooters_edge/client/demos/net_refine.hpp"
 #include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/net/scale_games.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
@@ -213,7 +214,8 @@ int main(int argc, char** argv) {
   // A release build's server is found where the game's players look; a debug build's nowhere.
   if (served->release_defaults != nullptr) served->release_defaults();
 #endif
-  const ge::server::ServerGame& game = served->server_game();
+  const ge::server::ServerGame& game =
+      shooters_edge::net::scaled_server_game(served->server_game());
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.
   ge::console::ManualInfo manual;
   manual.program = {"sesv", "Dedicated server", {}, {}};

@@ -124,6 +124,9 @@ struct NetModule {
   const char* name;  // "Quake II", as players read it
   // Its own protocol's server game, which the dedicated server runs.
   const ge::server::ServerGame& (*server_game)();
+  // Its row for `sesv --scale`, one port for the game and servers as people come (scale_games.hpp):
+  // how the port answers with none running, its TV's words. Null: not served that way.
+  ge::server::ScaleEntry (*scale)() = nullptr;
   // That server's game as the dedicated server's manual names it, when it is not the module's:
   // Quake's serves QuakeWorld ("qw", "QuakeWorld"); null: `id` and `name`.
   const char* served_id = nullptr;
