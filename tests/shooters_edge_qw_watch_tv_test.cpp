@@ -62,6 +62,7 @@ void put(const std::filesystem::path& at, const std::vector<uint8_t>& bytes) {
 // Held on the heap: a whole server is too big for Windows' main-thread stack.
 struct Rig {
   ge::quakec::Progs progs;
+  std::string match_of;  // the address the node says its match is at ("": the watched one)
   std::unique_ptr<sv::QcServer> qc;
   sv::RulesRunner rules;
   gn::SimNetwork net;
@@ -117,6 +118,7 @@ struct Rig {
     c.seed = 7;
     c.map_folders = folders;
     c.server_password = key;
+    c.match_of = match_of;
     cn::watch_tv_start(node, server_at, c, 0);
     return true;
   }
@@ -178,6 +180,18 @@ TEST(the_nodes_record_names_its_server_under_the_games_protocol) {
   for (const auto& [k, v] : s.keys)
     if (k == tv::kSourceKey) source = v;
   CHECK_MSG(source == gn::to_string(r.server_at), source);
+}
+
+TEST(a_node_watching_by_a_private_address_names_the_one_players_join) {
+  auto owned = std::make_unique<Rig>();
+  Rig& r = *owned;
+  r.match_of = "203.0.113.7:27500";
+  std::string error;
+  CHECK_MSG(r.start(error), error);
+  std::string source;
+  for (const auto& [k, v] : tv::tv_host_status(r.node.host).keys)
+    if (k == tv::kSourceKey) source = v;
+  CHECK_MSG(source == r.match_of, source);
 }
 
 TEST(a_dropped_watcher_is_followed_by_a_new_broadcast) {

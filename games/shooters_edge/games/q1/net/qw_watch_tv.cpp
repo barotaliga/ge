@@ -166,7 +166,7 @@ void watch_tv_start(WatchTv& w, const gn::Address& server, const WatchTvConfig& 
   w.server = server;
   w.maps.folders = config.map_folders;
   ge::tv::tv_host_init(w.host, {}, w.down, config.max_viewers, config.seed);
-  w.host.source = gn::to_string(server);
+  w.host.source = config.match_of.empty() ? gn::to_string(server) : config.match_of;
   w.host.public_protocol = gn::protocol_id("shooters_edge", 1);
   if (w.has_web) w.host.web = &w.web;
   if (!config.masters.empty())
