@@ -30,16 +30,14 @@ std::string lower(std::string s) {
   return s;
 }
 
-// The file of the model `name`, or its folder where a model brings that. A map listed among the
-// models (Quake II's first one is the level) is its file alone: its folder is every map.
-std::string model_file(const PageFiles* page, std::string_view name) {
+}  // namespace
+
+std::string page_model(const PageFiles* page, std::string_view name) {
   const size_t slash = name.rfind('/');
   const bool folder = page != nullptr && page->model_folders && slash != std::string_view::npos &&
                       !name.ends_with(".bsp");
   return std::string(folder ? name.substr(0, slash + 1) : name);
 }
-
-}  // namespace
 
 void game_basics(const GameAdapter& game, std::vector<std::string>& out) {
   const PageFiles* page = game.page_files;
@@ -47,7 +45,7 @@ void game_basics(const GameAdapter& game, std::vector<std::string>& out) {
   // Every weapon a player may hold: a set with one missing is not drawn at all, and a recording
   // lists only the map's.
   if (game.game == nullptr) return;
-  for (const std::string_view held : game.game->held_weapons) out.push_back(model_file(page, held));
+  for (const std::string_view held : game.game->held_weapons) out.push_back(page_model(page, held));
 }
 
 bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
@@ -72,7 +70,7 @@ bool demo_files(std::span<const uint8_t> demo, std::vector<std::string>& names,
     sounds = s.sounds.size();
     if (!s.map.empty()) found.push_back("maps/" + s.map + ".bsp");
     for (const std::string& m : s.models)
-      if (!m.empty() && m[0] != '*' && m[0] != '#') found.push_back(model_file(page, m));
+      if (!m.empty() && m[0] != '*' && m[0] != '#') found.push_back(page_model(page, m));
     for (const std::string& snd : s.sounds)  // `*name`: a player's own, with his figure
       if (!snd.empty() && snd[0] != '*') found.push_back("sound/" + snd);
     if (page != nullptr && page->recorded != nullptr) page->recorded(s, found);
