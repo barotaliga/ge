@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q1/menu/q1_menu_look.hpp"
 
 #include "shooters_edge/games/q1/menu/q1_carved_letters.hpp"
+#include "shooters_edge/games/q1/menu/q1_plaque.hpp"
 #include "shooters_edge/games/q1/menu/q1_scoreboard.hpp"
 
 #include <algorithm>
@@ -93,10 +94,14 @@ void set_letters(const ClassicPen& pen, std::string_view text, float x, float y)
   }
 }
 
+void draw_plaque(const ClassicPen& pen) {
+  pen.fine_picture(pen.art.find("qplaque"), 16, 4, kPlaqueW, kPlaqueH);
+}
+
 void draw_strip(const ClassicPen& pen, const ui::Page& page, const Strip& s, double t) {
   const ClassicArt& art = pen.art;
   const ClassicLayout& l = pen.l;
-  pen.picture(art.find("qplaque"), 16, 4);
+  draw_plaque(pen);
   if (const ui::Image* title = art.find(s.title); title != nullptr) {
     pen.picture(title, std::floor((kScreenW - art.width_of(*title)) / 2), 4);
   } else if (!page.title.empty()) {
@@ -222,7 +227,7 @@ constexpr PageArt kPageArt[] = {
 void title(const ClassicPen& pen, const ClassicTitle& t) {
   const ClassicArt& art = pen.art;
   const bool slots = t.page == "load" || t.page == "save";
-  if (!slots || t.list) pen.picture(art.find("qplaque"), 16, 4);
+  if (!slots || t.list) draw_plaque(pen);
   if (t.list) {
     if (const ui::Image* own = art.find("list_" + std::string(t.page))) {
       pen.picture(own, std::floor((kScreenW - art.width_of(*own)) / 2), 4);
@@ -263,7 +268,7 @@ void title(const ClassicPen& pen, const ClassicTitle& t) {
 float label_left(const ClassicArt& art, std::string_view page) {
   if (page == "load" || page == "save") return 0;
   const ui::Image* plaque = art.find("qplaque");
-  return plaque != nullptr ? 16 + art.width_of(*plaque) : 0;
+  return plaque != nullptr ? 16.0f + static_cast<float>(kPlaqueW) : 0.0f;
 }
 
 // The host page's choices stand in columns of their own, so an episode's or a level's long name

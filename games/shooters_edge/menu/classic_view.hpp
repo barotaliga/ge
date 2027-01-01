@@ -76,9 +76,21 @@ struct ClassicPen {
     return {l.x + x * l.scale, l.y + y * l.scale, w * l.scale, h * l.scale};
   }
   void picture(const ge::ui::Image* img, float x, float y, float opacity = 1) const {
-    if (img == nullptr) return;
+    if (img != nullptr) picture(*img, x, y, art.width_of(*img), art.height_of(*img), opacity);
+  }
+  // One drawn finer than the set's density, in the `w` x `h` of the pack's; another shape (a mod's
+  // own) at its own size. Its height on the page.
+  float fine_picture(const ge::ui::Image* img, float x, float y, int w, int h) const {
+    if (img == nullptr) return 0;
+    const bool ours = img->width % w == 0 && img->height == img->width / w * h;
+    const float tall = ours ? static_cast<float>(h) : art.height_of(*img);
+    picture(*img, x, y, ours ? static_cast<float>(w) : art.width_of(*img), tall, 1);
+    return tall;
+  }
+  void picture(const ge::ui::Image& of, float x, float y, float w, float h, float opacity) const {
+    const ge::ui::Image* img = &of;
     ge::ui::Box b;
-    b.rect = at(x, y, art.width_of(*img), art.height_of(*img));
+    b.rect = at(x, y, w, h);
     b.image = img;
     b.uv = {0, 0, static_cast<float>(img->width), static_cast<float>(img->height)};
     b.nearest = art.density <= 1;  // the pack's own pixels stay crisp; enhanced ones filter
@@ -94,9 +106,9 @@ struct ClassicPen {
     ge::ui::Box b;
     b.rect = at(x, y, art.glyph_width, 8);
     b.image = &sheet;
-    const float cell = 8 * art.density;
+    const float cell = ClassicArt::cell_of(sheet);
     b.uv = {static_cast<float>(code & 15) * cell, static_cast<float>(code >> 4) * cell, cell, cell};
-    b.nearest = art.density <= 1;
+    b.nearest = cell <= 8;
     b.feather = 0;
     b.opacity = opacity;
     dl.box(b);
@@ -118,10 +130,10 @@ struct ClassicPen {
       ge::ui::Box b;
       b.rect = at(x + 16 * static_cast<float>(i), y, 16, 16);
       b.image = &art.glyphs;
-      const float cell = 8 * art.density;
+      const float cell = ClassicArt::cell_of(art.glyphs);
       b.uv = {static_cast<float>(code & 15) * cell, static_cast<float>(code >> 4) * cell, cell,
               cell};
-      b.nearest = art.density <= 1;
+      b.nearest = cell <= 8;
       b.feather = 0;
       dl.box(b);
     }
