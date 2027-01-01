@@ -4,7 +4,7 @@
 // (x, x2, mvd, z) are games/q1/net/qw_ext.hpp's; Quake II's server reads only these.
 //
 // ge:summary Shooter's Edge's own extension bits (`*ge_ext`), shared by every game's server
-// ge:keywords watched-commands kSvcWatched
+// ge:keywords watched-commands svc-watched
 // ge:keywords extensions ge_ext ge-bits named-effects item-back settings-sheet native-link
 // ge:keywords every-frame hit-reports arsenal voice account-key client-clock
 // ge:skill net shooter
