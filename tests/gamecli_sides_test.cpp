@@ -42,12 +42,14 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   }
   out.install = (g_root / "install").string();
   out.keep = (g_root / "kept").string();
-  out.settings = (g_root / ("settings" + ctx.flag("play"))).string();
+  out.settings = (g_root / ("settings" + ctx.flag("play") + ctx.flag("game"))).string();
   out.logs = (g_root / "logs").string();
   out.state = (g_root / "state").string();
   out.hub_cfg = (g_root / "hub/hub.cfg").string();
   return true;
 }
+
+bool g_mods = false;  // the game has a `--game` of its own: a mod's folder
 
 int run(const std::vector<std::string>& args) {
   static const ge::server::ServerGame game = ge::server::sample_game();
@@ -61,6 +63,7 @@ int run(const std::vector<std::string>& args) {
   s.server_game = &game;
   s.hub = &hub;
   s.flags = {{"play", "<game>", "the game"}};
+  if (g_mods) s.flags.push_back({"game", "<folder>", "a mod's folder"});
   s.game_words = {{"first", "play", "1"}, {"second", "play", "2"}, {"lost", "play", "gone"}};
   s.programs = {{gc::Side::tv, {{"delay", "<s>", "how far behind the match viewers are"}}}};
   return gc::run(s, args, g_out, ".");
@@ -202,4 +205,15 @@ TEST(several_settings_are_set_in_one_call_or_none) {
   CHECK(run({"server", "set", "sv_hostname", "Big", "Bad", "Ben"}) == 1);
   CHECK(slurp(file).find("Friday") != std::string::npos);
   CHECK(run({"server", "set", "sv_hostname", "Big", "Ben"}) == 2);
+}
+
+TEST(a_games_word_is_never_taken_for_a_mods_folder) {
+  fresh();
+  g_mods = true;
+  CHECK(run({"settings", "set", "fov", "100", "--game=second"}) == 0);
+  CHECK_MSG(said("settings2") && !said("settings2second"), g_out);
+  CHECK(run({"settings", "set", "fov", "100", "--game=ctf"}) == 0);
+  CHECK_MSG(said("settingsctf") && said("--game=ctf"), g_out);
+  g_mods = false;
+  CHECK(run({"settings", "set", "fov", "100", "--game=ctf"}) == 2);
 }

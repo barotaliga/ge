@@ -228,9 +228,9 @@ const char* side_name(Side side) {
 
 std::string side_flag(const Ctx& ctx) {
   std::string out = ctx.side == Side::client ? "" : std::string(" --side=") + side_name(ctx.side);
+  if (!ctx.picked.empty() && ctx.picked != "all") out += " --game=" + ctx.picked;
   for (const char* flag : {"game", "port"})
-    if (ctx.has(flag) && ctx.flag(flag) != "all")
-      out += std::string(" --") + flag + "=" + ctx.flag(flag);
+    if (ctx.has(flag)) out += std::string(" --") + flag + "=" + ctx.flag(flag);
   return out;
 }
 
@@ -283,15 +283,24 @@ int take_scope(Ctx& ctx) {
       return refuse(ctx, 2, "--port=" + port + " is no port (1..65535)", help);
   if (!ctx.has("game")) return 0;
   const std::string game = ctx.flag("game");
-  if (game == "all" && finds && ctx.command == "settings search") return 0;
+  // A word for a game is taken here: the game's own `--game`, a mod's folder, never sees it.
+  const auto take = [&] {
+    ctx.picked = game;
+    ctx.flags.erase("game");
+    return 0;
+  };
+  if (game == "all" && ctx.command == "settings search") return take();
   std::string names;
   for (const GameWord& g : ctx.spec.game_words) {
     if (game == g.word || game == g.value) {
+      take();
       ctx.flags[g.flag] = g.value;
       return 0;
     }
     names += (names.empty() ? "" : ", ") + std::string(g.word);
   }
+  for (const Flag& f : ctx.spec.flags)
+    if (std::string_view(f.name) == "game" && game != "all") return 0;  // the mod's folder
   return refuse(ctx, 2, "no game is called '" + game + "'",
                 names.empty() ? "leave --game out: there is one game" : "the games: " + names);
 }
@@ -315,7 +324,7 @@ bool gather(Ctx& ctx, std::vector<Setting>& out, std::string& note) {
   // Each game once, by its first word; "" the one `ctx` names.
   std::vector<std::pair<std::string, const GameWord*>> games;
   std::set<std::string> seen;
-  const bool every = ctx.flag("game") == "all" && !ctx.spec.game_words.empty();
+  const bool every = ctx.picked == "all" && !ctx.spec.game_words.empty();
   if (every)
     for (const GameWord& g : ctx.spec.game_words)
       if (seen.insert(g.value).second) games.emplace_back(g.word, &g);
@@ -367,7 +376,7 @@ std::string found_json(const Ctx& ctx, const Setting& s) {
                          {"help", core::json_str(s.help)},
                          {"names", core::json_strs(s.names)},
                          {"sides", core::json_strs(s.sides)},
-                         {"games", ctx.flag("game") == "all" ? core::json_strs(s.games) : "null"}});
+                         {"games", ctx.picked == "all" ? core::json_strs(s.games) : "null"}});
 }
 
 std::string found_text(const Ctx& ctx, const Setting& s) {

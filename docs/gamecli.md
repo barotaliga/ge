@@ -199,7 +199,8 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   listed, shown, traced, tried, saved and changed as a player's config is. The TV, the proxy and the forwarder keep
   no config: their command line's words are found and listed (`Spec::programs`). `settings search` takes
   `--side=all` and `--game=all`; a setting two sides or two games have names both. `server settings`, `server set`,
-  `server check` and `server format` are the server's side of the same.
+  `server check` and `server format` are the server's side of the same. A word that names one of
+  the games picks it; where the game has a `--game` of its own (a mod's folder), any other word is that.
 - **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
   the picked game's own value (`<scope>:<name>`). `settings set` and `server set` take several pairs, all or none.
 - **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a

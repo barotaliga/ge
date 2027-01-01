@@ -280,6 +280,7 @@ struct Ctx {
   bool json = false;
   std::string self_dir;  // the folder of the running CLI: the game's programs are looked for there
   std::string out;       // what the command prints
+  std::string picked;    // `--game`'s word for one of the games, or "all" (sides.hpp)
   Side side = Side::client;  // `--side`
   Places places;
   bool located = false;
