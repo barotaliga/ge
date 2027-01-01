@@ -202,6 +202,7 @@ Report make_report(const Console& c) {
 
 std::string setting_json(const ReportSetting& x) {
   std::vector<std::string> sets;
+  sets.reserve(x.sets.size());
   for (const ReportSet& s : x.sets) sets.push_back(set_json(s));
   return json_obj({{"name", json_str(x.name)},
                    {"value", json_str(x.value)},
