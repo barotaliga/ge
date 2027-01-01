@@ -600,6 +600,16 @@ void outside(DemoState& s) {
   s.module_view = std::move(view);
 }
 
+// The body, its weapon and its head go by one direction; its legs stay turned off it as they were.
+void face(DemoState& s, int slot, const ge::shooter::Vec3f& look) {
+  const RtcwDemoView* const was = rtcw_demo_view(s);
+  if (was == nullptr) return;
+  auto view = std::make_shared<RtcwDemoView>(*was);
+  for (RtcwSceneFigure& f : view->scene.figures)
+    if (f.entity == slot && !f.dead) f.angles[0] = look.x, f.angles[1] = look.y;
+  s.module_view = std::move(view);
+}
+
 // ---- the trace --------------------------------------------------------------------------------
 
 // Each figure's parts moved as the drawer moves them, by a memory of the trace's own.
@@ -688,6 +698,7 @@ void rtcw_film_cast(FilmCast& cast) {
   cast.read = &read;
   cast.put = &put;
   cast.outside = &outside;
+  cast.face = &face;
   cast.tell = &tell;
   for (const Weapon& w : kWeapons) {
     FilmShot& s = cast.shots.emplace_back();

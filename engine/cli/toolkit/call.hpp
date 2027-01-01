@@ -12,7 +12,7 @@
 // The groups (`rows()`): `pak` (pak.hpp: list, extract, build, convert and sum content archives)
 // `qc` (qc.hpp: QC built, disassembled, run, traced and profiled) and `mod` (mod.hpp: a C++ mod
 // package checked, packed, keyed and signed) and `replay` (replay.hpp: a replay file exported as a
-// game's own single-view demos).
+// game's own single-view demos) and `bug` (bug.hpp: a bug reported to the engine's GitHub).
 //
 // A TOOL is a body the engine does not link: a row that needs one names it (`Row::tool`, "qc") and
 // runs it through `Call::tool`, which each front door fills its own way. `ge` builds the game
@@ -62,6 +62,15 @@ struct ToolRun {
 using ToolRunner = std::function<ToolRun(std::string_view program, std::string_view name,
                                          const std::vector<std::string>& args)>;
 
+// What GitHub answered a request: its JSON in `text`, or `why` there is none.
+struct GithubAnswer {
+  bool ok = false;
+  std::string text;
+  std::string why;
+};
+using GithubAsk = std::function<GithubAnswer(const std::string& method, const std::string& path,
+                                             const std::string& body)>;
+
 // A command's call, as a front door parsed it.
 struct Call {
   std::string program = "ge";      // the program's name the answers spell their next steps with
@@ -79,6 +88,13 @@ struct Call {
   // The linked games' readers of the players' controls in their demos (input/controls_demo.hpp),
   // for `controls cut` and `controls find`.
   std::span<const input::ControlsDemoReader> controls_readers;
+  // For `bug report` (bug.hpp): what the program is of, for people ("Shooter's Edge"; "": the
+  // engine), the player's names to mask, the way to GitHub (none: the player's own `gh`) and where
+  // what was sent is kept ("": the machine's one folder), the last two for a test's stand-in.
+  std::string title;
+  std::vector<std::string> private_names;
+  GithubAsk github;
+  std::string reports;
 };
 
 bool has_flag(const Call& call, std::string_view name);

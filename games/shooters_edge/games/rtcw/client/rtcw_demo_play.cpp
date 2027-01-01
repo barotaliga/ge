@@ -669,6 +669,14 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->book = p.book;
   view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
+  // A jump takes more of his breath at once than any sprint does, and says nothing of it.
+  constexpr int32_t kJumpTakes = 1000;
+  if (const RtcwDemoView* const was = rtcw_demo_view(s);
+      was != nullptr && was->player.client == copy.client) {
+    const int32_t spent = was->player.sprint_time - copy.sprint_time;
+    view->sprints = spent >= kJumpTakes ? was->sprints : spent > 0;
+    view->sprinted = was->sprints;
+  }
   view->own_steps = p.own_steps;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
   list_entities(s, p, *view);
@@ -729,6 +737,7 @@ std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std
     new_level(d, p, strings, r.stream.game.baselines, r.stream.game.client);
     rtcw_demo_began(r.file.subspan(block, r.at - block), d.state.recorded_start);
   }
+  if (!r.news.watched.empty()) d.state.watched.take(r.news.watched);
   for (int32_t n = r.news.first_command; n <= r.news.last_command; ++n)
     take_command(d, p, strings, r.stream.command(n));
   const bool drawn = r.news.snapshot_valid && in_level && d.state.levels > 0 &&

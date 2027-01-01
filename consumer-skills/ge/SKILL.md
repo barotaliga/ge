@@ -84,6 +84,8 @@ ge movie guide                   # how a film is made and every word of its file
 ge movie check <film.ges>        # a film's text file: every line that does not read, files not beside it
 ge movie show <film>             # its scenes, cameras and files
 ge movie pack <film.ges>         # the film and its files as one .gesz
+ge bug find <words>              # the engine's open bug reports that sound like it
+ge bug report "<title>" --what=<text>  # a bug in the engine, shown, then sent with its code (skill: bug-report)
 ge manual <source>... [--out=f]  # the player's reference manual from the programs' writemanual sources
 ge asset build [<name>]          # a model built in headless Blender off the game's data (skill: assets)
 ge source search <src> <word>... # free packs (kenney, oga, polyhaven); ge source fetch <src>:<pack>

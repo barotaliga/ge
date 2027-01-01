@@ -89,6 +89,7 @@ struct EitherEye final : client::LiveEye {
     if (eye) eye->follow(slot);
   }
   int following() const override { return eye ? eye->following() : -1; }
+  int64_t ahead_ms(int64_t stream_ms) const override { return eye ? eye->ahead_ms(stream_ms) : 0; }
 };
 
 template <class Eye>
@@ -115,9 +116,10 @@ int exported(std::span<const uint8_t> in, int pov, std::vector<DemoPiece>& out,
 const ge::server::ServerGame& RtcwTvEye::program() { return rtcw_server_game(); }
 
 int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-                    std::string& error) {
-  return of_campaign(replay) ? client::gen3_replay_eye<RtcwSpTvEye>(replay, player, out, error)
-                             : client::gen3_replay_eye<RtcwTvEye>(replay, player, out, error);
+                    std::vector<ge::gen3::TvClockStep>& clock, std::string& error) {
+  return of_campaign(replay)
+             ? client::gen3_replay_eye<RtcwSpTvEye>(replay, player, out, clock, error)
+             : client::gen3_replay_eye<RtcwTvEye>(replay, player, out, clock, error);
 }
 
 std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream) {
@@ -158,10 +160,11 @@ std::string RtcwTvEye::scores_line(Told& told, const RtcwTvState& match) {
 int rtcw_demo_convert(std::span<const uint8_t> in, std::string_view to_ext, int pov,
                       std::vector<uint8_t>& out, std::string& said, std::string& error) {
   g3::TvDemoNotes notes;
+  std::vector<g3::TvClockStep> clock;
   const bool campaign = to_ext == "dm_49";
   if (campaign || to_ext == "dm_60") {
     const bool ours = ge::replay::is_stream(in) && of_campaign(in) == campaign;
-    const int made = ours ? rtcw_replay_eye(in, pov, out, error) : 0;
+    const int made = ours ? rtcw_replay_eye(in, pov, out, clock, error) : 0;
     if (made > 0) said = "one player's view of the match written as a recording";
     return made;
   }

@@ -45,10 +45,11 @@ struct Browses {
   Results results;  // the matches seen to finish, every game's in one list
 };
 
-// A socket on `at`'s address (any port) and a browse for each game that has servers to ask.
-// `shown`: the games the hub shows (config.hpp's `hub_games`; empty: all), the others not browsed.
-// `lines`: words that named nothing and what each game asks, for the log. False with `error` when a
-// socket does not open, or when servers are named for a game that has no query of its own.
+// A socket that asks for a hub served on `at` (poller.hpp's `asking_from`; any port) and a browse
+// for each game that has servers to ask. `shown`: the games the hub shows (config.hpp's
+// `hub_games`; empty: all), the others not browsed. `lines`: words that named nothing and what each
+// game asks, for the log. False with `error` when a socket does not open, or when servers are named
+// for a game that has no query of its own.
 bool browses_open(Browses& b, const HubSpec& spec, const HubOptions& o,
                   const std::vector<std::string>& shown, int max_nodes, const net::Address& at,
                   int64_t now_us, std::vector<std::string>& lines, std::string& error);

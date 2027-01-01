@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/player_config.hpp"
 #include "cli/toolkit/call.hpp"
 
 namespace ge::gamecli {
@@ -45,6 +46,25 @@ void name_the_game(Ctx& ctx, const toolkit::Row& row, toolkit::Call& call) {
   call.flags.emplace_back("root", ctx.places.install);
 }
 
+// A bug report's own: the log named as `logs` names it, the game picked with `--game`, and the
+// player's name, to be masked.
+void tell_the_report(Ctx& ctx, toolkit::Call& call) {
+  call.title = ctx.spec.title;
+  if (!ctx.picked.empty()) call.flags.emplace_back("game", ctx.picked);
+  if (!try_places(ctx)) return;
+  for (auto& [name, value] : call.flags) {
+    std::error_code ec;
+    if (name != "log" || value.empty() || std::filesystem::exists(value, ec)) continue;
+    const std::filesystem::path kept = std::filesystem::path(ctx.places.logs) / (value + ".log");
+    if (std::filesystem::exists(kept, ec)) value = kept.string();
+  }
+  Ctx asking = ctx;  // a config that does not read refuses there, not here
+  Player player;
+  if (!load_player(asking, player)) return;
+  if (const console::Cvar* name = player.console->cvars().find("name"); name != nullptr)
+    call.private_names.push_back(name->value);
+}
+
 int run_toolkit(Ctx& ctx) {
   const toolkit::Row* row = toolkit::find_row(ctx.command);
   if (row == nullptr)
@@ -58,6 +78,7 @@ int run_toolkit(Ctx& ctx) {
     for (const toolkit::Flag& f : row->flags)
       if (f.name == name) call.flags.emplace_back(name, value);
   name_the_game(ctx, *row, call);
+  if (ctx.command == "bug report") tell_the_report(ctx, call);
   call.tool = ctx.spec.tool;
   call.demo_formats = ctx.spec.demo_formats;
   call.view_readers = ctx.spec.view_readers;
