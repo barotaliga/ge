@@ -87,6 +87,10 @@ std::string turned_away(const SleepTalk& t, const std::string& sentence) {
   return b;
 }
 
+// From this machine, where a forwarder or a proxy brings many players from one address. Nobody
+// outside can write such an address: it never comes in from a network.
+bool near_by(const gn::Address& a) { return a.family == gn::Family::ipv4 && a.bytes[0] == 127; }
+
 // Whether one more answer may go to `peer` now.
 bool may_say(Sleeper& s, const gn::Address& peer, int64_t now_us) {
   if (now_us - s.second_us >= 1'000'000) {
@@ -97,7 +101,7 @@ bool may_say(Sleeper& s, const gn::Address& peer, int64_t now_us) {
   host.port = 0;
   Sleeper::Recent& r = s.recent[gn::address_hash(host) % s.recent.size()];
   if (!(r.host == host) || now_us - r.at_us >= 1'000'000) r = {host, now_us, 0};
-  if (s.said_now >= kSaidPerS || r.said >= kSaidPerHost) {
+  if (s.said_now >= kSaidPerS || (r.said >= kSaidPerHost && !near_by(peer))) {
     s.throttled++;
     return false;
   }
@@ -120,7 +124,7 @@ void wake(Sleeper& s, Joiner j, int64_t now_us) {
   host.port = 0;
   Sleeper::Recent& r = s.woke[gn::address_hash(host) % s.woke.size()];
   if (!(r.host == host) || now_us - r.at_us >= kWakeUs) r = {host, now_us, 0};
-  if (r.said >= kWakes || s.waiting.size() >= kMostWaiting) {
+  if ((r.said >= kWakes && !near_by(j.peer)) || s.waiting.size() >= kMostWaiting) {
     s.throttled++;
     return;
   }

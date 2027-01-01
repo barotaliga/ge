@@ -20,6 +20,9 @@
 // (scale_sleep.hpp): strangers' questions at once, a join when a server is up, which then sees the
 // player come as if he had just asked. `sleep.talk` null: the game cannot, and nobody is answered.
 //
+// A DOOR is a port of this machine alone that leads to one server whoever is open: the host's own
+// TV watches the server it was started for through it.
+//
 // A flood of forged addresses fills nothing but its own places: the flows are a fixed table, a
 // full row gives up its oldest unseated flow, and no datagram alone starts a server.
 //
@@ -34,6 +37,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +54,7 @@ constexpr int64_t kFlowQuietUs = 15'000'000;  // a seated one this long without 
 struct Flow {
   net::Address peer;      // family none: free
   int16_t slot = 0;       // its server, from 1
+  bool door = false;      // it came by its server's door, and leaves by it
   uint8_t answers = 0;    // the game packets the server sent it, to kSeatedAnswers
   int64_t since_us = 0;   // when it was given the server
   int64_t heard_us = 0;   // the peer's last datagram
@@ -62,6 +67,7 @@ struct FrontServer {
   net::Address at;  // its own address on this machine (family none: it has not said yet)
   net::FrontReport report;
   int64_t heard_us = 0;
+  std::unique_ptr<net::Transport> door;  // null until front_door
 };
 
 struct Front {
@@ -71,6 +77,7 @@ struct Front {
   uint64_t seed = 0;    // the table's hash, so nobody can aim at a row
   std::vector<Flow> flows;
   std::vector<FrontServer> servers;  // by slot - 1
+  size_t doors = 0;                  // the first this many servers may have a door
   int open = 0;                      // the open server's slot (0: none)
   bool room = true;                  // a newcomer can play on the open one
   Sleeper sleep;
@@ -85,7 +92,7 @@ struct Front {
 
 // The table made and the seeds set; the caller has opened the two transports.
 void front_begin(Front& f, uint64_t key, uint64_t seed);
-// Everything waiting on both sockets carried (at most `most` datagrams); how many were.
+// Everything waiting on every socket sockets carried (at most `most` datagrams); how many were.
 size_t front_step(Front& f, int64_t now_us, size_t most = 4096);
 // Strangers go to `slot` from now on; `room`: one of them can play there.
 void front_open(Front& f, int slot, bool room = true);
@@ -96,6 +103,11 @@ void front_sleep(Front& f, bool quiet, int64_t now_us);
 void front_farewell(Front& f, int64_t now_us);
 // The server is gone: its flows are strangers again.
 void front_drop(Front& f, int slot);
+// The door of `slot`, opened at `at` (this machine's, port 0 any) when it is not yet: its address,
+// family none when it cannot be had. It is closed with its server.
+net::Address front_door(Front& f, int slot, const net::Address& at);
+// How many have joined `slot` through its door.
+int front_door_seated(const Front& f, int slot, int64_t now_us);
 // A console line to `slot` ("": the front is there, said once a second).
 bool front_line(Front& f, int slot, std::string_view line, int64_t now_us);
 

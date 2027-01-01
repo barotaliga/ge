@@ -15,7 +15,13 @@
 //     scale_port 27500       its one port
 //     scale_max_servers 4    the most servers of that game (0: only the limit for all)
 //     scale_args ""          more words for its servers' command line; never a password, which
-//   }                        belongs in server.cfg: a command line can be read by every user
+//                            belongs in server.cfg: a command line can be read by every user
+//     scale_tv_ports "27950-27953"  a TV for each of its servers, the first on the first port; ""
+//                            none. scale_tv_web_ports the same for the TVs' web pages;
+//                            scale_tv_args "" more words for them
+//     scale_forward_port 0   a forwarder to its port for players with a bad route (0: none)
+//     scale_proxy_port 0     the far end of a proxy over a slow link (0: none)
+//   }
 //   scope qw_duel {          a KIND: qw again with `servers/duel.cfg` over its server.cfg
 //     scale_port 27501
 //   }
@@ -28,6 +34,7 @@
 //
 // ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
+// ge:keywords scale_tv_ports scale_tv_web_ports scale_forward_port scale_proxy_port port-range
 // ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
 // ge:keywords config servers-folder
 // ge:skill net console
@@ -45,14 +52,22 @@
 namespace ge::server {
 
 struct ScaleGameSettings {
-  std::string id, title;
-  std::string own_args;  // what makes the program serve it (ScaleEntry::args)
+  std::string id{}, title{};
+  std::string own_args{};  // what makes the program serve it (ScaleEntry::args)
   int port = 0;
   int most = 0;
-  std::string args;
+  std::string args{};
   const SleepTalk* talk = nullptr;  // how its port answers with no server running (null: it can't)
   int keep_warm = 0;                // one server always runs
+  // The programs beside its servers (ScaleEntry) and their ports, 0 or "": not run.
+  const char *tv = nullptr, *tv_feed = nullptr, *forward = nullptr, *proxy = nullptr;
+  std::string tv_args{};                   // more words for its TVs
+  std::string tv_ports{}, tv_web_ports{};  // "27950-27953": server 1's TV on the first, and so on
+  int forward_port = 0, proxy_port = 0;
 };
+
+// The port `slot`'s TV has in `range` ("27950-27953" or "27950"); 0: none is left for it.
+int scale_range_port(const std::string& range, int slot);
 
 struct ScaleSettings {
   std::string games;  // the ids served, "" all

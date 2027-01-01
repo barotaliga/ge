@@ -14,10 +14,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -31,6 +31,7 @@
 #include "server/keeper.hpp"
 #include "server/main_internal.hpp"
 #include "server/process.hpp"
+#include "server/scale_beside.hpp"
 #include "server/scale_config.hpp"
 #include "server/scale_front.hpp"
 #include "server/scale_measure.hpp"
@@ -65,10 +66,15 @@ struct Child {
   std::string log, map;
   int seated = 0, watchers = 0;
   int64_t started_us = 0, closing_us = 0, asked_us = 0;
-  double cpu_s = -1;  // its processor time at the last measure
+  double own_cpu = 0, own_mb = 0;  // without its TV
+  double cpu_s = -1;               // its processor time at the last measure
+  int code = -1;                   // what it ended with
   int64_t measured_us = 0;
   bool played = false;  // people have been on it
   bool woken = false;   // started for somebody who waits
+  int viewers = 0;      // its TV's place on it, which is nobody's
+  uint16_t feed = 0;    // the port its TV reads it on, when the game has one for that
+  Beside tv;
 };
 
 struct Game {
@@ -81,6 +87,7 @@ struct Game {
   int64_t not_before_us = 0;
   bool leaving = false;  // off the list, or its port changed: ends as it empties
   std::string why, trouble;
+  Beside forward, proxy;
   bool sleeps() const { return front.sleep.talk != nullptr; }
 };
 
@@ -101,25 +108,21 @@ Seen look(const std::string& path) {
   return s;
 }
 
-// The last line of a log that says something.
-std::string last_line(const std::string& path) {
-  std::ifstream in(path, std::ios::binary);
-  if (!in) return "";
-  in.seekg(0, std::ios::end);
-  const std::streamoff size = in.tellg();
-  in.seekg(std::max<std::streamoff>(0, size - 2048));
-  std::string line, last;
-  while (std::getline(in, line)) {
-    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-    if (!line.empty()) last = line;
-  }
-  return last;
-}
-
 std::string text_of(const char* format, double v) {
   char b[48];
   std::snprintf(b, sizeof b, format, v);
   return b;
+}
+
+// A port of this machine nobody has now.
+uint16_t free_port() {
+  net::Address at;
+  net::parse_address("127.0.0.1:0", at);
+  net::Transport t;
+  if (!net::open_udp_transport(t, at, nullptr)) return 0;
+  const uint16_t port = t.local.port;
+  net::close_transport(t);
+  return port;
 }
 
 // The environment a server is started in, taken back after.
@@ -147,6 +150,7 @@ struct Scaler {
   Seen seen;
   bool drain = false, ending = false;
   int64_t ending_us = 0;
+  BesideHost beside;
   double own_cpu = 0, own_cpu_s = -1;
   int64_t own_us = 0;
   cn::Console con{true};
@@ -165,14 +169,18 @@ struct Scaler {
   }
   double cores() const {
     double v = own_cpu;
-    for (const auto& g : games)
+    for (const auto& g : games) {
+      v += g->forward.cpu + g->proxy.cpu;
       for (const Child& c : g->children) v += c.s.cpu;
+    }
     return v;
   }
   double megabytes() const {
     double v = 0;
-    for (const auto& g : games)
+    for (const auto& g : games) {
+      v += g->forward.memory_mb + g->proxy.memory_mb;
       for (const Child& c : g->children) v += c.s.memory_mb;
+    }
     return v;
   }
   std::string used() const {
@@ -187,6 +195,7 @@ struct Scaler {
   void start(Game& g, int slot);
   void hear(Game& g, int64_t at);
   void reap(Game& g, int64_t at);
+  void run_beside(Game& g, int64_t at);
   void measure(int64_t at);
   void plan(int64_t at);
   void tell(const std::string& whom, const std::string& line);
@@ -290,6 +299,12 @@ void Scaler::start(Game& g, int slot) {
       (flag ? argv : after).push_back(std::move(w));
     }
   argv.insert(argv.end(), after.begin(), after.end());
+  if (g.set.tv != nullptr && g.set.tv_feed != nullptr &&
+      scale_range_port(g.set.tv_ports, slot) != 0) {
+    c.feed = free_port();
+    for (std::string& w : beside_words(g.set.tv_feed, {{"feed", std::to_string(c.feed)}}))
+      argv.push_back(std::move(w));
+  }
   net::FrontPlace place;
   place.front = g.front.back.local;
   place.key = g.front.key;
@@ -322,14 +337,17 @@ void Scaler::hear(Game& g, int64_t at) {
       say(stdout, "%s is up after %.1f s, on %s\n", name(g, c.s.slot).c_str(),
           static_cast<double>(at - c.started_us) / 1e6, f.report.map.c_str());
     }
-    c.s.people = f.report.people;
+    // Its own TV takes a spectator's place by the door, or is the one that watches its feed.
+    c.viewers = front_door_seated(g.front, c.s.slot, at);
+    c.s.people = std::max(0, f.report.people - c.viewers);
     c.s.bots = f.report.bots;
     c.s.seats = f.report.seats;
     c.s.match = f.report.match;
-    c.s.held = f.report.recording || f.report.watchers > 0;
+    const int own = c.feed != 0 && beside_up(c.tv) ? 1 : 0;
+    c.watchers = std::max(0, f.report.watchers - own);
+    c.s.held = f.report.recording || c.watchers > 0;
     c.map = f.report.map;
     c.seated = f.report.seated;
-    c.watchers = f.report.watchers;
     const auto since = [at](int64_t& t, bool is) {
       if (!is)
         t = 0;
@@ -366,11 +384,22 @@ void Scaler::reap(Game& g, int64_t at) {
       process_stop(c.pid, 2000, error);
     }
     int code = -1;
-    if (process_alive(c.pid, &code)) {
+    if (c.pid != 0 && process_alive(c.pid, &code)) {
       i++;
       continue;
     }
-    keeper_drop(keeper, c.pid);
+    if (c.pid != 0 && c.tv.pid != 0) {
+      // Its TV goes with it: asked to end now, and gone before the server is forgotten.
+      c.code = code;
+      keeper_drop(keeper, c.pid);
+      c.pid = 0;
+    }
+    if (c.tv.pid != 0) {
+      i++;
+      continue;
+    }
+    if (c.pid == 0) code = c.code;
+    if (c.pid != 0) keeper_drop(keeper, c.pid);
     front_drop(g.front, c.s.slot);
     if (c.s.closing) {
       say(stdout, "%s has ended\n", name(g, c.s.slot).c_str());
@@ -391,6 +420,44 @@ void Scaler::reap(Game& g, int64_t at) {
   }
 }
 
+// What stands beside the servers: a TV from the first person on a server until it ends, a
+// forwarder and a proxy while the game is served.
+void Scaler::run_beside(Game& g, int64_t at) {
+  std::vector<std::string> said;
+  const auto address = [](uint16_t port) { return "127.0.0.1:" + std::to_string(port); };
+  for (Child& c : g.children) {
+    std::vector<std::string> words;
+    const int port = scale_range_port(g.set.tv_ports, c.s.slot);
+    if (g.set.tv != nullptr && port != 0 && c.pid != 0 && c.s.ready && c.played && !c.s.closing) {
+      net::Address near;
+      net::parse_address("127.0.0.1:0", near);
+      const uint16_t at_port =
+          g.set.tv_feed != nullptr ? c.feed : front_door(g.front, c.s.slot, near).port;
+      const int web = scale_range_port(g.set.tv_web_ports, c.s.slot);
+      if (at_port != 0) {
+        words = beside_words(g.set.tv, {{"server", address(at_port)},
+                                        {"port", std::to_string(port)},
+                                        {"web", web != 0 ? std::to_string(web) : ""}});
+        for (std::string& w : scale_words(g.set.tv_args)) words.push_back(std::move(w));
+      }
+    }
+    if (c.tv.name.empty()) c.tv.name = g.set.id + " TV " + std::to_string(c.s.slot);
+    beside_step(c.tv, beside, words, at, said);
+  }
+  const bool serves = !ending && !g.leaving && !drain;
+  for (const auto& [b, tool, port, what] :
+       {std::tuple{&g.forward, g.set.forward, g.set.forward_port, " forwarder"},
+        std::tuple{&g.proxy, g.set.proxy, g.set.proxy_port, " proxy"}}) {
+    std::vector<std::string> words;
+    if (serves && tool != nullptr && port != 0)
+      words = beside_words(tool, {{"server", address(static_cast<uint16_t>(g.set.port))},
+                                  {"port", std::to_string(port)}});
+    b->name = g.set.id + what;
+    beside_step(*b, beside, words, at, said);
+  }
+  for (const std::string& line : said) say(stdout, "%s\n", line.c_str());
+}
+
 void Scaler::measure(int64_t at) {
   const auto step = [at](long pid, double& cpu, double& last_s, int64_t& last_us, double* mb) {
     ProcessUse u;
@@ -404,9 +471,18 @@ void Scaler::measure(int64_t at) {
     last_us = at;
   };
   step(own_process(), own_cpu, own_cpu_s, own_us, nullptr);
+  const auto step_beside = [&step](Beside& b) {
+    if (b.pid != 0) step(b.pid, b.cpu, b.cpu_s, b.measured_us, &b.memory_mb);
+  };
   for (auto& g : games) {
+    step_beside(g->forward);
+    step_beside(g->proxy);
     for (Child& c : g->children) {
-      step(c.pid, c.s.cpu, c.cpu_s, c.measured_us, &c.s.memory_mb);
+      if (c.pid == 0) continue;
+      step_beside(c.tv);
+      step(c.pid, c.own_cpu, c.cpu_s, c.measured_us, &c.own_mb);
+      c.s.cpu = c.own_cpu + c.tv.cpu;  // a server costs what its TV does too
+      c.s.memory_mb = c.own_mb + c.tv.memory_mb;
       if (!c.s.ready || at - c.started_us < 30 * kSecond) continue;
       // One that nobody has been on yet will take more than it does now.
       const double memory_mb = c.s.memory_mb * (c.played ? 1.0 : 1.5);
@@ -452,6 +528,10 @@ void Scaler::plan(int64_t at) {
     }
     ScaleLimits l = limits;
     l.cpu = std::max(0.0, l.cpu - own_cpu);
+    for (const auto& g : games) {
+      l.cpu = std::max(0.0, l.cpu - g->forward.cpu - g->proxy.cpu);
+      l.memory_mb = std::max(0.0, l.memory_mb - g->forward.memory_mb - g->proxy.memory_mb);
+    }
     ScaleMemory scratch = memory;
     ScalePlan p = scale_plan(view, l, leaving ? scratch : memory, drain || leaving, at);
     for (size_t i = 0; i < who.size(); i++) {
@@ -490,13 +570,14 @@ void Scaler::plan(int64_t at) {
   }
   for (auto& g : games) {
     const bool quiet = std::none_of(g->children.begin(), g->children.end(),
-                                    [](const Child& c) { return c.s.people > 0; });
+                                    [](const Child& c) { return c.s.people + c.viewers > 0; });
     front_sleep(g->front, quiet, at);
   }
   // A game that has left and is empty gives its port back; one waiting for the port comes back.
   const size_t had = games.size();
   std::erase_if(games, [](const std::unique_ptr<Game>& g) {
-    if (!g->leaving || !g->children.empty()) return false;
+    if (!g->leaving || !g->children.empty() || g->forward.pid != 0 || g->proxy.pid != 0)
+      return false;
     front_farewell(g->front, now_us());
     net::close_transport(g->front.port);
     net::close_transport(g->front.back);
@@ -536,7 +617,7 @@ void Scaler::end(const std::string& why) {
       c.closing_us = ending_us;
       c.asked_us = 0;
       std::string error;
-      if (!c.s.ready) process_stop(c.pid, 0, error);
+      if (!c.s.ready && c.pid != 0) process_stop(c.pid, 0, error);
     }
 }
 
@@ -558,11 +639,20 @@ std::string Scaler::status() const {
       out += std::to_string(c.s.people) + "/" + std::to_string(c.s.seats) + " people on " + c.map +
              ", " + text_of("%.1f", c.s.cpu * 100) + "% of a core, " +
              text_of("%.0f", c.s.memory_mb) + " MB";
-      if (c.seated > c.s.people) out += ", " + std::to_string(c.seated - c.s.people) + " bots";
+      if (const int bots = c.seated - c.s.people - c.viewers; bots > 0)
+        out += ", " + std::to_string(bots) + " bots";
       if (c.watchers > 0) out += ", " + std::to_string(c.watchers) + " watching";
       if (c.s.match) out += ", in a match";
       if (c.s.closing) out += ", ending";
       if (c.s.slot == g->front.open) out += ", takes the next player";
+      if (c.tv.pid != 0)
+        out += ", its TV on " + std::to_string(scale_range_port(g->set.tv_ports, c.s.slot));
+      if (!c.tv.trouble.empty()) out += "\n      TV: " + c.tv.trouble;
+    }
+    for (const auto& [b, port, what] : {std::tuple{&g->forward, g->set.forward_port, "forwarder"},
+                                        std::tuple{&g->proxy, g->set.proxy_port, "proxy"}}) {
+      if (b->pid != 0) out += "\n  " + std::string(what) + " on port " + std::to_string(port);
+      if (!b->trouble.empty()) out += "\n  " + std::string(what) + ": " + b->trouble;
     }
     if (!g->why.empty()) out += "\n  No more are started: " + g->why + ".";
     if (!g->trouble.empty()) out += "\n  " + g->trouble;
@@ -577,19 +667,21 @@ void Scaler::write_state() const {
   for (const auto& g : games) {
     std::vector<std::string> servers;
     for (const Child& c : g->children)
-      servers.push_back(json_obj({{"slot", json_num(c.s.slot)},
-                                  {"pid", json_num(c.pid)},
-                                  {"ready", json_bool(c.s.ready)},
-                                  {"ending", json_bool(c.s.closing)},
-                                  {"people", json_num(c.s.people)},
-                                  {"seats", json_num(c.s.seats)},
-                                  {"bots", json_num(std::max(0, c.seated - c.s.people))},
-                                  {"watching", json_num(c.watchers)},
-                                  {"match", json_bool(c.s.match)},
-                                  {"map", json_str(c.map)},
-                                  {"cores", real(c.s.cpu)},
-                                  {"memory_mb", real(c.s.memory_mb)},
-                                  {"log", json_str(c.log)}}));
+      servers.push_back(json_obj(
+          {{"slot", json_num(c.s.slot)},
+           {"pid", json_num(c.pid)},
+           {"ready", json_bool(c.s.ready)},
+           {"ending", json_bool(c.s.closing)},
+           {"people", json_num(c.s.people)},
+           {"seats", json_num(c.s.seats)},
+           {"bots", json_num(std::max(0, c.seated - c.s.people - c.viewers))},
+           {"tv_port", json_num(c.tv.pid == 0 ? 0 : scale_range_port(g->set.tv_ports, c.s.slot))},
+           {"watching", json_num(c.watchers)},
+           {"match", json_bool(c.s.match)},
+           {"map", json_str(c.map)},
+           {"cores", real(c.s.cpu)},
+           {"memory_mb", real(c.s.memory_mb)},
+           {"log", json_str(c.log)}}));
     list.push_back(
         json_obj({{"id", json_str(g->set.id)},
                   {"title", json_str(g->set.title)},
@@ -597,6 +689,8 @@ void Scaler::write_state() const {
                   {"open", json_num(g->front.open)},
                   {"asleep", json_bool(g->sleeps() && g->children.empty())},
                   {"waiting", json_num(static_cast<long long>(g->front.sleep.waiting.size()))},
+                  {"forward_port", json_num(g->forward.pid != 0 ? g->set.forward_port : 0)},
+                  {"proxy_port", json_num(g->proxy.pid != 0 ? g->set.proxy_port : 0)},
                   {"why_no_more", json_str(g->why)},
                   {"trouble", json_str(g->trouble)},
                   {"servers", json_arr(servers)}}));
@@ -668,6 +762,8 @@ int Scaler::loop() {
     for (const auto& g : games) {
       wait.push_back(&g->front.port.udp);
       wait.push_back(&g->front.back.udp);
+      for (size_t i = 0; i < g->front.doors; i++)
+        if (g->front.servers[i].door != nullptr) wait.push_back(&g->front.servers[i].door->udp);
     }
     const int64_t before = now_us();
     const int64_t left = std::clamp<int64_t>(next_tick - before, 0, kSecond);
@@ -685,9 +781,13 @@ int Scaler::loop() {
     for (auto& g : games) {
       hear(*g, at);
       reap(*g, at);
+      run_beside(*g, at);
     }
     if (ending || drain) {
-      if (running() == 0) {
+      const bool beside_left = std::any_of(games.begin(), games.end(), [](const auto& g) {
+        return g->forward.pid != 0 || g->proxy.pid != 0;
+      });
+      if (running() == 0 && !beside_left) {
         for (auto& g : games) front_farewell(g->front, at);
         std::error_code ec;
         fs::remove(scale_state_path(cfg), ec);
@@ -763,6 +863,8 @@ int scale_main(const std::vector<std::string>& args, const std::string& file,
   s.program = self_program(nullptr);
   if (!fs::exists(s.program, ec))
     return refuse("cannot tell this program's own file, to start servers with");
+  s.beside = {fs::path(s.program).parent_path().string(), (fs::path(s.folder) / "logs").string(),
+              &s.keeper};
   s.machine = machine_size();
   s.limits = scale_limits(s.set, s.machine);
   say(stdout, "%s: servers start as they are needed: at most %d, %.2f of %.0f cores, %.0f MB\n",

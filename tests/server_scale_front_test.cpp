@@ -8,9 +8,11 @@
 // ge:skill net testing
 #include "server/scale_front.hpp"
 
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <string>
+#include <thread>
 
 #include "check.hpp"
 #include "net/front_link.hpp"
@@ -290,4 +292,43 @@ TEST(front_link_says_when_the_front_is_gone_and_hands_on_its_lines) {
   CHECK(w.servers[0]->lines.size() == 1 && w.servers[0]->lines[0] == "say hello");
   CHECK(gn::front_link_update(*w.servers[0], {}, w.now + gn::kFrontGoneUs - kMs * 100));
   CHECK(!gn::front_link_update(*w.servers[0], {}, w.now + gn::kFrontGoneUs + kMs));
+}
+
+// A door is one server's whoever is open: its TV gets through it, counts apart, and goes with it.
+TEST(front_a_servers_own_door_leads_to_it_alone) {
+  World w;
+  gn::Address near;
+  gn::parse_address("127.0.0.1:0", near);
+  const gn::Address door = front_door(*w.front, 2, near);
+  CHECK(door.family == gn::Family::ipv4 && door.port != 0);
+  CHECK(front_door(*w.front, 2, near) == door);  // the same one
+  CHECK(w.front->open == 1);
+  gn::Transport tv;
+  CHECK(gn::open_udp_transport(tv, near, nullptr));
+  const auto ask = [&](const std::string& text) {
+    gn::transport_send(tv, door, reinterpret_cast<const uint8_t*>(text.data()), text.size(), w.now);
+    for (int i = 0; i < 200 && w.got(text, tv.local) == 0; i++) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+      w.step();
+    }
+  };
+  for (int i = 0; i < 2; i++) {
+    ask(kPlay);
+    w.say(2, tv.local, kPlay);
+    w.step();
+  }
+  uint8_t b[gn::kMaxDatagram];
+  gn::Address from;
+  int n = -1;
+  for (int i = 0; i < 200 && n < 0; i++) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    n = gn::transport_receive(tv, b, sizeof b, from, w.now);
+  }
+  CHECK(n == static_cast<int>(std::string(kPlay).size()));
+  CHECK(from == door);  // the answer leaves by the door, never by the public port
+  CHECK(front_door_seated(*w.front, 2, w.now) == 1);
+  CHECK(front_door_seated(*w.front, 1, w.now) == 0);
+  front_drop(*w.front, 2);
+  CHECK(front_door_seated(*w.front, 2, w.now) == 0);
+  gn::close_transport(tv);
 }

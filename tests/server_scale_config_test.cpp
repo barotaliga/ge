@@ -114,7 +114,7 @@ TEST(scale_cfg_that_does_not_read_changes_nothing) {
   refused("scale_games cc\n", "scope cc { scale_port");
   refused("\nscope cc {\n scale_port 5\n}\n", "line 2: scope cc");
   refused("scope aa {\n scale_max_cpu 5\n}\n", "line 2");
-  refused("scope aa { scale_port 2000 }\n", "give each game its own port");
+  refused("scope aa { scale_port 2000 }\n", "give each its own port");
   refused("scale_games \"a-b\"\n", "not a game's name");
   CHECK(!load_scale_cfg("/nowhere/scaling.cfg", g, s, error));
 }

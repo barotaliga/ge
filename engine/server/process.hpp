@@ -36,6 +36,10 @@ bool run_wait(const std::vector<std::string>& argv, const std::string& log, int&
 bool process_alive(long pid, int* code = nullptr);
 // Process `pid` asked to stop, then made to after `grace_ms`; false with `error` when it cannot be.
 bool process_stop(long pid, int grace_ms, std::string& error);
+// The asking alone, without waiting (Windows, where a program cannot be asked, ends it).
+void process_ask_stop(long pid);
+// The last line of the log at `path` that says something; "" when none does.
+std::string last_line(const std::string& path);
 
 // The running program's own file, and the folder it is in (`argv0` when the platform cannot say),
 // without a trailing separator; "" and "." when unknown.

@@ -7,9 +7,11 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "server/process.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <thread>
 
 #ifdef _WIN32
@@ -32,6 +34,20 @@ extern char** environ;
 namespace ge::server {
 
 namespace fs = std::filesystem;
+
+std::string last_line(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return "";
+  in.seekg(0, std::ios::end);
+  const std::streamoff size = in.tellg();
+  in.seekg(std::max<std::streamoff>(0, size - 2048));
+  std::string line, last;
+  while (std::getline(in, line)) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    if (!line.empty()) last = line;
+  }
+  return last;
+}
 
 #ifdef _WIN32
 
@@ -147,6 +163,13 @@ bool process_alive(long pid, int* code) {
   if (known && !alive && code != nullptr) *code = static_cast<int>(ended);
   CloseHandle(h);
   return alive;
+}
+
+void process_ask_stop(long pid) {
+  HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
+  if (h == nullptr) return;
+  TerminateProcess(h, 0);
+  CloseHandle(h);
 }
 
 bool process_stop(long pid, int, std::string& error) {
@@ -281,6 +304,8 @@ bool process_alive(long pid, int* code) {
   }
   return ::kill(static_cast<pid_t>(pid), 0) == 0;
 }
+
+void process_ask_stop(long pid) { ::kill(static_cast<pid_t>(pid), SIGTERM); }
 
 bool process_stop(long pid, int grace_ms, std::string& error) {
   if (!process_alive(pid)) return true;

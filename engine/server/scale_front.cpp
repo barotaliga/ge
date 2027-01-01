@@ -125,6 +125,24 @@ bool asleep(Front& f, const Flow* w, size_t size, const gn::Address& peer, int64
   return true;
 }
 
+// What came by a server's door goes to that server, and its answer leaves the same way.
+void from_door(Front& f, size_t size, const gn::Address& peer, int slot, int64_t now_us) {
+  Flow* w = find(f, peer);
+  if (w != nullptr && (!w->door || w->slot != slot)) *w = Flow{};
+  if (w == nullptr || w->peer.family == gn::Family::none) w = make(f, peer, slot, now_us);
+  const FrontServer* s = server_at(f, slot);
+  if (w == nullptr || s == nullptr) {
+    f.dropped++;
+    return;
+  }
+  w->door = true;
+  w->heard_us = now_us;
+  if (!front_handshake(f.buffer, size)) w->played_us = now_us;
+  const size_t n = gn::front_wrap(f.frame, peer, f.buffer, size);
+  if (n == 0 || !gn::transport_send(f.back, s->at, f.frame, n, now_us)) f.dropped++;
+  f.in++;
+}
+
 void from_peer(Front& f, size_t size, const gn::Address& peer, int64_t now_us) {
   const bool handshake = front_handshake(f.buffer, size);
   const bool joins = front_answers_challenge(f.buffer, size);
@@ -227,7 +245,9 @@ void from_server(Front& f, size_t size, const gn::Address& from, int64_t now_us)
     if (w->answers < kSeatedAnswers) w->answers++;
     w->played_us = now_us;
   }
-  if (!gn::transport_send(f.port, peer, body, length, now_us)) f.dropped++;
+  gn::Transport& by =
+      w != nullptr && w->door ? *f.servers[static_cast<size_t>(slot) - 1].door : f.port;
+  if (!gn::transport_send(by, peer, body, length, now_us)) f.dropped++;
   f.out++;
 }
 
@@ -296,6 +316,14 @@ size_t front_step(Front& f, int64_t now_us, size_t most) {
       more = true;
       carried++;
     }
+    for (size_t i = 0; i < f.doors; i++) {
+      if (f.servers[i].door == nullptr) continue;
+      n = gn::transport_receive(*f.servers[i].door, f.buffer, gn::kMaxDatagram, from, now_us);
+      if (n < 0) continue;
+      from_door(f, static_cast<size_t>(n), from, static_cast<int>(i) + 1, now_us);
+      more = true;
+      carried++;
+    }
   }
   return carried;
 }
@@ -322,11 +350,33 @@ void front_farewell(Front& f, int64_t now_us) {
 }
 
 void front_drop(Front& f, int slot) {
-  if (slot >= 1 && static_cast<size_t>(slot) <= f.servers.size())
-    f.servers[static_cast<size_t>(slot) - 1] = FrontServer{};
+  if (slot >= 1 && static_cast<size_t>(slot) <= f.servers.size()) {
+    FrontServer& s = f.servers[static_cast<size_t>(slot) - 1];
+    if (s.door != nullptr) gn::close_transport(*s.door);
+    s = FrontServer{};
+  }
   for (Flow& w : f.flows)
     if (w.slot == slot) w = Flow{};
   if (f.open == slot) f.open = 0;
+}
+
+gn::Address front_door(Front& f, int slot, const gn::Address& at) {
+  if (slot < 1 || static_cast<size_t>(slot) > f.servers.size()) return {};
+  FrontServer& s = f.servers[static_cast<size_t>(slot) - 1];
+  if (s.door == nullptr) {
+    auto door = std::make_unique<gn::Transport>();
+    if (!gn::open_udp_transport(*door, at, nullptr)) return {};
+    s.door = std::move(door);
+    f.doors = std::max(f.doors, static_cast<size_t>(slot));
+  }
+  return s.door->local;
+}
+
+int front_door_seated(const Front& f, int slot, int64_t now_us) {
+  if (static_cast<size_t>(slot) > f.doors) return 0;
+  return static_cast<int>(std::count_if(f.flows.begin(), f.flows.end(), [&](const Flow& w) {
+    return w.door && w.slot == slot && seated(w, now_us);
+  }));
 }
 
 bool front_line(Front& f, int slot, std::string_view line, int64_t now_us) {

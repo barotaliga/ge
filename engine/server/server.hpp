@@ -336,6 +336,15 @@ struct ScaleEntry {
   // How the port answers while no server of the game runs (scale_sleep.hpp). Null: it cannot, so
   // one server of it always does.
   const SleepTalk* sleep = nullptr;
+  // The programs that stand beside its servers when scaling.cfg gives them ports: a name next to
+  // this program's and its words, `{server}` the address they serve, `{port}` their own, `{web}`
+  // a TV's page (a word whose braces come to nothing is left out). Null: the game has none.
+  const char* tv = nullptr;  // "setv --watch={server} --port={port} --web={web}"
+  // A game whose TV reads a port of its own instead of a spectator's place: the server's words for
+  // it, "+set sv_tvport {feed}", and {server} above is then that port.
+  const char* tv_feed = nullptr;
+  const char* forward = nullptr;  // "sefwd --server={server} --port={port}"
+  const char* proxy = nullptr;    // "seproxy far --server={server} --port={port}"
 };
 
 // A game's server, as functions over its own state (`void*`, made by `create`). Called once a
