@@ -158,6 +158,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `map_sky`, `sky_rows`, `window_rows` | Its skies; its better skies and real glass above quality 0 | Its maps' own |
 | `watched` | What the player being watched does, for `controls_record` (`client/module/watched_row.hpp`): where he is, his commands as keys, the move over the map, the rules | The player you watch cannot be recorded in it; your own still can |
 | `film_cast` | Who and what a film made in it can show (`client/movie/film_cast.hpp`): figures, shots, effects | A film of it is cut from its recordings alone |
+| `open_guest` | One of its figures dressed for another game's window, as one model with its own pictures (`client/figures/guest_model.hpp`) | Its adapter opens the model file as it is |
 | `face_marks` | Where a figure's painted mouth, jaw and neck are, in one frame of its model (`client/figures/talking_face.hpp`): it then speaks and turns its head in a film | Its figures speak with their mouths shut |
 | `front_face` | Where a figure's painted eyes, brows and mouth are, in one frame of its model (`client/figures/front_face.hpp`): it then smiles, frowns, winks and glances in a film | Its face stays as painted in a film; its limbs still bend |
 | `own_body` | Where its figure has its eyes, neck and skull, so your own body stands under your view (`v_body`) | The shared measure, which may not fit its figure |

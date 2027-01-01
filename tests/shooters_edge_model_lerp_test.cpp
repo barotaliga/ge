@@ -66,9 +66,9 @@ TEST(a_frame_change_is_blended_over_the_frames_time) {
   cl::lerp_models(l, v, 0.61, {}, kFrames);
   CHECK(v[0].frame_from == -1);
   // A change after a long hold takes the last pace (40 ms), not the hold.
-  for (double t = 0.8; t < 1.95; t += 0.2) {
+  for (int k = 4; k < 10; k++) {
     v = {thing(40, 2)};
-    cl::lerp_models(l, v, t, {}, kFrames);
+    cl::lerp_models(l, v, k * 0.2, {}, kFrames);
   }
   v = {thing(40, 3)};
   cl::lerp_models(l, v, 2.0, {}, kFrames);
