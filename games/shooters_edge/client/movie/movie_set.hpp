@@ -29,6 +29,7 @@
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/client/movie/film_gibs.hpp"
 
 namespace shooters_edge::client {
 
@@ -62,6 +63,9 @@ class MovieSet {
   // is over its lowest point (units); a page puts them by that point.
   using Lift = std::function<float(const ge::movie::ActorLine&)>;
   void bare(Lift lift);
+  // Whether the dead with known bones fall and tear as bodies here (v_ragdoll, and a look that has
+  // them); else one blown apart is the pieces its game throws. A limp one is always a body.
+  void bodies(bool on) { bodies_ = on; }
 
   // The models `plan`'s figures, shots and effects need, listed before the world is made with them.
   void prepare(const ge::movie::Plan& plan);
@@ -75,7 +79,10 @@ class MovieSet {
 
  private:
   int model(const std::string& name);
-  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& a, double t, int& slot);
+  void figure(const ge::movie::Plan& plan, const ge::movie::ActorMoment& a, double t, int& slot,
+              const Trace& clear);
+  void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
+            const ge::shooter::Vec3f& place, const Trace& clear);
   void missile(const std::string& name, int bits, const ge::core::Vec3& from,
                const ge::core::Vec3& to, double share, int id);
   DemoEntity& entity(int id);
@@ -83,6 +90,10 @@ class MovieSet {
   const ReadCast& cast_;
   DemoState level_, now_;
   FilmScene scene_;  // for a game that puts it into the frame itself
+  FilmGibs gibs_;
+  int gib_ = 0;  // this frame's pieces so far
+  bool bodies_ = true;
+  double longest_dead_s_ = 0;  // dead for longer, one is drawn lying: every body's place is taken
   bool pitch_down_ = false;
   Lift lift_;     // a page's; null: a level's set
   int base_ = 0;  // the first entity number of the film's own

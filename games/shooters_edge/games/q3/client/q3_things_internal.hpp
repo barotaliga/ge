@@ -273,7 +273,7 @@ class Q3Things final : public WorldThings {
   void add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                        const Q3WornFigure& body, Remembered& memory);
   // The bodies of the dead (fallen_), each with the row its shadow and its wounds go by.
-  void add_fallen(const ThingsFrame& f);
+  void add_fallen(const ThingsFrame& f, const Q3Scene& scene);
   void add_held(const ThingsFrame& f, const Q3SceneFigure& fig, const ca::Q3FigureOnFrame& on,
                 const mo::TagPose& torso, const cc::Q3Model& torso_model, int torso_before,
                 int torso_frame, float torso_back, Remembered& memory, int32_t now_ms);

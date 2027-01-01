@@ -125,6 +125,8 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   eyes_.through = f.through;
   effects_.begin(*scene);
   fallen_.begin(f, *scene);
+  for (const Q3SceneFigure& fig : scene->figures)  // a film's own: its body tears, or these fly
+    if (fig.death.told() && fig.death.gibbed) effects_.told(fig);
   for (const Vec3f& at : fallen_.torn()) effects_.torn(at);
   for (const Vec3f& at : fallen_.drips()) effects_.bleeds(at);
   for (const size_t at : order_) {
@@ -136,7 +138,7 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
       add_shot(f, *scene, scene->shots[at - figures - items]);
     }
   }
-  add_fallen(f);
+  add_fallen(f, *scene);
   warp_arrivals(f);
   char_burning(f);
   add_returning(f, *scene);
