@@ -10,6 +10,7 @@
 // ge:test tests/serverlist_people_test.cpp
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -103,36 +104,58 @@ void ServerBrowser::State::group_rows() {
 }
 
 namespace {
-// Two answers of one match: the machine, the words and the people are the same. People come and
-// go between two answers, so most of them is enough.
-bool one_match(const net::ServerEntry& a, const net::ServerEntry& b) {
+bool same_machine(const net::ServerEntry& a, const net::ServerEntry& b) {
   net::Address other = b.address;
   other.port = a.address.port;
+  return other == a.address;
+}
+
+// The name a game gives whoever never chose one.
+bool nobody_said(std::string_view name) {
+  const std::string letters = core::plain_letters(name);
+  const size_t from = letters.find_first_not_of(' ');
+  if (from == std::string::npos) return true;
+  const std::string_view word = std::string_view(letters).substr(from);
+  return word == "unnamedplayer" || word == "unnamed" || word == "player";
+}
+
+// Two answers of one match: the words and the people are the same. People come and go between
+// two answers, so most of them is enough. At another machine (a way in nearer to others) the
+// scores are too, and there are two people at least: two empty servers of one owner are two.
+bool one_match(const net::ServerEntry& a, const net::ServerEntry& b) {
   const net::ServerInfo &x = a.info, &y = b.info;
-  if (!(other == a.address) || x.name != y.name || x.map != y.map || x.game != y.game ||
-      x.max_players != y.max_players || x.roster.empty() || y.roster.empty())
+  if (x.name != y.name || x.map != y.map || x.game != y.game || x.max_players != y.max_players ||
+      x.roster.empty() || y.roster.empty())
     return false;
+  const bool here = same_machine(a, b);
   const auto on = std::count_if(x.roster.begin(), x.roster.end(), [&](const auto& p) {
-    return std::any_of(y.roster.begin(), y.roster.end(),
-                       [&](const auto& q) { return p.name == q.name; });
+    if (!here && nobody_said(p.name)) return false;
+    return std::any_of(y.roster.begin(), y.roster.end(), [&](const auto& q) {
+      return p.name == q.name && (here || p.frags == q.frags);
+    });
   });
-  return on * 2 > static_cast<std::ptrdiff_t>(std::max(x.roster.size(), y.roster.size()));
+  return on * 2 > static_cast<std::ptrdiff_t>(std::max(x.roster.size(), y.roster.size())) &&
+         (here || on >= 2);
 }
 }  // namespace
 
-// The rows of one match made one, where the first of them stood: at the game's own port when it
-// answers there, else at the lowest, so the row stays the same as pings change. A favourite is a
-// row of its own.
-void ServerBrowser::State::fold_ports() {
-  ports.clear();
+// The rows of one match made one, where the first of them stood: at the nearest machine, and there
+// at the game's own port when it answers there, else at the lowest, so the row stays the same as
+// pings change. A favourite is a row of its own.
+void ServerBrowser::State::fold_matches() {
+  also_at.clear();
   std::map<std::pair<std::string, int>, std::vector<size_t>> met;  // by name and slots
   std::vector<int> kept;
   const auto entry = [&](int i) -> const net::ServerEntry& {
     return list.entries[static_cast<size_t>(i)];
   };
-  const auto first = [&](int i) {
-    const uint16_t port = entry(i).address.port;
-    return port == game.lan_first ? 0 : int{port};
+  const auto better = [&](int a, int b) {
+    const net::ServerEntry &x = entry(a), &y = entry(b);
+    if (!same_machine(x, y)) return x.ping_ms >= 0 && (y.ping_ms < 0 || x.ping_ms < y.ping_ms);
+    const auto port = [&](const net::ServerEntry& e) {
+      return e.address.port == game.lan_first ? 0 : int{e.address.port};
+    };
+    return port(x) < port(y);
   };
   for (const int i : rows) {
     const net::ServerEntry& e = entry(i);
@@ -149,21 +172,32 @@ void ServerBrowser::State::fold_ports() {
       continue;
     }
     int& row = kept[*at];
-    std::vector<net::Address> others = std::move(ports[row]);
-    ports.erase(row);
-    const int gone = first(i) < first(row) ? std::exchange(row, i) : i;
+    std::vector<net::Address> others = std::move(also_at[row]);
+    also_at.erase(row);
+    const int gone = better(i, row) ? std::exchange(row, i) : i;
     others.push_back(entry(gone).address);
-    ports[row] = std::move(others);
+    also_at[row] = std::move(others);
   }
   rows = std::move(kept);
 }
 
-std::vector<net::Address> ServerBrowser::other_ports(int index) const {
-  const auto at = st_->ports.find(index);
-  if (at == st_->ports.end()) return {};
+std::vector<net::Address> ServerBrowser::also_at(int index) const {
+  const auto at = st_->also_at.find(index);
+  if (at == st_->also_at.end()) return {};
   std::vector<net::Address> all = at->second;
-  std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.port < b.port; });
+  std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) {
+    const int by = std::memcmp(a.bytes, b.bytes, sizeof a.bytes);
+    return by != 0 ? by < 0 : a.port < b.port;
+  });
   return all;
+}
+
+int ServerBrowser::named_people(int index) const {
+  const net::ServerInfo& info = st_->list.entries[static_cast<size_t>(index)].info;
+  return static_cast<int>(
+      std::count_if(info.roster.begin(), info.roster.end(), [&](const net::ServerPlayer& p) {
+        return !p.bot && !p.spectator && !nobody_said(st_->plain_name(p.name));
+      }));
 }
 
 ServerGroup ServerBrowser::group(int index) const {

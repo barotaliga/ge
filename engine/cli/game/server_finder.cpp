@@ -273,8 +273,8 @@ std::string found_json(const GameSearch& s, int i) {
   const serverlist::ServerFacts f = page.facts(i);
   const gn::Status said = page.record(i);
   const auto text = [&](std::string_view t) { return json_str(plain_word(page, t)); };
-  std::vector<std::string> needs, friends, people, ports;
-  for (const gn::Address& a : page.other_ports(i)) ports.push_back(json_num(a.port));
+  std::vector<std::string> needs, friends, people, also;
+  for (const gn::Address& a : page.also_at(i)) also.push_back(json_str(gn::to_string(a)));
   for (const std::string& n : f.needs) needs.push_back(json_str(n));
   for (const int p : page.friends_on(i))
     friends.push_back(text(info.roster[static_cast<size_t>(p)].name));
@@ -303,7 +303,7 @@ std::string found_json(const GameSearch& s, int i) {
                    {"game_title", json_str(s.title)},
                    {"name", text(info.name)},
                    {"name_raw", json_str(raw_word(info.name))},
-                   {"other_ports", json_arr(ports)},
+                   {"also_at", json_arr(also)},
                    {"map", text(info.map)},
                    {"mode", text(info.mode)},
                    {"mod", text(info.game)},
@@ -312,6 +312,7 @@ std::string found_json(const GameSearch& s, int i) {
                    {"time_left_s", json_num(said.time_left_s)},
                    {"players", json_num(info.players)},
                    {"people", json_num(on)},
+                   {"named", json_num(page.named_people(i))},
                    {"bots", json_num(info.players - on)},
                    {"max_players", json_num(info.max_players)},
                    {"free", json_num(std::max(0, info.max_players - on))},
@@ -358,13 +359,16 @@ std::string found_text(const GameSearch& s, int i, int number) {
   if (said.time_left_s >= 0)
     facts.push_back(std::to_string((said.time_left_s + 59) / 60) + " min left");
   if (const char* g = group_word(page.group(i)); *g != '\0') facts.emplace_back(g);
+  if (const int unnamed = on - page.named_people(i); unnamed > 0 && !info.roster.empty())
+    facts.push_back(std::to_string(unnamed) + " unnamed");
   if (f.locked) facts.emplace_back("password");
   if (f.full) facts.emplace_back("full");
   if (f.map_missing) facts.emplace_back("you don't have the map");
   for (const std::string& n : f.needs)
     if (!(f.locked && same(n, "PASSWORD"))) facts.push_back("needs " + n);
-  if (const size_t n = page.other_ports(i).size(); n > 0)
-    facts.push_back("also at " + std::to_string(n) + (n == 1 ? " other port" : " other ports"));
+  if (const size_t n = page.also_at(i).size(); n > 0)
+    facts.push_back("also at " + std::to_string(n) +
+                    (n == 1 ? " other address" : " other addresses"));
   if (e.session != 0 && !e.answered) facts.emplace_back("joined through the rendezvous");
   out += with(facts, ", ") + "\n";
   std::vector<std::string> names;
