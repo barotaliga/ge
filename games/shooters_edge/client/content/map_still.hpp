@@ -5,7 +5,9 @@
 //   `info_intermission` by its `mangle`, Quake II's `info_player_intermission` by its `angles`; the
 //   first one, so the still is the same every time), turned to the entity it names as its `target`
 //   (a camera with no angles of its own, as many of Quake III Arena's), else the first deathmatch
-//   spawn, else the player's start, at the eye's height over it, looking the way it faces;
+//   spawn, else the player's start, at the eye's height over it, looking the way it faces. A spot
+//   that shows nothing (Quake II's "biggun" keeps its own in an unlit closet) gives way to the
+//   next;
 // - **the picture** (`draw_map_still`, where the GPU is built): the window's own world draw in the
 //   CLASSIC look with classic enhance off (`vid_classic 1`, `r_enhance 0`), no weapon in hand;
 // - **`-mapstill <map> <file.png>`** (`map_still_main`): the game's program with no window writes
@@ -42,7 +44,15 @@ struct StillView {
   float pitch = 0, yaw = 0;
   std::string from;  // "info_intermission", "info_player_deathmatch", ... ("" none: the centre)
 };
-StillView still_view(const ge::bsp::Map& map);
+// One of each kind the map has, the best first: the intermission spot, a deathmatch spawn, the
+// player's start. Never empty.
+std::vector<StillView> still_views(const ge::bsp::Map& map);
+StillView still_view(const ge::bsp::Map& map);  // the first of them
+
+// How bright a picture is: each pixel's strongest colour, averaged, 0 to 255. Below `kStillBlack`
+// it shows nothing.
+double still_light(std::span<const uint8_t> rgba);
+inline constexpr double kStillBlack = 2;
 
 // `bytes` (the file of `map`), drawn into `rgba` (width * height * 4). False with the reason.
 bool draw_map_still(ge::gpu::Device& device, const SearchPath& files, const GameAdapter& adapter,

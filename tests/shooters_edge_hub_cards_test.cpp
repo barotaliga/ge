@@ -14,6 +14,7 @@
 
 #include "check.hpp"
 
+namespace cl = shooters_edge::client;
 namespace sh = shooters_edge::hub;
 
 namespace {
@@ -55,6 +56,24 @@ TEST(still_view_prefers_the_intermission_spot) {
   v = sh::still_view(q2);
   CHECK(v.from == "info_player_intermission" && v.pitch == 20 && v.yaw == 270 && v.origin[2] == 7);
   CHECK(sh::still_view(ge::bsp::Map{}).from.empty());
+}
+
+TEST(a_spot_that_shows_nothing_has_the_spawns_behind_it) {
+  ge::bsp::Map m;
+  m.entities.push_back(entity({{"classname", "info_player_start"}, {"origin", "1 0 0"}}));
+  m.entities.push_back(entity({{"classname", "info_player_deathmatch"}, {"origin", "2 0 0"}}));
+  m.entities.push_back(entity({{"classname", "info_player_intermission"}, {"origin", "3 0 0"}}));
+  const std::vector<cl::StillView> v = cl::still_views(m);
+  CHECK(v.size() == 3 && v[0].origin[0] == 3 && v[1].origin[0] == 2 && v[2].origin[0] == 1);
+  CHECK(v[1].origin[2] == 22);
+  CHECK(cl::still_views(ge::bsp::Map{}).size() == 1);
+
+  // A closet with no light is black whatever its alpha; a dim hall is not.
+  const std::vector<uint8_t> black = {0, 0, 0, 255, 1, 0, 1, 255};
+  const std::vector<uint8_t> dim = {0, 0, 0, 255, 9, 6, 3, 255};
+  CHECK(cl::still_light(black) < cl::kStillBlack);
+  CHECK(cl::still_light(dim) >= cl::kStillBlack);
+  CHECK(cl::still_light({}) == 0);
 }
 
 TEST(of_a_map_s_spots_for_each_side_s_win_the_plain_one_is_the_still_s) {

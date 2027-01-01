@@ -1,11 +1,12 @@
 // Where a map's still is taken from (map_still.hpp).
 //
-// ge:summary still_view: the map's intermission spot, else a spawn, as a camera
-// ge:keywords still_view intermission camera-target mangle spawn eye
+// ge:summary still_views: the map's intermission spot and its spawns as cameras; a still's light
+// ge:keywords still_view still_views still_light intermission camera-target mangle spawn eye
 // ge:skill shooter
 // ge:test tests/shooters_edge_hub_cards_test.cpp
 #include "shooters_edge/client/content/map_still.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -38,43 +39,54 @@ bool turn_to(const ge::bsp::Map& map, const std::string& name, StillView& v) {
 
 }  // namespace
 
-StillView still_view(const ge::bsp::Map& map) {
-  StillView v;
+std::vector<StillView> still_views(const ge::bsp::Map& map) {
+  std::vector<StillView> out;
   // The intermission spot (its origin is the eye), else a spawn (its origin is the feet).
   constexpr const char* kSpots[] = {"info_intermission", "info_player_intermission",
                                     "info_player_deathmatch", "info_player_start"};
   for (const char* kind : kSpots) {
     // A map may keep a spot for each side's win, told apart by spawnflags: the plain one first.
     const ge::bsp::Entity* found = nullptr;
+    StillView v;
     for (const ge::bsp::Entity& e : map.entities) {
       if (e.get("classname") != kind || !three(e.get("origin"), v.origin)) continue;
       const bool plain = std::atoi(std::string(e.get("spawnflags")).c_str()) == 0;
       if (found == nullptr || plain) found = &e;
       if (plain) break;
     }
-    if (found != nullptr) {
-      const ge::bsp::Entity& e = *found;
-      three(e.get("origin"), v.origin);
-      float a[3] = {0, 0, 0};
-      if (three(e.get("mangle"), a) || three(e.get("angles"), a)) {
-        v.pitch = a[0];
-        v.yaw = a[1];
-      } else {
-        v.yaw = float(std::atof(e.get("angle").c_str()));
-      }
-      v.from = kind;
-      const bool spot = v.from == "info_intermission" || v.from == "info_player_intermission";
-      if (spot)
-        turn_to(map, std::string(e.get("target")), v);
-      else
-        v.origin[2] += 22;  // the eye over a standing player's origin
-      return v;
+    if (found == nullptr) continue;
+    const ge::bsp::Entity& e = *found;
+    three(e.get("origin"), v.origin);
+    float a[3] = {0, 0, 0};
+    if (three(e.get("mangle"), a) || three(e.get("angles"), a)) {
+      v.pitch = a[0];
+      v.yaw = a[1];
+    } else {
+      v.yaw = float(std::atof(e.get("angle").c_str()));
     }
+    v.from = kind;
+    const bool spot = v.from == "info_intermission" || v.from == "info_player_intermission";
+    if (spot)
+      turn_to(map, std::string(e.get("target")), v);
+    else
+      v.origin[2] += 22;  // the eye over a standing player's origin
+    out.push_back(std::move(v));
   }
-  if (!map.models.empty()) {
-    for (int k = 0; k < 3; k++) v.origin[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
+  if (out.empty()) {
+    StillView& v = out.emplace_back();
+    if (!map.models.empty())
+      for (int k = 0; k < 3; k++) v.origin[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
   }
-  return v;
+  return out;
+}
+
+StillView still_view(const ge::bsp::Map& map) { return still_views(map).front(); }
+
+double still_light(std::span<const uint8_t> rgba) {
+  uint64_t sum = 0;
+  for (size_t i = 0; i + 3 < rgba.size(); i += 4)
+    sum += std::max({rgba[i], rgba[i + 1], rgba[i + 2]});
+  return rgba.size() < 4 ? 0 : double(sum) / double(rgba.size() / 4);
 }
 
 }  // namespace shooters_edge::client
