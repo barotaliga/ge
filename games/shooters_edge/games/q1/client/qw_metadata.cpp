@@ -25,6 +25,7 @@
 #include "shooters_edge/games/q1/client/q1_demo.hpp"
 #include "shooters_edge/games/q1/client/qw_tables.hpp"
 #include "shooters_edge/games/q1/net/mvdz.hpp"
+#include "shooters_edge/games/q1/net/qwz.hpp"
 #include "shooters_edge/profiles/words.hpp"
 
 namespace shooters_edge::client {
@@ -298,21 +299,27 @@ class QwWords final : public DemoWords {
 constexpr std::string_view kEndings[] = {".mvd", ".qwd", ".mvdv", ".qwdv", ".mvdz", ".qwz"};
 
 bool mine(std::span<const uint8_t> bytes, std::string_view name) {
-  return demo_ending(name, kEndings) || is_multiview(bytes) || net::is_mvdz(bytes);
+  return demo_ending(name, kEndings) || is_multiview(bytes) || net::is_mvdz(bytes) ||
+         net::is_qwz(bytes);
 }
 
 bool read(std::span<const uint8_t> bytes, std::string_view name, md::Demo& out,
           std::string& error) {
-  static constexpr std::string_view kPacked[] = {".qwz"};
-  if (demo_ending(name, kPacked)) {
-    out.game = "quakeworld";
-    out.recording.emplace().type = "qwz";
-    if (std::string day = demo_named_date(name); !day.empty()) {
-      out.start = std::move(day);
-      md::set_source(out.sources, "start", md::kInferred);
+  if (net::is_qwz(bytes)) {
+    std::vector<uint8_t> plain;
+    std::string cut;
+    if (!net::qwz_unpack(bytes, plain, cut)) {  // what its name says is all there is
+      out.game = "quakeworld";
+      out.recording.emplace().type = "qwz";
+      if (std::string day = demo_named_date(name); !day.empty()) {
+        out.start = std::move(day);
+        md::set_source(out.sources, "start", md::kInferred);
+      }
+      error = std::move(cut);
+      return false;
     }
-    error = "it is packed by Qizmo, and only Qizmo unpacks it; unpack it to a .qwd first";
-    return false;
+    out.content_sha256 = ge::assets::sha256_hex(plain);
+    return read_demo_metadata(plain, name, out, error);
   }
   if (net::is_mvdz(bytes)) {
     std::vector<uint8_t> plain;

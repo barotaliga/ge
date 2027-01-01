@@ -22,8 +22,12 @@ bool unwrap_recording(std::vector<uint8_t>& bytes, std::string& error) {
   }
   if (const DemoPacking* packing = demo_packing_of(bytes); packing != nullptr) {
     std::vector<uint8_t> plain;
-    if (!packing->unpack(bytes, plain, error)) return false;
-    bytes = std::move(plain);
+    std::string cut;
+    if (!packing->unpack(bytes, plain, cut)) {
+      error = std::move(cut);
+      return false;
+    }
+    bytes = std::move(plain);  // what was whole of it
   }
   return true;
 }

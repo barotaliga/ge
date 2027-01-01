@@ -225,8 +225,8 @@ struct ClientModule {
   // Its own archive of recordings (demo_archive.hpp), opened by the demo player and listed by a
   // web source; null: none.
   const DemoArchive* archive = nullptr;
-  // Its own packing of one recording (demo_archive.hpp), read wherever a recording is; null: none.
-  const DemoPacking* packing = nullptr;
+  // Its own packings of one recording (demo_archive.hpp), read wherever a recording is.
+  std::span<const DemoPacking> packings{};
   // Its record of the watched player over a recording of its own (demo_record.hpp, `demo_status`):
   // one begun for `d` when `d` is its, null when it is not or it keeps none.
   std::unique_ptr<DemoRecord> (*demo_record)(const Demo& d) = nullptr;

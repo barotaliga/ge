@@ -155,6 +155,8 @@ void set_world_frame_gen(WindowFrameGen* fg);
 WindowFrameGen* world_frame_gen();
 // The models it draws (world_models.hpp): their shapes, for where a warp's ash lands.
 const WorldModels& world_models(const WorldDraw& w);
+// A film's told dead brought to `t` ahead of the picture (fallen_figures.hpp's `fall_told`).
+void fall_told(WorldDraw& w, std::span<const Placed> placed, const FallenWorld& world, double t);
 // The same as cam_chase's camera stops at them (view_behind.hpp's `BehindMover`): each one
 // shown with its model among `models` and its offset in map units, written into `scratch`; empty
 // with no world or no models.

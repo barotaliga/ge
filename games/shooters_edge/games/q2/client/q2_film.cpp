@@ -8,9 +8,12 @@
 // ge:test tests/shooters_edge_movie_set_test.cpp
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "core/prng.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q2/client/q2_film.hpp"
+#include "shooters_edge/games/q2/defs/q2_gib_rules.hpp"
 #include "shooters_edge/games/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/games/q2/defs/q2_weapon_table.hpp"
 
@@ -37,6 +40,36 @@ std::string folder_of(std::string_view model) {
   return std::string(model.substr(from + 1, end - from - 1));
 }
 
+constexpr int kTrailsBlood = 0x2;  // the protocol's bit of a piece of flesh on its way
+
+// What a figure is blown into, by who it is, thrown as the rules throw them.
+std::vector<FilmPiece> pieces(const FilmFigure& f, uint32_t seed) {
+  namespace gibs = ge::classic::q2_gibs;
+  constexpr int kBlow = 100;  // points: a rocket's
+  ge::core::Rng rng = ge::core::make_rng(seed);
+  const auto uniform = [&](float lo, float hi) {
+    return lo + (hi - lo) * static_cast<float>(ge::core::next(rng));
+  };
+  gibs::Set set = f.player ? gibs::Set::corpse : gibs::Set::flesh;
+  if (!f.player)
+    for (const ge::classic::roster::Kind& k : ge::classic::roster::kKinds)
+      if (k.model != nullptr && k.classname != nullptr && f.model == k.model) {
+        set = gibs::set_of(k.classname);
+        break;
+      }
+  std::vector<FilmPiece> out;
+  gibs::apart(set, {.lo = f.lo, .hi = f.hi, .velocity = {}, .damage = kBlow}, uniform,
+              [&](gibs::Piece piece, const gibs::Line& line, const gibs::Thrown& t) {
+                out.push_back({.model = gibs::kPieceModels[piece],
+                               .bits = line.metal ? 0 : kTrailsBlood,
+                               .offset = t.origin,
+                               .velocity = t.velocity,
+                               .spin = t.spin,
+                               .bounces = line.metal});
+              });
+  return out;
+}
+
 constexpr FilmFace kFaces[] = {
     {"berserk", 31},  {"bitch", 50},    {"bitch2", 50},   {"blackwidow", 148}, {"boss1", 98},
     {"boss2", 73},    {"jorg", 115},    {"rider", 110},   {"boss5", 98},       {"brain", 31},
@@ -55,7 +88,8 @@ void q2_film_cast(FilmCast& cast) {
                           .walk = 150,
                           .run = 300,
                           .attack_frame = 46,
-                          .eyes = 22});
+                          .eyes = 22,
+                          .torn = ge::classic::q2_gibs::kTornApart});
   for (const ge::classic::roster::Kind& k : ge::classic::roster::kKinds) {
     if (k.model == nullptr || !std::string_view(k.model).ends_with(".md2")) continue;
     if (cast.figure(folder_of(k.model)) != nullptr) continue;
@@ -64,8 +98,12 @@ void q2_film_cast(FilmCast& cast) {
                             .walk = k.walk,
                             .run = k.run,
                             .eyes = film_eyes(kFaces, folder_of(k.model), k.maxs.z * 0.7f),
-                            .skin = k.skin});
+                            .skin = k.skin,
+                            .lo = k.mins,
+                            .hi = k.maxs,
+                            .torn = ge::classic::q2_gibs::kTornApart});
   }
+  cast.pieces = &pieces;
   const DemoEffect blast = effect(DemoEffectKind::explosion, 7);
   const DemoEffect burst = effect(DemoEffectKind::explosion, 5);
   const DemoEffect bolt = effect(DemoEffectKind::named, 2, 1, "te_blaster");

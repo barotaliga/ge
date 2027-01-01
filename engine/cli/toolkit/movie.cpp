@@ -19,12 +19,11 @@ namespace {
 
 namespace fs = std::filesystem;
 
-constexpr const char* kGuide = "docs/movies.md";
-
 fs::path path_of(const std::string& s) { return {std::u8string(s.begin(), s.end())}; }
 
 // The film at `path`, its bad lines as findings; false when it does not open or read.
-bool read(const std::string& path, movie::FilmFiles& film, movie::Script& script, Outcome& o) {
+bool read(const Call& call, movie::FilmFiles& film, movie::Script& script, Outcome& o) {
+  const std::string& path = call.words[0];
   std::string error;
   if (!film.open(path_of(path), error)) {
     o.findings.push_back({Severity::error, error, path, "name a .ges or a .gesz"});
@@ -35,9 +34,7 @@ bool read(const std::string& path, movie::FilmFiles& film, movie::Script& script
   for (const movie::Problem& p : problems)
     o.findings.push_back({p.warning ? Severity::warn : Severity::error, p.what,
                           path + ":" + std::to_string(p.line),
-                          std::string("the lines a film may "
-                                      "have are in ") +
-                              kGuide});
+                          "every line a film may have: " + call.program + " movie guide"});
   return ok;
 }
 
@@ -51,7 +48,7 @@ Outcome run_check(const Call& call) {
   Outcome o;
   movie::FilmFiles film;
   movie::Script s;
-  if (!read(call.words[0], film, s, o)) return o;
+  if (!read(call, film, s, o)) return o;
   std::vector<std::string> missing = movie::files_of(s);
   std::erase_if(missing, [&](const std::string& f) { return film.has(f); });
   own_files(missing, call.words[0], o);
@@ -66,7 +63,7 @@ Outcome run_show(const Call& call) {
   Outcome o;
   movie::FilmFiles film;
   movie::Script s;
-  if (!read(call.words[0], film, s, o)) return o;
+  if (!read(call, film, s, o)) return o;
   const auto line = [&](const std::string& head, const std::string& text) {
     if (!text.empty()) o.text += head + ": " + text + "\n";
   };

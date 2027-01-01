@@ -4,6 +4,7 @@
 // (the game's folders and files) and account.cpp (a player's account at a master's account
 // service), script.cpp (the console language's guide and live lists), toolkit.cpp (the toolkit's
 // groups, engine/cli/toolkit, which ge runs too).
+// skills.cpp (the skills a player's agent gets).
 // gamecli.cpp's table names them; nothing else calls them.
 // masters.cpp keeps the masters every program shares.
 //
@@ -72,6 +73,8 @@ int cmd_host_send(Ctx& ctx);
 int cmd_join(Ctx& ctx);
 int cmd_link_open(Ctx& ctx);
 int cmd_link_register(Ctx& ctx);
+// The player's home folder (link.cpp); "" when it is not known.
+std::string home_dir();
 
 int cmd_account_signup(Ctx& ctx);
 int cmd_account_signin(Ctx& ctx);
@@ -96,6 +99,7 @@ std::string window_path(const Ctx& ctx);
 int start_window(Ctx& ctx, const std::vector<std::string>& argv, const std::string& log_name,
                  const std::string& what, const std::string& address);
 int cmd_logs(Ctx& ctx);
-int cmd_path(Ctx& ctx);  // path.cpp
+int cmd_path(Ctx& ctx);            // path.cpp
+int cmd_install_skills(Ctx& ctx);  // skills.cpp
 
 }  // namespace ge::gamecli

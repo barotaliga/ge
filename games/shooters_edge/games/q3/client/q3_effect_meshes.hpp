@@ -185,6 +185,9 @@ class Q3EffectMeshes {
   // A body the game burst at `at` this frame came apart as the figure it was, drawn by the
   // things' drawer (q3_fallen.hpp): its burst throws its blood and none of the game's pieces.
   void torn(const ge::shooter::Vec3f& at) { torn_.push_back(at); }
+  // One a film says was blown apart (Q3SceneFigure::death), before `add`: torn as a body of its
+  // own, or these pieces, flown from that moment on in even steps whatever frames were drawn.
+  void told(const Q3SceneFigure& figure);
   // A piece of such a body flying through `at` as a drip is due (Q3Fallen::drips).
   void bleeds(const ge::shooter::Vec3f& at) { bled_.push_back(at); }
   // A figure (by its entity) running or running backwards under haste, standing at `origin`: a
@@ -237,6 +240,8 @@ class Q3EffectMeshes {
   void begins(const Q3Scene& scene);
   void thrown(const Q3Scene& scene);
   void fall(const ge::bsp::Map& map);
+  void bring(const ge::bsp::Map& map, Q3Gib& gib, int32_t to_ms, bool sticks);
+  void fall_told(const ge::bsp::Map& map);
   void effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms);
   void puff(Draw& d, const Kept& kept);
   void bubbles(const ge::shooter::Vec3f& from, const ge::shooter::Vec3f& to, float spacing);
@@ -280,6 +285,13 @@ class Q3EffectMeshes {
   const ge::bsp::Map* traced_ = nullptr;         // the frames' own map
   std::vector<Kept> kept_;
   std::vector<Q3Gib> gibs_;
+  struct ToldGibs {  // one of a film's blown apart
+    int32_t entity = 0, born_ms = 0, seen_ms = 0;
+    uint32_t seed = 0;
+    bool here = false;  // this frame has it
+    std::vector<Q3Gib> gibs;
+  };
+  std::vector<ToldGibs> told_;
   int32_t gib_serial_ = 0;                // the last thrown's
   std::vector<ge::shooter::Vec3f> torn_;  // this frame's bursts torn from their figures (`torn`)
   std::vector<ge::shooter::Vec3f> bled_;  // this frame's drips off torn pieces (`bleeds`)
