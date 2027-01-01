@@ -7,6 +7,7 @@
 #include "hub/settings_page.hpp"
 
 #include "core/num_text.hpp"
+#include "hub/page_config.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
 
@@ -40,31 +41,28 @@ std::string row_html(const HubSetting& s) {
       for (const auto& [value, label] : s.choices) h += option(value, label);
       h += "</select>";
       break;
+    case HubSetting::Kind::text:
+      h += "<input type=\"text\" " + who + " spellcheck=\"false\" autocomplete=\"off\">";
+      break;
   }
   return h + "</label>";
 }
 
-// The page's hands: the config is the text in the box; a row reads the last line that sets its
-// name and writes that line, or one more at the end.
+// The page's hands over the config in the box (page_config.hpp changes it). A text row is taken
+// when it is whole: pasted, or left.
 constexpr std::string_view kSettingsScript = R"js(<script>(function(){
-var key="ge-config",box=document.getElementById("config"),said=document.getElementById("said"),
+var box=document.getElementById("config"),said=document.getElementById("said"),
 rows=[].slice.call(document.querySelectorAll("[data-name]"));
-function line(n){return new RegExp('^\\s*(?:seta?\\s+)?"?'+n.replace(/[^\w]/g,"\\$&")+
-'"?\\s+(?:"([^"]*)"|([^\\s;"]+))',"i");}
-function get(n){var v=null;box.value.split(/\r?\n/).forEach(function(l){var m=line(n).exec(l);
-if(m)v=m[1]!==undefined?m[1]:m[2];});return v;}
-function put(n,v){var a=box.value.split(/\r?\n/),at=-1,t=n+' "'+v+'"';
-a.forEach(function(l,i){if(line(n).test(l))at=i;});
-if(at>=0)a[at]=t;else{while(a.length&&!a[a.length-1].trim())a.pop();a.push(t,"");}
-box.value=a.join("\n");}
-function keep(word){try{localStorage.setItem(key,box.value);said.textContent=word;}
-catch(e){said.textContent="This browser keeps nothing for this page, so the settings are lost when you leave it. Download them instead.";}}
-function show(){rows.forEach(function(r){var v=get(r.dataset.name);if(v===null)v=r.dataset.def;
-if(r.type=="checkbox")r.checked=Number(v)==Number(r.dataset.on)||v==r.dataset.on;else r.value=v;
+function keep(word){said.textContent=gePrefs.keep(box.value)?word:
+"This browser keeps nothing for this page, so the settings are lost when you leave it. Download them instead.";}
+function show(){rows.forEach(function(r){var v=gePrefs.get(box.value,r.dataset.name);
+if(r.type=="checkbox")r.checked=gePrefs.same(v,r.dataset.on);else r.value=v;
 if(r.type=="range")r.nextElementSibling.textContent=v;});}
-rows.forEach(function(r){r.addEventListener("input",function(){
-var v=r.type=="checkbox"?(r.checked?r.dataset.on:r.dataset.off):r.value;
-if(r.type=="range")r.nextElementSibling.textContent=v;put(r.dataset.name,v);keep("Saved.");});});
+function put(r){box.value=gePrefs.put(box.value,r.dataset.name,
+r.type=="checkbox"?(r.checked?r.dataset.on:r.dataset.off):r.value);show();keep("Saved.");}
+rows.forEach(function(r){if(r.type!="text"){r.addEventListener("input",function(){put(r);});return;}
+r.addEventListener("change",function(){put(r);});
+r.addEventListener("paste",function(){setTimeout(function(){put(r);},0);});});
 box.addEventListener("input",function(){show();keep("Saved.");});
 document.getElementById("up").onclick=function(){document.getElementById("file").click();};
 document.getElementById("file").onchange=function(){var f=this.files[0],me=this;if(!f)return;
@@ -77,7 +75,7 @@ a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);};
 document.getElementById("clear").onclick=function(){if(!box.value.trim())return;
 if(this.dataset.sure!="1"){this.dataset.sure="1";this.textContent="Press again to reset";return;}
 this.dataset.sure="";this.textContent="Reset";box.value="";show();keep("Back to the game's own settings.");};
-try{box.value=localStorage.getItem(key)||"";}catch(e){}show();})();</script>)js";
+box.value=gePrefs.read();show();})();</script>)js";
 
 std::string glyph(const char* id, const std::string& title, const std::string& command,
                   const char* path, const std::string& back = "") {
@@ -107,17 +105,18 @@ bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out) 
        "<input type=\"file\" id=\"file\" accept=\".cfg,.txt,text/plain\" hidden></p>"
        "<p class=\"small\" id=\"said\" role=\"status\"></p><textarea id=\"config\" rows=\"12\" "
        "spellcheck=\"false\" aria-label=\"Your config\"></textarea>";
+  h += config_script(spec);
   h += kSettingsScript;
   h += "</main>" + foot();
   out = html(200, std::move(h), 3600);
   return true;
 }
 
-std::string page_settings_script() {
-  return "<script>Module.geCommands=[];try{Module.geConfig=localStorage.getItem(\"ge-config\")||"
-         "\"\";}catch(e){}addEventListener(\"storage\",function(e){if(e.key!=\"ge-config\")return;"
-         "var was=(e.oldValue||\"\").split(\"\\n\");(e.newValue||\"\").split(\"\\n\").forEach("
-         "function(l){if(l.trim()&&was.indexOf(l)<0)Module.geCommands.push(l);});});</script>";
+std::string page_settings_script(const HubSpec& spec) {
+  return config_script(spec) +
+         "<script>Module.geCommands=[];Module.geConfig=gePrefs.read();"
+         "addEventListener(\"storage\",function(e){if(e.key==\"ge-config\")"
+         "gePrefs.send(e.oldValue||\"\",e.newValue||\"\");});</script>";
 }
 
 std::string play_buttons(const HubSpec& spec, bool own_match) {

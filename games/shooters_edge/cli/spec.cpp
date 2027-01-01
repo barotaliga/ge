@@ -40,6 +40,7 @@
 #include "replay/stream.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/cli/controls_ways.hpp"
 #include "shooters_edge/cli/games.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
@@ -634,6 +635,7 @@ gc::Spec make() {
   s.commands = ge::enhance::cli::commands();  // classic enhance's group, when built
   s.command_flags = ge::enhance::cli::command_flags();
 #endif
+  for (const gc::Command& c : controls_ways_commands()) s.commands.push_back(c);
   for (const ge::gamecli::Command& c : ge::bsp::cli::commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : ge::bsp::cli::command_flags()) s.command_flags.push_back(f);
   // The toolkit's qc and map rows, their tools run in this process, and its mod rows: the game

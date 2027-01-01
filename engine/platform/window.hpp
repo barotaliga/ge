@@ -177,6 +177,7 @@ class Window {
   friend bool pointer_shown(const Window& window);
   friend bool set_pointer_picture(Window& window, const ui::PointerPicture& picture);
   friend bool pointer_has_picture(const Window& window);
+  friend void pointer_in_window(const Window& window, float& x, float& y);
   friend bool has_focus(const Window& window);
   friend bool minimised(const Window& window);
   friend void set_text_input(Window& window, bool on);

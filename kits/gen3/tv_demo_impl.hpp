@@ -156,7 +156,7 @@ bool walk(std::span<const uint8_t> replay, std::string& error, Each each) {
       for (const ge::replay::Chunk& c : block.chunks)
         if (c.track ==
             (keyframe ? ge::server::kRecordKeyframeTrack : ge::server::kRecordFramesTrack))
-          if (!each(keyframe, c.bytes)) return false;
+          if (!each(keyframe, c)) return false;
   return error.empty();
 }
 
@@ -332,16 +332,15 @@ bool tv_demo_players(std::span<const uint8_t> replay, std::vector<int>& out, std
   out.clear();
   TvState<typename C::Tv> state;
   std::vector<bool> seen(state.players.size(), false);
-  const bool whole =
-      tv_demo_detail::walk(replay, error, [&](bool, const std::vector<uint8_t>& bytes) {
-        std::string why;
-        if (!tv_read(state, bytes, why)) {
-          error = tv_demo_detail::not_ours<C>(why);
-          return false;
-        }
-        for (size_t p = 0; p < seen.size(); p++) seen[p] = seen[p] || state.players[p].present;
-        return true;
-      });
+  const bool whole = tv_demo_detail::walk(replay, error, [&](bool, const ge::replay::Chunk& c) {
+    std::string why;
+    if (!tv_read(state, c.bytes, why)) {
+      error = tv_demo_detail::not_ours<C>(why);
+      return false;
+    }
+    for (size_t p = 0; p < seen.size(); p++) seen[p] = seen[p] || state.players[p].present;
+    return true;
+  });
   if (!whole) return false;
   for (size_t p = 0; p < seen.size(); p++)
     if (seen[p]) out.push_back(int(p));
@@ -358,9 +357,9 @@ bool tv_demo_export(std::span<const uint8_t> replay, int player, std::vector<TvD
   int level = -1;
   std::string level_id;
   const bool whole =
-      tv_demo_detail::walk(replay, error, [&](bool keyframe, const std::vector<uint8_t>& bytes) {
+      tv_demo_detail::walk(replay, error, [&](bool keyframe, const ge::replay::Chunk& c) {
         std::string why;
-        if (!tv_read(state, bytes, why)) {
+        if (!tv_read(state, c.bytes, why)) {
           error = tv_demo_detail::not_ours<C>(why);
           return false;
         }
@@ -426,14 +425,15 @@ bool tv_to_demo(std::span<const uint8_t> replay, int player, std::vector<uint8_t
   TvDemoOut<C> o;
   o.file = &out;
   const bool whole =
-      tv_demo_detail::walk(replay, error, [&](bool keyframe, const std::vector<uint8_t>& bytes) {
+      tv_demo_detail::walk(replay, error, [&](bool keyframe, const ge::replay::Chunk& c) {
         std::string why;
-        if (!tv_read(state, bytes, why)) {
+        if (!tv_read(state, c.bytes, why)) {
           error = tv_demo_detail::not_ours<C>(why);
           return false;
         }
         // A keyframe is the match where a frame left it: only the frames are a player's messages.
         if (keyframe) return true;
+        tv_clock_step(notes.clock, c.time_ms, state.server_time);
         if (player < 0) {
           for (size_t p = 0; p < state.players.size() && player < 0; p++)
             if (state.players[p].present) player = int(p);
@@ -489,6 +489,7 @@ bool TvEye<C>::more(std::span<const uint8_t> stream, std::vector<uint8_t>& out,
           keyed_ = true;
           continue;
         }
+        tv_clock_step(notes_.clock, c.time_ms, state_.server_time);
         // The match gone back in time (a recording played round again): a new level.
         if (o_.have_last && state_.server_time < o_.last_time) o_.have_level = false;
         if (!take(error)) return false;

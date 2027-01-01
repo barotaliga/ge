@@ -421,7 +421,8 @@ void hear(LastWords& words, View m, bool framed) {
       std::vector<uint8_t> own;
       if (q2_hidden_bytes(text, own)) {
         // The last of each kind of ours, but a voice and what an instant holds.
-        if (!own.empty() && own[0] != kGeVoice && own[0] != kGeMoves && own[0] != kGeMoved)
+        if (!own.empty() && own[0] != kGeVoice && own[0] != kGeMoves && own[0] != kGeMoved &&
+            own[0] != kGeWatched)
           words.say(
               "own " + std::to_string(own[0]) +
                   (own[0] == kGeBack && own.size() > 2 ? ' ' + std::to_string(own[1] | own[2] << 8)

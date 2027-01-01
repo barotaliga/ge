@@ -50,6 +50,7 @@
 
 #include "replay/metadata.hpp"
 #include "replay/stream.hpp"
+#include "shooters_edge/client/demos/part_clock.hpp"
 
 namespace shooters_edge::client {
 
@@ -120,7 +121,9 @@ bool pack_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out, st
                const DemoPackOptions& options = {}, DemoPackReport* report = nullptr);
 // A version 2 file written by `pack_demo` back into the recording's bytes. False with the reason
 // in `error` (not this game's, damaged); a file cut short gives back what its whole blocks hold.
-bool unpack_demo(std::span<const uint8_t> file, std::vector<uint8_t>& out, std::string& error);
+// `clock`: a server's broadcast's, for what else the file holds (part_clock.hpp).
+bool unpack_demo(std::span<const uint8_t> file, std::vector<uint8_t>& out, std::string& error,
+                 BroadcastClock* clock = nullptr);
 
 // A GROWING FILE unpacked as it comes (a live broadcast: tv/node.hpp's `Watch::stream`): each call
 // takes the same file grown (its header whole from the first call), unpacks the whole blocks it has
@@ -130,7 +133,8 @@ bool unpack_demo(std::span<const uint8_t> file, std::vector<uint8_t>& out, std::
 struct DemoUnpacker {
   struct State;
   std::unique_ptr<State> state;
-  int64_t blocks = 0;  // the blocks unpacked
+  int64_t blocks = 0;    // the blocks unpacked
+  BroadcastClock clock;  // a server's broadcast: its recording's clock by the stream's
   DemoUnpacker();
   ~DemoUnpacker();
   DemoUnpacker(DemoUnpacker&&) noexcept;

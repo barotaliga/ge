@@ -100,6 +100,29 @@ std::string sealed_line(const Ctx& ctx, std::string_view text) {
          mod::sha256_hex(text.data(), text.size()).substr(0, 16) + " -->\n";
 }
 
+// A program that plays several games opens the last one played: how a command line names another.
+std::string which_game(const Spec& spec) {
+  if (spec.game_words.empty() || !spec.window[0]) return "";
+  std::string text = "`" + std::string(spec.window) +
+                     "` plays several games and opens the one played last. Always name the one you "
+                     "mean, before the other words on its command line (and to `" +
+                     spec.cli + "`, when it speaks of another):\n\n";
+  // A game answers to several words; each game is one line.
+  std::vector<std::string> told;
+  for (const GameWord& g : spec.game_words) {
+    if (!g.value[0] || std::ranges::find(told, g.value) != told.end()) continue;
+    told.emplace_back(g.value);
+    std::string names;
+    for (const GameWord& w : spec.game_words)
+      if (std::string_view(w.value) == g.value)
+        names.append(names.empty() ? "" : ", ").append(w.word);
+    text.append("- ").append(names).append(": `").append(spec.window).append(" +set ");
+    text.append(g.flag).append(" ").append(g.value).append("`, `").append(spec.cli);
+    text.append(" --").append(g.flag).append("=").append(g.value).append("`\n");
+  }
+  return text + "\n";
+}
+
 std::string finished(const Ctx& ctx, std::string text) {
   const std::string cli = ctx.spec.cli, window = ctx.spec.window;
   replace_all(text, "<game's CLI>", cli);
@@ -108,7 +131,8 @@ std::string finished(const Ctx& ctx, std::string text) {
   text += "\n## Where the programs are\n\n`" + cli + "`" +
           (window.empty() ? std::string() : " and `" + window + "` (the game)") + " were in `" +
           folder_words(ctx.self_dir) +
-          "` when this was written. When a command is not found, run it from there.\n\n";
+          "` when this was written. When a command is not found, run it from there.\n\n" +
+          which_game(ctx.spec);
   return text + sealed_line(ctx, text);
 }
 

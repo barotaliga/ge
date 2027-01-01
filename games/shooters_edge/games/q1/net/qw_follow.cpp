@@ -29,10 +29,13 @@ int top_fragger(const QwClientEnd& c) {
 
 // The server told whom the camera is on, when that changed or the player's records stay away.
 void tell_server(QwFollow& f, QwClientEnd& c) {
-  const bool lost = f.slot >= 0 && !follow_seen(f, c) && c.now - f.told_at >= kFollowLostS;
-  if (f.slot == f.told && !lost) return;
+  const bool seen = follow_seen(f, c);
+  const bool lost = f.slot >= 0 && !seen && c.now - f.told_at >= kFollowLostS;
+  const bool came = seen && f.told_unseen;
+  if (f.slot == f.told && !lost && !came) return;
   client_command(c, f.slot >= 0 ? "ptrack " + std::to_string(f.slot) : "ptrack");
   f.told = f.slot;
+  f.told_unseen = f.slot >= 0 && !seen;
   f.told_at = c.now;
 }
 
