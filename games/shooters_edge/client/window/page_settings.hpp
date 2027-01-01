@@ -11,8 +11,10 @@
 // WHAT IT HEEDS: the shooter's controls (`sensitivity`, `m_invert`, `m_yaw`, `cl_run`), the camera
 // (`fov`, `v_bob`), the HUD (`hud_style`, `viewsize`, `hud_`), the crosshair (`r_crosshair`, a dot
 // until he picks another; `crosshair_`, and `crosshair_code` for a shared one), classic mode
-// (`vid_classic`; what it draws is page_look.hpp's) and `volume`. A whole config is welcome: a name the page has no use for, a bind or an exec is passed over in silence.
-// The words a page's buttons send (`addbot`, `ready`) are the mode's: `words` gives them.
+// (`vid_classic`) and the picture's quality (`r_quality`; what both draw is page_look.hpp's), and
+// `volume`. A whole config is welcome: a name the page has no use for, a bind or an exec is passed
+// over in silence. The words a page's buttons send (`addbot`, `ready`) are the mode's: `words`
+// gives them.
 //
 // A page's mouse moves in the browser's pixels, about 1.8 of the raw counts `sensitivity` is told
 // in: `kPageCounts` a pixel, so a player's own number turns him in the browser as in the game.
@@ -20,11 +22,12 @@
 // ge:summary A hub page's settings: the player's config text run on a console bound to the page
 // ge:keywords web page settings config page_config sensitivity invert fov hud_style volume
 // ge:keywords page-settings play-in-browser buttons addbot ready r_crosshair crosshair_code
-// ge:keywords vid_classic
+// ge:keywords vid_classic r_quality
 // ge:skill console net shooter
 // ge:test tests/shooters_edge_page_settings_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <string>
@@ -55,8 +58,11 @@ class PageSettings {
 
   // The player's lens, rad, vertical.
   double fov_y() const;
-  // Whether he wants each game as it first looked (vid_classic).
-  bool classic() const;
+  // Whether he wants each game as it first looked: `vid_classic 1`, or the picture's quality at 0,
+  // in whichever order his config says them.
+  bool classic() const { return classic_ || quality_ == 0; }
+  // The picture's quality, 0 to 10 (menu/quality.hpp): the game's `r_quality`, here a setting.
+  int quality() const { return quality_; }
   // The camera's settings on a view played here.
   void apply(ViewState& view) const { apply_view_cvars(camera_, view); }
   // `volume` on the synth's faders.
@@ -68,6 +74,8 @@ class PageSettings {
  private:
   ge::camera::CameraCvars camera_;
   double volume_ = 0;
+  bool classic_ = false;
+  int32_t quality_ = 0;
 };
 
 }  // namespace shooters_edge::client

@@ -26,8 +26,8 @@ PageSettings::PageSettings(hud::Hud& hud) {
   hud.crosshair.colour = "255 255 255";
   hud::add_cvars(console, hud);
   // A number of the game's palette in a code is read as a grey: the page has no palette by here.
-  ge::hud::add_crosshair_code_command(
-      console, hud.crosshair, [] { return std::span<const uint8_t>(); }, {});
+  ge::hud::add_crosshair_code_command(console, hud.crosshair,
+                                      [] { return std::span<const uint8_t>(); }, {});
   {  // the status bar until the visitor picks another look, as the game opens
     ge::console::CvarLayer game(console.cvars(), "Quake");
     hud::add_game_look(console.cvars(), "Quake");
@@ -41,12 +41,25 @@ PageSettings::PageSettings(hud::Hud& hud) {
                         .max = 1,
                         .values = "0: silent; 0..1: that loudness (0.7 the default)"},
                        &volume_);
+  console.cvars().bind({.name = "r_quality",
+                        .fallback = std::to_string(menu::kQualityShipped),
+                        .flags = ge::console::kArchive,
+                        .help = "The picture's quality.",
+                        .kind = ge::console::CvarKind::integer,
+                        .min = 0,
+                        .max = menu::kQualityLevels - 1,
+                        .values = "0: the game as it first looked; 1..10: each more than the last "
+                                  "(9 the default)",
+                        .related = "vid_classic"},
+                       &quality_);
   menu::add_classic(console);  // last: it holds what is registered above
-}
-
-bool PageSettings::classic() const {
-  const ge::console::Cvar* c = console.cvars().find("vid_classic");
-  return c != nullptr && c->on();
+  const auto moved = [this](const ge::console::Cvar&) {
+    const ge::console::Cvar* c = console.cvars().find("vid_classic");
+    classic_ = c != nullptr && c->on();
+    menu::hold_classic(console.cvars(), classic());
+  };
+  console.cvars().on_change("vid_classic", moved);
+  console.cvars().on_change("r_quality", moved);
 }
 
 void PageSettings::run(std::string_view text) {

@@ -34,3 +34,25 @@ TEST(classic_graphics_come_on_and_go_off_while_the_page_runs) {
   CHECK(page.step(set, h, held) && !page.classic() && !h.classic_picture && !held.classic);
   CHECK(!cl::world_reads_differ(modern, page.picture, true));
 }
+
+TEST(the_quality_slider_writes_the_games_own_levels) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  shooters_edge::view::ViewSettings held;
+  const look::Picture shipped;
+  cl::PageLook page(shipped);
+  CHECK(!page.step(set, h, held));
+  CHECK(page.picture.render_scale == 1 && page.picture.scale_smooth == 1);  // level 9
+  set.run("r_quality 10");
+  CHECK(!page.step(set, h, held));  // drawn by the next frame, the world as it is
+  CHECK(page.picture.scale_smooth == 3);
+  set.run("r_quality 2");
+  page.step(set, h, held);
+  CHECK(page.picture.render_scale == 0.5 && !page.picture.ce.bloom && !page.classic());
+  set.run("r_quality 0");
+  CHECK(page.step(set, h, held) && page.classic());
+  CHECK(look::render_step(page.picture) == 1);
+  set.run("r_quality 9");
+  CHECK(page.step(set, h, held) && !page.classic());
+  CHECK(!cl::world_reads_differ(shipped, page.picture, true));
+}

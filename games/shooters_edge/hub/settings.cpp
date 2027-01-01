@@ -13,6 +13,7 @@
 #include "hud/crosshair.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace shooters_edge::hub {
 
@@ -67,8 +68,8 @@ void fill_page_settings(ge::hub::HubSpec& s) {
 
   row = {};
   row.name = "crosshair_color", row.label = "Crosshair colour", row.kind = Row::Kind::choice;
-  row.choices = {{"255 255 255", "White"}, {"0 255 0", "Green"},  {"0 255 255", "Cyan"},
-                 {"255 255 0", "Yellow"},  {"255 64 64", "Red"},  {"255 0 255", "Magenta"}};
+  row.choices = {{"255 255 255", "White"}, {"0 255 0", "Green"}, {"0 255 255", "Cyan"},
+                 {"255 255 0", "Yellow"},  {"255 64 64", "Red"}, {"255 0 255", "Magenta"}};
   add(row);
 
   row = {};
@@ -77,8 +78,14 @@ void fill_page_settings(ge::hub::HubSpec& s) {
   add(row);
 
   row = {};
+  row.name = "r_quality", row.label = "Picture quality";
+  row.min = 0, row.max = menu::kQualityLevels - 1, row.step = 1;
+  row.about = "0 is the original picture. Lower it if the game runs slowly.";
+  add(row);
+
+  row = {};
   row.name = "vid_classic", row.label = "Classic graphics", row.kind = Row::Kind::toggle;
-  row.about = "Each game as it first looked, with its own crosshair.";
+  row.about = "Each game as it first looked, with its own crosshair: the same as quality 0.";
   add(row);
 
   s.page_add_bot = "addbot";

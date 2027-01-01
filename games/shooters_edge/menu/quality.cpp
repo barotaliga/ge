@@ -205,6 +205,10 @@ void add_auto(ge::console::Console& con, QualityAuto& a) {
   con.set_command_related("r_quality", was.related + " r_budget");
 }
 
+}  // namespace
+
+const ge::console::PresetTable& quality_table() { return kTable; }
+
 // vid_classic 1 (classic mode, classic/classic_mode.hpp): each row but the picture's size (a
 // frame-rate step, not a look) held at level 0's value, and every setting marked `classic_mode` at
 // its own; a setting another owner (a ruleset) already holds stays theirs. 0: each given back.
@@ -217,10 +221,6 @@ void hold_classic(ge::console::Cvars& cvars, bool on) {
     ge::classic::hold_classic_one(cvars, name, std::string(ge::console::preset_value(r, 0)));
   }
 }
-
-}  // namespace
-
-const ge::console::PresetTable& quality_table() { return kTable; }
 
 // The switch is the picture's (classic/app/look_cvars.cpp registers it, bound to Picture::classic,
 // which picks the classic or the modern drawing); added here when a console has no picture, and

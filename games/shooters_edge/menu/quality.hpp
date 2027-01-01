@@ -60,6 +60,9 @@ void add_quality(ge::console::Console& con, QualityAuto* automatic = nullptr);
 // Classic mode alone (`vid_classic`, classic/classic_mode.hpp) on a console that offers no quality
 // levels: the switch, and its hold on every setting `con` has that the original game had not.
 void add_classic(ge::console::Console& con);
+// That hold put on or taken off by hand, for a console whose classic mode follows more than the
+// switch (client/window/page_settings.hpp).
+void hold_classic(ge::console::Cvars& cvars, bool on);
 
 // One drawn frame's GPU busy time in ms (NaN: not measured) at the window's size: the level
 // `r_quality auto` stepped to this frame, or -1 when it held.

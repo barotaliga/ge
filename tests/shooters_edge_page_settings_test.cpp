@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "check.hpp"
-#include "hud/crosshair_code.hpp"
 #include "hub/spec.hpp"
+#include "hud/crosshair_code.hpp"
 #include "shooters_edge/hub/settings.hpp"
 
 namespace cl = shooters_edge::client;
@@ -47,7 +47,7 @@ TEST(a_buttons_line_goes_whole_to_the_match) {
 TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   ge::hub::HubSpec spec;
   shooters_edge::hub::fill_page_settings(spec);
-  CHECK(spec.page_settings.size() == 9);  // every row's name is known to the page
+  CHECK(spec.page_settings.size() == 10);  // every row's name is known to the page
   hud::Hud h = hud::make_hud();
   cl::PageSettings set(h);
   for (const ge::hub::HubSetting& r : spec.page_settings) {
@@ -81,4 +81,22 @@ TEST(classic_graphics_hold_the_games_own_crosshair_and_give_his_back) {
   CHECK(set.classic() && h.crosshair.style == 0);
   set.run("vid_classic 0");
   CHECK(!set.classic() && h.crosshair.style == 5);
+}
+
+TEST(quality_0_is_classic_graphics_whichever_line_stands_first) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(set.quality() == 9 && !set.classic());
+  set.run("r_quality 0");
+  CHECK(set.classic() && h.crosshair.style == 0);
+  set.run("r_quality 4");
+  CHECK(set.quality() == 4 && !set.classic() && h.crosshair.style == 1);
+  for (const char* config : {"r_quality 6\nvid_classic 1", "vid_classic 1\nr_quality 6"}) {
+    hud::Hud other = hud::make_hud();
+    cl::PageSettings page(other);
+    page.run(config);
+    CHECK(page.classic() && page.quality() == 6);
+    page.run("vid_classic 0");
+    CHECK(!page.classic());
+  }
 }
