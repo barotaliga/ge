@@ -199,6 +199,19 @@ TEST(a_server_with_no_relay_is_watched_itself) {
   CHECK(!relays_offered(r, p.nodes[2]));
 }
 
+// A hub kept to this machine keeps the TV nodes it starts here too.
+TEST(a_private_hubs_nodes_listen_where_it_does) {
+  Fake f;
+  Relays r = pool(f, 2);
+  Poller p = poller();
+  std::string error;
+  CHECK(relays_want(r, p, p.nodes[0], 0, error) != nullptr);
+  CHECK(f.spawned.size() == 1 && f.spawned[0].back().find("--bind=") == std::string::npos);
+  r.config.bind = "127.0.0.1";
+  CHECK(relays_want(r, p, p.nodes[1], 0, error) != nullptr);
+  CHECK(f.spawned.size() == 2 && f.spawned[1].back() == "--bind=127.0.0.1");
+}
+
 TEST(a_full_pool_gives_up_what_nobody_watches) {
   Fake f;
   Relays r = pool(f, 1);

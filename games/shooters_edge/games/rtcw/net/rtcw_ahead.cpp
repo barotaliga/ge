@@ -159,8 +159,8 @@ void open_grounds(const typename RtcwAheadGame<kRelease>::End& end,
 }
 
 template <RtcwRelease kRelease>
-void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, PlayerState& ps,
-                                   Beside& keep, const RtcwCommand& command) {
+void rtcw_ahead_body(RtcwAhead<kRelease>& p, gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep,
+                     const gc::RtcwCommand& command) {
   gc::RtcwMove m;
   m.cmd = command;
   m.dice = {nullptr, even_dice};
@@ -169,7 +169,6 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
   m.no_weapon_clips = p.no_clips;
   m.worn = p.worn;
   if constexpr (kRelease == RtcwRelease::kMulti) {
-    open_grounds<kRelease>(end, snap, *p.solids);
     m.trace_mask = stopped_by(ps);
     m.auto_reload = p.reloads;
   }
@@ -184,6 +183,13 @@ void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, P
     const gc::RtcwWorld world{p.solids, swept<kRelease, kCapsule>, stands_in<kRelease>};
     gc::rtcw_move(ps, keep, m, world, p.rules);
   }
+}
+
+template <RtcwRelease kRelease>
+void RtcwAheadGame<kRelease>::move(Ahead& p, const End& end, const Snap& snap, PlayerState& ps,
+                                   Beside& keep, const RtcwCommand& command) {
+  if constexpr (kRelease == RtcwRelease::kMulti) open_grounds<kRelease>(end, snap, *p.solids);
+  rtcw_ahead_body(p, ps, keep, command);
   if constexpr (kRelease == RtcwRelease::kMulti) {
     const bool may = ps.stats[gc::kRtcwStatHealth] > 0 && ps.move_type == gc::kRtcwMoveNormal;
     if (p.items && may)
@@ -216,6 +222,10 @@ void rtcw_ahead_told(RtcwAhead<kRelease>& p, std::span<const std::string> string
   p.fixed_ms = cut ? std::clamp(number(system, "pmove_msec", kUsualMs), kUsualMs, kLongestMs) : 0;
 }
 
+template void rtcw_ahead_body(RtcwAhead<RtcwRelease::kSingle>&, gc::RtcwPlayerState&,
+                              gc::RtcwMoveKeep&, const gc::RtcwCommand&);
+template void rtcw_ahead_body(RtcwAhead<RtcwRelease::kMulti>&, gc::RtcwPlayerState&,
+                              gc::RtcwMoveKeep&, const gc::RtcwCommand&);
 template void rtcw_ahead_told(RtcwAhead<RtcwRelease::kSingle>&, std::span<const std::string>);
 template void rtcw_ahead_told(RtcwAhead<RtcwRelease::kMulti>&, std::span<const std::string>);
 template struct RtcwAheadGame<RtcwRelease::kSingle>;

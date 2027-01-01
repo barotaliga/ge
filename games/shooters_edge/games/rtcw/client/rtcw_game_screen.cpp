@@ -249,6 +249,9 @@ void RtcwGameScreen::aim(const ge::hud::CrosshairSettings* shown, RtcwHudArt& in
     if (in.on.crosshair_styled) {
       into.crosshair_style.style = shown->style;
       into.crosshair_style.size = shown->size;
+      into.crosshair_style.gap = shown->gap;
+      into.crosshair_style.thickness = shown->thickness;
+      into.crosshair_style.outline = shown->outline;
       into.crosshair_style.alpha =
           std::min(shown->alpha / double(hud::RtcwHudSwitches{}.crosshair_alpha), 1.0);
       into.crosshair_style.colour = shown->colour;
