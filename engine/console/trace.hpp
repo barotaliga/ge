@@ -14,13 +14,15 @@
 // every set, and a set of a latched setting waits for a restart. When the value is none of the
 // sets' it says so rather than naming one.
 //
+// A setting that changes nothing because another one is off says so too (`idle_reason`).
+//
 // The last kTraceSets sets of a setting and the last kTraceReads reads are kept; sets that repeat
 // from a menu or the program (a slider dragged) are one, counted.
 //
 // ge:summary The trace: configs read in order, every place that set a setting, which is in force
 // ge:keywords cfg_trace trace config-trace configs-read load-order which-config where-set origin
 // ge:keywords who-set-it setting-history provenance in-force active-value trace_reads
-// ge:keywords trace_setting register_trace_command
+// ge:keywords trace_setting register_trace_command idle_reason no-effect parent-off
 // ge:skill console
 // ge:test tests/console_trace_test.cpp
 #pragma once
@@ -109,6 +111,15 @@ class Trace {
 // Which of `v`'s sets is in force: its index in `sets(v.name)`, or -1 with `why`:
 enum class InForce : uint8_t { set, fallback, lock, macro, elsewhere };
 int in_force(const Console& c, const Cvar& v, InForce& why);
+
+// Why `v` changes nothing as it stands, in a player's words, or "": a setting it belongs to (its
+// name's parent, docs/console.md § Names: `r_bloom` of `r_bloom_strength`) is off, or the host says
+// so (`Console::set_idle_note`: a mode of the game's that overrides it).
+std::string idle_reason(const Console& c, const Cvar& v);
+// Whether a set gave the setting a value (taken, waiting, or kept under a lock), and where it came
+// from in a player's words ("autoexec.cfg line 3", "the command line", "the game").
+bool set_taken(const TraceSet& s);
+std::string set_place(const TraceSet& s);
 
 // `cfg_trace`: the reads, as printed.
 std::vector<std::string> trace_reads(const Console& c);

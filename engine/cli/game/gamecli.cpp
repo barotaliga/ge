@@ -54,6 +54,40 @@ constexpr Command kEngine[] = {
      "settings set sensitivity 4.5", "engine", cmd_settings_set},
     {"settings reset", "<name>", "a player's setting back to its default",
      "settings reset sensitivity", "engine", cmd_settings_reset},
+    {"settings search", "<words>",
+     "settings found by what they do: every word in the name, the help, the values or a "
+     "classic's name for it",
+     "settings search field of view", "engine", cmd_settings_search},
+    {"settings trace", "<name>...",
+     "why a setting is what it is, asked of the game: its value, every line that set it in order, "
+     "which one decides, and why it has no effect when it has none (--with=<config>: as if that "
+     "one were loaded)",
+     "settings trace fov", "engine", cmd_settings_trace},
+    {"config list", "",
+     "the configs: those the game reads at its start, in order, and the player's others",
+     "config list", "engine", cmd_config_list},
+    {"config show", "[<name>]",
+     "the active config as the game ends up with it: settings off their defaults and what set "
+     "them, keys, aliases; with a name, that file",
+     "config show --json", "engine", cmd_config_show},
+    {"config try", "<name>",
+     "what would change if this config were loaded in the game, and what it asks for in vain; "
+     "nothing is saved",
+     "config try duel", "engine", cmd_config_try},
+    {"config save", "<name>", "the active config saved under a name, by the game itself",
+     "config save duel", "engine", cmd_config_save},
+    {"config use", "<name>", "a config loaded and made the one every start has (backups kept)",
+     "config use duel", "engine", cmd_config_use},
+    {"config bind", "<key> [<command>]",
+     "a key bound in the config, the rest of it as it was (\"\": to nothing; --remove: the "
+     "game's default again); without a command, what it runs",
+     "config bind mouse2 \"+jump\"", "engine", cmd_config_bind},
+    {"config alias", "<name> [<body>]", "an alias made in the config (--remove: taken out)",
+     "config alias zoom \"fov 30\"", "engine", cmd_config_alias},
+    {"config backups", "", "the configs as they were before each change made here, newest first",
+     "config backups", "engine", cmd_config_backups},
+    {"config restore", "<id>", "a config put back as a backup has it",
+     "config restore 20270101-120000", "engine", cmd_config_restore},
     {"settings check", "[<file>]",
      "a config's mistakes: settings this game lacks, values none of its own fit, a setting set "
      "twice (the player's config.cfg when no file is named)",
@@ -201,11 +235,37 @@ std::vector<Flag> with(std::vector<Flag> a, const std::vector<Flag>& b) {
   return a;
 }
 
+// A change to a config: which one, and past the running game.
+const std::vector<Flag> kChangeFlags = {
+    {"file", "<config>",
+     "this config instead: a named one, autoexec, or a path (made when it is not there)"},
+    {"while-running", "", "also while the game runs, which may write over it when it quits"}};
+// A question the game answers by starting.
+const Flag kArgs = {"args", "<words>",
+                    "the command line the player starts the game with (\"+set fov 110\")"};
+
 const std::vector<CommandFlags>& flag_table() {
   static const std::vector<CommandFlags> table = {
       {"settings list",
        {{"changed", "", "only the settings off their default"},
         {"tier", "<player|server|all>", "whose settings (default player)"}}},
+      {"settings set", kChangeFlags},
+      {"settings reset", kChangeFlags},
+      {"settings search", {{"most", "<n>", "at most this many (default 25)"}}},
+      {"settings trace",
+       {{"with", "<config>", "as if this config had been loaded after the start"}, kArgs}},
+      {"config list", {kArgs}},
+      {"config show", {{"all", "", "every setting and key, also those at their defaults"}, kArgs}},
+      {"config try", {kArgs}},
+      {"config save", {{"force", "", "also over a config of that name (a backup is kept)"}}},
+      {"config use", {kChangeFlags[1]}},
+      {"config bind",
+       with(kChangeFlags,
+            {{"remove", "", "the config's line for it taken out: the game's default again"},
+             {"mode", "<mode>", "where the key works: game (the default), menu, console or demo"},
+             kArgs})},
+      {"config alias", with(kChangeFlags, {{"remove", "", "the alias taken out"}})},
+      {"config restore", {kChangeFlags[1]}},
       {"settings format",
        {{"comments", "", "each setting's one sentence of help above it"},
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
@@ -540,10 +600,12 @@ std::string skill_text(const Spec& spec) {
            c->summary + " |\n";
   out +=
       "\n## Rules\n\n"
-      "- Settings: find the name first (`settings list <word> --json`: each row's `help` says "
-      "what it does and its range), then `settings set`. The game reads its config when it "
-      "starts and writes it back when it quits, so change settings while the game is closed, "
-      "or type the same `<name> <value>` in its console while it runs.\n"
+      "- Settings: find the name first (`settings search <words> --json`), then `settings set`. "
+      "`settings trace <name>` says what the game ends up with and why. The game writes its config "
+      "when it quits, so a change is refused while it runs: have the player quit it, or type the "
+      "same `<name> <value>` in its console. A whole config looked at, tried, saved or changed: "
+      "the "
+      "`config` commands; every change keeps a backup.\n"
       "- A server's settings (`sv_` names, the rules) are the server's: `server set` writes "
       "them to the dedicated server's server.cfg; `server settings` says where each value came "
       "from.\n"

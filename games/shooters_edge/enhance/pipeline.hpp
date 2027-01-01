@@ -95,7 +95,7 @@ inline constexpr int kSoundStageVersion = 1;
 // 2: each picture also enhanced (enhance_picture); 3: drawn by the grower; 4, 5: as the textures'
 // 5, 6; 6: letters traced (letters_traced.hpp); 7: their stems and lone texels end square;
 // 8: a notch told by its shade is cut.
-inline constexpr int kPictureStageVersion = 8;
+inline constexpr int kPictureStageVersion = 9;
 
 // What the pipeline reports while it works (progress.hpp's board reads it): a stage started
 // (with its item count), an item done, a stage finished, skipped or failed.
