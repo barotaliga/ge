@@ -125,6 +125,23 @@ TEST(poller_reads_the_list_and_every_status) {
   CHECK(n && n->status.players.size() == 2);
 }
 
+TEST(a_hub_just_started_looks_for_forwarders_through_its_second_list) {
+  // One started a little after the hub misses the first list; the second finds it.
+  World w(quick());
+  CHECK(poller_looking(w.poller, w.now));
+  w.run_s(0.9);
+  CHECK(w.poller.stats.lists == 1 && poller_looking(w.poller, w.now));
+  w.add(20, NodeKind::forward, 0, 0);
+  bool looked = true;
+  while (poller_count(w.poller, kind_bit(NodeKind::forward)) == 0 && w.now < 10000000) {
+    looked = looked && poller_looking(w.poller, w.now);
+    w.tick();
+  }
+  CHECK(looked && poller_count(w.poller, kind_bit(NodeKind::forward)) == 1);
+  w.run_s(1);
+  CHECK(!poller_looking(w.poller, w.now));
+}
+
 TEST(a_hub_of_some_games_keeps_its_forwards) {
   PollerConfig c = quick();
   c.shown = [](const Status& s) { return s.map == "start"; };
