@@ -500,3 +500,24 @@ TEST(a_server_is_asked_as_the_named_games) {
   CHECK_MSG(out.find("no remote console password") != std::string::npos, out);
   ge::test::clear_dir(root);
 }
+
+TEST(one_game_alone_is_changed_where_games_share_a_config) {
+  with_catalog("ge_gamecli_one_game");
+  gc::Spec s = toy();
+  std::string out;
+  CHECK(run(s, {"settings", "set", "sensitivity", "5", "--one-game"}, out) == 2);
+  s.add_game_layer = [](const gc::Ctx&, Console& c) { c.cvars().set_scope("q1"); };
+  CHECK(run(s, {"settings", "set", "sensitivity", "5"}, out) == 0);
+  CHECK_MSG(out.find("every game here reads this config") != std::string::npos, out);
+  CHECK(run(s, {"settings", "set", "sensitivity", "7", "--one-game"}, out) == 0);
+  CHECK_MSG(out.find("every game here") == std::string::npos, out);
+  const std::string text = slurp(g_settings / "config.cfg");
+  CHECK_MSG(text.find("q1:sensitivity \"7\"") != std::string::npos, text);
+  CHECK_MSG(text.find("sensitivity \"5\"") != std::string::npos, text);
+  CHECK(run(s, {"settings", "get", "sensitivity"}, out) == 0);
+  CHECK_MSG(out.find("\"7\"") != std::string::npos, out);
+  CHECK(run(s, {"settings", "reset", "sensitivity", "--one-game"}, out) == 0);
+  CHECK(slurp(g_settings / "config.cfg").find("q1:") == std::string::npos);
+  CHECK(run(s, {"settings", "get", "sensitivity"}, out) == 0);
+  CHECK_MSG(out.find("\"5\"") != std::string::npos, out);
+}

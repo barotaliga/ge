@@ -48,6 +48,10 @@
 #include "net/shared_servers.hpp"
 #include "server/server.hpp"
 
+namespace ge::hub {
+struct HubSpec;
+}
+
 namespace ge::console {
 struct Ruleset;
 }
@@ -90,6 +94,7 @@ struct Places {
   // The file the running window holds its mark on (core/running_mark.hpp), so a config it writes
   // as it quits is not changed under it ("": not known).
   std::string running;
+  std::string hub_cfg;  // the hub's hub.cfg ("": where a hub started in this folder looks)
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
   std::vector<Place> more;           // the game's own folders and files beyond these (`path`)
 };
@@ -127,6 +132,16 @@ struct Flag {
 // own in `Spec::command_flags`).
 struct CommandFlags {
   const char* command;
+  std::vector<Flag> flags;
+};
+
+// Whose settings a command is about (`--side`, sides.hpp).
+enum class Side : uint8_t { client, server, tv, proxy, hub, forward, all };
+
+// A program of the game that keeps no config file: its settings are words on its command line, each
+// a flag here, found by `settings search` and listed by `settings list` with `--side`.
+struct SideProgram {
+  Side side = Side::tv;
   std::vector<Flag> flags;
 };
 
@@ -185,6 +200,9 @@ struct Spec {
   // The same for a CLI that serves several games: the one `ctx` names, in place of `server_game`;
   // may be null.
   const server::ServerGame* (*server_game_of)(const Ctx& ctx) = nullptr;
+  // The game's hub (`--side=hub`: its hub.cfg); null: it has none.
+  const hub::HubSpec* hub = nullptr;
+  std::vector<SideProgram> programs;  // the TV, the proxy, the forwarder
   // How servers of the game `ctx` names are asked, for a CLI that serves several games: in place of
   // `query`, `routes`, `rcon`, `read_rcon` and the ports above; may be null.
   Asks (*asks_of)(const Ctx& ctx) = nullptr;
@@ -272,6 +290,8 @@ struct Ctx {
   bool json = false;
   std::string self_dir;  // the folder of the running CLI: the game's programs are looked for there
   std::string out;       // what the command prints
+  std::string picked;    // `--game`'s word for one of the games, or "all" (sides.hpp)
+  Side side = Side::client;  // `--side`
   Places places;
   bool located = false;
   std::string locate_error;
