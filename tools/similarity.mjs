@@ -41,7 +41,9 @@
 // `audit` holds one side of the tree against every source in gpl-sources.json: the MPL-2.0 side
 // (make gpl-audit: no GPL code in the engine) or, with --side=gpl, our GPL directories (make
 // gpl-trace: a rewrite must not be traceable to the source it was written from). `tree` holds our
-// own code across the licence line.
+// own code across the licence line. Both keep lists of reviewed units; an entry that no longer
+// matches anything is STALE and fails the run, a run of --ours too, whichever file it names: what
+// counts as an idiom moves with every change.
 //
 // The report is BLIND by default: it names our files, lines and functions and calls each source
 // function `src#<n>`, so the implementer of a clean room may run it and read it without reading
@@ -484,7 +486,7 @@ export function compare(ourUnits, srcUnits, pick = null, wide = false) {
   const results = [];
   const votes = new Int32Array(srcUnits.length), rare = new Float64Array(srcUnits.length), met = [];
   for (const o of ourUnits) {
-    if (pick && !pick(o)) continue; // the idioms above still count every unit of ours
+    if (pick && !pick(o, common)) continue; // the idioms above still count every unit of ours
     met.length = 0;
     const vote = (l, w) => {
       if (!l || !l.length || l.length > popular) return;
@@ -597,6 +599,20 @@ function run(args) {
   const ourUnits = load(args.ours, "--ours");
   return report(compare(ourUnits, srcUnits), srcUnits, args, { title: "" });
 }
+// The lines an entry of a reviewed list stands on, first and last (1-based), or null.
+export function entryLines(text, k) {
+  const lines = text.split("\n");
+  for (let a = 0; a < lines.length; a++) {
+    if (!/^\s*\{\s*$/.test(lines[a])) continue;
+    let b = a;
+    while (b < lines.length && !/^\s*\},?\s*$/.test(lines[b])) b++;
+    try {
+      const e = JSON.parse(lines.slice(a, b + 1).join("\n").replace(/,\s*$/, ""));
+      if (e.file === k.file && e.name === k.name) return [a + 1, b + 1];
+    } catch { /* the document's own brace, or a list laid out another way */ }
+  }
+  return null;
+}
 function report(results, srcUnits, args, { title, stale = [], strict = false, reviewedFile = "gpl-reviewed.json", showAll = false }) {
   const show = showAll || "show-source" in args;
   const order = { fail: 0, open: 1, warn: 2, reviewed: 3, pass: 4 };
@@ -621,8 +637,10 @@ function report(results, srcUnits, args, { title, stale = [], strict = false, re
   stale = stale.filter((k) => !k.open);
   for (const k of gone)
     console.log(`GONE  ${k.file} ${k.name}: listed as open but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile} in your next change to that list`);
-  for (const k of stale)
-    console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged; next: delete its entry from .agents/skills/lift/${reviewedFile}`);
+  for (const k of stale) {
+    const at = entryLines(readFileSync(join(ROOT, ".agents/skills/lift", reviewedFile), "utf8"), k);
+    console.log(`STALE ${k.file} ${k.name}: listed as reviewed but no longer flagged (its code changed or went, or other code made its idiom common); next: delete ${at ? `lines ${at[0]}-${at[1]}, ` : ""}its entry${at ? "," : ""} from .agents/skills/lift/${reviewedFile}`);
+  }
   if (reviewedFile === "gpl-trace-reviewed.json" && level === "fail")
     console.log("next: each line above is GPL-side code of ours that can be traced to the source it was written from. In a session of that licence (lift skill § 0), rewrite the function from the behaviour in a structure of our own (its split, its order, its names, its data layout), held by its goldens and labs, then run `make gpl-trace` again. Data a file format or a protocol fixes (a checksum table, a wire layout) is listed in .agents/skills/lift/gpl-trace-reviewed.json with that reason; a trace that waits for its rewrite is listed there as open under its roadmap row (lift skill § 7)");
   else if ((strict || reviewedFile !== "gpl-reviewed.json") && level === "fail")
@@ -672,6 +690,10 @@ function sideFiles(gplSide) {
       return (side.get(d) === "MPL-2.0") !== gplSide;
     });
 }
+// The files --ours names, a deleted one kept: its entries in the lists are stale.
+const namedFiles = (ours) => ours.split(",").filter(Boolean).map((p) => resolve(ROOT, p))
+  .flatMap((p) => (existsSync(p) ? walk(p, []) : EXT.test(p) ? [p] : [])).map((f) => relative(ROOT, f))
+  .filter((f) => !NOT_OURS.some((x) => f.startsWith(x)));
 const cacheDir = (args) => resolve(args.cache ?? join(ROOT, ".cache/gpl-sources"));
 const sourceDir = (src, args) => join(cacheDir(args), `${src.name}@${src.commit.slice(0, 12)}`);
 // Every source in the cache, before audits that run side by side: two would clone into one place.
@@ -703,33 +725,35 @@ function audit(args) {
     return 2;
   }
   const isMpl = (f) => licenceOf(join(ROOT, f)).side === "MPL-2.0";
-  const named = args.ours
-    ? args.ours.split(",").filter(Boolean).filter((p) => existsSync(resolve(ROOT, p))).flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f)).filter((f) => !NOT_OURS.some((x) => f.startsWith(x)))
-    : null;
+  const named = args.ours ? namedFiles(args.ours) : null;
   const other = (named ?? []).filter((f) => isMpl(f) === gplSide);
   if (other.length && !gplSide) console.log(`similarity audit: skipping ${other.length} file(s) on the GPL side (${other[0]}...): they are held by --side=gpl (make gpl-trace)`);
   const mine = named ? named.filter((f) => !other.includes(f)) : sideFiles(gplSide);
   if (named && !mine.length) { console.log(`similarity audit: none of the files named is on the ${gplSide ? "GPL" : "MPL"} side; nothing to compare`); return 0; }
   // An audit of a few files still reads its whole side: what counts as an idiom is counted over
   // every unit of ours, so a file scores alone as it does in the whole run.
-  const pick = named ? ((only) => (u) => only.has(u.file))(new Set(mine)) : null;
+  // It scores the listed units with them: any change can make an entry stale.
+  const listFile = gplSide ? TRACE_REVIEWED : REVIEWED;
+  const reviewed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")).reviewed ?? [] : [];
+  const key = (u) => `${u.file}|${u.name}`;
+  const byKey = new Map(reviewed.map((k) => [key(k), k]));
+  const only = new Set(mine);
+  const pick = named && ((u) => only.has(u.file) || byKey.has(key(u)));
   const ourUnits = (pick ? sideFiles(gplSide) : mine).flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
-  const results = compare(ourUnits, srcUnits, pick, true);
+  let results = compare(ourUnits, srcUnits, pick, true);
   // A warn or a fail a person has looked at and found a coincidence is listed, with the reason;
   // anything else that is not a pass stops the audit. A unit that rises above its listed level
   // is new again. On the GPL side an entry may be `open`: a known trace not yet rewritten, with
   // the roadmap row that owns it; it prints on every run and fails nothing until it is gone.
-  const listFile = gplSide ? TRACE_REVIEWED : REVIEWED;
-  const reviewed = existsSync(listFile) ? JSON.parse(readFileSync(listFile, "utf8")).reviewed ?? [] : [];
-  const key = (u) => `${u.file}|${u.name}`;
-  const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
   const rank = { pass: 0, warn: 1, fail: 2 };
   for (const x of results) {
     const k = byKey.get(key(x.ours));
     if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; if (gplSide) x.note = k.open && k.row ? `open: waits for its rewrite under ${k.row} (docs/goals/${k.row}.md)` : k.why; }
   }
   if ("write-open" in args) return writeOpen(results, reviewed, args["write-open"]);
-  const stale = args.ours ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && key(x.ours) === `${k.file}|${k.name}`));
+  const held = new Set(results.filter((x) => x.level === "reviewed" || x.level === "open").map((x) => key(x.ours)));
+  const stale = reviewed.filter((k) => !held.has(key(k)));
+  if (named) results = results.filter((x) => only.has(x.ours.file) || x.level === "fail" || x.level === "warn");
   return report(results, srcUnits, args, {
     title: `${mine.length} ${gplSide ? "GPL" : "MPL"} files against ${manifestSources().map((s) => s.name).join(", ")}`,
     stale, strict: true, reviewedFile: gplSide ? "gpl-trace-reviewed.json" : "gpl-reviewed.json",
@@ -790,6 +814,15 @@ export function treeSides(files) {
   }
   return out;
 }
+// The units a run of some files scores: those files', the listed ones, and every unit that shares
+// a run that counts (no idiom) or constants with a listed unit of the other side, for an entry may
+// name either half of its pair. Nothing else can hold an entry, so stale reads as in the whole run.
+function treePick(only, byKey, key, srcUnits) {
+  const listed = srcUnits.filter((u) => byKey.has(key(u)));
+  const runs = new Set(listed.flatMap((u) => [...runsOf(u)])), nums = new Set(listed.flatMap((u) => [...numberRuns(u.numbers)]));
+  return (u, common) => only.has(u.file) || byKey.has(key(u)) || runsOf(u).some((g) => !common[g] && runs.has(g)) ||
+    [...numberRuns(u.numbers)].some((g) => nums.has(g));
+}
 export const TREE_PAIRS = [["MPL-2.0", "GPL-2.0-or-later"], ["MPL-2.0", "GPL-3.0-or-later"], ["GPL-2.0-or-later", "GPL-3.0-or-later"]];
 function tree(args) {
   const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
@@ -798,12 +831,16 @@ function tree(args) {
   const read = (list) => list.flatMap((f) => units(readFileSync(join(ROOT, f), "latin1"), f));
   const unitsOf = new Map();
   const get = (s) => { if (!unitsOf.has(s)) unitsOf.set(s, read(sides.get(s) ?? [])); return unitsOf.get(s); };
-  const only = args.ours ? new Set(args.ours.split(",").flatMap((p) => walk(resolve(ROOT, p), [])).map((f) => relative(ROOT, f))) : null;
-  const results = [], srcAll = [], titles = [];
-  const pick = only && ((u) => only.has(u.file));
-  const run = (ours, src) => {
+  const reviewed = existsSync(TREE_REVIEWED) ? JSON.parse(readFileSync(TREE_REVIEWED, "utf8")).reviewed ?? [] : [];
+  const key = (u) => `${u.file}|${u.name}`;
+  const byKey = new Map(reviewed.map((k) => [key(k), k]));
+  const only = args.ours ? new Set(namedFiles(args.ours)) : null;
+  let results = [];
+  const srcAll = [], titles = [];
+  const run = (ours, src, back = false) => { // back: the changed files alone, held the other way
     const base = srcAll.length;
     srcAll.push(...get(src));
+    const pick = only && (back ? (u) => only.has(u.file) : treePick(only, byKey, key, get(src)));
     for (const x of compare(get(ours), get(src), pick)) {
       x.r &&= { ...x.r, verdict: treeVerdict(x.r) };
       results.push({ ...x, level: x.r?.verdict.level ?? "pass", src: x.src >= 0 ? x.src + base : -1, pair: `${ours} vs ${src}` });
@@ -814,12 +851,9 @@ function tree(args) {
     run(ours, src);
     // a change on the higher side is held against the lower too: GPL-3.0 code taken into a
     // GPL-2.0 module shows only when the GPL-2.0 file is the one that changed
-    if (only && ours !== "MPL-2.0") run(src, ours);
+    if (only && ours !== "MPL-2.0") run(src, ours, true);
     titles.push(`${sides.get(ours).length} ${ours} files against ${sides.get(src).length} ${src}`);
   }
-  const reviewed = existsSync(TREE_REVIEWED) ? JSON.parse(readFileSync(TREE_REVIEWED, "utf8")).reviewed ?? [] : [];
-  const key = (u) => `${u.file}|${u.name}`;
-  const byKey = new Map(reviewed.map((k) => [`${k.file}|${k.name}`, k]));
   const rank = { pass: 0, warn: 1, fail: 2 };
   // An entry marked `open` is a known hit not yet settled (the GPL side came first): printed on
   // every run as OPEN, never failing a change that does not touch it, until it is rewritten
@@ -831,7 +865,9 @@ function tree(args) {
     const k = sidesOf(x).map((s) => byKey.get(s)).find(Boolean);
     if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; x.note = k.why; }
   }
-  const stale = only ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && sidesOf(x).includes(`${k.file}|${k.name}`)));
+  const held = new Set(results.filter((x) => x.level === "reviewed" || x.level === "open").flatMap(sidesOf));
+  const stale = reviewed.filter((k) => !held.has(key(k)));
+  if (only) results = results.filter((x) => only.has(x.ours.file) || x.level === "fail");
   // A warn is listed, never fatal: our own code shares more than a game's source does.
   return report(results, srcAll, args, { title: titles.join("; "), stale, strict: false, reviewedFile: "tree-reviewed.json", showAll: true });
 }
@@ -961,6 +997,10 @@ function selftest() {
   const sides = treeSides(["engine/core/prng.hpp", "genres/shooter/aim_help.cpp", "tests/shooter_aim_test.cpp", "tests/core_prng_test.cpp"]);
   if ((sides.get("MPL-2.0") ?? []).length !== 2 || (sides.get("GPL-2.0-or-later") ?? []).length !== 2)
     (console.error(`similarity selftest: the tree's sides are ${JSON.stringify([...sides])}`), (ok = false));
+  const list = JSON.stringify({ about: "x", reviewed: [{ file: "a.cpp", name: "f", level: "warn" }, { file: "b.cpp", name: "g", level: "fail" }] }, null, 2);
+  const at = entryLines(list, { file: "b.cpp", name: "g" });
+  if (at?.join() !== "9,13" || entryLines(list, { file: "b.cpp", name: "f" }) !== null)
+    (console.error(`similarity selftest: an entry's lines read as ${at}, want 9,13`), (ok = false));
   if (ok) console.log("similarity selftest: ok");
   return ok;
 }
@@ -979,7 +1019,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   else if (cmd === "tree") process.exit(tree(args));
   else if (cmd === "fetch") process.exit(fetchAll(args));
   else if (cmd === "side") { // the files of --ours on the GPL side, comma-separated (precheck)
-    const list = (args.ours ?? "").split(",").filter((f) => f && EXT.test(f) && existsSync(join(ROOT, f)) && !NOT_OURS.some((x) => f.startsWith(x)) && licenceOf(join(ROOT, f)).side !== "MPL-2.0");
+    const list = (args.ours ?? "").split(",").filter((f) => f && EXT.test(f) && !NOT_OURS.some((x) => f.startsWith(x)) && licenceOf(join(ROOT, f)).side !== "MPL-2.0");
     if (list.length) console.log(list.join(","));
     process.exit(0);
   }
