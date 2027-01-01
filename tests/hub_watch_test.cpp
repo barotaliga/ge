@@ -115,7 +115,9 @@ TEST(the_watch_page_points_the_viewer_at_the_nodes_websocket) {
   CHECK(watch_answer(p, spec(), "/watch/10.0.0.5:28000/2", 0, site, a));
   CHECK(a.code == 200 && a.type.find("text/html") == 0);
   CHECK(has(a.body, "<canvas id=\"view\""));
-  CHECK(has(a.body, "\"--tv=ws://10.0.0.5:28080/\",\"--stream=2\""));
+  // The hub's own address, whole in the page: wss:// on https.
+  CHECK(has(a.body, "\"--tv=/live/10.0.0.5:28000\",\"--stream=2\""));
+  CHECK(has(a.body, "location.protocol.replace(\"http\",\"ws\")") && !has(a.body, "ws://"));
   // The page fetches the wasm itself (the bar follows it, 4 bytes in all), then starts the script.
   CHECK(has(a.body, "fetch(\"/viewer/test_game_viewer.wasm\")") && has(a.body, "X-Ge-Size"));
   CHECK(!has(a.body, "?v="));  // the same page whichever viewer was built
@@ -171,7 +173,7 @@ TEST(a_node_with_a_playlist_is_a_channel_with_a_watch_page_of_its_own) {
   Answer a;
   CHECK(watch_answer(p, spec(), "/watch/10.0.0.5:28000/0", 0, site, a));
   CHECK(a.code == 200 && has(a.body, "<h2>Friday &lt;night&gt;</h2>"));
-  CHECK(has(a.body, "\"--tv=ws://10.0.0.5:28080/\",\"--stream=0\""));
+  CHECK(has(a.body, "\"--tv=/live/10.0.0.5:28000\",\"--stream=0\""));
   CHECK(has(a.body, "7 watching · 12 recordings") && !has(a.body, "s behind"));
   CHECK(has(a.body, "copy it to share that moment"));
   ge::test::clear_dir(site.viewer_dir);
@@ -353,13 +355,13 @@ TEST(a_server_is_played_in_the_page_through_a_forwarder_that_takes_pages) {
   p.nodes.back().status.keys.emplace_back(std::string(ge::forward::kWebSocketKey), "4434");
   CHECK(watch_answer(p, spec(), "/join/" + to_string(server), 0, site, a) && a.code == 200);
   CHECK(has(a.body, "\"--cert=" + hash +
-                        "\",\"--join=ws://10.0.0.9:4434/play?to=" + to_string(server) + "\""));
+                        "\",\"--join=/live/10.0.0.9:30000?to=" + to_string(server) + "\""));
   // One with only the WebSocket face still takes pages, with no certificate to hand.
   p.nodes.back().status.keys = {{std::string(ge::forward::kReachKey), to_string(server)},
                                 {std::string(ge::forward::kWebSocketKey), "4434"}};
   CHECK(poller_page_forward(p, server) != nullptr);
   CHECK(watch_answer(p, spec(), "/join/" + to_string(server), 0, site, a) && a.code == 200);
-  CHECK(has(a.body, "\"--join=ws://10.0.0.9:4434/play?to=" + to_string(server) + "\"") &&
+  CHECK(has(a.body, "\"--join=/live/10.0.0.9:30000?to=" + to_string(server) + "\"") &&
         !has(a.body, "--join=https") && !has(a.body, "--cert="));
   ge::test::clear_dir(site.viewer_dir);
 }
