@@ -387,8 +387,8 @@ struct ServerGame {
   // null.
   bool (*console)(void* game, const std::string& line) = nullptr;
   // The game's farewell as `quit [reason]` or `recycle [reason]` ends the server (`reason` the
-  // words after it; `restart`: recycle's, the players told to reconnect), before `destroy`. It may drop
-  // its players: the recordings are closed by then. Null: `destroy` alone says goodbye.
+  // words after it; `restart`: recycle's, the players told to reconnect), before `destroy`. It may
+  // drop its players: the recordings are closed by then. Null: `destroy` alone says goodbye.
   void (*quit)(void* game, const std::string& reason, bool restart) = nullptr;
   // A RECOVERABLE ERROR the game raised since the last call (a hosted library's own error call):
   // its text, once ("" none), read after each frame. The core prints it between two lines of
