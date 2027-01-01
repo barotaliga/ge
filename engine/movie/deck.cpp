@@ -168,6 +168,11 @@ void MovieDeck::play(const console::Args& a) {
   std::vector<Problem> problems;
   if (!read_script(files.text(), script, problems))
     return console_.print(words_of(f.filename()) + " cannot play yet:\n" + problem_text(problems));
+  const PackCheck check = files.check();
+  for (const std::string& m : check.damaged)
+    console_.print(m + " in " + words_of(f.filename()) + " is damaged. Get the film again.");
+  for (const std::string& m : check.missing)
+    console_.print(m + " is missing from " + words_of(f.filename()) + ". Get the film again.");
   if (phase_ != Phase::off) {
     starting_ = true;
     end("");
@@ -239,7 +244,16 @@ void MovieDeck::pack(const std::string& name) {
   out.replace_extension(path_of(kPackEnding));
   Packed p;
   std::string error;
-  if (!pack_film(f, out, p, error)) return console_.print("Not packed: " + error + ".");
+  std::vector<std::string> maps;
+  if (host_.plays_on) {
+    FilmFiles film;
+    Script script;
+    std::vector<Problem> problems;
+    if (film.open(f, error) && read_script(film.text(), script, problems))
+      maps = host_.plays_on(script, film);
+  }
+  if (!pack_film(f, out, p, error, host_.hooks.read, maps))
+    return console_.print("Not packed: " + error + ".");
   console_.print(words("Packed %zu files, %.1f MB: ", p.files.size(), double(p.bytes) / 1e6) +
                  words_of(out));
   for (const std::string& own : p.own_files)
@@ -704,6 +718,10 @@ void MovieDeck::stage() {
   const ReadFile read = [this](const std::string& f, std::vector<uint8_t>& out) {
     return files_.read(f, out) || (host_.hooks.read && host_.hooks.read(f, out));
   };
+  if (!plan_)  // once a film, now that its game is loaded
+    for (const std::string& own : files_.differing(host_.hooks.read))
+      console_.print("This film was made with another version of " + own +
+                     " than yours, so it may not look as it was meant to.");
   if (!stage.sound_length)
     stage.sound_length = [read](std::string_view file, Loudness* loudness) {
       std::vector<uint8_t> bytes;

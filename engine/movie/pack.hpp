@@ -3,10 +3,15 @@
 // zip with the .ges at its root. Both are read the same way. What a film names and does not bring
 // is the game's own (`own_files`), which a pack leaves out: whoever plays it has the game.
 //
+// A pack begins with a list of its files and their checksums (pack_list.hpp), which `check` holds
+// it to; the list names the game's own files the film was made with too, which `differing` holds
+// the player's to.
+//
 // A file in a pack is named under the pack only: a name that climbs out of it is refused.
 //
 // ge:summary A film opened from a .ges or a .gesz, its files read, and the .gesz packed
 // ge:keywords movie pack gesz ges zip archive film-files open_film pack_film voices models share
+// ge:keywords checksum damaged missing made-with check differing
 // ge:skill movie vfs
 // ge:test tests/movie_pack_test.cpp
 #pragma once
@@ -18,6 +23,8 @@
 #include <string_view>
 #include <vector>
 
+#include "movie/look.hpp"
+#include "movie/pack_list.hpp"
 #include "movie/script.hpp"
 #include "vfs/zip.hpp"
 
@@ -25,6 +32,13 @@ namespace ge::movie {
 
 inline constexpr std::string_view kScriptEnding = ".ges";
 inline constexpr std::string_view kPackEnding = ".gesz";
+
+// What a pack's own list found wrong with it.
+struct PackCheck {
+  bool listed = false;  // false: packed before packs had a list, or not a pack; nothing is known
+  std::vector<std::string> damaged, missing;
+  bool whole() const { return damaged.empty() && missing.empty(); }
+};
 
 class FilmFiles {
  public:
@@ -40,6 +54,11 @@ class FilmFiles {
   bool read(const std::string& file, std::vector<uint8_t>& out) const;
   // The path a file of the film can be opened at; "" in a pack, or when it is not the film's.
   std::filesystem::path path(std::string_view file) const;
+  // Every file of the pack held to its list. Reads them all: once, as a film is opened to play.
+  PackCheck check() const;
+  // The game's own files that are not as they were where the film was packed; `read` reads the
+  // player's. One the player has not got is not named here: the film says so itself.
+  std::vector<std::string> differing(const ReadFile& read) const;
   // Read the .ges again when it was saved since; true when its words changed.
   bool changed();
 
@@ -62,7 +81,11 @@ struct Packed {
 };
 // The film at `ges` with every file of its own as the one file `out`. A model in a folder below
 // the film's brings that folder, where its pictures are.
+//
+// `game` reads a file of the game's, for the checksums of what the film was made with: those it
+// names and has not beside it, and `also` (its maps). Null: none are noted.
 bool pack_film(const std::filesystem::path& ges, const std::filesystem::path& out, Packed& packed,
-               std::string& error);
+               std::string& error, const ReadFile& game = {},
+               const std::vector<std::string>& also = {});
 
 }  // namespace ge::movie
