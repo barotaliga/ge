@@ -7,7 +7,8 @@
 //             levels were first given, a level's views in the order given
 //   meta      `kind` = `views`, then a line an entry: `view.<n>` (the level it belongs to, its
 //             player, whether it was placed, its offset, drift, error, method and evidence) and
-//             `sync.<n>` (its confirmed spans on the level's timeline, each with its confidence)
+//             `sync.<n>` (its confirmed spans on the level's timeline, each with its confidence);
+//             `bend.<n>` too for a view whose clock ran unevenly (its time and the offset there)
 //
 // The sync lives in the series' meta, not in a track, so every entry stays the very file its
 // game's reader made and a split gives those files back. A player that opens the series reads

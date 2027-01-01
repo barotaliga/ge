@@ -225,6 +225,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   JoinGame join_game;     // which game that server plays, asked beside the join (join_game.hpp)
   std::string ask_again;  // `asked`, to run next frame in the game just opened (remote_leave_game)
   std::string why;        // why it dropped
+  // Why the level's map was nowhere to be had, and what he can do ("": it was, or nobody looked):
+  // said when the window finds no map to draw (map_sites.hpp).
+  std::string map_nowhere;
   ge::classic::FairFacts fair_facts;  // what an f_ruleset answer says (remote_rulesets.hpp)
   ge::classic::FairReplies fair;      // when the last answer was said
   std::string fakeshaft_seen;         // cl_fakeshaft as last seen: a change in a match is said
@@ -376,6 +379,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Set while joined to a server that checks packs, so the game's files give only the loose files
   // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
   bool* pure_files = nullptr;
+  // True while the server joined is the one this window runs (the level a player started himself):
+  // whoever sets the rule is not held to it, so his own pictures show. Empty: never.
+  std::function<bool()> hosted_here;
   // The packs of `packs_from` such a server does not name passed over while it is joined, a flag a
   // source (vfs `shut_sources`; empty: all are read again). Null: the window reads them all.
   std::function<void(const std::vector<bool>& shut)> shut_packs;

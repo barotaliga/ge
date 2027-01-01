@@ -29,6 +29,7 @@
 
 #include "gen3/packs.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 
 namespace shooters_edge::net {
 
@@ -87,6 +88,10 @@ inline void gen3_tell_packs(ToldPacks& told, const PacksToTell& now,
                             const ge::classic::content::SearchPath& files, ge::gen3::PackList& list,
                             std::vector<std::string>& said) {
   list.packs = ge::gen3::packs_mounted(now.game, files.vfs);
+  // A version kept from another server is no pack of this one's.
+  std::erase_if(list.packs, [](const ge::gen3::Pack& p) {
+    return ge::classic::content::read_map_version_name(p.name).has_value();
+  });
   ge::gen3::packs_want_read(now.game, list.packs, files.vfs, now.map, now.read, now.base);
   list.sends = now.sends;
   list.pure = now.pure && ge::gen3::packs_checkable(list.packs);

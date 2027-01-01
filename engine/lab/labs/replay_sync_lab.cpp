@@ -85,6 +85,13 @@ void run(gl::Lab& lab) {
     r.start_ms = 200000;
     r.jitter_ms = jitter;
     cases.push_back({"late", r, 3});
+    r = {};
+    r.player = 2;
+    r.start_ms = 12000;
+    r.jitter_ms = jitter;
+    r.fast_ppm = -20000;
+    r.uneven = 0.04;
+    cases.push_back({"uneven-clock", r, 600});
   }
   std::vector<gr::ViewTimeline> views;
   views.reserve(cases.size());
@@ -92,7 +99,7 @@ void run(gl::Lab& lab) {
   std::vector<gr::ViewSync> sync;
   gr::sync_views(views, {}, sync);
 
-  gl::LabTable t{"five recordings of one ten-minute match, placed on the server's clock",
+  gl::LabTable t{"six recordings of one ten-minute match, placed on the server's clock",
                  {"view", "true-ms", "found-ms", "worst-ms", "drift-ppm", "by", "evidence",
                   "confirmed-s", "of-s"},
                  {}};
@@ -143,7 +150,7 @@ void run(gl::Lab& lab) {
        "full where the server's clock is carried, lighter where shared events confirm five "
        "seconds each side, dark again where another player was in sight and the paths fitted.",
        "the clock row dark throughout; the events row lighter with short gaps; the paths "
-       "rows mostly dark; the late row empty until 200 s",
+       "rows mostly dark; the late row empty until 200 s; the uneven row dark but for the turns",
        {{"seed", lab.arg("seed")}, {"jitter", lab.arg("jitter")}, {"fast", lab.arg("fast")}}},
       gl::to_picture(gl::heatmap_chart(frame, names, cells, 0, 600).plot));
   lab.note(

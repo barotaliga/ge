@@ -34,13 +34,16 @@
 #include "shooter/server.hpp"
 #include "shooters_edge/client/demos/match_auto.hpp"
 #include "shooters_edge/client/hud/scores.hpp"
+#include "shooters_edge/games/q1/client/q1_net_cvars.hpp"
 #include "shooters_edge/games/q1/net/q1_join.hpp"
 #include "shooters_edge/games/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/games/q1/net/qw_server.hpp"
 #include "shooters_edge/games/q1/server/mod_match.hpp"
 #include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/games/q1/server/test_mod.hpp"
+#include "shooters_edge/games/q2/client/q2_net_cvars.hpp"
 #include "shooters_edge/games/q2/net/q2_remote.hpp"
+#include "shooters_edge/games/q3/client/q3_net_cvars.hpp"
 #include "shooters_edge/net/download_cvars.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/server/messages.hpp"
@@ -620,12 +623,24 @@ TEST(a_page_asks_its_hub_for_the_version_a_refusal_named) {
   CHECK_MSG(asked == "arena", "asked for '" + asked + "'\n" + all);
 }
 
-TEST(the_map_sites_set_from_the_start_read_as_three_repositories) {
-  ge::console::Console con;
-  shooters_edge::net::add_download_cvars(con);
-  const ge::console::Cvar* v = con.cvars().find("cl_map_sources");
-  CHECK(v != nullptr);
-  if (v != nullptr) CHECK(ge::shooter::read_map_repos(v->value).size() == 3);
+TEST(each_game_has_its_own_map_sites_from_the_start) {
+  const auto sites = [](void (*own)(ge::console::Console&)) {
+    ge::console::Console con;
+    shooters_edge::net::add_download_cvars(con);
+    if (own != nullptr) {
+      con.cvars().set_layer("game");
+      own(con);
+    }
+    const ge::console::Cvar* v = con.cvars().find("cl_map_sources");
+    CHECK(v != nullptr);
+    return v != nullptr ? ge::shooter::read_map_repos(v->value)
+                        : std::vector<ge::shooter::MapRepo>{};
+  };
+  CHECK(sites(nullptr).empty());  // a game that names none asks nobody
+  CHECK(sites(shooters_edge::client::add_q1_net_cvars).size() == 3);
+  CHECK(sites(shooters_edge::client::add_q2_net_cvars).size() == 3);
+  const auto q3 = sites(shooters_edge::client::add_q3_net_cvars);
+  CHECK(q3.size() == 1 && q3[0].by_name);
 }
 
 // A server that turns the window away before it ever joined (here: a password it was not given)

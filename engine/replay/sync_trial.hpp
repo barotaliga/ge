@@ -53,10 +53,30 @@ inline Truth match(bool player0_stands = false, uint32_t seed = 38) {
   return t;
 }
 
+// Another match on the same map: other paths, and frags of which half are the first's (the same
+// two players at the same score) at other moments.
+inline Truth other_match() {
+  Truth t = match(false, 1138);
+  for (SyncEvent& e : t.events)
+    if (e.key >= 1000) e.key += 20;
+  return t;
+}
+
+// What the game itself calls out in every match at the same moments: the countdown and each
+// minute left.
+inline void add_calls(Truth& t) {
+  for (int i = 0; i < 10; i++)
+    t.events.push_back({int64_t{1000} * i, 500 + static_cast<uint64_t>(i)});
+  for (int i = 1; i < 10; i++)
+    t.events.push_back({int64_t{60000} * i, 600 + static_cast<uint64_t>(i)});
+}
+
 struct Recording {
   int player = 0;
   int64_t start_ms = 0;   // the server's time when the player pressed record
   double fast_ppm = 0;    // how fast the recording's clock runs
+  double uneven = 0;      // a part of the time it runs faster by, a minute and a half at a time,
+                          // and slower by for the next: a machine that cannot keep up now and then
   int64_t jitter_ms = 0;  // how late an event may show in this view
   bool clock = false;     // whether its packets carry the server's time
   bool paths = true;
@@ -65,7 +85,11 @@ struct Recording {
 
 // The view's own time of a server moment.
 inline int64_t local(const Recording& r, int64_t server_ms) {
-  const double l = static_cast<double>(server_ms - r.start_ms) * (1 + r.fast_ppm / 1e6);
+  constexpr int64_t kHalf = 90000;
+  const int64_t since = server_ms - r.start_ms;
+  const int64_t into = since % (2 * kHalf);
+  const double swing = static_cast<double>(into < kHalf ? into : 2 * kHalf - into) * r.uneven;
+  const double l = static_cast<double>(since) * (1 + r.fast_ppm / 1e6) + swing;
   return std::llround(l);
 }
 
