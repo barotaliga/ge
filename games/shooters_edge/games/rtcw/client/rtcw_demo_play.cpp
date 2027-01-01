@@ -627,7 +627,9 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
 
   // The watched player is in no snapshot: an entity is made of their state.
   const Player& ps = shot.player;
+  const int32_t told = p.fight.told;
   rtcw_own_fight_state(p.fight, ps, p.release);
+  s.hits += p.fight.told - told;
   if (p.own_client != ps.client || p.keep.old_event_sequence > ps.event_sequence) {
     p.own = {};
     p.keep = {};

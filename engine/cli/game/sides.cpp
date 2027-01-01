@@ -13,6 +13,8 @@
 #include <utility>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/config_ask.hpp"
+#include "cli/game/player_config.hpp"
 #include "console/cfg.hpp"
 #include "console/lex.hpp"
 #include "console/words.hpp"
@@ -168,6 +170,15 @@ void add_to(std::map<std::string, Setting>& all, Setting s, const char* side) {
     if (std::find(at.names.begin(), at.names.end(), n) == at.names.end()) at.names.push_back(n);
 }
 
+// A command: `settings search` finds what a config can say, a setting or not. Its key keeps it
+// apart from a setting of the same name.
+void add_command(std::map<std::string, Setting>& all, const con::ReportCommand& c,
+                 const char* side) {
+  Setting s{c.name, "", kCommandKind, "", c.values, c.help, c.names, {}, {}};
+  Setting& at = all.try_emplace(c.name + " ", std::move(s)).first->second;
+  at.sides.emplace_back(side);
+}
+
 // One game's settings by name, on every side it has.
 bool gather_one(Ctx& ctx, std::map<std::string, Setting>& all, std::string& note) {
   const std::set<std::string> plain = console_names();
@@ -179,6 +190,9 @@ bool gather_one(Ctx& ctx, std::map<std::string, Setting>& all, std::string& note
   for (const con::Cvar* v : client.console->cvars().sorted())
     add_to(all, setting_of(client.console->cvars(), *v),
            (v->flags & con::kServer) != 0 ? "server" : "client");
+  const bool commands = ctx.command == "settings search";
+  if (commands && !elsewhere)
+    for (const con::ReportCommand& c : game_commands(ctx)) add_command(all, c, "client");
   if (server_game(ctx) != nullptr) {
     ctx.side = Side::server;
     Player server;
@@ -186,6 +200,10 @@ bool gather_one(Ctx& ctx, std::map<std::string, Setting>& all, std::string& note
     for (const con::Cvar* v : server.console->cvars().sorted())
       if (!plain.contains(v->name) || (v->flags & con::kServer) != 0)
         add_to(all, setting_of(server.console->cvars(), *v), "server");
+    const con::Console none(false);
+    if (commands)
+      for (const auto& [name, c] : server.console->commands())
+        if (!none.has_command(name)) add_command(all, {name, c.help, c.values, {}}, "server");
   }
   if (ctx.spec.hub != nullptr) {
     ctx.side = Side::hub;
@@ -380,7 +398,9 @@ std::string found_json(const Ctx& ctx, const Setting& s) {
 }
 
 std::string found_text(const Ctx& ctx, const Setting& s) {
-  std::string in = s.kind == "flag" ? s.range : "default \"" + s.fallback + "\", " + s.range;
+  std::string in = s.kind == "flag" || s.kind == kCommandKind
+                       ? (s.range.empty() ? s.kind : s.range)
+                       : "default \"" + s.fallback + "\", " + s.range;
   if (ctx.side == Side::all || s.sides.size() > 1 || !on_side(s, ctx.side))
     in += (in.empty() ? "" : ", ") + sides_text(s);
   if (!s.games.empty()) {

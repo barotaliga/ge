@@ -14,11 +14,17 @@
 // flood of requests from 64 addresses and a client sending fifty times its share; the
 // security table says what each attack sent and what the host refused, and holds the honest
 // clients' round trip, loss and deliveries to the same preset's run without them.
+// THE CONNECTION SIGN (hud/net_sign.hpp, `scr_netgraph 2`): a player on a server over each preset,
+// at the rates servers send (10 to 77 packets a second), and what the sign said of it: how much of
+// the time it was up and what it named. It must keep quiet on lan, broadband and wifi, be up on bad
+// and awful, and go once a bad link has turned good; a second table breaks a good link one way at
+// a time and holds the sign to naming that.
 // Everything runs on a virtual clock off one seed, so the lab is a determinism test too.
 //
 // ge:summary Lab: fake traffic over each network preset: delivery, RTT, loss, latency, bandwidth
 // ge:keywords lab net network link latency rtt ping loss packet-loss jitter bandwidth resend
 // ge:keywords fake-traffic preset pcap capture chart reliable traffic-mix tcp stream big-message
+// ge:keywords connection-sign net-sign poor-connection scr_netgraph
 // ge:keywords fragmentation bulk download budget security secure token attack replay flood
 // ge:skill net labs
 // ge:test tests/net_traffic_test.cpp
@@ -29,6 +35,7 @@
 
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
+#include "lab/labs/net_sign_trial.hpp"
 #include "lab/stats.hpp"
 #include "net/capture.hpp"
 #include "net/packet.hpp"
@@ -38,6 +45,7 @@ namespace {
 
 namespace gl = ge::lab;
 namespace gn = ge::net;
+namespace hud = ge::hud;
 
 std::string fmt(double v, int digits) {
   char b[32];
@@ -76,6 +84,110 @@ void shoot(gl::Lab& lab, const std::string& id, const gl::Chart& chart, const st
              {"seconds", lab.arg("seconds")},
              {"seed", lab.arg("seed")}}},
            gl::to_picture(chart.plot));
+}
+
+const char* const kTroubleNames[] = {"none", "loss", "delay", "jumps", "choked", "silent"};
+
+// The trouble the sign named most, and "-" when it never showed.
+std::string most_said(const gl::NetSignReport& r) {
+  int most = 1;
+  for (int i = 2; i < 6; i++)
+    if (r.said[i] > r.said[most]) most = i;
+  return r.shown > 0 ? kTroubleNames[most] : "-";
+}
+
+void sign_over_presets(gl::Lab& lab, const std::vector<std::string>& presets) {
+  const int seeds = static_cast<int>(lab.arg_num("sign-seeds"));
+  const auto seed = static_cast<uint32_t>(lab.arg_num("seed"));
+  gl::LabTable table{
+      "the poor connection's sign: the share of the time it is up, by the packets "
+      "a second the server sends; mean and worst of " +
+          std::to_string(seeds) + " minutes each",
+      {"preset", "10 Hz", "worst", "20 Hz", "worst", "40 Hz", "worst", "77 Hz", "worst",
+       "said most"},
+      {}};
+  for (const std::string& name : presets) {
+    gl::NetSignPlan plan;
+    if (!gn::conditions_preset(name, plan.link)) continue;  // the traffic table names it
+    std::vector<std::string> row{name};
+    gl::NetSignReport all;
+    for (const int hz : {10, 20, 40, 77}) {
+      double sum = 0, worst = 0;
+      for (int i = 0; i < seeds; i++) {
+        plan.server_hz = hz;
+        plan.seed = seed + static_cast<uint32_t>(i);
+        const gl::NetSignReport r = gl::run_net_sign(plan);
+        sum += r.shown_share();
+        worst = std::max(worst, r.shown_share());
+        all.shown += r.shown;
+        for (int k = 0; k < 6; k++) all.said[k] += r.said[k];
+      }
+      const double mean = 100 * sum / std::max(seeds, 1);
+      row.push_back(fmt(mean, 1) + "%");
+      row.push_back(fmt(100 * worst, 1) + "%");
+      lab.metric(name + ".sign-" + std::to_string(hz) + "hz", mean, "%");
+      const bool good = name == "lan" || name == "broadband" || name == "wifi";
+      const bool poor = name == "bad" || name == "awful";
+      if ((good && mean > 5) || (poor && mean < 95)) {
+        lab.fail(
+            name + " at " + std::to_string(hz) + " packets a second: the connection sign is up " +
+                fmt(mean, 1) + "% of the time",
+            "A good link keeps it down (under 5%) and a poor one up (over 95%): set the limits "
+            "in engine/hud/net_sign.hpp (NetLimits), then run tests/hud_net_sign_test.cpp; "
+            "skill: net.");
+      }
+    }
+    row.push_back(most_said(all));
+    table.rows.push_back(row);
+  }
+  lab.table(std::move(table));
+}
+
+void sign_over_faults(gl::Lab& lab) {
+  struct Fault {
+    const char* name;
+    hud::NetTrouble want;
+    gl::NetSignPlan plan;
+  };
+  gl::NetSignPlan base;
+  gn::conditions_preset("broadband", base.link);
+  base.then = base.link;
+  base.change_s = 20;
+  base.seconds = 50;
+  base.seed = static_cast<uint32_t>(lab.arg_num("seed"));
+  std::vector<Fault> faults;
+  const auto add = [&](const char* name, hud::NetTrouble want) -> gl::NetSignPlan& {
+    faults.push_back({name, want, base});
+    return faults.back().plan;
+  };
+  add("10% of the packets lost", hud::NetTrouble::loss).then.loss = 0.1;
+  add("260 ms round trip", hud::NetTrouble::delay).then.latency_ms = 130;
+  add("160 ms round trip", hud::NetTrouble::none).then.latency_ms = 80;
+  add("up to 90 ms late, each way", hud::NetTrouble::jumps).then.jitter_ms = 90;
+  add("nothing arrives", hud::NetTrouble::silent).then.loss = 1;
+  add("a rate for half the packets", hud::NetTrouble::choked).then_rate = 4300;
+  {
+    gl::NetSignPlan& p = add("a bad link turned good", hud::NetTrouble::none);
+    gn::conditions_preset("bad", p.link);
+  }
+  gl::LabTable table{"a link changed after 20 s, and what the sign said for the 30 s after it",
+                     {"from then on", "up after s", "last up at s", "at the end", "words"},
+                     {}};
+  for (const Fault& f : faults) {
+    const gl::NetSignReport r = gl::run_net_sign(f.plan);
+    const std::string words = hud::net_sign_words(r.watch);
+    table.rows.push_back({f.name, r.first_s < 0 ? "-" : fmt(r.first_s, 1),
+                          r.last_s < 0 ? "-" : fmt(r.last_s, 1),
+                          kTroubleNames[static_cast<int>(r.end)], words.empty() ? "-" : words});
+    if (r.end != f.want) {
+      lab.fail(std::string("the connection sign ends at '") +
+                   kTroubleNames[static_cast<int>(r.end)] + "' with " + f.name + ", not '" +
+                   kTroubleNames[static_cast<int>(f.want)] + "'",
+               "Read decide in engine/hud/net_sign.cpp, then run tests/hud_net_sign_test.cpp; "
+               "skill: net.");
+    }
+  }
+  lab.table(std::move(table));
 }
 
 void run(gl::Lab& lab) {
@@ -342,6 +454,8 @@ void run(gl::Lab& lab) {
     }
   }
   lab.table(std::move(table));
+  sign_over_presets(lab, presets);
+  sign_over_faults(lab);
   if (secure) {
     lab.table(std::move(sec_table));
     lab.note(
@@ -405,7 +519,7 @@ const gl::LabSpec kSpec{
     "net-link",
     gl::LabKind::sim,
     "engine",
-    "engine/net (connection, node, sim_network, conditions, traffic)",
+    "engine/net (connection, node, sim_network, conditions, traffic), engine/hud/net_sign.hpp",
     "net",
     "Over each network condition, does every reliable message arrive once and in order, and what "
     "round trip, loss, latency and bandwidth do the links measure?",
@@ -422,6 +536,7 @@ const gl::LabSpec kSpec{
         {"capture", "bad", "the preset whose session is attached as a pcap ('' none)"},
         {"secure", "0",
          "1: each preset again with tokens, sealed packets and the guards, under attack"},
+        {"sign-seeds", "10", "minutes the connection sign is watched on each preset and rate"},
         {"attack", "1", "with --secure: the attackers' rates times this (0: none)"},
     },
     "--clients=4 --seconds=3 --drain=3 --secure=1",
