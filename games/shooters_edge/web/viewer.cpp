@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
                                      now_ms / 1000.0, lines, error)
                : cl::playback_step(playback, t, in, iw, ih, dt, now_ms / 1000.0, lines, error);
     if (listed) cl::program_replays(program, t, playback, now_ms / 1000.0);
-    for (const std::string& l : lines) std::fprintf(stderr, "%s\n", l.c_str());
+    for (const std::string& l : lines) std::printf("%s\n", l.c_str());
     if (listed && (st == cl::TimedemoStep::error || st == cl::TimedemoStep::end)) {
       // A recording that stops part way is left as one that ended: the next one follows.
       if (st == cl::TimedemoStep::error)
