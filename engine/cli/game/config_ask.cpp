@@ -121,6 +121,20 @@ int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
   return 0;
 }
 
+// A server's and the hub's settings: read here, by their own code and in their own order.
+int ask_side(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
+  Player p;
+  if (!load_player(ctx, p, true)) return 1;
+  con::Console& c = *p.console;
+  out.now = con::make_report(c);
+  if (lines.empty()) return 0;
+  c.set_search_path(config_folders(ctx));
+  for (const std::string& l : lines) c.execute(l);
+  c.cvars().apply_latched();  // as if started on it: nothing waits for a new map
+  out.then = con::make_report(c);
+  return 0;
+}
+
 }  // namespace
 
 std::string quoted(const std::string& name) { return "\"" + name + "\""; }
@@ -136,8 +150,11 @@ void have_catalog_written(Ctx& ctx) {
   ctx.out = said;
 }
 
-int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out) {
+namespace {
+
+int ask(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out) {
   if (!need_places(ctx)) return 1;
+  if (ctx.side != Side::client) return ask_side(ctx, lines, out);
   const std::string program = window_path(ctx);
   std::error_code ec;
   const bool can = ctx.spec.report_words != nullptr && ctx.spec.window[0] != '\0';
@@ -150,6 +167,35 @@ int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, As
                       : "type `" + (lines.empty() ? std::string("cfg_save") : lines.back()) +
                             "` in the game's console");
   return work_out(ctx, lines, out);
+}
+
+void put_over(std::string& text, const std::string& value) {
+  const std::string was = "\"" + value + "\"", now = "\"(set)\"";
+  for (size_t at = 0; (at = text.find(was, at)) != std::string::npos; at += now.size())
+    text.replace(at, was.size(), now);
+}
+
+// The passwords of a report hidden (player_config.hpp § PASSWORDS).
+void hide_passwords(con::Report& r) {
+  for (con::ReportSetting& s : r.settings) {
+    if (!secret_name(s.name)) continue;
+    std::vector<std::string*> values = {&s.value, &s.waiting};
+    for (con::ReportSet& x : s.sets) values.insert(values.end(), {&x.value, &x.left});
+    for (std::string* v : values) {
+      if (v->empty()) continue;
+      for (std::string& line : s.trace) put_over(line, *v);
+      *v = "(set)";
+    }
+  }
+}
+
+}  // namespace
+
+int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out) {
+  const int rc = ask(ctx, lines, only_game, out);
+  hide_passwords(out.now);
+  hide_passwords(out.then);
+  return rc;
 }
 
 }  // namespace ge::gamecli

@@ -276,12 +276,7 @@ int ServerProcess::configure(const std::vector<std::string>& args, const ServerG
   con.set_command_related("macrolist", "draw");
   // Each line the terminal prints, as it is.
   con.set_sink([](std::string_view line) { terminal_print("", line); });
-  if (game.serve == nullptr) {
-    features.list = admin_features(admin);
-    features.list.push_back(order_talk_feature(order));  // sv_talkdebt
-  } else {
-    features.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_log_file
-  }
+  process_features(features, admin, order, game);
   std::string error;
   if (!server_configure(con, args, c, cfg, game, error, &features)) {
     say(stderr, "%s: %s\n", game.binary, error.c_str());
@@ -462,6 +457,16 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
 }
 
 }  // namespace
+
+void process_features(Features& f, AdminFeatures& admin, OrderFeatures& order,
+                      const ServerGame& game) {
+  if (game.serve == nullptr) {
+    f.list = admin_features(admin);
+    f.list.push_back(order_talk_feature(order));  // sv_talkdebt
+  } else {
+    f.list.push_back(admin_log_feature(admin));  // the game's own: its lines, sv_log_file
+  }
+}
 
 bool server_configure(console::Console& con, const std::vector<std::string>& args, ServerConfig& c,
                       ServerCfg& cfg, const ServerGame& game, std::string& error,
