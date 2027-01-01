@@ -24,6 +24,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "cli/game/gamecli.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -32,6 +33,10 @@ namespace shooters_edge::cli {
 
 // The Spec `secli` runs.
 const ge::gamecli::Spec& spec();
+
+// The game's packed recordings told where the player's own files may be, which some need to open:
+// for the commands that read recordings, before `args` run.
+void prepare_recordings(const std::vector<std::string>& args, const std::string& self_dir);
 
 // The files of the install the window's settings (or `--fs_basedir_<id>`) name for the game `id`
 // (`q1`, `q2`, `q3`), with `--game`'s folder over its base; false with the reason and the next

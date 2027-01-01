@@ -67,6 +67,7 @@
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/content/map_load.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/demos/demo_check.hpp"
 #include "shooters_edge/client/demos/demo_eyes.hpp"
 #include "shooters_edge/client/demos/demo_free_look.hpp"
@@ -254,6 +255,7 @@ bool set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
     // The game played is the one the next start opens (fs_basegame, fs_basedir_<id>).
     cl::keep_base_game(console.cvars(), base, sp::content_of(*adapter.game).id, basedir,
                        &base_seen);
+    cl::demo_packings_look_in(base, early.data.folders.root);
     if (game_menu.auto_enhance() && !measured) {
       if (game_menu.enhance_game(&why))
         out::status("shooters_edge: enhancing " + basedir +

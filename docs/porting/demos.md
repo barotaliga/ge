@@ -194,18 +194,31 @@ bar never shows or always does (Quake II's `scr_demobar`). Over a menu or the co
 
 ## A game's own packing
 
-A packing holds one recording alone, by its own fields, and gives it back byte for byte. A game's
-row names one (`ClientModule::packing`, `client/demos/demo_archive.hpp`: its word, its ending, its first
+A packing holds one recording alone, by its own fields. A game's
+row names its packings (`ClientModule::packings`, `client/demos/demo_archive.hpp`: each one's word, ending, first
 bytes, `unpack`, `pack`), and from then on it is read wherever a recording is: `playdemo`, DEMOS, the
 metadata (`content_sha256` is the plain recording's), a page's viewer, a hub's folders and relays,
 web sources, and inside a gzip or a zip. The player's CLI writes and undoes it (`secli demos convert
 final.mvd final.mvdz`, `secli demos unpack final.mvdz`). A packing with no room for a description
 keeps it in the file beside it.
 
+One without `pack` is only read, and the CLI refuses to write it. One that needs files of the player's own
+has `look_in`, and is told the game's install and the data folder (`demo_packings_look_in`) whenever
+those are settled; when the files are missing, `unpack` fails with the line that says what goes where.
+An `unpack` that succeeds with a reason gave what was whole of a damaged file: it plays as one cut short.
+
 QuakeWorld's is MVDZ (`.mvdz`, `games/q1/net/mvdz.hpp`), a multiview recording in about a quarter of its
 size: near the replay file's, where zstd keeps a half. It is told by its first bytes, never by its name: an
 older `.mvdz` of ours is plain zstd and still plays. We do not record in it: the replay file is as
 small, and carries what ours adds.
+
+Its older one is `.qwz` (`games/q1/net/qwz.hpp`), a client recording packed by Qizmo in about a tenth of its
+size. It is only read. The table of counts it was packed with, and the words it has for common texts and
+names, are Qizmo's: they are read from the player's own copy (`qizmo_files.hpp`: `compress.dat` and the
+Linux program of version 2.91, in a folder `qizmo` in the Quake folder or the data folder, or in `qw/qizmo`),
+and nothing of them is in the tree. The Windows program keeps its words scrambled, so it does not do. What
+comes back plays the same as the recording that was packed, but its bytes are not the same: the format
+keeps times as whole milliseconds and writes the packets anew.
 
 ## A recording cut short
 
