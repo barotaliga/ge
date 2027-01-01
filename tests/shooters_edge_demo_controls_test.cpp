@@ -8,15 +8,18 @@
 // ge:skill input shooter replay
 #include "shooters_edge/client/demos/demo_controls.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "bsp/compile/compile.hpp"
 #include "bsp/compile/plan.hpp"
 #include "check.hpp"
+#include "shooters_edge/cli/controls_ways.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -176,4 +179,30 @@ TEST(each_games_own_recording_is_read) {
     CHECK_MSG(read && told > 5, std::string(m->id) + " " + std::to_string(told) + " " + error);
     CHECK(demo.start.fact("game") == std::string(m->id) && demo.places.empty());
   }
+}
+
+// A game whose matches are its own server's: its match's settings are the words its host line
+// takes.
+TEST(a_served_games_match_settings_are_on_its_host_line) {
+  const cl::ClientModule* const q3 = cl::client_module("q3");
+  if (q3 == nullptr || q3->watched == nullptr) return;
+  cl::WatchedRow row = *q3->watched;
+  row.rules = [](const cl::Demo&) { return std::string("g_gametype \"3\""); };
+  cl::ClientModule m = *q3;
+  m.watched = &row;
+  cl::Demo d;
+  d.state.module = &m;
+  gi::ControlsStart s;
+  cl::watched_facts(d, "", s);
+  CHECK(s.fact("host") == "hostdedicated g_gametype \"3\"" && s.fact("rules").empty());
+  d.state.module = q3;
+  cl::watched_facts(d, "", s);
+  CHECK(s.fact("host") == "hostdedicated");
+}
+
+TEST(every_games_recordings_have_a_controls_reader) {
+  const std::vector<std::string_view> all = shooters_edge::cli::controls_demo_endings();
+  for (const std::string_view e :
+       {".ged", ".qwd", ".dem", ".mvd2", ".dm_68", ".dm_60", ".dm_49", ".mvdz", ".gz"})
+    CHECK_MSG(std::ranges::find(all, e) != all.end(), std::string(e));
 }

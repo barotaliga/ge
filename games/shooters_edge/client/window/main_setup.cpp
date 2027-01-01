@@ -538,6 +538,10 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   remote.ignore.here = [&listen, &remote] {  // the players of his own match, while none is joined
     return remote.active ? ge::console::ChatRoster{} : cl::listen_roster(listen);
   };
+  remote.watch_tv = [&early](const std::string& node) {
+    early.tv_ask = node;
+    return true;
+  };
   remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays
