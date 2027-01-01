@@ -99,3 +99,16 @@ TEST(a_line_in_the_series_config_is_the_last_word_until_the_next_save) {
   CHECK(order.size() > 1 && order.front() == data / "games" / "q1.cfg" && order.back() == series);
   ge::test::clear_dir(data);
 }
+
+TEST(a_folder_set_from_outside_the_window_stands_over_an_older_line) {
+  const fs::path data = fs::temp_directory_path() / "ge_se_kept_games_set";
+  ge::test::clear_dir(data);
+  const fs::path series = cl::series_settings_file(data.string());
+  write(series, "volume 3\nfs_basedir_q1 \"/gone\"\nfs_basedir_q2 \"/two\"\n");
+  fs::path failed;
+  CHECK(cl::set_game_folder(series, "q1", "/games/one", &failed));
+  CHECK_MSG(read(series) == "volume 3\nfs_basedir_q2 \"/two\"\n", read(series));
+  const cl::BaseGame b = cl::read_base_game(std::vector<fs::path>{series}, {});
+  CHECK(b.dir("q1") == "/games/one" && b.dir("q2") == "/two");
+  ge::test::clear_dir(data);
+}
