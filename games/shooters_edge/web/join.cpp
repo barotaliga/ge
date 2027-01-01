@@ -44,6 +44,7 @@
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/web/finer_look.hpp"
+#include "shooters_edge/web/page_panel.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/draw.hpp"
 #include "vfs/pak.hpp"
@@ -322,6 +323,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   ge::web::audio_open();
   cl::FxFrame fx;
   cl::FxScene scene;
+  PagePanel panel;     // the log and the scores beside the picture
   std::string status;  // the status line's last words
   const auto say = [&status](const std::string& line) {
     if (line != status) ge::web::say(status = line);
@@ -378,6 +380,7 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
     // lists come over several packets, and nothing is drawn of a level half told.
     if (s.models.empty()) signing = true;
     ge::web::page_following(cl::followed_name(s));  // his row lit in the scores beside it
+    panel.joined(s);
     if (step == net::RemoteStep::new_level) {
       ge::web::show_ready(false);
       signing = false;

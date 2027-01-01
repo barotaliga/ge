@@ -262,7 +262,8 @@ bool tv_from_demo(std::span<const uint8_t> recording, std::vector<uint8_t>& out,
     if (!begun) {
       ge::replay::StreamHeader h;
       const ge::server::ServerGame& game = C::program();
-      h.game = game.binary;
+      // No match stands behind it: a game of this kit answers without one.
+      h.game = game.recorded_game != nullptr ? game.recorded_game(nullptr) : game.binary;
       h.game_version = int32_t(game.version);
       h.meta = {{"map", packet_info_value(now.strings[kCsServerInfo], "mapname")},
                 {"server", packet_info_value(now.strings[kCsServerInfo], "sv_hostname")},

@@ -4,7 +4,7 @@
 // refused, and the TV wire's header naming the game and its level (gen3/tv_wire.hpp).
 //
 // ge:summary Test: the multi-view broadcast over toy records: keyframes, frames, views, the wire
-// ge:keywords test tv multi-view keyframe frame view audience tv_wire header variant records
+// ge:keywords test tv multi-view keyframe frame view audience tv_wire header records
 // ge:skill gen3 replay testing
 #include <cstdint>
 #include <span>
@@ -145,11 +145,10 @@ TEST(the_wire_names_the_game_and_level_in_its_header) {
   ge::replay::StreamReader r;
   std::string error;
   CHECK(ge::replay::read_stream_header(file, r, error));
-  std::string variant, map;
-  for (const auto& [k, v] : r.header.meta) {
-    if (k == "variant") variant = v;
+  std::string map;
+  for (const auto& [k, v] : r.header.meta)
     if (k == "map") map = v;
-  }
-  CHECK(variant == "toy" && map == "arena" && w.keyframes == 1 && w.frames == 1 && w.blocks == 1);
+  CHECK(r.header.game == "toy" && map == "arena" && w.keyframes == 1 && w.frames == 1 &&
+        w.blocks == 1);
   CHECK(gn::tv_wire_fresh(w).empty());
 }

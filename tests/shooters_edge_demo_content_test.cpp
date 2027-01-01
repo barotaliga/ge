@@ -45,6 +45,9 @@ TEST(a_demo_names_its_map_models_sounds_and_the_basics) {
   CHECK(holds(names, "particles/"));
   CHECK(holds(names, "gfx.wad") && holds(names, "progs/v_light.mdl"));  // his bar, his weapons
   CHECK(holds(names, "gfx/ranking.lmp"));                               // and his scoreboard
+  // The sounds no server lists; the folders a live match brings stay out of a recording's.
+  CHECK(holds(names, "sound/weapons/ric1.wav") && holds(names, "sound/ambience/water1.wav"));
+  CHECK(!holds(names, "sound/player/"));
   for (const std::string& n : names) {
     CHECK_MSG(n.find('*') == std::string::npos, n);  // no inline model
     CHECK_MSG(std::none_of(n.begin(), n.end(), [](char c) { return c >= 'A' && c <= 'Z'; }), n);
@@ -83,6 +86,7 @@ TEST(a_q2_demo_names_its_map_model_folders_and_pictures) {
   CHECK(holds(names, "models/things/thing1/"));  // the model's folder: it and its skins
   CHECK(holds(names, "pics/colormap.pcx") && !holds(names, "gfx/palette.lmp"));
   CHECK(holds(names, "pics/num_0.pcx") && holds(names, "models/weapons/v_rail/"));
+  CHECK(holds(names, "sound/world/ric1.wav") && holds(names, "sound/player/male/"));
   for (const std::string& n : names) CHECK(n.find("tris.md2") == std::string::npos);
 }
 

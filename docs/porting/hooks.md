@@ -73,7 +73,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `pictures`, `crosshairs` | The HUD's and the menus' pictures; crosshairs lent to other games (`cr_crosshair`) |
 | `open_sound`, `sound_file`, `doppler`, `sound_speed`, `drawn`, `loops`, `once` | Sounds, and how far each is heard |
 | `list_demos`, `find_demo`, `demo_tries`, `open_demo` | Recordings found and opened |
-| `page_files` | What its picture is read from on a hub's page, which fetches only a match's files (`PageFiles`, `client/hud/page_files.hpp`): the files and folders any picture needs, and what else its recordings' lists name (figures, icons); null: the models and sounds a recording names, and the map. Hold it to the game: every file `strace` sees a filmed demo open is in the pack |
+| `page_files` | What its picture is read from on a hub's page, which fetches only a match's files (`PageFiles`, `client/hud/page_files.hpp`): the files and folders any picture needs, what else its recordings' lists name (figures, icons), and the folders of the sounds a live match may start (`heard`); a sound the client starts by itself is on no server's list, so it goes with the basics; null: the models and sounds a recording names, and the map. Hold it to the game: every file `strace` sees a filmed demo open is in the pack |
 | `hub_board` | Its scoreboard on the hub's match cards (`HubBoard`, below); null leaves the hub's plain rows |
 
 ## Its rules: `GameModule` (steps 11, 12 and 15)

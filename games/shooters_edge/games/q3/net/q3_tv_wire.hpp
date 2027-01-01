@@ -25,6 +25,7 @@
 
 #include "gen3/oob.hpp"
 #include "gen3/tv_wire.hpp"
+#include "shooters_edge/games/q3/client/q3_metadata.hpp"
 #include "shooters_edge/games/q3/net/q3_tv.hpp"
 
 namespace shooters_edge::net {
@@ -33,11 +34,11 @@ inline constexpr int64_t kQ3WireKeyframeMs = ge::gen3::kWireKeyframeMs;
 inline constexpr int64_t kQ3WireBlockMs = ge::gen3::kWireBlockMs;
 using Q3TvWire = ge::gen3::TvWire;
 
-// The match whole, a block of its own begun; the header names the game "q3".
+// The match whole, a block of its own begun; the header names the game.
 inline void q3_tv_wire_keyframe(Q3TvWire& w, const Q3TvState& state, int64_t now_ms) {
   std::vector<uint8_t> bytes;
   q3_tv_write_keyframe(state, bytes);  // its lines told already, in the frames that brought them
-  ge::gen3::tv_wire_keyframe(w, "q3",
+  ge::gen3::tv_wire_keyframe(w, client::kQ3RecordedGame,
                              ge::gen3::packet_info_value(state.strings[kQ3CsServerInfo], "mapname"),
                              bytes, now_ms);
 }

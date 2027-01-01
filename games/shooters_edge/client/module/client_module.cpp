@@ -10,6 +10,12 @@
 
 namespace shooters_edge::client {
 
+const ClientModule* module_of_recordings(std::string_view game) {
+  for (const ClientModule* m : client_modules())
+    if (std::ranges::find(m->metadata_games, game) != m->metadata_games.end()) return m;
+  return nullptr;
+}
+
 const ClientModule* client_module(std::string_view id) {
   for (const ClientModule* m : client_modules())
     if (id == m->id) return m;

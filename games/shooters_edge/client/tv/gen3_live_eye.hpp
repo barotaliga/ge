@@ -37,16 +37,15 @@ struct Gen3LiveEye final : LiveEye {
   }
 };
 
-// An eye on `stream`, whose header names the game `variant` our server recorded it for; null for
+// An eye on `stream`, whose header names `game`; null for
 // any other stream. `C` as gen3/tv_demo.hpp takes it.
 template <class C>
-std::unique_ptr<LiveEye> gen3_live_eye(std::span<const uint8_t> stream, std::string_view variant) {
+std::unique_ptr<LiveEye> gen3_live_eye(std::span<const uint8_t> stream, std::string_view game) {
   ge::replay::StreamReader reader;
   std::string error;
   if (!ge::replay::read_stream_header(stream, reader, error)) return nullptr;
-  for (const auto& [key, value] : reader.header.meta)
-    if (key == "variant" && value == variant) return std::make_unique<Gen3LiveEye<C>>();
-  return nullptr;
+  if (reader.header.game != game) return nullptr;
+  return std::make_unique<Gen3LiveEye<C>>();
 }
 
 // `player`'s eye of the match in `replay` (-1: the lowest slot in it), as gen3_demo_eyes.hpp's

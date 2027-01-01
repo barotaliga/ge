@@ -206,8 +206,9 @@ struct ClientModule {
   // Its recordings read into the metadata standard, a reader for each kind that has one
   // (demo_metadata.hpp); listed by `demo_metadata_readers`.
   std::span<const ge::replay::metadata::DemoReader* const> metadata_readers = {};
-  // The games its recordings are of by the standard's names ("quake2"): a recording that describes
-  // itself is listed by its word alone when it names one of them.
+  // The games its recordings are of by the standard's names ("quake2"), as a replay file's header
+  // names them too: a recording that describes itself is listed by its word alone when it names one
+  // of them. Of two, the game played alone first and the one played over the network last.
   std::span<const std::string_view> metadata_games = {};
   // The game's own words for `d`, one of its recordings, whose file is called `name`.
   std::unique_ptr<DemoWords> (*metadata_words)(const Demo& d, std::string_view name) = nullptr;
@@ -432,6 +433,8 @@ std::vector<std::string> recording_extensions(std::vector<std::string> exts);
 
 // The rows SE_GAMES built (written at configure time from client_modules.cpp.in).
 std::span<const ClientModule* const> client_modules();
+// The module whose recordings are of `game` (`metadata_games`); null: none of this build's.
+const ClientModule* module_of_recordings(std::string_view game);
 // The row of the game `id`, or null when it is not in this build.
 const ClientModule* client_module(std::string_view id);
 // The first built row's campaigns (null: no built game plays one in the window).

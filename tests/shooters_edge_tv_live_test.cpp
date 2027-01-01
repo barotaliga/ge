@@ -31,7 +31,7 @@ std::vector<std::vector<uint8_t>> broadcast(int frames, int seconds) {
   const std::vector<uint8_t> demo =
       cl::write_client_demo(cl::loop_script("halls", {0, 0, 24}, 64, frames));
   ge::tv::GrowingFile b;
-  b.start(cl::kReplayGame);
+  b.start("quakeworld");
   b.clock(0);  // the broadcast's clock starts
   std::vector<std::vector<uint8_t>> out{b.output()};
   const size_t piece = demo.size() / static_cast<size_t>(seconds) + 1;

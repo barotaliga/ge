@@ -208,6 +208,7 @@ class DemoGather {
     std::string raw_name, raw_team;
     int32_t user = 0;
     bool spectator = false;
+    int old_ping = 0;  // told for the one who sat here before; 0 none
   };
 
   void look(Demo& d);
@@ -234,6 +235,11 @@ class DemoGather {
   std::vector<std::string> maps_;
   double level_s_ = 0;  // when the level began
   std::array<Seat, 32> seats_;
+  std::array<int, 32> sat_ = [] {  // who sat in each last, an index of `people`
+    std::array<int, 32> none;
+    none.fill(-1);
+    return none;
+  }();
   std::array<std::string, 8> partial_;  // each print level's line not ended yet
   std::vector<GatherMatch> matches_;
   bool running_ = false, waited_ = false, paused_ = false;

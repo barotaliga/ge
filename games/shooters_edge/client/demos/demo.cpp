@@ -148,10 +148,15 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
       bytes = std::move(plain);
       out.truncated = out.truncated || !cut.empty();
     } else {
+      ge::replay::StreamReader r;  // whole, but of a game this build has not?
+      std::string no_header;
+      const bool strange = ge::replay::read_stream_header(bytes, r, no_header) &&
+                           !r.header.game.empty() && module_of_recordings(r.header.game) == nullptr;
       // Not a recording packed whole: a match a server kept, when a module reads its game's.
       int taken = 0;
       for (const ClientModule* m : modules)
         if (taken == 0 && m->demo_unwrap != nullptr) taken = m->demo_unwrap(bytes, out, error);
+      if (taken <= 0) out.other_game = strange;
       if (taken < 0) return false;
       if (taken == 0) {
         error = "the replay file does not open: " + cut;

@@ -9,6 +9,7 @@
 
 #include "replay/metadata.hpp"
 #include "shooters_edge/classic/glyph_caption.hpp"
+#include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/net/qw_game_internal.hpp"
 #include "shooters_edge/games/q1/net/qw_stats.hpp"
 #include "shooters_edge/net/shared_masters.hpp"
@@ -390,7 +391,7 @@ bool match_report(void* g, ge::net::MatchReport& out) {
 // That match in the standard's words (docs/demo-metadata).
 void demo_game(const void* g, ge::replay::metadata::Demo& demo) {
   const std::string& folder = static_cast<const Game*>(g)->cfg.gamedir;
-  demo.game = "quakeworld";
+  demo.game = client::kQwRecordedGame;
   if (!folder.empty() && folder != "id1" && folder != "qw") demo.mod.emplace().id = folder;
 }
 
@@ -433,8 +434,8 @@ uint64_t hash(const void* g) {
   return game.coop ? coop_hash(*game.coop) : sv::rules_hash(*game.rules);
 }
 
-// The classic game the match is of (its content id): the hub's cards and its recordings' game.
-std::string variant(const void* g) {
+// The classic game the match is of (its content id): the hub's cards.
+std::string content_id(const void* g) {
   const sv::GameModule* gm = sv::rules_module(static_cast<const Game*>(g)->rules);
   return gm != nullptr ? gm->id : "q1";
 }
@@ -454,7 +455,7 @@ void fill_status(const void* g, ge::net::Status& st) {
   }
   if (const std::string mods = qw_mods_info(game.packages); !mods.empty())
     st.keys.emplace_back("*mods", mods);
-  st.keys.emplace_back("*game", variant(g));
+  st.keys.emplace_back("*game", content_id(g));
   if (!game.qw) return;
   status_players(*game.qw, st.players);
   if (number("teamplay") == 0) return;
@@ -628,7 +629,8 @@ gs::ServerGame make() {
   g.fill_status = fill_status;
   g.rule_now = rule_now;
   g.configured = configured;
-  g.variant = variant;
+  g.recorded_game = [](const void*) { return std::string(client::kQwRecordedGame); };
+  g.plays_recording_of = [](std::string_view word) { return word == client::kQwRecordedGame; };
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;

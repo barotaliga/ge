@@ -406,6 +406,7 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.keys_read = nullptr;
   replays_reset(p.replays);
   together_reset(p.together);
+  p.scans++;
   const bool ok = scan_demo(t.start, p.scan, error);
   if (!ok) p.scan = DemoScan{};
   return ok;
@@ -438,6 +439,7 @@ void series_entry_begun(DemoPlayback& p, Timedemo& t, std::vector<std::string>& 
   p.keys_read = nullptr;
   replays_reset(p.replays);
   std::string error;
+  p.scans++;
   if (!scan_demo(t.start, p.scan, error)) p.scan = DemoScan{};
 }
 

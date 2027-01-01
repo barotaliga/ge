@@ -10,7 +10,7 @@
 // (dialled again, a recording round again) and every `kWireKeyframeMs`, so a window joining
 // late starts at most that far back. A block is a second of the node's clock.
 //
-//   tv_wire_keyframe(w, variant, map, keyframe, now_ms)  the match whole, a block of its own begins
+//   tv_wire_keyframe(w, game, map, keyframe, now_ms)  the match whole, a block of its own begins
 //   tv_wire_due(w, now_ms)                         a keyframe is due before the next frame
 //   tv_wire_frame(w, frame, now_ms)             a frame shown, as the source wrote it
 //   tv_wire_tick(w, now_ms)                     a block whose second is up, closed
@@ -18,7 +18,7 @@
 //
 // ge:summary A TV node rewrites what its face shows as a broadcast on the engine's TV wire
 // ge:keywords tv wire relay broadcast replay-file keyframe block se-tv own-viewers engine-wire
-// ge:keywords tv_wire_keyframe tv_wire_frame tv_wire_tick tv_wire_fresh variant
+// ge:keywords tv_wire_keyframe tv_wire_frame tv_wire_tick tv_wire_fresh
 // ge:skill gen3 net replay
 // ge:test tests/gen3_tv_test.cpp
 #pragma once
@@ -49,9 +49,9 @@ struct TvWire {
 };
 
 // The match whole (a keyframe with no lines: they were told in the frames that brought them), a
-// block of its own begun; the first one writes the header, the game named by `variant` and its
+// block of its own begun; the first one writes the header, the game named by `game` and its
 // level by `map`.
-void tv_wire_keyframe(TvWire& w, std::string_view variant, std::string_view map,
+void tv_wire_keyframe(TvWire& w, std::string_view game, std::string_view map,
                       std::span<const uint8_t> keyframe, int64_t now_ms);
 // A keyframe is due (the match before the next frame is to be written whole first).
 bool tv_wire_due(const TvWire& w, int64_t now_ms);

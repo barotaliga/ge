@@ -62,8 +62,10 @@ struct TvWaitingScreen::Drawn {
     header_read = true;
     ge::replay::StreamReader reader;
     std::string error;
-    if (ge::replay::read_stream_header(watch.stream, reader, error))
-      read(files, adapter_of(reader.header.game));
+    if (!ge::replay::read_stream_header(watch.stream, reader, error)) return;
+    if (const ClientModule* m = module_of_recordings(reader.header.game);
+        m != nullptr && m->adapter != nullptr)
+      read(files, m->adapter());
   }
 };
 

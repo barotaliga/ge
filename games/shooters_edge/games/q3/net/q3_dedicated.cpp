@@ -238,7 +238,6 @@ const char* mode_of(int32_t game_type) {
 }
 
 // Every match here is of Quake III: the hub files its recordings under it.
-std::string variant(const void*) { return "q3"; }
 
 // The core's settings moved while the server runs: the ones the match reads of them, in force at
 // once and told to the clients. The rules' own came line by line (console_line).
@@ -342,7 +341,7 @@ bool match_report(void* game, ge::net::MatchReport& out) {
 // medals and the captures the players' states count, for the players the report named.
 void demo_game(const void* game, ge::replay::metadata::Demo& demo) {
   const Game& g = of(game);
-  demo.game = "quake3";
+  demo.game = client::kQ3RecordedGame;
   if (!g.mod.empty()) demo.mod.emplace().id = g.mod;
 }
 
@@ -498,7 +497,8 @@ const gs::ServerGame& make() {
     s.rule_now = rule_now;
     s.configured = configured;
     s.default_timeout_s = 200;
-    s.variant = variant;
+    s.recorded_game = [](const void*) { return std::string(client::kQ3RecordedGame); };
+    s.plays_recording_of = [](std::string_view word) { return word == client::kQ3RecordedGame; };
     s.serve = serve;
     s.net_frame = net_frame;
     s.native_node = [](void* g) -> ge::net::Node* {
