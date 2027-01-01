@@ -3,8 +3,8 @@
 #   - every tool-specific guidance file is a symlink onto AGENTS.md, and every
 #     tool skills dir a symlink onto .agents/skills — one source, no drift;
 #   - every skill dir has a SKILL.md whose front-matter `name` is its dir;
-#   - every skill is routed from AGENTS.md and listed in .agents/skills/README.md,
-#     and nothing is routed that does not exist;
+#   - AGENTS.md lists every skill and every doc and nothing that does not exist, and stays short;
+#   - docs/tree.md's rows say what a directory is for in one short line;
 #   - no source file passes the 2000-line cap, and one past 1000 lines is warned about (both name the split-big-files skill);
 #   - every source file carries its ge: tag block (docs/index.md is written)
 #     (tools/agents-index.mjs), and every lesson fragment is well formed
@@ -51,20 +51,28 @@ for dir in .agents/skills/*/; do
   [[ "$got" == "$name" ]] || err "$file: name '$got' != dir '$name'"
   grep -q '^description: ' "$file" || err "$file: no description"
   [[ -d "$dir/.lessons" ]] || err "$dir.lessons/ missing"
-  grep -q "\`$name\`" AGENTS.md || err "skill '$name' is not routed from AGENTS.md"
-  grep -q "\`$name\`" .agents/skills/README.md || err "skill '$name' is not in .agents/skills/README.md"
+  grep -q "^- \`$name\`: " AGENTS.md || err "skill '$name' is not in AGENTS.md § Skills: add a line, - \`$name\`: when to load it, in a few words"
 done
 
-# Every skill named in AGENTS.md's Skills table exists.
+# Every skill listed in AGENTS.md exists.
 while read -r name; do
-  [[ -d ".agents/skills/$name" ]] || err "AGENTS.md routes '$name' but .agents/skills/$name does not exist"
-done < <(sed -n '/^## Skills/,/^## /p' AGENTS.md | grep -o '^| `[a-z0-9-]*`' | tr -d '|` ')
+  [[ -d ".agents/skills/$name" ]] || err "AGENTS.md lists the skill '$name' but .agents/skills/$name does not exist"
+done < <(sed -n '/^## Skills/,/^## Docs/p' AGENTS.md | sed -n 's/^- `\([a-z0-9-]*\)`.*/\1/p')
 
-# AGENTS.md's "Where things live" rows stay short and name directories, not files, so parallel
-# pull requests do not all edit them: a file's entry is its own ge:summary.
+# AGENTS.md is read whole by every session, so it stays short: how to do a thing is a skill's.
+size=$(wc -c < AGENTS.md)
+(( size <= 14000 )) || err "AGENTS.md is $size bytes (cap 14000, it is read by every session): move the how-to into the skill that owns it, a directory's row into docs/tree.md"
+
+# Every doc is in AGENTS.md's index.
+while read -r f; do
+  grep -q "($f)" AGENTS.md || err "$f is not in AGENTS.md § Docs: add it to the row of its subject"
+done < <(git ls-files --cached --others --exclude-standard 'docs/*.md' | grep -E '^docs/([^/]*|[^/]*/README)\.md$' | grep -v '^docs/goals/')
+
+# docs/tree.md's rows stay short and name directories, not files, so parallel pull requests do not
+# all edit them: a file's entry is its own ge:summary.
 while read -r row; do
-  err "AGENTS.md's Where things live row is ${#row} characters (cap 240): say what the directory is for, not its files (their ge:summary is their entry): ${row:0:60}..."
-done < <(sed -n '/^## Where things live/,/^### /p' AGENTS.md | grep '^| `' | awk 'length > 240')
+  err "docs/tree.md's row is ${#row} characters (cap 240): say what the directory is for, not its files (their ge:summary is their entry): ${row:0:60}..."
+done < <(grep '^| `' docs/tree.md | awk 'length > 240')
 
 while read -r f; do
   n=$(wc -l < "$f")

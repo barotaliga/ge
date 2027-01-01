@@ -1,5 +1,5 @@
 // THE DISCOVERY INDEX. Every source file carries a `ge:` tag block in its leading comment
-// (AGENTS.md § Finding things; the `write-code` skill owns the format). This script reads
+// (docs/tree.md § Finding things; the `write-code` skill owns the format). This script reads
 // those blocks, checks them, writes docs/index.md from them, and answers keyword queries
 // across the files, the skills, the skills' lessons and the porting map in one pass. It also
 // holds the CLEAN-SLATE rule (AGENTS.md § Rules for every task): outside the porting working

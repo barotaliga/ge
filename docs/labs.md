@@ -81,8 +81,8 @@ passes, with the same digest.
 Some things can only be measured on the secondary machine, an Apple-silicon Mac: real GPU
 timings, Metal-specific behaviour and the feel of the frame pacing on a real display. A lab
 that needs it says so in its `question`, keeps a smoke mode that still runs on Linux (at the
-least its CPU half), and its hardware runs follow `AGENTS.md`'s rule for work that needs the
-Mac. That rule applies only when Linux cannot answer the question, never because the Mac
+least its CPU half), and its hardware runs follow the rule for work that needs the
+Mac (`start-work` skill § 0). That rule applies only when Linux cannot answer the question, never because the Mac
 would answer it faster.
 
 ## Running labs

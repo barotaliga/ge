@@ -216,8 +216,7 @@ One direction of dependency, held by `tools/check-agents.sh` once each layer exi
   `<cmath>` transcendental, `core::Rng` only), because its digest is checked on every CI row.
 - **`tools/`**: the structure checks and the index. The headless `sim` CLI is Fall Line's
   `sim` lab (`make sim`), and level-map pictures are the `level` lab's. Tools may include anything, and nothing includes a tool.
-- **`porting/`**: the WORKING area, deleted when porting ends (`AGENTS.md` § The working
-  area): the porting guide and map, and the generators of the golden tables. Nothing
+- **`porting/`**: the WORKING area, deleted when porting ends (`docs/tree.md`): the porting guide and map, and the generators of the golden tables. Nothing
   outside it includes or names anything in it but the `make golden` targets.
 - **`tests/`**: one file and one CTest case per topic, one executable per module (`tests_<group>`).
 
@@ -337,7 +336,7 @@ The simulation never sees the frame rate, and the renderer never writes `GameSta
 - **Every number has a unit in its name or its comment** (`speed_mps`, `cell_m`), and
   every tuning number lives in its `defs/` table.
 - **Stated once.** Each answer (the sign conventions, what the snow does, which
-  generator built a map) is written in one function, and `AGENTS.md` lists where.
+  generator built a map) is written in one function, and `docs/tree.md` § Stated once lists where.
   A second copy is a bug.
 - **One name for a module everywhere.** `games/fall_line/kits/mountain/mapgen/forest.{hpp,cpp}`, its
   test `tests/mountain_forest_test.cpp`, its golden `tests/golden/mountain_forest.txt`.

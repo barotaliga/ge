@@ -122,6 +122,21 @@ would reach them at every turn. Opening their code for MPL work is still the rul
 you, and by `make gpl-audit` behind you. `node tools/licence-guard.mjs tree <path>` says which
 GPL tree a path is in and why; `selftest` (in `make agents-check`) holds the cases.
 
+**The tiers.** MPL-2.0 (the engine, Fall Line, the genre plugins but `shooter`, the tools and docs) is below
+GPL-2.0-or-later (the classic formats, the move, the shooter and its kits, Shooter's Edge, the bots), which is below
+GPL-3.0-or-later (a game module whose source is under version 3). A file never includes one of a higher tier, and a game
+module never includes another module (`tools/check-plugins.mjs`); a game goes out under the highest tier it builds
+(`cmake/Licence.cmake`, `BUILD-LICENCE.txt`). A new directory is MPL unless it holds a `LICENSE.md`.
+
+**GPL source is read for GPL code.** Code for a GPL directory may be written by opening, searching and running source its
+tier can take (GPL-2.0-or-later: the classic games' and community clients' "version 2 or any later version", and
+permissive code; GPL-3.0-or-later also version 3, in its own module only). What is written is the behaviour in our own split, order,
+names and data. Data a format or a protocol fixes (a checksum's table, a wire's layout) keeps its origin's copyright line in
+the file's header beside ours; no routine is carried over. Everything else (GPL source for MPL code, the Quake 4 SDK,
+unRAR, GPLv2-only or unlicensed code, version 3 for anything below its tier) goes through the clean room.
+
+**End the git commands of a fenced session** with `-- . ':!games/shooters_edge/games/rtcw' ':!bot/rtcw' ':!tests/rtcw_*'`.
+
 ## 1. The gate: `tools/lift.mjs plan`
 
 Before the first edit, and before you open the code that moves:
@@ -156,7 +171,7 @@ a clean room.
 ## 2. The direct lift
 
 1. `git mv` the files and follow the `plugins` skill's § Move code between homes (includes,
-   namespaces, tags, AGENTS.md's table, the threads that edit them).
+   namespaces, tags, `docs/tree.md`'s table, the threads that edit them).
 2. Keep every copyright line the gate printed, in each file that carried it.
 3. A move changes no bits: every golden and every lab digest passes unchanged
    (`labs <id> --smoke --check-digests=tests/digests`). Change behaviour in a later PR.

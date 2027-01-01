@@ -9,7 +9,7 @@
 # (cmake/Packaging.cmake) and installs the headers of exported modules only,
 # tools/check-plugins.mjs knows which directory builds into which target, and
 # tools/check-libm.sh which directories are simulation code. So a new module is a new directory
-# with a module.cmake (and its AGENTS.md row), and no shared file is edited: parallel pull
+# with a module.cmake (and its row in docs/tree.md), and no shared file is edited: parallel pull
 # requests adding modules do not conflict.
 #
 #   ge_module(<target> [EXPORT <name>] [DIRS <dir>...] [SIMULATION] [OPT_IN])

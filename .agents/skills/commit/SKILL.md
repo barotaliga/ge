@@ -59,6 +59,10 @@ squash-merged). The body contains:
   `docs/porting/features.md`, in this PR: what it is, where it lives, what a new game hands in
   ("nothing" is an answer), how to see it working. Every game already in is connected, or named
   under Gaps there. Without the row the feature is not done and its milestone is not `done`.
+- **ge wishlist**: the `ge` command or flag that would have made this easier, what it would answer and the steps it would
+  have saved (`ge help` and the open rows first). A wish that recurs is a line in `docs/goals/ge-backlog.md`.
+- **Pictures** of anything a player sees: a lab's shots, before and after side by side, on the page `ge lab publish <id>
+  --before=before` writes, linked from here.
 - **Next step**: the next open row.
 
 ## 5. Green, then merge

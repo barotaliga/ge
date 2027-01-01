@@ -23,7 +23,7 @@ golden`, which regenerates the committed tables in `tests/golden/`.
 
 **When porting ends**: confirm no file outside `porting/` and the `port` skill names
 anything in here but `make golden`, delete `porting/` and `.agents/skills/port-module/`, drop the
-`port` rows from AGENTS.md and `.agents/skills/README.md`, and remove `porting/` and the
+`port` lines from AGENTS.md and `docs/tree.md`, and remove `porting/` and the
 `port` skill from `WORKING` in `tools/agents-index.mjs`. The golden tables stay: they are
 the engine's own record of its bits.
 
