@@ -186,6 +186,9 @@ class GameScreen {
     (void)dl, (void)over, (void)width, (void)height;
     return false;
   }
+  // Where on its screen a game's own crosshair stands, px; none: in the middle. An upright video
+  // (demo_upright.hpp) draws the HUD on a small screen whose middle is not the picture's.
+  std::optional<ge::ui::Vec2> aim_at;
   // The places the player muted in the match played here, a bit each (`Listen::muted`): the window
   // sets it, and a game whose scoreboard is its own marks them (draw_listen).
   uint32_t muted = 0;

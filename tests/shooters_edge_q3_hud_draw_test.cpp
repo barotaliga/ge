@@ -107,6 +107,19 @@ TEST(a_wide_screen_keeps_the_field_s_shape_each_op_held_to_its_edge) {
   CHECK(dl.cmds()[3].box.rect.y == 900 && dl.cmds()[3].box.rect.h == 60);  // its own height
 }
 
+// An upright video draws the HUD on a small screen whose middle is not where the eye looks.
+TEST(the_crosshair_stands_where_the_screen_says_the_eye_looks) {
+  auto art = art_with({{"icons/quad", 64}});
+  std::vector<hud::Q3HudOp> ops{op(Kind::picture, 308, 228, 24, 24)};
+  ops[0].name = "icons/quad", ops[0].square = true;
+  art.aim_at = ui::Vec2{400, 500};
+  ui::DrawList dl;
+  dl.begin(640, 960);
+  client::draw_q3_hud(dl, art, ops, 640, 960);
+  const ui::Rect at = dl.cmds()[0].box.rect;
+  CHECK(at.w == 24 && at.x == 388 && at.y == 488);
+}
+
 // crosshair_image: the player's own picture stands for every mark, over another game's too.
 TEST(the_players_own_crosshair_picture_stands_for_every_mark) {
   client::Q3HudArt art;
