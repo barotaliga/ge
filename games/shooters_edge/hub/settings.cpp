@@ -55,7 +55,7 @@ void fill_page_settings(ge::hub::HubSpec& s) {
 
   row = {};
   row.name = "vid_classic", row.label = "Classic look", row.kind = Row::Kind::toggle;
-  row.about = "Each game as it first looked, with its own crosshair.";
+  row.about = "Each game as it first looked: its own crosshair, nothing upscaled.";
   row.along = {{.when = "1", .name = "r_quality", .value = "0", .was = ""},
                {.when = "0",
                 .name = "r_quality",
