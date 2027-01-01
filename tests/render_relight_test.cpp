@@ -531,6 +531,46 @@ TEST(a_pair_holds_its_figure_in_its_tile) {
 
 // A figure stands between the lamp and another: the second is dark, and lit as if it stood alone
 // where it takes no shadow from the figures.
+// A gun's flash 0.65 m from the middle of a player whose round is 1 m: it throws his shadow, his
+// head and feet in the tile. From within his body a lamp throws none.
+TEST(a_lamp_inside_a_figures_round_casts_until_it_is_in_the_body) {
+  auto d = ge::test::test_device();
+  if (!d) return;
+  World w;
+  CHECK(make(*d, w));
+  const auto pairs = [&](double off) {
+    b::Light flash;
+    flash.pos[0] = 1 + off;
+    flash.pos[1] = 1;
+    flash.pos[2] = -1;
+    for (double& c : flash.colour) c = 20;
+    flash.reach = 5;
+    r::RelightFigure f;
+    f.centre[0] = 1, f.centre[1] = 1, f.centre[2] = -1;
+    f.radius = 1;
+    w.rec.begin_frame(*d);
+    r::prepare_relight(*d, w.relight, std::vector<b::Light>{flash},
+                       std::vector<r::RelightFigure>{f});
+    std::vector<r::RelightPair> of;
+    for (const r::RelightPair& p : w.relight.pairs)
+      if (std::fabs(double{p.eye[0]} - flash.pos[0]) < 1e-4) of.push_back(p);
+    return of;
+  };
+  CHECK(pairs(0.1).empty());
+  const std::vector<r::RelightPair> flash = pairs(0.65);
+  CHECK(flash.size() == 1);
+  if (flash.size() != 1) return;
+  for (const float up : {-0.95f, 0.0f, 0.95f}) {
+    const float at[3] = {1, 1 + up, -1};
+    float c[4];
+    for (size_t row = 0; row < 4; row++)
+      c[row] = flash[0].view[row] * at[0] + flash[0].view[4 + row] * at[1] +
+               flash[0].view[8 + row] * at[2] + flash[0].view[12 + row];
+    CHECK(c[3] > 0 && std::fabs(c[0]) < c[3] && std::fabs(c[1]) < c[3]);
+    CHECK(c[2] > 0 && c[2] < c[3]);
+  }
+}
+
 TEST(a_figure_behind_another_is_dark_unless_it_takes_no_shadow) {
   auto d = ge::test::test_device();
   if (!d) return;
@@ -651,10 +691,13 @@ TEST(a_figure_behind_another_is_dark_unless_it_takes_no_shadow) {
     const auto* px = static_cast<const float*>(back.GetConstMappedRange(0, bd.size));
     return double{px[4 * 64 + 4 * 4]};  // the middle's red
   };
-  const double alone = lit(false, true), dark = lit(true, true), free = lit(true, false);
-  CHECK_MSG(alone > 0.5, "alone it holds " + std::to_string(alone));
-  CHECK_MSG(dark < alone * 0.01, "behind the other it holds " + std::to_string(dark));
-  CHECK_MSG(near(free, alone, alone * 1e-4), "unshaded it holds " + std::to_string(free));
+  for (const float round : {0.35f, 1.5f}) {  // the lamp outside the first's round, and inside it
+    two[0].radius = round;
+    const double alone = lit(false, true), dark = lit(true, true), free = lit(true, false);
+    CHECK_MSG(alone > 0.5, "alone it holds " + std::to_string(alone));
+    CHECK_MSG(dark < alone * 0.01, "behind the other it holds " + std::to_string(dark));
+    CHECK_MSG(near(free, alone, alone * 1e-4), "unshaded it holds " + std::to_string(free));
+  }
   CHECK(d->errors.load() == 0u);
 }
 

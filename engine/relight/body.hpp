@@ -70,7 +70,8 @@ struct BodySpec {
 
 // What stands within `radius` of `centre` (m), the upright half height `half` of it, lit by the
 // scene's lamps at their `levels` (empty: all 1) and by the moving `guests`. `tree` is the scene's
-// (bake::build_bvh); a face of the scene that takes no light sends back its own `emit`.
+// (bake::build_bvh); a face of the scene that takes no light sends back its own `emit`. The two
+// strongest guests are named before a still lamp is, so what flies by throws the figure's shadow.
 BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::Bvh& tree,
                      const double centre[3], double half, std::span<const float> levels,
                      std::span<const bake::Light> guests, const BodySpec& spec = {},

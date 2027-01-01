@@ -65,8 +65,9 @@ struct RelightSettings {
   double stale = 0.02;  // a tile asks a guest again when it has gone this share of its distance
   bool bounce = true;   // the live bounce
   uint32_t pairs_a_figure = 3;  // the lamps that shade a figure most, those fading out beside
-  float bright = 1;             // the field's light times this is shown, over the frame's white
-  float dark = 0;  // light worth nothing is shown up to 1 + this stronger, light near white not
+  // (with three or more, the guests have `kRelightMoving` places of their own besides)
+  float bright = 1;  // the field's light times this is shown, over the frame's white
+  float dark = 0;    // light worth nothing is shown up to 1 + this stronger, light near white not
   bool still_view = false;  // `Relight::still_group` is kept up, a small write a frame
 };
 
