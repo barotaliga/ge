@@ -145,13 +145,13 @@ tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}
 .act{display:flex;gap:8px;align-items:center;margin:12px 16px;flex-wrap:wrap}
-.btn,form.search button:not(.pick),.acct button:not(.pick){display:inline-block;padding:8px 14px;border-radius:10px;
+.btn,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){display:inline-block;padding:8px 14px;border-radius:10px;
 background:var(--panel2);color:var(--ink);border:1px solid var(--line);font:600 13px/1 var(--display);
 text-transform:uppercase;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
 .btn:hover{text-decoration:none;border-color:var(--accent);color:var(--accent)}
-.btn.watch,.btn.play,form.search button:not(.pick),.acct button:not(.pick){background:var(--accent);color:var(--accent-ink);
+.btn.watch,.btn.play,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){background:var(--accent);color:var(--accent-ink);
 border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
-.btn.watch:hover,.btn.play:hover,form.search button:not(.pick):hover,.acct button:not(.pick):hover{filter:brightness(1.08);
+.btn.watch:hover,.btn.play:hover,form.search button:where(:not(.pick)):hover,.acct button:where(:not(.pick)):hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
 .plays,.sizes{display:flex;gap:inherit}
@@ -330,7 +330,7 @@ ul.legend{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0}
 main.acct{max-width:640px}.acct form{display:grid;gap:12px;max-width:420px;margin:10px 0 22px;
 background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
 box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-size:14px}
-.acct button:not(.pick){justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
+.acct button:where(:not(.pick)){justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
 /* the visitor's settings */

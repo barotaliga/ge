@@ -700,6 +700,11 @@ rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
   am put to 1, put that one to 0", "when I am put to anything but 0, put that one to 0", and, with
   `was`, only if the other stood at that value.
 
+- **A row another turns off** (`HubSetting::off_by`) is dimmed while that toggle is on, says so, and
+  keeps its own value, which is back in use the moment the toggle goes off.
+- **A row picked by pictures** (`HubSetting::pictures`) opens a window over the page with a card for
+  each choice (§ The pages' controls).
+
 | From the page | In the game (`web/browser.hpp`) |
 | --- | --- |
 | The config, as the game starts | `page_config`: run once through the console after the defaults; a name the game lacks is passed over |
@@ -710,6 +715,27 @@ rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
 A game that makes finer files has one row more, the first: Upscaled graphics (§ Finer files). It is no
 line of the config but the browser's own choice, and a page open in another tab follows it at once.
 A game with neither has no Settings page, and a button with no line is not shown.
+
+## The pages' controls
+
+Every slider, checkbox and dropdown of the hub is drawn in the page's own look
+(`engine/hub/controls.hpp`), the same in Chrome, Firefox and Safari. A page writes the plain HTML
+element and nothing else; `html()` links `/controls.js` on a page that has one that needs it.
+
+| What | How |
+| --- | --- |
+| Slider, checkbox | The browser's own element with its drawing turned off: keys, touch and a screen reader work as ever |
+| Dropdown | The `<select>` stays as the value (a form sends it, a script sets it and hears `input` and `change`); its face is a button and the page's own list, with the keys a select has (arrows, Home, End, letters, Enter, Escape) |
+| Dimmed | `disabled` on the element, at any time |
+| A window over the page | `window_html`, a `<dialog>`; `data-window="<id>"` on a button opens it, on a select makes it the list |
+
+**Picked by its picture** (`engine/hub/pick_window.hpp`): a choice row with `pictures` shows what each
+choice looks like in the game the visitor came from (the Settings button on a picture links
+`/settings?game=<id>`), else in the first of the row's games this hub has files of. The game gives
+`HubSpec::setting_pictures`: `key`, a digest of all that draws a picture ("" when there is none), and
+`draw`. The hub asks for each once, on a worker, never beside a map's still, and keeps it as a PNG in
+`<stills>/settings/<game>/`. `/pick/<game>/<setting>/<value>.png` answers 202 until it is made. A
+choice without a picture is a card with its name.
 
 ## Finer files
 

@@ -191,6 +191,8 @@ These reach a game by themselves once the steps before them are done. Open each 
   see it: `secli install-skills --path=<an empty folder>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
+- The hub's own sliders, checkboxes and dropdowns (M226); a game's choices picked by their pictures
+  come with its rows (`HubSpec::setting_pictures`).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the

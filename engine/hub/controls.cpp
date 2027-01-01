@@ -45,9 +45,9 @@ background:var(--panel);color:var(--ink);border:1px solid var(--rail);border-rad
 box-shadow:0 18px 50px -12px rgba(0,0,0,.7);font-size:15px}
 .picks li{padding:8px 30px 8px 10px;border-radius:6px;cursor:pointer;min-height:1.45em;overflow-wrap:anywhere;position:relative}
 .picks li.at{background:color-mix(in srgb,var(--accent) 22%,transparent)}
-.picks li[aria-selected=true]{color:var(--accent);font-weight:600}
+.picks li[aria-selected=true]{font-weight:600}
 .picks li[aria-selected=true]::after{content:"";position:absolute;right:12px;top:50%;width:5px;height:10px;margin-top:-8px;
-border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
 :is(input,select,.pick):disabled{cursor:not-allowed}
 .prefs label:has([data-name]:disabled){color:var(--dim);cursor:not-allowed}
 .prefs label:has([data-name]:disabled)>:not(span),:is(input,.pick):disabled:not(.prefs *){opacity:.38;filter:grayscale(1)}
@@ -80,6 +80,9 @@ top:calc(50% - 30px);border-radius:50%;border:3px solid #fff3;border-top-color:#
 .skin :is(input[type=checkbox],.pick,.picks,.picks li,.choice),.skin dialog.window{border-radius:0}
 .skin input[type=range]{--thumb:12px}.skin input[type=range]::-webkit-slider-thumb{border-radius:0;height:18px;margin-top:-7px}
 .skin input[type=range]::-moz-range-thumb{border-radius:0;height:18px}
+/* the volume, white on the picture */
+.tools .sound input::-webkit-slider-thumb{height:12px;margin-top:-4px;border-radius:50%}
+.tools .sound input::-moz-range-thumb{height:12px;border-radius:50%}
 @media (prefers-reduced-motion:reduce){.choice .look::after{animation:none!important}}
 @media (forced-colors:active){input[type=range],input[type=checkbox]{-webkit-appearance:auto;appearance:auto}
 input[type=checkbox]::before{display:none}.picks li.at{outline:2px solid Highlight}.choice:has(:checked){outline:3px solid Highlight}}
