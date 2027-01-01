@@ -133,6 +133,11 @@ TEST(a_joins_packets_and_frames_fill_the_rings) {
   CHECK(feed.memory.frames[0] == -50);  // one snapshot's time behind it as it comes
   feed.frame(net, 1050, true, 5.12);    // the next is 20 ms late
   CHECK(feed.memory.snapshot_count == 2 && feed.memory.frames[1] == 20);
+  ge::hud::net_choked(net, 1);  // the wait is told of the packet after it: no snapshot of its own
+  ge::hud::net_arrived(net, 62);
+  feed.frame(net, 1100, true, 5.125);
+  CHECK(feed.memory.snapshot_count == 3 && feed.memory.snapshots[2] == 62);
+  CHECK(feed.memory.held_back[2]);
   feed.frame({}, 1050, false, 5.13);  // another join's history: begun again
   CHECK(feed.memory.snapshot_count == 0 && feed.memory.frame_count == 1);
 }
