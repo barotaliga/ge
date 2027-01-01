@@ -55,6 +55,26 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
   if (c.cvars().find("hud_style") != nullptr)
     hud::add_game_look(c.cvars(), "Return to Castle Wolfenstein", true);
   if (b.sbar_fill != nullptr) *b.sbar_fill = 0;  // Quake's tiles beside its status bar set aside
+  if (b.crosshair != nullptr) {
+    std::ranges::fill(b.crosshair->shade, 1);
+    b.crosshair->by_health = false;
+    // A shared crosshair pasted in shows its own colour, and a crosshair put away comes back.
+    b.crosshair->plain_colour = [vars = &c.cvars()] {
+      const auto put = [vars](const char* name, const char* to) {
+        vars->set(name, to, ge::console::Source::local);
+      };
+      put("cg_crosshairHealth", "0");
+      if (const auto* shown = vars->find("cg_drawCrosshair");
+          shown != nullptr && shown->number == 0)
+        put("cg_drawCrosshair", shown->fallback.c_str());
+    };
+  }
+  if (b.controls != nullptr) {
+    // A move or turn key counts for the share of the frame it was held, so a tap shorter than a
+    // frame moves by its length; the mouse's acceleration goes by the frame's whole milliseconds.
+    b.controls->held_parts = true;
+    b.controls->mouse.rule = ge::shooter::AccelRule::per_whole_ms;
+  }
   add_gen3_join_cvars(c);
   add_gen3_predict_cvars(c);
   net::add_rtcw_list_cvars(c.cvars());

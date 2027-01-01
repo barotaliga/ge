@@ -85,6 +85,11 @@ struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
 template <RtcwRelease kRelease>
 void rtcw_ahead_told(RtcwAhead<kRelease>& p, std::span<const std::string> strings);
 
+// The body alone moved by one command through `p.solids`, which must be set.
+template <RtcwRelease kRelease>
+void rtcw_ahead_body(RtcwAhead<kRelease>& p, ge::classic::RtcwPlayerState& ps,
+                     ge::classic::RtcwMoveKeep& keep, const ge::classic::RtcwCommand& command);
+
 // One drawn frame of it (gen3's `run_ahead_step`).
 template <RtcwRelease kRelease>
 bool rtcw_ahead_step(RtcwAhead<kRelease>& p, const typename RtcwAheadGame<kRelease>::End& end,

@@ -27,6 +27,7 @@
 #include "shooters_edge/games/rtcw/net/rtcw_tv_node.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/games/rtcw/server/rtcw_game_camera.hpp"
+#include "shooters_edge/games/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -71,8 +72,7 @@ constexpr void unanswered(Answer (*&question)(Asked...)) {
   question = [](Asked...) -> Answer { return Answer(); };
 }
 
-// What the campaign has none of: a microphone, a watcher's seat, weapon words of
-// its own.
+// What the game has none of: a microphone, weapon words of its own.
 constexpr void answer_nothing(NetModule& m) {
   unanswered(m.weapon_command);
   unanswered(m.remote_commands);
@@ -80,7 +80,6 @@ constexpr void answer_nothing(NetModule& m) {
   unanswered(m.remote_frame);
   unanswered(m.remote_teleporters);
   unanswered(m.remote_live_mic);
-  unanswered(m.remote_spectator);
 }
 
 // The player of the window that hosts the game, in the rules the server runs (a recording of the
@@ -91,22 +90,56 @@ int own_slot(const Remote& r) {
   });
 }
 
+// He watches: another player's eyes, or flying free before he takes a side.
+bool on_spectator(const Remote& r) {
+  return rtcw_joined(rtcw_remote(r), [](const auto& q) {
+    if (!q.join || q.join->end.snapshots == 0) return false;
+    const auto& me = q.join->end.stream.newest.player;
+    return (me.move_flags & ge::classic::kRtcwFlagFollow) != 0 ||
+           me.move_type == ge::classic::kRtcwMoveSpectator;
+  });
+}
+
+bool counts_down(const server::RtcwGameRules& rules) {
+  return !rules.game.single() && rules.rounds.stage == server::RtcwStage::kCounting;
+}
+
 // A level that waits behind its briefing or shows a scene has him in it, but nothing he does moves
-// him yet.
+// him yet. While a match counts down to its start the page to pick a side stands over him, and the
+// start puts everyone back.
 bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
   const server::RtcwGameRules& rules = rtcw_server_rules(served);
   const client::RtcwDemoView* const seen = client::rtcw_demo_view(r.demo.state);
   if ((seen != nullptr && seen->waits) || server::rtcw_watches(rules)) return false;
-  return server::rtcw_place_of(rules, own_slot(r), out);
+  if (counts_down(rules)) return false;
+  if (!server::rtcw_place_of(rules, own_slot(r), out)) return false;
+  // The server runs his last command a picture later. A recording played back command by command
+  // is held against where that command brings him: the run ahead has it already.
+  if (r.by_picture && r.predicted)
+    rtcw_joined(rtcw_remote(r), [&out](const auto& q) {
+      const auto& ahead = q.ahead.state;
+      out.origin = {ahead.origin[0], ahead.origin[1], ahead.origin[2]};
+      out.velocity = {ahead.velocity[0], ahead.velocity[1], ahead.velocity[2]};
+    });
+  return true;
 }
 
 bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
-  return server::rtcw_stand_player(rtcw_server_rules(served), own_slot(r), at);
+  server::RtcwGameRules& rules = rtcw_server_rules(served);
+  const int slot = own_slot(r);
+  if (!server::rtcw_stand_player(rules, slot, at)) return false;
+  // What he was sent to do before he stood here is not done here: his first step is the
+  // recording's own.
+  const int32_t sent = rtcw_joined(rtcw_remote(r), [](const auto& q) { return q.move_time; });
+  int32_t& done = rules.game.clients[size_t(slot)].command_time;
+  done = std::max(done, sent);
+  return true;
 }
 
-// The briefing left, then the scene the level opens with cut short; in a match, the side, class and
-// weapon the recording was made with taken. Asked for again each second: a level's script gets that
-// long to set it up and may let a scene's start be seen first, a match may have no room yet.
+// The briefing left, then the scene the level opens with cut short; in a match, its count to the
+// start cut short, then the side, class and weapon the recording was made with taken. Asked for
+// again each second: a level's script gets that long to set it up and may let a scene's start be
+// seen first, a match may have no room yet.
 void serve_past_opening(const Remote& r, void* served) {
   constexpr int32_t kAskMs = 1000;
   server::RtcwGameRules& rules = rtcw_server_rules(served);
@@ -120,13 +153,18 @@ void serve_past_opening(const Remote& r, void* served) {
       !rules.game.single() && side != server::kRtcwTeamAxis && side != server::kRtcwTeamAllies;
   const int32_t now = rules.game.level_time;
   int32_t& next = rtcw_remote(r).past_opening_at;
-  if (!sideless && !server::rtcw_watches(rules)) {
+  const bool counts = counts_down(rules);
+  if (!counts && !sideless && !server::rtcw_watches(rules)) {
     next = 0;
     return;
   }
   if (next == 0 || next > now + kAskMs) next = now + kAskMs;
   if (now < next) return;
   next = now + kAskMs;
+  if (counts) {
+    server::rtcw_match_ask_restart(rules, server::RtcwStage::kFight);
+    return;
+  }
   if (!sideless) return server::rtcw_rules_typed(rules, slot, {"cameraInterrupt"});
   const auto kept = [&r](const char* name) { return gen3_remote_detail::setting_text(r, name); };
   const std::string asks =
@@ -144,6 +182,7 @@ constexpr void answer_joined(NetModule& m) {
   m.remote_command = &to_server;
   m.remote_user_info = [](Remote& r) { (void)rtcw_remote_user_info(r); };
   m.remote_foot = &foot;
+  m.remote_spectator = &on_spectator;
   m.remote_status = &status;
   m.remote_stop = &rtcw_remote_stop;
   m.remote_free = &freed;
