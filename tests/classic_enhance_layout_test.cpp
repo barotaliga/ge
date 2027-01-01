@@ -40,7 +40,8 @@ std::string text_of(const fs::path& at) {
 void picture(const fs::path& at, int w, int h, std::array<uint8_t, 4> v) {
   fs::create_directories(at.parent_path());
   ge::lab::Picture p{w, h, {}};
-  for (int i = 0; i < w * h; i++) p.rgba.insert(p.rgba.end(), v.begin(), v.end());
+  p.rgba.resize(static_cast<size_t>(w) * static_cast<size_t>(h) * v.size());
+  for (size_t i = 0; i < p.rgba.size(); ++i) p.rgba[i] = v[i % v.size()];
   CHECK(ge::lab::write_png(at.string(), p));
 }
 
