@@ -28,7 +28,8 @@
 //
 // ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
 // ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
-// ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args config servers-folder
+// ge:keywords scale_max_memory scale_keep_warm scale_close_after scale_port scale_args
+// ge:keywords config servers-folder
 // ge:skill net console
 // ge:test tests/server_scale_config_test.cpp
 #pragma once
