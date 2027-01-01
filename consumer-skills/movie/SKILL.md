@@ -47,9 +47,9 @@ before the big moment, and one after it.
 The game's own program runs the console's commands and quits:
 
 ```sh
-<game> -hidden -logfile film.log +exec film.cfg   # film.cfg, in the game's settings folder, a line each:
+<game's program> -hidden -logfile film.log +exec film.cfg   # film.cfg, in the game's settings folder, a line each:
                                        #   movie_trace night   movie_sheet night cuts   movie_then quit
-<game's CLI> movie check night.ges     # every line that does not read; also `ge movie check`
+<game's CLI> movie check night.ges     # every line that does not read
 <game's CLI> movie show night.ges      # its scenes, cameras and files
 <game's CLI> movie guide               # this text
 ```
