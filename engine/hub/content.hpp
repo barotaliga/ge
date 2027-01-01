@@ -40,7 +40,7 @@
 // ge:summary A demo's content pack: only the files it needs out of the hub's packs, zstd, by hash
 // ge:keywords hub content pack demo files minimal download zstd pak viewer cache content-address
 // ge:keywords demo_content content_answer demo_files file_needs_in map_content map_files
-// ge:keywords viewer_maps
+// ge:keywords viewer_maps content_pak_answer content-pak
 // ge:keywords play-page map-pack content-file file-list by-hash content_list_path
 // ge:keywords viewer_folders_hold_map fetched-map content_dir free-content hub_download
 // ge:skill net
@@ -107,5 +107,8 @@ std::string content_file_path(std::string_view sha);
 // made the first time, never cached); false for any other path.
 bool content_answer(std::string_view path, const Site& site, Answer& out,
                     const HubSpec* spec = nullptr);
+// `/content/pak?f=...`: the files a page lacks in one pak (web/file_pak.hpp), cached a year; false
+// for any other path (content_pak.cpp).
+bool content_pak_answer(std::string_view target, const Site& site, Answer& out);
 
 }  // namespace ge::hub
