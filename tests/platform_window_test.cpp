@@ -7,6 +7,7 @@
 // ge:keywords test window surface present vsync xvfb display input poll
 // ge:skill platform gpu testing
 #include <chrono>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <thread>
@@ -111,6 +112,52 @@ TEST(the_pointer_takes_a_picture_and_gives_the_arrow_back) {
   CHECK(ge::platform::set_pointer_picture(*window, first));
 }
 
+TEST(the_look_leaves_the_pointer_where_it_found_it) {
+  if (!ge::platform::display_available()) {
+    ge::test::skip("no display to open a window on (xvfb-run -a provides one)");
+    return;
+  }
+  auto window =
+      ge::platform::open_window({.title = "platform_window_test", .width = 320, .height = 200});
+  if (!window) return;
+  ge::platform::InputSnapshot input;
+  const auto frames = [&] {
+    for (int i = 0; i < 10; ++i) {
+      ge::platform::poll_input(*window, input);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+  };
+  ge::platform::set_window_place(*window, {.has_place = true, .x = 100, .y = 100});
+  frames();
+  if (!ge::platform::has_focus(*window)) {
+    std::fprintf(stderr, "note: the window has no focus, so the look cannot take the mouse\n");
+    return;
+  }
+  const auto look = [&] {
+    ge::platform::set_relative_mouse(*window, true);
+    frames();
+    ge::platform::set_relative_mouse(*window, false);
+    frames();
+  };
+  const auto near = [](float a, float b) { return a - b < 2 && b - a < 2; };
+  float x = 0, y = 0, was_x = 0, was_y = 0;
+  ge::platform::pointer_in_window(*window, was_x, was_y);
+  look();
+  ge::platform::pointer_in_window(*window, x, y);
+  if (was_x >= 8 && was_y >= 8 && was_x < 312 && was_y < 192)
+    CHECK(near(x, was_x) && near(y, was_y));
+  // The window put with its corner under the pointer: it comes back in the middle.
+  ge::platform::set_window_place(
+      *window, {.has_place = true, .x = 99 + static_cast<int>(x), .y = 99 + static_cast<int>(y)});
+  frames();
+  ge::platform::pointer_in_window(*window, x, y);
+  if (!near(x, 1) || !near(y, 1)) return;  // a desktop that puts its windows where it likes
+  look();
+  ge::platform::pointer_in_window(*window, x, y);
+  CHECK_MSG(near(x, 160) && near(y, 100),
+            "a pointer found in a corner is given back in the middle");
+}
+
 TEST(a_screen_on_trial_leaves_a_window_the_size_it_had) {
   if (!ge::platform::display_available()) {
     ge::test::skip("no display to open a window on (xvfb-run -a provides one)");
@@ -145,6 +192,9 @@ TEST(a_screen_on_trial_leaves_a_window_the_size_it_had) {
   desk.try_out({ScreenCover::borderless, 0, {}});
   frames(20);
   CHECK(ge::platform::covers_screen(w) && w.fullscreen == 0);
+  const uint64_t now = ge::platform::now_ns();
+  CHECK(ge::platform::screen_settling(w, now));
+  CHECK(!ge::platform::screen_settling(w, now + 10'000'000'000u));
   desk.keep();
   frames(5);
   CHECK(ge::platform::covers_screen(w) && w.fullscreen == 1 && w.resolution == "desktop");
