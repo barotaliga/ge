@@ -1,13 +1,17 @@
 ---
 name: player-config
-description: "Use when a player of a game on this engine wants their settings, keys or configs looked at or changed without going through the menus: set me up for duels, bind this key, make the picture brighter, why is my field of view 90, why does this setting do nothing, which configs do I have, what would this config change, save my config, put it back as it was. Finding a setting by what it does, tracing what set it, trying a config before using it, and changing one with every comment and key kept."
+description: "Use when a player of a game on this engine wants their settings, keys or configs looked at or changed without going through the menus: set me up for duels, bind this key, make the picture brighter, why is my field of view 90, why does this setting do nothing, which configs do I have, what would this config change, save my config, put it back as it was, which setting does a server or a hub have for this. Finding a setting by what it does, tracing what set it, trying a config before using it, and changing one with every comment and key kept."
 ---
 
-# A player's config
+# A player's config, and a server's
 
 Everything here goes through `<game's CLI>`. Add `--json` to any command for one object: `ok`, `result`,
 `summary`, `next` (on a refusal `error` and `next`). Where there are several games, name the one meant:
-`<game's CLI> help` lists the flag for it at its end, and every command takes it.
+`--game=<name>` on any command here (a wrong name lists them).
+
+**Whose settings.** Every command is about the player's own game unless you say `--side=`: `server`, `hub`, `tv`,
+`proxy` or `forward`. Leave it out for someone who only plays: they are shown nothing a player cannot use.
+For someone who hosts: § A server's config.
 
 Values come from the game itself: the commands below start it without a window, let it read its configs as
 it always does, and ask it. That takes a few seconds. When the answer says it was worked out by the CLI
@@ -21,6 +25,7 @@ instead, tell the player so.
 | Which configs are there, and which does the game read? | `<game's CLI> config list` |
 | What is in this one? | `<game's CLI> config show duel` |
 | Which setting does this? | `<game's CLI> settings search field of view` |
+| Which game has it? | `<game's CLI> settings search autojump --game=all` |
 | Why is it that value? Why does it do nothing? | `<game's CLI> settings trace fov` (several names at once are quicker) |
 | What would this config change? | `<game's CLI> config try duel` |
 | Why would it be that value with this config? | `<game's CLI> settings trace fov --with=duel` |
@@ -37,9 +42,10 @@ value you may find why it was not taken: outside the range, held by a ruleset, w
 no effect now` names another setting that switches this one off or takes its place: change that one, or tell
 the player what they would give up. A setting nobody set is at its default, and the line says whose.
 
-The order is the whole story: defaults, then what the game keeps (`config list` shows the files in order),
-then `autoexec.cfg`, then the command line. Later wins. So a value that comes back at every start is nearly
-always in `autoexec.cfg`, and a change made to an earlier file does nothing.
+The order is the whole story: later wins, and `config list` shows the files in the order this game reads them.
+It starts with defaults and ends with the command line and then `f_start`, an alias of the player's that runs
+last of all. Where `autoexec.cfg` stands differs: some games read it after the settings the player saved, others
+before, so never assume that it wins. A value that comes back at every start is set by a later file: the trace names it.
 
 ## Change
 
@@ -49,10 +55,15 @@ always in `autoexec.cfg`, and a change made to an earlier file does nothing.
 
 ```sh
 <game's CLI> settings set fov 110
+<game's CLI> settings set fov 110 sensitivity 4.5      # several in one call
+<game's CLI> settings set sensitivity 4.5 --game=<name> --one-game   # that game alone
 <game's CLI> settings reset fov                       # its default again
 <game's CLI> config bind mouse2 "+jump"               # "" makes the key do nothing; --remove gives the default back
 <game's CLI> config alias zoom "fov 30"
 ```
+
+Several games may read one config: a plain `settings set` then changes them all, and the answer says so. When the
+player spoke of one game ("my Quake mouse"), add `--one-game`.
 
 Each edits one line, and keeps every comment, key and unknown line. With `--file=duel` (or `--file=autoexec`) it
 goes into that config instead, made when it is not there.
@@ -69,10 +80,34 @@ For "set me up for duels", make a config of its own, so their usual one stays:
 2. `settings set <name> <value> --file=duel` and `config bind <key> "<command>" --file=duel` for each.
 3. `config try duel`: what changes, and under `Asked for, but without effect` what does not and why. Fix those.
 4. Tell them: `cfg_load duel` in the console loads it for now. To have it at every start, either
-   `config use duel` makes it their config, or `config alias f_start "cfg_load duel" --file=autoexec` loads it
-   after everything else.
+   `config use duel` makes it their config, or `config alias f_start "cfg_load duel"` loads it after everything
+   else, in every game.
 
 `config save <name>` keeps the config they have now under a name: do it before a big change.
+
+## A server's config
+
+The same commands with `--side=server`; the server's own code answers, from `server.cfg`.
+
+```sh
+<game's CLI> settings search password --side=server
+<game's CLI> config list --side=server                        # server.cfg, each port's file, the others
+<game's CLI> settings trace sv_hostname --side=server --port=27501
+<game's CLI> settings set sv_hostname "Friday frags" --side=server              # in server.cfg: every server here
+<game's CLI> settings set sv_maxclients 8 --side=server --port=27501            # in servers/27501.cfg: that one alone
+<game's CLI> settings set timelimit 10 fraglimit 30 --side=server
+<game's CLI> config try duel --side=server                    # duel.cfg, as a server started on it would have it
+```
+
+- A server reads its configs when it starts. One that runs takes a change at once by the line the answer gives
+  (`host send <port> ...`); a setting that waits for a new map takes it there.
+- `--side=hub` is the hub's `hub.cfg` (`--args="--cfg=<file>"` for one elsewhere); start the hub again after a change.
+- The TV (`tv`), the proxy (`proxy`) and the forwarder (`forward`) keep no config: `settings list --side=tv` shows
+  the words for the line they are started with.
+- Passwords are never printed: an answer says `(set)`, and the file holds them. A new server.cfg is its owner's alone
+  to read.
+- A setting both a player's game and a server have says so (`sides`). Ask which one is meant before changing it.
+- Starting, listing and stopping servers is the `host` skill's.
 
 ## Put it back
 

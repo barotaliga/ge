@@ -55,6 +55,7 @@ bool hosted_read(const std::string& path, Hosted& h) {
     if (key == "log") h.log = rest;
     if (key == "started") h.started = std::atoll(rest.c_str());
     if (key == "command") h.command = rest;
+    if (key == "service") h.service = rest;
   }
   return h.pid > 0 && h.port > 0;
 }
@@ -65,6 +66,7 @@ bool hosted_write(const std::string& state, const Hosted& h) {
   std::ofstream f(hosted_path(state, h.port));
   f << "pid " << h.pid << "\nport " << h.port << "\nkind " << h.kind << "\nlog " << h.log
     << "\nstarted " << h.started << "\ncommand " << h.command << "\n";
+  if (!h.service.empty()) f << "service " << h.service << "\n";
   return static_cast<bool>(f);
 }
 
@@ -204,7 +206,8 @@ bool spawn_server(const SpawnAsk& ask, Hosted& out, std::string& error) {
                "dedicated",
                log,
                static_cast<long long>(std::time(nullptr)),
-               shown_command(argv, ask.password)};
+               shown_command(argv, ask.password),
+               ""};
   if (!hosted_write(ask.state, out)) {
     error = "the server started (process " + std::to_string(pid) +
             ") but its record cannot be written in " + ask.state +

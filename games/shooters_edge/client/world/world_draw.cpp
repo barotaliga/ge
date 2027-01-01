@@ -335,12 +335,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   if (!f.pictured && (f.picture->gamma != f.gamma || f.picture->software() != f.grade_software)) {
     f.gamma = f.picture->gamma;
     f.grade_software = f.picture->software();
-    gr::set_grade(
-        d, f.post[0],
-        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
-    gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
-    if (f.lens_made)
-      gr::set_grade(d, f.post[kPostLens], look::gamma_grade(gr::identity_grade(), f.gamma));
+    hand_grades(d, f);
   }
   // The room round the ear on the synth (s_acoustics), from the eye drawn.
   if (g_ear != nullptr)

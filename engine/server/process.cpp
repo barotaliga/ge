@@ -99,7 +99,8 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
 }
 
 bool run_wait(const std::vector<std::string>& argv, const std::string& log, int& code,
-              std::string& error) {
+              std::string& error, const std::string& cwd,
+              const std::function<void(long)>& started) {
   if (argv.empty()) {
     error = "nothing to run: name the program";
     return false;
@@ -120,12 +121,13 @@ bool run_wait(const std::vector<std::string>& argv, const std::string& log, int&
   si.hStdError = out;
   PROCESS_INFORMATION pi{};
   const BOOL ok = CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-                                 nullptr, nullptr, &si, &pi);
+                                 nullptr, cwd.empty() ? nullptr : cwd.c_str(), &si, &pi);
   CloseHandle(out);
   if (!ok) {
     error = argv[0] + " did not start (error " + std::to_string(GetLastError()) + ")";
     return false;
   }
+  if (started) started(static_cast<long>(pi.dwProcessId));
   WaitForSingleObject(pi.hProcess, INFINITE);
   DWORD exit_code = 1;
   GetExitCodeProcess(pi.hProcess, &exit_code);
@@ -229,7 +231,8 @@ bool spawn_detached(const std::vector<std::string>& argv, const std::string& cwd
 }
 
 bool run_wait(const std::vector<std::string>& argv, const std::string& log, int& code,
-              std::string& error) {
+              std::string& error, const std::string& cwd,
+              const std::function<void(long)>& started) {
   if (argv.empty()) {
     error = "nothing to run: name the program";
     return false;
@@ -244,12 +247,23 @@ bool run_wait(const std::vector<std::string>& argv, const std::string& log, int&
   for (const std::string& a : argv) args.push_back(const_cast<char*>(a.c_str()));
   args.push_back(nullptr);
   pid_t child = 0;
+  // The working folder changed round the call, as spawn_detached does.
+  std::error_code ec;
+  const fs::path was = fs::current_path(ec);
+  if (!cwd.empty()) fs::current_path(cwd, ec);
+  if (!cwd.empty() && ec) {
+    error = "the folder " + cwd + " cannot be entered: check that it exists";
+    posix_spawn_file_actions_destroy(&actions);
+    return false;
+  }
   const int rc = posix_spawnp(&child, args[0], &actions, nullptr, args.data(), environ);
+  if (!cwd.empty()) fs::current_path(was, ec);
   posix_spawn_file_actions_destroy(&actions);
   if (rc != 0) {
     error = argv[0] + " did not start (error " + std::to_string(rc) + ")";
     return false;
   }
+  if (started) started(static_cast<long>(child));
   int status = 0;
   while (::waitpid(child, &status, 0) < 0 && errno == EINTR) {
   }
