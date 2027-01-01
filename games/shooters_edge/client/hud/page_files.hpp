@@ -12,10 +12,9 @@
 //   start and whenever its lists grow.
 // - **figures**, **match**: what a match on any map draws beyond that, before anyone has said who
 //   plays or what lies on its floors (`watch_files`): a page may have only the files to go by.
-//
-// - **heard**: the folders of the sounds a live match may start once it is under way. A recording's
-//   lists name all it plays; a match still to come is asked of its map alone, before a server has
-//   named the pickups, the weapons and the pains of its players.
+// - **heard**: the folders of the sounds a live match may start once it is under way, watched or
+//   played in the page. A match in the page has its server's own lists for the rest and never asks
+//   for `match`, which is far larger.
 //
 // The map itself, and what the map names in turn (`content_needs`), is the caller's. Names are
 // compared in lower case; one the packs lack is passed over.
