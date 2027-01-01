@@ -11,6 +11,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <map>
@@ -154,6 +155,7 @@ struct ServerBrowser::State {
   void put(std::string_view name, std::string_view value);
   void say(std::string_view line);
   const console::Cvar* other(std::string_view name) const;
+  std::filesystem::path servers_folder() const;  // browser_shared.cpp; empty: none
   // The kept servers and the search (browser_known.cpp).
   int64_t unix_s() const;
   void open_known();
@@ -188,6 +190,8 @@ struct ServerBrowser::State {
   void keep_named();  // the index holds the favourites, and no server it no longer is
   void find_recent();
   void group_rows();
+  void fold_matches();
+  std::map<int, std::vector<net::Address>> also_at;  // by entry: the same match elsewhere
   void step_wait();
   bool lacks_map(const std::string& map) const;
   std::string watch_words(const net::ServerEntry& e) const;
@@ -253,7 +257,9 @@ struct ServerBrowser::State {
   bool dir_own_tried{false};
   bool dir_on{false};
   bool community{false};
+  int lists{0};  // BrowserSources::lists
   bool opened{false};
+  bool framed{false};  // a frame since the sources were last asked
   bool hook_ran{false};
 
   // Every source this open names; `list.config` holds the ones asked this time.

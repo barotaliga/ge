@@ -142,6 +142,29 @@ std::vector<FilterRow> ServerBrowser::filter_rows() const {
   return out;
 }
 
+void ServerBrowser::clear_filters() {
+  State& st = *st_;
+  for (const char* on : {"sb_hidefull", "sb_hideempty", "sb_hidenotempty", "sb_hideonlybots",
+                         "sb_hidelocked", "sb_hidehighping", "sb_maxping"})
+    st.put(on, "0");
+  for (const char* words : {"sb_mode", "sb_mod", "sb_info_filter", "sb_filters"}) st.put(words, "");
+  st.put("sb_hidedead", "1");
+  for (int i = 0; i < static_cast<int>(filters().size()); i++) st.marks.set(i, st.con, {});
+  set_search("");
+  st.rank_round_pick();
+}
+
+bool ServerBrowser::set_filter(std::string_view name, std::string_view words) {
+  State& st = *st_;
+  for (int i = 0; i < static_cast<int>(filters().size()); i++)
+    if (folded_equal(filters()[static_cast<size_t>(i)].name, name)) {
+      const bool found = st.marks.set(i, st.con, words);
+      st.rank_round_pick();
+      return found;
+    }
+  return false;
+}
+
 void ServerBrowser::step_filter(int row, int way) {
   State& st = *st_;
   const Knobs::Hide& h = st.k.hide;
