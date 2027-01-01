@@ -600,6 +600,37 @@ TEST(a_games_spelling_in_a_config_is_its_own_value_over_the_common_one) {
   CHECK(w.picture.gamma == 0.8);
 }
 
+// `scope <game> { ... }` in a config (console/scope.hpp): every game by its id or its folder, and
+// Quake by `qw` too; a game not loaded keeps its value until it is.
+TEST(a_config_s_scopes_know_every_game_by_its_names) {
+  Window w(pr::kGameProfiles[0]);
+  const pr::GameProfile* q2 = pr::find_game("q2");
+  CHECK(q2 != nullptr);
+  if (q2 == nullptr) return;
+  const con::Cvars& v = w.console.cvars();
+  CHECK(v.in_scope("qw") && v.in_scope("q1") && v.in_scope("id1") && !v.in_scope("q2"));
+  CHECK(v.scope_named("q2") == "baseq2" && v.scope_named("baseq3") == "baseq3");
+  CHECK(v.scope_named("q3") == "baseq3" && v.scope_named("doom").empty());
+  w.console.append(
+      "gamma 1.1\nscope qw {\n  gamma 0.9\n  alias mine qw\n}\n"
+      "scope q2\ngamma 0.8\nalias mine q2\n",
+      con::Source::local, {"autoexec.cfg", 1});
+  w.console.run();
+  CHECK_MSG(w.picture.gamma == 0.9, v.find("gamma")->value);
+  const auto mine = w.console.aliases().find("mine");
+  CHECK(mine != w.console.aliases().end() && mine->second.body == "qw");
+  cl::switch_game_cvars(w.console, w.game, *q2,
+                        {.crosshair = &w.hud.crosshair,
+                         .controls = &w.controls,
+                         .crouch = &w.crouch,
+                         .noskins = &w.noskins,
+                         .view = &w.view});
+  CHECK(v.in_scope("q2") && v.in_scope("baseq2") && !v.in_scope("qw"));
+  CHECK(v.scope_named("qw") == "id1");
+  CHECK_MSG(w.picture.gamma == 0.8, v.find("gamma")->value);
+  CHECK(v.find("gamma")->common == "1.1");
+}
+
 TEST(zoom_narrows_the_view_and_slows_the_mouse_while_held) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();

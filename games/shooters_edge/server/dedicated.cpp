@@ -94,6 +94,7 @@ gs::ServerGame make() {
   g.discovery_port = kDiscoveryPort;
   g.max_clients = 32;
   g.base_dir = "id1";       // the game folder the client reads too (client/window/main.cpp)
+  g.scope_names = "q1 qw";
   g.default_map = "arena";  // the test arena, roofed: the only map until compiled maps load (M18b)
   g.create = create;
   g.destroy = destroy;

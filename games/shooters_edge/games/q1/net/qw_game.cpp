@@ -604,6 +604,7 @@ gs::ServerGame make() {
   g.max_clients = 32;
   g.default_map = "arena";
   g.base_dir = kGameFolder;
+  g.scope_names = "qw q1";
   g.data_folder = shared_data;
   g.shared_game = "q1";
   g.rules = all_rules().data();

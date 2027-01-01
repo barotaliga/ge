@@ -74,6 +74,11 @@ bool is_game_layer(std::string_view layer);
 // The game's scope for its own values of common settings (console/cvar.hpp § SCOPES): its base
 // folder's name, as a player types it before a colon (`<folder>:gamma 0`; `game:` the loaded).
 std::string game_scope(const profiles::GameProfile& game);
+// The names every game goes by in a config's `scope` (console/scope.hpp): its id and its
+// multiplayer folder ("q1" and "qw" are one game here, with one set of settings), beside its base
+// folder. Games this build leaves out too: another build of the player's reads the same configs.
+// `loaded` is the id of the game being loaded.
+void know_scopes(ge::console::Cvars& v, std::string_view loaded);
 
 struct TeamChat;
 

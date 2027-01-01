@@ -15,6 +15,7 @@
 // ge:keywords gl_picmip gl_texturemode r_wallcolor r_floorcolor r_skycolor r_drawviewmodel
 // ge:keywords r_viewmodelsize r_viewmodeloffset r_viewmodellastfired cl_muzzleflash cl_gunalpha
 // ge:keywords cl_bob cl_bobcycle cl_bobup cl_rollangle cl_rollspeed gl_cshiftpercent gl_polyblend
+// ge:keywords know_scopes game-names
 // ge:keywords add_map_cheats r_novis r_nocull r_drawworld r_showtris
 // ge:keywords crosshairsize crosshaircolor cl_crossx cl_thirdperson cl_hightrack mvd_autotrack
 // ge:skill console shooter
@@ -109,6 +110,19 @@ std::string game_scope(const profiles::GameProfile& game) {
   return con::lower(row != nullptr ? row->base_dir : game.id);
 }
 
+void know_scopes(con::Cvars& v, std::string_view loaded) {
+  std::vector<std::string> names;
+  for (const ge::classic::content::Profile& row : ge::classic::content::kProfiles) {
+    const std::string scope = con::lower(row.base_dir);
+    for (const std::string_view name : {row.id, row.multiplayer_dir}) {
+      if (name.empty()) continue;
+      v.know_scope(name, scope);
+      if (row.id == loaded) names.emplace_back(name);
+    }
+  }
+  v.set_scope_names(names);
+}
+
 void without_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProfile& game,
                         const GameBindings& b, const std::function<void()>& run) {
   // The game's own settings' values (not a `same` one's: that is the series'
@@ -131,6 +145,7 @@ void without_game_cvars(con::Console& c, GameCvarValues& v, const profiles::Game
 void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProfile& game,
                     const GameBindings& b) {
   v.layer = game_layer(game.id);
+  know_scopes(c.cvars(), game.id);
   c.cvars().set_scope(game_scope(game));  // its own values over the common ones (cvar.hpp)
   if (c.cvars().find("cl_beginmapcmd") == nullptr) {  // every game's session cvars, once
     con::CvarLayer classic(c.cvars(), kLayerClassic);
