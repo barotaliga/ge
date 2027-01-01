@@ -16,6 +16,8 @@
 #include "core/json_tree.hpp"
 #include "replay/library_groups.hpp"
 #include "shooters_edge/cli/demo_finder_internal.hpp"
+#include "shooters_edge/client/demos/demo_facts.hpp"
+#include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/together_play.hpp"
 
 namespace shooters_edge::cli::demos {
@@ -109,6 +111,33 @@ bool step_until(gr::NetRecordings& net, double until, Done done) {
   }
 }
 
+constexpr size_t kMostBesideRead = 60;  // files of a folder DEMOS does not list
+
+// The demos in the folder `file` lies in, which is none DEMOS looks in, added to `list`.
+template <class List>
+void add_folder(const GameDemos& g, const std::string& file, List& list) {
+  std::error_code ec;
+  size_t read = 0;
+  std::vector<fs::path> beside;
+  for (const fs::directory_entry& e : fs::directory_iterator(fs::path(file).parent_path(), ec))
+    if (e.is_regular_file(ec) && e.path() != fs::path(file) && e.path().extension() != ".geds")
+      beside.push_back(e.path());
+  std::ranges::sort(beside);
+  for (const fs::path& other : beside) {
+    gr::RecordingFacts facts;
+    std::string why;
+    if (read >= kMostBesideRead) return;
+    if (!cl::demo_name(other.filename().string())) continue;
+    read++;
+    if (cl::list_demo_file(other.string(), &cl::adapter_of(*g.game), facts, why) !=
+        cl::ListedDemo::read)
+      continue;
+    facts.path = other.string();
+    list.push_back(
+        gr::make_recording(std::move(facts), [](std::string_view s) { return plain(s); }, 0));
+  }
+}
+
 // Every recording the player has of `p`'s match, `p` first and each player once.
 std::vector<MatchView> views_here(GameDemos& g, const Picked& p, const gr::RecordingFacts& f) {
   g.library.run_now();
@@ -123,6 +152,8 @@ std::vector<MatchView> views_here(GameDemos& g, const Picked& p, const gr::Recor
     list.push_back(
         gr::make_recording(std::move(mine), [](std::string_view s) { return plain(s); }, 0));
     at = list.end() - 1;
+    add_folder(g, p.file, list);
+    at = std::ranges::find_if(list, [&](const auto& r) { return r->facts.path == p.file; });
   }
   const auto row = static_cast<uint32_t>(at - list.begin());
   std::vector<gr::RecordingFacts> copies = {list[row]->facts};

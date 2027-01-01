@@ -20,6 +20,10 @@ secli demos export match.ged --pov=ann                player ann's own demo out 
 secli demos pack match.qwd                            match.ged beside it, smaller; demos unpack gives the same bytes back
 ```
 
+**Which one his program plays**: `.dem` is the first Quake's (the program of 1996 and single-player programs),
+`.qwd` and `.mvd` QuakeWorld's, `.dm2` Quake II's, `.dm_68` Quake III Arena's last patch. A new file with no
+folder in its name is written beside the demo it came from; the answer prints the whole path.
+
 What goes into what. "Everybody" is a demo that holds every player; out of one, a format with one player's
 eyes needs `--pov=<name or slot>` (`demos show` gives the names; plain letters and a part of one will do).
 
@@ -49,7 +53,8 @@ secli demos export old.ged                            writes a .dm_68 and prints
   console. Tell the player in one sentence, and keep the original. `demos pack` loses nothing.
 - To send a demo to somebody: the format his program plays. To keep it: `demos pack`, a quarter to two
   thirds of the size.
-- Check what you made: `secli demos show <new file>` must say the same map, players and score.
+- Check what you made: `secli demos show <new file>` (its whole path) must say the same map, players and
+  frags. A `.dem` has no teams, so it lists the players alone.
 
 ## Several players' demos of one match, joined
 
@@ -82,12 +87,17 @@ n9vsdr-1  dm3  player 3  offset 14062 ms (within 0 ms) by the server's clock  12
   whose it is.
 - Demos of different maps make one series, a level after another: that is a whole evening in one file, not a
   join.
+- One demo can be two lines: that player stopped and started again on the same map. A short second line with a
+  few seconds confirmed is his leftover, no stranger's: the long line counts.
 
-`--trim` also cuts away what came before the match and after it, and says how many seconds of each view.
+`--trim` also cuts away what came before and after the part they all share, and says how many seconds of
+each view. With such a leftover among them the shared part is only seconds long: `secli demos show` the
+result, and when nearly all was cut, join again without `--trim`.
 
 The result is a `.geds`, which this game plays. Another program needs its own format: one player's view.
-`secli demos split match.geds` writes each view as a `.ged` again, and `demos export` or `demos convert`
-makes the old format of one.
+Convert that player's own demo, the one you joined. When only the joined file is left, `secli demos split
+match.geds` writes each view as a `.ged` again, and `secli demos unpack <that .ged>` gives the demo it was.
+(`demos export` takes recordings a server made of everybody, not players' own demos joined.)
 
 `secli demos merge <series> <demos...>` is something else: several games, one after another, in one list
 with a total score.

@@ -9,17 +9,20 @@
 //
 // WHOSE EYES: one player's recording is seen through his, and `--player` may name another who
 // recorded the same match and whose demo lies here. A recording of everybody follows `--player`
-// (a name, or the slot), else the action.
+// (a name, or the slot), else the action. TIMES ARE ALWAYS ON THE CLOCK OF THE DEMO NAMED: where
+// another's recording is the one seen, the two are put on one clock first (demo_together.hpp).
 //
 // ge:summary secli demos video and demos moments: a demo or a stretch of it as a video, phones too
 // ge:keywords secli demos-video demo-to-video mp4 h264 aac ffmpeg phone highlight player-eyes
 // ge:skill replay agent-interface
 // ge:test tests/shooters_edge_cli_demos_video_test.cpp
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -27,11 +30,14 @@
 
 #include "cli/game/server_finder.hpp"
 #include "core/json_write.hpp"
+#include "replay/series.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/cli/demo_finder_internal.hpp"
 #include "shooters_edge/client/demos/demo_facts.hpp"
 #include "shooters_edge/client/demos/demo_story.hpp"
+#include "shooters_edge/client/demos/demo_together.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
+#include "shooters_edge/client/module/client_module.hpp"
 
 namespace shooters_edge::cli::demos {
 namespace {
@@ -55,32 +61,86 @@ bool is_number(const std::string& s) {
 }
 
 // The recording read to its end: who plays in it, and its moments.
-bool story_of(const Picked& p, ge::shooter::MatchStory& out, std::string& why) {
+bool story_of(const Picked& p, const std::string& file, ge::shooter::MatchStory& out,
+              std::string& why) {
   cl::SearchPath files;
   const GameDemos& g = *p.in;
   if (!cl::open_game_dir(g.at.basedir, g.at.game, files, why, profiles::content_of(*g.game), true))
     return false;
   cl::DemoStories stories;
   stories.show_game(cl::adapter_of(*g.game), files.vfs);
-  out = stories.now(p.file, false);
+  out = stories.now(file, false);
   if (out.state == ge::shooter::MatchStory::State::ready) return true;
-  why = p.file + " does not read to its end";
+  why = file + " does not read to its end";
   return false;
 }
 
-// Whose eyes: another's file of the match in `file`, or the slot of a recording of everybody in
-// `track`. False with `why`, which names those there are.
+// The players' own recordings inside a joined demo (`file`, a .geds of one match), each written to
+// a file of its own under the CLI's state: whose, the file, and how long he recorded.
+struct Inside {
+  std::string player, file;
+  double length_s = 0;
+};
+std::vector<Inside> views_inside(const gc::Ctx& ctx, const Picked& p) {
+  std::vector<Inside> out;
+  std::vector<uint8_t> bytes;
+  gr::SeriesView series;
+  std::string why;
+  if (lower(fs::path(p.file).extension().string()) != ".geds" || !read_bytes(p.file, bytes) ||
+      !gr::read_series(bytes, series, why))
+    return out;
+  std::error_code ec;
+  const fs::path dir = fs::path(ctx.places.state) / "demo-views";
+  fs::create_directories(dir, ec);
+  for (size_t i = 0; i < series.entries.size(); i++) {
+    const std::string file =
+        (dir / (fs::path(p.file).stem().string() + "-" + std::to_string(i + 1) + ".ged")).string();
+    gr::RecordingFacts f;
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(series.entries[i].bytes.data()),
+               static_cast<std::streamsize>(series.entries[i].bytes.size()));
+    if (cl::list_demo_file(file, &cl::adapter_of(*p.in->game), f, why) == cl::ListedDemo::read &&
+        !f.recorder.empty())
+      out.push_back({f.recorder, file, static_cast<double>(f.duration_ms) / 1000});
+  }
+  // The same player twice (he stopped and started again): his longer one first.
+  std::stable_sort(out.begin(), out.end(),
+                   [](const Inside& a, const Inside& b) { return a.length_s > b.length_s; });
+  return out;
+}
+
+// Who is watched, and in which file.
+struct Eyes {
+  std::string file{};    // the recording seen
+  std::string player{};  // whose eyes, where they were named
+  int track = -1;        // the slot followed in a recording of everybody
+  std::string clock{};   // the recording whose clock times are on; "": `file`'s own
+};
+
+// The eyes of `who` in `p`, whose facts are `f`. False with `why`, which names those there are.
 bool eyes_of(gc::Ctx& ctx, const Picked& p, const gr::RecordingFacts& f, const std::string& who,
-             std::string& file, int& track, std::string& why) {
+             Eyes& out, std::string& why) {
   const std::string asked = lower(who);
+  const auto his = [&asked](const std::string& name) {
+    return lower(plain(name)).find(asked) != std::string::npos;
+  };
   std::string names;
   const auto other = [&names](const std::string& name) {
-    names += (names.empty() ? "" : ", ") + name;
+    names += (names.empty() ? "" : ", ") + plain(name);
   };
-  if (!f.recorder.empty()) {  // one player's view: his, or one beside it
-    for (const MatchView& v : find_views(ctx, p, f, Beside::leave, 0).all) {
-      if (lower(plain(v.player)).find(asked) != std::string::npos) {
-        file = v.file;
+  if (!f.recorder.empty()) {  // one player's view: his, one joined to it, or one beside it
+    std::vector<Inside> all = views_inside(ctx, p);
+    out.clock = p.file;
+    for (const Inside& v : all)
+      if (v.player == f.recorder && out.clock == p.file) out.clock = v.file;
+    if (all.empty())
+      for (const MatchView& v : find_views(ctx, p, f, Beside::leave, 0).all)
+        all.push_back({v.player, v.file});
+    for (const Inside& v : all) {
+      if (his(v.player)) {
+        out.file = v.file;
+        out.player = plain(v.player);
+        if (out.clock == out.file) out.clock.clear();
         return true;
       }
       other(v.player);
@@ -89,21 +149,53 @@ bool eyes_of(gc::Ctx& ctx, const Picked& p, const gr::RecordingFacts& f, const s
         "no recording of this match here is seen through " + who + "'s eyes; those here: " + names;
     return false;
   }
-  if (is_number(who)) {
-    track = std::stoi(who.substr(0, 4));
-    return true;
-  }
   ge::shooter::MatchStory story;
-  if (!story_of(p, story, why)) return false;
+  if (!story_of(p, p.file, story, why)) return false;
   for (const ge::shooter::StoryPlayer& one : story.players) {
-    if (lower(one.name).find(asked) != std::string::npos) {
-      track = one.slot;
+    if (is_number(who) ? one.slot == std::stoi(who.substr(0, 4)) : his(one.name)) {
+      out.track = one.slot;
+      out.player = one.name;
       return true;
     }
     other(one.name);
   }
   why = "nobody in it is called " + who + "; its players: " + names;
   return false;
+}
+
+// Two recordings of one match on one clock.
+class OneClock {
+ public:
+  bool open(const Picked& p, const std::string& from, const std::string& to, std::string& why) {
+    std::vector<cl::TogetherFile> files{{from, {}}, {to, {}}};
+    for (cl::TogetherFile& f : files)
+      if (!read_bytes(f.name, f.bytes)) {
+        why = "cannot read " + f.name;
+        return false;
+      }
+    const std::atomic<bool> stop{false};
+    if (cl::join_demos(std::move(files), cl::client_module(p.in->game->id), stop, both_, why))
+      return true;
+    why = "the two players' demos do not go on one clock: " + why;
+    return false;
+  }
+  // The moment `s` of the first on the second's clock, or back; -1 it was not recording then.
+  double there(double s) const { return cl::line_at(both_, 1, cl::match_at(both_, 0, s)); }
+  double back(double s) const { return cl::line_at(both_, 0, cl::match_at(both_, 1, s)); }
+
+ private:
+  cl::Together both_;
+};
+
+// "4:31", "4:31.5" or seconds; -1 it is no time.
+double read_time(const std::string& text) {
+  const size_t colon = text.find(':');
+  const std::string whole = colon == std::string::npos ? "0" : text.substr(0, colon);
+  const std::string rest = colon == std::string::npos ? text : text.substr(colon + 1);
+  if (!is_number(whole) || whole.size() > 5 || rest.empty() || rest.size() > 9 ||
+      rest.find_first_not_of("0123456789.") != std::string::npos)
+    return -1;
+  return std::stoi(whole) * 60 + std::strtod(rest.c_str(), nullptr);
 }
 
 // What the program said since the last look.
@@ -141,6 +233,13 @@ std::string clock(double s) {
   const auto t = static_cast<long long>(s);
   char b[32];
   std::snprintf(b, sizeof b, "%lld:%02lld", t / 60, t % 60);
+  return b;
+}
+
+std::string clock_exact(double s) {
+  const auto t = static_cast<long long>(s * 10 + 0.5);
+  char b[32];
+  std::snprintf(b, sizeof b, "%lld:%02lld.%lld", t / 600, t / 10 % 60, t % 10);
   return b;
 }
 
@@ -189,12 +288,31 @@ int cmd_demos_video(gc::Ctx& ctx) {
   if (why = missing_for(*p.in, f); !why.empty())
     return gc::refuse(ctx, 1, "the demo is at " + p.file + ", but " + why,
                       "put what is missing in place");
-  std::string file = p.file;
-  int track = -1;
-  if (ctx.has("player") && !eyes_of(ctx, p, f, ctx.flag("player"), file, track, why))
+  Eyes eyes{.file = p.file};
+  if (ctx.has("player") && !eyes_of(ctx, p, f, ctx.flag("player"), eyes, why))
     return gc::refuse(ctx, 1, why, "--player=<one of those>, or leave it out");
+  if (eyes.file.empty()) eyes.file = p.file;
+  const std::string& file = eyes.file;
+  std::map<std::string, std::string> times;
+  for (const char* const at : {"from", "to"})
+    if (ctx.has(at)) times[at] = ctx.flag(at);
+  if (!times.empty() && !eyes.clock.empty()) {  // the same moment in another's recording
+    OneClock clocks;
+    if (!clocks.open(p, eyes.clock, file, why))
+      return gc::refuse(ctx, 1, why, "name " + file + " itself, with times on its own clock");
+    for (auto& [name, text] : times) {
+      const double asked = read_time(text);
+      if (asked < 0)
+        return gc::refuse(ctx, 2, "--" + name + "=" + text + " is no time", "write it as 4:31");
+      const double there = clocks.there(asked);
+      if (there < 0)
+        return gc::refuse(ctx, 1, eyes.player + " was not recording at " + text,
+                          "another moment, or another player");
+      text = clock_exact(there);
+    }
+  }
   if (out.empty()) {  // here, by the demo's name
-    std::string name = fs::path(file).filename().string();
+    std::string name = fs::path(p.file).filename().string();
     name.resize(std::min(name.find('.'), name.size()));
     out = fs::absolute(name + ".mp4", ec);
   }
@@ -204,7 +322,8 @@ int cmd_demos_video(gc::Ctx& ctx) {
 
   const std::string program = ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se");
   std::vector<std::string> job = {"-demovideo", file, out.string()};
-  for (const char* same : {"from", "to", "highlight", "size", "fps"})
+  for (const auto& [name, text] : times) job.push_back("--" + name + "=" + text);
+  for (const char* same : {"highlight", "size", "fps"})
     if (ctx.has(same)) job.push_back("--" + std::string(same) + "=" + ctx.flag(same));
   cl::VideoPlace place{.program = program,
                        .game = base_game(p.in->ctx).game,
@@ -213,7 +332,7 @@ int cmd_demos_video(gc::Ctx& ctx) {
   if (ctx.has("clean"))
     place.sets = {{"demo_video_text", "0"}, {"demo_video_messages", "0"}, {"demo_video_hud", "0"}};
   std::vector<std::string> argv = cl::program_args(place, job, cl::this_process());
-  if (track >= 0) argv.insert(argv.end(), {"+demo_track", std::to_string(track)});
+  if (eyes.track >= 0) argv.insert(argv.end(), {"+demo_track", std::to_string(eyes.track)});
   if (ctx.has("classic")) argv.insert(argv.end(), {"+vid_classic", "1"});
   std::string line;
   for (const std::string& w : argv)
@@ -228,6 +347,7 @@ int cmd_demos_video(gc::Ctx& ctx) {
                   {"plays_anywhere", json_bool(anywhere)},
                   {"demo", json_str(file)},
                   {"map", json_str(f.map)},
+                  {"player", json_str(eyes.player)},
                   {"command", json_str(line)}}),
         text, summary, next);
   };
@@ -248,10 +368,10 @@ int cmd_demos_video(gc::Ctx& ctx) {
     if (now_s() - told < kTellS) continue;
     told = now_s();
     said.read();
-    tell("video: " + (said.at_s > 0
-                          ? clock(said.at_s) + " of " +
-                                (said.of_s > 0 ? clock(said.of_s) : std::string("the demo"))
-                          : std::string("starting")));
+    tell("video: " +
+         (said.at_s > 0 ? clock(said.at_s) + " of " +
+                              (said.of_s > 0 ? clock(said.of_s) : std::string("the demo"))
+                        : std::string("loading the map (a minute, many without a graphics card)")));
   }
   said.read();
   if (said.saved.empty())
@@ -278,10 +398,33 @@ int cmd_demos_moments(gc::Ctx& ctx) {
   Picked p;
   int exit = 0;
   if (!pick(ctx, "demos moments", p, exit)) return exit;
-  ge::shooter::MatchStory story;
+  gr::RecordingFacts f;
   std::string why;
-  if (!story_of(p, story, why)) return gc::refuse(ctx, 1, why, "secli demos find (pick another)");
+  if (cl::list_demo_file(p.file, &cl::adapter_of(*p.in->game), f, why) != cl::ListedDemo::read)
+    return gc::refuse(ctx, 1, p.file + " does not play: " + why, "secli demos find (pick another)");
+  Eyes eyes{.file = p.file, .player = plain(f.recorder)};
+  if (ctx.has("player") && !eyes_of(ctx, p, f, ctx.flag("player"), eyes, why))
+    return gc::refuse(ctx, 1, why, "--player=<one of those>, or leave it out");
+  if (eyes.file.empty()) eyes.file = p.file;
+  ge::shooter::MatchStory story;
+  if (!story_of(p, eyes.file, story, why))
+    return gc::refuse(ctx, 1, why, "secli demos find (pick another)");
   std::vector<ge::shooter::StoryMoment> best = std::move(story.moments);
+  const auto side = [&](const ge::shooter::StoryMoment& m) {  // a team's, no player's
+    return m.slot < 0 &&
+           std::ranges::any_of(f.teams, [&](const auto& t) { return plain(t.name) == m.who; });
+  };
+  if (ctx.has("player"))
+    std::erase_if(
+        best, [&](const auto& m) { return side(m) || (!m.who.empty() && m.who != eyes.player); });
+  if (!eyes.clock.empty()) {  // told on the clock of the demo named
+    OneClock clocks;
+    if (!clocks.open(p, eyes.clock, eyes.file, why))
+      return gc::refuse(ctx, 1, why, "secli demos moments " + eyes.file);
+    for (ge::shooter::StoryMoment& m : best)
+      m.from_s = clocks.back(m.from_s), m.at_s = clocks.back(m.at_s);
+    std::erase_if(best, [](const auto& m) { return m.from_s < 0 || m.at_s < 0; });
+  }
   std::stable_sort(best.begin(), best.end(),
                    [](const auto& a, const auto& b) { return a.worth > b.worth; });
   const size_t count = best.size();
@@ -293,9 +436,12 @@ int cmd_demos_moments(gc::Ctx& ctx) {
     const std::string from = clock(m.from_s), to = clock(m.at_s + kAfterMomentS);
     rows.push_back(json_obj({{"from", json_str(from)},
                              {"to", json_str(to)},
-                             {"player", json_str(m.who)},
+                             {"at", json_str(clock_exact(m.at_s))},
+                             {"player", json_str(side(m) ? "" : m.who)},
+                             {"side", json_str(side(m) ? m.who : "")},
                              {"what", json_str(m.what)}}));
-    text += "  " + from + " to " + to + "  " + (m.who.empty() ? "" : m.who + ": ") + m.what + "\n";
+    text += "  " + from + " to " + to + "  (at " + clock_exact(m.at_s) + ")  " +
+            (m.who.empty() ? "" : m.who + ": ") + m.what + "\n";
   }
   for (const ge::shooter::StoryPlayer& one : story.players)
     players.push_back(json_obj({{"slot", json_num(static_cast<long long>(one.slot))},
@@ -319,6 +465,9 @@ void add_demo_video(gc::Spec& s) {
                         "demos moments 1", "shooters_edge", cmd_demos_moments});
   s.command_flags.push_back({"demos moments",
                              {{"limit", "<n>", "the most shown (default 20)"},
+                              {"player", "<name|slot>",
+                               "his alone: anybody's in a recording of everybody, else one who "
+                               "recorded the same match"},
                               {"game", "<word>", "the game it is of, for one named by its name"},
                               {"wait", "<s>", "the most seconds to wait for a demo at a source"}}});
   s.commands.push_back(
@@ -328,7 +477,7 @@ void add_demo_video(gc::Spec& s) {
        "demos video 1 duel.mp4 --from=4:31 --to=4:50", "shooters_edge", cmd_demos_video});
   s.command_flags.push_back(
       {"demos video",
-       {{"from", "<m:ss>", "where it starts, on the clock DEMOS shows (default: the start)"},
+       {{"from", "<m:ss>", "where it starts, on the clock of the demo named (default: the start)"},
         {"to", "<m:ss>", "where it ends (default: the end)"},
         {"highlight", "<n>", "the followed player's nth highlight, in place of --from and --to"},
         {"player", "<name|slot>",

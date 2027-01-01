@@ -389,7 +389,8 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
 - **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
 - **A video** (`cli/demo_to_video.cpp`) is the game's own `-demovideo` (docs/shooters-edge.md § A demo as a
   video) started without a window, with the demo found, `--player=` turned into the one followed (or the file
-  of the one who recorded the same match), and the answer read off its log. An `.mp4` holds H.264 and AAC,
+  of the one who recorded the same match, beside it or joined in a `.geds`, with the times put on his clock),
+  and the answer read off its log. An `.mp4` holds H.264 and AAC,
   which play on a phone: the system's encoders on macOS and Windows; on Linux, where the game writes AV1 and Opus,
   `ffmpeg` makes it over when it is installed, and `plays_anywhere` is false when it is not.
 - **Converting and joining** are `demos convert`, `demos export`, `demos pack` and `replay merge`. What

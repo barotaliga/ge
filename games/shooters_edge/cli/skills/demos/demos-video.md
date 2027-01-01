@@ -16,11 +16,15 @@ secli demos video 1 kill.mp4 --from=4:31 --to=4:50 --player=ann
 The demo is a number of the last `secli demos find`, a demo's name or a file.
 
 1. **Which part.** He named a time: use it. He said "the best part" or "his quad run": `secli demos moments
-   <demo>` lists them, the best first, with `from`, `to` and `player` ready for the command. Times are minutes
-   and seconds on the clock DEMOS shows, from the start of the demo. No `--from` and no `--to` is the whole
+   <demo>` lists them, the best first, with `from` and `to` ready for the command, `at` the moment itself, and
+   whose it is. `--player=<name>` lists one player's alone: use it whenever he asked for somebody's. A change of
+   the lead is a team's (`side`) and little to look at; a kill, a streak or a power run films better. For a
+   shorter video keep `at` inside: two seconds before it, two after. Times are minutes and seconds from the start
+   of the demo you named, also when `--player` is seen in another's demo. No `--from` and no `--to` is the whole
    demo, which takes long and makes a big file: ask first.
 2. **Whose eyes.** `--player=<name or slot>`. In a demo of everybody: anybody; without it the picture follows
-   the action. In one player's demo: he himself, or another who recorded the same match beside it.
+   the action. In one player's demo: he himself, or another who recorded the same match beside it. In players'
+   demos joined (`.geds`): any of them; without it the first.
 3. **Make a short one first**: `--size=480p --fps=30` and five seconds. Look at it, then make the real one.
 4. **Tell him** the file's whole path, its length and its size.
 

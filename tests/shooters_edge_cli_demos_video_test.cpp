@@ -44,6 +44,11 @@ TEST(a_moment_found_is_a_stretch_a_video_takes) {
   const auto slot = static_cast<int>(d.number("players.1.slot"));
   CHECK_MSG(!name.empty(), d.out);
 
+  // His alone, by a part of his name.
+  CHECK_MSG(d.run({"demos", "moments", demo, "--player=" + name.substr(0, 3)}) == 0, d.out);
+  for (int i = 0; d.text("moments." + std::to_string(i) + ".what") != ""; i++)
+    CHECK_MSG(d.text("moments." + std::to_string(i) + ".player") == name, d.out);
+
   const std::string out = (d.root / "best.mp4").string();
   CHECK_MSG(d.run({"demos", "video", demo, out, "--from=0:05", "--to=0:09", "--player=" + name,
                    "--size=480p", "--clean", "--classic", "--dry-run"}) == 0,
@@ -58,6 +63,14 @@ TEST(a_moment_found_is_a_stretch_a_video_takes) {
   CHECK_MSG(d.run({"demos", "video", demo, out, "--player=nobody at all"}) == 1, d.out);
   CHECK_MSG(d.out.find(name) != std::string::npos, d.out);  // who there is, said
   CHECK_MSG(d.run({"demos", "video", demo, "best.avi"}) == 2, d.out);
+
+  // His own demo out of it, named as a person types him.
+  const std::string his = (d.root / "his.qwd").string();
+  CHECK_MSG(d.run({"demos", "convert", demo, his, "--pov=nobody at all"}) == 1, d.out);
+  CHECK_MSG(d.out.find(name) != std::string::npos, d.out);
+  CHECK_MSG(d.run({"demos", "convert", demo, his, "--pov=" + name}) == 0, d.out);
+  CHECK_MSG(d.run({"demos", "video", his, out, "--dry-run", "--player=" + name}) == 0, d.out);
+  CHECK_MSG(d.text("player") == name, d.out);
 }
 
 #ifndef _WIN32

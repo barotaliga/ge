@@ -794,7 +794,7 @@ gc::Spec make() {
       {"demos convert", "<name> <file>",
        "a recording converted to the format the file's name asks for, or packed as an .mvdz "
        "(--pov=<player>: "
-       "whose eye of a server's replay file)",
+       "whose eye, out of a recording of everybody)",
        "demos convert demo1.dem demo1.mvd", "shooters_edge", cmd_demos_convert});
   s.commands.push_back(
       {"demos export", "<name>",
@@ -844,7 +844,8 @@ gc::Spec make() {
       {"demos merge", {{"title", "<text>", "the series' title (\"Slackers vs Hell's Fire\")"}}});
   s.command_flags.push_back(
       {"demos convert",
-       {{"pov", "<player>", "whose eye of a server's replay file (default: the first in it)"}}});
+       {{"pov", "<name|slot>",
+         "whose eye, out of a recording of everybody (default: the first in it)"}}});
   for (const gc::Command& c : hotspots_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : hotspots_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"bot", "<sebot's words>...",
