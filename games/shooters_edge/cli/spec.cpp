@@ -73,6 +73,10 @@
 #include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
 
+namespace ge::gamecli {
+std::vector<std::string> shooters_edge_topics();  // cli/skills/, compiled in (ge_embed_topics)
+}
+
 namespace shooters_edge::cli {
 
 namespace fs = std::filesystem;
@@ -643,6 +647,7 @@ gc::Spec make() {
   s.add_script = add_script;
   s.add_game_layer = add_game_layer;
   s.rulesets = rulesets_of;
+  s.topics = ge::gamecli::shooters_edge_topics();
   s.locate = locate;
   s.join_words = join_words;
   s.listen_words = listen_words;
