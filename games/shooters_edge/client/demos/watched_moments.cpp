@@ -113,7 +113,7 @@ void WatchedMoments::read_told(const Demo& d, double time) {
   const DemoWatched& w = d.state.watched;
   if (w.count == told_read_ || row_->layout == nullptr) return;
   if (w.count < told_read_) told_ = {}, told_read_ = 0;  // another stream
-  const uint64_t kept = w.packets.size();
+  const size_t kept = w.packets.size();
   uint64_t n = std::max(told_read_, w.count > kept ? w.count - kept : 0);
   std::vector<gr::PlayerCommand> got;
   std::vector<gr::TimedCommand> stamped;
@@ -121,7 +121,7 @@ void WatchedMoments::read_told(const Demo& d, double time) {
   std::string error;
   for (; n < w.count; n++) {
     int missed = 0;
-    if (told_.read(w.packets[n % kept], got, missed, error)) lost += missed;
+    if (told_.read(w.packets[static_cast<size_t>(n % kept)], got, missed, error)) lost += missed;
   }
   told_read_ = w.count;
   stamped.reserve(got.size());
