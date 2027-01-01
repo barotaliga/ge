@@ -255,6 +255,7 @@ void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vecto
 // The classic picture's depth of its last frame, for them; false in the modern look (the frame's
 // own depth is theirs) or before a frame.
 bool materials_classic_depth(const WorldMaterials& w, ge::render::XrayDepth& depth);
+wgpu::TextureView materials_depth(const WorldMaterials& w);  // that picture's, 1 where nothing is
 // Then, after the frame's uniforms are written (`staged`) and the map prepared: what is played
 // over the frame from the same `eye`, the things with it, and the view through the portal.
 // `white_share`: bsp_draw.hpp's `Options::brightness`. A frame that began nothing has no things.
