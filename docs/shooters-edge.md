@@ -1554,10 +1554,14 @@ and its attacks from afar where it has both. Nobody writes the
 damage down: each game's `defs/` counts it off its own attack tables (`games/q1/defs/q1_monster_might.hpp`,
 `games/q2/defs/q2_monster_might.hpp`), and a lent monster's comes off its row (`lent_might`), so a changed
 attack changes it. When the map is rewritten (`remix_monsters`), a monster that stands in another's
-place is told the health of that one (`match_health`) and the factor between the two damages
-(`match_harm`); the rules that run it set the one as it spawns and scale every hit it deals by the
-other, the part of a point carried to its next hit. A monster that is whole again after each hit
-(Quake's zombie) keeps its own health, since what kills it is one hit past it. Its speed, its range
+place is told the health of that one (`match_health`) and the factor between the two damages that reach
+a player (`match_harm`); the rules that run it set the one as it spawns and scale every hit it deals by the
+other, the part of a point carried to its next hit. How much reaches him is measured, not counted: a soldier's
+gun lands far more of its fire than slow bolts or grenades, and some monsters wait longer between two
+attacks (`profiles/monster_lands.hpp`, off `campaign-play`'s table "what each sort of monster took off
+him"). No guest's hit is worth more than twice its own points. A monster that is whole again after each
+hit (Quake's zombie) keeps its own health, and stays down for good once it has been given back the
+health of the one it stands for. Its speed, its range
 and what it does stay its own. With `cr_monsters_match 0` it has its own numbers. Wolfenstein's
 campaign rewrites no map: its server matches the guest as it takes the character's place
 (`games/rtcw/server/rtcw_cast_might.hpp`), by the same count. A new game in the

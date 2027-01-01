@@ -278,6 +278,12 @@ void quake_falls(Q2Server& s, const Q2Monster& m) {
   if (static_cast<float>(m.pose.frame - m.pose.span.first) > k->death_solid) body(s, m).box = false;
 }
 
+int quake_worn(const Q2Server& s, Q2Monster& m, int damage) {
+  if (m.mends_left < 0) return damage;
+  m.mends_left -= damage;
+  return m.mends_left > 0 ? damage : std::max(damage, s.entities[size_t(m.entity)].health);
+}
+
 bool quake_knocked(Q2Server& s, Q2Monster& m, int damage) {
   if (!q1_mind::gets_up(kind(m).classname)) return false;
   body(s, m).health = kind(m).health;  // given back, whatever it took

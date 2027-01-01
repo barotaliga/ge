@@ -63,6 +63,7 @@ void revive(Q2Server& s, Q2Monster& c, int enemy) {
   fresh.shield = k.shield_flag == 0 ? k.shield : 0;
   fresh.beam = c.beam;
   fresh.match_harm = c.match_harm;
+  fresh.mends_left = c.mends_left;
   const int full = b.max_health;
   c = fresh;
   b.mins = k.mins;

@@ -35,6 +35,7 @@
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/remix/remix_arena_map.hpp"
+#include "shooters_edge/profiles/monster_lands.hpp"
 #include "shooters_edge/profiles/remix.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -671,7 +672,7 @@ bool remix_monsters(std::string_view text, std::string_view played, std::string_
     const ge::classic::MonsterMight theirs = pf::monster_might(was);
     if (!match || own.name == was || own.health[1] <= 0 || theirs.health[1] <= 0) return;
     // Neither Quake's nor Quake II's monsters have more health at one skill than at another.
-    const ge::classic::MonsterMatch m = ge::classic::match_might(own, theirs, 1);
+    const ge::classic::MonsterMatch m = pf::match_guest(own, theirs, 1);
     char harm[32];
     std::snprintf(harm, sizeof harm, "%.4f", static_cast<double>(m.harm));
     if (m.health > 0)

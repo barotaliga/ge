@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "bsp/read.hpp"
+#include "shooters_edge/games/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/games/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/games/q2/defs/q2_step.hpp"
 #include "shooters_edge/games/q2/server/q2_combat.hpp"
@@ -37,6 +38,7 @@
 #include "shooters_edge/games/q2/server/q2_save.hpp"
 #include "shooters_edge/games/q2/server/q2_server.hpp"
 #include "shooters_edge/labs/solo_bodies.hpp"
+#include "shooters_edge/labs/solo_guests.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "vfs/pak.hpp"
 
@@ -47,6 +49,10 @@ class SoloQ2 {
   using Vec3f = sh::Vec3f;
 
   std::string error;
+  SoloHurt hurt;      // what the levels took off him so far
+  SoloGuests guests;  // whose monsters stand in the levels: set before `begin`
+
+  int swapped() const { return guests.swapped; }
 
   // A new game on `map` of the pack `bytes` (kept), single player, at `skill`.
   bool begin(std::vector<uint8_t> bytes, const std::string& map, int skill) {
@@ -163,6 +169,7 @@ class SoloQ2 {
     me.dead = !p.alive || p.health <= 0;
     me.gun = carried.weapon;
     if (me.ground) me.on = under(q, d.origin);
+    hurt.see(v, p.struck_by);
     return true;
   }
 
@@ -199,6 +206,11 @@ class SoloQ2 {
     }
     auto read = std::make_shared<ge::bsp::Map>();
     if (!ge::bsp::read_bsp(ge::vfs::pak_file(content_, *e), read.get(), &error)) return false;
+    if (std::string text = read->entity_text; !guests.game.empty()) {
+      if (!guests.dress(text, "q2", error)) return false;
+      if (!ge::bsp::parse_entities(text, &read->entities, &error)) return false;
+      read->entity_text = std::move(text);
+    }
     out.name = map;
     out.brushes = std::move(read);
     map_ = map;
@@ -291,8 +303,13 @@ class SoloQ2 {
       if (e.gone || e.hidden || !e.box || e.health <= 0) continue;
       const std::string& model = q.models[static_cast<size_t>(e.modelindex)];
       sb::SoloThing t = row(q, m.entity, Kind::foe);
-      if (arsenal.monster == nullptr || arsenal.monster(model) == 0) continue;
+      const bool known = arsenal.monster != nullptr && arsenal.monster(model) != 0;
+      const bool guest = guests.swapped > 0 && !e.classname.starts_with("misc_");
+      if (!known && !guest) continue;
+      const sb::BotArsenal& other = bots::first_arsenal();  // Quake's zombie: only a blast
+      t.blast_only = !known && other.blast_only != nullptr && other.blast_only(model);
       t.keep_off = arsenal.keep_off != nullptr ? arsenal.keep_off(model) : 0;
+      if (!known && other.keep_off != nullptr) t.keep_off = other.keep_off(model);
       t.awake = m.enemy != -1;
       bodies_.things.push_back(t);
     }

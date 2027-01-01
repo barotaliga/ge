@@ -350,6 +350,7 @@ void hurt(Q2Server& s, int target, int attacker, sh::Vec3f dir, int damage, int 
   stats_blow(s, attacker, target, weapon, damage);
   ctf_struck(s, attacker, target);
   p.health -= float(felt);
+  p.struck_by = attacker < 0 ? s.blow_from : -1;
   if (p.health <= 0) {
     p.health = std::max(p.health, -999.0f);
     p.killing_blow = damage;
