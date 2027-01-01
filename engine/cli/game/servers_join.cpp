@@ -110,8 +110,7 @@ int cmd_servers_join(Ctx& ctx) {
     const bool has_password =
         ctx.has("password") || (kept != nullptr && !kept->value.empty() && kept->value != "none");
     if (f.locked && !has_password && !watch)
-      return refuse(ctx, 1, called + " takes a password",
-                    "ask the player for it, then " + again + " --password=<it>");
+      return refuse(ctx, 1, called + " takes a password", "ask the player for it, then " + again);
     std::string needs;
     for (const std::string& n : f.needs)
       if (!(f.locked && n == "PASSWORD")) needs += (needs.empty() ? "" : ", ") + n;

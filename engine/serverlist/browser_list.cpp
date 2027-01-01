@@ -561,8 +561,11 @@ BrowserSources ServerBrowser::sources() const {
   s.named = static_cast<int>(st.named.size() + st.game.also.size());
   s.lists = st.lists;
   const auto came = [](const net::HttpFetch& f) {
-    return f.state == net::HttpState::done && f.status < 400;
+    return f.state == net::HttpState::idle || (f.state == net::HttpState::done && f.status < 400);
   };
+  // One that answered a moment ago is not asked again: what it named is in the index.
+  s.lists_heard = static_cast<int>(st.masters.size() - st.list.config.masters.size() +
+                                   st.own_masters.size() - st.list.config.own_masters.size());
   for (const auto& m : st.list.masters) s.lists_heard += m.answered ? 1 : 0;
   for (const auto& m : st.list.own.masters) s.lists_heard += m.total >= 0 ? 1 : 0;
   for (const HttpListing& w : st.web) s.lists_heard += came(w.fetch) ? 1 : 0;
