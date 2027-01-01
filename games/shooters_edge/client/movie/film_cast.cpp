@@ -118,6 +118,7 @@ ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& 
     if (death_clip(c.name)) g.deaths.push_back(c.name);
   }
   g.limp = f.limp, g.gibs = f.gibs;
+  g.face = f.face, g.limbs = f.limp;  // what it falls by bends too
   const auto name = [&](int c) { return c >= 0 ? clips[static_cast<size_t>(c)].name : ""; };
   const int run = film_clip(clips, f.run_frame, "run");
   int walk = film_clip(clips, f.walk_frame, "walk");

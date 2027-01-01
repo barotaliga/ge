@@ -27,6 +27,7 @@
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
 #include "shooters_edge/client/figures/fallen_figures.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/listen/listen.hpp"
 #include "shooters_edge/client/view/view.hpp"
 #include "shooters_edge/client/world/world_draw.hpp"
@@ -370,6 +371,19 @@ bool MovieReel::read_to(Open& o, double at_s, int track, bool& jumped, std::stri
   return level();
 }
 
+// The players whose faces and limbs the film moves.
+void MovieReel::move_made(const gm::Moment& moment, const Known& k, DemoState& s) const {
+  for (const gm::Made& m : moment.made) {
+    if (static_cast<size_t>(m.player) >= k.slots.size()) continue;
+    const int slot = k.slots[static_cast<size_t>(m.player)];
+    const std::shared_ptr<const MovedBody> moved = moved_body(m.face, m.limbs);
+    if (moved == nullptr) continue;
+    if (cast_.cast.moved != nullptr) cast_.cast.moved(s, slot, moved);
+    if (DemoEntity* const e = player_body(s, slot); e != nullptr && !e->dead && !e->gib)
+      e->face.told = true, e->face.moved = moved;
+  }
+}
+
 // The players whom the film turns, or whose recording does not say where they look.
 void MovieReel::turn_faced(const gm::Moment& moment, const Known& k, DemoState& s) const {
   for (const gm::Faced& f : moment.faced) {
@@ -420,10 +434,11 @@ bool MovieReel::bring_to(const gm::Plan& plan, const gm::Moment& moment, int eye
   at.read = &o->read();
   at.seen = &lerp_at(o->t.lerp, *at.read, o->t.time - std::max(0.0, o->t.timeline.t - at.at_s));
   const bool outside = at.slot < 0 && cast().cast.outside != nullptr;
-  if (!outside && moment.faced.empty()) return true;
+  if (!outside && moment.faced.empty() && moment.made.empty()) return true;
   o->outside = *at.seen;
   if (outside) cast_.cast.outside(o->outside);
   turn_faced(moment, *known(o->file), o->outside);
+  move_made(moment, *known(o->file), o->outside);
   at.seen = &o->outside;
   return true;
 }
@@ -551,6 +566,15 @@ bool MovieReel::things(const gm::Plan& plan, const gm::Moment& moment, int eyes,
         unheard);
   }
   o.trace.take(*at.seen, *at.read, at.at_s, at.slot, cast().cast, *game_.adapter, *o.from, out);
+  DemoFx staged;
+  if (o.set != nullptr)
+    demo_fx_frame(*at.seen, staged);
+  else
+    demo_missiles_at(*at.seen, o.demo_fx);
+  std::vector<ThingsTrace::Flying> flying;
+  for (const Missile& m : o.set != nullptr ? staged.missiles : o.demo_fx.missiles)
+    flying.push_back({.entity = m.entity, .at = m.origin});
+  o.trace.tails(flying, out);
   o.shown_s = at.at_s;
   return true;
 }

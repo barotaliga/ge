@@ -7,6 +7,7 @@
 #include "shooters_edge/client/movie/movie_trace.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <utility>
 
@@ -27,6 +28,7 @@ constexpr double kDegrees = 180 / 3.14159265358979323846;
 void ThingsTrace::cut() {
   known_.clear();
   told_.reset();
+  ways_.clear();
   last_ = -1;
 }
 
@@ -139,6 +141,28 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     }
   }
   last_ = t;
+}
+
+void ThingsTrace::tails(std::span<const Flying> missiles, std::vector<gm::Drawn>& out) {
+  ways_next_.clear();
+  for (const Flying& m : missiles) {
+    const auto was = ways_.find(m.entity);
+    MissileWay way = was != ways_.end() ? was->second : MissileWay{.from = m.at};
+    way.fly(m.at);
+    ways_next_[m.entity] = way;
+    if (!way.known()) continue;
+    const std::string number = "#" + std::to_string(m.entity) + " ";
+    const auto of = std::find_if(out.begin(), out.end(),
+                                 [&](const gm::Drawn& d) { return d.name.starts_with(number); });
+    if (of == out.end()) continue;
+    if (of->moved)
+      ways_next_[m.entity] = {.from = m.at};
+    else
+      of->tail = gm::Tail{.pos = {m.at.x, m.at.z, m.at.y},
+                          .yaw = std::atan2(way.dir.x, way.dir.y),
+                          .pitch = std::asin(std::clamp(way.dir.z, -1.0f, 1.0f))};
+  }
+  ways_.swap(ways_next_);
 }
 
 }  // namespace shooters_edge::client

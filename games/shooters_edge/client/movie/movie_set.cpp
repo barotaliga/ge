@@ -17,7 +17,9 @@
 #include "server/hosted.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
+#include "shooters_edge/client/figures/front_face.hpp"
 #include "shooters_edge/client/figures/guest_model.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/figures/told_death.hpp"
 #include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/client/movie/film_guests.hpp"
@@ -92,7 +94,8 @@ ToldFace face(const gm::Plan& plan, const gm::ActorMoment& a, double t) {
     const double wave = 0.6 * std::sin((t - from) * 5.1) + 0.4 * std::sin((t - from) * 8.3 + 1);
     f.nod = static_cast<float>(kNod * in * in * (3 - 2 * in) * wave);
   }
-  f.told = f.looks || f.mouth > 0 || f.nod != 0;
+  f.moved = moved_body(a.face, a.limbs);
+  f.told = f.looks || f.mouth > 0 || f.nod != 0 || f.moved != nullptr;
   return f;
 }
 
@@ -230,6 +233,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.put = all.put;
   out.cast.outside = all.outside;
   out.cast.face = all.face;
+  out.cast.moved = all.moved;
   out.cast.tell = all.tell;
   out.cast.pieces = all.pieces;
   out.cast.taken = all.taken;
@@ -247,6 +251,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
     f.limp =
         (f.player || (module->corpse_marks != nullptr && !module->corpse_marks(f.model).empty())) &&
         std::ranges::any_of(out.clips.back(), [](const FilmClip& c) { return death_clip(c.name); });
+    f.face = module->front_face != nullptr && module->front_face(f.model) != nullptr;
     f.gibs = all.pieces != nullptr && !all.pieces(f, 1).empty();
     out.cast.figures.push_back(std::move(f));
   }
@@ -457,6 +462,7 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
     b.legs = a.legs.clip, b.upper = a.upper.clip, b.upper_s = a.upper.at_s;
     b.moving = a.moving;
     b.death = told(plan, a, bodies_);
+    if (a.dead == nullptr) b.moved = moved_body(a.face, a.limbs);
     if (a.dead != nullptr && b.death.told()) {
       b.origin = map_place(a.dead->pos);
       b.origin.z += lift;

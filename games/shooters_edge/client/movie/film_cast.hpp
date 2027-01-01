@@ -42,6 +42,7 @@ struct FilmFigure {
   // How it can die (read_cast fills both, or the game's own `read`): as a limp body, its bones
   // known (corpse marks); blown to pieces.
   bool limp = false, gibs = false;
+  bool face = false;  // its face is marked (client/figures/front_face.hpp): it can move
   ge::shooter::Vec3f lo{-16, -16, -24}, hi{16, 16, 32};  // its box: where its pieces start
   const char* torn = nullptr;                            // heard as it is blown to pieces
 };
@@ -121,6 +122,7 @@ struct FilmBody {
   int legs = -1, upper = -1;                    // its clips
   double upper_s = 0;                           // into the upper's
   ToldDeath death{};                            // dead as a limp body or in pieces
+  std::shared_ptr<const MovedBody> moved{};     // its face and limbs where the film moves them
   bool moving = false;
   const FilmShot* held = nullptr;
   double fired_s = -1;  // since its last shot; -1: none
@@ -187,6 +189,9 @@ struct FilmCast {
   // The player in `slot` turned to look so (degrees, the pitch down), in its own scene of the
   // frame.
   void (*face)(DemoState& frame, int slot, const ge::shooter::Vec3f& look) = nullptr;
+  // The player in `slot` with his face and limbs as the film has them, in its own scene.
+  void (*moved)(DemoState& frame, int slot,
+                const std::shared_ptr<const MovedBody>& moved) = nullptr;
   // The figures and shots of `frame` its own scene draws, for a trace; asked in rising time.
   // `memory`: what it keeps from one to the next, empty after a cut.
   void (*tell)(const DemoState& frame, const ge::classic::content::SearchPath& files,

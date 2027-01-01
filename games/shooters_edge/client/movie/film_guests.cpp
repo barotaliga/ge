@@ -68,6 +68,9 @@ bool add_guest_cast(const ClientModule& module, const SearchPath& files, ReadCas
     f.limp =
         (f.player || (module.corpse_marks != nullptr && !module.corpse_marks(f.model).empty())) &&
         std::ranges::any_of(out.clips.back(), [](const FilmClip& c) { return death_clip(c.name); });
+    // A lent figure's head is no model of its own here, so its marks find nothing.
+    f.face = all.lend == nullptr && module.front_face != nullptr &&
+             module.front_face(f.model) != nullptr;
     f.gibs = f.limp || (all.pieces != nullptr && !all.pieces(f, 1).empty());
     f.home = home;
     f.name.insert(0, before);
