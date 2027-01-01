@@ -73,6 +73,8 @@ void set_string(Demo& d, int index, std::string text) {
     const size_t slot = static_cast<size_t>(index - cs.skins);
     s.names[slot] = text.substr(0, cut);
     s.looks[slot] = cut == std::string::npos ? "" : text.substr(cut + 1);
+  } else if (index >= cs.general && index < cs.max) {
+    put(s.bar_texts, index - cs.general, std::move(text));
   }
 }
 
@@ -93,6 +95,7 @@ void server_data(Demo& d, DemoMsg& m) {
   s.images.assign(1, "");
   s.sky.clear();
   s.item_names.assign(1, "");
+  s.bar_texts.clear();
   s.status_bar.clear();
   s.status_bar_slots.clear();
   s.air_accelerate = 0;

@@ -298,6 +298,17 @@ bool read_message(Demo& d, DemoMsg& m, bool& framed, std::string& error) {
         s.scores_told = true;
         break;
       }
+      case kGeRoster: {  // every player's frags and ping, asked of the server beside its stream
+        const int n = m.u8();
+        for (int k = 0; k < n && !m.bad; k++) {
+          const int slot = m.u8(), frags = m.i16(), ping = m.i16();
+          if (slot >= 32) continue;
+          s.frags[static_cast<size_t>(slot)] = frags;
+          s.ping[static_cast<size_t>(slot)] = ping;
+        }
+        s.scores_told = true;
+        break;
+      }
       case kGeStats: {  // every player's state, in the multiplayer recordings' stat layout
         s.scores_told = true;
         if (d.player_stats.size() < 32) d.player_stats.resize(32);

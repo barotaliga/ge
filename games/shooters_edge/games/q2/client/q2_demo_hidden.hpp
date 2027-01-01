@@ -38,6 +38,14 @@ void q2_shared_block(std::span<const uint8_t> block, std::span<const DemoSpan> s
 // `out`.
 void q2_line_block(std::string_view line, std::vector<uint8_t>& out);
 
+// What a watcher's own ask of the server told beside its stream (a player's slot, his frags and
+// his ping, ms): a block with no length before it, hidden as above, which the reader keeps in
+// `DemoState::frags` and `ping`.
+struct Q2RosterRow {
+  int slot = 0, frags = 0, ping_ms = 0;
+};
+std::vector<uint8_t> q2_roster_block(std::span<const Q2RosterRow> rows);
+
 // The bytes a stuffed line hides, or false when it hides none.
 bool q2_hidden_bytes(std::string_view line, std::vector<uint8_t>& out);
 

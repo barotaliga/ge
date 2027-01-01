@@ -5,6 +5,7 @@
 // ge:keywords q2-client connect challenge download http-download map-pack
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include "shooters_edge/games/q2/net/q2_browse.hpp"
 #include "shooters_edge/games/q2/net/q2_client_internal.hpp"
 
 namespace shooters_edge::net {
@@ -118,6 +119,11 @@ void connected(Q2ClientEnd& c, int chan) {
 void read_oob(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   const std::string text = q2_oob_text(data, size);
   if (text.rfind("print\n", 0) == 0) {
+    if (ge::net::ServerInfo info; c.cfg.status_every > 0 && q2_read_status(data, size, info)) {
+      c.told_status = std::move(info);
+      c.told_statuses++;
+      return;
+    }
     const std::string said = text.substr(6);
     if (c.stage == ClientStage::challenge || c.stage == ClientStage::connect) {
       c.refused = said;

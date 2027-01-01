@@ -227,8 +227,11 @@ std::string_view q2_world_string(const server::RulesWorld& w, int index, std::st
     scratch = c.name + "\\" + ge::classic::q2_plain_look(server::info_value(c.userinfo, "skin"));
     return scratch;
   }
-  // The players' names alone, for a bar that shows them so (`names_apart`).
+  // The general strings as the server sent them; else the players' names alone, for a bar that
+  // shows them so (`names_apart`).
   constexpr int kNames = ge::classic::protocol::kQ2Cs.general;
+  if (const int text = index - kNames; text >= 0 && text < static_cast<int>(w.bar_texts.size()))
+    return w.bar_texts[size_t(text)];
   if (index >= kNames && index < kNames + ge::shooter::kMaxClients)
     return w.clients[index - kNames].name;
   return {};
@@ -240,6 +243,7 @@ bool q2_world_of(const DemoState& ds, server::RulesWorld& out) {
   out.status_bar = ds.status_bar;
   out.images = ds.images;
   out.item_names = ds.item_names;
+  out.bar_texts = ds.bar_texts;
   for (int i = 0; i < ge::shooter::kMaxClients; i++) {
     server::WorldClient& c = out.clients[i];
     c.name = ds.names[static_cast<size_t>(i)];

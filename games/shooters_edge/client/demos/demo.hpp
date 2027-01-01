@@ -544,6 +544,7 @@ struct DemoState {
   std::string status_bar;
   std::string status_bar_slots;  // the bar's slots as written, a NUL after each write
   std::vector<std::string> item_names;
+  std::vector<std::string> bar_texts;  // the general strings its bar names (a mod's own words)
   std::array<int16_t, 32> q2_stats{};
   std::string layout;
   std::vector<int16_t> inventory;

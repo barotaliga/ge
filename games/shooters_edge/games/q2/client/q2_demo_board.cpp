@@ -77,9 +77,11 @@ void q2_demo_board(const DemoState& s, DemoBoard& b) {
     r->ping_ms = row.ping;
     if (row.minutes >= 0) r->minutes = row.minutes;
   }
-  // With no layout up yet the recording's own player is the one whose score is known.
-  if (!told && !s.scores_told && s.player >= 0 && s.player < static_cast<int>(s.names.size()))
-    if (menu::ScoreRow* r = row_of(b, s.names[static_cast<size_t>(s.player)]))
+  // With no layout up yet the one player whose score is known is the recording's own, or the one
+  // it rides with.
+  const int shown = s.chased >= 0 ? s.chased : s.player;
+  if (!told && !s.scores_told && shown >= 0 && shown < static_cast<int>(s.names.size()))
+    if (menu::ScoreRow* r = row_of(b, s.names[static_cast<size_t>(shown)]))
       r->score = s.q2_stats[14];
 }
 

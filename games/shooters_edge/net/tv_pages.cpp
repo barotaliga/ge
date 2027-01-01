@@ -7,7 +7,9 @@
 #include "shooters_edge/net/tv_pages.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <utility>
 
 #include "net/node.hpp"
 #include "net/packet.hpp"
@@ -51,7 +53,50 @@ void tv_pages_start(TvPages& p, const TvPagesConfig& config) {
     ge::tv::tv_host_list(p.host, config.masters, kListedVersion, config.seed + 1);
 }
 
-void tv_pages_update(TvPages& p, int64_t now_us) { ge::tv::tv_host_update(p.host, now_us); }
+void tv_notice_say(TvNotice& n, std::string text) {
+  if (text == n.text) return;
+  n.text = std::move(text);
+  n.to = -1;
+}
+
+void tv_notice_send(TvNotice& n, ge::tv::Node& node) {
+  const int64_t viewers = ge::tv::tv_viewer_count(node);
+  if (n.text.empty() || node.blocks_in > 0 || viewers == n.to) return;
+  if (viewers > 0) node.down.push_back({std::string(), n.text});
+  n.to = viewers;
+}
+
+std::string tv_turned_away(std::string_view said) {
+  std::string words, low;
+  for (const char c : said) {
+    const auto u = static_cast<unsigned char>(c);
+    if (u > ' ')
+      words += c;
+    else if (!words.empty() && words.back() != ' ')
+      words += ' ';
+  }
+  while (!words.empty() && (words.back() == ' ' || words.back() == '.')) words.pop_back();
+  for (const char c : words) low += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  if (low.find("is full") != std::string::npos)
+    return "The server is full, so there is no place to show the match from. Trying again";
+  return "The server did not let us in to show the match" + (words.empty() ? "" : ": " + words) +
+         ". Trying again";
+}
+
+void tv_node_map(ge::tv::Node& node, std::string_view map) {
+  if (map.empty() || !node.have_header) return;
+  for (auto& [key, value] : node.parsed.meta)
+    if (key == "map") {
+      if (value != map) value = map;
+      return;
+    }
+  node.parsed.meta.emplace_back("map", std::string(map));
+}
+
+void tv_pages_update(TvPages& p, int64_t now_us) {
+  tv_notice_send(p.notice, p.host.tv);
+  ge::tv::tv_host_update(p.host, now_us);
+}
 
 std::string tv_pages_status(const TvPages& p) {
   return std::to_string(ge::tv::tv_viewer_count(p.host.tv)) + " on pages and in windows";

@@ -587,6 +587,11 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
       break;
     case ClientStage::signon:
     case ClientStage::active:
+      if (c.stage == ClientStage::active && c.cfg.status_every > 0 &&
+          c.now - c.status_asked >= c.cfg.status_every) {
+        c.status_asked = c.now;
+        send_oob(c, "status\n");
+      }
       send_packet(c, now_us);
       break;
     case ClientStage::dropped:
