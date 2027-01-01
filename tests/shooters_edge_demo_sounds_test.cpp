@@ -72,16 +72,6 @@ TEST(cl_footsteps_0_starts_no_footstep_and_every_other_sound) {
   q2.footsteps = 1;
   sounds.frame(s, started, {}, 1, 0.01f);
   CHECK_MSG(sounds.stats().started == 3, std::to_string(sounds.stats().started));
-  // The hit's sound (temporary entity 128) only with cl_hit_markers 2, the default.
-  cl::DemoSound hit;
-  hit.name = "weapons/marker.wav";
-  hit.attenuation = 0;
-  q2.hit_markers = 1;
-  sounds.frame(s, std::span<const cl::DemoSound>(&hit, 1), {}, 1, 0.01f);
-  CHECK_MSG(sounds.stats().started == 3, std::to_string(sounds.stats().started));
-  q2.hit_markers = 2;
-  sounds.frame(s, std::span<const cl::DemoSound>(&hit, 1), {}, 1, 0.01f);
-  CHECK_MSG(sounds.stats().started == 4, std::to_string(sounds.stats().started));
 }
 
 TEST(an_entitys_loop_plays_while_it_carries_it_and_stops_when_it_does_not) {

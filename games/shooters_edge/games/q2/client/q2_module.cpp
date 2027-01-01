@@ -163,6 +163,23 @@ bool map_sky(const ge::bsp::Map& map, std::string& name, std::string& axis, std:
   return true;
 }
 
+// Two players on one side: capture the flag's skins, else what our server says a team is made by
+// (server info `teams_by`, games/q2/server/q2_fight.hpp). Another's server never says.
+bool team_mates(const DemoState& s, int a, int b) {
+  if (a < 0 || b < 0 || a >= static_cast<int>(s.looks.size()) ||
+      b >= static_cast<int>(s.looks.size()))
+    return false;
+  const std::string_view la = s.looks[static_cast<size_t>(a)], lb = s.looks[static_cast<size_t>(b)];
+  for (const char* side : {"/ctf_r", "/ctf_b"})
+    if (la.ends_with(side)) return lb.ends_with(side);
+  const std::string by = server::info_value(s.serverinfo, "teams_by");
+  if (by == "all") return true;
+  const size_t ca = la.find('/'), cb = lb.find('/');
+  if (ca == std::string_view::npos || cb == std::string_view::npos) return false;
+  if (by == "model") return la.substr(0, ca) == lb.substr(0, cb);
+  return by == "skin" && la.substr(ca) == lb.substr(cb);
+}
+
 bool joined_status(const DemoState& s, double t, hud::Status& out) {
   out = q2_joined_status(s, t);
   return true;
@@ -274,6 +291,7 @@ const ClientModule q2_client_module{
     .make_screen = &make_q2_screen,
     .joined_status = &joined_status,
     .shot_colour = &server::sq_shot_colour,
+    .team_mates = &team_mates,
     .add_cvars = &add_q2_cvars,
     .obituaries = &obituaries,
     .listen_recording = &q2_listen_recording,

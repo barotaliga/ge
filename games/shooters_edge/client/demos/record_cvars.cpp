@@ -31,14 +31,14 @@ void bind_record_cvars(ge::console::Console& console, RecordSettings& s) {
                         .values = "1..22: 1 fastest up to 22 smallest (19 the default)"},
                        &s.level);
   console.cvars().bind({.name = "demo_pictures",
-                        .fallback = "0",
+                        .fallback = "1",
                         .flags = ge::console::kArchive,
                         .help = "Whether a recording is given small pictures of its final scores "
                                 "and best moments when it ends. DEMOS shows them.",
                         .kind = ge::console::CvarKind::integer,
                         .min = 0,
                         .max = 1,
-                        .values = "0: none (the default); 1: made while you play on",
+                        .values = "0: none; 1: made while you play on (the default)",
                         .related = "record match_auto_record"},
                        &s.pictures);
 }

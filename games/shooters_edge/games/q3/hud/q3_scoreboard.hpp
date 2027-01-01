@@ -45,6 +45,7 @@ struct Q3BoardRow {
   int wins = 0, losses = 0;  // a tournament's
   int flag = 0;              // carried: 0 none, 1 red, 2 blue, 3 neutral
   bool ready = false;        // pressed on at a level's end
+  bool muted = false;        // by the player whose screen it is (hud/mute_sign.hpp)
 };
 
 struct Q3BoardInput {

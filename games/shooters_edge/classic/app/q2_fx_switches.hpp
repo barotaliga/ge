@@ -8,10 +8,6 @@
 //   entity with a model (a speaker on its own is silent), 3 only the listener's own.
 // - `al_merge_looping`: the entities carrying one looped sound heard as one voice
 //   (q2_loop_merge.hpp): 0 never, 1 while the output is plain stereo (the default), 2 always.
-// - The hit markers, on the damage the server reports the player dealt: `cl_hit_markers` 0 none,
-//   1 the pack's `marker` picture in red at the screen's centre, 2 the picture and
-//   `weapons/marker.wav`; the picture fades over `scr_hit_marker_time` ms (500) by the square of
-//   the time gone (`q2_hit_marker_alpha`), a new hit starting it over.
 // - THE PICTURE AS THE GAME DRAWS IT (no setting; Quake II's module sets them as it loads): the
 //   classic look's specks grown with depth (`part_scale`; another game's 0) and round (`part_shape`
 //   0; -1 the engine's capsule; the modern look flies the engine's own), the models' light counted
@@ -19,10 +15,9 @@
 //   (`double_light`), the other players leaning the game's own way (`roll_hack`), a flash's
 //   edge on the walls soft (`dlight_falloff` 1; -1 the renderer's own).
 //
-// ge:summary Quake II's effect switches: muzzle flashes, footsteps, loops, hit marks, its picture
+// ge:summary Quake II's effect switches: muzzle flashes, footsteps, loops, its picture
 // ge:keywords q2 cl_muzzleflashes cl_footsteps s_ambient effect-switches q2_fx_switches
-// ge:keywords cl_hit_markers scr_hit_marker_time hit-marker q2_hit_marker_alpha part_scale
-// ge:keywords al_merge_looping
+// ge:keywords part_scale al_merge_looping
 // ge:skill classic shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #pragma once
@@ -34,22 +29,12 @@ struct Q2FxSwitches {         // NOLINT(clang-analyzer-optin.performance.Padding
   int footsteps = 1;          // cl_footsteps
   int ambient = 1;            // s_ambient
   int merge_looping = 1;  // al_merge_looping: 0 never, 1 in plain stereo, 2 always (q2_loop_merge)
-  bool plain_stereo = true;    // not a setting: the output's (false while s_hrtf 2 gives two ears)
-  int hit_markers = 2;         // cl_hit_markers
-  double hit_marker_ms = 500;  // scr_hit_marker_time
-  double part_scale = 0;       // the classic look's specks grown with depth (0: as made)
-  int part_shape = -1;         // the specks' shape (-1: the engine's own)
-  bool double_light = false;   // the models' light counted twice
-  bool roll_hack = false;      // the other players lean the game's own way
-  int dlight_falloff = -1;     // a flash's edge: 1 soft, 0 hard (-1: the renderer's own)
+  bool plain_stereo = true;   // not a setting: the output's (false while s_hrtf 2 gives two ears)
+  double part_scale = 0;      // the classic look's specks grown with depth (0: as made)
+  int part_shape = -1;        // the specks' shape (-1: the engine's own)
+  bool double_light = false;  // the models' light counted twice
+  bool roll_hack = false;     // the other players lean the game's own way
+  int dlight_falloff = -1;    // a flash's edge: 1 soft, 0 hard (-1: the renderer's own)
 };
-
-// The hit marker's opacity `age_s` after the last hit: 1 at the hit, 1 - f*f with f the share of
-// `scr_hit_marker_time` gone, 0 past it (or with the markers off).
-inline float q2_hit_marker_alpha(const Q2FxSwitches& s, double age_s) {
-  if (s.hit_markers <= 0 || s.hit_marker_ms <= 0 || age_s < 0) return 0;
-  const double f = age_s * 1000 / s.hit_marker_ms;
-  return f > 1 ? 0.0f : static_cast<float>(1 - f * f);
-}
 
 }  // namespace ge::classic

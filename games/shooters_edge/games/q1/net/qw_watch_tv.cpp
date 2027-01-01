@@ -43,7 +43,7 @@ void join(WatchTv& w, int64_t now_us) {
   w.watcher = std::make_unique<QwWatcher>();
   ClientConfig cc;
   cc.name = w.config.watcher;
-  cc.password = w.config.server_password;
+  cc.spectator_password = w.config.server_password;
   cc.fetch_looks = false;  // the viewers have their own
   cc.fetch_map_only = true;
   if (!w.web_refused) cc.map_repos = w.config.map_sources;

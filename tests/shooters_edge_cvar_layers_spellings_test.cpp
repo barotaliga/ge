@@ -265,9 +265,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   std::string unknown;
   for (const con::RuleLock& l : ge::classic::qw_rulesets()[1].locks)
     if (v.find(l.name) == nullptr) unknown += std::string(l.name) + " ";
-  CHECK_MSG(unknown ==
-                "cr_enabled r_viewfrom r_carrier_mark r_player_signs loc_draw r_shadows "
-                "cl_hit_markers ",
+  CHECK_MSG(unknown == "cr_enabled r_viewfrom r_carrier_mark r_player_signs loc_draw r_shadows ",
             unknown);
   v.set("cl_net_clientport", "27001", con::Source::local);
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
@@ -506,7 +504,8 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
   CHECK(w.music.volume == 0.25 && !w.music.enabled);
   v.set("cl_hit_markers", "1", con::Source::local);
   v.set("scr_hit_marker_time", "250", con::Source::local);
-  CHECK(w.picture.q2fx.hit_markers == 1 && w.picture.q2fx.hit_marker_ms == 250);
+  CHECK(w.game.hit_marks.show == 1 && w.game.hit_marks.fade_ms == 250);  // every game's
+  CHECK(v.find("cl_hit_markers")->layer == cl::kLayerShooter);
   v.set("scr_showpause", "0", con::Source::local);  // its spelling of our scr_showpause
   CHECK(!w.show_pause && w.picture.q2fx.footsteps == 0 && w.picture.q2fx.ambient == 3);
   const ge::classic::Q2FxSwitches& fx = w.picture.q2fx;

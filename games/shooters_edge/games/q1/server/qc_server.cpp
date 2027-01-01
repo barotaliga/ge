@@ -490,6 +490,8 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
     w.weaponframe = offset("weaponframe");
     w.alpha = offset("alpha");
     w.attack_finished = offset("attack_finished");
+    w.hit_dealt = offset("hit_dealt");
+    watch_hits(s);
     w.scale = offset("scale");
     w.colormod = offset("colormod");
   }
