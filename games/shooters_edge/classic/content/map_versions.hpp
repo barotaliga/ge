@@ -46,6 +46,11 @@ std::vector<std::pair<std::string, std::vector<uint8_t>>> stored_versions(
 std::string keep_version(const std::filesystem::path& folder, std::string_view map, uint32_t key,
                          const std::vector<uint8_t>& bytes, std::string& why);
 
+// The same into the game folder `files` is open on, and the file known to it at once: a search path
+// lists its folders when they are opened, so a version only written is not found until the next run.
+std::string keep_version(SearchPath& files, std::string_view map, uint32_t key,
+                         const std::vector<uint8_t>& bytes, std::string& why);
+
 // `map` read as `version` on `files` from now on ("" or `map` itself: the player's own copy again).
 void choose_version(SearchPath& files, std::string_view map, std::string_view version);
 

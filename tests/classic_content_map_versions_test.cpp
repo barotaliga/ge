@@ -49,6 +49,12 @@ TEST(a_version_is_kept_beside_the_players_copy_and_read_in_its_place_while_chose
   CHECK(read("maps/dm3.bsp") == "theirs");
   cc::choose_version(files, "maps/dm3.bsp", "");
   CHECK(read("maps/dm3.bsp") == "ours");
+  // One kept while the folder is open, as a join does, is read at once.
+  const std::string fresh = cc::keep_version(files, "maps/dm3.bsp", 0x123u, {'n', 'e', 'w'}, why);
+  CHECK_MSG(fresh == "maps/versions/dm3.00000123.bsp", why);
+  cc::choose_version(files, "maps/dm3.bsp", fresh);
+  CHECK(read("maps/dm3.bsp") == "new");
+  cc::choose_version(files, "maps/dm3.bsp", "");
   // The version each server took, one line each.
   CHECK(!cc::remembered_key(root / "id1", "a:27500", "maps/dm3.bsp"));
   cc::keep_choice(root / "id1", "a:27500", "maps/dm3.bsp", 0xabcu);

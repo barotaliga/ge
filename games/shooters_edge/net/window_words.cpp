@@ -450,7 +450,7 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
   remote.keep_version = [&files](const std::string& map, uint32_t sum,
                                  const std::vector<uint8_t>& bytes) {
     std::string why;
-    const std::string path = cc::keep_version(cc::kept_path(files.folder), map, sum, bytes, why);
+    const std::string path = cc::keep_version(files, map, sum, bytes, why);
     if (path.empty()) ge::core::output::status("shooters_edge: " + why);
     return path;
   };
