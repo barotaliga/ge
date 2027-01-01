@@ -41,6 +41,7 @@ const ExtBit kExtBits[] = {
     {ExtFamily::ge, true, kGeHitReports, "hit-reports"},
     {ExtFamily::ge, true, kGeSettings, "settings-sheet"},
     {ExtFamily::ge, true, kGeOwnWeapons, "own-weapons"},
+    {ExtFamily::ge, true, kGeWatchedCommands, "watched-commands"},
     {ExtFamily::ge, false, kGeOtherMoves, "other-moves"},          // Quake II's server only
     {ExtFamily::ge, false, kGeSpeedJumpShare, "speedjump-share"},  // Quake II's server only
     {ExtFamily::ge, false, kGeAccountKey, "account-key"},          // Quake II's server only

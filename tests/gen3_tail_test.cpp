@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "gen3/bits.hpp"
+#include "gen3/server_message_impl.hpp"
 
 namespace {
 
@@ -59,4 +60,34 @@ TEST(parts_that_do_not_fit_are_left_out_and_the_message_goes_as_it_was) {
   CHECK(g3::tail_close(room, 10, parts) == 10);
   CHECK(parts.empty());
   CHECK(room[10] == 0);
+}
+
+TEST(the_watched_players_commands_and_a_tail_are_both_read) {
+  for (const bool watched : {false, true})
+    for (const bool spoken : {false, true})
+      for (int before = 0; before < 9; before++) {  // the packed end falls on every bit
+        uint8_t room[512] = {};
+        ge::gen3::BitWriter w{room};
+        for (int i = 0; i < before; i++) w.write_byte(ge::gen3::kSvcNop);
+        w.write_byte(ge::gen3::kSvcEnd);
+        const std::vector<uint8_t> commands = {9, 0, 200, 47, 45, 3};
+        if (watched) {
+          w.write_byte(ge::gen3::kSvcWatched);
+          w.write_short(int(commands.size()));
+          w.write_data(commands);
+        }
+        std::vector<uint8_t> parts, sent;
+        const std::vector<uint8_t> said = {1, 2, 3, 0, 255};
+        if (spoken) ge::gen3::tail_put(parts, ge::gen3::kTailVoice, said);
+        sent = parts;
+        const size_t size = ge::gen3::tail_close(room, w.size(), parts);
+        const std::span<const uint8_t> message{room, size};
+        ge::gen3::BitReader r{message};
+        while (r.read_byte() != ge::gen3::kSvcEnd) {
+        }
+        ge::gen3::MessageNews news;
+        ge::gen3::server_message_detail::read_behind_end(message, r, news);
+        CHECK(news.watched == (watched ? commands : std::vector<uint8_t>{}));
+        CHECK(news.tail == sent);
+      }
 }

@@ -68,6 +68,15 @@ std::string on_frame(Remote& r, double, std::vector<std::string>& said) {
   return {};
 }
 
+// Flying free or in another's eyes: a spectator, whichever way he came to be one.
+bool on_spectator(const Remote& r) {
+  const Q3Remote& q = q3_remote(r);
+  if (!q.join || q.join->end.snapshots == 0) return false;
+  const auto& me = q3_player_of(q.join->end.stream);
+  return (me.move_flags & ge::classic::kQ3MfFollow) != 0 ||
+         me.move_type == ge::classic::kQ3MoveSpectator;
+}
+
 void on_status(const Remote& r, std::vector<std::string>& lines) {
   const Q3Remote& q = q3_remote(r);
   if (!q.join) return;
@@ -148,7 +157,15 @@ int own_slot(const Remote& r) {
 }
 
 bool served_player(const Remote& r, void* served, server::PlayerPlace& out) {
-  return q3_served_player(served, own_slot(r), out);
+  if (!q3_served_player(served, own_slot(r), out)) return false;
+  // The server runs his last command a picture later. A recording played back command by command
+  // is held against where that command brings him: the run ahead has it already.
+  if (r.by_picture && r.predicted) {
+    const auto& ahead = q3_remote(r).predict.state;
+    out.origin = {ahead.origin[0], ahead.origin[1], ahead.origin[2]};
+    out.velocity = {ahead.velocity[0], ahead.velocity[1], ahead.velocity[2]};
+  }
+  return true;
 }
 
 bool serve_player_at(const Remote& r, void* served, const server::PlayerPlace& at) {
@@ -188,7 +205,7 @@ const NetModule q3_net_module{
     .remote_command = &on_command,
     .remote_foot = &on_foot,
     .remote_live_mic = [](const Remote& r) { return q3_remote(r).shared.voice_on; },
-    .remote_spectator = [](const Remote&) { return false; },
+    .remote_spectator = &on_spectator,
     .remote_user_info = [](Remote& r) { (void)q3_remote_user_info(r); },
     .weapon_command = [](int) { return std::string(); },
     .pitch_limit = ge::gen3::kSteepest * (360.0f / 65536),

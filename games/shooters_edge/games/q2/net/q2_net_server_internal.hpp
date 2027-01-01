@@ -62,8 +62,9 @@ constexpr uint8_t kSvcGeArsenal = 118;     // the game's own: the weapons held, 
 constexpr uint8_t kSvcGeMoved = 117;       // the game's own: the newest move through the node run
 constexpr uint8_t kSvcGeMatch = 114;       // the game's own: the match's phase (net/ge_ext.hpp)
 constexpr uint8_t kSvcGeScores = 115;      // the game's own: every player's frags (net/ge_ext.hpp)
-constexpr size_t kVoiceTickBytes = 1200;   // the voices one client is sent a tick, at most
-constexpr size_t kMovesBlockMost = 1200;   // the frame with the moves, at most (under a datagram)
+// (112, `kSvcWatched`: the commands of the player a spectator follows: net/ge_ext.hpp)
+constexpr size_t kVoiceTickBytes = 1200;  // the voices one client is sent a tick, at most
+constexpr size_t kMovesBlockMost = 1200;  // the frame with the moves, at most (under a datagram)
 constexpr size_t kLogKept = 512;
 // Quake II's reading of a client's `rate`: none 5000 (held to no limit), 0 the least, and 100 up
 // to the engine's most (sv_minrate and sv_maxrate, 15000 and 60000 by default, hold it nearer).

@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 #include "prof/zones.hpp"
 #include "quakec/layout.hpp"
@@ -25,11 +26,13 @@
 #include "shooter/team_overlay.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/games/q1/defs/q1_team_gear.hpp"
+#include "shooters_edge/games/q1/net/qw_game_tv.hpp"
 #include "shooters_edge/games/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/games/q1/net/qw_record.hpp"
 #include "shooters_edge/games/q1/net/qw_server.hpp"
 #include "shooters_edge/games/q1/server/qc_server.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/server/commands_ran.hpp"
 
 namespace shooters_edge::net {
 
@@ -581,6 +584,28 @@ void send_team_info(QwServer& s) {
   }
 }
 
+// THE COMMANDS OF THE PLAYER A SPECTATOR FOLLOWS (`ptrack`), as the frame ran them, to a client
+// that asked (replay/watched_wire.hpp).
+void hear_watched(QwServer& s) {
+  std::vector<ge::replay::PlayerCommand> ran;
+  bool read = false;
+  for (int j = 0; j < sh::kMaxClients; j++) {
+    QwClient& c = s.clients[j];
+    if (c.state != ConnState::spawned || c.local || c.track < 0 ||
+        !ge::replay::may_watch_commands(c.spectator, c.ext.has(ExtFamily::ge, kGeWatchedCommands),
+                                        s.cfg.demo_inputs))
+      continue;
+    if (!std::exchange(read, true)) {
+      shooters_edge::server::ran_commands(s.game->sv, ran);
+      for (ge::replay::PlayerCommand& r : ran)
+        if (r.player < static_cast<uint32_t>(sh::kMaxClients))
+          r.weapon = qw_weapon_number(s.game->world.clients[r.player].numbers.weapon);
+    }
+    c.watched.follow(static_cast<uint32_t>(c.track));
+    c.watched.add(ran);
+  }
+}
+
 }  // namespace
 
 std::string team_line(const QwServer& s, int slot, bool geared) {
@@ -612,6 +637,7 @@ void route_events(QwServer& s) {
   send_static_updates(s);
   send_items_back(s);
   send_team_info(s);
+  hear_watched(s);
   for (int j = 0; j < sh::kMaxClients; j++) {
     QwClient& c = s.clients[j];
     if (c.state != ConnState::spawned) continue;
@@ -744,6 +770,10 @@ void send_frames(QwServer& s) {
       }
       f.ents = ents;
       f.entities = !w.overflow && !snapshots;
+      // What the player he follows did since his last packet, however many frames ago that was.
+      SvcMsg told;
+      told.id = svc::ge_watched;
+      if (c.spectator && c.track >= 0 && c.watched.packet(told.data)) write_svc(w, told, ctx_of(c));
       if (!w.overflow && w.size + c.datagram.size() <= w.capacity)
         gn::write_bytes(w, c.datagram.data(), c.datagram.size());
     }

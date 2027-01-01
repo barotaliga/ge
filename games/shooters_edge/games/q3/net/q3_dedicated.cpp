@@ -113,7 +113,9 @@ void pass(Game& g, int64_t now_us) {
       std::exchange(g.serve.voice.told, g.serve.voice.set.on) != g.serve.voice.set.on)
     q3_serve_settings_told(g.serve);
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
+  g.serve.bot_commands = g.bots.commands;
   q3_serve_frame(g.serve, now_us);
+  g.serve.bot_commands = {};
   repo_step(g);
   step_map_repo_index(g.repo_index, g.repo, g.now_s);
   if (bots_think) {
@@ -252,6 +254,7 @@ bool configured(void* game, const gs::ServerConfig& c, std::string&) {
   for (std::string& line : settings_for_the_next_start(g.told, c))
     g.said.push_back(std::move(line));
   g.told = c;
+  g.serve.tell_watched = c.demo_inputs != 0;
   if (g.serve.running) q3_serve_settings_told(g.serve);
   return true;
 }
@@ -525,12 +528,8 @@ const gs::ServerGame& make() {
       out.insert(out.end(), g.bots.commands.begin(), g.bots.commands.end());
     };
     // The weapons a command names (`PlayerCommand::weapon`, `fired`), numbered as the game's own.
-    s.command_weapons =
-        "gauntlet machinegun shotgun grenade_launcher rocket_launcher lightning railgun plasma "
-        "bfg grappling_hook";
-    s.command_buttons =
-        "attack talk use_holdable gesture walking affirmative negative get_flag guard_base "
-        "patrol follow_me any";
+    s.command_weapons = kQ3CommandWeapons;
+    s.command_buttons = kQ3CommandButtons;
     s.command_move = "a 127th of full speed: forward, right, up (up jumps, down crouches)";
     s.phase = phase;
     s.match_report = match_report;

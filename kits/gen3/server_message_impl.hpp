@@ -165,6 +165,32 @@ bool read_snapshot(ServerStream<Records>& s, BitReader& r, int32_t sequence, Mes
   return true;
 }
 
+// What our server puts behind the end; anything else there is a stock message's padding, and `at`
+// stays where it was.
+inline void read_watched(BitReader& at, MessageNews& news) {
+  BitReader r = at;
+  if (r.run_out() || r.read_byte() != kSvcWatched) return;
+  const int size = r.read_short();
+  if (r.damaged || size <= 0 || size_t(size) > r.in.size()) return;
+  news.watched.resize(size_t(size));
+  r.read_data(news.watched);
+  if (r.damaged || r.bit > r.in.size() * 8)
+    news.watched.clear();
+  else
+    at = r;
+}
+
+// Our server's two behind an end read up to `r`: the watched player's commands in the packed
+// code, then the tail.
+inline void read_behind_end(std::span<const uint8_t> message, BitReader r, MessageNews& news) {
+  std::span<const uint8_t> tail = tail_bytes(message, r.bit);
+  if (tail.empty()) {
+    read_watched(r, news);
+    tail = tail_bytes(message, r.bit);
+  }
+  news.tail.assign(tail.begin(), tail.end());
+}
+
 }  // namespace server_message_detail
 
 template <class Records>
@@ -179,8 +205,7 @@ bool read_server_message(ServerStream<Records>& stream, int32_t sequence,
     if (op < 0) return fail(error, "a server message has no end: it was cut short");
     news.unchanged_sends = r.unchanged_sends;
     if (op == kSvcEnd) {
-      const std::span<const uint8_t> tail = tail_bytes(message, r.bit);
-      news.tail.assign(tail.begin(), tail.end());
+      read_behind_end(message, r, news);
       return true;
     }
     switch (op) {

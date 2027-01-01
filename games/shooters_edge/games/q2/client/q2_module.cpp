@@ -40,6 +40,7 @@
 #include "shooters_edge/games/q2/client/q2_shells.hpp"
 #include "shooters_edge/games/q2/client/q2_skies.hpp"
 #include "shooters_edge/games/q2/client/q2_view.hpp"
+#include "shooters_edge/games/q2/client/q2_watched.hpp"
 #include "shooters_edge/games/q2/client/q2_windows.hpp"
 #include "shooters_edge/games/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/games/q2/defs/q2_look.hpp"
@@ -306,8 +307,9 @@ const ClientModule q2_client_module{
     .fires_q2_arms = true,
     // His deep chest's front is some 9 units ahead of his middle where the eye sinks to; his neck
     // meets the shoulders 6 under it.
-    .own_body = {
-        .ahead = 9, .neck_below = 6, .neck_behind = 4, .nod_below = 2, .nod_behind = 3, .hide = 5}};
+    .own_body =
+        {.ahead = 9, .neck_below = 6, .neck_behind = 4, .nod_below = 2, .nod_behind = 3, .hide = 5},
+    .watched = &kQ2WatchedRow};
 
 namespace {
 

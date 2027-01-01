@@ -473,6 +473,7 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       effects.swap(s.effects);
       continue;
     }
+    if (t.each_frame && !t.seeking) t.each_frame(t.demo);
     const bool new_level = s.levels != t.levels;
     t.levels = s.levels;
     if (t.smooth) {

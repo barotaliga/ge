@@ -56,7 +56,9 @@ bool place_player(const RulesRunner& rules, int slot, const PlayerPlace& at) {
   if (static_cast<size_t>(e) >= sv.edicts.size()) return false;
   sh::Edict& ed = sv.edicts[static_cast<size_t>(e)];
   if (ed.free || ed.health <= 0) return false;
-  ed.origin = at.origin;
+  // A demo rounds a place to an eighth, maybe a hair into a wall: freed from there he is nudged out
+  // of it, not sent back to where he stood last.
+  ed.origin = ed.oldorigin = at.origin;
   ed.velocity = at.velocity;
   ed.angles = ed.v_angle = at.view;  // the view itself is the client's to name
   sh::link_edict(sv, e, false);

@@ -4,6 +4,7 @@
 // (x, x2, mvd, z) are games/q1/net/qw_ext.hpp's; Quake II's server reads only these.
 //
 // ge:summary Shooter's Edge's own extension bits (`*ge_ext`), shared by every game's server
+// ge:keywords watched-commands svc-watched
 // ge:keywords extensions ge_ext ge-bits named-effects item-back settings-sheet native-link
 // ge:keywords every-frame hit-reports arsenal voice account-key client-clock
 // ge:skill net shooter
@@ -60,12 +61,17 @@ constexpr uint32_t kMagicNative = 0x4556544e;
 // move, the times it received each packet and made each command by its own clock; our own weapons
 // predicted (bit 524288) on the QuakeWorld server: under `cr_items se` a client that asks gets the
 // true weapon state with flag 4 (classic/weapon_predict.hpp's `WeaponRules::own`), any other the
-// flags that turn its prediction off.
+// flags that turn its prediction off; the commands of the player a spectator follows (bit 1048576)
+// on Quake II's and the QuakeWorld server: svc id 112 (`kSvcWatched`) with his frame, a short
+// length and a packet of replay/watched_wire.hpp, to a spectator alone and never with
+// `sv_demo_inputs 0`.
 constexpr uint32_t kGeNamedEffects = 1, kGeAimBend = 2, kGeDownloadOrigin = 4, kGeOtherMoves = 8,
                    kGeSpeedJumpShare = 16, kGeAccountKey = 32, kGeMoveFeel = 64, kGeVoice = 128,
                    kGeEveryFrame = 256, kGeItemBack = 512, kGeHitReports = 1024, kGeSettings = 2048,
                    kGeArsenal = 4096, kGeNative = 8192, kGeNativeSealed = 16384, kGeMapPack = 32768,
                    kGeMatchPhase = 65536, kGeScores = 131072, kGeClock = 262144,
-                   kGeOwnWeapons = 524288;
+                   kGeOwnWeapons = 524288, kGeWatchedCommands = 1048576;
+
+constexpr uint8_t kSvcWatched = 112;
 
 }  // namespace shooters_edge::net

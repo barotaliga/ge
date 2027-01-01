@@ -560,6 +560,7 @@ DemoRead next_q3(Demo& d, std::string& error) {
       ge::classic::read_game_state_start(
           {reinterpret_cast<const char*>(d.bytes.data()) + (d.pos - n), n}, d.state.recorded_start);
     }
+    if (!news.watched.empty()) d.state.watched.take(news.watched);
     for (int32_t c = news.first_command; c <= news.last_command; c++)
       take_command(d, *p, p->reader.stream.command(c));
     net::gen3_voice_read(news.tail, d.state.voice);

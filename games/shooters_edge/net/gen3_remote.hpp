@@ -95,6 +95,7 @@ struct Gen3Remote : Gen3Fetching, Gen3Drawn {
   int64_t frames = 0;                  // frames drawn from its stream
   int32_t snapshot_ms = 0;             // the join's clock when the newest snapshot came
   int32_t move_ms = 0;                 // and when the last move was made
+  int32_t move_long_ms = 0;            // how long after the one before it
   int32_t move_time = 0;               // the last move's server time: the next is later
   bool in_level = false;               // the player has been in this game state's level
   bool told_menu = false;              // the server was last told the menu is up (`menupause 1`)
@@ -280,7 +281,9 @@ template <class G>
 void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   using Stage = ge::gen3::ClientStage;
   auto& end = q.join->end;
-  const int32_t gap = end.stage == Stage::active ? G::kMoveGapMs : kLoadingMoveMs;
+  // Recorded commands played back are sent each on its own, however short.
+  const int32_t in_game = r.by_picture ? 1 : G::kMoveGapMs;
+  const int32_t gap = end.stage == Stage::active ? in_game : kLoadingMoveMs;
   // While the window fetches the level's map itself it makes no move, so the server holds the
   // player out of the level; it hears from the window all the same.
   const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running;
@@ -291,6 +294,7 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   });
   if (end.stage >= Stage::primed && !r.standing && !fetching_map && !level_told &&
       now_ms - q.move_ms >= gap) {
+    q.move_long_ms = now_ms - q.move_ms;
     q.move_ms = now_ms;
     const typename G::End::Command move = G::move(r, q, now_ms);
     q.move_time = move.server_time;
