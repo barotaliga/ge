@@ -182,14 +182,18 @@ TEST(the_worker_asks_off_the_pages_thread) {
   CHECK(read(a).files.size() == 1);
 }
 
-TEST(the_button_and_the_flag_stand_where_a_game_makes_some) {
+TEST(the_flag_and_the_settings_row_stand_where_a_game_makes_some) {
   Fixture f;
   Poller p;
   std::string page = hub_answer(p, f.s, "/play/yard", 0, f.site).body;
-  CHECK(has(page, "id=\"finer\"") && has(page, "--finer") && has(page, "saveData"));
+  CHECK(!has(page, "id=\"finer\"") && has(page, "--finer") && has(page, "saveData"));
+  CHECK(has(page, "class=\"tools top\"") && has(page, "href=\"/settings\""));
+  page = hub_answer(p, f.s, "/settings", 0, f.site).body;  // its one row, for a game with no other
+  CHECK(has(page, "Upscaled graphics") && has(page, "localStorage.setItem(\"finer\""));
   f.s.finer_files = nullptr;
   page = hub_answer(p, f.s, "/play/yard", 0, f.site).body;
-  CHECK(has(page, "id=\"theatre\"") && !has(page, "id=\"finer\" title") && !has(page, "--finer"));
+  CHECK(has(page, "id=\"theatre\"") && !has(page, "--finer") && !has(page, "/settings"));
+  CHECK(hub_answer(p, f.s, "/settings", 0, f.site).code == 404);
 }
 
 TEST(the_strip_says_what_runs_and_leaves_no_trace) {
@@ -205,7 +209,7 @@ TEST(the_strip_says_what_runs_and_leaves_no_trace) {
   CHECK(a.body.find("id=\"busy\"") < a.body.find("<footer>"));
   Answer game;  // a page with the game on it watches from the start
   game.type = "text/html";
-  game.body = "<button id=\"finer\"></button><footer>x</footer>";
+  game.body = "<script>Module.geFiner=true</script><footer>x</footer>";
   show_busy(game, {});
   CHECK(has(game.body, "id=\"busy\" role=\"status\" hidden"));
   Answer rows;

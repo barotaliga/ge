@@ -75,7 +75,7 @@ procedure.
 - THE MODERN PICTURE IS ALLOWED, WHAT IT WOULD GIVE AWAY IS NOT: a ruleset keeps the level's own
   reflections (`r_mirrors 2`) and shadows, and holds what would tell of a player, an item or a
   shot out of view: their reflections, their shadows (`r_shadows_live 0`, whatever the light, a
-  rocket's too), their light reaching further than the game's (`r_fx_lights_reach 0`), liquids
+  rocket's too), their light reaching further than the game's (`r_fx_lights_reach 0`) nor made bold (`r_fx_lights_bold 0`), liquids
   clearer than the map (`r_water_clear 2`), the room over the water seen by a swimmer
   (`r_water_under 0`), a blast bending round them (`r_explosions_bend` 1 at most). An effect that draws players or items asks these.
 
