@@ -71,8 +71,9 @@ struct Found {
   std::vector<fs::path> shut;  // folders that did not open
 };
 
-void walk(const fs::path& dir, int depth, const Given& given, const std::function<bool()>& go_on,
-          std::set<fs::path>& been, Found& out) {
+// `under_it`: `dir` from the player's folder on, as a search reads it.
+void walk(const fs::path& dir, const std::string& under_it, int depth, const Given& given,
+          const std::function<bool()>& go_on, std::set<fs::path>& been, Found& out) {
   std::error_code ec;
   fs::path real = fs::canonical(dir, ec);
   if (ec) {
@@ -92,6 +93,7 @@ void walk(const fs::path& dir, int depth, const Given& given, const std::functio
       KeptRecording k;
       k.facts.path = it->path().string();
       k.facts.name = name;
+      k.facts.folder = under_it;
       if (!measure(it->path(), k.facts.bytes, k.stamp, k.facts.written_s)) continue;
       if (given.beside) k.beside = given.beside(k.facts.path);
       out.files.push_back(std::move(k));
@@ -100,7 +102,9 @@ void walk(const fs::path& dir, int depth, const Given& given, const std::functio
   if (ec) out.shut.push_back(dir);
   if (depth >= kDeepest) return;
   for (const fs::path& d : under)
-    if (go_on()) walk(d, depth + 1, given, go_on, been, out);
+    if (go_on())
+      walk(d, (under_it.empty() ? "" : under_it + '/') + d.filename().string(), depth + 1, given,
+           go_on, been, out);
 }
 
 bool lies_under(const fs::path& path, const fs::path& dir) {
@@ -238,6 +242,7 @@ struct RecordingLibrary::Works {
     if (!good) got = {};
     got.path = std::move(k.facts.path);
     got.name = std::move(k.facts.name);
+    got.folder = std::move(k.facts.folder);
     got.bytes = bytes;
     got.written_s = written_s;
     got.read = good ? ReadState::ok : elsewhere ? ReadState::elsewhere : ReadState::refused;
@@ -281,7 +286,7 @@ struct RecordingLibrary::Works {
     std::set<fs::path> been;
     const auto go_on = [this] { return goes_on(); };
     for (const std::string& f : g.folders)
-      if (!f.empty() && goes_on()) walk(f, 0, g, go_on, been, walked);
+      if (!f.empty() && goes_on()) walk(f, "", 0, g, go_on, been, walked);
     if (!goes_on()) return 0;
     std::sort(walked.files.begin(), walked.files.end(),
               [](const KeptRecording& a, const KeptRecording& b) {
@@ -306,6 +311,12 @@ struct RecordingLibrary::Works {
           (had.facts.read == ReadState::ok          ? n_read
            : had.facts.read == ReadState::elsewhere ? n_elsewhere
                                                     : n_refused)++;
+          if (had.facts.folder != f.facts.folder) {  // the player named another folder over it
+            KeptRecording moved = had;
+            moved.facts.folder = std::move(f.facts.folder);
+            it->second = known_of(std::move(moved), g);
+            unsaved = true;
+          }
           list.push_back(std::move(it->second));
         } else {
           unsaved = true;

@@ -61,10 +61,13 @@ struct RecordingFacts {
   std::string path, name;  // the whole path, and the file's own name
   uint64_t bytes = 0;
   int64_t written_s = 0;  // the file's time, unix seconds
+  // The folders it lies in, `/` between: under the player's folder, or at the site that lists it.
+  std::string folder;
   ReadState read = ReadState::waiting;
   std::string why;  // of a refused one: one line for a player
   // The reader's. Empty text: the recording does not say.
   std::string format, game, map, map_title, mode, server, recorder;
+  std::string event;         // the cup or league it belongs to, or a match's own tag
   int64_t start_s = 0;       // unix seconds; 0 unknown: the file's time stands for it
   int64_t duration_ms = -1;  // -1 unknown
   bool teamplay = false;
@@ -83,6 +86,8 @@ enum RecordingField : uint8_t {
   kFieldTeams,
   kFieldServer,
   kFieldMode,
+  kFieldEvent,
+  kFieldFolder,
   kFieldDate,
   kFieldScores,
   kFieldCount,
