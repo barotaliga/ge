@@ -58,7 +58,7 @@ TEST(a_moment_found_is_a_stretch_a_video_takes) {
        {std::string("-demovideo"), std::string("--from=0:05"), std::string("--to=0:09"),
         std::string("--size=480p"), std::string("demo_video_hud 0"), std::string("+vid_classic 1"),
         "+demo_track " + std::to_string(slot)})
-    CHECK_MSG(line.find(word) != std::string::npos, word + " in " + line);
+    CHECK_MSG(line.find(word) != std::string::npos, line);
   CHECK(!fs::exists(out));
   CHECK_MSG(d.run({"demos", "video", demo, out, "--player=nobody at all"}) == 1, d.out);
   CHECK_MSG(d.out.find(name) != std::string::npos, d.out);  // who there is, said

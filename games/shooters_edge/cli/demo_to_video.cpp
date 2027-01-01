@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -237,7 +238,7 @@ std::string clock(double s) {
 }
 
 std::string clock_exact(double s) {
-  const auto t = static_cast<long long>(s * 10 + 0.5);
+  const auto t = std::llround(s * 10);
   char b[32];
   std::snprintf(b, sizeof b, "%lld:%02lld.%lld", t / 600, t / 10 % 60, t % 10);
   return b;
@@ -301,9 +302,10 @@ int cmd_demos_video(gc::Ctx& ctx) {
     if (!clocks.open(p, eyes.clock, file, why))
       return gc::refuse(ctx, 1, why, "name " + file + " itself, with times on its own clock");
     for (auto& [name, text] : times) {
+      std::string flag = "--";
+      flag.append(name).append("=").append(text);
       const double asked = read_time(text);
-      if (asked < 0)
-        return gc::refuse(ctx, 2, "--" + name + "=" + text + " is no time", "write it as 4:31");
+      if (asked < 0) return gc::refuse(ctx, 2, flag + " is no time", "write it as 4:31");
       const double there = clocks.there(asked);
       if (there < 0)
         return gc::refuse(ctx, 1, eyes.player + " was not recording at " + text,
@@ -322,7 +324,8 @@ int cmd_demos_video(gc::Ctx& ctx) {
 
   const std::string program = ge::server::program_path(ctx.flag("bin", ctx.self_dir), "se");
   std::vector<std::string> job = {"-demovideo", file, out.string()};
-  for (const auto& [name, text] : times) job.push_back("--" + name + "=" + text);
+  for (const auto& [name, text] : times)
+    job.emplace_back("--").append(name).append("=").append(text);
   for (const char* same : {"highlight", "size", "fps"})
     if (ctx.has(same)) job.push_back("--" + std::string(same) + "=" + ctx.flag(same));
   cl::VideoPlace place{.program = program,
@@ -445,8 +448,10 @@ int cmd_demos_moments(gc::Ctx& ctx) {
                              {"player", json_str(side(m) ? "" : m.who)},
                              {"side", json_str(side(m) ? m.who : "")},
                              {"what", json_str(m.what)}}));
-    text += "  " + from + " to " + to + "  (at " + clock_exact(m.at_s) + ")  " +
-            (m.who.empty() ? "" : m.who + ": ") + m.what + "\n";
+    text.append("  ").append(from).append(" to ").append(to);
+    text.append("  (at ").append(clock_exact(m.at_s)).append(")  ");
+    if (!m.who.empty()) text.append(m.who).append(": ");
+    text.append(m.what).append("\n");
   }
   for (const ge::shooter::StoryPlayer& one : story.players)
     players.push_back(json_obj({{"slot", json_num(static_cast<long long>(one.slot))},
