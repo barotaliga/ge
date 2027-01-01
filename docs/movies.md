@@ -436,8 +436,9 @@ lossless film.
 
 The save is refused at once when the disk has no room for it.
 
-**On a hub.** Put the video in the folder the hub's `hub_movies` names, and it is watched in any
-browser, whatever game it was made in ([`hub.md`](hub.md) § Movies); the `-phone.mp4` above goes beside it.
+**On a hub.** Put the film itself (`night.gesz`, or `night.ges` with its files) in the folder the hub's
+`hub_movies` names: a visitor is sent the whole pack and the game draws it in the page
+([`hub.md`](hub.md) § Movies). A video beside it is for devices that cannot draw it; its `-phone.mp4` goes there too.
 
 ## One file to pass on
 

@@ -28,6 +28,8 @@ inline constexpr std::string_view kPackEnding = ".gesz";
 class FilmFiles {
  public:
   bool open(const std::filesystem::path& file, std::string& error);
+  // A pack already in memory (one a page fetched), `name` the film's. `changed` is never true.
+  bool open(std::string name, std::vector<uint8_t> pack, std::string& error);
 
   const std::string& text() const { return text_; }  // the .ges
   const std::string& name() const { return name_; }  // its name without the ending

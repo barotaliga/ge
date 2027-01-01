@@ -82,7 +82,7 @@ Answer ask(const Movies& m, const std::string& target, const MovieAsk& how = {})
   spec.game = "Test";
   Answer a;
   a.code = 0;
-  movies_answer(spec, &m, target, how, a);
+  movies_answer(spec, &m, target, how, {}, a);
   return a;
 }
 
@@ -123,7 +123,6 @@ TEST(a_folder_of_films_is_listed_with_what_lies_beside_them) {
   f.put("cut.mp4", mp4("avc1", "", 1000).substr(0, 200));
   f.put("coming.mp4", mp4("avc1", "", 1000), 2);
   f.put("notes.txt", "of no film");
-  f.put("night.ges", "a film's text");
   Movies m;
   m.dir = f.dir.string();
   CHECK(movies_scan(m, now_s()));

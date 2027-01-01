@@ -18,8 +18,10 @@
 #include <span>
 
 #include "core/json_write.hpp"
+#include "hub/film_page.hpp"
 #include "hub/page_parts.hpp"
-#include "hub/pages.hpp"
+#include "hub/waiting.hpp"
+#include "movie/pack.hpp"
 #include "net/http_fetch.hpp"
 
 namespace ge::hub {
@@ -202,11 +204,12 @@ void probe_mp4(std::ifstream& in, int64_t size, FilmProbe& out) {
 
 // ---- the folder ----
 
-enum class Kind : uint8_t { none, film, poster, about, words };
+enum class Kind : uint8_t { none, live, film, poster, about, words };
 
 Kind kind_of(const std::string& ending) {
   if (ending == ".mp4" || ending == ".m4v" || ending == ".mov" || ending == ".webm")
     return Kind::film;
+  if (ending == ".ges" || ending == ".gesz") return Kind::live;
   if (ending == ".jpg" || ending == ".jpeg" || ending == ".png") return Kind::poster;
   if (ending == ".txt") return Kind::about;
   if (ending == ".srt" || ending == ".vtt") return Kind::words;
@@ -258,7 +261,7 @@ std::string phone_command(const std::string& name) {
 bool same(const std::vector<Movie>& a, const std::vector<Movie>& b) {
   return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const Movie& x, const Movie& y) {
     return x.name == y.name && x.title == y.title && x.about == y.about && x.time_s == y.time_s &&
-           x.poster == y.poster && x.words == y.words &&
+           x.poster == y.poster && x.words == y.words && x.live.sha == y.live.sha &&
            std::equal(x.files.begin(), x.files.end(), y.files.begin(), y.files.end(),
                       [](const MovieFile& f, const MovieFile& g) {
                         return f.name == g.name && f.size == g.size && f.time_s == g.time_s;
@@ -293,6 +296,7 @@ bool movies_scan(Movies& m, int64_t now_s) {
   std::vector<Movie> list;
   std::map<std::string, std::string> posters, abouts, words;  // by name
   std::map<std::string, std::vector<MovieFile>> films;
+  std::vector<std::string> scripts;
   std::map<std::string, Movies::Seen> seen;
   std::error_code ec;
   const fs::path dir = path_of(m.dir);
@@ -312,6 +316,10 @@ bool movies_scan(Movies& m, int64_t now_s) {
       if (e2) continue;
       const std::string stem = name.substr(0, name.size() - ending.size());
       if (stem.empty()) continue;
+      if (kind == Kind::live) {
+        scripts.push_back(name);
+        continue;
+      }
       if (kind != Kind::film) {
         auto& beside = kind == Kind::poster ? posters : kind == Kind::about ? abouts : words;
         std::string& kept = beside[stem];  // of two, the first by name, so a look is as the last
@@ -353,10 +361,19 @@ bool movies_scan(Movies& m, int64_t now_s) {
     std::move(it->second.begin(), it->second.end(), std::back_inserter(of->second));
     it = films.erase(it);
   }
+  std::sort(scripts.begin(), scripts.end());
+  const std::map<std::string, LiveFilm> live =
+      live_films(m.live, dir, scripts, m.settle_s, now_s, m.said);
+  for (const auto& [stem, film] : live) films.try_emplace(stem);  // a film with no video of it
   for (auto& [stem, files] : films) {
     Movie one;
     one.name = stem;
     one.title = title_of(stem);
+    if (const auto l = live.find(stem); l != live.end()) {
+      one.live = l->second;
+      one.time_s = one.live.time_s;
+      if (!one.live.title.empty()) one.title = one.live.title;
+    }
     std::sort(files.begin(), files.end(), [](const MovieFile& a, const MovieFile& b) {
       return a.probe.phone != b.probe.phone ? a.probe.phone : a.name < b.name;
     });
@@ -365,9 +382,8 @@ bool movies_scan(Movies& m, int64_t now_s) {
     if (const auto w = words.find(stem); w != words.end()) one.words = w->second;
     if (const auto a = abouts.find(stem); a != abouts.end())
       read_about(dir / path_of(a->second), one);
-    Movies::Seen& first = seen[files[0].name];
-    if (!files[0].probe.phone && !first.said) {
-      first.said = true;
+    if (!files.empty() && !files[0].probe.phone && !seen[files[0].name].said) {
+      seen[files[0].name].said = true;
       m.said.push_back("movies: " + files[0].name +
                        " is shown, but not every phone plays it; next, for those: " +
                        phone_command(files[0].name));
@@ -438,6 +454,7 @@ std::string page_path(const Movie& m) { return std::string(kPage) + ge::net::url
 std::string type_of(const std::string& name) {
   const std::string e = ending_of(name);
   return e == ".webm"                  ? "video/webm"
+         : e == ".gesz"                ? "application/zip"
          : e == ".png"                 ? "image/png"
          : e == ".jpg" || e == ".jpeg" ? "image/jpeg"
                                        : "video/mp4";
@@ -475,10 +492,16 @@ int64_t length_of(const Movie& m) {
   return -1;
 }
 
+// The film's pack as this hub names it.
+std::string live_name(const Movie& m) { return m.name + std::string(movie::kPackEnding); }
+
 std::string card(const Movie& m) {
-  // With no poster the browser shows a moment of the film itself; it reads the film's index for it.
+  // With no poster the browser shows a moment of the video; it reads the video's index for it. A
+  // film with neither shows its title.
   const std::string picture =
-      m.poster.empty()
+      m.poster.empty() && m.files.empty()
+          ? "<div class=\"shot plate\"><span>" + shown(m.title) + "</span></div>"
+      : m.poster.empty()
           ? "<video class=\"shot\" muted playsinline preload=\"metadata\" tabindex=\"-1\" src=\"" +
                 file_path(m.files[0].name) + "#t=" + (length_of(m) > 20000 ? "8" : "1") +
                 "\"></video>"
@@ -500,13 +523,12 @@ std::string movies_page(const HubSpec& spec, const Movies& m) {
   return h + "</div></main>" + foot();
 }
 
-std::string movie_page(const HubSpec& spec, const Movies& all, const Movie& m) {
-  std::string h = head(spec, plain_text(m.title), false) + nav(spec, "Movies") +
-                  "<main class=\"filmpage\"><video id=\"film\" controls playsinline "
-                  "preload=\"metadata\"";
-  if (!m.poster.empty()) h += " poster=\"" + file_path(m.poster) + "\"";
+// The video on its page, and the line for a browser that cannot play it.
+std::string video_html(const Movie& m) {
   const FilmProbe& p = m.files[0].probe;
-  if (p.width > 0 && p.height > 0)  // the page keeps its shape while the film comes
+  std::string h = "<video id=\"film\" controls playsinline preload=\"metadata\"";
+  if (!m.poster.empty()) h += " poster=\"" + file_path(m.poster) + "\"";
+  if (p.width > 0 && p.height > 0)  // the page keeps its shape while the video comes
     h += " style=\"aspect-ratio:" + std::to_string(p.width) + "/" + std::to_string(p.height) + "\"";
   h += ">";
   for (const MovieFile& f : m.files)
@@ -515,26 +537,56 @@ std::string movie_page(const HubSpec& spec, const Movies& all, const Movie& m) {
     h += "<track kind=\"captions\" label=\"Subtitles\" src=\"" + file_path(m.words) + "\">";
   std::string made = p.video;
   if (!p.video.empty() && !p.audio.empty()) made += " with " + p.audio + " sound";
-  h += "</video><p class=\"warn\" id=\"nofilm\" hidden>This browser cannot play this film" +
-       (made.empty() ? std::string() : " (" + html_escape(made) + ")") +
-       ". Save it and open it in a video player, or try another browser.</p>"
-       "<script>document.querySelector(\"#film source:last-of-type\").addEventListener(\"error\","
-       "function(){document.getElementById(\"nofilm\").hidden=false;});</script>";
+  return h + "</video><p class=\"warn\" id=\"nofilm\" hidden>This browser cannot play this film" +
+         (made.empty() ? std::string() : " (" + html_escape(made) + ")") +
+         ". Save it and open it in a video player, or try another browser.</p>"
+         "<script>document.querySelector(\"#film source:last-of-type\").addEventListener(\"error\","
+         "function(){document.getElementById(\"nofilm\").hidden=false;});</script>";
+}
+
+// The film's page: drawn live, or its video when it has only that, when the page cannot draw it,
+// or when the visitor asks for it (`?video`).
+Answer movie_page(const HubSpec& spec, const Movies& all, const Movie& m, bool video,
+                  const Site& site) {
+  const std::string title = plain_text(m.title), top = head(spec, title, false);
+  const bool has_live = !m.live.file.empty(), has_video = !m.files.empty();
+  FilmStage stage;
+  if (has_live && !(video && has_video))
+    stage = film_stage(site, spec, m.live, file_path(live_name(m)));
+  const bool live = has_live && (stage.draws || !has_video) && !(video && has_video);
+  std::string h = top + nav(spec, "Movies");
+  h += live ? "<main class=\"filmpage\"><section class=\"stage\">" + stage.html + "</section>"
+            : "<main class=\"filmpage\">" + video_html(m);
   h += "<h2>" + shown(m.title) + "</h2><p class=\"meta\">";
-  if (const std::string length = length_text(length_of(m)); !length.empty()) h += length + " · ";
-  if (p.width > 0) h += std::to_string(p.width) + " × " + std::to_string(p.height) + " · ";
+  if (!m.live.by.empty()) h += "By " + shown(m.live.by) + " · ";
+  if (!live) {
+    const FilmProbe& p = m.files[0].probe;
+    if (const std::string length = length_text(length_of(m)); !length.empty()) h += length + " · ";
+    if (p.width > 0) h += std::to_string(p.width) + " × " + std::to_string(p.height) + " · ";
+  }
   h += day(m.time_s) + "</p>";
   if (!m.about.empty()) h += "<p class=\"about\">" + shown(m.about) + "</p>";
   h += "<div class=\"act\">";
+  if (live && has_video)
+    h += "<a class=\"btn watch\" href=\"" + page_path(m) + "?video\">Watch as a video</a>";
+  else if (has_live && video)
+    h += "<a class=\"btn watch\" href=\"" + page_path(m) + "\">Watch it drawn live</a>";
+  if (has_live)
+    h += "<a class=\"btn\" download href=\"" + file_path(live_name(m)) + "\">Save the film (" +
+         size_text(m.live.size) + ")</a>";
   for (size_t i = 0; i < m.files.size(); i++) {
     const MovieFile& f = m.files[i];
     h += "<a class=\"btn\" download href=\"" + file_path(f.name) + "\">" +
-         (i == 0 ? std::string("Save the film")
+         (i == 0 ? std::string(has_live ? "Save the video" : "Save the film")
                  : "Save as " + (f.probe.video.empty() ? ending_of(f.name).substr(1)
                                                        : html_escape(f.probe.video))) +
          " (" + size_text(f.size) + ")</a>";
   }
   h += "</div>";
+  if (has_live)
+    h += "<p class=\"meta\">In the game: put the saved film in its movies folder and type <code>"
+         "movie_play " +
+         shown(m.name) + "</code> in the console.</p>";
   std::string more;
   size_t n = 0;
   for (const Movie& o : all.list) {
@@ -543,7 +595,10 @@ std::string movie_page(const HubSpec& spec, const Movies& all, const Movie& m) {
     n++;
   }
   if (!more.empty()) h += "<h3>More movies</h3><div class=\"cards films\">" + more + "</div>";
-  return h + "</main>" + foot();
+  h += "</main>" + foot();
+  if (live && stage.refresh_s > 0)
+    return loading_page(spec, title, top, std::move(h), stage.refresh_s);
+  return html(200, std::move(h), live ? 0 : 10);
 }
 
 std::string movies_json(const Movies& m) {
@@ -559,15 +614,21 @@ std::string movies_json(const Movies& m) {
                                     {"audio", gc::json_str(f.probe.audio)},
                                     {"width", std::to_string(f.probe.width)},
                                     {"height", std::to_string(f.probe.height)}}));
-    rows.push_back(
-        gc::json_obj({{"title", gc::json_str(plain_text(one.title))},
-                      {"about", gc::json_str(plain_text(one.about))},
-                      {"time", std::to_string(one.time_s)},
-                      {"duration_ms", std::to_string(length_of(one))},
-                      {"page", gc::json_str(page_path(one))},
-                      {"poster", gc::json_str(one.poster.empty() ? "" : file_path(one.poster))},
-                      {"subtitles", gc::json_str(one.words.empty() ? "" : file_path(one.words))},
-                      {"files", gc::json_arr(files)}}));
+    rows.push_back(gc::json_obj(
+        {{"title", gc::json_str(plain_text(one.title))},
+         {"about", gc::json_str(plain_text(one.about))},
+         {"time", std::to_string(one.time_s)},
+         {"duration_ms", std::to_string(length_of(one))},
+         {"page", gc::json_str(page_path(one))},
+         {"poster", gc::json_str(one.poster.empty() ? "" : file_path(one.poster))},
+         {"subtitles", gc::json_str(one.words.empty() ? "" : file_path(one.words))},
+         {"film", gc::json_str(one.live.file.empty() ? "" : file_path(live_name(one)))},
+         {"film_size", std::to_string(one.live.size)},
+         {"film_sha256", gc::json_str(one.live.sha)},
+         {"by", gc::json_str(plain_text(one.live.by))},
+         {"game", gc::json_str(plain_text(one.live.game))},
+         {"map", gc::json_str(plain_text(one.live.map))},
+         {"files", gc::json_arr(files)}}));
   }
   return gc::json_obj({{"total", std::to_string(m.list.size())}, {"movies", gc::json_arr(rows)}});
 }
@@ -581,9 +642,9 @@ void missing(const HubSpec& spec, Answer& out) {
              0);
 }
 
-// A file's answer: sent from the disk, in the part asked for.
-void file_answer(const Movies& m, const std::string& name, const MovieAsk& ask, Answer& out) {
-  const std::string file = m.dir + "/" + name;
+// The answer that is `file` off the disk, in the part asked for, as `name`.
+void file_answer(const std::string& file, const std::string& name, const MovieAsk& ask,
+                 Answer& out) {
   std::error_code ec;
   const fs::path p = path_of(file);
   const int64_t size = static_cast<int64_t>(fs::file_size(p, ec));
@@ -616,7 +677,7 @@ void file_answer(const Movies& m, const std::string& name, const MovieAsk& ask, 
 }  // namespace
 
 bool movies_answer(const HubSpec& spec, const Movies* m, std::string_view target,
-                   const MovieAsk& ask, Answer& out) {
+                   const MovieAsk& ask, const Site& site, Answer& out) {
   if (m == nullptr || !m->there) return false;
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
@@ -634,7 +695,7 @@ bool movies_answer(const HubSpec& spec, const Movies* m, std::string_view target
     const std::string name = path.substr(kPage.size());
     for (const Movie& one : m->list)
       if (one.name == name) {
-        out = html(200, movie_page(spec, *m, one), 10);
+        out = movie_page(spec, *m, one, target.ends_with("?video"), site);
         return true;
       }
     missing(spec, out);
@@ -643,10 +704,14 @@ bool movies_answer(const HubSpec& spec, const Movies* m, std::string_view target
   if (!path.starts_with(kFiles)) return false;
   const std::string name = path.substr(kFiles.size());
   for (const Movie& one : m->list) {
+    if (!one.live.file.empty() && name == live_name(one)) {
+      file_answer(one.live.file, name, ask, out);
+      return true;
+    }
     const bool film = std::any_of(one.files.begin(), one.files.end(),
                                   [&](const MovieFile& f) { return f.name == name; });
     if (film || (name == one.poster && !name.empty())) {
-      file_answer(*m, name, ask, out);
+      file_answer(m->dir + "/" + name, name, ask, out);
       return true;
     }
     if (name == one.words && !name.empty()) {

@@ -336,8 +336,8 @@ std::string hub_help(const HubSpec& spec) {
          "local: where the game keeps a player's own (default local; \"\" none; with no "
          "--archive they are kept in hub-archive)\n"
          "  --demos-every=<s>         how often those folders are looked through (default 10)\n"
-         "  --movies=<dir>            the one folder whose films (.mp4, .m4v, .mov, .webm) the "
-         "Movies page shows and plays, of any game; a film's poster, words and subtitles lie "
+         "  --movies=<dir>            the one folder whose films (.ges, .gesz, or a video: .mp4, "
+         ".m4v, .mov, .webm) the Movies page shows, of any game; a film's poster and words lie "
          "beside it (default hub-movies; \"\" none)\n"
          "  --games=<id ...>          the games whose servers and demos are shown" +
          (spec.games.empty() ? std::string(" (this hub has one)")
@@ -705,6 +705,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
   Movies movies;  // the films' one folder (movies.hpp)
   movies.dir = o.movies;
+  if (!o.archive.empty()) movies.live.packs = o.archive + "/films";
   http.movies = &movies;
   const auto look_at_movies = [&](int64_t at_s) {
     const bool was = movies.there, changed = movies_scan(movies, at_s);

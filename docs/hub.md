@@ -22,7 +22,7 @@ generic: one hub program for every game on the engine, the game supplying only i
 | Players | Every person on every server: name, playing or watching, where, and the links | Every 5 s |
 | Demos | The archive: filters by mode, map, player, team, tag, server and age; 15 a page; scores hidden until asked; Play, Download, Share | On demand |
 | Demo | One demo: the picture, the scoreboard and the game's stats behind a spoiler, the seek bar, the speed, whom to follow, clips by time range in the link | On demand |
-| Movies | The films in the movies' folder, of any game: a card each with its poster, title and length, and a page each where the browser plays it (§ Movies) | On demand |
+| Movies | The films in the movies' folder, of any game: a card each with its poster and title, and a page each where the game draws it live, or the browser plays its video (§ Movies) | On demand |
 | Scoreboard | One server's scoreboard alone, sized for a streamer's overlay | Every 5 s |
 
 No login to read it: everything a hub shows is public, read-only, and cacheable for seconds. The one
@@ -93,8 +93,8 @@ so another community's tools can too.
 | `/v1/masters`, `/v1/masters/{address}` | The masters and each one's list |
 | `/v1/demos?mode=&map=&player=&team=&tag=&server=&plays=&days=&page=&per=&scores=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; each says which game plays it (`plays`: `q1`, `q2`, ..., "" not told), and with `scores=1` the players' and teams' scores, which are left out otherwise; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |
 | `/v1/demos/{sha256}` | One demo's summary: the header, the final scores, the durations, the game's stats |
-| `/v1/movies` | The films, newest first: title, words, when, length, page, poster, subtitles, and each file's path, size, codecs and picture size |
-| `/movie-files/{file}` | A film, its poster or its subtitles; answers `Range` with the part asked for (206) |
+| `/v1/movies` | The films, newest first: title, by whom, game, map, words, when, page, poster; the film's pack (`film`, its size and SHA-256; "" for one that is only a video); and its videos: subtitles, length, each file's path, size, codecs and picture size |
+| `/movie-files/{file}` | A film's pack, a video, its poster or its subtitles; answers `Range` with the part asked for (206) |
 | `/d/{first 3 hex}/{sha256}.{ext}` | The file itself and its summary as JSON; immutable, cached a year |
 | `/d/{first 3 hex}/{sha256}-{n}.jpg` | The demo's own picture `n` (`docs/ged/README.md` § 9), decoded and encoded anew here, since a demo may come from a stranger; cached a year. The rows and the summary list them (`pictures`: kind, time, text, size, file); the one of the closing scores only where scores are told |
 
@@ -178,20 +178,32 @@ answer.
 
 ### Movies
 
-A hub hosts finished FILMS: what a movie maker saved (`docs/movies.md` § Saving it), a frag movie cut in
-an editor, any video a browser plays (`engine/hub/movies.hpp`). A film is of no game: one folder holds
-them all, no game is asked about one, and their pages have neither the game switch nor a game's look.
-Put a film in the folder `hub_movies` names and it is on the Movies page within half a minute, no
-restart; take it away and it is gone. The bar links the page while the folder is there. Nothing is
-uploaded through a page: who may write to the folder decides what is shown.
+A hub hosts FILMS: a movie maker's script (`.ges`) or its pack (`.gesz`, `docs/movies.md` § One file to
+pass on), and any finished video. One folder holds them all, whatever game they were made in, and their
+pages have neither the game switch nor a game's look. Put a film in the folder `hub_movies` names and it
+is on the Movies page within half a minute, no restart; take it away and it is gone. The bar links the
+page while the folder is there. Nothing is uploaded through a page: who may write to the folder decides
+what is shown.
 
 | In the folder | Is |
 | --- | --- |
-| `night-watch.mp4` (`.m4v`, `.mov`, `.webm`) | The film; its page is `/movie/night-watch` |
-| `night-watch-phone.mp4`, or `night-watch.webm` beside the `.mp4` | The same film for what cannot play the other; the one every phone plays is offered first |
-| `night-watch.jpg` (`.jpeg`, `.png`) | Its poster; none: the browser shows a moment of the film |
-| `night-watch.txt` | Its title on the first line, then words about it; none: the file's name |
-| `night-watch.srt` (`.vtt`) | Its subtitles, turned on in the player |
+| `night-watch.gesz` | The film; its page is `/movie/night-watch`, where the game draws it live |
+| `night-watch.ges` | The same, with the files it names beside it: the hub packs them, and again when one changes. Of the two the one written last is the film |
+| `night-watch.mp4` (`.m4v`, `.mov`, `.webm`) | A video of it, for a device that cannot draw the film ("Watch as a video"); alone, a film that is only a video |
+| `night-watch-phone.mp4`, or `night-watch.webm` beside the `.mp4` | The same video for what cannot play the other; the one every phone plays is offered first |
+| `night-watch.jpg` (`.jpeg`, `.png`) | Its poster; none: a moment of its video, or its title |
+| `night-watch.txt` | Its title on the first line, then words about it; none: the title the film gives itself, or the file's name |
+| `night-watch.srt` (`.vtt`) | Its video's subtitles, turned on in the player |
+
+**A film drawn live.** The visitor is sent the whole pack (`/movie-files/night-watch.gesz`) and the files
+its games need, and the page's own viewer plays it. What it needs of each game is the game's to say
+(`HubSpec::film_files`): first the game the film is played in, then the ones it borrows figures from. All
+of it is one content pack, made the first time and kept under `content/` like a demo's, the borrowed
+games' files under `guests/<game>/` (`web::guest_prefix`). The rules on which game files a hub sends
+(`hub_download`, the lock, a map the hub fetches) hold for it as for a demo; the film's own pack is sent
+as the operator put it there. A hub whose viewer plays no films says so on the page and offers the film
+to take home. The packs made of `.ges` films lie in the archive's `films/`, so a hub with no archive
+shows only `.gesz` ones, and draws none.
 
 **What plays where.** H.264 or HEVC with AAC plays on every phone; AV1 with Opus, which a film saved on
 Linux is, does not on many iPhones. The hub reads each MP4's index, says so once on its terminal and

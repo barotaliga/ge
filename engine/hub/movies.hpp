@@ -1,17 +1,20 @@
-// THE HUB'S MOVIES (docs/hub.md § Movies): finished films (a movie maker's saved video, a frag
-// movie, anything a browser plays) in ONE folder, `hub_movies`, shown on pages of their own and
-// played by the browser itself. A film is of no game: the hub asks no game about it, the game
-// switch is not on its pages and no game's look is.
+// THE HUB'S MOVIES (docs/hub.md § Movies): films in ONE folder, `hub_movies`, shown on pages of
+// their own. A film is a movie maker's script or pack (`.ges`, `.gesz`; live_films.hpp), sent whole
+// and drawn in the page by the game itself (film_page.hpp), or a finished video the browser plays.
+// The folder is of no game and nor are its pages: no game switch is on them and no game's look.
 //
-// THE FOLDER is looked through again and again and read only. A film is its video file, and what
-// lies beside it under the same name:
+// THE FOLDER is looked through again and again and read only. A film is its file, and what lies
+// beside it under the same name:
 //
-//   night-watch.mp4         the film (.mp4, .m4v, .mov, .webm)
-//   night-watch-phone.mp4   the same film for what cannot play the first (any of the endings; also
+//   night-watch.gesz        the film, drawn live (or night-watch.ges, with its files beside it)
+//   night-watch.mp4         a video of it, or a film that is only a video (.mp4, .m4v, .mov, .webm)
+//   night-watch-phone.mp4   the same video for what cannot play the first (any of the endings; also
 //                           night-watch.webm beside night-watch.mp4)
-//   night-watch.jpg         its poster (.jpg, .jpeg, .png); none: the browser shows a moment of it
-//   night-watch.txt         its title on the first line, then words about it; none: its file name
-//   night-watch.srt         its subtitles (.srt, .vtt), off until a viewer turns them on
+//   night-watch.jpg         its poster (.jpg, .jpeg, .png); none: a moment of its video, or its
+//   title night-watch.txt         its title on the first line, then words about it; none: the
+//   film's own
+//                           title, or its file name
+//   night-watch.srt         its video's subtitles (.srt, .vtt), off until a viewer turns them on
 //
 // A file still being written is left for a later look: one changed in the last `settle_s` seconds,
 // or an MP4 whose boxes do not end where the file does. What a browser cannot play (a film saved
@@ -37,6 +40,8 @@
 #include <vector>
 
 #include "hub/api.hpp"
+#include "hub/live_films.hpp"
+#include "hub/pages.hpp"
 #include "hub/spec.hpp"
 
 namespace ge::hub {
@@ -63,7 +68,8 @@ struct Movie {
   std::string name;  // the file's name without its ending: the page's address
   std::string title, about;
   int64_t time_s = 0;            // when its newest file was last written
-  std::vector<MovieFile> files;  // what every phone plays first
+  LiveFilm live;                 // drawn in the page (`live.file` "": it is only a video)
+  std::vector<MovieFile> files;  // its videos, what every phone plays first
   std::string poster, words;     // the files' names ("" none)
 };
 
@@ -79,6 +85,7 @@ struct Movies {
     bool said = false;
   };
   std::map<std::string, Seen> seen;
+  LiveFilms live;                 // `live.packs`: where a .ges film's pack is kept
   std::vector<std::string> said;  // lines for the operator, taken by the process
 };
 
@@ -98,9 +105,10 @@ struct MovieAsk {
   std::string_view range, if_range;  // Range and If-Range
   std::string_view have;             // If-None-Match
 };
-// The answer to a path of the movies; false passes the path on.
+// The answer to a path of the movies; false passes the path on. `site`: what a live film's page
+// draws from.
 bool movies_answer(const HubSpec& spec, const Movies* m, std::string_view target,
-                   const MovieAsk& ask, Answer& out);
+                   const MovieAsk& ask, const Site& site, Answer& out);
 
 // SubRip subtitles as the WebVTT a browser reads; WebVTT is given back as it is.
 std::string subtitles_vtt(std::string_view text);

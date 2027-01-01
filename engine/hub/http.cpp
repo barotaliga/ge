@@ -210,6 +210,20 @@ std::string kept_in(const HttpServer& s) {
   return content_dir(site);
 }
 
+// What the request's answer draws from.
+Site site_of(const HttpServer& s, const HttpRequest& req) {
+  return {s.archive,     s.unix_s, req.host, s.viewer_dir,      req.gzip,   s.stills, s.relays,
+          s.relay_demos, s.games,  s.finer,  s.lock != nullptr, s.free_dir, req.have};
+}
+
+// A page that draws gives its ticket to itself, asked for its head alone (web/unlock.hpp).
+void give_ticket(const HttpServer& s, const HttpRequest& req, Answer& a) {
+  const size_t from = a.body.find(web::kDrawsFrom);
+  if (req.method == "HEAD" && req.same_origin && from != std::string::npos)
+    a.ticket = s.lock->ticket(std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64),
+                              s.unix_s);
+}
+
 bool drained(const HttpConn& c) {
   return c.file_left <= 0 && c.out_at >= c.out.size() && c.stream.out_head >= c.stream.out.size();
 }
@@ -523,10 +537,12 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         dress_page(st, p, spec, s.stills, req.target);
         show_busy(st, shown_jobs());
         send(c, http_response(st, req.method == "HEAD"));
-      } else if (Answer film; movies_answer(spec, s.movies, req.target,
-                                            {req.range, req.if_range, req.have}, film)) {
+      } else if (Answer film;
+                 movies_answer(spec, s.movies, req.target, {req.range, req.if_range, req.have},
+                               site_of(s, req), film)) {
         // No look of a game's and no game switch: a film is of none.
         const bool head_only = req.method == "HEAD";
+        if (s.lock != nullptr) give_ticket(s, req, film);
         show_busy(film, shown_jobs());
         if (!film.file.empty() && !head_only && open_films(s) >= kMaxFilms) {
           s.stats.refused++;
@@ -554,18 +570,10 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         s.stats.answered++;
         send(c, http_response(key, req.method == "HEAD"));
       } else {
-        Answer a = hub_answer(
-            p, spec, req.target, now_us,
-            Site{s.archive, s.unix_s, req.host, s.viewer_dir, req.gzip, s.stills, s.relays,
-                 s.relay_demos, s.games, s.finer, s.lock != nullptr, s.free_dir, req.have});
+        Answer a = hub_answer(p, spec, req.target, now_us, site_of(s, req));
         if (s.lock != nullptr) {
           s.lock->lock(a);
-          // A page that draws gives its ticket to itself, asked for its head alone
-          // (web/unlock.hpp).
-          if (const size_t from = a.body.find(web::kDrawsFrom);
-              req.method == "HEAD" && req.same_origin && from != std::string::npos)
-            a.ticket = s.lock->ticket(
-                std::string_view(a.body).substr(from + web::kDrawsFrom.size(), 64), s.unix_s);
+          give_ticket(s, req, a);
         }
         dress_page(a, p, spec, s.stills, req.target);
         show_busy(a, shown_jobs());

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "hub/poller.hpp"
+#include "movie/pack.hpp"
 #include "net/server_list.hpp"
 #include "net/shared_servers.hpp"
 #include "vfs/search.hpp"
@@ -169,6 +170,14 @@ struct HubSetting {
   std::vector<HubAlong> along;
 };
 
+// What a film needs of one game: its content paths, named as `HubSpec::demo_files` names them.
+struct FilmShare {
+  std::string game;  // one of `HubSpec::games` ("" on a hub of one game)
+  std::vector<std::string> names;
+};
+// A game's own files; null when this hub has none (or is still opening them).
+using FilesOf = std::function<const vfs::SearchPath*(std::string_view game)>;
+
 struct HubSpec {
   std::string game;                // the game's name, on every answer ("Shooter's Edge")
   std::string id;                  // a short lower-case name for files and links ("shooters_edge")
@@ -230,6 +239,13 @@ struct HubSpec {
   std::function<bool(std::string_view map, const vfs::SearchPath& files,
                      std::vector<std::string>& names, std::string& error)>
       map_files;
+  // THE FILMS DRAWN IN THE PAGE (film_page.hpp): what the film (its text, and the recordings and
+  // models it brings) needs of each game it is made with: first the game whose viewer plays it,
+  // then the ones it only borrows figures from. False with the reason in a visitor's words. Unset:
+  // the viewer plays no films, and their pages offer the film itself to take home.
+  std::function<bool(const movie::FilmFiles& film, const FilesOf& files,
+                     std::vector<FilmShare>& needs, std::string& error)>
+      film_files;
   // The hub keeps player stats (it runs the account service, `--accounts`): the nav bar links the
   // Leaders page (stats_page.hpp). The hub's main sets it; a game leaves it false.
   bool stats = false;

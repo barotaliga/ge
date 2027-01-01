@@ -67,15 +67,22 @@ bool FilmFiles::open(const fs::path& file, std::string& error) {
     text_.assign(bytes.begin(), bytes.end());
     return true;
   }
-  bytes_ = std::move(bytes);
+  return open(name_, std::move(bytes), error);
+}
+
+bool FilmFiles::open(std::string name, std::vector<uint8_t> pack, std::string& error) {
+  *this = {};
+  name_ = std::move(name);
+  bytes_ = std::move(pack);
   if (!vfs::read_zip(bytes_, &zip_, &error)) return false;
+  std::vector<uint8_t> bytes;
   for (const vfs::ZipEntry& e : zip_.entries) {
     if (!ends(e.name, kScriptEnding) || e.name.find_first_of("/\\") != std::string::npos) continue;
     if (!vfs::zip_unpack(bytes_, e, &bytes, &error)) return false;
     text_.assign(bytes.begin(), bytes.end());
     return true;
   }
-  error = "no .ges at the root of " + words_of(file);
+  error = "no .ges at the root of the pack " + name_;
   return false;
 }
 

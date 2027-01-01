@@ -5,7 +5,7 @@
 file(GLOB GE_HUB_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/hub/*.cpp)
 add_library(ge_hub STATIC ${GE_HUB_SOURCES})
 target_link_libraries(ge_hub PUBLIC ge_core ge_net ge_forward ge_replay ge_mod ge_account ge_vfs ge_web
-                      ge_server)
+                      ge_server ge_movie)
 
 ge_module(ge_hub EXPORT hub)
 include(cmake/Hub.cmake)
