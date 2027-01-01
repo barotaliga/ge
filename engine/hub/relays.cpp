@@ -223,6 +223,7 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
     return nullptr;
   }
   argv.insert(argv.begin(), r.config.program);
+  if (!r.config.bind.empty()) argv.push_back("--bind=" + r.config.bind);
   const std::string log = (fs::path(r.config.logs.empty() ? "." : r.config.logs) /
                            ("relay-" + std::to_string(port) + ".log"))
                               .string();

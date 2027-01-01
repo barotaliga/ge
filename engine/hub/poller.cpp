@@ -219,17 +219,18 @@ bool loopback(const gn::Address& a) {
   return a.bytes[15] == 1;
 }
 
-std::vector<std::string> poller_silent(Poller& p, const gn::Address& bound) {
+gn::Address asking_from(const gn::Address& served) {
+  return loopback(served) ? gn::ipv4(0, 0, 0, 0, served.port) : served;
+}
+
+std::vector<std::string> poller_silent(Poller& p) {
   std::vector<std::string> lines;
   for (HubNode& n : p.nodes) {
     if (!n.silent || n.silence_told || !n.pinned || loopback(n.address)) continue;
     n.silence_told = true;
     lines.push_back(gn::to_string(n.address) +
-                    ", a server named by hand, does not answer, so no page shows it; " +
-                    (loopback(bound)
-                         ? "next: this hub listens on " + gn::to_string(bound) +
-                               ", which reaches this machine alone: set hub_ip to 0.0.0.0"
-                         : std::string("next: check its address and that its UDP port is open")));
+                    ", a server named by hand, does not answer, so no page shows it; next: check "
+                    "its address and that its UDP port is open");
   }
   return lines;
 }

@@ -270,7 +270,8 @@ struct HubSpec {
   // ANOTHER RELAY'S BROADCAST (relays.hpp): a server the browse reads may name relays carrying its
   // match on the game's own stream protocol. The game's TV node program (found beside the hub)
   // and its arguments for one, so the hub starts it when a visitor asks to watch; it must report
-  // the server's address as its record's `source`. Unset: no Watch for those.
+  // the server's address as its record's `source`, and take `--bind=<ip>`, where it listens (a hub
+  // kept to this machine keeps its nodes here too). Unset: no Watch for those.
   std::string relay_program;
   std::function<std::vector<std::string>(const RelayAsk& ask)> relay_args;
   // Whether the TV node can watch this server itself, as a spectator (`RelayAsk::direct`): asked

@@ -298,19 +298,24 @@ TEST(a_server_named_by_hand_that_never_answers_is_told_of_once) {
   c.servers = {sim_address(40, 27500), sim_address(41, 27500), loopback_v4(27500)};
   World w(c);
   w.add(40, NodeKind::game, 1, 0);
-  CHECK(poller_silent(w.poller, {}).empty());  // not asked yet
+  CHECK(poller_silent(w.poller).empty());  // not asked yet
   w.run_s(10);
-  std::vector<std::string> said = poller_silent(w.poller, sim_address(1, 0));
+  std::vector<std::string> said = poller_silent(w.poller);
   CHECK(said.size() == 1);  // neither the one that answers nor this machine's own
   CHECK_MSG(said[0].find(to_string(sim_address(41, 27500))) == 0, said[0]);
   CHECK(said[0].find("next: check its address") != std::string::npos);
   w.run_s(10);
-  CHECK(poller_silent(w.poller, {}).empty());  // once
-  // A hub that listens on this machine alone hears no other: the line says so.
-  World here(c);
-  here.run_s(10);
-  said = poller_silent(here.poller, loopback_v4(28900));
-  CHECK(said.size() == 2 && said[0].find("set hub_ip to 0.0.0.0") != std::string::npos);
+  CHECK(poller_silent(w.poller).empty());  // once
+}
+
+// A socket on loopback hears no other machine, so a hub kept to this one asks from every address.
+TEST(a_hub_kept_to_this_machine_asks_from_every_address) {
+  CHECK(asking_from(loopback_v4(28900)) == ipv4(0, 0, 0, 0, 28900));
+  Address six;
+  CHECK(parse_address("[::1]:28900", six));
+  CHECK(asking_from(six) == ipv4(0, 0, 0, 0, 28900));
+  const Address named = ipv4(192, 0, 2, 7, 28900);
+  CHECK(asking_from(named) == named);
 }
 
 TEST(a_record_of_a_game_not_shown_is_passed_by) {

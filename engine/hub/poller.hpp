@@ -118,10 +118,15 @@ bool poller_read(Poller& p, net::Transport& t, const uint8_t* data, size_t size,
 void poller_pump(Poller& p, net::Transport& t, int64_t now_us);
 
 bool loopback(const net::Address& a);  // this machine itself
+// The address masters and servers are asked from, for a hub whose pages are served on `served`. A
+// socket on loopback gets no answer from another machine, so a hub kept to this machine asks from
+// every address, on the same port; any other address is asked from as it is. Such a socket gives
+// nothing away: what it reads is only ever taken as the answer to a question it put.
+net::Address asking_from(const net::Address& served);
 // A line for each server named by hand that has never answered, once: what an operator reads to
-// see why it is on no page (`bound`, the address the hub asks from). One on this machine is left
-// out: the hub looks for those on every usual port.
-std::vector<std::string> poller_silent(Poller& p, const net::Address& bound);
+// see why it is on no page. One on this machine is left out: the hub looks for those on every
+// usual port.
+std::vector<std::string> poller_silent(Poller& p);
 
 // The status key a TV node names the game server it broadcasts under (tv/net_link.hpp writes it).
 inline constexpr std::string_view kSourceKey = "source";
