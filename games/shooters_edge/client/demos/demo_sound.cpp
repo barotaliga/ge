@@ -139,8 +139,12 @@ const au::Pcm* DemoSounds::read_named(const std::string& name, bool paired, size
     }
     std::vector<uint8_t> wav;
     const std::string file = game_.sound_file ? game_.sound_file(game_, files_, name) : name;
-    read =
-        ge::classic::cached_sound(cache_, file, &wav) && au::read_wav(wav, file, pcm.get(), &error);
+    // A player's own sound in the packs' place is heard as it is: the cache holds the packs'.
+    const std::string dir(game_.game == nullptr ? ""
+                                                : profiles::content_of(*game_.game).sounds.dir);
+    read = !ge::classic::content::stands_for_game_file(files_, dir + file) &&
+           ge::classic::cached_sound(cache_, file, &wav) &&
+           au::read_wav(wav, file, pcm.get(), &error);
   }
   if (!read && !game_.open_sound(game_, files_, name, *pcm, error)) pcm.reset();
   return loaded_.emplace(key, std::move(pcm)).first->second.get();

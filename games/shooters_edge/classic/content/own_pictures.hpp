@@ -31,7 +31,7 @@
 // ge:summary A player's own textures, skins and texture packs found over the game's, in every game
 // ge:keywords own-pictures replacement-texture texture-pack textures-folder pk3 loose-files link
 // ge:keywords high-resolution hires stand-in own_places find_own refresh_own own-shelf
-// ge:keywords per-map-texture 24bit external-texture wrapper-folder
+// ge:keywords where_own which-file-wins per-map-texture 24bit external-texture wrapper-folder
 // ge:skill classic vfs
 // ge:test tests/classic_content_own_pictures_test.cpp
 #pragma once
@@ -86,6 +86,19 @@ std::vector<std::string> own_places(const SearchPath& files, std::string_view ma
 // pictures are not such files: then the packs' files are a player's too).
 std::span<const uint8_t> find_own(const SearchPath& files, std::string_view name,
                                   std::vector<uint8_t>& store, std::string_view over = {});
+
+// Which file `find_own` takes for `name`, without reading it: a loose file of the player's, one of
+// a texture pack's, or one mounted with the game's own files.
+enum class OwnKind : uint8_t { none, loose, packed, mounted };
+struct OwnWhere {
+  OwnKind kind = OwnKind::none;
+  std::string path;   // loose: the file on disk
+  vfs::FileRef file;  // packed: of `own->packs`; mounted: of the search path's sources
+  std::shared_ptr<const OwnListing> own;
+};
+OwnWhere where_own(const SearchPath& files, std::string_view name, std::string_view over = {});
+// What the player's folders held when last listed; null where no player's file is read.
+std::shared_ptr<const OwnListing> own_listing(const SearchPath& files);
 
 struct OwnPicture {
   std::string stem;  // the place it was found, no ending

@@ -51,6 +51,10 @@ struct Q3HudArt : ge::gen3::PictureBook {
   // its marks in order, each at its own size in the middle of the square the crosshair is drawn
   // over. Empty: the packs' own.
   CrosshairMarks crosshair;
+  // The player's own crosshair picture (`crosshair_image`), in every mark's place and filling the
+  // crosshair's square; empty: none. `players_crosshair_of` is the picture's revision it holds.
+  CrosshairMarks players_crosshair;
+  uint64_t players_crosshair_of = 0;
   // r_crosshair's style, its size, opacity and colour: what kQ3StyledCrosshair is drawn as.
   ge::hud::CrosshairSettings crosshair_style{};
 };

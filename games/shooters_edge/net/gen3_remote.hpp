@@ -322,7 +322,8 @@ void speak(Remote& r, typename G::State& q) {
 inline void hold_files(const ge::gen3::PackGame& game, Remote& r, std::string_view system_info,
                        const std::string& map) {
   if (r.pure_files != nullptr)
-    *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1";
+    *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1" &&
+                    !(r.hosted_here && r.hosted_here());
   if (r.shut_packs && r.packs_from != nullptr)
     r.shut_packs(gen3_shut(game, *r.packs_from, system_info, map));
 }

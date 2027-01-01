@@ -75,11 +75,11 @@
 #budget vs_modern 6400
 #budget vs_baked 6600
 #budget vs_live 6600
-#budget fs_lit 59300
+#budget fs_lit 60300
 #budget fs_modern 62000
 #budget fs_modern_sky 47000
 #budget fs_modern_plain 40000
-#budget fs_over_modern 25900
+#budget fs_over_modern 26800
 #budget vs_gl 6800
 #budget fs_gl 23300
 #budget fs_over_gl 24300
@@ -88,7 +88,7 @@
 #budget fs_over_soft 28600
 #budget fs_ids 600
 #budget fs_ids_over 1400
-#budget fs_figure_at 8000
+#budget fs_figure_at 8100
 #budget fs_view_depth 5300
 #budget vs_figures 300
 #budget fs_figures 20600
@@ -97,7 +97,7 @@
 #budget fs_figures_half_dry 19700
 #budget fs_rays 14000
 #budget vs_living 6800
-#budget fs_living 52500
+#budget fs_living 53500
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -214,8 +214,11 @@ struct Bsp {
   // w, a bit a light: those in a pool's water; those that reach one's.
   figure_corner: vec4f,
   figure_per_m: vec4f,
-  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read); y how many
+  // lights in `dark` take light away (bsp_draw.hpp's DarkLight), two rows each: the place and reach;
+  // what it takes of each colour at its middle, w 1 when it is whole out to half its reach.
   after: vec4f,
+  dark: array<vec4f, 8>,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -3437,11 +3440,30 @@ fn carried_sky(in: Frag, f: ModernFace, c: Carried) -> vec3f {
   return sky_in_room(in, f);
 }
 
+// What the frame's dark lights leave of a face's picture at `p`. They take their share of it as it
+// is shown, as the games' own pictures have it, so the light is that share's power.
+fn dark_left(p: vec3f) -> vec3f {
+  var left = vec3f(1.0);
+  for (var i = 0u; i < u32(bsp.after.y); i++) {
+    let at = bsp.dark[2u * i];
+    let takes = bsp.dark[2u * i + 1u];
+    let x = length(p - at.xyz) / at.w;
+    let pool = min(0.25 / max(x * x, 1e-4), 1.0) * (1.0 - smoothstep(0.75, 1.0, x));
+    let f = select(max(1.0 - x, 0.0), pool, takes.w > 0.5);
+    left *= pow(max(1.0 - takes.rgb * f, vec3f(0.0)), vec3f(2.2));
+  }
+  return left;
+}
+
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
+  var face = shaded;
+  if (bsp.after.y > 0.5 && in.kind != kSky) {
+    face.colour = vec4f(face.colour.rgb * dark_left(in.world), face.colour.a);
+  }
 #if clear
-  return storable(in, shaded);
+  return storable(in, face);
 #else
-  return sky_keyed(in, area_fogged(in, flat_fogged(in, shaded)));
+  return sky_keyed(in, area_fogged(in, flat_fogged(in, face)));
 #endif
 }
 

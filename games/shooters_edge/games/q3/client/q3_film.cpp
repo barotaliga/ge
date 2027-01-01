@@ -381,7 +381,7 @@ void tell(const DemoState& s, const gc::content::SearchPath& files, std::shared_
     was->second.at_ms = now, was->second.jump_mark = f.jump_mark;
   }
   for (const Q3SceneShot& shot : view->scene.shots)
-    out.push_back({.name = "shot " + std::to_string(shot.entity),
+    out.push_back({.name = "#" + std::to_string(shot.entity) + " shot",
                    .origin = shot.origin,
                    .angles = shot.angles});
 }

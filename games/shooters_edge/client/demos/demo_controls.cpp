@@ -54,6 +54,18 @@ bool every_player(const Demo& d) {
          d.eyes_source != nullptr;
 }
 
+// The match's settings as `d` shows them: for a game that gives each player his own (a side, a
+// class), those of the player it follows (`Demo::track`).
+void match_fact(const Demo& d, gi::ControlsStart& s) {
+  const ClientModule* const m = d.state.module;
+  const profiles::GameProfile* const p = m != nullptr ? profiles::find_game(m->id) : nullptr;
+  const std::string rules = m != nullptr && m->watched != nullptr ? m->watched->rules(d) : "";
+  if (p != nullptr && p->module_rules)
+    s.set_fact("host", rules.empty() ? "hostdedicated" : "hostdedicated " + rules);
+  else if (m != nullptr && m->watched != nullptr)
+    s.set_fact("rules", rules);
+}
+
 // The game's move over the map, of whoever's moment was told as it was first asked: the engine
 // keeps one copy for the player it cuts out.
 gi::FitStep moves_of(const std::shared_ptr<Reading>& r) {
@@ -99,15 +111,17 @@ bool tell(Reading& r, const std::shared_ptr<Followed>& f, bool own, double shift
 
 void watched_facts(const Demo& d, std::string_view folder, gi::ControlsStart& s) {
   const ClientModule* const m = d.state.module;
-  const profiles::GameProfile* const p = m != nullptr ? profiles::find_game(m->id) : nullptr;
   if (m != nullptr) s.set_fact("game", std::string(m->id));
   if (!folder.empty()) s.set_fact("folder", std::string(folder));
   s.set_fact("map", d.state.map);
-  const std::string rules = m != nullptr && m->watched != nullptr ? m->watched->rules(d) : "";
-  if (p != nullptr && p->module_rules)
-    s.set_fact("host", rules.empty() ? "hostdedicated" : "hostdedicated " + rules);
-  else if (m != nullptr && m->watched != nullptr)
-    s.set_fact("rules", rules);
+  // A recording of everyone opened without picking a player shows one all the same.
+  if (every_player(d) && d.track < 0 && can_follow(d.state, d.state.player)) {
+    Demo shown = d;
+    shown.track = d.state.player;
+    match_fact(shown, s);
+  } else {
+    match_fact(d, s);
+  }
   s.set_fact("step", std::string(kByPicture));
 }
 
@@ -142,6 +156,7 @@ bool read_demo_controls(std::vector<uint8_t> bytes, const DemoMapOf& map_of, gi:
   bool any = false;
   bool fresh = false;  // the map changed: the hands and the move come with its first moment
   const auto hands = [&] {
+    if (r->told->demo) match_fact(*r->told->demo, demo.start);  // a way cut from here is his
     if (!fresh) return;
     fresh = false;
     demo.hands = r->row->hands();

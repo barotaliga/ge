@@ -147,7 +147,8 @@ using FeelBall = std::function<void(gr::Blast& ball, const double from[3])>;
 void blast(const double at[3], const double* normal, uint32_t seed, double now_s,
            std::vector<gr::Blast>* blasts, Particles* births, BlastOf of = BlastOf::common,
            const FeelBall& feel = {});
-// The light of the main fireball `b` at `now_s`: false once its glow is gone.
+// The light of the main fireball `b` at `now_s`: false once its glow is gone. A dark blast's is
+// below nothing: it takes light away.
 bool blast_light(const gr::Blast& b, double now_s, Light* out);
 
 // THE LAUNCH AS IT LOOKS (visual only: the server's rocket flies its straight line from the
