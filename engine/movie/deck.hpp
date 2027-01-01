@@ -175,6 +175,7 @@ class MovieDeck {
   console::Args still_asked_;  // waits for the film to be up
   bool save_asked_ = false, sheet_asked_ = false, trace_asked_ = false, map_asked_ = false,
        has_asked_ = false, once_ = false;
+  bool upright_ = false;  // the film named next is for a phone
   bool starting_ = false, close_after_ = false, paused_ = false;
 };
 

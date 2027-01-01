@@ -59,6 +59,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/own_arsenal.hpp"
 #include "shooters_edge/classic/own_figure.hpp"
@@ -177,8 +178,9 @@ void read_flat_sky(const SkyBoxFiles& found, std::span<const uint8_t> palette, b
 // map's sky is the one its server sends (`q2_sky`: the world's `sky`, else the server's own),
 // turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
 // shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
-// other.
-void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
+// other. True: the box drawn is the player's, by a name they gave or a picture of theirs in the
+// place of the game's.
+bool read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
                   const look::Picture& picture, std::string_view map) {
   const bool typed = picture.sky_typed.for_map(map);
   std::string name = typed ? picture.sky_typed.name : picture.sky_name;
@@ -203,11 +205,14 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
     std::copy(picture.sky_typed.axis.begin(), picture.sky_typed.axis.end(), scene.sky_axis);
     scene.sky_rotate = picture.sky_typed.rotate;
   }
+  bool players = typed || !picture.sky_name.empty();
   if (files.groups && !typed)
     if (std::string group = ge::classic::content::group_of(files.groups->skies, map);
-        !group.empty())
+        !group.empty()) {
       name = std::move(group);
-  if (name.empty()) return;
+      players = true;
+    }
+  if (name.empty()) return false;
   scene.sky_box_name = ge::console::lower(name);
   GE_ZONE("world.sky_box");
   SkyBoxFiles found;
@@ -215,7 +220,7 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
   if (!sky_box_files(files, name, &found, &missing)) {
     ge::core::output::status("shooters_edge: the sky box " + name + " has no " + missing +
                              " picture under env/ or gfx/env/; the map's sky is drawn");
-    return;
+    return false;
   }
   std::array<ge::assets::Image, 6> pictures;
   for (size_t i = 0; i < 6; ++i) {
@@ -227,18 +232,21 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
       std::string line = "shooters_edge: " + at + " did not read";
       if (!why.empty()) line.append(" (").append(why).append(")");
       ge::core::output::status(line + "; the map's sky is drawn");
-      return;
+      return false;
     }
     pictures[i] = std::move(*img);
   }
   std::string why;
   if (!ba::build_sky_box(pictures, &scene, &why)) {
     ge::core::output::status("shooters_edge: " + why + "; the map's sky is drawn");
-    return;
+    return false;
   }
   read_flat_sky(found, palette, scene);
   ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
                            " and its five fellows");
+  return players || std::ranges::any_of(found.paths, [&](const std::string& at) {
+           return ge::classic::content::stands_for_game_file(files, at);
+         });
 }
 
 // The read's parts as load.read.* zones (the timedemo lab's load line splits load.read by them).
@@ -351,11 +359,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
       any ? caches.of_game(map_from != nullptr ? *map_from : content) : std::filesystem::path{};
   // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
   // its bounce under the live lights), on a thread of its own: taken once the map is read. Nobody
-  // sees it under the living light, so it is not read there.
+  // sees it under the living light, so it is not read there. A player's map in the packs' place has
+  // its own light.
   const bool modern = look::look_of(picture) != look::Look::classic;
   const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
   std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture))
+  if (picture.ce.rebake && !cache.empty() && !living_wanted(look::look_of(picture), picture) &&
+      !ge::classic::content::stands_for_game_file(files, "maps/" + map.name + ".bsp"))
     rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part(5, 0.05f);
@@ -503,7 +513,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read.patch_error = std::clamp(picture.q3fx.subdivisions, 1.0f, 64.0f);
   // Its teleporters' fields drawn as the modern look's shimmering field (r_teleports).
   read.portal_fields = picture.ce.teleports && look::look_of(picture) != look::Look::classic;
-  read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
+  // A player's own flames burn as he made them.
+  read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic &&
+                     !ge::classic::flames_replaced(files);
   // A sky by its material, whatever the map marked.
   if (by_materials)
     read.sky_of = [&book = materials_book(*r->materials)](std::string_view name) {
@@ -539,7 +551,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                      map_palette);
   }
   part(3, 0.55f);  // the sky box, the rebake, the sky's style, a 46 map's materials
-  read_sky_box(files, map_palette, r->scene, picture, map.name);
+  r->players_sky = read_sky_box(files, map_palette, r->scene, picture, map.name);
   if (load.map_torches) r->torches = map_torches(r->scene.map);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
@@ -586,6 +598,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
+  if (r->materials) r->players_sky = materials_read_players_sky(*r->materials);
   bool known = true;
   // A painted sky holds its own land: one of ours stands round the map only where it is named.
   r->far_kind = ba::far_land_for(

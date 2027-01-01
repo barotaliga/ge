@@ -297,7 +297,8 @@ server's or a name's setting is left out, and the console says which.
 
 ## Sound
 
-Voices, sounds and music are `.wav` or `.flac` files, made in any program. A spoken line lasts as
+Voices, sounds and music are `.wav`, `.flac`, `.ogg` or `.mp3` files, made in any program. The film may
+say `theme.wav` where the folder has `theme.mp3`: a sound is found by its name with any of the four endings. A spoken line lasts as
 long as its voice, and the speaker's mouth moves by its loudness; without a file it stays up for a
 reader's time. The words are the subtitle (two lines at a time at most; `movie_save` writes them as
 an `.srt` too). Voices are heard from who speaks but never lost by distance, sounds from their place,
@@ -379,7 +380,12 @@ Picture by picture: movies/traces/night.tsv
 | `goes by fits and starts` | A missile is drawn where the recording last said, not evenly between: the game's to mend |
 | `does not keep its trail`, `swings its flame` | The trail or flame is placed by another clock than its missile: the game's to mend |
 | `never turns` | The recording does not say where they look: `<player> turns ahead`, or say where with `turns to` and `looks` |
+| `dies from rook, but the shot passes 74 units from knox` | The line that fires aims elsewhere: `rook fires at knox`. Said as the film starts too, and when rook shot nothing |
+| `speaks outside the upright picture` | The wide picture shows them and this one does not: `only upright cut to` a camera on them |
 | `slides`, `skips`, `goes back`, `is gone for` | The model or the recording, not the film: show another moment of it |
+
+A death `from` someone is held against what they fired in the second before it, longer for a rocket's way.
+A rocket, a grenade or an explosion is near enough within 120 units, and an `effect` counts as a shot.
 
 What the film asks for is not named: its cuts, `shakes`, `handheld`, a move that is `suddenly`. The
 file has a row for the camera and one for every model, 60 times a second: place, turn, how far each
@@ -402,6 +408,25 @@ picture. `movie_save night 4k60`. What codes it is the system's, since only it m
 
 The save says so when its film is not of the first kind. Another program makes one that is:
 `ffmpeg -i night.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 320k -movflags +faststart night-phone.mp4`.
+
+**`upright`**, or any size higher than it is wide, is the film for Instagram, TikTok and YouTube Shorts: 1080 x 1920, 60 a
+second. It is drawn so, not cut out (`capture/phone.hpp`, which a demo saved upright asks too):
+
+- **The camera is turned on its side.** What was 1080 high is 1080 wide, so people keep their size in pixels; the
+  sides go and there is more above and below. `lens 35` is still that lens, so what is out of focus stays so. Two or more a camera
+  `looks at` are kept in by a wider lens, at most twice as wide.
+- **Words** are sized by the width, shrunk to fit and then broken into rows, and keep out of the top 14%, the lower 35%,
+  and, for subtitles, 18% at each side: the widest of what Meta and Google publish for their own upright videos.
+- Credits in two columns stand one under the other, so their letters keep their size.
+- **`only upright <line>` and `only wide <line>`** in the film are for one shape: a camera, a cut, a title, a setting. One script gives both
+  films. `ge movie check` reads both, and a pack has the files of both.
+- `movie_play`, `movie_still`, `movie_sheet` and `movie_trace` take the word `upright`. The trace also names someone who speaks where
+  only the wide picture shows them.
+
+What the sites take (January 2027): YouTube a Short up to 3 minutes, upright or square; TikTok H.264 best, 23 to 60 pictures a second,
+3 minutes from every account and up to 10 from some; Instagram H.264 or HEVC with AAC, at most 60 a second and 25 Mbit/s, 3 seconds to
+15 minutes, the index first and no edit list. AV1 with Opus, which Linux makes, is not on Instagram's or TikTok's list: the save ends with the
+`ffmpeg` line that makes one they take.
 
 **`editor`**: a lossless `.mov` for Final Cut Pro, DaVinci Resolve or Premiere Pro. Every pixel is
 kept as it was drawn (QuickTime's Animation codec, 8-bit RGB, every picture a key picture), the sound
@@ -446,7 +471,8 @@ The save is refused at once when the disk has no room for it.
 
 `movie_pack night` writes `night.gesz`: the film with its voices, music, models, configs and recordings,
 an ordinary zip. It plays by its name like a `.ges`. What the film names that is not in its folder
-is the game's own and is left out: whoever plays it has the game.
+is the game's own and is left out: whoever plays it has the game. A `.wav` is packed as a `.flac` of the
+same name when that is smaller: the same sound to the last bit, often at half the size.
 
 The pack begins with `files.sha256`, a list of its files with the SHA-256 of each. `movie_play` and `ge
 movie check` hold the pack to it and name each file that is damaged or missing; the film still plays with what is

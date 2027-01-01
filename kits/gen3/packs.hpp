@@ -13,7 +13,7 @@
 //
 // ge:summary Packs told to clients: ids, the pure proof, map pack aliases, a pack sent in blocks
 // ge:keywords packs pure sv_paks pack-id proof cp download upload blocks window referenced
-// ge:keywords packs_listed packs_unlisted spare-pack own-pack
+// ge:keywords packs_listed packs_unlisted packs_referenced spare-pack own-pack
 // ge:keywords map-pack sv_mappack alias maps- packgame pk3
 // ge:skill gen3 net
 // ge:test tests/gen3_packs_test.cpp
@@ -104,6 +104,13 @@ std::span<const uint8_t> pack_file(const ge::vfs::SearchPath& files, std::string
 // packs on a pure server, and of the wanted ones always; `sv_mapPack` when the level's map is
 // played out of its pack.
 void packs_tell(const PackList& list, std::string& info);
+
+// The packs a level uses as its system info names them: each one's id and name ("<folder>/arena").
+struct NamedPack {
+  uint32_t id = 0;
+  std::string name;
+};
+std::vector<NamedPack> packs_referenced(std::string_view system_info);
 
 // The packs a level needs (its system info) that are not among `mine`, each as a client asks
 // for it ("<folder>/arena.pk3"); the game's own packs are never asked for.

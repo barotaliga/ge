@@ -552,6 +552,27 @@ struct DynamicLight {
   }
 };
 
+// A LIGHT THAT TAKES LIGHT AWAY for a moment (a spirit's gloom, a tracker's shot), set each frame
+// (`set_dark_lights`) and read by the modern look alone: the classic picture takes such lights by
+// its own rules. Every solid face in its reach shows that much less, its glow too, through walls as
+// the games' own do. With none in reach of the eye a pixel pays one comparison.
+enum class DarkFall : uint8_t {
+  straight,  // whole at its middle, in a straight line to nothing at its reach
+  pool,      // whole out to half its reach, then by the square of the distance
+};
+struct DarkLight {
+  double pos[3] = {0, 0, 0};  // engine metres
+  double radius = 5;          // m: where it ends
+  double takes[3] = {1, 1,
+                     1};  // of what is shown at its middle: 1 all of it; over 1 a black middle
+  DarkFall fall = DarkFall::straight;
+};
+// A frame draws at most this many, the nearest the eye.
+inline constexpr int kDarkLights = 4;
+// Those of `lights` a frame seen from `eye` draws: the nearest first, none that takes nothing or
+// ends farther off than it could be seen.
+std::vector<DarkLight> nearest_dark(std::span<const DarkLight> lights, const double eye[3]);
+
 struct GpuJob {
   float o[4], x[4], y[4], z[4], info[4];
 };
@@ -666,8 +687,11 @@ struct GpuBsp {
   // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
   // w, a bit a light: those in a pool's water; those that reach one's.
   float figure_corner[4], figure_per_m[4];
-  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read).
+  // x 1 when a pass after the world's reads the faces' motion (Options::motion_read); y how many
+  // dark lights the frame holds (set_dark_lights), then each one's place and reach; what it takes
+  // of the three colours at its middle, and its DarkFall.
   float after[4];
+  float dark[kDarkLights * 2][4];
 };
 
 // THE LIGHT ON A FACE AS THE LOOK SHOWS IT, for what is lit beside the faces and must match them (a
@@ -1012,6 +1036,7 @@ struct BspDraw {
   bool movers_dirty = false;
   BspCull cull;
   std::vector<DynamicLight> dynamic;  // this frame's (set_dynamic_lights)
+  std::vector<DarkLight> dark;        // this frame's (set_dark_lights)
   std::vector<uint8_t> areas;  // the areas shown, one bit each (set_areas); empty: every area
   std::vector<PointLight> dynamic_points;  // the same as v2's point lights
   std::vector<float> lamp_points;          // their places, xyz a light (mark_lamps)
@@ -1077,6 +1102,8 @@ void begin_bsp_pages(BspDraw& draw, wgpu::CommandEncoder& encoder);
 void end_bsp_pages(gpu::Device& device, BspDraw& draw, wgpu::CommandEncoder& encoder);
 void bsp_pages_submitted(gpu::Device& device, BspDraw& draw);
 void set_dynamic_lights(BspDraw& draw, std::span<const DynamicLight> lights);
+// This frame's lights that take light away (before `prepare_bsp`).
+void set_dark_lights(BspDraw& draw, std::span<const DarkLight> lights);
 
 // THE BRIGHT DETAILS' GLOWS (Scene::accents, r_light_accents): the `most` whose light reaches
 // nearest `eye` appended to `out` as dynamic lights that cast nothing, the nearest first, so the

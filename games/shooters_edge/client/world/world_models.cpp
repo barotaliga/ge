@@ -847,11 +847,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       inner.glow = 0;
       m.morph_draws.push_back(inner);
     }
-    // And the inside of a mouth a film has opened.
-    if (face != nullptr && face->opened && !p.shell_only &&
+    // And the teeth, lashes and eye balls of a face a film moves.
+    if (face != nullptr && face->hung && !p.shell_only &&
         m.morph_draws.size() < gr::kMaxMorphDraws) {
       gr::MorphDraw inner = g;
-      inner.model = m.talking.mouth(p.talks);
+      inner.model = m.talking.inside(p.talks);
       inner.skin = gr::kOwnSkin;
       inner.slot = gr::kNoSlot;
       inner.material = false;

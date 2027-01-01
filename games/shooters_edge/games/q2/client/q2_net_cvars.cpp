@@ -6,12 +6,20 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/games/q2/client/q2_net_cvars.hpp"
 
+#include "shooters_edge/net/download_cvars.hpp"
+
 namespace shooters_edge::client {
 
 namespace con = ge::console;
 
 void add_q2_net_cvars(con::Console& c) {
   con::Cvars& v = c.cvars();
+  // Its game folder as a server's web address lays it out, a mirror of maps one zip each, and the
+  // maps of Action Quake II.
+  net::add_map_sources_cvar(c,
+                            "http://q2.packetflinger.com/dl/baseq2/ "
+                            "http://tastyspleen.net/quake/downloads/maps/individual/ "
+                            "http://gameassets.aqtiongame.com/action/");
   // Joining an IPv6 server (net/remote.cpp's `own_v6`), the socket on `net_ip6`'s address.
   v.add({.name = "net_ipv6",
          .fallback = "1",
