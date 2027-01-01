@@ -217,6 +217,11 @@ TEST(the_toolkit_map_group_runs_in_the_players_cli) {
   CHECK(j.at("command").text == "secli map info");
   CHECK(j.at("next").text.rfind("secli map ents ", 0) == 0);
   CHECK(run({"map", "slice", (root / "one.bsp").string(), "--z=0"}, out, root) == 0);
+  // A name that is no file is a map of the player's own game.
+  const fs::path maps = root / "id1" / "maps";
+  fs::create_directories(maps);
+  fs::copy_file(root / "one.bsp", maps / "one.bsp");
+  CHECK_MSG(run({"map", "ents", "one"}, out, root) == 0, out);
   CHECK(run({"map", "info", (root / "one.bsp").string(), "--deepest"}, out, root) == 2);
   ge::test::clear_dir(root);
 }

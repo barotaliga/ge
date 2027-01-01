@@ -10,6 +10,8 @@
 // ge:keywords toolkit_offers tool
 // ge:skill agent-interface
 // ge:test tests/gamecli_cli_test.cpp
+#include <algorithm>
+#include <filesystem>
 #include <map>
 #include <sstream>
 #include <string>
@@ -21,6 +23,27 @@
 namespace ge::gamecli {
 
 namespace {
+
+// A row that reads from a game's search path (`map ents e1m1`) reads the player's own game when he
+// names no install: `--root` and `--game` as `path` shows them. A file that exists stays a file.
+void name_the_game(Ctx& ctx, const toolkit::Row& row, toolkit::Call& call) {
+  const auto reads = [&](std::string_view flag) {
+    return std::ranges::any_of(row.flags, [&](const toolkit::Flag& f) { return f.name == flag; });
+  };
+  const auto named = [&](std::string_view flag) {
+    return std::ranges::any_of(call.flags, [&](const auto& f) { return f.first == flag; });
+  };
+  std::error_code ec;
+  if (!reads("root") || !reads("game") || named("root")) return;
+  if (call.words.empty() || std::filesystem::exists(call.words[0], ec)) return;
+  if (!try_places(ctx) || ctx.places.install.empty()) return;
+  if (!named("game")) {
+    const auto at = std::ranges::find(ctx.places.more, std::string_view("gamedir"), &Place::name);
+    if (at == ctx.places.more.end()) return;
+    call.flags.emplace_back("game", std::filesystem::path(at->path).filename().string());
+  }
+  call.flags.emplace_back("root", ctx.places.install);
+}
 
 int run_toolkit(Ctx& ctx) {
   const toolkit::Row* row = toolkit::find_row(ctx.command);
@@ -34,6 +57,7 @@ int run_toolkit(Ctx& ctx) {
   for (const auto& [name, value] : ctx.flags)
     for (const toolkit::Flag& f : row->flags)
       if (f.name == name) call.flags.emplace_back(name, value);
+  name_the_game(ctx, *row, call);
   call.tool = ctx.spec.tool;
   call.demo_formats = ctx.spec.demo_formats;
   call.view_readers = ctx.spec.view_readers;
