@@ -84,13 +84,12 @@ std::string name_in(const RawPack& r, const Profile& p) {
 std::pair<const Profile*, std::string> by_folder(const RawPack& r, const std::string& dir) {
   const std::string in = dir_inside(dir);
   const std::string folder = lower(last_part(in.empty() ? dir_source(dir) : in));
-  const std::pair<const Profile*, std::string> none{nullptr, ""};
-  std::pair<const Profile*, std::string> found = none;
+  std::pair<const Profile*, std::string> found{nullptr, ""};
   for (const Profile& p : kProfiles) {
     if (!numbered(p, r.name)) continue;
     if (folder == p.base_dir) return {&p, folder};
     if (find_pack(p, folder) == nullptr) continue;
-    if (found.first != nullptr) return none;  // two games name a pack's folder alike
+    if (found.first != nullptr) return {nullptr, ""};  // two games name a pack's folder alike
     found = {&p, folder};
   }
   return found;
@@ -235,6 +234,7 @@ FindReport find_games(const std::vector<std::string>& roots, const FindOptions& 
   };
   say("reading " + std::to_string(w.packs.size()) + (w.packs.size() == 1 ? " pack" : " packs"));
   std::vector<RawPack*> all;
+  all.reserve(w.packs.size());
   for (RawPack& r : w.packs) all.push_back(&r);
   each(all, [&](RawPack* r, Sources* s) { identify(r, s, opts.quick); });
 

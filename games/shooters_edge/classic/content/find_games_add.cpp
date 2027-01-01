@@ -82,7 +82,7 @@ bool lay_out(const FoundGame& found, Tree* out, std::string* error) {
       Tree b;
       if (open_tree(e.path().string(), &b, error)) take(b, "", name + "/", true);
     } else if (ext_of(name) == ".kpf" && e.is_regular_file(ec)) {
-      const fs::path file = e.path();
+      const fs::path& file = e.path();
       out->files.push_back(
           {name, e.file_size(ec), 0,
            // A reader that throws (out of memory) ends the import.

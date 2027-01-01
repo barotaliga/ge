@@ -110,8 +110,8 @@ int cmd_games(gc::Ctx& ctx) {
                              {"listed", json_bool(a.listed)},
                              {"packs", json_arr(packs)},
                              {"mods", strings(cl::mods_of(a.folder, *a.game))}}));
-    text += std::string(a.game->what) + " (" + edition + names + "): " + a.folder +
-            (a.listed ? "" : "  (copied in, not in SELECT GAME)") + "\n";
+    text.append(a.game->what).append(" (").append(edition).append(names).append("): ");
+    text.append(a.folder).append(a.listed ? "" : "  (copied in, not in SELECT GAME)").append("\n");
   }
   return gc::answer(ctx, json_obj({{"games", json_arr(rows)}}), text,
                     std::to_string(n) + (n == 1 ? " game" : " games") + " added",
@@ -196,6 +196,7 @@ const char* status(const content::FoundGame& g, const Added& a) {
 
 std::string found_json(const content::FoundGame& g, const Added& a) {
   std::vector<std::string> files;
+  files.reserve(g.files.size());
   for (const content::DataFile& f : g.files)
     files.push_back(json_obj({{"pack", json_str(f.folder + "/" + f.name)},
                               {"source", json_str(f.source)},
@@ -291,6 +292,7 @@ bool search(gc::Ctx& ctx, std::vector<std::string> roots, bool quick, const std:
 // What was looked through and left, for both commands.
 std::vector<std::pair<std::string, std::string>> rest_json(const content::FindReport& r) {
   std::vector<std::string> mods;
+  mods.reserve(r.mods.size());
   for (const auto& m : r.mods)
     mods.push_back(json_obj({{"game", json_str(m.game->id)}, {"folder", json_str(m.folder)}}));
   return {{"mods", json_arr(mods)},
@@ -304,6 +306,7 @@ std::vector<std::pair<std::string, std::string>> rest_json(const content::FindRe
 std::string rest_text(const content::FindReport& r) {
   std::string text;
   std::vector<std::string> mods;
+  mods.reserve(r.mods.size());
   for (const auto& m : r.mods) mods.push_back(m.folder + " (" + std::string(m.game->what) + ")");
   list_lines(&text, "Mods beside them (not copied by games add):", mods);
   list_lines(&text, "Packs of no game known here:", r.other_packs);
@@ -449,7 +452,7 @@ int cmd_add(gc::Ctx& ctx) {
                                   {"notes", strings(g->notes)}}));
   }
   for (const auto& [what, why] : skipped) {
-    text += "Not " + what + ": " + why + "\n";
+    text.append("Not ").append(what).append(": ").append(why).append("\n");
     skipped_rows.push_back(json_obj({{"name", json_str(what)}, {"why", json_str(why)}}));
   }
   const auto fields = [&](bool done, const std::vector<std::string>& added) {
@@ -461,7 +464,8 @@ int cmd_add(gc::Ctx& ctx) {
   };
   if (plan.empty()) {
     std::string why = "nothing to add in " + ctx.words[0];
-    for (const auto& [what, reason] : skipped) why += "; " + what + ": " + reason;
+    for (const auto& [what, reason] : skipped)
+      why.append("; ").append(what).append(": ").append(reason);
     // All of it there already is no failure.
     if (!skipped.empty() && std::ranges::all_of(skipped, [](const auto& s) {
           return s.second == "you have it already";

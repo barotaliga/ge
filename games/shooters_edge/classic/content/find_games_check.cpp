@@ -134,9 +134,8 @@ std::vector<std::string> bad_files(const vfs::BytesAt& at, uint64_t size, const 
 std::vector<std::string> held_names(const std::vector<std::string>& files) {
   std::vector<std::string> out;
   for (const std::string& f : files) {
-    if (f.starts_with("maps/") && f.ends_with(".bsp"))
-      out.push_back(f);
-    else if (std::ranges::any_of(data_parts(), [&](const DataPart& p) { return p.sign == f; }))
+    if ((f.starts_with("maps/") && f.ends_with(".bsp")) ||
+        std::ranges::any_of(data_parts(), [&](const DataPart& p) { return p.sign == f; }))
       out.push_back(f);
   }
   return out;
