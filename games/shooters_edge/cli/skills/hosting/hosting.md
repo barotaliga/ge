@@ -24,10 +24,7 @@ The other files of this topic, each read when you get there:
 | Read | When |
 | --- | --- |
 | `hosting-machine.md` | The programs are missing, it is a rented machine, a port must be opened, it must survive a reboot, or it is time to update |
-<<<<<<< HEAD
 | `hosting-on-demand.md` | More than one game, or servers that should take nothing while nobody plays |
-=======
->>>>>>> origin/main
 | `hosting-tv.md` | People should watch, or players far away need a better way in: TV, forwarder, proxy |
 | `hosting-hub.md` | They want a website with live matches and demos |
 
@@ -71,11 +68,7 @@ secli games add ~/Games --only=q1 --yes           # copied in (several hundred M
 ```
 
 For one run with a folder you know, `--fs_basedir_q1=<the folder holding id1>` (`_q2`, `_q3`, `_rtcw`) does it too,
-<<<<<<< HEAD
 on every `secli` command; `sesv` itself takes `--root=<that folder>`. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
-=======
-on every command. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
->>>>>>> origin/main
 server sends. Quake's deathmatch maps (`dm1` to `dm6`) are in `pak1.pak`, the full game's.
 
 ## 3. Its settings
@@ -150,11 +143,7 @@ setting can be sent at once with `host send` and written with `server set` as we
 this; nobody wants to go back to a terminal to change the map.
 
 **Several servers**: give each its `--port`, and what differs goes in `servers/<port>.cfg` beside `server.cfg`
-<<<<<<< HEAD
 (`sv_hostname "Duel"`, `sv_maxclients 2`). More than one game, or servers only while somebody plays: `hosting-on-demand.md`.
-=======
-(`sv_hostname "Duel"`, `sv_maxclients 2`).
->>>>>>> origin/main
 
 ## 5. Let people in
 

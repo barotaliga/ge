@@ -73,8 +73,4 @@ seproxy far --port=27701 --allow=203.0.113.7:27500              # on a machine n
 seproxy near --port=27700 --far=<that machine>:27701 --server=203.0.113.7:27500    # on the player's
 ```
 
-<<<<<<< HEAD
 The player joins `127.0.0.1:27700`. Both ends must be the same new version: an older pair loses the largest packets, and a join sticks before the map is there. It uses several times the traffic and mends loss, not distance: with no loss it does nothing, so look at the player's loss first.
-=======
-The player joins `127.0.0.1:27700`. Now and then a join through the pair sticks before the map is there: leave and join again, and if it still sticks, join the server directly. It uses several times the traffic and mends loss, not distance: with no loss it does nothing, so look at the player's loss first.
->>>>>>> origin/main
