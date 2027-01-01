@@ -9,8 +9,11 @@
 // - **Every count only rises** while a level lasts. Another player looked through adds nothing by
 //   the change itself.
 // - **Hits.** A match's player state keeps the harm its owner did to the other side: a frame it
-//   rose in is a hit, whatever dealt it. The campaign keeps no such number, so there a round of his
-//   that struck a body counts (its event names him), and a blade or a blast does not.
+//   rose in is a hit, whatever dealt it. A campaign server of another make keeps no such number, so
+//   in the campaign a round of his that struck a body counts (its event names him), and a blade or
+//   a blast does not.
+// - **Told** are the hits that number tells, in a match and on our campaign's server: the hit
+//   marker's (`DemoState::hits`), which shows nothing where none is kept.
 // - **Kills** are a match's, off its death lines. The score is no count of them: an objective, a
 //   medic's care and a box of ammunition score too.
 //
@@ -36,6 +39,7 @@ struct RtcwOwnFight {
   int32_t cost = 0;    // the newest blow's, health and armour
   float way[3] = {};   // the way it went, one unit long
   int32_t hits = 0;    // he landed
+  int32_t told = 0;    // of them, by the harm the server keeps
   int32_t kills = 0;   // of the other side
   int32_t weapon = 0;  // in his hand, by the campaign's numbers
   int32_t rounds = 0;  // in the Mauser, whether or not it is aimed through its scope

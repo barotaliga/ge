@@ -31,6 +31,9 @@
 #include "shooters_edge/games/rtcw/client/rtcw_zoom.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_state.hpp"
 
+namespace ge::shooter {
+struct KeyToggles;
+}  // namespace ge::shooter
 namespace ge::console {
 class Console;
 class Cvars;
@@ -53,6 +56,9 @@ struct RtcwOwnHands {
   int8_t match_setup = 0;  // the class and the weapon picked, as a match's moves carry them
   RtcwSelectKeys keys;
   RtcwZoomSettings zoom;
+  // The window's keys set to toggle (shooter/controls.hpp): with its zoom's setting on, a press
+  // puts the binoculars up and the next takes them down. It lets go of them as of a crouch.
+  ge::shooter::KeyToggles* toggles = nullptr;
 };
 
 // The one the words write and a joined game reads.
