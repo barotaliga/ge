@@ -169,6 +169,8 @@ TEST(demos_are_found_by_what_they_are_here_and_at_a_source) {
   CHECK(d.text("demo.map") == "dm3");
   // It is here now, among his own.
   CHECK_MSG(d.run({"demos", "find", "alpha", "--here"}) == 0 && d.number("found") == 2, d.out);
+  CHECK_MSG(d.run({"demos", "play", "2", "--dry-run"}) == 0, d.out);
+  CHECK_MSG(d.number("demo.number") == 2 && d.text("demo.play") == "secli demos play 2", d.out);
 
   // A map the player has not: said, and started all the same only when told to.
   CHECK_MSG(d.run({"demos", "find", "ann vs bo"}) == 0, d.out);
@@ -188,4 +190,9 @@ TEST(demos_are_found_by_what_they_are_here_and_at_a_source) {
   CHECK_MSG(d.run({"demos", "sources", "remove", site.address(), "--game=quake"}) == 0, d.out);
   CHECK_MSG(d.run({"demos", "sources"}) == 0 && d.j.count("result.sources.0.source") == 0, d.out);
   CHECK_MSG(d.j.count("result.known.0.source") == 1, d.out);
+}
+
+TEST(the_games_own_topics_of_the_players_skill_may_ship) {
+  const std::vector<std::string> faults = gc::skill_faults(shooters_edge::cli::spec());
+  for (const std::string& f : faults) CHECK_MSG(false, f);
 }

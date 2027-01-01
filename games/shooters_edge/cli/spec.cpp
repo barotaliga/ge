@@ -78,6 +78,10 @@
 #include "vfs/unpack.hpp"
 #include "vfs/zstd.hpp"
 
+namespace ge::gamecli {
+std::vector<std::string> shooters_edge_topics();  // ge_embed_topics: cli/skills/*.md
+}
+
 namespace shooters_edge::cli {
 
 namespace fs = std::filesystem;
@@ -817,6 +821,7 @@ gc::Spec make() {
                   {"quake2", "fs_basegame", "q2"},      {"q2", "fs_basegame", "q2"},
                   {"quake3", "fs_basegame", "q3"},      {"q3", "fs_basegame", "q3"},
                   {"shooters_edge", "fs_basegame", ""}, {"se", "fs_basegame", ""}};
+  s.topics = gc::shooters_edge_topics();
   s.notes =
       "Shooter's Edge plays the player's own classic packs: `--fs_basedir_q1` and "
       "`--fs_basedir_q2` are their installs and `--fs_basegame` the game (the window's settings "

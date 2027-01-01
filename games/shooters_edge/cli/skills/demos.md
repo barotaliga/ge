@@ -21,9 +21,10 @@ secli demos play 1                     the first of that list: fetched if need b
 1. Turn what he said into words and flags: `"a vs b"` for who met, `--player=`, `--team=`, `--map=`,
    `--mode=duel|2on2|4on4|ffa|ctf`, `--date=1998` (also `1998-08`, `1998-08-14`, `1998..2001`, `today`),
    `--event=`, `--game=quake|quake2|quake3`. Plain words look everywhere: names, map, server, file name.
-2. Nothing found: the same again with `--known`. It asks the public archives the game knows of as well
-   (QuakeWorld Hub, and Challenge-TV's collections from 1998 on at archive.org). The first time may take a
-   minute or two; the lists are kept for a day.
+2. A player with no sources of his own has the public archives the game knows of asked when his folders
+   hold nothing that fits (QuakeWorld Hub, and Challenge-TV's collections from 1998 on at archive.org).
+   With sources of his own, add `--known` to ask those too. The first time may take a minute or two; the
+   lists are kept for a day. 20 are shown: `--limit=60` shows more.
 3. Still nothing: fewer words, another spelling (clans write their names in many ways: `9`, `nine`,
    `clan 9`), one side alone with `--team=`. Then say plainly that it was not found and where you looked.
 
@@ -32,7 +33,10 @@ Read the answer before you choose:
 - `fits` says how a "vs" was met. `both names` is sure. `the file's name` and `within the file's name` are
   nearly so: old demos often name the clans only there. `its folder's name` is a demo kept beside theirs,
   often another match, and `part of a name` a guess: say so when you play one.
-- `sides`, `map`, `date`, `event` and `folder` tell two matches apart.
+- `sides`, `map`, `date`, `event` and `folder` tell two matches apart. An old archive gives only file
+  names: one folder is then one meeting, a number in a name its game (`x9vsdr8`), and the letters before
+  it whose eyes it is seen through. `secli demos play <number> --dry-run` fetches one and says its map,
+  players and score.
 - One fits, or one clearly fits best: play it and say which it is. Several maps of one meeting: play the
   first and name the others with their numbers. Several different meetings: give a short list (who, map,
   year, score) and ask.
@@ -43,8 +47,11 @@ Read the answer before you choose:
 
 `secli demos play <number>` takes a number of the last search, a demo's name, or a file. It reads the demo
 first and refuses, with the reason, what cannot be shown: the game is not added, or the map is not in his
-files. Tell him what is missing; `--anyway` starts the game all the same. `--dry-run` only says what it would
-start. `secli logs demo` says what the game did.
+files. Tell him what is missing; `--anyway` starts the game all the same. `--dry-run` fetches it
+and says what it would start, and starts nothing.
+
+`secli logs demo` says what the game did, line by line while it runs: `playdemo:` and then the map's name
+mean it plays. The first map of a start may take half a minute on a slow machine.
 
 In the game: SPACE pauses, the arrow keys skip, ESC opens the menu. MAIN MENU > DEMOS has the same search,
 and lists what was fetched.

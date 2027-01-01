@@ -98,8 +98,11 @@ int cmd_demos(gc::Ctx& ctx) {
   }
   return gc::answer(ctx, json_obj({{"demos", json_arr(rows)}}), text,
                     std::to_string(rows.size()) + " recordings in " + a.basedir + "/" + a.game,
-                    rows.empty() ? "record one in the game's console: record <name>"
-                                 : "secli demos play <name> watches one");
+                    rows.empty() ? "secli demos find --here lists every game's, fetched ones too; "
+                                   "record one in the game's "
+                                   "console: record <name>"
+                                 : "secli demos play <name> watches one; secli demos find --here "
+                                   "lists every game's, fetched ones too");
 }
 
 fs::path find_demo_file(const gc::Ctx& ctx, const std::string& word) {

@@ -733,6 +733,8 @@ if(TARGET ge_gamecli)
                                            cli/archive_source.cpp cli/demo_finder.cpp)
   target_link_libraries(shooters_edge_gamecli PUBLIC ge_gamecli ge_bsp_cli ge_quakec_cli
                                                      shooters_edge_classic shooters_edge_sim)
+  # The player's agent skill's topics that are this game's (docs/gamecli.md § The player's skill).
+  ge_embed_topics(shooters_edge_gamecli shooters_edge_topics ${CMAKE_CURRENT_SOURCE_DIR}/cli/skills/*.md)
   # `hotspots` draws its pictures over the live map's plate where that is built (cli/hotspots.hpp).
   if(TARGET shooters_edge_livemap)
     target_link_libraries(shooters_edge_gamecli PUBLIC shooters_edge_livemap ge_lab)

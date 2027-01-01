@@ -345,7 +345,7 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
   rung. A question nothing meets is answered with nothing, never with the nearest.
 - **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
   read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
-  and the Challenge-TV collections at archive.org. They are asked only with `--known` or once added.
+  and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
 - **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
 - The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
   folder, where DEMOS lists it.

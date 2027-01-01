@@ -257,7 +257,8 @@ const char* fits(int how) {
   return how >= 0 && static_cast<size_t>(how) < kFits.size() ? kFits[static_cast<size_t>(how)] : "";
 }
 
-std::string found_json(const Found& f, int number) {
+// `word` starts it: its number in the last search, else its file.
+std::string found_json(const Found& f, int number, const std::string& word) {
   const gr::RecordingFacts& r = f.what->facts;
   std::vector<std::string> sides, players;
   for (const gr::MatchSide& s : gr::match_sides(*f.what))
@@ -284,7 +285,7 @@ std::string found_json(const Found& f, int number) {
                    {"here", json_bool(f.site.empty())},
                    {"at", json_str(f.site.empty() ? r.path : f.shown)},
                    {"playable", json_bool(f.in->unplayable.empty())},
-                   {"play", json_str("secli demos play " + std::to_string(number))}});
+                   {"play", json_str("secli demos play " + word)}});
 }
 
 std::string found_text(const Found& f, int number) {
@@ -323,6 +324,7 @@ fs::path found_file(const gc::Ctx& ctx) { return fs::path(ctx.places.state) / kF
 // What `demos play 3` needs to find the third again.
 struct Kept {
   std::string game, path, name, site, line;
+  int how = 0;
 };
 
 void keep_found(const gc::Ctx& ctx, const std::vector<Kept>& all, const std::string& line) {
@@ -332,7 +334,8 @@ void keep_found(const gc::Ctx& ctx, const std::vector<Kept>& all, const std::str
     rows.push_back(json_obj({{"game", json_str(k.game)},
                              {"path", json_str(k.path)},
                              {"name", json_str(k.name)},
-                             {"site", json_str(k.site)}}));
+                             {"site", json_str(k.site)},
+                             {"how", json_num(k.how)}}));
   std::error_code ec;
   fs::create_directories(ctx.places.state, ec);
   const std::string text = json_obj({{"line", json_str(line)}, {"demos", json_arr(rows)}});
@@ -352,7 +355,9 @@ std::vector<Kept> read_found(const gc::Ctx& ctx) {
       const ge::core::JsonNode* v = d.find(key);
       return v == nullptr ? std::string() : v->text;
     };
-    out.push_back({word("game"), word("path"), word("name"), word("site"), line->text});
+    const ge::core::JsonNode* how = d.find("how");
+    out.push_back({word("game"), word("path"), word("name"), word("site"), line->text,
+                   how == nullptr ? 0 : static_cast<int>(how->number())});
   }
   return out;
 }
@@ -386,7 +391,7 @@ std::optional<std::string> sites_asked(const gc::Ctx& ctx, GameDemos& g) {
 int cmd_demos_find(gc::Ctx& ctx) {
   if (!gc::need_places(ctx)) return 1;
   const std::string line = search_line(ctx);
-  if (line.empty() && !ctx.has("game"))
+  if (line.empty() && !ctx.has("game") && !ctx.has("here"))
     return gc::refuse(ctx, 2, "demos find takes what you look for",
                       "secli demos find 9 vs dr, or --map=dm3 --player=ann --date=1998");
   const int order = order_of(ctx.flag("sort"));
@@ -426,6 +431,13 @@ int cmd_demos_find(gc::Ctx& ctx) {
     return f.site.empty() && !files.emplace(r.name, r.bytes).second;
   });
   const size_t found = all.size();
+  // A player who keeps no sources has only his folders, and a demo he asks for is seldom there.
+  const bool no_source =
+      std::ranges::all_of(games, [](const auto& g) { return g->net.sites().empty(); });
+  if (found == 0 && no_source && !ctx.has("known") && !ctx.has("here") && !ctx.has("source")) {
+    ctx.flags["known"] = "1";
+    return cmd_demos_find(ctx);
+  }
   size_t most = kShown;
   if (ctx.has("limit"))
     most = static_cast<size_t>(std::max(1, std::atoi(ctx.flag("limit").c_str())));
@@ -433,13 +445,13 @@ int cmd_demos_find(gc::Ctx& ctx) {
   std::vector<Kept> kept;
   kept.reserve(all.size());
   for (const Found& f : all)
-    kept.push_back({f.in->word, f.what->facts.path, f.what->facts.name, f.site, line});
+    kept.push_back({f.in->word, f.what->facts.path, f.what->facts.name, f.site, line, f.how});
   keep_found(ctx, kept, line);
 
   std::vector<std::string> rows, sites;
   std::string text;
   for (size_t i = 0; i < all.size(); i++) {
-    rows.push_back(found_json(all[i], static_cast<int>(i) + 1));
+    rows.push_back(found_json(all[i], static_cast<int>(i) + 1, std::to_string(i + 1)));
     text += found_text(all[i], static_cast<int>(i) + 1);
   }
   size_t asked = 0;
@@ -490,12 +502,15 @@ struct Picked {
   std::string file;
   std::vector<std::string> others{};  // of the archive it came in
   bool fetched = false;
+  int number = 0, how = 0;  // in the last search; 0 it was named otherwise
 };
 
 // `found[at]`, brought here when it is at a site, and from then on one of the player's own. False
 // with the refusal made.
 bool bring(gc::Ctx& ctx, std::vector<Kept> found, size_t at, Picked& out, int& exit) {
   const Kept k = found[at];
+  out.number = static_cast<int>(at) + 1;
+  out.how = k.how;
   out.in = open_game(ctx, word_of(ctx, k.game));
   std::error_code ec;
   if (k.site.empty()) {
@@ -664,16 +679,19 @@ int cmd_demos_watch(gc::Ctx& ctx) {
   f.path = p.file;
   f.name = fs::path(p.file).filename().string();
   const Found one{.in = p.in.get(),
-                  .what = gr::make_recording(f, [](std::string_view s) { return plain(s); }, 0)};
-  std::string text = found_text(one, 1);
+                  .what = gr::make_recording(
+                      f, [](std::string_view s) { return plain(s); }, 0),
+                  .how = p.how};
+  std::string text = found_text(one, p.number);
+  text.erase(0, text.find(". ") + 2);
   return gc::answer(
       ctx,
       json_obj({{"file", json_str(p.file)},
                 {"others", json_strs(p.others)},
                 {"pid", json_num(pid)},
                 {"command", json_str(line)},
-                {"demo", found_json(one, 1)}}),
-      text.substr(3) + (dry ? line + "\n" : ""),
+                {"demo", found_json(one, p.number, ctx.words[0])}}),
+      text + (dry ? line + "\n" : ""),
       dry ? "would start the game to play it (--dry-run: nothing started)" : "playing " + p.file,
       "secli logs demo says what it did");
 }
