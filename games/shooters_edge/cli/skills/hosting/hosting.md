@@ -1,0 +1,193 @@
+---
+name: hosting
+topic: "host a server of any game, its TV, proxy, forwarder or a hub"
+description: "Read when a user wants others to play or watch on something they run: host qw, a Quake II server for friends, a duel server, a TV for our match, a forwarder, a hub for our community, why can nobody join my server. Takes them from nothing to a server someone outside has joined."
+---
+
+# Host a server
+
+You take the user from "help me host" to people playing. Do the work yourself and ask only what you
+cannot find out. Everything goes through `secli`; `secli help <command>` has a command's flags and `--json`
+makes any answer one object.
+
+Two rules before anything else:
+
+- **Say it before you do it** when it opens the machine to others (a router port, a firewall rule, a listing
+  in a public server list) or changes the machine (a service, a package, a user). One sentence each, then wait
+  for their yes. The rest (starting a server, editing its settings) just do, and tell them.
+- **A password never leaves this machine.** It goes in the server's own `server.cfg`, readable by its owner
+  alone, never on a command line, in a file they share, in a repository, or in your summary. Make one up for
+  them (`openssl rand -hex 12`) and say which file holds it.
+
+The other files of this topic, each read when you get there:
+
+| Read | When |
+| --- | --- |
+| `hosting-machine.md` | The programs are missing, it is a rented machine, a port must be opened, it must survive a reboot, or it is time to update |
+| `hosting-tv.md` | People should watch, or players far away need a better way in: TV, forwarder, proxy |
+| `hosting-hub.md` | They want a website with live matches and demos |
+
+## 1. Look, then ask
+
+Find out by yourself what is there:
+
+```sh
+secli path                       # where things are; "server" says whether sesv is installed
+secli host list                  # what already runs
+secli path quake                 # a game's install: quake, quake2, quake3, wolfenstein
+```
+
+Then ask in ONE message only what is still open. Offer the default, so "yes" is an answer:
+
+1. **Who plays?** Friends, or anyone who finds it? (friends: a password and no listing)
+2. **What kind of play?** Free for all, duel, teams, capture the flag. (free for all)
+3. **Here or on a rented machine?** Here is fine for an evening; a rented one for a server that is always on. (here)
+
+Do not ask about ports, slots, maps, rates or rcon: choose, and say what you chose.
+
+| They say | The game | `--fs_basegame=` | UDP port |
+| --- | --- | --- | --- |
+| quake, qw, quakeworld | Quake. Every QuakeWorld client can join | `q1` | 27500 |
+| quake 2, q2 | Quake II | `q2` | 27910 |
+| quake 3, q3, team arena | Quake III Arena | `q3` | 27960 |
+| wolfenstein, rtcw | Return to Castle Wolfenstein, multiplayer | `rtcw` | 27960 |
+
+Pass `--fs_basegame=<id>` to EVERY command below. Without it the command is about whichever game the window
+plays, or about Shooter's Edge itself, and a setting lands in another game's file.
+
+## 2. The game's files
+
+A server needs the game's own packs (`id1/pak0.pak`, `baseq2/`, `baseq3/`, `main/`). They are the user's own copy:
+never fetch them for the user from anywhere but a shop or the free release.
+
+```sh
+secli path quake --path-only                      # an install that is there is used
+secli games find ~/Games                          # look for games in a folder, and what each lacks
+secli games add ~/Games --only=quake --yes        # take it in; the commands then find it by themselves
+```
+
+For one run with a folder you know, `--fs_basedir_q1=<the folder holding id1>` (`_q2`, `_q3`, `_rtcw`) does it too,
+on every command. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
+server sends. Quake's deathmatch maps (`dm1` to `dm6`) are in `pak1.pak`, the full game's.
+
+## 3. Its settings
+
+They live in one file, which the server reads when it starts. Write it before the first start:
+
+```sh
+secli server set sv_hostname "Ann's Friday frags" --fs_basegame=q1
+```
+
+names the file it wrote. Put the passwords in by editing that file, then close it to others:
+
+```
+rcon_password "..."     // yours: runs any command on the server
+sv_password "..."       // the players' to join; leave it out for an open server
+```
+
+```sh
+chmod 600 <that server.cfg>       # not needed on Windows: the user's own folder is private
+secli server check --fs_basegame=q1
+```
+
+**Always set an rcon password or leave it empty. Never a guessable one.** Empty means nobody has it.
+
+Start from these. They are starting points: the words of the user win.
+
+| Play | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Free for all, 8 to 16 | `sv_maxclients 12`, `timelimit 15`, `fraglimit 50`, `sv_maprotation "dm2 dm3 dm4 dm6"` | `sv_maxclients 12`, `timelimit 15`, `fraglimit 30`, `sv_maprotation "q2dm1 q2dm3 q2dm8"` | `sv_maxclients 12`, `g_gametype 0`, `timelimit 15`, `fraglimit 30` |
+| Duel | `sv_maxclients 2`, `deathmatch 3`, `timelimit 10`, `sv_lobby 1`, maps `dm2 dm4 dm6` | `sv_maxclients 2`, `timelimit 10`, `sv_lobby 1`, `q2dm1` | `sv_maxclients 2`, `g_gametype 1`, `timelimit 10`, `g_dowarmup 1`, `q3dm6` |
+| Teams of four | `sv_maxclients 8`, `teamplay 2`, `deathmatch 1`, `timelimit 20`, `sv_lobby 1`, maps `dm2 dm3` | `sv_maxclients 8`, `dmflags 64` (one skin, one team), `timelimit 20`, `sv_lobby 1`, `q2dm8` | `sv_maxclients 8`, `g_gametype 3`, `timelimit 20`, `g_dowarmup 1`, `q3dm7` |
+| Capture the flag | the mod, § Mods | the mod `ctf` | `g_gametype 4`, `capturelimit 8`, `q3ctf1` |
+
+Wolfenstein: `g_gametype 5` objective, `6` stopwatch, `7` checkpoint; `sv_maxclients 16`; `mp_beach` is the map everyone
+knows, and `sv_pure 0` unless its folder has the 1.41 update's `mp_bin.pk3`. Set a `timelimit` everywhere: with none and no `fraglimit`, a match never ends and the map never changes.
+
+- Room to watch: `sv_maxspectators 8`. A TV needs a seat there as well.
+- A competition's rules, in Quake and Quake II: `sv_ruleset competition` (Quake also `smackdown`, Quake II also `duel`).
+- Every match recorded: `sv_autorecord 1`, into `demos/` in the game's folder. Cap it: `sv_demo_maxdirsize` (kilobytes)
+  with `sv_demo_clearold`.
+- A name the server does not know is taken in silence: `secli server check` is what finds it. Search, never guess. `secli settings search <words> --side=server --fs_basegame=q1`, and
+  why one has its value: `secli settings trace <name> --side=server`. `player-config.md` has the rest.
+
+## 4. Start it
+
+```sh
+secli host --dedicated --fs_basegame=q1 --map=dm4 --dry-run      # what would run
+secli host --dedicated --fs_basegame=q1 --map=dm4
+secli server info 127.0.0.1:27500 --fs_basegame=q1               # it answers, with the name and map you set
+```
+
+If it stopped as it started, its last lines are in the answer and say why. It runs on when the terminal closes,
+not after a reboot: for that, `hosting-machine.md` § After a reboot, now or when they say it should stay.
+
+While it runs: `secli host send 27500 "map dm6"` types a line on its console, `secli logs dedicated-27500` reads it,
+`secli host stop 27500` ends it. A changed `server.cfg` is read at the next start, so stop it and start it; a single
+setting can be sent at once with `host send` and written with `server set` as well.
+
+**Several servers**: give each its `--port`, and what differs goes in `servers/<port>.cfg` beside `server.cfg`
+(`sv_hostname "Duel"`, `sv_maxclients 2`).
+
+## 5. Let people in
+
+| Where they are | What it takes |
+| --- | --- |
+| The same home network | Nothing. They join this machine's address there (`192.168...`), or find it in the server list |
+| The internet, a server at home | The router must send the UDP port to this machine: `hosting-machine.md` § At home |
+| The internet, a rented machine | Its firewall and the provider's must let the UDP port in: `hosting-machine.md` § A rented machine |
+
+**In the public lists?** Only when they want strangers. Nothing is announced until you say so:
+
+```sh
+secli masters --fs_basegame=q1                                             # the game's lists
+secli masters add master.quakeservers.net:27000 --game=q1 --announce       # announced there from its next start
+```
+
+## 6. Prove it
+
+It is done when someone OUTSIDE has joined, not when it answers here. In this order:
+
+1. `secli server info 127.0.0.1:<port>`: it runs.
+2. The same with this machine's network address, from another machine at home if there is one: the machine's own firewall lets it in.
+3. From outside: a friend, or the user's own laptop on their phone's connection, runs
+   `secli server info <public address>:<port>` or joins. From inside the same house the public address often does
+   not work even when everything is right, so a failure there proves nothing.
+4. Announced: after a minute or two `secli servers --fs_basegame=q1 --has="<its name>"` finds it. That says the list
+   heard from it, not that players get in; step 3 still counts.
+
+You cannot do step 3 from this machine. Say so, give the user the exact line to send a friend, and wait:
+
+> Join with: `se +set fs_basegame q1 +connect 203.0.113.7:27500`, or in any QuakeWorld client `connect 203.0.113.7:27500`.
+> The password is the one you got from me.
+
+Nobody gets in? Work outward: step 1, step 2, the router's forward, the provider's firewall, then whether the
+provider of the home connection gives a public address at all (`hosting-machine.md` § At home).
+
+## Mods
+
+A mod is a folder beside the game's (`ctf`, `arena`, `missionpack` for Team Arena), and `--game=<folder>` runs it:
+
+```sh
+secli host --dedicated --fs_basegame=q3 --game=missionpack --map=mpteam1
+```
+
+Its own `server.cfg` is read after the game's. A mod made as a Windows or Linux library for the old program cannot run
+here; Quake's mods (`progs.dat`, `qwprogs.dat`) and Quake III's (`qagame.qvm`) can. Players need the mod's files too, or a server that sends
+them (below).
+
+## Maps players lack
+
+Quake and Quake II send them through the game's own slow way (`sv_download 1`). For a fast one, `sv_http_port 27580` serves them over
+HTTPS to our own players: that port is TCP and needs opening like the other one. Quake III and Wolfenstein: `sv_allowdownload 1`.
+The game's own packs are never sent: those are what each player has to own.
+
+## Bots
+
+`secli bot connect 127.0.0.1:27500 --fs_basegame=q1 --count=3` fills an empty server with players that leave when you stop it.
+Quake III has its own: `bot_minplayers 4` in its settings.
+
+## Tell them
+
+End with what they need and nothing else: the address to give friends, where the settings are, how to stop and start it, what you
+opened or installed and how to undo each, and what is not proven yet. No passwords.

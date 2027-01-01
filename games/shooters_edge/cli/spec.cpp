@@ -454,6 +454,8 @@ gc::Asks asks_of(const gc::Ctx& ctx) {
 
 // Which game `sesv` serves; its folder is the CLI's `--root`.
 void dedicated_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
+  // `--game=<folder>`: the mod (or mission pack) the server runs over its base game.
+  if (const std::string mod = ctx.flag("game"); !mod.empty()) w.push_back("--mod=" + mod);
   if (const net::NetModule* m = served(ctx); m != nullptr)
     w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(m->id)});
 }
@@ -743,22 +745,27 @@ gc::Spec make() {
   s.command_flags.push_back(map_pack_flags());
   s.commands.push_back(mod_run_command());
   s.command_flags.push_back(mod_run_flags());
-  s.flags = {{"fs_basegame", "q1|q2|q3",
-              "the game: Quake, Quake II or Quake III Arena (default: the window's)"},
-             {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
-             {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
-             {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
-             {"fs_data", "<dir>",
-              "the data folder: settings, and a folder for each game (default: the window's)"},
-             {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
-             {"fs_artifacts_basedir", "0|1",
-              "1: the player's saves and recordings in the install (default: the window's)"},
-             {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
-  s.game_words = {{"quake", "fs_basegame", "q1"},       {"q1", "fs_basegame", "q1"},
-                  {"quakeworld", "fs_basegame", "q1"},  {"qw", "fs_basegame", "q1"},
-                  {"quake2", "fs_basegame", "q2"},      {"q2", "fs_basegame", "q2"},
-                  {"quake3", "fs_basegame", "q3"},      {"q3", "fs_basegame", "q3"},
-                  {"shooters_edge", "fs_basegame", ""}, {"se", "fs_basegame", ""}};
+  s.flags = {
+      {"fs_basegame", "q1|q2|q3|rtcw",
+       "the game: Quake, Quake II, Quake III Arena or Return to Castle Wolfenstein (default: "
+       "the window's)"},
+      {"fs_basedir_q1", "<dir>", "Quake's install (default: the window's)"},
+      {"fs_basedir_q2", "<dir>", "Quake II's install (default: the window's)"},
+      {"fs_basedir_q3", "<dir>", "Quake III Arena's install (default: the window's)"},
+      {"fs_basedir_rtcw", "<dir>",
+       "Return to Castle Wolfenstein's install (default: the window's)"},
+      {"fs_data", "<dir>",
+       "the data folder: settings, and a folder for each game (default: the window's)"},
+      {"fs_data_game", "<dir>", "the data folder of the game alone (default: the window's)"},
+      {"fs_artifacts_basedir", "0|1",
+       "1: the player's saves and recordings in the install (default: the window's)"},
+      {"game", "<folder>", "the game folder over it (default: the multiplayer one)"}};
+  s.game_words = {{"quake", "fs_basegame", "q1"},         {"q1", "fs_basegame", "q1"},
+                  {"quakeworld", "fs_basegame", "q1"},    {"qw", "fs_basegame", "q1"},
+                  {"quake2", "fs_basegame", "q2"},        {"q2", "fs_basegame", "q2"},
+                  {"quake3", "fs_basegame", "q3"},        {"q3", "fs_basegame", "q3"},
+                  {"wolfenstein", "fs_basegame", "rtcw"}, {"rtcw", "fs_basegame", "rtcw"},
+                  {"shooters_edge", "fs_basegame", ""},   {"se", "fs_basegame", ""}};
   s.notes =
       "Shooter's Edge plays the player's own classic packs: `--fs_basedir_q1` and "
       "`--fs_basedir_q2` are their installs and `--fs_basegame` the game (the window's settings "

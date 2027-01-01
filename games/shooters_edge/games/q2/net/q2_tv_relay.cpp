@@ -131,7 +131,7 @@ void dial(Q2TvRelay& r, int64_t now_us) {
   Q2ClientConfig wc;
   wc.name = r.cfg.watcher;
   wc.spectator = true;
-  wc.password = r.cfg.server_password;
+  wc.spectator_password = r.cfg.server_password;
   wc.whole_every = r.cfg.whole_every;
   wc.qport = static_cast<uint16_t>(r.cfg.first_qport + (r.dials & 0xff));
   wc.brain = [&r](int) { return director(r); };
