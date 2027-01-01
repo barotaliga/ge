@@ -637,6 +637,9 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     StillsConfig sc;
     sc.cache = o.stills;
     sc.content = o.content;
+    for (const std::string& game : spec.games)
+      if (!games.empty() && std::find(games.begin(), games.end(), game) == games.end())
+        sc.left_out.push_back(game);
     stills = std::make_unique<Stills>(spec.stills, sc);
     http.stills = stills.get();
     // The games' finer letters are begun now, not at the first visit.
