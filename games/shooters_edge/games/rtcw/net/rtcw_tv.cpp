@@ -15,6 +15,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/tv_impl.hpp"
 #include "shooters_edge/games/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/games/rtcw/net/rtcw_serve.hpp"
 
 namespace shooters_edge::net {
 
@@ -88,18 +89,9 @@ void rtcw_tv_watch_hooks(ge::server::ServerGame& game) {
     std::visit([&](const auto& m) { g3::tv_view(m, player, out); },
                *static_cast<const RtcwWatched*>(w));
   };
-  // The command's eight buttons, then its eight weapon buttons (rtcw_serve.cpp keeps them so).
-  game.command_buttons =
-      "attack talk use_holdable gesture walking sprint activate any attack2 zoom quick_grenade "
-      "reload lean_left lean_right drop";
+  game.command_buttons = kRtcwCommandButtons;
   game.command_move = "a 127th of full speed: forward, right, up (up jumps, down crouches)";
-  game.command_weapons =
-      "knife luger mp40 mauser fg42 grenade panzerfaust venom flamethrower tesla speargun knife2 "
-      "colt thompson garand bar pineapple rocket_launcher sniper_rifle snooper_scope venom_full "
-      "speargun_co2 fg42_scope bar2 sten medic_syringe ammo artillery silencer akimbo cross "
-      "dynamite dynamite2 prox monster_attack1 monster_attack2 monster_attack3 smoke_trail "
-      "gauntlet sniper mortar very_big_explosion medkit pliers smoke_grenade "
-      "binoculars";
+  game.command_weapons = kRtcwCommandWeapons;
 }
 
 }  // namespace shooters_edge::net

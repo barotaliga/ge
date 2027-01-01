@@ -181,7 +181,7 @@ wide open blurs what is before and behind; `aperture off` keeps everything sharp
 
 | Words | What |
 | --- | --- |
-| `smiles`, `grins`, `smirks [left\|right]`, `frowns`, `looks angry\|sad\|scared\|surprised\|doubtful\|disgusted\|sleepy` | a mood: one at a time, the next takes its place. `and` mixes two: `looks sad 0.4 and surprised 0.6` |
+| `smiles`, `grins`, `smirks [left\|right]`, `frowns`, `looks angry\|sad\|scared\|surprised\|doubtful\|disgusted\|sleepy` | a mood: one at a time, the next takes its place. `and` mixes two: `looks sad 0.4 and surprised 0.6`. Eyes opened past half (`scared`, `surprised`, `face lid -1`) show real whites and irises, however dark they are painted |
 | `squints`, `raises\|lowers an eyebrow\|left eyebrow\|right eyebrow\|eyebrows` | over any mood |
 | `eyes at <who>`, `eyes left\|right\|up\|down [n]`, `eyes ahead` | the eyes alone; `looks at` turns the head |
 | `face [left\|right] <part> <n>` | one part: corner, wide, jaw, lip, lid, brow, knit, look, lift, puff |

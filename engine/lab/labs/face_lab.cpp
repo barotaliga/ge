@@ -199,7 +199,8 @@ void run(gl::Lab& lab) {
   shot.caption =
       "One painted head, each expression at its full strength, from a little to his side.";
   shot.look_for =
-      "Each is told from its name at a glance; the lids are skin, not white; an open mouth has "
+      "Each is told from its name at a glance; the lids are skin, not white; eyes opened wide have "
+      "whites; an open mouth has "
       "teeth "
       "in it; what is worn goes along whole; no crack at the side of the head.";
   lab.shot(shot, sheet(looks, 4, false));
