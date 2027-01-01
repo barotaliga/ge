@@ -853,6 +853,12 @@ own look. A game that uses none of them keeps the menu it had.
   heading goes with its rows. `Menu::shown` is the one answer, so a game that draws its own pages
   skips every row it says no to. `Menu::hidden_changed` counts the rows a page hides that are not at
   their defaults (`Item::changed`, filled from `SettingsConsole::changed`), for the page to say.
+- **The screen's rows** (`screen_rows.hpp`). `ScreenRows::add(page)` puts Display Mode, Display, Aspect
+  Ratio, Resolution, Refresh Rate and Apply on a video page, filled from what the display lists; the
+  game hands in a `ScreenDesk` (`platform::WindowDesk` over its `WindowCvars`), calls `refresh` each frame
+  before the menu's input, and passes the events to `handle`. Apply shows the choice and opens the page
+  that asks to keep it; unanswered, it goes back after 15 seconds, and until it is kept no setting has
+  changed.
 - **Search** (`menu_search.hpp`). `search_menu(menu, text)` gives the rows on every page a player can
   reach, best first, with the way there ("Video > Effects"). It looks at names, setting names, the
   row's other `words`, values, help and page titles; every word typed must be found. It finds

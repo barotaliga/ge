@@ -103,6 +103,7 @@ and another did not is on in its own game and off in the others
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
 | One modern menu (`menu_modern`; `menu_scale`, `menu_fill`, `menu_padding`, `menu_align`, M169) | `menu/modern/` (`modern_menu.hpp`, the `*_pages.cpp`) | `games/<id>/menu/<id>_modern.cpp`, handed in as `MenuTable::modern` (`menu/modern/modern_parts.hpp`): its own rows and keys, the shared rows it does without, its own pages kept. Its look draws it (`docs/menu-modern.md` § Where it lives) | lab `se-menu`; `shooters_edge_menu_modern_test`; each page once in the window (`window-recipes` skill) | on |
+| Aspect ratio, resolution and refresh rate from the display's lists, a choice asked about before it is kept (M188) | `engine/ui/screen_rows.hpp`, `engine/platform/screen_settings.hpp` | nothing: the shared video page has the rows; a classic page of its own may add them by `ScreenRows::add` | lab `menu`; `ui_screen_rows_test`, `platform_screen_settings_test`; `vid_try` in the console | on |
 | Its classic menus in its own look, in every game (`cr_menu`) | `menu/own_look.hpp` | `GameAdapter::menu`, `OwnLook::load`, `OwnLook::draw`, `OwnLook::lists` | lab `se-menu` | its own |
 | Mouse pointers in its style (`m_pointer`, M151) | `menu/pointers.hpp` | `OwnLook::pointers`; a game whose original drew one also `OwnLook::pointer` and `GameScreen::pointer_worn` | lab `pointers`; `shooters_edge_menu_pointers_test` | 1; 0 where the original drew one |
 | The loading and connecting screens (M176) | `client/window/loading_screen.hpp`, `menu/loading_page.hpp` | nothing for ours; its original's at quality 0 by `GameScreen::draw_loading`, `GameScreen::draw_joining` | lab `se-loading` | ours above 0 |
@@ -198,4 +199,5 @@ These reach a game by themselves once the steps before them are done. Open each 
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its
   multiplayer's own pictures (`ui_mp/`: flags, boards, the page of the sides) upscaled (M185).
+- Every game: the screen's rows on its video page (M188, the engine's half is in).
 - Every game: maps from the web outside QuakeWorld (M181).

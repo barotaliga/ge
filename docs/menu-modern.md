@@ -128,9 +128,12 @@ Top of the page:
 |---|---|---|---|
 | **Quality** | Classic, Low, Medium, High, Very High, Ultra, Auto, Custom | `r_quality` | S |
 | Renderer | Software, OpenGL | `vid_ref` | S, only while Quality is Classic |
-| Display Mode | Window, Borderless, Fullscreen | `vid_fullscreen`, `vid_noborder` | S |
-| Resolution | the display's list | `vid_modelist`, `vid_geometry` | S |
+| Display Mode | Window, Borderless, Fullscreen | `vid_fullscreen` | S |
 | Display | 1, 2, ... | `vid_display` | S, with more than one display |
+| Aspect Ratio | those the display has | narrows Resolution | S |
+| Resolution | the display's list | `vid_resolution`; in a window `vid_geometry` | S |
+| Refresh Rate | those of the resolution | `vid_resolution` | S, in Fullscreen |
+| Apply | | shows the choice and asks to keep it, going back by itself after 15 seconds | S |
 | Brightness | slider with a test picture | `gamma` | S |
 | Field of View | 80 to 130 | `fov` | S |
 | V-Sync | Off, On | `vid_vsync` | S |
@@ -140,6 +143,8 @@ Top of the page:
 | Frame Generation | Off, On | `vid_framegen` | A |
 | HDR | Off, On | `vid_hdr` | S |
 | Show FPS | Off, On, Graph | `scr_showfps` | S |
+
+The rows from Display Mode to Apply are the engine's (`engine/ui/screen_rows.hpp`).
 
 *Custom* appears by itself once a graphics row differs from the preset. It can't be picked.
 
