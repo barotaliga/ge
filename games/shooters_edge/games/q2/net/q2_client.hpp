@@ -116,6 +116,13 @@ struct Q2ClientConfig {
   // that `read_file` lacks is fetched too, as a player's client fetches them.
   bool fetch_level = false;
   bool vweps = true;  // `cl_vwep`: the figures' view weapons fetched too
+  // `ask_moves` asks our server for the other players' moves after each frame (`*ge_ext` bit 8),
+  // which the window runs them forward by (q2_predict.hpp); a stock server ignores it.
+  bool ask_moves = false;
+  // The view's width in degrees and the hand the weapon is held in (0 right, 1 left, 2 centred),
+  // as the user info carries them (`fov`, `hand`): the window fills them from its settings.
+  int fov = 90, hand = 0;
+  int msg = 1;  // the least important messages it is sent (0..3)
   // THE MAP'S VERSION, with `keep_version` set (the window's): a server states its map's checksum,
   // and a player whose copy is another version joins with the server's (q2_client_maps.cpp): one
   // kept from before (`map_versions`), else the server's own file or its repositories', else one
@@ -129,13 +136,6 @@ struct Q2ClientConfig {
                             const std::vector<uint8_t>& bytes)>
       keep_version;
   std::function<void(const std::string& map, const std::string& version)> use_map;
-  // `ask_moves` asks our server for the other players' moves after each frame (`*ge_ext` bit 8),
-  // which the window runs them forward by (q2_predict.hpp); a stock server ignores it.
-  bool ask_moves = false;
-  // The view's width in degrees and the hand the weapon is held in (0 right, 1 left, 2 centred),
-  // as the user info carries them (`fov`, `hand`): the window fills them from its settings.
-  int fov = 90, hand = 0;
-  int msg = 1;  // the least important messages it is sent (0..3)
   // The user info's `gender` (male, female or none: how the server words his own deaths; "": not
   // sent).
   std::string gender;
