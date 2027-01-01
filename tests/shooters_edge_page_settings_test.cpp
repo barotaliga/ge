@@ -61,6 +61,12 @@ TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
       CHECK_MSG(set.console.cvars().find(r.name)->value == value, r.name + " " + value);
     }
   }
+  // Classic look greys out what it decides, and the two picked by their looks have pictures.
+  for (const ge::hub::HubSetting& r : spec.page_settings) {
+    CHECK_MSG((r.off_by == "vid_classic") == (r.name == "r_crosshair" || r.name == "r_quality"),
+              r.name);
+    CHECK_MSG(r.pictures == (r.name == "hud_style" || r.name == "r_crosshair"), r.name);
+  }
   CHECK(spec.page_add_bot == "addbot" && spec.page_ready == "ready" && spec.page_break == "break");
 }
 

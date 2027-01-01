@@ -69,6 +69,7 @@
 #include "shooters_edge/client/demos/demo_ahead.hpp"
 #include "shooters_edge/client/demos/demo_check.hpp"
 #include "shooters_edge/client/demos/demo_eyes.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_free_look.hpp"
 #include "shooters_edge/client/demos/demo_heard.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
@@ -282,7 +283,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (const int to = slm::watch_keys(live_map, input.pressed, bench.demo.state, tv_watch.on,
                                      keys_free && watching);
       to >= 0)
-    bench.demo.track = playback.track = to;  // the live map's Space (livemap/watch.hpp)
+    cl::follow_slot(playback, bench, to);  // the live map's Space (livemap/watch.hpp)
   // The map's fly (M), stepped for a joined game's spectator too: at rest it says he looks through
   // the player's eyes, and the weapon in the hand is drawn. A server's clock waits for nobody.
   const double fly_rate = slm::watch_fly_step(live_map, wall);

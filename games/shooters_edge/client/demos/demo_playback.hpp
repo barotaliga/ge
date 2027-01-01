@@ -256,6 +256,9 @@ TimedemoStep playback_step(DemoPlayback& p, Timedemo& t, const PlaybackInput& in
 void playback_controls(DemoPlayback& p, const PlaybackInput& in, int w, int h, double length_s,
                        double now_s, bool live);
 void playback_follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
+// Whether the view follows the action in `s`: asked for, or a live match of every player whose
+// watcher picked nobody, or picked one who has left.
+bool follows_action(const DemoPlayback& p, const DemoState& s);
 void playback_record(DemoPlayback& p, const Demo& d);
 
 // Whether the play bar shows at `now_s`: always under `demo_bar 2`; under 1 while paused or dragged

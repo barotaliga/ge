@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "shooters_edge/classic/way_map.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/demos/watched_moments.hpp"
@@ -47,12 +48,6 @@ struct Reading {
   std::map<int, std::shared_ptr<Followed>> players;  // by slot
   std::shared_ptr<Followed> told;                    // whose moment was told last
 };
-
-// Whether the demo shows whichever player is asked for.
-bool every_player(const Demo& d) {
-  return d.state.format == DemoFormat::multiview || !d.multiview_source.empty() ||
-         d.eyes_source != nullptr;
-}
 
 // The game's move over the map, of whoever's moment was told as it was first asked: the engine
 // keeps one copy for the player it cuts out.
@@ -172,7 +167,7 @@ bool read_demo_controls(std::vector<uint8_t> bytes, const DemoMapOf& map_of, gi:
       fresh = true;
     }
     const double shift = r->ahead.timeline.t - s.time;
-    if (!every_player(d)) {
+    if (!many_eyes(d)) {
       std::shared_ptr<Followed>& f = r->players[kOwnRecording];
       if (!f) f = std::make_shared<Followed>();
       f->moments.source("demo", r->row, r->map.get());

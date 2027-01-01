@@ -59,7 +59,9 @@ void fill_page_settings(ge::hub::HubSpec& s) {
   // The few a visitor changes: everything else comes with his own config, uploaded below them.
   Row row;
   row.name = "hud_style", row.label = "HUD", row.kind = Row::Kind::choice;
-  row.about = "In Quake. Quake II and Quake III Arena show their own.";
+  row.about = "In Quake. The other games show their own.";
+  row.pictures = true;
+  row.games = {"q1"};
   row.choices = {{"classic", "Classic status bar"},
                  {"modern", "Modern"},
                  {"compact", "Compact"},
@@ -70,23 +72,24 @@ void fill_page_settings(ge::hub::HubSpec& s) {
 
   row = {};
   row.name = "r_crosshair", row.label = "Crosshair", row.kind = Row::Kind::choice;
+  row.pictures = true;
+  row.off_by = "vid_classic";
   for (const int32_t i : {1, 2, 3, 5})
     row.choices.emplace_back(std::to_string(i), ge::hud::crosshair_style_name(i));
   add(row);
 
   row = {};
   row.name = "r_quality", row.label = "Picture quality";
-  row.min = 0, row.max = menu::kQualityLevels - 1, row.step = 1;
+  row.min = 1, row.max = menu::kQualityLevels - 1, row.step = 1;
   row.about = "Lower it if the game runs slowly.";
-  row.along = {{.when = "0", .name = "vid_classic", .value = "1", .was = ""},
-               {.when = "0", .other = true, .name = "vid_classic", .value = "0", .was = ""}};
+  row.off_by = "vid_classic";
   add(row);
 
   row = {};
   row.name = "vid_classic", row.label = "Classic look", row.kind = Row::Kind::toggle;
   row.about = "Each game as it first looked: its own crosshair, nothing upscaled.";
-  row.along = {{.when = "1", .name = "r_quality", .value = "0", .was = ""},
-               {.when = "0",
+  // A config that says quality 0 is classic too: turned off here, it gets a picture to look at.
+  row.along = {{.when = "0",
                 .name = "r_quality",
                 .value = std::to_string(menu::kQualityShipped),
                 .was = "0"}};

@@ -149,6 +149,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `told_own`, `told_round` | Another game's shot drawn as its own, and its own shots' rounds | A borrowed weapon hits without its look |
 | `team_mates` | Whether two players are on one team, for whose voice is heard (M192) | The same `team` key while `teamplay` is on |
 | `held`, `status`, `sent_fov`, `joined_status`, `held_view_models` | The weapon in hand and the HUD's numbers under its rules | |
+| `still_player` | A player stood on a map for a hub's Settings page: its preview and its pictures (`client/tv/still_scene.hpp`, which also names the map) | The map with nobody there |
 | `demo_weapon`, `demo_lit`, `demo_frame`, `demo_fires`, `demo_reload` | The weapon in hand in a recording or on a server | |
 | `make_screen` | Its own 2D (`GameScreen`, below) | The classic HUD |
 | `obituaries` | Its death lines for the frag feed | The profile's `words` are read, and with none the feed stays empty |

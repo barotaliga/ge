@@ -239,6 +239,7 @@ void q2_demo_board(const DemoState& s, DemoBoard& b);  // q2_demo_board.cpp
 bool q2_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
              std::vector<uint8_t>& out, std::string& error);  // q2_trim.cpp
 const char* q2_demo_power(const DemoState& s, int slot);      // q2_demo_board.cpp
+void q2_still_player(DemoState& s);                           // q2_still_player.cpp
 extern const ClientModule q2_client_module;
 const ClientModule q2_client_module{
     .id = "q2",
@@ -276,6 +277,7 @@ const ClientModule q2_client_module{
     .film_cast = &q2_film_cast,
     .sky_rows = &q2_sky_rows,
     .window_rows = &q2_window_rows,
+    .still_player = &q2_still_player,
     .demo_weapon = &q2_demo_weapon,
     .demo_lit = &q2_demo_lit,
     .demo_frame = &q2_demo_frame,

@@ -97,6 +97,7 @@ void q3_demo_board(const DemoState& s, DemoBoard& b);  // q3_demo_board.cpp
 bool q3_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
              std::vector<uint8_t>& out, std::string& error);  // q3_trim.cpp
 const char* q3_demo_power(const DemoState& s, int slot);      // q3_demo_board.cpp
+void q3_still_player(DemoState& s);                           // q3_still_player.cpp
 extern const ClientModule q3_client_module;
 const ClientModule q3_client_module{
     .id = "q3",
@@ -120,6 +121,7 @@ const ClientModule q3_client_module{
     .film_cast = &q3_film_cast,
     .sky_rows = &q3_sky_rows,
     .window_rows = &q3_window_rows,
+    .still_player = &q3_still_player,
     .demo_weapon = &q3_demo_weapon,
     .lent_arms = &lent_arms,
     .heard_as = &q3_heard_as,

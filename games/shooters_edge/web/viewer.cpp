@@ -56,6 +56,7 @@
 #include "shooters_edge/client/content/play_content.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_content.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
 #include "shooters_edge/client/demos/demo_heard.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
@@ -80,12 +81,14 @@
 #include "shooters_edge/web/page_panel.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "shooters_edge/web/play.hpp"
+#include "shooters_edge/web/preview.hpp"
 #include "tv/node.hpp"
 #include "ui/draw.hpp"
 #include "vfs/unpack.hpp"
 #include "web/browser.hpp"
 #include "web/fetch_files.hpp"
 #include "web/file_list.hpp"
+#include "web/follow.hpp"
 #include "web/own_files.hpp"
 #include "web/page_audio.hpp"
 #include "web/viewer_args.hpp"
@@ -156,13 +159,18 @@ bool mount_packs(const ge::web::ViewerArgs& a, cl::SearchPath& files, ge::web::F
   return true;
 }
 
+// The game of what is watched: the page's, or on a channel of several games the recording's own.
+std::string_view game_of(const ge::web::ViewerArgs& a, const cl::DemoState& s) {
+  return a.game.empty() && s.module != nullptr ? s.module->id : std::string_view(a.game);
+}
+
 // The files of `map` asked of the hub by the map's name and mounted over the rest: a broadcast
 // went on to a map the page did not come with. The page's packs name the hub's game (--game).
-bool fetch_map(const ge::web::ViewerArgs& a, const std::string& map, cl::SearchPath& files,
+bool fetch_map(std::string_view game, const std::string& map, cl::SearchPath& files,
                ge::web::FileStore& store, std::string& error) {
   std::vector<uint8_t> bytes;
   size_t n = 0;
-  if (!ge::web::fetch_listed(ge::web::map_list_url(map, a.game), store, bytes, n, error,
+  if (!ge::web::fetch_listed(ge::web::map_list_url(map, game), store, bytes, n, error,
                              "Loading " + map + "..."))
     return false;
   return bytes.empty() || cl::add_archive(files, map + ".pak", std::move(bytes), error);
@@ -175,6 +183,21 @@ struct Live {
   cl::TvLive live;  // the stream onto the demo (client/tv/tv_live.hpp)
   bool open = false;
 };
+
+// Whom the picture follows, as asked on the page since the last frame, and what the page's Auto
+// button and its names then show (demo_follow.hpp). `many`: there is somebody else to go to.
+void follow_asked(cl::DemoPlayback& p, cl::Timedemo& t, bool many) {
+  using Kind = ge::web::FollowAsk::Kind;
+  const ge::web::FollowAsk ask = ge::web::page_follow();
+  if (many && ask.kind == Kind::automatic) cl::auto_track(p, t, true);
+  if (many && ask.kind == Kind::by_hand) cl::auto_track(p, t, false);
+  if (many && ask.kind == Kind::player) cl::follow_name(p, t, ask.name);
+  const cl::AutoTrack now = cl::auto_track_of(p, t, many);
+  ge::web::page_auto_track(now == cl::AutoTrack::on    ? ge::web::AutoTrack::on
+                           : now == cl::AutoTrack::off ? ge::web::AutoTrack::off
+                                                       : ge::web::AutoTrack::none,
+                           many);
+}
 
 // What the node sent since the last paint taken in, and the blocks it completed unpacked. False
 // with the page's line in `line` and the detail in `error` when the broadcast cannot go on.
@@ -221,6 +244,7 @@ int main(int argc, char** argv) {
                 "--play needs shooters_edge_play.js, the viewer that plays");
 #endif
   }
+  if (args.preview) return shooters_edge::web::preview_in_page(args, files, kept, kCanvas);
   cl::Timedemo t;
   const bool live = !args.tv.empty();
   Live broadcast;
@@ -372,7 +396,7 @@ int main(int argc, char** argv) {
     if (const int to =
             shooters_edge::livemap::watch_keys(live_map, keys, t.demo.state, stream, true);
         to >= 0)
-      t.demo.track = playback.track = to;  // the map's Space: the next player
+      cl::follow_slot(playback, t, to);  // the map's Space: the next player
     playback.rate = shooters_edge::livemap::watch_fly_step(live_map, dt);  // held, then caught up
     const cl::PlaybackInput in{keys, page.x, page.y, page.button};
     playback.replays.hold = list_keys || live_map.fly.p > 0;
@@ -412,12 +436,13 @@ int main(int argc, char** argv) {
       cl::tv_live_hold(broadcast.live, broadcast.watch, st, t);  // the last frame held
     }
     const cl::DemoState& read = t.demo.state;
+    follow_asked(playback, t, cl::many_eyes(t.demo) || (stream && broadcast.live.eye != nullptr));
     ge::web::page_following(cl::followed_name(read));  // his row lit in the scores beside it
     panel.watched(playback, t);
     if (st == cl::TimedemoStep::new_level) {
       ge::web::say("Loading " + read.map + "...");
       map = cl::load_named_map(files, read.map, error);
-      if (!map && fetch_map(args, read.map, files, kept, error))
+      if (!map && fetch_map(game_of(args, read), read.map, files, kept, error))
         map = cl::load_named_map(files, read.map, error);
       finer.map(kept.pack);
       if (!map)

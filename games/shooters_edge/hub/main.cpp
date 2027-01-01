@@ -55,6 +55,7 @@
 #include "shooters_edge/hub/watch.hpp"
 #include "shooters_edge/net/tally.hpp"
 #if defined(SE_HUB_STILLS)
+#include "shooters_edge/hub/setting_pictures.hpp"
 #include "shooters_edge/hub/still.hpp"
 #endif
 
@@ -124,6 +125,15 @@ ge::hub::HubSpec spec() {
     out.height = height;
     return shooters_edge::hub::draw_still(content, game, map, width, height, out.rgba, error);
   };
+  s.setting_pictures = {.key = shooters_edge::hub::setting_picture_key,
+                        .draw = shooters_edge::hub::draw_setting_picture};
+  s.preview_map = shooters_edge::hub::preview_map;
+  for (ge::hub::HubGame& g : s.plays)
+    g.preview_files = [id = g.id](std::string_view map, const ge::vfs::SearchPath&,
+                                  std::vector<std::string>& names, std::string&) {
+      names = shooters_edge::hub::preview_files(id, map);
+      return true;
+    };
 #endif
   // Which of them (hub_games) each server and demo is of.
   s.game_of = shooters_edge::hub::hub_game_of;

@@ -514,6 +514,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?passin
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?tv_waiting_screen\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?page_look\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?still_scene\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?map_still_draw\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?world_draw_(glass|powers)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(window_stream|stream_picture|main_stream|main_data)\\.cpp$")
@@ -586,7 +587,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/window/window_stream.cpp client/window/stream_picture.cpp
       client/world/hung_lamps.cpp
       client/world/passing_flames.cpp
-      client/tv/tv_waiting_screen.cpp
+      client/tv/still_scene.cpp client/tv/tv_waiting_screen.cpp
       client/window/page_look.cpp
       client/effects/world_fx.cpp client/effects/world_fx_flights.cpp client/effects/world_fx_effects.cpp
       client/effects/world_fx_fire.cpp
@@ -665,7 +666,7 @@ endif()
 # that draws it (cmake/SourceStamp.cmake), so a new renderer draws them again. `sehub` draws them
 # when this is built (SE_HUB_STILLS); without the GPU its cards show each map's hue.
 if(TARGET shooters_edge_client_gpu)
-  add_library(shooters_edge_hub_gpu STATIC hub/still.cpp)
+  add_library(shooters_edge_hub_gpu STATIC hub/setting_pictures.cpp hub/still.cpp)
   target_link_libraries(shooters_edge_hub_gpu PUBLIC shooters_edge_hub shooters_edge_client_gpu)
   ge_source_stamp(shooters_edge_hub_gpu still_code_stamp CONSTANT kStillCodeStamp SHADERS
                   DIRS games/shooters_edge/hub games/shooters_edge/client games/shooters_edge/app
@@ -683,9 +684,9 @@ endif()
 if(TARGET shooters_edge_client_gpu)
   set(se_web_sources "")
   se_module_sources(se_web_sources web)
-  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp ${se_web_sources}
+  ge_add_web_viewer(shooters_edge SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv)
-  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/play.cpp
+  ge_add_web_viewer(shooters_edge NAME shooters_edge_play SOURCES web/viewer.cpp web/finer_look.cpp web/page_panel.cpp web/preview.cpp web/play.cpp
                             web/join.cpp ${se_web_sources}
                     LIBS shooters_edge_client_gpu shooters_edge_classic ge_tv bot_page bot_games
                     DEFINES SE_WEB_PLAY=1)

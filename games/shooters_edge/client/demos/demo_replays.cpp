@@ -15,6 +15,7 @@
 #include "replay/stream.hpp"
 #include "replay/viewer_step.hpp"
 #include "shooter/match_highlights.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
@@ -25,12 +26,6 @@ namespace shooters_edge::client {
 namespace {
 
 namespace gr = ge::replay;
-
-// Whether `d` shows more than one player's view of the match.
-bool every_player(const Demo& d) {
-  return d.state.format == DemoFormat::multiview || !d.multiview_source.empty() ||
-         d.eyes_source != nullptr;
-}
 
 // The transport's state on the engine's face, and what the view made of it back.
 void to_face(const DemoPlayback& p, gr::ViewerFace& face) {
@@ -254,7 +249,7 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   const DemoState& s = t.demo.state;
   if (!r.watched || s.format == DemoFormat::single || s.map.empty()) return std::nullopt;
   if (!std::exchange(r.found, true))
-    r.moments = demo_highlights(p.scan, every_player(t.demo) ? -1 : p.scan.tracked).list;
+    r.moments = demo_highlights(p.scan, many_eyes(t.demo) ? -1 : p.scan.tracked).list;
   ge::shooter::keep_big_replays(r.moments);
   if (!replay_on(r)) note_eyes(r, s.player, t.timeline.t);
   drop_watched_streaks(r, r.moments);
@@ -277,7 +272,7 @@ std::optional<TimedemoStep> replay_recorded(DemoPlayback& p, Timedemo& t, double
   if (plan.follow >= 0) plan.follow = replay_eye(p.scan, r.view.on);
   r.view.settings.patience_s = patience;
   from_face(p, face);
-  if (every_player(t.demo)) aim(r, t.demo, plan.follow);
+  if (many_eyes(t.demo)) aim(r, t.demo, plan.follow);
   if (plan.home) return std::nullopt;
 
   r.played = plan.play_s;

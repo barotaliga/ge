@@ -766,7 +766,9 @@ picture, turns Auto off; Auto turns it on again.
 
 The page only asks. The viewer says each frame what is so and answers what was asked
 (`engine/web/follow.hpp`): `page_following(name)`, `page_auto_track(state, names)`, `page_follow()`.
-One that says nothing (a match the visitor plays) has no button, and its names are only names.
+One that says nothing (a match the visitor plays) has no button, and its names are only names. The
+games' viewer answers by `client/demos/demo_follow.hpp`, which the window's keys use too; a recording
+of one player's own view has nobody else to go to, so it has neither.
 
 Of a live match there may be several broadcasts: one spectator's view, where there is nobody else to
 follow, and a server's own TV, which holds every player's (`docs/servers.md` § Spectators on the
@@ -844,6 +846,13 @@ choice looks like in the game the visitor came from (the Settings button on a pi
 `draw`. The hub asks for each once, on a worker, never beside a map's still, and keeps it as a PNG in
 `<stills>/settings/<game>/`. `/pick/<game>/<setting>/<value>.png` answers 202 until it is made. A
 choice without a picture is a card with its name.
+
+**What the preview and the pictures show.** `client/tv/still_scene.hpp`: a player standing still at a spot of
+one of the game's own maps (`kStillPlaces`; any other map at the spot its still is taken from), with
+the health, the weapon and the bar his game gives him (`ClientModule::still_player`). The same scene
+is drawn by the hub for the pick windows (`hub/setting_pictures.hpp`) and by the page for the preview
+(`web/preview.hpp`), so a picture never shows what the game would not. The preview draws while
+something changes and for a moment after it, then four times a second: a page left open costs little.
 
 ## Files in paks
 

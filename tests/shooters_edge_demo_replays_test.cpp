@@ -18,6 +18,7 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/client/demos/demo_follow.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/tv/tv_live.hpp"
@@ -395,6 +396,49 @@ TEST(a_live_match_joined_midway_shows_what_is_on_now_through_a_player) {
   b.t.demo.track = b.p.track = 3;
   for (int i = 0; i < 40; i++) b.step();
   CHECK(b.t.demo.state.player == 3);
+}
+
+// A page's button and its scores: on by itself in a live match, off when a player is picked by his
+// name, on again at a press, off with the picture where it is.
+TEST(a_player_picked_by_name_turns_auto_tracking_off_and_the_button_on_again) {
+  Broadcast b;
+  b.missed(20);
+  const auto some = [&b] {
+    for (int i = 0; i < 20; i++) b.step();
+  };
+  some();
+  CHECK(cl::auto_track_of(b.p, b.t, true) == cl::AutoTrack::on);
+  CHECK(b.t.demo.state.player == 1);
+  CHECK(cl::follow_name(b.p, b.t, "p3"));
+  CHECK(cl::auto_track_of(b.p, b.t, true) == cl::AutoTrack::off);
+  some();
+  CHECK(b.t.demo.state.player == 3);
+  CHECK(!cl::follow_name(b.p, b.t, "nobody") && !cl::follow_slot(b.p, b.t, 9));
+  cl::auto_track(b.p, b.t, true);
+  some();
+  CHECK(cl::auto_track_of(b.p, b.t, true) == cl::AutoTrack::on);
+  CHECK(b.t.demo.state.player == 1);
+  cl::auto_track(b.p, b.t, false);
+  CHECK(b.p.track == 1);
+  CHECK(cl::auto_track_of(b.p, b.t, true) == cl::AutoTrack::off);
+  // One player's own view has nobody else to go to.
+  CHECK(cl::auto_track_of(b.p, b.t, false) == cl::AutoTrack::none);
+}
+
+// The same over a recording, with the console's settings bound to it.
+TEST(a_recording_is_followed_by_name_and_by_the_button) {
+  ge::console::Console con{false};
+  Watched w;
+  cl::add_playback_commands(con, w.p, w.t);
+  for (int i = 0; i < 4; i++) w.step();
+  CHECK(cl::many_eyes(w.t.demo));
+  CHECK(cl::auto_track_of(w.p, w.t, true) == cl::AutoTrack::off);
+  CHECK(cl::follow_name(w.p, w.t, "P2"));  // his letters, when nobody is named just so
+  CHECK(w.t.demo.track == 2);
+  cl::auto_track(w.p, w.t, true);
+  CHECK(w.p.autotrack == 1 && cl::auto_track_of(w.p, w.t, true) == cl::AutoTrack::on);
+  CHECK(cl::follow_slot(w.p, w.t, 0));
+  CHECK(w.p.autotrack == 0 && w.p.track == 0);
 }
 
 TEST(a_live_match_with_one_player_rides_him) {

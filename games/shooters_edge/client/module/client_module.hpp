@@ -321,6 +321,10 @@ struct ClientModule {
   // WHICH OF ITS MAPS' PICTURES ARE WINDOWS (bsp/windows.hpp), drawn as real glass in the modern
   // look. A game with none keeps its windows as its maps draw them.
   std::span<const ge::bsp::WindowRow> (*window_rows)() = nullptr;
+  // A PLAYER STOOD STILL on a map for a hub's Settings page (client/tv/still_scene.hpp): the state,
+  // its eye and angles set, filled in as a frame of one of its recordings would, a player a little
+  // hurt with a weapon in his hands. Null: the page shows the map with nobody there.
+  void (*still_player)(DemoState& s) = nullptr;
   // A recording of its format's held weapon (DemoState::module's): its place in the held set.
   int (*demo_weapon)(const DemoState& s) = nullptr;
   // ... and the lit model it draws in the weapon's place while it burns (HandFrame::lit).
