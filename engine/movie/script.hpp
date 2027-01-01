@@ -4,8 +4,7 @@
 //   movie "Night watch"
 //   game quake
 //   map e1m1
-//   picture 2.39                       the picture's shape: bars above and below
-//   only upright camera c at 9 9 9     a line for one shape only: saved for a phone, or `only wide`
+//   only wide picture 2.39             its shape, bars above and below; `only upright`: for a phone
 //   config night.cfg                   the picture's and the sound's settings; also in a scene,
 //   set r_quality 8                    for that scene (movie/look.hpp)
 //   mark hall 500 200 88 facing 270    a named place; x y z as the game counts them
