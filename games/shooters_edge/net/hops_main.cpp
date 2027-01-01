@@ -85,6 +85,7 @@
 #include "net/transport.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/client/content/data_folders.hpp"
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/tv/tv_playlist_host.hpp"
@@ -287,11 +288,16 @@ gn::Address at(const std::string& bind, int port) {
   return a;
 }
 
+// The player's data folders (client/content/data_folders.hpp), as `main` opened them.
+shooters_edge::client::DataFolders& data_folders() {
+  static shooters_edge::client::DataFolders folders;
+  return folders;
+}
+
 // The folder of the player's own install of `m`'s game ("": none known).
 std::string install_folder(const sn::NetModule& m) {
   namespace cl = shooters_edge::client;
-  const cl::DataFolders folders =
-      cl::open_folders("", ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), {});
+  const cl::DataFolders& folders = data_folders();
   cl::BaseGame base = cl::read_base_game(cl::series_settings_files(folders.root, ""), {});
   cl::settle_installs(base, folders, {});
   return base.dir(m.id);
@@ -812,9 +818,12 @@ int main(int argc, char** argv) {
   // The player's data folder, whose servers folder every program shares (data_folders.hpp).
   std::vector<std::string> words(argv, argv + argc);
   const cl::FolderWords said = cl::take_folder_words(&words);
-  sn::set_shared_data(cl::open_folders(cl::placed_folder(ge::server::self_dir(argv[0])),
-                                       ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said)
-                          .root);
+  const std::string placed = cl::placed_folder(ge::server::self_dir(argv[0]));
+  data_folders() =
+      cl::open_folders(placed, ge::gamecli::prefs_dir("gameengine2", "shooters_edge"), said);
+  if (const std::string note = cl::use_folders(data_folders(), placed); !note.empty())
+    std::fprintf(stderr, "%s: %s\n", kBinary, note.c_str());
+  sn::set_shared_data(data_folders().root);
   std::vector<char*> given;
   given.reserve(words.size());
   for (std::string& w : words) given.push_back(w.data());

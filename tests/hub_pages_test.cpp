@@ -160,9 +160,26 @@ TEST(servers_page_filters_by_mode) {
 TEST(players_page_puts_people_before_bots) {
   const Poller p = sample();
   const std::string h = players_page(p, spec(), 0);
-  CHECK(has(h, "<b>16</b> people") && has(h, "<b>4</b> servers"));
   CHECK(at(h, "human0") < at(h, "botty0"));
   CHECK(has(h, "class=\"bot\">bot</td>"));
+}
+
+// The two pages say the same number for the same servers: a bot is nobody, a spectator is on and
+// does not play.
+TEST(the_players_page_counts_as_the_servers_page_does) {
+  Poller p = sample();
+  p.nodes[2].status.players[0].flags = kPlayerSpectator;
+  const std::string who = players_page(p, spec(), 0);
+  const std::string servers = servers_page(p, spec(), "", 0);
+  CHECK(has(who, "<b>10</b> people on") && has(who, "<b>9</b> playing") &&
+        has(who, "<b>6</b> bots"));
+  CHECK(has(who, "<b>4</b> servers") && has(servers, "<b>9</b> playing"));
+  p.nodes.resize(1);  // bots alone
+  const std::string pit = players_page(p, spec(), 0);
+  CHECK(has(pit, "<b>0</b> people on") && has(pit, "<b>0</b> playing") && has(pit, "botty0"));
+  CHECK(has(servers_page(p, spec(), "", 0), "<b>0</b> playing"));
+  p.nodes[0].status.players.clear();
+  CHECK(!has(players_page(p, spec(), 0), " bots</span>"));
 }
 
 TEST(scoreboard_overlay_shows_one_server_ranked) {

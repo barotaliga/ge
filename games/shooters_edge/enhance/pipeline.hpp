@@ -161,7 +161,7 @@ struct RunReport {
   std::vector<StageResult> stages;
 };
 
-// The pipeline over `source` into `root` (default_cache_root() when empty); false with the
+// The pipeline over `source` into `root` (its `cache_root_for` when empty); false with the
 // reason in `*error`, the stages done so far kept.
 bool run_pipeline(const Source& source, const std::filesystem::path& root, const RunOptions& opts,
                   RunReport* report, std::string* error);

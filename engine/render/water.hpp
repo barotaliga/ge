@@ -310,8 +310,9 @@ struct Water {
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
     // laid kWaterUnderReach past the box.
     WaterLevels top_levels, under_levels;
-    double tall = 0;               // m: its waves' significant height
-    float veil[4] = {0, 0, 0, 0};  // the fog a view under it looks through (water::Optics)
+    double tall = 0;                // m: its waves' significant height
+    float veil[4] = {0, 0, 0, 0};   // the fog a view under it looks through (water::Optics)
+    float shaft[4] = {0, 0, 0, 0};  // what it turns of a sunbeam toward the eye, /m
     double mss =
         0;  // the surface's mean square slope: the laid waves', the detail's and the tail's
     // The water's clock when the first wake ring handed in is done (set_water_wakes: hand them in

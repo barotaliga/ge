@@ -19,6 +19,7 @@
 #include <system_error>
 
 #include "replay/series.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/recorded_start.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/demos/match_name.hpp"
@@ -660,7 +661,8 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
                          const SearchPath& files, const RecordSettings& s, JoinedRecord* joined) {
   using Con = ge::console::Console;
   using CArgs = ge::console::Args;
-  if (joined != nullptr) joined->folder = [&files] { return files.folder; };
+  if (joined != nullptr)
+    joined->folder = [&files] { return ge::classic::content::kept_path(files.folder); };
   // A match hosted here recorded on its own: the same settings and words as on a server joined.
   add_match_cvars(console);
   r.match_calls.extension = "geds";

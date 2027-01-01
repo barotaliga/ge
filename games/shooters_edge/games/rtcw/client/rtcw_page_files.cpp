@@ -8,7 +8,11 @@
 // match's gear, calls, flags and portraits, or the campaign's few pictures. A character is a folder
 // under `models/players/`, his voice one under `sound/player/`; the one the game falls back on goes
 // along, for a look the packs lack. The campaign's spoken lines are named by its lists of sounds
-// and by nothing the recording lists, so a page plays a campaign without them.
+// and by nothing the recording lists: a level's own lie in a folder of its name, the soldiers'
+// talk in one they share, so both go with the level.
+//
+// What a match starts once it is under way (a gun on its stand, a door, a wall coming down, a
+// chair pushed over) is in `heard`: a page watches or plays it before a word of the server's.
 //
 // ge:summary The files any picture of Return to Castle Wolfenstein reads, and its
 // ge:summary characters' folders
@@ -129,23 +133,34 @@ constexpr std::string_view kFighters[] = {
     "sound/player/bj2/",
 };
 
-// What a match's map stands about without naming its file: a gun on its stand, a barrel, a chair, a
-// door that says only which kind it is, a wall that says only what it is made of. A recording lists
-// each one its server took up; a live match's page is made before a word of the server's is read.
-// The big gates of mp_assault and mp_base are heard by their maps' scripts, which no page reads.
+// What a match's map stands about without naming its file: a gun on its stand, a barrel, a chair.
+// A recording lists each one its server took up; a live match's page is made before a word of the
+// server's is read.
 constexpr std::string_view kPlaced[] = {
     "models/furniture/barrel/",
     "models/furniture/chair/",
     "models/mapobjects/weapons/",
+};
+
+// What the same match may sound of in its course: its calls and blasts, a door that says only
+// which kind it is, a wall that says only what it is made of, a chair pushed about. The big gates
+// of mp_assault and mp_base are heard by their maps' scripts, which no page reads.
+constexpr std::string_view kHeard[] = {
     "sound/movers/",
+    "sound/multiplayer/",
     "sound/player/gurp1.wav",
     "sound/player/gurp2.wav",
+    "sound/props/chair/",
+    "sound/props/throw/",
     "sound/scenaric/assault/big_gate1.wav",
     "sound/scenaric/assault/big_gate2.wav",
     "sound/scenaric/assault/big_gate3.wav",
     "sound/world/brickfall.wav",
+    "sound/world/chaircreak.wav",
     "sound/world/electro.wav",
     "sound/world/glassbreak.wav",
+    "sound/world/hurt_me.wav",
+    "sound/world/metal_chair_break.wav",
     "sound/world/metalbreak.wav",
     "sound/world/stonefall.wav",
 };
@@ -178,12 +193,28 @@ void character(std::string_view model, std::vector<std::string>& out) {
     out.push_back(std::string(under).append(model).append("/"));
 }
 
+// The lines spoken in a campaign's level: its own folder, a cutscene's under its number, and what
+// the soldiers of any level say.
+void spoken(std::string_view map, std::vector<std::string>& out) {
+  if (map.empty()) return;
+  constexpr std::string_view kScene = "cutscene";
+  std::string folder = "sound/scenaric/";
+  if (map.starts_with(kScene))
+    folder.append("cs").append(map.substr(kScene.size()));
+  else
+    folder.append(map);
+  out.push_back(folder + "/");
+  out.emplace_back("sound/scenaric/general/");
+}
+
 void recorded(const DemoState& s, std::vector<std::string>& out) {
   const bool match = s.figure_keys[0] == "multi";
-  if (match)
+  if (match) {
     out.insert(out.end(), std::begin(kMatch), std::end(kMatch));
-  else
+  } else {
     out.insert(out.end(), std::begin(kCampaign), std::end(kCampaign));
+    spoken(s.map, out);
+  }
   character(gc::rtcw_default_model(match ? gc::RtcwRelease::kMulti : gc::RtcwRelease::kSingle),
             out);
   character("bj2", out);  // whose voice a character without one speaks with
@@ -199,6 +230,7 @@ const PageFiles kRtcwPageFiles{.basics = kAlways,
                                .model_folders = true,
                                .recorded = recorded,
                                .figures = kFighters,
+                               .heard = kHeard,
                                .match = kAnyMatch};
 
 }  // namespace shooters_edge::client

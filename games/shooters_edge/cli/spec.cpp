@@ -9,6 +9,7 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "shooters_edge/cli/spec.hpp"
 
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/cli/bots_train.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
@@ -27,6 +28,7 @@
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
 #if SE_CLASSIC_ENHANCE
+#include "shooters_edge/client/content/game_home_setup.hpp"
 #include "shooters_edge/enhance/cli/commands.hpp"
 #endif
 #include "console/clock_macros.hpp"
@@ -93,6 +95,9 @@ cl::DataFolders data_folders(const gc::Ctx& ctx) {
   cl::FolderWords said;
   if (ctx.has(cl::kDataSetting)) said.data = ctx.flag(cl::kDataSetting);
   if (ctx.has(cl::kGameDataSetting)) said.game = ctx.flag(cl::kGameDataSetting);
+  if (ctx.has(cl::kBaseGame)) said.plays = ctx.flag(cl::kBaseGame);
+  for (const auto& [id, dir] : cl::BaseGame().dirs)
+    said.install = said.install || ctx.has(cl::basedir_setting(id));
   const std::string placed = cl::placed_folder(ctx.self_dir);
   cl::DataFolders f = cl::open_folders(placed, gc::prefs_dir("gameengine2", "shooters_edge"), said);
   if (said.game.empty()) return f;
@@ -104,6 +109,15 @@ cl::DataFolders data_folders(const gc::Ctx& ctx) {
 }
 
 std::string data_folder(const gc::Ctx& ctx) { return data_folders(ctx).root; }
+
+// What is written for each game goes where the window puts it (client/content/game_home_setup.hpp);
+// a folder that cannot be written is told once a run.
+void use_homes(const gc::Ctx& ctx) {
+  static std::string told;
+  const std::string note = cl::use_folders(data_folders(ctx), cl::placed_folder(ctx.self_dir));
+  if (!note.empty() && note != told) std::fprintf(stderr, "secli: %s\n", note.c_str());
+  told = note;
+}
 
 std::vector<fs::path> series_files(const gc::Ctx& ctx) {
   return cl::series_settings_files(data_folder(ctx), cl::placed_folder(ctx.self_dir));
@@ -128,6 +142,7 @@ cl::BaseGame base_game(const gc::Ctx& ctx) {
   std::vector<std::string> plus;
   for (const std::string& name : setting_flags())
     if (ctx.has(name)) plus.insert(plus.end(), {"+set", name, ctx.flag(name)});
+  use_homes(ctx);
   cl::BaseGame base = cl::read_base_game(series_files(ctx), plus);
   base.from = cl::placed_folder(ctx.self_dir);  // a relative install: from the programs' folder
   cl::settle_installs(base, data_folders(ctx), plus);
@@ -161,6 +176,7 @@ cl::Args folders(const gc::Ctx& ctx) {
   fs::path abs = fs::absolute(a.basedir, ec).lexically_normal();
   if (!ec && abs.filename().empty()) abs = abs.parent_path();  // "dir/" read as "dir"
   if (!ec) a.basedir = abs.string();
+  ge::classic::content::set_played_install(a.basedir);
   return a;
 }
 
@@ -177,7 +193,7 @@ std::vector<fs::path> demo_files(const gc::Ctx& ctx, const cl::Args& a) {
   const fs::path game = fs::path(a.basedir) / a.game;
   std::vector<fs::path> dirs = {game, game / "demos"};
   if (const fs::path own = base_game(ctx).own_files(a.profile, a.basedir, a.game); own != game)
-    dirs.push_back(own);
+    dirs.insert(dirs.end(), {own, own / "demos"});
   for (const fs::path& dir : dirs) {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
@@ -261,9 +277,13 @@ int cmd_bot(gc::Ctx& ctx) {
                     "sebot ran");
 }
 
-// The one of them the window writes its settings to.
-fs::path series_file(const gc::Ctx& ctx) {
-  const std::vector<fs::path> files = series_files(ctx);
+// The one of them the window writes its settings to while `install` is played: a game's own
+// folder's (client/content/game_home_setup.hpp), except for which game is played and where each
+// one is, which every game shares.
+fs::path series_file(const gc::Ctx& ctx, const std::string& install) {
+  const bool setup = !ctx.words.empty() && cl::game_setup_setting(ctx.words[0]);
+  const std::vector<fs::path> files = cl::settings_files(
+      data_folders(ctx), cl::placed_folder(ctx.self_dir), setup ? std::string() : install);
   return files.empty() ? fs::path() : files.back();
 }
 
@@ -331,7 +351,13 @@ void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   out.game = content != nullptr ? std::string(content->what) : "Shooter's Edge";
   const fs::path game = fs::path(a.basedir) / a.game;
   const fs::path own = base.own_files(a.profile, a.basedir, a.game);
-  const std::string prefs = gc::prefs_dir("gameengine2", "shooters_edge");
+  const cl::DataFolders data = data_folders(ctx);
+  const std::string prefs =
+      data.only.empty() ? gc::prefs_dir("gameengine2", "shooters_edge") : data.root;
+  if (!data.only.empty()) {  // started in a game's own folder: all of it stays there
+    out.logs = (fs::path(data.root) / "logs").string();
+    out.state = (fs::path(data.root) / "cli").string();
+  }
   std::vector<std::string> demo_endings;
   for (std::string_view e : profiles::game_or_home(a.profile).demo_extensions)
     demo_endings.emplace_back(e);
@@ -352,7 +378,6 @@ void add_places(const gc::Ctx& ctx, const cl::Args& a, gc::Places& out) {
   add("server-lists", own / "sb" / "cache", "the server browser's lists kept between starts");
   add("enhanced", ge::classic::default_cache_root(),
       "classic enhance's cache: the packs' pictures upscaled, shared by every game");
-  const cl::DataFolders data = data_folders(ctx);
   add("data", data.root,
       "the data folder (fs_data): the settings, and every game's copy and files that has no "
       "folder of its own");
@@ -386,7 +411,7 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   }
   out.install = a.basedir;
   out.settings = cl::settings_dir(a.basedir, a.game).string();
-  out.series = series_file(ctx).string();
+  out.series = series_file(ctx, a.basedir).string();
   // Each game's folder, kept in a file of its own before it (client/content/kept_games.hpp).
   for (const fs::path& f : cl::game_files(out.series)) out.first.push_back(f.string());
   // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.

@@ -280,6 +280,11 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   std::string root;  // whichever game the install is: its rows and adapter from here on
   const ge::classic::content::Profile* content = cl::played_install_of(basedir, &root, &error);
   if (content == nullptr) return false;
+  if (const cl::DataFolders& data = r.early.data.folders;
+      !data.only.empty() && content->id != data.only) {
+    error = data.out_of_reach(content->id);
+    return false;
+  }
   if (!measured) {
     game_menu.hide();
     switching = true;
@@ -309,7 +314,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   con_view.set_dump_folder(files.own);  // condump's, as at the start
   places.locs = {};
   places.map.clear();
-  places.game_dir = std::filesystem::path(basedir) / args.game;
+  places.game_dir = own_folder(files);
   const sp::GameProfile& was_game = *adapter.game;
   adapter = cl::adapter_of(sp::game_or_home(args.profile));
   // A game left with its own config (classic/game_configs.hpp): the next one starts from the
@@ -324,7 +329,8 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);
   menu_host.game_open = true;
   console.set_search_path(cl::config_dirs(args.basedir, args.game, *content));
-  if (left_own) r.reload_global();
+  const bool other_series = main_window::follow_home(r, basedir);
+  if (left_own || other_series) r.reload_global();
   cl::run_game_settings(console, args.basedir, args.game, *content, nquake.under(console));
   window_held.reset();
   switch_step("Loading the game's rules", 0.25f);
