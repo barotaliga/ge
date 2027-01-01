@@ -63,7 +63,7 @@ bool whole_number(const std::string& text) {
 // The search line the words and flags make; a fault in `error`.
 std::string search_line(const Ctx& ctx, std::string& error) {
   std::string line;
-  for (const std::string& w : ctx.words) line += (line.empty() ? "" : " ") + w;
+  for (const std::string& w : ctx.words) line.append(line.empty() ? "" : " ").append(w);
   for (const WordFlag& f : kWordFlags) {
     if (!ctx.has(f.flag)) continue;
     std::string value = ctx.flag(f.flag);
@@ -72,8 +72,8 @@ std::string search_line(const Ctx& ctx, std::string& error) {
       error = std::string("--") + f.flag + "=" + value + (f.number ? " is no number" : " is empty");
       return {};
     }
-    if (!f.number) value = '"' + value + '"';
-    line += (line.empty() ? "" : " ") + std::string(f.before) + value;
+    const char* quote = f.number ? "" : "\"";
+    line.append(line.empty() ? "" : " ").append(f.before).append(quote).append(value).append(quote);
   }
   return line;
 }
@@ -209,12 +209,11 @@ Tally tally(const std::vector<GameSearch>& all, const GameSearch& s) {
 
 // The games' rows as one list: theirs in the order each page has them, merged by what the sort
 // looks at, so the nearest of all stand first. A page's favourites and friends stay ahead.
-std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view sort) {
+std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view sort, bool company) {
   std::vector<Found> out;
   for (const GameSearch& s : all)
     for (const int i : s.page->rows())
       if (!told_before(all, s, i)) out.push_back({&s, i});
-  if (all.size() < 2) return out;
   const bool turned = sort.starts_with('-');
   if (turned) sort.remove_prefix(1);
   const auto before = [&](const Found& a, const Found& b) {
@@ -234,10 +233,18 @@ std::vector<Found> merged(const std::vector<GameSearch>& all, std::string_view s
   };
   // Other columns keep each game's own order, one game after the other.
   for (const char* by : {"", "ping", "players", "name", "map", "mode"})
-    if (ieq(sort, by)) {
+    if (all.size() > 1 && ieq(sort, by)) {
       std::stable_sort(out.begin(), out.end(), before);
       break;
     }
+  // Who looks for somebody to play finds people who gave a name first: one who never did is
+  // often nobody at the keys, and no server says so.
+  if (company || ieq(sort, "players"))
+    std::stable_partition(out.begin(), out.end(), [](const Found& f) {
+      const ServerBrowser& page = *f.search->page;
+      return page.group(f.entry) != serverlist::ServerGroup::others ||
+             page.named_people(f.entry) > 0;
+    });
   return out;
 }
 
@@ -278,7 +285,7 @@ int find(Ctx& ctx, bool every) {
   if (!narrow(ctx, all, sort, exit)) return exit;
   const bool settled = run_searches(all, seconds_flag(ctx, "wait", 10));
 
-  const std::vector<Found> rows = merged(all, sort);
+  const std::vector<Found> rows = merged(all, sort, ctx.has("people") || ctx.has("not-empty"));
   const auto most = static_cast<size_t>(std::atoi(limit.c_str()));
   const size_t shown = most == 0 ? rows.size() : std::min(most, rows.size());
   std::vector<std::string> out, games, unresolved, notes;
@@ -398,7 +405,6 @@ int cmd_servers_filters(Ctx& ctx) {
     text += std::string("  ") + w.word + "\n      " + w.what + "\n";
   }
   text += "flags: " + std::string(ctx.spec.cli) + " help servers find\n";
-  std::string first_saved;
   for (const GameSearch& s : all) {
     std::vector<std::string> own, saved;
     text += s.title + (s.word.empty() ? "" : " (--game=" + s.word + ")") + "\n";
@@ -415,7 +421,7 @@ int cmd_servers_filters(Ctx& ctx) {
     const auto& slots = s.page->saved_filters();
     for (size_t i = 0; i < slots.size(); i++) {
       if (slots[i].words.empty()) continue;
-      saved.push_back(json_obj({{"number", json_num(static_cast<long long>(i + 1))},
+      saved.push_back(json_obj({{"number", json_num(static_cast<long long>(i) + 1)},
                                 {"name", json_str(slots[i].name)},
                                 {"words", json_str(slots[i].words)},
                                 {"on", json_bool(slots[i].on)}}));
