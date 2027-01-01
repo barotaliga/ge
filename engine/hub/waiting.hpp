@@ -37,6 +37,7 @@ struct LoadingLook {
   std::string game;  // the game whose look and still it takes ("" none)
   const Stills* stills = nullptr;
   const net::Status* status = nullptr;
+  std::string tools = {};  // the controls over the picture (picture_buttons.hpp), HTML
 };
 
 struct LoadingWait {

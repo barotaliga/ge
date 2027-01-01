@@ -153,7 +153,7 @@ border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
 .btn.watch:hover,.btn.play:hover,form.search button:hover,.acct button:hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
-.plays{display:flex;gap:8px}.sizes{margin-left:auto;display:flex;gap:8px}.act .small~.sizes{margin-left:0}
+.plays,.sizes{display:flex;gap:inherit}
 .sizes[hidden],.btn[hidden]{display:none}.btn.glyph,.skin .btn.glyph{padding:5px 9px}
 .glyph svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .glyph[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
@@ -224,6 +224,23 @@ main.watch h3{margin:8px 0}main.watch>.pictures{grid-column:1/-1;order:3}
 align-items:center;justify-content:center;overflow:hidden;position:relative;
 box-shadow:0 18px 50px -20px rgba(0,0,0,.6),0 0 0 1px var(--line)}
 .viewer canvas{width:100%;height:100%;display:block}
+/* the controls over the picture (picture_buttons.cpp): white on it, in the playback bar's row (--row
+   its middle, --over the bar's top) or, for a game played here, at the top */
+.tools{position:absolute;z-index:2;right:2%;bottom:calc(var(--row,4.3%) - 18px);height:36px;display:flex;gap:2px;
+align-items:center;transition:opacity .2s,visibility .2s}
+.tools.top{bottom:auto;top:10px}.low .tools:not(.top){bottom:var(--over,11%)}
+.viewer:not(.drawn) .tools{top:auto;bottom:6px}.viewer:not(.drawn) .load{bottom:54px}
+.drawn:not(.awake,.barred) .tools,.drawn.barred:not(.bar) .tools{opacity:0;visibility:hidden}
+.drawn .tools:has(:focus-visible){opacity:1;visibility:visible}
+.tools .btn,.skin .tools .btn{background:none;border-color:transparent;border-radius:6px;color:#fff;box-shadow:none;
+padding:7px 8px;filter:drop-shadow(0 1px 2px #000)}
+.tools .btn:hover,.skin .tools .btn:hover{background:rgba(255,255,255,.18);color:#fff}
+.tools .btn.open,.skin .tools .btn.open{background:rgba(0,0,0,.5);border-color:rgba(255,255,255,.35);padding:5px 11px;
+margin-right:6px;filter:none}.tools .btn.open:hover{border-color:#fff}
+.tools .btn svg{display:block}.tools .glyph[aria-pressed=true]{color:#fff}
+.tools #ready[aria-pressed=false]{background:var(--accent);color:var(--accent-ink);filter:none}
+.tools .sound{gap:0}.tools .sound input{width:0;opacity:0;margin:0;transition:width .15s,opacity .15s}
+.tools .sound:hover input,.tools .sound:focus-within input{width:76px;opacity:1;margin:0 8px 0 2px}
 /* the theatre: the picture as large as the window takes under the bar with its buttons, the panel in
    all that is left beside it and as high, the title below */
 main.watch.theatre{grid-template-columns:minmax(0,calc((100vh - 130px)*16/9)) minmax(clamp(300px,24vw,460px),1fr);

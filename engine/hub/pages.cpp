@@ -20,6 +20,7 @@
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/page_parts.hpp"
+#include "hub/picture_buttons.hpp"
 #include "hub/radar.hpp"
 #include "hub/relay_demos.hpp"
 #include "hub/settings_page.hpp"
@@ -108,7 +109,7 @@ std::string nav(const HubSpec& spec, const char* on) {
               : std::string()) +
          (spec.results ? link("/results", "Results") : std::string()) +
          (plays_maps(spec) ? link("/play", "Play") : std::string()) +
-         (spec.page_settings.empty() ? std::string() : link("/settings", "Settings")) +
+         (has_settings(spec) ? link("/settings", "Settings") : std::string()) +
          (draws_files(spec) ? link("/files", "Your files") : std::string()) + link("/v1", "API") +
          "</nav></header>\n";
 }
