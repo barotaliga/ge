@@ -458,9 +458,6 @@ struct DemoState {
   // Quake III Arena's own count on every one), counted since the demo was opened: the hit marker's
   // (client/hud/hit_mark.hpp).
   int64_t hits = 0;
-  // The places whose chat and voice the player muted, a bit each: set by the window on a server
-  // joined (client/chat/voices_heard.hpp), marked on the scoreboard.
-  uint32_t muted = 0;
   // Quake II's frames that told the player was hurt (its bar's flash stat, health's bit), since the
   // demo was opened: a health counted down after a mega health tells none.
   int64_t hurts = 0;
@@ -468,6 +465,9 @@ struct DemoState {
   // player): how many since the demo was opened and the last one's size (2 small, 4 big).
   int64_t kicks_taken = 0;
   int last_kick = 0;
+  // The places whose chat and voice the player muted, a bit each: set by the window on a server
+  // joined (client/chat/voices_heard.hpp), marked on the scoreboard.
+  uint32_t muted = 0;
   // The items the view's player took (the server's stuffed `bf`; single: its bonus flash too),
   // since the demo was opened: each flashes the view gold.
   int64_t bonuses = 0;

@@ -25,6 +25,8 @@ inline constexpr size_t kLongestName = 20;
 inline constexpr size_t kLongestValue = 14;
 
 inline constexpr Choice kOffOn[] = {{"Off", "0"}, {"On", "1"}};
+// How a hit of yours is told (cl_hit_markers).
+inline constexpr Choice kShotTold[] = {{"Off", "0"}, {"Mark", "1"}, {"Mark and Sound", "2"}};
 
 // A row that opens `to`.
 constexpr Entry door(std::string_view page, std::string_view id, std::string_view text,
