@@ -65,8 +65,8 @@ secli service add hub --folder=<the folder> -- sehub
 
 **One address for everything.** A server's card, its TV and its forwarder find each other by address, and visitors' browsers use the same one. So the public address
 goes in `hub_servers`, in every `--watch`, `--allow` and `--master`, never `127.0.0.1`, though all of it runs on this machine. At home it is the machine's address on the
-network. For the same reason leave `hub_ip` out: with `127.0.0.1` the hub cannot ask the public address. What keeps visitors off port 28080 is the firewall: open only
-what § Ports names.
+network. `hub_ip 127.0.0.1` keeps port 28080 to this machine, for a hub behind a web server or for the user alone; it still asks every server. Without it the
+firewall is what keeps visitors off that port: open only what § Ports names.
 
 ## TV, and play from the page
 

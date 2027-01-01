@@ -242,3 +242,13 @@ TEST(a_server_that_refuses_our_map_keeps_the_viewers_waiting_until_one_is_found)
   CHECK_MSG(r.viewer.watch.blocks >= 3, std::to_string(r.viewer.watch.blocks) + " blocks");
   std::filesystem::remove_all(root, ec);
 }
+
+TEST(a_node_kept_to_this_machine_asks_servers_from_every_address) {
+  auto node = std::make_unique<cn::WatchTv>();
+  std::string error;
+  const bool open = cn::watch_tv_open(*node, gn::loopback_v4(0), gn::ipv4(203, 0, 113, 7, 27500),
+                                      {}, error);
+  CHECK_MSG(open, error);
+  CHECK(node->up.local.bytes[0] == 0);      // the server is elsewhere: 127.0.0.1 cannot reach it
+  CHECK(node->down.local.bytes[0] == 127);  // viewers are on this machine only
+}

@@ -146,8 +146,10 @@ void send_notice(WatchTv& w) {
 
 bool watch_tv_open(WatchTv& w, const gn::Address& bind, const gn::Address& server,
                    const WatchTvConfig& config, std::string& error) {
-  gn::Address any = bind;
-  any.port = 0;
+  // The server is asked from every address of this machine: a node kept to this machine
+  // (--bind=127.0.0.1, as a private hub starts its own) still watches a server elsewhere.
+  gn::Address any;
+  any.family = server.family;
   if (!gn::open_udp_transport(w.up, any, &error)) return false;
   if (!gn::open_udp_transport(w.down, bind, &error)) return false;
   if (config.web_port != 0) {
