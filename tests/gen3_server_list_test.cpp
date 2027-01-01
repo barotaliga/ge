@@ -61,6 +61,14 @@ TEST(an_answer_is_read_by_the_games_words) {
   CHECK(read("\\g_gametype\\-1\\game\\base0").mode.empty());
 }
 
+TEST(a_name_is_plain_whatever_way_its_colours_are_written) {
+  const auto plain = [](std::string_view name) { return ge::gen3::plain_listed_name(name); };
+  CHECK(plain("^1Red ^7Rocket") == "Red Rocket");
+  CHECK(plain("^^22Pub ^xArena") == "Pub Arena");
+  CHECK(plain("^^^333deep\x01") == "deep");
+  CHECK(plain("up ^ there") == "up ^ there");
+}
+
 TEST(what_is_no_answer_is_refused) {
   const gn::ServerQuery q = listed_query<kToy>();
   gn::ServerInfo info;

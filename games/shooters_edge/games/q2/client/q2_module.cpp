@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bsp/map.hpp"
+#include "replay/recording_site.hpp"
 #include "shooters_edge/classic/lent_deaths.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_metadata.hpp"
@@ -113,6 +114,11 @@ int demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error) {
 bool broadcast_part(std::span<const uint8_t> frame, std::span<const uint8_t>& recording) {
   size_t size = 0;
   return net::q2_tv_picture(frame, recording, size) && size > 0;
+}
+
+void demo_sites(ge::replay::SiteReading& out) {
+  out.known.push_back({"archive:Challenge-TV_challenge-tv.com_demostorage_Quake_2",
+                       "Quake II matches Challenge-TV kept, at archive.org"});
 }
 
 bool demo_begin(std::span<const uint8_t> bytes, Demo& out) {
@@ -254,6 +260,7 @@ const ClientModule q2_client_module{
     .demo_trim = &q2_trim,
     .demo_power = &q2_demo_power,
     .demo_words = "Quake II's recording (a block's length and the server data)",
+    .demo_sites = &demo_sites,
     .modelless_is_hidden = true,
     .sample_recording = &q2_sample_recording,
     .demo_follow = &mvd2_follow,

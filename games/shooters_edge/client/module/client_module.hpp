@@ -37,6 +37,9 @@
 #include "shooters_edge/client/hud/caption_glyphs.hpp"
 #include "shooters_edge/client/hud/signs.hpp"
 
+namespace ge::replay {
+struct SiteReading;  // recording_site.hpp
+}
 namespace ge::replay::metadata {
 struct DemoReader;  // metadata_index.hpp
 }
@@ -233,6 +236,10 @@ struct ClientModule {
   // Its own archive of recordings (demo_archive.hpp), opened by the demo player and listed by a
   // web source; null: none.
   const DemoArchive* archive = nullptr;
+  // Where its recordings lie on the net (replay/recording_site.hpp): `known`, the public archives a
+  // player can add, and `own`, a kind of site its community keeps that is asked a question rather
+  // than for its whole list. Filled when a list of sites is read (client/demos/demo_sites.hpp).
+  void (*demo_sites)(ge::replay::SiteReading& out) = nullptr;
   // Its own packings of one recording (demo_archive.hpp), read wherever a recording is.
   std::span<const DemoPacking> packings{};
   // Its record of the watched player over a recording of its own (demo_record.hpp, `demo_status`):

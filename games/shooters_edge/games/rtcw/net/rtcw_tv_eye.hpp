@@ -24,6 +24,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/tv_clock.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -67,7 +68,7 @@ struct RtcwSpTvEye {
 
 // The two makers of an eye, as the demo reader asks for them (client/demos/gen3_demo_eyes.hpp).
 int rtcw_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-                    std::string& error);
+                    std::vector<ge::gen3::TvClockStep>& clock, std::string& error);
 std::unique_ptr<client::LiveEye> rtcw_live_eye(std::span<const uint8_t> stream);
 
 // The module row's calls (net_module.hpp's `demo_convert` and `demo_export`).

@@ -77,8 +77,9 @@ struct Patch {
   std::vector<float> uv;           // two a corner
   std::vector<uint32_t> indices;   // the whole model's triangles, the face's cut fine
   std::vector<uint32_t> triangle;  // which of the model's triangles each came from
-  // The inside of the mouth: corners kept the same way, three bytes of colour each. Empty while
-  // the lips are together.
+  // What the paint has no picture of: the inside of an open mouth, and the balls of eyes opened
+  // wide. Corners kept the same way, three bytes of colour each. Empty with the lips together and
+  // the eyes as painted.
   std::vector<Landing> inside;
   std::vector<uint8_t> inside_rgb;
   std::vector<uint32_t> inside_indices;

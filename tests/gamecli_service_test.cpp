@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "cli/game/commands.hpp"
 #include "cli/game/gamecli.hpp"
 #include "cli/game/service_plan.hpp"
 #include "server/process.hpp"
@@ -176,14 +177,21 @@ TEST(a_word_that_sets_a_secret_is_found) {
   CHECK(secret({"+set", "sv_motd", "ask for the password", "--cfg=hub.cfg"}).empty());
 }
 
+TEST(a_shown_word_is_quoted_only_where_a_shell_reads_it) {
+  CHECK(gc::shown_words({"/tmp/RUNNER~1/a#b", "--log=c:/RUNNER~1/x"}) ==
+        "/tmp/RUNNER~1/a#b --log=c:/RUNNER~1/x");
+  CHECK(gc::shown_words({"~/x", "#x", "a=~/x", "a b"}) == "\"~/x\" \"#x\" \"a=~/x\" \"a b\"");
+}
+
 TEST(a_dry_run_shows_everything_and_writes_nothing) {
   const fs::path root = fresh("ge_gamecli_service_dry");
   std::string out;
   CHECK(run({"service", "add", "friday", "--dry-run", "--", "gesample", "--port=27655", "+set",
              "sv_hostname", "Friday"},
             out, root) == 0);
-  for (const char* want : {"mycli-friday", "--port=27655", "--for=0", "--realtime", "--commands=",
-                           "+set sv_hostname Friday", "service-friday.txt", "friday.log"})
+  for (const char* want : {"mycli-friday", "--port=27655", "--for=0", "--realtime",
+                           "--commands=", "keeps running: ", "+set sv_hostname Friday",
+                           "service-friday.txt", "friday.log"})
     CHECK_MSG(has(out, want), std::string(want) + " in " + out);
   CHECK(!fs::exists(root / "state") && !fs::exists(root / "logs"));
   CHECK(!fs::exists(root / "home" / ".config") && !fs::exists(root / "home" / "Library"));

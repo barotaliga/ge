@@ -108,7 +108,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `asks`, `listen`, `forward`, `quirks` | The structs below |
 
 `ServerAsks` (`net/server_asks.hpp`), the server browser: `query`, `routes`, `lan_first`, `lan_last`,
-`master_port`, `rcon`, `read_rcon`, `filters`, `watchable`, `plays`, `silent_port`, `install_masters`, `shipped`
+`master_port`, `rcon`, `read_rcon`, `filters`, `plain`, `watchable`, `plays`, `silent_port`, `install_masters`, `shipped`
 ([`online.md`](online.md) § The server browser says what each gives the page).
 
 `ModuleListen` (`net/module_listen.hpp`), a match hosted in the window: `options`, `commands`,
@@ -138,6 +138,7 @@ The build finds a row by its file and its name (`se_module_table` in
 | `metadata_words` | What its recordings say in its own words (when a match begins and ends, the day, the figures its servers print), told to the shared walk of a recording (`DemoWords`, `client/demos/demo_metadata.hpp`) | Its `.ged` files are not described, and its own recordings only by what the shared state holds |
 | `demo_trim` | One player's recording cut to a stretch of its time (`client/demos/demo_trim.hpp`), for `replay merge --trim` | A merge of its demos cannot be trimmed, and says so |
 | `demo_power` | The power a player holds whose run is worth watching ("quad"), for a recording's moments | No moment of a power's run is found in its recordings |
+| `demo_sites` | The places known to keep its recordings (`client/demos/demo_sites.hpp`), for DEMOS and `secli demos find --known` | Only the sources a player added are searched for it |
 | `sample_recording` | A short match of its own in code, which the tests of every game play | Its tests fail |
 | `broadcast_part`, `live_eye` | Its servers' recordings and live broadcasts | |
 | `listen_recording`, `recording_extension`, `joined_record`, `convert_stream`, `convert_words` | Its recordings written and converted | |
