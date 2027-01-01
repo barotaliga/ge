@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "core/math.hpp"
@@ -31,6 +32,12 @@ const std::string kHead =
     "camera calm behind shell 90 up 16 lens 24\n"
     "camera blast at 200 100 60 looks at knox\n";
 
+std::vector<double> times(double from, double to, double step) {
+  std::vector<double> all;
+  for (int i = 0; from + i * step < to; i++) all.push_back(from + i * step);
+  return all;
+}
+
 bool plan_of(const std::string& lines, Plan& plan, std::vector<Problem>& problems,
              const std::string& head = kHead, const Stage& stage = practice_stage()) {
   Script script;
@@ -46,7 +53,7 @@ const Under* shell(const Moment& m) {
 double jolt(const Plan& plan, int camera, double from, double to) {
   constexpr double kD = 1.0 / 60;
   double most = 0;
-  for (double t = from + 2 * kD; t < to; t += kD) {
+  for (const double t : times(from + 2 * kD, to, kD)) {
     const Vec3 a = camera_pose(plan, camera, t - 2 * kD).eye,
                b = camera_pose(plan, camera, t - kD).eye, c = camera_pose(plan, camera, t).eye;
     most =
@@ -67,14 +74,14 @@ TEST(bends) {
   const Happening& h = plan.happenings[0];
   // Through the mark, at one speed, its nose along the way it goes.
   double near = 1e9;
-  for (double s = 0; s <= h.flight.seconds; s += 0.005)
+  for (const double s : times(0, h.flight.seconds, 0.005))
     near = std::min(near, far(h.flight.at(s), {200, 60, 340}));
   CHECK(near < 2);
   CHECK(far(h.flight.way.front(), {80, 0, 60}) < 1e-9);
   CHECK(far(h.flight.way.back(), {600, 0, 60}) < 1e-9);
   NEAR(h.flight.length() / h.flight.seconds, 400, 1e-6);
   NEAR(h.to_s - h.from_s, h.flight.seconds, 1e-9);
-  for (double t = 0.05; t < h.to_s - 0.05; t += 0.05) {
+  for (const double t : times(0.05, h.to_s - 0.05, 0.05)) {
     const Moment m = moment_at(plan, t);
     const Under* u = shell(m);
     CHECK(u != nullptr);
@@ -101,7 +108,7 @@ TEST(homes) {
   knox.y += 26;
   CHECK(far(h.flight.way.back(), knox) < 4);  // inside him
   CHECK(far(h.flight.way.back(), {300, 26, 60}) > 60);
-  for (double s = 0.05; s < h.flight.seconds; s += 0.02) {
+  for (const double s : times(0.05, h.flight.seconds, 0.02)) {
     const Vec3 a = h.flight.heading(s - 0.02), b = h.flight.heading(s);
     CHECK(a.x * b.x + a.y * b.y + a.z * b.z > 0.97);  // it turns, it never snaps round
   }
@@ -162,7 +169,7 @@ TEST(rides_through_a_door) {
                   plan, problems));
     if (!problems.empty()) CHECK_MSG(false, problem_text(problems));
     const Flight& f = plan.happenings[0].flight;
-    for (double t = 0; t < f.seconds - 0.2; t += 0.02)
+    for (const double t : times(0, f.seconds - 0.2, 0.02))
       CHECK(plan.stage.clear(f.at(t), camera_pose(plan, 1, t).eye, nullptr) >= 1);
     none_looks_wrong(plan);
   }
@@ -180,7 +187,7 @@ TEST(rides) {
   const Flight& f = plan.happenings[0].flight;
   double round = 0, calm_round = 0;
   const double mid = f.seconds * 0.6;
-  for (double t = 0.4; t < f.seconds - 0.2; t += 0.02) {
+  for (const double t : times(0.4, f.seconds - 0.2, 0.02)) {
     const Vec3 is = f.at(t), ride = camera_pose(plan, 1, t).eye, calm = camera_pose(plan, 2, t).eye;
     const double off = far(ride, is);
     CHECK(off > 55 && off < 130);

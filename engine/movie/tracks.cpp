@@ -2,7 +2,8 @@
 // how far along a move or a way something is.
 //
 // ge:summary The plan asked: dead, page, stretch; travelled, moved and along a way; reading_time
-// ge:keywords movie plan subtitle_lines travelled moved along ease arc way reading-time stretch page dead
+// ge:keywords movie plan subtitle_lines
+// ge:keywords travelled moved along ease arc way reading-time stretch page dead
 // ge:skill movie
 // ge:test tests/movie_plan_test.cpp
 #include <algorithm>

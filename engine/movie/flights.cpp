@@ -133,7 +133,9 @@ Flight homing(const std::vector<Vec3>& points, double speed,
   Vec3 dir = f.way.size() > 1 ? unit(add(f.way.back(), f.way[f.way.size() - 2], -1))
                               : unit(add(first.back(), f.way.back(), -1));
   const double step = kStep / speed;
-  for (double flew = f.seconds; flew < kLongest; flew += step) {
+  const double began = f.seconds;
+  for (int i = 0; began + i * step < kLongest; i++) {
+    const double flew = began + i * step;
     const Vec3 is = f.way.back(), to = add(target(flew), is, -1);
     const double far = size(to);
     if (far <= kStep) {
