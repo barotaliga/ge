@@ -69,6 +69,7 @@ struct Page {
         std::vector<std::string> shas;
         CHECK(gw::pak_hashes(urls[i].substr(urls[i].find('=') + 1), shas));
         std::vector<std::pair<std::string, Bytes>> files;
+        files.reserve(shas.size());
         for (const std::string& s : shas)
           files.emplace_back(gw::pak_name(s), hub.at(gw::file_url(s)));
         std::string error;
@@ -174,7 +175,7 @@ TEST(hundreds_of_files_come_in_a_few_paks) {
   for (int i = 0; i < 380; i++)
     p.add(std::to_string(i) + ".png", of("picture " + std::to_string(i)));
   for (int i = 0; i < 130; i++) {
-    const gw::ListedFile& l = p.list.files[static_cast<size_t>(i * 2)];
+    const gw::ListedFile& l = p.list.files[static_cast<size_t>(i) * 2];
     p.browser[gw::file_url(l.sha)] = p.hub.at(gw::file_url(l.sha));
   }
   gw::Finer f(p.io());

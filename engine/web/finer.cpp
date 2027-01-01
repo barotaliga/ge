@@ -172,6 +172,7 @@ void Finer::ask_paks() {
   paks_ = pak_asks(want_, lack_);
   lack_.clear();
   std::vector<std::string> urls;
+  urls.reserve(paks_.size());
   for (const PakAsk& p : paks_) urls.push_back(p.url);
   io_.ask_paks(urls);
 }
