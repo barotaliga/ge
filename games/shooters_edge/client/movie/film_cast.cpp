@@ -90,6 +90,7 @@ ge::movie::Figure film_figure(const FilmFigure& f, const std::vector<FilmClip>& 
   g.idle = !f.idle.empty() ? f.idle : name(film_clip(clips, -1, "stand"));
   g.upper_free = f.upper_free;
   if (g.idle.empty()) g.idle = walk >= 0 ? name(walk) : name(clips.empty() ? -1 : 0);
+  g.air = name(film_clip(clips, -1, "jump"));
   const auto gait = [&](int c, float speed) {
     ge::movie::Gait w;
     w.clip = name(c);

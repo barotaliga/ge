@@ -23,10 +23,12 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "audio/synth.hpp"
 #include "gpu/device.hpp"
+#include "movie/film_map.hpp"
 #include "movie/footage.hpp"
 #include "movie/moment.hpp"
 #include "movie/plan.hpp"
@@ -36,7 +38,9 @@
 #include "shooters_edge/client/module/client_module.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
+#include "shooters_edge/client/movie/movie_page.hpp"
 #include "shooters_edge/client/movie/movie_set.hpp"
+#include "shooters_edge/client/movie/movie_studio.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
@@ -65,6 +69,7 @@ struct ReelTarget {
   wgpu::TextureView view;
   uint32_t width = 0, height = 0;
   wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm;
+  const ge::ui::Image* page = nullptr;  // the picture behind a page's figures; null: its colour
 };
 
 // The recording `file` read through. `slots`: each player's slot in it (its entity less one), in
@@ -93,6 +98,17 @@ class MovieReel {
   // reason.
   bool draw(ge::gpu::Device& device, const ge::movie::Plan& plan, const ge::movie::Moment& moment,
             int eyes, const ge::ui::DrawList& overlay, const ReelTarget& to, std::string& error);
+  // A page nobody stands on: `overlay` is all of it.
+  bool fill(ge::gpu::Device& device, const ge::ui::DrawList& overlay, const ReelTarget& to,
+            std::string& error) {
+    return sheet_.fill(device, overlay, to.width, to.height, to.format, to.view, error);
+  }
+  // Whether `moment` can be drawn into `to` at once. What it needs and what the film goes to next
+  // is loaded beside the pictures, a step a call; false while the moment's own is not there.
+  bool ready(ge::gpu::Device& device, const ge::movie::Plan& plan, const ge::movie::Moment& moment,
+             const ReelTarget& to);
+  // How tall a figure or a model stands, units.
+  double tall(std::string_view figure, std::string_view model);
   // What `draw` would show of the moment, as numbers; nothing is drawn. Asked in rising time.
   bool things(const ge::movie::Plan& plan, const ge::movie::Moment& moment, int eyes,
               std::vector<ge::movie::Drawn>& out, std::string& error);
@@ -103,8 +119,9 @@ class MovieReel {
   // is first asked about, whatever is drawn (units, the engine's axes).
   double clear(const ge::core::Vec3& from, const ge::core::Vec3& to,
                const ge::movie::Footage* footage);
-  double clear(const ge::core::Vec3& from, const ge::core::Vec3& to);  // on the map drawn last
-  void silence();                                                      // the live synth's
+  // The map of `ask.footage` (null: the film's own) from above, the part asked for. False: none.
+  bool above(const ge::movie::MapAsk& ask, ge::overview::Picture& out);
+  void silence();  // the live synth's
 
  private:
   struct Open;
@@ -116,8 +133,14 @@ class MovieReel {
   };
   const Known* known(const std::string& name) const;
   Open* open(const std::string& name, std::string& error);
+  bool record(const std::string& name, const std::string& map, std::string& error);
+  bool page(const ge::movie::Plan& plan, std::string& error);
+  bool start(Open& o, const std::string& path, std::string& error) const;
+  static ge::render::FrameView first_view(const Open& o);
+  bool load_ahead(ge::gpu::Device& device, const ge::movie::Plan& plan, const std::string& name,
+                  double at_s, const ReelTarget& to);
+  void settle(Open& o);
   Open* walls(const ge::movie::Footage* footage);
-  double clear_in(Open* in, const ge::core::Vec3& from, const ge::core::Vec3& to);
   bool bring_to(const ge::movie::Plan& plan, const ge::movie::Moment& moment, int eyes, Stood& at,
                 std::string& error);
   void let_go(Open& o);
@@ -131,6 +154,8 @@ class MovieReel {
   std::vector<std::unique_ptr<Known>> known_;
   std::vector<std::unique_ptr<Open>> open_;  // the one drawn last at the end
   RetiredSounds retired_;
+  std::unique_ptr<ModelSpans> spans_;
+  PageSheet sheet_;
   // A film being saved plays on a synth of its own, gone when the save is: its sounds apart.
   const ge::audio::Synth* saving_ = nullptr;
   std::vector<std::unique_ptr<DemoSounds>> saved_;

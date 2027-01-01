@@ -25,6 +25,7 @@
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/livemap/level_above.hpp"
 #include "shooters_edge/livemap/pawn.hpp"
 #include "ui/font.hpp"
 #include "ui/paint.hpp"
@@ -523,27 +524,8 @@ bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
                  const cl::SearchPath* files, const ge::classic::content::Profile* game) {
   *out = Plate{};
   out->map = name;
-  ba::Pack pack;
-  pack.bytes.assign(bytes.begin(), bytes.end());
-  pack.files.push_back({"maps/" + name + ".bsp", 0, uint32_t(bytes.size())});
   ba::Scene scene;
-  ba::TextureSource source;
-  std::vector<uint8_t> texture_store;
-  std::vector<br::MapPicture> pictures;
-  if (files != nullptr && !br::carries_pictures(bytes)) {
-    br::MaterialOptions reads;
-    if (game != nullptr) reads.rules = ge::classic::content::material_rules_of_map(*game, name);
-    pictures = ge::classic::content::map_textures(*files, name, bytes, texture_store, false, reads);
-    source.pictures = &pictures;
-  }
-  // A game with no palette of its own (its textures are in full colour) reads through a grey one.
-  std::vector<uint8_t> grey;
-  if (palette.size() < 768) {
-    grey.resize(768);
-    for (size_t i = 0; i < grey.size(); ++i) grey[i] = uint8_t(i / 3);
-    palette = grey;
-  }
-  if (!ba::load_scene(pack, pack.files[0].name, palette, &scene, error, source)) return false;
+  if (!level_scene(bytes, name, palette, scene, error, files, game)) return false;
   const ov::Frame fr = ba::overview_frame(scene, max_px);
   // A map of the 46 family is crossed by beams overhead: the floor under them is what is shown.
   const bool under_beams = scene.map.family == br::Family::v46;

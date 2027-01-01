@@ -473,6 +473,15 @@ std::vector<std::string> files_in(const SearchPath& path, std::string_view dir,
   return out;
 }
 
+std::vector<std::string> files_below(const SearchPath& path, std::string_view dir,
+                                     std::string_view ext) {
+  const AssetKind kind{dir, ext};
+  std::vector<std::string> out;
+  for (const ge::vfs::Listed& l : ge::vfs::list(path.vfs))
+    if (!asset_name(kind, l.name).empty()) out.emplace_back(l.name);
+  return out;
+}
+
 std::vector<std::string> folders_in(const SearchPath& path, std::string_view dir) {
   const auto lower = [](std::string text) {
     for (char& c : text) c = c == '\\' ? '/' : c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;

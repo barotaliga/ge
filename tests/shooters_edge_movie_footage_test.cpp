@@ -86,6 +86,31 @@ TEST(a_match_gives_its_players_places_and_lives) {
   CHECK(back.there && std::fabs(back.pos.x - 2000) < 1);
 }
 
+TEST(what_happens_is_told_in_words) {
+  const Folder folder;
+  const std::string file = (folder.dir / "fight.mvd").string();
+  const std::vector<uint8_t> bytes = cl::write_multiview_match(cl::highlight_match());
+  std::ofstream(file, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
+  const cl::SearchPath files;
+  const cl::ReelGame game{.files = &files, .id = "qw", .adapter = &cl::qw_adapter()};
+  ge::movie::Footage f;
+  std::vector<int> slots;
+  std::string error;
+  CHECK_MSG(cl::read_footage(game, file, f, slots, error), error);
+  std::string all;
+  double last = -1;
+  for (const ge::movie::FootageEvent& e : f.events) {
+    all += e.what + "\n";
+    CHECK(e.at_s >= last && e.at_s <= f.seconds);
+    last = e.at_s;
+  }
+  CHECK_MSG(f.events.size() >= 6, all);
+  CHECK_MSG(all.find(" with a rocket") != std::string::npos, all);
+  CHECK_MSG(all.find(" kills in ") != std::string::npos, all);
+}
+
 TEST(a_file_that_is_not_there_is_refused) {
   const cl::SearchPath files;
   const cl::ReelGame game{.files = &files, .id = "qw", .adapter = &cl::qw_adapter()};

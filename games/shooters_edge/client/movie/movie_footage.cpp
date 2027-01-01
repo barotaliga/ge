@@ -7,9 +7,12 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <string_view>
 #include <utility>
 
+#include "core/num_text.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_scan.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/movie/movie_reel.hpp"
 #include "shooters_edge/client/view/view.hpp"
@@ -48,6 +51,59 @@ gm::Taken taken(double at_s, const sh::Vec3f& at, const sh::Vec3f& angles, bool 
   return t;
 }
 
+// A death's means as a sentence has it: the weapon's word a game told, else what was in the
+// killer's hand (Quake's), else what was seen flying. "" when nobody knows.
+std::string means_of(const DemoKill& k, bool quake) {
+  struct Row {
+    std::string_view word;
+    const char* said;
+  };
+  static constexpr Row kRows[] = {
+      {"sg", "a shotgun"},       {"ssg", "a super shotgun"}, {"mg", "a machinegun"},
+      {"cg", "a chaingun"},      {"ng", "a nailgun"},        {"sng", "a super nailgun"},
+      {"gl", "a grenade"},       {"grenades", "a grenade"},  {"grenade", "a grenade"},
+      {"rl", "a rocket"},        {"rocket", "a rocket"},     {"lg", "lightning"},
+      {"rg", "a railgun"},       {"pg", "plasma"},           {"hb", "a hyperblaster"},
+      {"blaster", "a blaster"},  {"bfg", "a BFG"},           {"axe", "the axe"},
+      {"gauntlet", "a gauntlet"}};
+  static constexpr const char* kInHand[] = {"axe", "sg", "ssg", "ng", "sng", "gl", "rl", "lg"};
+  std::string_view word = k.told;
+  if (word.empty() && quake && k.killer_active > 0) word = kInHand[static_cast<size_t>(k.weapon)];
+  if (word.empty() && k.shot) word = k.launch == ge::shooter::Launch::grenade ? "gl" : "rl";
+  if (word.empty()) return "";
+  for (const Row& r : kRows)
+    if (r.word == word) return std::string(" with ") + r.said;
+  return " with " + std::string(word);
+}
+
+// What happened, in words, in order: every kill, and every run of them.
+std::vector<gm::FootageEvent> events_of(const DemoScan& scan) {
+  std::vector<gm::FootageEvent> out;
+  const bool quake = scan.format == DemoFormat::single || scan.format == DemoFormat::client ||
+                     scan.format == DemoFormat::multiview;
+  const auto name = [&](int slot) { return player_name(scan.names, slot); };
+  for (const DemoKill& k : scan.kills) {
+    if (k.killer < 0 || k.killer == k.victim) continue;
+    std::string said =
+        name(k.killer) + (k.telefrag ? " telefragged " : " killed ") + name(k.victim);
+    if (!k.telefrag) said += means_of(k, quake);
+    if (k.airborne) said += " in the air";
+    if (k.gib) said += ", to pieces";
+    if (k.mate) said += ", a teammate";
+    if (k.killer_dead_s > 0) said += ", dead himself";
+    out.push_back({k.t, std::move(said)});
+  }
+  for (const ge::replay::Highlight& h : demo_highlights(scan, -1).list)
+    if (h.beats.size() > 1 && h.subject >= 0) {
+      const double took = h.beats.back() - h.beats.front();
+      out.push_back({h.beats.back(), name(h.subject) + " has " + std::to_string(h.beats.size()) +
+                                         " kills in " + ge::core::num::to_fixed(took, 1) + " s"});
+    }
+  std::stable_sort(out.begin(), out.end(),
+                   [](const auto& a, const auto& b) { return a.at_s < b.at_s; });
+  return out;
+}
+
 }  // namespace
 
 bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& footage,
@@ -60,12 +116,15 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
   std::array<Seen, kSlots> seen;
   const DemoState& s = t.demo.state;
   double kept = -1;
+  DemoScanner scan;
+  scan.begin(t.demo);
   for (;;) {
     const TimedemoStep st = timedemo_step(t, error);
     if (st == TimedemoStep::error) return false;
     if (st == TimedemoStep::end) break;
     if (footage.map.empty()) footage.map = s.map;
     const double at = t.timeline.t;
+    scan.frame(t.demo, at, st == TimedemoStep::new_level);
     footage.seconds = at;
     if (kept >= 0 && at < kept + kFootageStepS) continue;
     kept = at;
@@ -98,6 +157,8 @@ bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& fo
       p.player.frames.push_back(taken(at, place, angles, there));
     }
   }
+  scan.finish();
+  footage.events = events_of(scan.out);
   slots.clear();
   for (size_t k = 0; k < kSlots; k++) {
     if (!seen[k].ever) continue;
