@@ -215,7 +215,6 @@ A writer gives those it knows. None is required, and a reader must do without an
 | `player` | repeats: a name, or a name, a tab and a team |
 | `team` | repeats: a team's name |
 | `tag` | repeats: a word to find the recording by |
-| `variant` | which of several games one program plays |
 | `commands`, `command_buttons`, `command_view`, `command_move`, `command_weapons` | how to read the commands track (§ 7.2) |
 
 **Closing words:**
