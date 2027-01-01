@@ -6,6 +6,7 @@
 #include "shooters_edge/web/film.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -50,7 +51,8 @@ constexpr const char* kName = "film";
 constexpr double kMostFrameS = 0.1;  // a longer one (a level made ready) holds the film with it
 constexpr double kBarShowS = 2.5;    // the bar stays this long after the pointer or a key
 constexpr double kSkipS = 5;
-constexpr double kEndS = 0.05;  // held this long before its end, where the player would close it
+constexpr double kWaitsS = 0.5;  // the picture this far from the film's time: a level is on its way
+constexpr double kEndS = 0.05;   // held this long before its end, where the player would close it
 // By scancode.
 constexpr int kKeyK = 14, kKeySpace = 44, kKeyHome = 74, kKeyRight = 79, kKeyLeft = 80;
 
@@ -234,7 +236,7 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
   ge::web::next_frame();  // the line is seen before the film's first level is read
   if (args.speed != 1) console.execute("movie_speed " + std::to_string(args.speed));
   console.execute(std::string("movie_play ") + kName);
-  bool seen = false;
+  bool seen = false, waiting = false;
   double last_s = now_s;
   for (;;) {
     now_s = ge::web::next_frame() / 1000;
@@ -261,7 +263,10 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
       return fail("The film stopped part way. Play it in the game below.", error);
     surface.present();
     ge::web::audio_pump(synth, dt);
-    if (!std::exchange(seen, true)) ge::web::say("");
+    const bool waits = std::abs(m->t - player.deck().at()) > kWaitsS;
+    if (!std::exchange(seen, true) || waits != waiting)
+      ge::web::say(waits ? "Loading the scene..." : "");
+    waiting = waits;
   }
 }
 
