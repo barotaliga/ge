@@ -192,6 +192,19 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 | `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
 | `config backups`, `config restore <id>` | every config as it was before each change |
 
+- **Whose settings, and which game's** (`sides.hpp`). Every `settings` and `config` command takes
+  `--side=<client|server|tv|proxy|hub|forward>` and `--game=<name>`. The player's is the default, so one who doesn't
+  host sees no server's settings; a search says how many more the other sides have. `server` reads `server.cfg` and,
+  with `--port`, `servers/<port>.cfg` by the server's own code and order, `hub` the `hub.cfg` by the hub's; both are
+  listed, shown, traced, tried, saved and changed as a player's config is. The TV, the proxy and the forwarder keep
+  no config: their command line's words are found and listed (`Spec::programs`). `settings search` takes
+  `--side=all` and `--game=all`; a setting two sides or two games have names both. `server settings`, `server set`,
+  `server check` and `server format` are the server's side of the same. A word that names one of
+  the games picks it; where the game has a `--game` of its own (a mod's folder), any other word is that.
+- **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
+  the picked game's own value (`<scope>:<name>`). `settings set` and `server set` take several pairs, all or none.
+- **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a
+  password, and every backup are their owner's alone to read.
 - **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
   `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
   (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
@@ -204,7 +217,8 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   newest 200), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
   game writes itself when it quits is refused while it runs, which the window tells by the lock it holds on
   `Places::running` (`engine/core/running_mark.hpp`); `--while-running` writes anyway.
-- **What a game hands in**: `report_words`, `Places::configs` (the folders `cfg_load <name>` reads, the first the one
+- **What a game hands in**: `server_game_of`, `hub` (its `HubSpec`; `Places::hub_cfg` when its hub.cfg has a place),
+  `programs` and `game_words` for the sides and games; `report_words`, `Places::configs` (the folders `cfg_load <name>` reads, the first the one
   `cfg_save <name>` writes), `Places::running` with a `RunningMark` in its window, and `Console::set_idle_note`
   (a mode of its own that overrides a setting).
 
@@ -222,7 +236,7 @@ forwarders to go through, nearest first, with the chain the game's route setting
 `masters` lists those the game ships and the files of that folder (docs/networking.md § Masters every
 program shares),
 `masters add <host:port>` keeps one for the game, its servers and the hub (`--type`, `--game`,
-`--name`; `--announce` lists the servers you run there) and `masters remove <name>` takes it out,
+`--name`; `--dry-run` only says what it would keep; `--announce` lists the servers you run there) and `masters remove <name>` takes it out,
 or switches it off when the game ships it (`masters add` with its address puts it back).
 
 The rendezvous's list is read beside them when the game lists there (`ServerQuery::listing`): the

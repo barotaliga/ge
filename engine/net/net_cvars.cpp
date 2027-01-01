@@ -224,6 +224,9 @@ void add_voice_cvars(con::Cvars& v, VoiceCvars& out) {
           .min = 0,
           .max = 2},
          &k.volume);
+}
+
+void add_voice_server_cvars(con::Cvars& v, VoiceConfig& k) {
   v.bind({.name = "sv_voiceflood",
           .fallback = std::to_string(k.flood_burst),
           .flags = con::kServer,

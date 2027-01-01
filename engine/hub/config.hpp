@@ -59,6 +59,12 @@ bool load_hub_cfg(const std::string& path, HubOptions& o, std::string& error);
 std::string hub_cfg_trace(const HubSpec& spec, const std::vector<std::string>& args,
                           const std::string& name);
 
+// THE SETTINGS FOR A TOOL that shows or changes them (the game CLI): every one on `con`, each
+// game's own too, bound to `o`, which must outlive it; then the hub.cfg and the flags of `args` run
+// on them as a hub started with those does, its mistakes left in the console's problems.
+void bind_hub_console(const HubSpec& spec, console::Console& con, HubOptions& o);
+void read_hub_settings(console::Console& con, const std::vector<std::string>& args);
+
 // `hub_servers`' words as addresses: `local` the game's own, a range a port each. False with the
 // word and the next action.
 bool hub_server_list(const HubSpec& spec, const std::string& words, std::vector<net::Address>& out,
