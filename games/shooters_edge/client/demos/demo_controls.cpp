@@ -110,7 +110,7 @@ void watched_facts(const Demo& d, std::string_view folder, gi::ControlsStart& s)
   if (!folder.empty()) s.set_fact("folder", std::string(folder));
   s.set_fact("map", d.state.map);
   // A recording of everyone opened without picking a player shows one all the same.
-  if (every_player(d) && d.track < 0 && can_follow(d.state, d.state.player)) {
+  if (many_eyes(d) && d.track < 0 && can_follow(d.state, d.state.player)) {
     Demo shown = d;
     shown.track = d.state.player;
     match_fact(shown, s);
