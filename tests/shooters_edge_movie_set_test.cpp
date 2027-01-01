@@ -215,7 +215,8 @@ TEST(a_speaker_has_a_mouth_and_a_head_that_looks) {
   std::vector<cl::DemoSound> heard;
   CHECK(!set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard).players[0].face.told);
   float widest = 0, turned = 0;
-  for (double t = 1.1; t < plan.seconds; t += 0.05) {
+  for (int i = 0; 1.1 + i * 0.05 < plan.seconds; i++) {
+    const double t = 1.1 + i * 0.05;
     const cl::ToldFace f =
         set.frame(plan, gm::moment_at(plan, t), t - 0.05, -1, {}, heard).players[0].face;
     widest = std::max(widest, f.mouth), turned = std::max(turned, f.yaw);

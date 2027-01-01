@@ -95,7 +95,8 @@ std::vector<uint32_t> pieces_of(std::span<const float> at, std::span<const uint3
   };
   std::map<std::array<float, 3>, uint32_t> places;
   for (uint32_t i = 0; i < n; i++) {
-    const auto [it, fresh] = places.try_emplace({at[i * 3], at[i * 3 + 1], at[i * 3 + 2]}, i);
+    const auto [it, fresh] =
+        places.try_emplace({at[size_t(i) * 3], at[size_t(i) * 3 + 1], at[size_t(i) * 3 + 2]}, i);
     if (!fresh) up[root(i)] = root(it->second);
   }
   for (size_t t = 0; t + 2 < tris.size(); t += 3) {
@@ -309,7 +310,7 @@ std::shared_ptr<const FaceMesh> make_face(const gr::MorphModel& mesh,
   for (uint32_t v = 0; v < n; v++) {
     const uint32_t of = piece[v];
     if (lowest[of] >= k.neck_from)
-      make.head[v] = within(mul(sum[of], 1.0 / count[of])) ? 1 : 0;
+      make.head[v] = within(mul(sum[of], 1.0 / count[of])) ? 1.0f : 0.0f;
     else if (!k.apart && within(point(at, v)))
       make.head[v] = float(ramp(double{k.neck_from}, double{k.neck_to}, double{at[v * 3 + 1]}));
     FacePoint p;

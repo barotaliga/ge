@@ -1,7 +1,8 @@
 // A recording read through for a film (movie_reel.hpp's `read_footage`).
 //
 // ge:summary Every player's place, view and lives over a whole recording, for a film's cameras
-// ge:keywords footage flights rockets-in-the-air read_footage player-tracks film recording-players places-over-time
+// ge:keywords footage flights rockets-in-the-air read_footage player-tracks film
+// ge:keywords recording-players places-over-time
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_footage_test.cpp
 #include <algorithm>

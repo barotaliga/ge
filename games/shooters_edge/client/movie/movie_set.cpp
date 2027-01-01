@@ -313,7 +313,7 @@ void MovieSet::find_taken(const gm::Plan& plan) {
   constexpr double kReach = 32, kOver = 40;  // from the thing's middle to theirs
   taken_.clear();
   if (cast_.cast.taken == nullptr || lift_ != nullptr) return;
-  const auto there = [](const gm::ActorTrack& a, double t) {
+  const auto standing = [](const gm::ActorTrack& a, double t) {
     bool is = true;
     for (const gm::Seen& s : a.seen)
       if (s.from_s <= t) is = s.there;
@@ -336,7 +336,7 @@ void MovieSet::find_taken(const gm::Plan& plan) {
       const double at = std::min(t, m.to_s);
       const Vec3 who = gm::actor_place(plan, actor, at);
       if (std::hypot(who.x - e.x, who.z - e.z) <= kReach && std::fabs(who.y - e.y) <= kOver &&
-          there(a, at) && plan.page(at) == nullptr && plan.stretch(at) == nullptr)
+          standing(a, at) && plan.page(at) == nullptr && plan.stretch(at) == nullptr)
         return at;
       if (t >= m.to_s) return -1;
     }
