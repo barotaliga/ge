@@ -155,6 +155,9 @@ void crosshair_as(const ge::hud::CrosshairSettings& set, hud::Q3HudSwitches& on,
   art.crosshair_style.size = set.size;
   art.crosshair_style.alpha = set.alpha;
   art.crosshair_style.colour = set.colour;
+  art.crosshair_style.gap = set.gap;
+  art.crosshair_style.thickness = set.thickness;
+  art.crosshair_style.outline = set.outline;
 }
 
 }  // namespace

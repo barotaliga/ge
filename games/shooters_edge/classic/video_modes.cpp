@@ -49,8 +49,8 @@ int quiet = 0;
 
 // The window's settings (engine/platform/window_cvars.hpp), which no game loaded in it changes.
 constexpr std::string_view kWindowSettings[] = {
-    "vid_modelist", "vid_fullscreen", "vid_fullscreen_last", "vid_display",
-    "vid_geometry", "vid_noborder",   "vid_alwaysontop",     "vid_noresize"};
+    "vid_modelist", "vid_fullscreen",  "vid_fullscreen_last", "vid_display",   "vid_geometry",
+    "vid_noborder", "vid_alwaysontop", "vid_noresize",        "vid_resolution"};
 
 void apply(con::Console& c, const ClassicModeSettings& s) {
   if (quiet > 0) return;
@@ -67,8 +67,17 @@ void apply(con::Console& c, const ClassicModeSettings& s) {
     const con::Cvar* rate = v.find(s.refresh);
     const int pick = classic_modelist_pick(list != nullptr ? list->value : std::string_view(), w, h,
                                            rate != nullptr ? rate->integer() : 0);
-    if (pick > 0 && pick != full->integer())
-      v.set("vid_fullscreen", std::to_string(pick), con::Source::local);
+    const con::Cvar* size = v.find("vid_resolution");
+    if (size != nullptr) {
+      std::string asked;
+      if (pick <= 0) {
+        asked = std::to_string(w) + "x" + std::to_string(h);
+        if (rate != nullptr && rate->integer() > 0) asked += "@" + rate->value;
+      }
+      if (asked != size->value) v.set("vid_resolution", asked, con::Source::local);
+    }
+    const int to = pick > 0 ? pick : size != nullptr ? 1 : full->integer();
+    if (to != full->integer()) v.set("vid_fullscreen", std::to_string(to), con::Source::local);
     return;
   }
   if (const con::Cvar* geometry = v.find("vid_geometry"); geometry != nullptr) {

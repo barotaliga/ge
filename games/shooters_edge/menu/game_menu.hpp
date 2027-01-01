@@ -78,6 +78,7 @@
 #include "replay/recordings_page.hpp"
 #include "shooters_edge/menu/classic_art.hpp"
 #include "shooters_edge/menu/classic_view.hpp"
+#include "shooters_edge/menu/crosshair_page.hpp"
 #include "shooters_edge/menu/games_page.hpp"
 #include "shooters_edge/menu/hosted_menus.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
@@ -89,6 +90,7 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/menu/question_page.hpp"
 #include "shooters_edge/menu/save_pictures.hpp"
+#include "shooters_edge/menu/screen_page.hpp"
 #include "shooters_edge/menu/server_page.hpp"
 #include "shooters_edge/menu/servers_page.hpp"
 #include "shooters_edge/menu/stream_page.hpp"
@@ -225,6 +227,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   // host's sheet.
   ServerPage& server_page() { return server_page_; }
   // OPTIONS ▸ STREAMING (stream_page.hpp), filled from the window's desk each frame it is up.
+  // The window's screen, for the modern menu's video page (screen_page.hpp); it outlives the menu.
+  void set_screen(ge::ui::ScreenDesk* desk);
   StreamPage& stream_page() { return stream_page_; }
   // The server browser (JOIN A GAME), and whether it is the page up.
   ServersPage& servers() { return servers_; }
@@ -408,6 +412,7 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   modern::ModernMenu::Known known() const;
   // The pages the settings ask for: true when they were built anew, the pages up standing open.
   bool pick_table(bool anew = false);
+  void build_main();  // `main_` of `table_`, with the rows that are in no table
   bool select_game_ = !profiles::one_game_build();  // SELECT GAME on the root
   std::vector<std::string> packs_;  // the mission packs installed beside the game (build_menu's)
   // The loaded game's install and the folders of its mission packs installed beside it, from
@@ -454,6 +459,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   StreamPage stream_page_;
+  ScreenPage screen_page_;
+  CrosshairPage crosshair_page_;
   ServerPage server_page_;
   QuestionPage question_page_;
   uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from

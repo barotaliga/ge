@@ -16,7 +16,7 @@ namespace {
 constexpr Choice kQuality[] = {{"Classic", "0"},   {"Low", "2"},    {"Medium", "4"}, {"High", "6"},
                                {"Very High", "9"}, {"Ultra", "10"}, {"Auto", "auto"}};
 constexpr Choice kRenderer[] = {{"Software", "soft"}, {"OpenGL", "gl"}};
-constexpr Choice kWindow[] = {{"Window", "0"}};
+constexpr Choice kFrame[] = {{"Shown", "0"}, {"Hidden", "1"}};
 constexpr Choice kMaxFps[] = {
     {"Display", "cl_maxfps_hz 1"},           {"Off", "cl_maxfps_hz 0;cl_maxfps 0"},
     {"60", "cl_maxfps_hz 0;cl_maxfps 60"},   {"77", "cl_maxfps_hz 0;cl_maxfps 77"},
@@ -26,7 +26,6 @@ constexpr Choice kMaxFps[] = {
 constexpr Choice kLatency[] = {{"Off", "0"}, {"On", "1"}, {"Variable", "2"}};
 constexpr Choice kShowFps[] = {{"Off", "0"}, {"On", "1"}, {"Graph", "2"}};
 constexpr Choice kScale[] = {{"25%", "0.25"}, {"50%", "0.5"}, {"100%", "1"}};
-constexpr Choice kDisplay[] = {{"Current", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 constexpr Choice kTextures[] = {{"Original", "0"}, {"Enhanced", "1"}};
 constexpr Choice kFilter[] = {{"Game", "r_texturemode \"\";r_anisotropy 0"},
                               {"Nearest", "r_texturemode GL_NEAREST;r_anisotropy 1"},
@@ -88,21 +87,8 @@ constexpr Entry kRows[] = {
          "Which of the original pictures Classic shows: the software one, or the 3D card's."),
     door(kVideo, "graphics", "Graphics", "graphics", "Quality, piece by piece."),
     door(kVideo, "effects", "Effects", "effects", "Blood, explosions, smoke and the flashlight."),
-    also(
-        {
-            .page = kVideo,
-            .id = "vid_fullscreen",
-            .text = "Display Mode",
-            .kind = ItemKind::choice,
-            .hint = "A window, or the whole screen at one of its sizes.",
-            .needs = "vid_fullscreen",
-            .target = Target::client,
-            .choices = kWindow,
-            .modes_from = "vid_modelist",
-        },
-        "fullscreen resolution size mode"),
-    toggle(kVideo, "vid_noborder", "Borderless", "The window without its frame."),
-    advanced(pick(kVideo, "vid_display", "Display", kDisplay, "The screen the game opens on.")),
+    advanced(pick(kVideo, "vid_noborder", "Window Frame", kFrame,
+                  "The title and the edges of the window.")),
     also(dial(kVideo, "gamma", "Brightness", 0.5, 1.5, 0.05,
               "How dark or bright the picture is; 1 leaves it as it is."),
          "gamma dark light"),

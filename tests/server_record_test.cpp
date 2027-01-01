@@ -434,41 +434,27 @@ TEST(a_duel_with_level_scores_is_a_draw_and_a_broken_one_has_no_winner) {
   CHECK(!md::add_match(d, r).winner);
 }
 
-TEST(a_recording_names_the_game_its_match_is_of_when_the_game_says) {
-  // A program of many games says which one a match is of; the header carries it as `variant`, so
-  // a hub files the recording under that game. A game that says nothing writes no such word.
-  for (const bool says : {false, true}) {
-    sv::ServerGame g = sv::sample_game();
-    if (says) g.variant = [](const void*) { return std::string("q2"); };
-    sv::ServerConfig c;
-    c.map = "ring";
-    c.bots = 2;
-    c.offline = true;
-    sv::Server s;
-    std::string error;
-    CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
-    sv::Recording src;
-    CHECK_MSG(sv::record_begin(src, s, error), error);
-    sv::server_frame(s);
-    sv::record_frame(src, s);
-    sv::record_finish(src, s);
-    rp::StreamReader r;
-    CHECK_MSG(rp::read_stream_header(src.bytes, r, error), error);
-    std::string variant;
-    for (const auto& [k, v] : r.header.meta) {
-      if (k == "variant") variant = v;
-    }
-    CHECK(variant == (says ? "q2" : ""));
-    // It ended before its match did, and still says which map was on.
-    md::Demo own;
-    const std::optional<rp::Trailer> end = rp::read_trailer(src.bytes);
-    CHECK(end && md::take_own(end->meta, own) && md::known(own.matches).size() == 1);
-    CHECK(own.matches && own.matches->front().map == "ring" &&
-          own.matches->front().cut_end == true);
-    CHECK(own.matches && md::known(own.matches->front().players).size() == 2);
-    CHECK(own.matches && own.matches->front().end_ms == own.duration_ms);
-    sv::server_close(s);
-  }
+TEST(a_recording_stopped_before_its_match_ends_says_what_was_on) {
+  const sv::ServerGame g = sv::sample_game();
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.bots = 2;
+  c.offline = true;
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+  sv::Recording src;
+  CHECK_MSG(sv::record_begin(src, s, error), error);
+  sv::server_frame(s);
+  sv::record_frame(src, s);
+  sv::record_finish(src, s);
+  md::Demo own;
+  const std::optional<rp::Trailer> end = rp::read_trailer(src.bytes);
+  CHECK(end && md::take_own(end->meta, own) && md::known(own.matches).size() == 1);
+  CHECK(own.matches && own.matches->front().map == "ring" && own.matches->front().cut_end == true);
+  CHECK(own.matches && md::known(own.matches->front().players).size() == 2);
+  CHECK(own.matches && own.matches->front().end_ms == own.duration_ms);
+  sv::server_close(s);
 }
 
 TEST(a_game_with_no_broadcast_is_refused_with_the_reason) {

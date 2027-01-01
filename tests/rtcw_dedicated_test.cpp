@@ -23,6 +23,7 @@
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_tv_eye.hpp"
@@ -222,6 +223,54 @@ TEST(the_campaign_is_served_by_level_and_its_saves_are_files) {
   CHECK(again.level_told() == "hall");
   CHECK(again.serve().rules.game.clients[0].stats[0] == 63);
   gs::server_close(again.server);
+}
+
+// A folder of the player's own that carries everything with it: the saves are in its `se/`, what
+// lay in its main folder is only read, and ours goes before one of the same name there.
+TEST(saves_go_in_the_se_folder_and_the_player_s_own_are_only_read) {
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_dedicated_home";
+  ge::test::clear_dir(root);
+  write_levels(root);
+  const fs::path install = fs::canonical(root), main = install / "main", se = install / "se";
+  struct Home {
+    explicit Home(const fs::path& at) {
+      ge::classic::content::set_game_homes(
+          {.homes = {{.install = at.string(), .keeps = (at / "se").string()}},
+           .shared_config = {}});
+    }
+    ~Home() { ge::classic::content::set_game_homes({}); }
+  } const home(install);
+  gs::ServerConfig c = on(install);
+  Table t;
+  if (!t.open(c)) return;
+  t.join();
+  t.run(3);
+  t.serve().rules.game.clients[0].stats[0] = 63;
+  CHECK(t.type("savegame before"));
+  t.run(0.2);
+  CHECK_MSG(fs::exists(se / "main/saves/before.save"), t.printed);
+  CHECK(fs::exists(se / "main/saves/autosave/hall.save"));
+  CHECK(!fs::exists(main / "saves"));
+
+  // One he brought himself is played on from, until one of that name is saved here.
+  fs::create_directories(main / "saves");
+  fs::rename(se / "main/saves/before.save", main / "saves/brought.save");
+  const auto size = fs::file_size(main / "saves/brought.save");
+  const auto written = fs::last_write_time(main / "saves/brought.save");
+  t.serve().rules.game.clients[0].stats[0] = 41;
+  CHECK(t.type("loadgame brought"));
+  t.run(3);
+  CHECK_MSG(t.serve().rules.game.clients[0].stats[0] == 63, t.printed);
+  t.serve().rules.game.clients[0].stats[0] = 41;
+  CHECK(t.type("savegame brought"));
+  t.run(0.2);
+  t.serve().rules.game.clients[0].stats[0] = 9;
+  CHECK(t.type("loadgame brought"));
+  t.run(3);
+  CHECK_MSG(t.serve().rules.game.clients[0].stats[0] == 41, t.printed);
+  CHECK(fs::file_size(main / "saves/brought.save") == size);
+  CHECK(fs::last_write_time(main / "saves/brought.save") == written);
+  gs::server_close(t.server);
 }
 
 TEST(a_level_is_recorded_whole_with_nobody_in_it_and_with_its_player) {

@@ -101,6 +101,17 @@ struct Posed {
   double turned = 0, turning = 0;       // from facing us, toward the right; radians, a second
 };
 
+// Dead from `from_s` until it appears again. The game draws a limp body or the pieces, from the
+// pose it died in, thrown at `push`; an animation is a clip as any other, and the body flies as it
+// plays.
+struct Death {
+  double from_s = 0, to_s = 1e9;
+  enum class How : uint8_t { clip, limp, gibbed } how = How::clip;
+  Vec3 pos{0, 0, 0};   // where it died
+  Vec3 push{0, 0, 0};  // what the blow gave it, units a second
+  Vec3 vel{0, 0, 0};   // that, and what it went at before
+};
+
 struct ActorTrack {
   std::string name;
   int line = 0;
@@ -118,6 +129,9 @@ struct ActorTrack {
   std::vector<Speech> speech;
   std::vector<Leap> leaps;  // in their order: no camera glides over one
   std::vector<Posed> posed;
+  std::vector<Death> deaths;
+  // Null while it lives.
+  const Death* dead(double t) const;
 };
 
 // A camera's move: `amount` reached at `to_s`, kept after it.

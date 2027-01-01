@@ -82,7 +82,7 @@ cameras, marks and config if it wants them.
 
 **An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
 `looks at <who, and who>`, `looks up|down|left|right <n>`, `looks ahead`, `turns to <n or who>`, `turns ahead`, `says "<words>" [voice <file>]`,
-`plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`. Ways go round walls where the
+`plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`, `dies`. Ways go round walls where the
 game knows a way; `via <mark>` says which.
 
 A **jump** goes in one throw from where they are, falling as the game's things fall: how high decides
@@ -90,6 +90,14 @@ how long it takes. `high <n>` is how far over the higher of its two ends its top
 at 45 degrees); `over <t>` or `at speed <n>` says how long instead, and with `high` too it floats or
 snaps as it must. `moves to ... evenly` is one pace from its first moment to its last, so several in a
 row are one movement; without it each starts and stops gently.
+
+**How they die.** `knox dies` is the way the game's figure usually does. `dies playing death3` is one of its
+animations, `dies limp` a body whose muscles let go, `dies gibbed` blown to pieces. Which way and how
+hard goes after it: `from rook` (thrown away from him), `toward door` or `toward 90`, `force 600` (units a
+second the body leaves at; a running man does about 320), `up 30` (degrees off the floor, 20 without it).
+So `knox dies limp from rook force 700 up 35` is a rocket at his feet. With a force and no direction he falls
+backward. Somebody running or in the air keeps that speed too. The dead do nothing more until
+`knox appears`. In a recording people die as they did.
 
 **Which way they face.** Whoever walks, runs or jumps faces the way they go, and looks level. `turns to 90`
 (degrees, or someone) turns the body, `turns ahead` back to the way it goes. `looks` turns the head and the
@@ -408,6 +416,11 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    In a staged scene `Moment::world_s` and `pace` are the world's clock and how fast it runs: what the
    game keeps going itself (trails, smoke, falling pieces) goes by it, as `Under::age_s` and
    `ActorMoment::vel` already do. `Stage::gravity` and `Figure::air` are for its jumps.
+   Deaths: `Figure::deaths` names a figure's death animations, `limp` and `gibs` say whether the game can draw
+   those. `ActorMoment::dead` is set from then on: with `limp` or `gibbed` the game draws the body or the pieces
+   itself, `dead_s` of the world's seconds after they left `dead->pos` at `dead->vel` in the pose of `legs`,
+   the same whichever way that moment was come to (worked out from the death at a fixed step, kept
+   between pictures that follow each other). `ActorTrack::deaths` are all of them, for their noise.
 5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`ready` and `keep`**: `Moment::next` names the next recording and `next_in_s` how soon: load its map

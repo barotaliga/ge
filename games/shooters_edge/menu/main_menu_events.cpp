@@ -245,6 +245,9 @@ Outcome apply_event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) 
         refresh(menu, host);
         return Outcome::none;
       }
+      // A mode of the list is asked for by its number: no resolution set by itself stands over it.
+      if (!entry->modes_from.empty() && host_knows(host, "vid_resolution"))
+        con.execute("vid_resolution \"\"");
       con.execute(std::string(entry->id) + " " +
                   (v.empty() || v.find(' ') != v.npos ? "\"" + v + "\"" : v));
     } else if (entry->target == Target::server && !host_page(e.page))  // START sets the host's

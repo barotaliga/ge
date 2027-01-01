@@ -368,12 +368,6 @@
       "why": "struct: a projection and its inverse set entry by entry over zeroed matrices, for a camera looking up with a reversed endless depth. The formula of a projection matrix"
     },
     {
-      "file": "games/shooters_edge/menu/modern/hud_pages.cpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "names: tables of a menu row's choices (a word and the setting's value), built from the approved tree in docs/menu-modern.md; the names shared are common words for menu lists (style, colour, rate, chat). struct 0.05: no routine and no structure is shared"
-    },
-    {
       "file": "games/shooters_edge/games/q1/client/q1_page_files.cpp",
       "name": "(file scope)",
       "level": "warn",
