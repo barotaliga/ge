@@ -113,6 +113,8 @@ constexpr double kHeldS = 0.3;   // a piece still longer than this has come to r
 
 // A shot this many units back from its last place, against its way, is another shot in its number.
 constexpr float kNextShotU = 24;
+constexpr float kWayU = 4;           // a missile's way is read over this much of its flight
+constexpr float kFirstWayU = 0.5f;   // ... and over this much the first time, to know one at all
 constexpr double kGlobBack = 1.25;   // a glob's back behind its middle, its radii
 constexpr double kNozzleM = 0.35;    // a rocket's nozzle behind its middle
 constexpr double kOwnRocketM = 1.5;  // a rocket first seen this near the eye is the eye's own

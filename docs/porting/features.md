@@ -208,6 +208,8 @@ These reach a game by themselves once the steps before them are done. Open each 
 - The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
   shared drawing, seen in the rows above.
 - The pointer hides with the play bar (M161).
+- Joining through the near and far proxies (M224): the hops carry any game's packets, up to the
+  largest. To see it: several players join a server through `seproxy near` and `seproxy far`.
 - Quake II's capture the flag (M147): one game's own mode. A game with flags has its own rows above
   (the mark over a carrier, the signs).
 - The games' folder under `games/shooters_edge/games/` (M163): where the module is put.
