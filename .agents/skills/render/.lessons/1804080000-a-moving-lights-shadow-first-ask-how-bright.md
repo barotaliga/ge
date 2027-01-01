@@ -2,7 +2,7 @@
 title: A moving light's missing shadow is first a dim light
 date: 2027-01-01
 scope: engine/render
-concepts: [guest, rocket, shadow, r_fx_lights, se-stage, relight]
+concepts: [guest, rocket, shadow, fx-lights, se-stage, relight]
 ---
 
 - Before looking for a fault in the pairs, draw the same place with `--cvars="r_fx_lights 1"`: the shadow of a

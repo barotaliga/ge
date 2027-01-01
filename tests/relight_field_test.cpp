@@ -555,11 +555,11 @@ TEST(a_flash_at_hand_does_not_put_out_a_blast) {
 TEST(a_rocket_going_by_has_a_place_among_the_torches) {
   b::Scene s = room();
   s.lights.clear();
-  for (int i = 0; i < 6; i++) {
+  for (const double x : {-0.5, -3.5, -0.5, -3.5, -0.5, -3.5}) {
     b::Light torch;
-    torch.pos[0] = -2 + 1.5 * (i % 2 == 0 ? 1 : -1);
+    torch.pos[0] = x;
     torch.pos[1] = 1.5;
-    torch.pos[2] = -0.8 + 0.8 * (i / 2);
+    torch.pos[2] = -0.8 + 0.4 * static_cast<double>(s.lights.size() - s.lights.size() % 2);
     for (double& c : torch.colour) c = 12;
     s.lights.push_back(torch);
   }

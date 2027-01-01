@@ -1649,7 +1649,7 @@ out at the pixel, every frame, from the lamps as they are now.
   and asks the figures that way alone: in most of a room none. The three lamps that light a figure
   most throw its shadow, held from frame to frame (`render/relight_holds.hpp`): a lamp must be worth
   a third more to take another's place, and the two shadows cross-fade.
-  **What moves has places of its own** (M211). Where three or more lamps may shade a figure, two more
+  **What moves has places of its own** (M213). Where three or more lamps may shade a figure, two more
   places are the guests' (`kRelightMoving`), and the two strongest guests are named for him before a
   still lamp is: in a row with a room's torches a rocket seldom had its turn before it was past.
   Their shadows come and go four times as fast (40 ms against 150), as a rocket is beside a player
