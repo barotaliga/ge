@@ -223,7 +223,9 @@ std::string describe_packet(const uint8_t* data, size_t size) {
         break;
       case PacketType::deny:
         std::snprintf(b, sizeof b, "deny salt=%016llx reason=%s", (unsigned long long)h.salt,
-                      h.reason == static_cast<uint8_t>(DenyReason::full) ? "full" : "closed");
+                      h.reason == static_cast<uint8_t>(DenyReason::full)      ? "full"
+                      : h.reason == static_cast<uint8_t>(DenyReason::no_room) ? "no_room"
+                                                                              : "closed");
         break;
       case PacketType::disconnect:
         std::snprintf(b, sizeof b, "disconnect");

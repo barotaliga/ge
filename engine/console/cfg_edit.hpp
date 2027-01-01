@@ -12,6 +12,10 @@
 //     this game's own value, which stands over the first in any order;
 //   - a spelling that sets several settings at once: never touched, since the others are in it.
 //
+// A LINE IN A SCOPE (console/scope.hpp) is its game's own value: the loaded game's is changed where
+// it stands, another game's or one said for several games is left alone, and a new line never
+// lands inside one.
+//
 // THE CHANGE (`cfg_with`): the last command that sets it is replaced where it stands, its comment
 // kept, and any others that set it are taken out, since they would do nothing or win. Asked for by
 // the game's spelling, only this game's value is touched; by the setting's own name, both, as a
