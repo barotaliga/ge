@@ -657,7 +657,7 @@ void run(gl::Lab& lab) {
   cl::SearchPath files;
   std::string error;
   // A staged level is a match with several players joined: the packs of the multiplayer order.
-  if (!cl::open_game_dir(stage.root, "", files, error,
+  if (!cl::open_game_dir(stage.root, lab.arg("mod"), files, error,
                          shooters_edge::profiles::content_of(*profile), true)) {
     lab.fail(error, "Pass --basedir=<the folder that holds the game folder>. Skill: shooter.");
     return;
@@ -697,6 +697,7 @@ const gl::LabSpec kSpec{
     "and does a player watching see it?",
     {{"game", "q1", "the game's module (the smoke run plays every one)"},
      {"basedir", "", "a folder holding the game's folder (none: our own small levels, no picture)"},
+     {"mod", "", "with --basedir: a mission pack's or a mod's folder beside the game's (rogue)"},
      {"map", "", "the map served"},
      {"at", "0,0,0,0,0", "the camera's eye: x,y,z,yaw,pitch (map units, degrees, pitch down)"},
      {"body", "", "each body's origin: x,y,z,yaw,pitch, several apart by ;"},

@@ -168,6 +168,7 @@ struct WorldMaterials {
   const br::LightGrid* over_grid = nullptr;  // the map's own light where they stand
   std::vector<int32_t> over_figures;         // each mesh's number in the living light, -1 none
   std::vector<ba::DynamicLight> over_lit;
+  std::vector<ba::DarkLight> over_dark;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
 
@@ -774,13 +775,27 @@ ba::DynamicLight things_light(const ba::MovingLight& l) {
   return lit;
 }
 
-void things_lit(std::span<const ba::MovingLight> lights, std::vector<ba::DynamicLight>& out) {
+void things_lit(std::span<const ba::MovingLight> lights, std::vector<ba::DynamicLight>& out,
+                std::vector<ba::DarkLight>& dark) {
   out.clear();
+  dark.clear();
   out.reserve(lights.size());
   for (const ba::MovingLight& l : lights) {
-    if (l.radius > 0 && !l.darkens) out.push_back(things_light(l));
+    if (!(l.radius > 0)) continue;
+    if (!l.darkens) {
+      out.push_back(things_light(l));
+      continue;
+    }
+    ba::DarkLight d;
+    br::to_engine(l.origin, d.pos);
+    d.radius = double(l.radius) * br::kUnitM;
+    for (int k = 0; k < 3; ++k) d.takes[k] = l.colour[k];
+    d.fall = ba::DarkFall::pool;
+    dark.push_back(d);
   }
 }
+
+std::span<const ba::DarkLight> materials_dark(const WorldMaterials& w) { return w.over_dark; }
 
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
@@ -790,6 +805,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_grid = nullptr;
   w.over_figures.clear();
   w.over_lit.clear();
+  w.over_dark.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
   MaterialsRead& r = *w.read;
@@ -814,7 +830,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_grid = &map.light_grid;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
-  things_lit(drawn.lights, w.over_lit);
+  things_lit(drawn.lights, w.over_lit, w.over_dark);
   return w.over_lit;
 }
 

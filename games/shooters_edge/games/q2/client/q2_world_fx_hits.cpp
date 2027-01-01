@@ -205,10 +205,11 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
 }  // namespace
 
 void q2_blast_says(const FxState& /*s*/, const FxScene& l, int code, BlastSays& out) {
-  // With our weapons its code says what it was (a grenade's burns less than a rocket's).
-  // The BFG's is plasma whoever fired it.
+  // Its code says what it was, on any server and in a recording too: a grenade's burns less than a
+  // rocket's, the BFG's is plasma, the tracker's is black. A plain one is as the shot that flew
+  // nearest it says, unless our weapons fired it.
   const fx::BlastOf of = fx::q2_blast_of(code);
-  out.known = l.q2_arms || of == fx::BlastOf::plasma || of == fx::BlastOf::great_plasma;
+  out.known = l.q2_arms || of != fx::BlastOf::common;
   if (out.known) out.of = of;
   out.felt = of;
 }

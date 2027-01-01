@@ -143,7 +143,9 @@ TEST(a_blasts_kinds_scale_whiten_darken_or_bare_the_common_one) {
     CHECK(p.v[0] * p.p[0] + p.v[1] * p.p[1] + p.v[2] * p.p[2] < 0);
     CHECK(p.kelvin == 0);
   }
-  CHECK(!fx::blast_light(dark[0], 0.02, &ld) || ld.radius == 0);
+  // It takes light away round it, less and less, and throws none.
+  CHECK(fx::blast_light(dark[0], 0.02, &ld) && ld.radius > 0 && ld.colour[0] < -1 && !ld.casts);
+  CHECK(!fx::blast_light(dark[0], 0.6, &ld));
   CHECK(pn.empty() && bare.size() == common.size());
 }
 

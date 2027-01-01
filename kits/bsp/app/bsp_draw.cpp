@@ -109,6 +109,28 @@ void set_dynamic_lights(BspDraw& d, std::span<const DynamicLight> lights) {
   d.dynamic.assign(lights.begin(), lights.end());
 }
 
+void set_dark_lights(BspDraw& d, std::span<const DarkLight> lights) {
+  d.dark.assign(lights.begin(), lights.end());
+}
+
+std::vector<DarkLight> nearest_dark(std::span<const DarkLight> lights, const double eye[3]) {
+  constexpr double kSeenM = 80;  // how far off a pool of shadow still shows
+  const auto off = [&](const DarkLight& l) {
+    double sum = 0;
+    for (int k = 0; k < 3; ++k) sum += (l.pos[k] - eye[k]) * (l.pos[k] - eye[k]);
+    return std::sqrt(sum) - l.radius;
+  };
+  std::vector<DarkLight> kept;
+  for (const DarkLight& l : lights) {
+    const double most = std::max({l.takes[0], l.takes[1], l.takes[2]});
+    if (l.radius > 0 && most > 0 && off(l) < kSeenM) kept.push_back(l);
+  }
+  std::stable_sort(kept.begin(), kept.end(),
+                   [&](const DarkLight& a, const DarkLight& b) { return off(a) < off(b); });
+  if (kept.size() > size_t(kDarkLights)) kept.resize(size_t(kDarkLights));
+  return kept;
+}
+
 void set_areas(BspDraw& d, std::span<const uint8_t> areas) {
   d.areas.assign(areas.begin(), areas.end());
 }

@@ -733,7 +733,16 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
        o.from_above ? 1 : 0, lightmap_overlay(o) && d.caster_lights > 0 ? 1 : 0);
   set4(d.staged.classic, o.classic_light, o.classic_lift, std::clamp(o.anisotropy, 1, 16),
        o.crisp_sky ? 1 : 0);
-  set4(d.staged.after, o.motion_read ? 1 : 0, 0, 0, 0);
+  const std::vector<DarkLight> dark = o.mode == Mode::v2 && o.unlit <= 0 && !o.fullbright
+                                          ? nearest_dark(d.dark, view.eye)
+                                          : std::vector<DarkLight>{};
+  set4(d.staged.after, o.motion_read ? 1 : 0, double(dark.size()), 0, 0);
+  for (size_t i = 0; i < dark.size(); ++i) {
+    const DarkLight& l = dark[i];
+    set4(d.staged.dark[i * 2], l.pos[0], l.pos[1], l.pos[2], l.radius);
+    set4(d.staged.dark[i * 2 + 1], l.takes[0], l.takes[1], l.takes[2],
+         l.fall == DarkFall::pool ? 1 : 0);
+  }
   const bool face_mips = soft && o.software_view[0] > 0 && o.software_view[1] > 0;
   set4(d.staged.soft, soft ? 1 : 0, std::max(o.software_step, 0), o.software_brightest ? 1 : 0,
        face_mips ? 1 : 0);

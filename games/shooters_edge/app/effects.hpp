@@ -341,6 +341,9 @@ void dust_in(const Dust& d, double was, double age, const Landing& land, uint32_
 // The flash at a muzzle (one frame's; kLightMuzzle), a rocket's glow, and an explosion's light
 // `age` s after it (nothing past kExplosionLight s).
 inline constexpr double kExplosionLight = 0.5;
+// What of a light below nothing the modern look takes off a face: its walls are lit brighter than
+// the painted light it was made for, so the whole of it would blacken more than it did.
+inline constexpr double kDarkHold = 0.8;
 Light muzzle_light(const double at[3]);
 Light rocket_light(const double at[3]);
 bool explosion_light(const double at[3], double age, Light* out);

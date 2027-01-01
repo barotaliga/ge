@@ -347,8 +347,10 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   gr::Xray xray;
   std::vector<float> xray_soup;
   std::vector<gr::XrayBody> xray_bodies;
-  std::vector<effects::Light> lit;         // and with the lights the game's own things light
-  std::vector<effects::Light> moment_lit;  // the moment's lights as drawn (`drawn_lights`)
+  std::vector<effects::Light> lit;            // and with the lights the game's own things light
+  std::vector<effects::Light> lit_left;       // those less the ones that take light away
+  std::vector<ge::bsp::app::DarkLight> dark;  // and those (part_dark)
+  std::vector<effects::Light> moment_lit;     // the moment's lights as drawn (`drawn_lights`)
   Flashlight flashlight;
   double lamp_kelvin = 0;                  // r_flashlight_kelvin as last met, and the colour it is
   float lamp_colour[3] = {1, 1, 1};        // the lamp on his chest (r_flashlight)
