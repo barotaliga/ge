@@ -777,6 +777,7 @@ struct Demo {
   // weapon; the stats are his already, as the server sent them.
   int recorder = -1;
   bool recorder_watches = false;
+  float recorder_yaw = 0;  // the way he last faced on his feet, degrees: his body lies so
   double unmatched_since = -1;
   int64_t hidden = 0;  // records no client sees (the recorder's own data), skipped
   std::vector<HiddenBlock>* hidden_blocks = nullptr;  // where their blocks go (null: nowhere)

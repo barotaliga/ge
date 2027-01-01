@@ -5,6 +5,7 @@
 // ge:skill replay shooter
 #include "shooters_edge/client/demos/demo_players.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <string>
 
@@ -23,7 +24,34 @@ bool hides_modelless(const DemoState& s) {
   return s.module != nullptr && s.module->modelless_is_hidden;
 }
 
+constexpr float kLean = 3;  // a figure leans by this part of where he looks up or down
+
+float half_turn(float deg) { return std::remainder(deg, 360.0f); }
+
+// His view is the frame's own, and he is on his feet.
+bool looks_as_shown(const DemoState& s, int slot, const DemoEntity& e) {
+  const int own = s.format == DemoFormat::single ? s.view_entity - 1 : s.player;
+  return slot == own && !s.intermission && !e.dead && !e.gib && s.stats[kStatHealth] > 0;
+}
+
 }  // namespace
+
+sh::Vec3f player_look(const DemoState& s, int slot, const DemoEntity& e) {
+  if (looks_as_shown(s, slot, e)) return s.angles;
+  sh::Vec3f look = e.angles;
+  if (s.format == DemoFormat::single) look.x = -kLean * half_turn(look.x);
+  if (s.format == DemoFormat::q2) look.x = kLean * half_turn(look.x);
+  return look;
+}
+
+sh::Vec3f player_turn(const DemoState& s, int slot, const DemoEntity& e) {
+  const bool view_sent = s.format == DemoFormat::client || s.format == DemoFormat::multiview;
+  const bool shown = looks_as_shown(s, slot, e);
+  if (!view_sent && !shown) return e.angles;
+  const sh::Vec3f look = shown ? s.angles : e.angles;
+  const float lean = half_turn(look.x) / kLean;
+  return {s.format == DemoFormat::q2 ? lean : -lean, look.y, e.angles.z};
+}
 
 bool player_stands(const DemoState& s, int slot, DemoEntity& e) {
   if (!seated(s, slot)) return false;
