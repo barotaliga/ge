@@ -108,7 +108,7 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
     var leg = 0.0;
     let m = mirror_along(in.rel, down, uv, dist, &leg);
     seen = mix(walls, m.rgb, max(m.a, 0.0) * body.sun.w);
-  } else if (body.view.x > -0.5) {
+  } else if (body.view.x > -0.5 && body.deep.w < 0.5) {
     var hit = 0.0;
     let m = march_scene(in.rel, down, max(0.02 * dist, 0.25), &hit);
     seen = mix(walls, m.rgb, m.a);
@@ -150,7 +150,10 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   let top = normalize(vec3f(-top_sl.x, 1.0, -top_sl.y));
   // OUT THROUGH THE TOP: Snell's window, total internal reflection past it, the rim softened by
   // the slopes the pixel cannot resolve.
-  let refl_top = fresnel_exit_rough(clamp(dot(tin, top), 0.0, 1.0), sqrt(0.5 * top_sl.z));
+  // With no window (WaterQuality::window off) the top mirrors the inside at every angle.
+  let shut = body.c.w > 0.5;
+  let refl_top = select(fresnel_exit_rough(clamp(dot(tin, top), 0.0, 1.0), sqrt(0.5 * top_sl.z)),
+                        vec3f(1.0), shut);
   // The water's own light: its deep colour under the room's light.
   let own = room * body.deep.rgb + body.emission.rgb;
   var above = vec3f(0.0);
@@ -198,15 +201,19 @@ fn fs_underside(in: VertexOut) -> FragmentOut {
   }
   // Past the window the top mirrors the inside: the pool's own walls, marched from the top along
   // the mirrored ray where the screen holds them, fogged over that way too; else the water's own
-  // light (the hall far down through the bottom is lost in the water on the way).
+  // light (the hall far down through the bottom is lost in the water on the way), as everywhere
+  // where the water may not mirror the screen (WaterQuality::screen).
   let through = exp(-body.c.rgb * leg_in);
   var back = own;
-  if (refl_top.r > 0.02) {
+  if (refl_top.r > 0.02 && body.deep.w < 0.5) {
     let rt = reflect(tin, -top);
     var hit = 0.0;
     let m = march_scene(exit_rel, normalize(vec3f(rt.x, min(rt.y, -0.05), rt.z)), 0.25, &hit);
     let fog = exp(-body.c.rgb * hit);
     back = mix(own, m.rgb * fog + own * (1.0 - fog), m.a);
+  }
+  if (shut) {
+    back += shut_light(exit_xz, tin, top, max(length(px), length(py)), room);
   }
   let window = above * (1.0 - refl_top) * (kWaterEta.g * kWaterEta.g) + back * refl_top;
   let inside = window * through + own * (1.0 - through);

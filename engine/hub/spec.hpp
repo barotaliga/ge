@@ -136,6 +136,9 @@ struct HubGame {
                      std::vector<std::string>& names, std::string& error)>
       map_files;
   std::function<bool(std::string_view map)> map_shown;
+  // Whether a match of this game can be played in a page. False (only watched): the Play page and
+  // its form for a visitor's own map leave the game out.
+  bool played_in_page = true;
   // The folders of its install that hold its packs, lower case, in the order it mounts them
   // ("baseq2"): what the Your files page takes of a visitor's own copy (files_page.hpp). Empty: the
   // packs lie in the picked folder itself.

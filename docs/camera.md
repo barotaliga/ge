@@ -176,7 +176,7 @@ cvars bound at the classic defaults (`add_view_camera_cvars`):
 | Steps | on the ground and higher, the eye rises at 80 units a second, never more than 12 behind; otherwise with the body | |
 | Landing | no dip | `v_landdip` 0 |
 | Dead | the view rolled 80 degrees | |
-| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides (Shooter's Edge starts every game at `fov` 110, with `v_rollangle` 0) | `fov` |
+| Lens | 90 degrees horizontal at 4:3, wider screens see more at the sides (Shooter's Edge starts every game at `fov` 110, with `v_rollangle` 0 and `v_bob` 0) | `fov` |
 
 These are the first classic client's defaults; the competitive community's client ships the bob,
 the roll and the kick at 0, which a player gets by setting them so. The `se-view` lab runs the
@@ -222,7 +222,7 @@ Quake II's rules calls it, and its server settings are:
 | What | The rules' view | Server cvars (defaults) |
 | --- | --- | --- |
 | The stride | a clock stepping 0.0625, 0.125 or 0.25 a frame by the ground speed (5..100, to 210, past it), its last step kept in the air, 4 times as fast ducked; its share \|sin(clock × π)\| | |
-| The bob | the share × the speed × `bob_up` lifts the eye (at most 6 units); × `bob_pitch` nods the view, × `bob_roll` sways it (its side flipped each stride; both × 6 ducked) | `bob_up` 0.005, `bob_pitch` 0.002, `bob_roll` 0.002 |
+| The bob | the share × the speed × `bob_up` lifts the eye (at most 6 units); × `bob_pitch` nods the view, × `bob_roll` sways it (its side flipped each stride; both × 6 ducked) | `bob_up` 0.005, `bob_pitch` 0.002, `bob_roll` 0.002 (our servers start at 0: no bob) |
 | The run | the speed along the view × `run_pitch` dips it, across it × `run_roll` rolls it (a strafe right: right side down) | `run_pitch` 0.002, `run_roll` 0.005 (our servers start at 0: no lean) |
 | A blow | the push × 100 / the health, at least half the points (at least 10), at most 50; 0.3 of it rolls the view toward the blow's side and tips it away from its front, fading over 0.5 s | |
 | A fall | a severity of 15 or more tips the view down by half of it (at most 40) and lowers the eye by 0.4 of that, over 0.3 s | |

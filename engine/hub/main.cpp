@@ -184,6 +184,10 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
     } else if (key == "--lock") {
       ok = value == "0" || value == "1";
       out.lock = value == "1" ? 1 : 0;
+    } else if (key == "--lock-maps") {
+      double n = 0;
+      ok = number(value, n) && n >= 0 && n <= 100000;
+      out.lock_maps = static_cast<int>(n);
     } else if (key == "--download") {
       ok = value == "0" || value == "1" || value == "2";
       if (ok) out.download = value[0] - '0';
@@ -351,6 +355,8 @@ std::string hub_help(const HubSpec& spec) {
          "the hub lacks is fetched from them into the viewer's folder (needs --viewer)\n"
          "  --lock=<0|1>              send the game's files locked, the keys only to this hub's "
          "own pages (default 1; it slows copying, it cannot stop it)\n"
+         "  --lock-maps=<n>           how many maps' keys one visitor is given in an hour (default "
+         "40; 0 no limit)\n"
          "  --download=<0|1|2>        what is sent of a game: 0 nothing, 1 everything here "
          "(default), "
          "2 only what lies in --free; the rest from each visitor's own copy of the game\n"
@@ -650,7 +656,11 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   const bool free = o.download != 1;
   several.start(spec, games, o.content, free ? "" : o.viewer, true, free);
   if (free) http.free_dir = o.free;
-  if (o.lock != 0) http.lock = &lock;
+  if (o.lock != 0) {
+    lock.viewer_dir = o.viewer;
+    lock.maps_an_hour = o.lock_maps;
+    http.lock = &lock;
+  }
   if (const std::string line = hub_download_warning(o); !line.empty())
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
   if (!several.list().empty()) http.games = &several;
