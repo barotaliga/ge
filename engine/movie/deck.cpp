@@ -55,13 +55,25 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
   using console::Args;
   using console::Console;
   const auto add = [&](const char* name, const char* help, auto run) {
-    console_.add_command(name, help, [run](Console&, const Args& a) { run(a); });
+    console_.add_command(name, help, [this, run](Console&, const Args& a) {
+      // A script's lines may come before the game has said where its films are.
+      if (!host_.folder || !host_.folder().empty()) return run(a);
+      next_.push_back([run, a] { run(a); });
+    });
+  };
+  // What is made of a film one after the other: asked for while another is made, it comes after.
+  const auto make = [&](const char* name, const char* help, auto run) {
+    add(name, help, [this, run](const Args& a) {
+      if (!busy()) return run(a);
+      next_.push_back([run, a] { run(a); });
+    });
   };
   add("movie_play",
       "<file> [time]: plays a film of the movies folder. Save its text and it goes on "
       "from the same moment.",
       [this](const Args& a) { play(a); });
   add("movie_stop", "Stops the film.", [this](const Args&) {
+    next_.clear();
     if (phase_ == Phase::off) return console_.print("No film is playing.");
     end("Film stopped.");
   });
@@ -76,10 +88,10 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
   });
   add("movie_where", "The film's time and shot, and where the camera is, as a film writes it.",
       [this](const Args&) { where(); });
-  add("movie_save",
-      "<file> [upload|editor|prores] [size] [from] [to]: saves a film as an .mp4 to upload, "
-      "or a lossless .mov for a video editor. Sizes: 1080p60, 4k60, 2560x1440@30.",
-      [this](const Args& a) { save(a); });
+  make("movie_save",
+       "<file> [upload|editor|prores] [size] [from] [to]: saves a film as an .mp4 to upload, "
+       "or a lossless .mov for a video editor. Sizes: 1080p60, 4k60, 2560x1440@30.",
+       [this](const Args& a) { save(a); });
   add("movie_pack", "<file>: the film with its voices, music and models as one .gesz to pass on.",
       [this](const Args& a) { pack(word(a, 1)); });
   add("movie_scene",
@@ -88,38 +100,39 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       [this](const Args& a) { scene(a); });
   add("movie_still", "[time] [size]: a picture of the film as it is now, or at a time.",
       [this](const Args& a) { still_of(a); });
-  add("movie_sheet",
-      "[film] [scene <scene>] [cuts|<n>]: many small pictures on one, each with its "
-      "scene, time and camera. cuts: one at every cut and camera move.",
-      [this](const Args& a) { sheet(a); });
-  add("movie_trace",
-      "[film] [scene <scene>] [from] [to]: where the camera and every model are, picture by "
-      "picture, in a file, and what looks wrong: shakes, jerks, walls, sliding feet.",
-      [this](const Args& a) { trace(a); });
-  add("movie_map",
+  make("movie_sheet",
+       "[film] [scene <scene>] [cuts|<n>]: many small pictures on one, each with its "
+       "scene, time and camera. cuts: one at every cut and camera move.",
+       [this](const Args& a) { sheet(a); });
+  make("movie_trace",
+       "[film] [scene <scene>] [from] [to]: where the camera and every model are, picture by "
+       "picture, in a file, and what looks wrong: shakes, jerks, walls, sliding feet.",
+       [this](const Args& a) { trace(a); });
+  make(
+      "movie_map",
       "[film] [scene <s>]: the map from above and from the side, with everyone's way, the camera's "
       "and where it looks, and the times; a picture a scene and one of the whole film.",
       [this](const Args& a) { map(a); });
-  add("movie_has",
-      "<file> [word]: what the game has for the film: figures and their animations, effects, "
-      "things to hold, fonts, maps, models, sounds, and who is in its recordings and what "
-      "happened when. A word keeps the lines with it.",
-      [this](const Args& a) {
-        if (!word(a, 1).empty()) {
-          begin(a, word(a, 1));
-          has_asked_ = close_after_ = phase_ == Phase::loading;
-          has_about_ = word(a, 2);
-        } else if (plan_) {
-          has("");
-        } else {
-          console_.print("Say which film.");
-        }
-      });
+  make("movie_has",
+       "<file> [word]: what the game has for the film: figures and their animations, effects, "
+       "things to hold, fonts, maps, models, sounds, and who is in its recordings and what "
+       "happened when. A word keeps the lines with it.",
+       [this](const Args& a) {
+         if (!word(a, 1).empty()) {
+           begin(a, word(a, 1));
+           has_asked_ = close_after_ = phase_ == Phase::loading;
+           has_about_ = word(a, 2);
+         } else if (plan_) {
+           has("");
+         } else {
+           console_.print("Say which film.");
+         }
+       });
   add("movie_then", "<command>: runs it once the film, the video or the sheet is done.",
       [this](const Args& a) {
         then_.clear();
         for (size_t i = 1; i < a.words.size(); i++) then_ += (i > 1 ? " " : "") + a.words[i];
-        if (phase_ == Phase::off) done();
+        if (phase_ == Phase::off && next_.empty()) done();
       });
   add("movie_list", "The films in the movies folder.", [this](const Args&) { list(); });
 }
@@ -543,9 +556,15 @@ void MovieDeck::has(const std::string& about) const {
       if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return t;
   };
-  const std::string wanted = lower(about);
+  std::string wanted = lower(about);
+  // A kind may be asked for as one or as many.
+  for (const char* kind : {"figure", "effect", "thing", "font", "map", "model", "sound", "demo"})
+    if (wanted == std::string(kind) + "s") wanted = kind;
+  bool any = false;
   const auto say = [&](const std::string& line) {
-    if (wanted.empty() || lower(line).find(wanted) != line.npos) console_.print(line);
+    if (!wanted.empty() && lower(line).find(wanted) == line.npos) return;
+    any = true;
+    console_.print(line);
   };
   for (const Figure& f : s.figures) {
     std::string line = "figure " + f.name + ":";
@@ -585,6 +604,21 @@ void MovieDeck::has(const std::string& about) const {
     }
     for (const FootageEvent& h : f.events) say(demo + " " + clock(h.at_s) + " " + h.what);
   }
+  if (!wanted.empty() && !any) console_.print("Nothing here has " + about + " in its name.");
+}
+
+bool MovieDeck::busy() const {
+  return save_ || sheet_ || trace_ || map_ || !map_left_.empty() || save_asked_ || sheet_asked_ ||
+         trace_asked_ || map_asked_ || has_asked_;
+}
+
+// The next of what was asked for in a row, once the one before it is done.
+void MovieDeck::go_on() {
+  if (next_.empty() || busy() || (host_.folder && host_.folder().empty())) return;
+  const std::function<void()> run = std::move(next_.front());
+  next_.erase(next_.begin());
+  run();
+  if (next_.empty() && phase_ == Phase::off) done();
 }
 
 void MovieDeck::done() {
@@ -627,7 +661,7 @@ void MovieDeck::end(const std::string& why) {
   look_.take_off();
   if (!why.empty()) console_.print(why);
   if (host_.left) host_.left();
-  if (!starting_) done();
+  if (!starting_ && next_.empty()) done();
 }
 
 void MovieDeck::close() {
@@ -707,6 +741,7 @@ void MovieDeck::stage() {
 
 const Moment* MovieDeck::frame(double dt) {
   std::erase_if(kept_, [&](const Kept& k) { return !k.track->reads(stems()); });
+  go_on();
   if (phase_ == Phase::off) return nullptr;
   if (const std::string why = host_.refuses ? host_.refuses() : ""; !why.empty()) {
     end(why);

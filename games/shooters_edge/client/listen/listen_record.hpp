@@ -110,8 +110,9 @@ struct ListenRecorder {
   // A game module's recording: the server info the level began with (classic remix's `cr_` keys),
   // kept in the replay file's header (`kQ2InfoMeta`) since the game's stream has no place for it.
   std::vector<std::pair<std::string, std::string>> level_info;
-  int entries = 0;           // levels added to the series
-  int64_t total_frames = 0;  // frames of the levels added
+  int entries = 0;                 // levels added to the series
+  std::vector<std::string> ended;  // recordings kept whole since somebody last took these
+  int64_t total_frames = 0;        // frames of the levels added
   // A game module's rules playing: its own recording, kept whole and written as a replay file
   // (`.ged`) at the level's end; null: the multiview form above.
   std::unique_ptr<GameRecording> game;

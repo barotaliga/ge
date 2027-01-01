@@ -125,7 +125,8 @@ static Took take_flag(int argc, char** argv, int& i, Args& a, std::string& why) 
   // Switches.
   for (const auto& [word, field] :
        {std::pair{"hidden", &Args::hidden}, std::pair{"recipes", &Args::recipes},
-        std::pair{"autotrack", &Args::autotrack}, std::pair{"again", &Args::again}})
+        std::pair{"autotrack", &Args::autotrack}, std::pair{"again", &Args::again},
+        std::pair{"embed", &Args::embed}})
     if (!has_value && name == word) {
       a.*field = true;
       return Took::flag;

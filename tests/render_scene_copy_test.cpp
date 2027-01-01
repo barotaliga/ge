@@ -182,6 +182,12 @@ TEST(the_scene_is_copied_only_when_a_box_shows) {
   CHECK(!copied(d, s, 0.5, 40, {round}));
   CHECK(copied(d, s, 0.75, 25, {round}));
   CHECK(!copied(d, s, 0.5, 10, {pool}));
+  // A sea has no edge: it shows past a far wall, and not from behind a near one.
+  const r::ViewBox sea{{-1e12, -60, -1e12}, {1e12, -50, 1e12}, 3};
+  CHECK(!copied(d, s, 0.5, 10, {sea}));
+  CHECK(copied(d, s, 0.25, 0, {sea}));
+  CHECK(copied(d, s, 0.75, 1000, {sea}));
+  CHECK(!copied(d, s, 0.5, 10, {pool}));
   // Outright: the eye beside a box, no box to test, asked for before or after the boxes.
   CHECK(copied(d, s, 1.5, 0.3, {{{100.2, 0, 90}, {110, 8, 110}}}));
   CHECK(copied(d, s, 1.25, 10, {}));

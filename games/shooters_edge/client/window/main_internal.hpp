@@ -89,6 +89,7 @@
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
+#include "shooters_edge/client/demos/picture_jobs.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
 #include "shooters_edge/client/demos/watched_moments.hpp"
@@ -348,6 +349,7 @@ struct MainEarly {
   JoinThen join_then;              // a join waiting for its server's game (main_join.cpp)
   MapPictures map_pictures;        // the picture behind a demo's scores (map_pictures.hpp)
   std::string map_pictures_of;     // the game they are shown for
+  PictureJobs picture_jobs;        // ended recordings given their pictures (picture_jobs.hpp)
   VideoSaver videos;               // demos and moments being saved as videos (video_save.hpp)
   bool demo_folder_asked = false;  // the folder chooser is up for DEMOS
   // The console in the loaded classic game's own letters and background (menu/classic_console.hpp).
