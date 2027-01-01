@@ -198,6 +198,10 @@ TEST(a_q2_match_plays_back_as_every_player_saw_it) {
   CHECK_MSG(seen >= 2 * frames, std::to_string(seen) + " views of a player in play");
 
   std::vector<uint8_t> view;
+  ge::replay::StreamReader opened;
+  CHECK_MSG(ge::replay::read_stream_header(rec.bytes, opened, error), error);
+  CHECK(opened.header.game == "quake2" && g.plays_recording_of("quake2"));
+  CHECK(!g.plays_recording_of("quake3"));
   plays(rec.bytes, 1, 7, view);
   plays(rec.bytes, 0, 7, view);
   // Watched live it is the same recording, but for its end (the broadcast goes on).

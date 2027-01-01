@@ -113,6 +113,7 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   bool held = false;  // this frame the recording stands behind a load (`playback_held`)
   // The demo playing:
   DemoScan scan;
+  int scans = 0;                      // recordings scanned so far: another is on when it changes
   ge::replay::Highlights highlights;  // the tracked player's
   std::vector<ge::ui::PlayBarMarker> markers;
   int marked_for = -2;  // the slot `highlights` was finished for

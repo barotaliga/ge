@@ -372,6 +372,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "names: tables of a menu row's choices (a word and the setting's value), built from the approved tree in docs/menu-modern.md; the names shared are common words for menu lists (style, colour, rate, chat). struct 0.05: no routine and no structure is shared"
+    },
+    {
+      "file": "games/shooters_edge/games/q1/client/q1_page_files.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "names: the paths of pictures, models and sounds inside the player's own game files, which a hub sends to a page so a match can be drawn and heard. The game's content fixes them: a file asked for by another name is not found. Lists of strings apart from any code; struct 0.00, no routine is shared"
     }
   ]
 }

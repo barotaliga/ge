@@ -161,6 +161,7 @@ void DemoScanner::frame(const Demo& d, double now, bool new_level, bool tracks) 
   frame_.frags = s.frags;
   read_shots(s);
   read_told(s);
+  told_.read(s.prints, now, now, out.told);
   for (int k = 0; k < frame_.players; k++) {
     if (!s.players[static_cast<size_t>(k)].present) continue;
     out.players |= 1u << k;

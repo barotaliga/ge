@@ -79,7 +79,7 @@ struct Enhancer::State {
   ce::RunOptions options(const Run& run) const {
     ce::RunOptions how = asked;
     how.whose = run.name;
-    // The browser's picture is silent and lit by the living light: no sounds, no lightmaps.
+    // The browser's picture is lit by the living light: no lightmaps. Its sounds stay as they are.
     how.only = {ce::Stage::pack};
     if (run.pictures) {
       how.only.push_back(ce::Stage::pictures);

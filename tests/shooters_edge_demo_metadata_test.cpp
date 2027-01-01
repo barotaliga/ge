@@ -247,6 +247,31 @@ TEST(who_comes_goes_and_changes_name_is_told) {
   CHECK(md::known(first(d).players).size() == 2);  // a spectator plays no match
 }
 
+TEST(one_who_watches_has_the_last_ping_told_for_him_and_no_one_elses) {
+  const auto ping = [](uint8_t slot, uint8_t ms) {
+    return std::vector<uint8_t>{36, slot, ms, 0};  // updateping
+  };
+  Staged g = duel();
+  g.s.messages.emplace_back(10, cl::match_player(5, 9, "\\name\\looker\\*spectator\\1"));
+  g.s.messages.emplace_back(12, ping(5, 100));
+  g.s.messages.emplace_back(20, ping(5, 110));
+  g.s.messages.emplace_back(40, cl::match_player(5, 9, ""));
+  g.s.messages.emplace_back(50, cl::match_player(5, 11, "\\name\\later\\*spectator\\1"));
+  g.s.messages.emplace_back(60, ping(0, 25));
+  const md::Demo d = read(g.s, "x.mvd");
+  const std::vector<md::Player>& players = md::known(d.players);
+  CHECK(players.size() == 4);
+  int seen = 0;
+  for (const md::Player& p : players) {
+    const std::vector<md::Stretch>& there = md::known(p.present);
+    if (p.name == "looker") seen += there.at(0).ping_ms == 110;
+    if (p.name == "later") seen += !there.at(0).ping_ms;  // the slot's old one is not his
+    if (p.name == "alpha") seen += !there.at(0).ping_ms;  // a player's is in the match
+  }
+  CHECK(seen == 3);
+  CHECK(of(d, first(d), "alpha").ping_ms == 25);
+}
+
 TEST(a_recording_begun_inside_a_match_says_so) {
   Staged g(200);
   g.player("alpha", "red");

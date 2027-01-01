@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <map>
 #include <span>
+#include <utility>
 
 #include "replay/demo_name.hpp"
 #include "replay/series.hpp"
@@ -58,11 +59,9 @@ void sum_teams(DemoBoard& b) {
   std::ranges::stable_sort(b.teams, std::ranges::greater{}, &DemoTeamScore::score);
 }
 
-std::string mode_of(const DemoBoard& b, const DemoState& s) {
-  const auto on = [&](const char* key) { return std::atoi(stated(s, key).c_str()) != 0; };
+// The mode by how the players stand against each other.
+std::string mode_by_sides(const DemoBoard& b) {
   const int players = playing(b.board);
-  if (s.format == DemoFormat::single && players <= 1) return "single";
-  if (on("coop")) return "coop";
   if (!b.board.teamplay) return players == 2 ? "1on1" : players > 2 ? "ffa" : "";
   if (players == 2) return "1on1";
   std::map<std::string, int> sides;
@@ -73,6 +72,12 @@ std::string mode_of(const DemoBoard& b, const DemoState& s) {
   return sides.size() == 2 ? std::to_string(most) + "on" + std::to_string(most) : "teams";
 }
 
+std::string mode_of(const DemoBoard& b, const DemoState& s) {
+  if (s.format == DemoFormat::single && playing(b.board) <= 1) return "single";
+  if (std::atoi(stated(s, "coop").c_str()) != 0) return "coop";
+  return mode_by_sides(b);
+}
+
 }  // namespace
 
 DemoBoard board_now(const DemoState& s) {
@@ -81,6 +86,15 @@ DemoBoard board_now(const DemoState& s) {
   b.title = s.title;
   sum_teams(b);
   if (b.mode.empty()) b.mode = mode_of(b, s);
+  return b;
+}
+
+DemoBoard board_of(const menu::Scoreboard& rows, std::string map) {
+  DemoBoard b;
+  b.board = rows;
+  b.map = std::move(map);
+  sum_teams(b);
+  b.mode = mode_by_sides(b);
   return b;
 }
 

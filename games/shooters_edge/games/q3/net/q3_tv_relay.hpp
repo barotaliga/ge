@@ -16,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooters_edge/games/q3/client/q3_metadata.hpp"
 #include "shooters_edge/games/q3/net/q3_browse.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/games/q3/net/q3_host.hpp"
@@ -29,6 +30,7 @@ namespace shooters_edge::net {
 // What the relay and its node ask of the game.
 struct Q3Relayed : Q3Watched {
   static constexpr const char *kId = "q3", *kTitle = "Quake III Arena";
+  static constexpr std::string_view kRecordedGame = client::kQ3RecordedGame;
   static constexpr std::string_view kHeartbeatWord = kQ3HeartbeatWord, kFollowNext = "follownext",
                                     kEnding = ".dm_68";
   static constexpr const ge::gen3::PackGame& kPacks = kQ3PackGame;

@@ -206,7 +206,6 @@ int seated(const void* g);
 int people(const void* g);
 void rest(void* g, bool resting);
 uint64_t hash(const void* g);
-std::string variant(const void*);
 void fill_status(const void* g, ge::net::Status& st);
 std::string rule_now(const void* g, const char* name);
 bool serve(void* g, ge::net::Transport& port, std::string& error);
