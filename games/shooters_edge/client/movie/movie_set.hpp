@@ -83,13 +83,20 @@ class MovieSet {
               const Trace& clear);
   void gibs(const FilmFigure& f, const ge::movie::ActorMoment& a, const ToldDeath& death,
             const ge::shooter::Vec3f& place, const Trace& clear);
-  void missile(const std::string& name, int bits, const ge::core::Vec3& from,
-               const ge::core::Vec3& to, double share, int id);
+  void missile(const std::string& name, int bits, const ge::core::Vec3& at,
+               const ge::core::Vec3& vel, int id);
   DemoEntity& entity(int id);
+  void find_taken(const ge::movie::Plan& plan);
 
+  // A thing of the map somebody in the film walks over, and when (film seconds).
+  struct Taken {
+    size_t entity = 0;
+    double at_s = 0;
+  };
   const ReadCast& cast_;
   DemoState level_, now_;
   FilmScene scene_;  // for a game that puts it into the frame itself
+  std::vector<Taken> taken_;
   FilmGibs gibs_;
   int gib_ = 0;  // this frame's pieces so far
   bool bodies_ = true;

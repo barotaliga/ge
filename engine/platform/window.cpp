@@ -51,7 +51,7 @@ struct FolderPick {
 struct PointerHold {
   bool unwanted = false;
   bool hidden = false;
-  PointerPlace was;  // where it was when the look took the mouse
+  PointerPlace was;  // where it was on the screens when the look took the mouse
 };
 
 struct Window::Impl {
@@ -107,25 +107,31 @@ SDL_Cursor* cursor_of(SDL_Window* window, const ui::PointerPicture& picture) {
   return cursor;
 }
 
-// The pointer's place in the window, asked of the system: it may never have moved since the window
-// opened under it. Outside the window's own area (the title bar too), the place is outside.
-PointerPlace pointer_place(SDL_Window* window) {
-  float x = 0, y = 0;
+// The pointer's place on the screens, asked of the system: it may never have moved since the window
+// opened under it.
+PointerPlace pointer_on_screen() {
+  PointerPlace at;
+  SDL_GetGlobalMouseState(&at.x, &at.y);
+  return at;
+}
+
+// A place on the screens as one in the window where it stands now; outside the window's own area
+// (the title bar too), the place is outside.
+PointerPlace place_in(SDL_Window* window, const PointerPlace& on_screen) {
   int left = 0, top = 0;
-  SDL_GetGlobalMouseState(&x, &y);
   if (!SDL_GetWindowPosition(window, &left, &top)) return {};
-  return {x - static_cast<float>(left), y - static_cast<float>(top)};
+  return {on_screen.x - static_cast<float>(left), on_screen.y - static_cast<float>(top)};
 }
 
 // While the look holds the mouse, SDL adds its motion up into the place it will put the pointer
 // back at (from 0,0 when it never saw the pointer move). Warping then moves no pointer and sends
 // no motion: it only sets that place. Every pump, since SDL lets go by itself when another program
-// comes to the front.
+// comes to the front, and the window may have moved or covered the screen since the look began.
 void keep_pointer_home(SDL_Window* window, const PointerHold& hold) {
   if (!SDL_GetWindowRelativeMouseMode(window) || SDL_GetKeyboardFocus() != window) return;
   int width = 0, height = 0;
   if (!SDL_GetWindowSize(window, &width, &height)) return;
-  const PointerPlace home = pointer_home(hold.was, width, height);
+  const PointerPlace home = pointer_home(place_in(window, hold.was), width, height);
   SDL_WarpMouseInWindow(window, home.x, home.y);
 }
 
@@ -154,7 +160,7 @@ bool app_active() {
 bool pointer_over(SDL_Window* window) {
   int width = 0, height = 0;
   if (!SDL_GetWindowSize(window, &width, &height)) return false;
-  const PointerPlace at = pointer_place(window);
+  const PointerPlace at = place_in(window, pointer_on_screen());
   return at.x >= 0 && at.y >= 0 && at.x < static_cast<float>(width) &&
          at.y < static_cast<float>(height);
 }
@@ -382,7 +388,7 @@ void set_relative_mouse(Window& window, bool on, bool raw) {
   // (the window not yet given the keys) it never reaches a screen corner (macOS's hot corners).
   SDL_Window* w = window.impl_->window;
   PointerHold& hold = window.impl_->pointer;
-  if (on && !SDL_GetWindowRelativeMouseMode(w)) hold.was = pointer_place(w);
+  if (on && !SDL_GetWindowRelativeMouseMode(w)) hold.was = pointer_on_screen();
   if (!on) keep_pointer_home(w, hold);
   SDL_SetWindowMouseGrab(w, on);
   SDL_SetWindowRelativeMouseMode(w, on);
@@ -416,7 +422,7 @@ bool pointer_shown(const Window& window) {
 }
 
 void pointer_in_window(const Window& window, float& x, float& y) {
-  const PointerPlace at = pointer_place(window.impl_->window);
+  const PointerPlace at = place_in(window.impl_->window, pointer_on_screen());
   x = at.x, y = at.y;
 }
 

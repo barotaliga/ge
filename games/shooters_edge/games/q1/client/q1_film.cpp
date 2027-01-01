@@ -6,6 +6,7 @@
 // ge:keywords q1 film cast q1_film_cast movie figures monsters rocket grenade explosion
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_movie_set_test.cpp
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,18 @@ std::string stem(std::string_view model) {
   return std::string(file.substr(0, file.rfind('.')));
 }
 
+constexpr std::string_view kChthon = "progs/boss.mdl";
+
+// What lies about for a player to take: the boxes, the runes, and what is worn or held.
+bool taken(std::string_view model) {
+  constexpr std::string_view kBegins[] = {"maps/b_",        "progs/end",      "progs/g_",
+                                          "progs/armor",    "progs/quaddama", "progs/invulner",
+                                          "progs/invisibl", "progs/suit.mdl", "progs/backpack",
+                                          "progs/w_",       "progs/b_",       "progs/m_"};
+  return std::any_of(std::begin(kBegins), std::end(kBegins),
+                     [&](std::string_view b) { return model.starts_with(b); });
+}
+
 // What a figure is blown into: its head and three pieces, thrown as the rules throw those of one
 // killed by a blast.
 std::vector<FilmPiece> pieces(const FilmFigure& f, uint32_t seed) {
@@ -46,9 +59,18 @@ std::vector<FilmPiece> pieces(const FilmFigure& f, uint32_t seed) {
   const ge::classic::Q1MonsterKind* kind = nullptr;
   for (const ge::classic::Q1MonsterKind& k : ge::classic::kQ1Monsters)
     if (!f.player && k.model == f.model && kind == nullptr) kind = &k;
+  std::vector<FilmPiece> out;
+  // Chthon is four men high: his own flesh flies, no head of his among it.
+  if (f.model == kChthon)
+    for (int n = 0; n < 9; n++)
+      out.push_back({.model = std::string(gibs::kPieces[n % 3]),
+                     .offset = {0, 0, static_cast<float>(40 + 20 * n)},
+                     .velocity = gibs::speed_of(2 * kBlownTo, roll),
+                     .spin = gibs::spin_of(roll),
+                     .bounces = true});
+  if (!out.empty()) return out;
   if (!f.player && (kind == nullptr || kind->gib <= ge::classic::kQ1NeverGibbed)) return {};
   if (kind != nullptr) head = kind->head;
-  std::vector<FilmPiece> out;
   if (!head.empty())
     out.push_back({.model = head,
                    .offset = {0, 0, -gibs::kHeadDrop + 8},
@@ -97,7 +119,19 @@ void q1_film_cast(FilmCast& cast) {
          .hi = {k.maxs[0], k.maxs[1], k.maxs[2]},
          .torn = k.gib_noise.empty() ? "player/udeath.wav" : k.gib_noise.data()});
   }
+  // Chthon, who is no kind of the roster: he stands where he rose, in the lava to his waist.
+  cast.figures.push_back({.name = "chthon",
+                          .model = std::string(kChthon),
+                          .walk = 40,
+                          .run = 40,
+                          .attack_frame = 57,
+                          .eyes = 212,
+                          .idle = "walk",
+                          .lo = {-128, -128, -24},
+                          .hi = {128, 128, 256},
+                          .torn = "boss1/death.wav"});
   cast.pieces = &pieces;
+  cast.taken = &taken;
   const DemoEffect blast = effect(DemoEffectKind::explosion, 3);
   const auto pellets = [](int n) { return effect(DemoEffectKind::gunshot, 2, n); };
   cast.shots = {
@@ -136,6 +170,16 @@ void q1_film_cast(FilmCast& cast) {
        .beam = true,
        .sound = "weapons/lstart.wav"},
   };
+  // Two balls, one from each hand, as the lava in it is at its most (q1_creature_moves.hpp).
+  cast.shots.push_back({.name = "lavaball",
+                        .clip = "attack",
+                        .missile = "progs/lavaball.mdl",
+                        .speed = 600,
+                        .lands = blast,
+                        .sound = "boss1/throw.wav",
+                        .lands_sound = "weapons/r_exp3.wav",
+                        .thrown = {{.at_s = 0.75, .from = {60, -130, 360}},
+                                   {.at_s = 1.85, .from = {50, 165, 325}}}});
   cast.effects = {
       {.name = "explosion", .shows = blast, .sound = "weapons/r_exp3.wav"},
       {.name = "blood", .shows = effect(DemoEffectKind::blood, 12, 6)},
@@ -146,6 +190,7 @@ void q1_film_cast(FilmCast& cast) {
        .sound = "misc/r_tele1.wav"},
       {.name = "lava", .seconds = 2, .shows = effect(DemoEffectKind::lava, 10)},
       {.name = "rocket", .speed = 1000, .missile = "progs/missile.mdl"},
+      {.name = "lavaball", .speed = 600, .missile = "progs/lavaball.mdl"},
       {.name = "grenade", .speed = 600, .missile = "progs/grenade.mdl"},
       {.name = "nail", .speed = 1000, .missile = "progs/spike.mdl"},
   };

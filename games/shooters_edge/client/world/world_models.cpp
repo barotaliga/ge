@@ -359,6 +359,8 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   m.fallen = {};
   m.fallen.pool = std::move(read.fallen);
   place_fallen_pool(morphs, m.fallen.pool);
+  m.talking = std::move(read.talking);
+  place_talk_pool(morphs, m.talking);
   m.shapes.clear();
   m.shapes.reserve(morphs.size());
   for (gr::MorphModel& mm : morphs) {
@@ -371,6 +373,10 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   for (size_t i = 0; m.fallen.pool.there() && i < size_t(kFallenPlaces) * 2; i++) {
     const size_t model = m.fallen.pool.first + i;  // empty until a body lies there
     m.shapes[model].indices.clear();
+    if (model < m.morph.index_counts.size()) m.morph.index_counts[model] = 0;
+  }
+  for (size_t i = 0; m.talking.there() && i < size_t(kTalkingPlaces); i++) {
+    const size_t model = m.talking.first + i;
     if (model < m.morph.index_counts.size()) m.morph.index_counts[model] = 0;
   }
   if (!frames.empty()) {
@@ -565,6 +571,13 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     } else {
       g.last = last == m.last_pose.end() || p.warp.shown < 1 ? g.now : last->second;
     }
+    const TalkMesh* const face = p.talks >= 0 ? &m.talking.mesh[size_t(p.talks)] : nullptr;
+    if (face != nullptr) {  // in the skin of the figure it is, posed already
+      g.model = m.talking.first + uint32_t(p.talks);
+      g.now.frame_a = g.now.frame_b = face->now;
+      g.last.frame_a = g.last.frame_b = face->last;
+      g.now.blend = g.last.blend = 0;
+    }
     g.warp = p.warp;
     g.alpha = p.alpha;
     g.cut = p.cut;
@@ -600,6 +613,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.model = k.unarmed + (g.model - k.first);
     }
     if (fallen != nullptr && g.skin == gr::kOwnSkin) g.skin = m.fallen.looks[size_t(p.fallen)].rest;
+    if (face != nullptr && g.skin == gr::kOwnSkin) g.skin = face->rest;
     if (worn.file != Worn::kNoFile) g.slot = worn_slot(d, m, worn.file);
     if (k.figure || !k.carried.empty()) {  // Quake II's skins wear their own colours
       g.tint[0] = models::kShirtRow;
