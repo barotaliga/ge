@@ -150,6 +150,7 @@ enum class EventKind : uint8_t {
   move,          // one move to run
   command,       // a command for the game (`text`)
   dropped,       // it left or was dropped; `text` says why
+  tail,          // what an active client of ours said behind a message's end (`text`, tail.hpp)
 };
 
 template <class G>
@@ -224,6 +225,9 @@ struct ServerSlot {
   typename G::Command last_move = {};
   std::array<SentFrame<typename G::Records>, kSnapshotBackup> frames;
   int64_t entities_sent = 0;
+  // Parts that go behind its next snapshot (tail.hpp): its owner's to fill, for a client that said
+  // it reads them.
+  std::vector<uint8_t> tail;
   std::deque<std::vector<uint8_t>> waiting;  // messages behind one still going out in pieces
 
   uint64_t messages_in = 0, moves_in = 0, snapshots_whole = 0, snapshots_delta = 0, game_states = 0,

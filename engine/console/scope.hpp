@@ -49,6 +49,9 @@ struct ScopePart {
 std::vector<ScopePart> scope_parts(std::string_view text);
 // False when nothing in `text` can be a scope: nearly every file, told without reading it closely.
 bool may_have_scopes(std::string_view text);
+// Where a new line for everybody may be added at the end: before a scope with no braces, whose
+// lines run to the end of the file.
+size_t end_for_all(std::string_view text);
 
 // `text` with each command as `change` gives it back ("": taken out) and the scopes' own words
 // gone, every line on the line it was.

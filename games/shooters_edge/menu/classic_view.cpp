@@ -110,6 +110,27 @@ namespace {
 
 bool drawn(const ui::Item& it) { return !(it.kind == ui::ItemKind::back && it.disabled); }
 
+// A page that is a question in its box.
+bool boxed(std::string_view page) {
+  return page == "quit" || page == "newgame" || page == kQuestionBox;
+}
+
+// A window's question in the quit question's box (question_page.hpp): as wide and as tall as its
+// lines need, never smaller than a quit joke's, about the middle of the screen.
+ClassicQuestion box_of(const ui::Page& page) {
+  size_t widest = 24;
+  int lines = 0;
+  for (const ui::Item& it : page.items) {
+    if (it.kind != ui::ItemKind::label || it.id == "gap") continue;
+    widest = std::max(widest, it.text.size());
+    lines++;
+  }
+  ClassicQuestion q{.columns = static_cast<int>((widest + 1) / 2 * 2), .lines = lines, .gap = 16};
+  q.x = std::floor((kScreenW - 8 * static_cast<float>(q.columns + 2)) / 2);
+  q.y = std::max(8.0f, 76 - 4 * static_cast<float>(lines - 4));
+  return q;
+}
+
 // The game's box when `page` is the quit page asking a question of several lines (a label of
 // several lines), else null.
 const ClassicQuestion* question_of(const ClassicPages* pages, const ui::Page& page) {
@@ -223,7 +244,7 @@ void scroll_rows(const ui::Page& page, ClassicLayout& l, float bottom) {
 
 ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int width, int height) {
   const ui::Page& page = menu.top();
-  const bool asks = page.id == "quit" || page.id == "newgame";
+  const bool asks = boxed(page.id);
   const auto apart = [&art](const ui::Item& it, float row) {  // a heading stands apart
     return art.modern && heading_row(it) && row > kRowTop ? 4.0f : 0.0f;
   };
@@ -238,11 +259,17 @@ ClassicLayout layout_classic(const ui::Menu& menu, const ClassicArt& art, int wi
   l.modern = art.modern;
   const bool quit = asks;  // a question in its box
   const ClassicQuestion* q = question_of(art.pages, page);
-  float row = q != nullptr ? q->y + 8 : quit ? 84 : kRowTop;
+  const bool window_asks = page.id == kQuestionBox;
+  const ClassicQuestion box = window_asks ? box_of(page) : ClassicQuestion{};
+  float row = window_asks ? box.y + 8 : q != nullptr ? q->y + 8 : quit ? 84 : kRowTop;
   for (size_t i = 0; i < page.items.size(); i++) {
     const ui::Item& it = page.items[i];
     if (!drawn(it) || !menu.shown(page, i)) continue;
-    row += apart(it, row);
+    if (window_asks && it.id == "gap") {  // the answers stand under the box
+      row += box.gap;
+      continue;
+    }
+    if (!asks) row += apart(it, row);
     l.items[i] = {l.x + 16 * l.scale, l.y + row * l.scale, (kScreenW - 32) * l.scale, 8 * l.scale};
     row += 8;
     // The game's quit question of several lines: its lines in the box, the answers `gap` under.
@@ -326,6 +353,7 @@ SetupFigureBox setup_figure_box(const ui::Page& page, const ClassicLayout& l,
 }
 
 void classic_title(const ClassicPen& pen, const ClassicTitle& t) {
+  if (t.page == kQuestionBox) return;  // the box alone
   if (pen.art.pages != nullptr && pen.art.pages->title != nullptr)
     pen.art.pages->title(pen, t);
   else
@@ -342,8 +370,7 @@ void classic_shell_title(const ClassicPen& pen, const ClassicTitle& t) {
     pen.big_text(t.words, std::floor((kScreenW - 16 * static_cast<float>(t.words.size())) / 2), 6);
     return;
   }
-  if (t.page == "quit" || t.page == "newgame" || t.words.empty())
-    return;  // the question in its box
+  if (boxed(t.page) || t.words.empty()) return;  // the question in its box
   const std::string s = sentence(t.words);
   pen.text(s, std::floor((kScreenW - 8 * static_cast<float>(s.size())) / 2), 12, true);
 }
@@ -360,7 +387,10 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
   const ClassicQuestion* question = question_of(art.pages, page);
   if (question != nullptr) {
     pen.box(question->x, question->y, question->columns, question->lines);  // the game's own box
-  } else if (page.id == "quit" || page.id == "newgame") {
+  } else if (page.id == kQuestionBox) {
+    const ClassicQuestion box = box_of(page);
+    pen.box(box.x, box.y, box.columns, box.lines);
+  } else if (boxed(page.id)) {
     pen.box(56, 68, 24, 5);
   }
   // The setup page's figure in the shirt and pants its rows hold now, in its box under the rows.
@@ -393,6 +423,11 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
         }
         continue;
       }
+      if (page.id == kQuestionBox) {  // as a quit joke's lines, gold
+        pen.text(it.text, std::floor((kScreenW - 8 * static_cast<float>(it.text.size())) / 2), y,
+                 true);
+        continue;
+      }
       // The window's question names folders: their letters stand as they are.
       const std::string s = QuestionPage::owns(page.id) ? it.text : sentence(it.text);
       if (l.modern) {  // a heading over the names' column, in the other letters
@@ -418,7 +453,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       continue;
     }
     if (const size_t most = label_chars(l, cols.label_end); label.size() > most) label.resize(most);
-    if (page.id == "quit" || page.id == "newgame") {
+    if (boxed(page.id)) {
       // The answers centred in the box, the cursor before the focused one.
       const float x = std::floor((kScreenW - 8 * static_cast<float>(label.size())) / 2);
       pen.text(label, x, y, true, alpha);
@@ -454,7 +489,7 @@ void draw_classic(ui::DrawList& dl, const ui::Menu& menu, const ClassicArt& art,
       pen.glyph(static_cast<uint8_t>(12 + (static_cast<int>(std::floor(t * 4)) & 1)), cols.cursor_x,
                 y);
   }
-  if (!l.modern || page.id == "quit" || page.id == "newgame") return;
+  if (!l.modern || boxed(page.id)) return;
   // The line about the focused row, on the screen's foot.
   float y = kModernFoot + l.more_down + 3;
   for (const std::string& line : hint_lines(page, line_chars(l))) {

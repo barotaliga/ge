@@ -721,6 +721,12 @@ LAB=se-demo ARGS="--file=<demo>"` reads any demo without a GPU and draws every p
 from above and his health over the clock, with a table of who played (`--track=<slot>` picks
 the view).
 
+A server whose levels may hold more than 2048 entities records in a **wide form** (the players are
+entities like any other, and what did not change is not written). It is made the classic form as it is
+read, from a file, a relay or a server's stream (`games/q1/net/qw_wide.hpp`), so nothing after that
+knows of it. What the classic form has no room for is left out: entities from 2048 up, and an
+entity's size, glow and tags.
+
 **Smooth at any rate.** A played demo is drawn between its last two frames: the playback reads a
 frame once its clock passes the one before, and each picture places the players, the entities and
 the eye between the two by the time that passed, angles turned the shortest way round
@@ -811,7 +817,8 @@ them. The files go in the game folder's `videos/`, named for the demo and the mo
 - What is no file as it is watched (a broadcast, one recording of a series) is written to the
   system's temporary folder first and removed after.
 
-**From the command line.** `-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
+**From the command line.** `secli demos video` is the short way (docs/gamecli.md § Demos). Under it,
+`-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
 opens (`client/demos/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
 `--fps=N` pictures a second (video.cfg's 60 by default; 30, 24, 25 or any rate over 0, fractions too), each
 picture drawn offscreen on the GPU by the window's own world frame: the map

@@ -6,24 +6,15 @@
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 
+#include "shooters_edge/classic/glyph_caption.hpp"
+
 #include <utility>
 
 namespace shooters_edge::client {
 
 namespace gr = ge::replay;
 
-std::string shown_name(std::string_view name) {
-  std::string out;
-  for (size_t i = 0; i < name.size(); ++i) {
-    if (name[i] == '^' && i + 1 < name.size()) {  // a colour mark (two carets: one shown)
-      if (name[++i] == '^') out += '^';
-      continue;
-    }
-    const char a = static_cast<char>(static_cast<unsigned char>(name[i]) & 0x7f);  // coloured half
-    if (a >= 32 && a < 127) out += a;
-  }
-  return out;
-}
+std::string shown_name(std::string_view name) { return ge::classic::plain_text(name); }
 
 std::string player_name(const std::array<std::string, 32>& names, int slot) {
   std::string out;

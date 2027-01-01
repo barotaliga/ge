@@ -51,7 +51,9 @@ constexpr Command kEngine[] = {
     {"settings get", "<name>", "one setting: its value, default, range, tier and help",
      "settings get sensitivity", "engine", cmd_settings_get},
     {"settings set", "<name> <value>...",
-     "a player's setting, or several, changed in the config the game reads at its next start",
+     "a player's setting, or several, changed in the config the game reads at its next start, "
+     "which "
+     "this finds itself (config set --path=<file> changes any file)",
      "settings set sensitivity 4.5", "engine", cmd_settings_set},
     {"settings reset", "<name>", "a player's setting back to its default",
      "settings reset sensitivity", "engine", cmd_settings_reset},
@@ -81,10 +83,24 @@ constexpr Command kEngine[] = {
      "config use duel", "engine", cmd_config_use},
     {"config bind", "<key> [<command>]",
      "a key bound in the config, the rest of it as it was (\"\": to nothing; --remove: the "
-     "game's default again); without a command, what it runs",
+     "game's default again); without a command, what it runs; the config is found by itself "
+     "(config "
+     "set --path=<file> changes any file)",
      "config bind mouse2 \"+jump\"", "engine", cmd_config_bind},
     {"config alias", "<name> [<body>]", "an alias made in the config (--remove: taken out)",
      "config alias zoom \"fov 30\"", "engine", cmd_config_alias},
+    {"config get", "[<name>...]",
+     "what any config file says itself, a player's or a server's, at --path=<file>: each name's "
+     "value and line, or everything in its order",
+     "config get --path=server.cfg timelimit fraglimit", "engine", cmd_config_get},
+    {"config set", "[<name> <value>...]",
+     "values changed in any config file, at --path=<file>, each where it stands and the rest as it "
+     "was; many at once with --from=<file>, or --from=- for the standard input; all or none "
+     "(settings set finds the player's own config itself)",
+     "config set --path=server.cfg timelimit 10 --dry-run", "engine", cmd_config_set},
+    {"config remove", "[<name>...]",
+     "the lines that set these taken out of any config file, at --path=<file>",
+     "config remove --path=server.cfg fraglimit", "engine", cmd_config_remove},
     {"config backups", "", "the configs as they were before each change made here, newest first",
      "config backups", "engine", cmd_config_backups},
     {"config restore", "<id>", "a config put back as a backup has it",
@@ -272,6 +288,8 @@ const std::vector<Flag> kChangeFlags = {
     {"file", "<config>",
      "this config instead: a named one, autoexec, or a path (made when it is not there)"},
     {"while-running", "", "also while the game runs, which may write over it when it quits"}};
+const Flag kFile = {"path", "<file>",
+                    "the config file, wherever it is, from the folder you are in"};
 const Flag kOneGame = {"one-game", "",
                        "for the game picked only (every game reads the player's config otherwise)"};
 // Whose settings (sides.hpp): every `settings` and `config` command takes these.
@@ -344,6 +362,23 @@ const std::vector<CommandFlags>& flag_table() {
              kArgs})},
       {"config alias", with(kChangeFlags, {{"remove", "", "the alias taken out"}, kOneGame})},
       {"config restore", {kChangeFlags[1]}},
+      {"config get", {kFile, kOneGame}},
+      {"config set",
+       {kFile,
+        {"from", "<file|->",
+         "config lines to take in: a name and a value, set, seta, bind, alias; - reads them from "
+         "the standard input (names on the command line go over them)"},
+        {"dry-run", "", "say each value as it is and as it would be, write nothing"},
+        {"create", "", "make the file when it is not there"},
+        {"force", "", "also a value the setting does not take"},
+        kOneGame,
+        kChangeFlags[1]}},
+      {"config remove",
+       {kFile,
+        {"from", "<file|->", "the names, one a line; - reads them from the standard input"},
+        {"dry-run", "", "say what would go, write nothing"},
+        kOneGame,
+        kChangeFlags[1]}},
       {"settings format",
        {{"comments", "", "each setting's one sentence of help above it"},
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
@@ -537,6 +572,38 @@ bool scoped(std::string_view command) {
   return command.starts_with("settings ") || command.starts_with("config ") || of_a_server(command);
 }
 
+// `--path x` read as `--path=x`: a flag that takes a value and was given none has the word after
+// it, which was read as one of the command's own.
+void take_next_words(Ctx& ctx, const std::vector<std::string>& args) {
+  std::vector<Flag> flags = flags_of(ctx.spec, ctx.command);
+  flags.insert(flags.end(), std::begin(kCommon), std::end(kCommon));
+  flags.insert(flags.end(), ctx.spec.flags.begin(), ctx.spec.flags.end());
+  for (size_t k = 0; k + 1 < args.size() && args[k] != "--"; ++k) {
+    const std::string &a = args[k], &word = args[k + 1];
+    if (a.size() < 3 || !a.starts_with("--") || a.find('=') != a.npos || word.starts_with("--"))
+      continue;
+    const std::string name = a.substr(2);
+    const bool takes = std::any_of(flags.begin(), flags.end(), [&](const Flag& f) {
+      return name == f.name && f.value[0] != '\0';
+    });
+    if (!takes) continue;
+    // The word is the command's own by its place: as many of them come after it here as there.
+    size_t after = 0;
+    bool rest = false;
+    for (size_t j = k + 2; j < args.size(); ++j) {
+      if (!rest && args[j] == "--")
+        rest = true;
+      else if (rest || args[j].size() <= 2 || !args[j].starts_with("--"))
+        ++after;
+    }
+    if (after >= ctx.words.size()) continue;  // one of the command's name, or taken already
+    const size_t at = ctx.words.size() - 1 - after;
+    if (ctx.words[at] != word) continue;
+    ctx.words.erase(ctx.words.begin() + static_cast<long>(at));
+    ctx.flags[name] = word;
+  }
+}
+
 }  // namespace
 
 std::span<const Command> engine_commands() { return kEngine; }
@@ -560,12 +627,15 @@ bool try_places(Ctx& ctx) {
   if (!ctx.locate_error.empty()) return false;
   Places p;
   std::string error;
-  if (ctx.spec.locate != nullptr && !ctx.spec.locate(ctx, p, error)) {
+  const bool found = ctx.spec.locate == nullptr || ctx.spec.locate(ctx, p, error);
+  const std::string prefs = prefs_dir(ctx.spec.prefs_org, ctx.spec.prefs_app);
+  if (p.state.empty()) p.state = prefs.empty() ? "cli" : (fs::path(prefs) / "cli").string();
+  if (!found) {
+    // The CLI's own notes and backups have their place with no game there too.
+    ctx.places.state = ctx.has("state") ? ctx.flag("state") : p.state;
     ctx.locate_error = error;
     return false;
   }
-  const std::string prefs = prefs_dir(ctx.spec.prefs_org, ctx.spec.prefs_app);
-  if (p.state.empty()) p.state = prefs.empty() ? "cli" : (fs::path(prefs) / "cli").string();
   if (p.logs.empty()) p.logs = prefs.empty() ? "logs" : (fs::path(prefs) / "logs").string();
   if (p.settings.empty()) p.settings = prefs.empty() ? "." : prefs;
   if (ctx.has("settings")) p.settings = ctx.flag("settings");
@@ -782,6 +852,8 @@ int run(const Spec& spec, const std::vector<std::string>& args, std::string& out
     }
   }
   ctx.json = ctx.has("json");
+  // `<command> --help` asks as `help <command>` does.
+  if (ctx.flags.erase("help") > 0) words.insert(words.begin(), "help");
   if (words.empty()) words.push_back("help");
   const Command* c = nullptr;
   size_t used = 0;
@@ -796,6 +868,7 @@ int run(const Spec& spec, const std::vector<std::string>& args, std::string& out
   }
   ctx.command = c->name;
   ctx.words.assign(words.begin() + static_cast<long>(used), words.end());
+  take_next_words(ctx, args);
   // Every flag must be one this command or every command takes: a typo is said, not ignored.
   for (const auto& [name, value] : ctx.flags) {
     bool known = false;

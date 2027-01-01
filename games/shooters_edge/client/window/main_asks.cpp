@@ -205,6 +205,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   videos_frame(r, t);
   stream_frame(r);
   data_frame(r);
+  packing_frame(r);
   discord_frame(r, static_cast<int64_t>(ge::platform::now_ns() / 1000));
   join_frame(r);
   // SELECT GAME: a game's install opened at once, or the folder chooser to find one.
@@ -375,7 +376,11 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
     const bool started = cl::timedemo_start(files, bench_ask, bench, error, adapter);
     for (const std::string& line : bench.tries) console.print(line);
     if (!started) {
-      console.print(cl::demo_asked_by(for_attract, play_ask) + error);
+      // Packed by a program whose files are not here: asked once whether to fetch them.
+      if (play_ask && !for_attract && !quit_after && bench.needs != nullptr)
+        ask_packing(r, *bench.needs, bench_ask, r.early.with_ask);
+      else
+        console.print(cl::demo_asked_by(for_attract, play_ask) + error);
       // None of the game's recordings plays: the title's night, the first map loading behind.
       if (for_attract && next_map.empty() && !listen.map) next_map = game_content.first_map;
       if (std::exchange(demo_hold, false) && !game_start.loading) con_view.set_full(false);

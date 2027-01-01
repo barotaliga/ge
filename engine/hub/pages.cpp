@@ -106,6 +106,7 @@ std::string nav(const HubSpec& spec, const char* on) {
   };
   return "<header><a class=\"brand\" href=\"/\">" + html_escape(spec.game) + "</a><nav>" +
          link("/", "Servers") + link("/players", "Players") + link("/demos", "Demos") +
+         (spec.movies ? link("/movies", "Movies") : std::string()) +
          (spec.stats
               ? link("/leaders", "Leaders") + link("/rivals", "Rivals") + link("/ladder", "Ladder")
               : std::string()) +
