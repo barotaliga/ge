@@ -251,7 +251,7 @@ A key already in use says which row it is taken from, and asks.
 | Name | Values | Setting | Mode |
 |---|---|---|---|
 | Always Run | Off, On | `cl_run` | S |
-| Crouch, Walk, Zoom | Hold, Toggle | new | S |
+| Crouch (not in Quake), Walk, Zoom | Hold, Toggle | `cl_crouch_toggle`, `cl_walk_toggle`, `cl_zoom_toggle` | S |
 
 ### 3.5 Game
 
@@ -335,7 +335,7 @@ The game stands behind the page, so each change is seen at once.
 | Speed | Off, On | `scr_showspeed` | A | Q QW, others new |
 | Clock | Off, Time of Day, Match | `scr_clock`; W `cg_drawTimer`, off or on | S | |
 | Connection | Off, If Poor, Always | `scr_netgraph` ("If Poor" new); W `cg_lagometer`, off or on | S | |
-| Hit Marker | Off, Mark, Mark and Sound | `cl_hit_markers` | S | Q2, others new |
+| Hit Marker | Off, Mark, Mark and Sound | `cl_hit_markers` | S | not W yet |
 | Kill Feed | Off, 1 to 8 lines | `hud_fragfeed_lines`; W `cg_drawNotifyText`, off or on | S | |
 | Chat Lines | Off, 1 to 8 | `scr_chathud`, `_lines`; W `cg_teamChatHeight` | S | |
 | Teammates | Off, Top, Bottom; W: Off, Names, With Places | `cg_drawteamoverlay` and each game's | S | team modes |
@@ -373,7 +373,7 @@ A large preview stands at the top, over a bright and a dark background.
 | Taunts | Off, On | `cg_noTaunt`, reversed | A | W, multiplayer |
 | Voice Calls | Off, Sound, Sound and Text | `cg_noVoiceChats`, `cg_noVoiceText`, reversed | S | W, multiplayer |
 | Quick Chat Keys | Letters, Numbers | `cg_quickMessageAlt` | A | W, multiplayer |
-| Voice From | All, Team, Friends, Nobody | new | S | |
+| Voice From | All, Team, Friends, Nobody | `cl_voice_from` | S | |
 | Mute List | names | `ignore` command | A | |
 | Discord | Off, Show, Show and Join | `cl_discord` | S | |
 | Hide My Name | Off, On | `cl_anonymous` | A | Q3 W |
@@ -530,7 +530,7 @@ They leave the modern menu. Those marked * keep working in the console.
 | Mute everyone, the enemy team, or all but friends | shooter module | M192 |
 | Brightness page with a test picture | engine menu (`ui/brightness.hpp`) | M193 |
 | Connection warning only when it is poor | engine HUD | M194 |
-| Hit marker in every game | shooter module | M195, off under rulesets that forbid it |
+| Hit marker in every game | shooter module | built but for W (M195), off under rulesets that forbid it |
 | Sound profile (Natural, Crisp, Smooth) | engine sound | later |
 | Music volume by moment (menu, match, last minute) | classic layer | later |
 | Extra buffering for bad connections | engine network | later |

@@ -99,6 +99,19 @@ void blow_push(A& q, int32_t targ, int32_t inflictor, float damage) {
 
 namespace {
 
+// A player's blow that took `points` off another living player or a monster, kept on him until the
+// frame's end, when the server tells his client (`take_client_data`, the hit marker). Nothing for a
+// blow on himself, on a teammate or on a door.
+void note_hit(A& q, int32_t targ, int32_t attacker, float points) {
+  if ((attacker == targ) | (points <= 0)) return;
+  if (!q.is(q.i(attacker, q.L.f.classname), "player")) return;
+  constexpr int kMonsterFlag = 32;
+  const bool player = q.is(q.i(targ, q.L.f.classname), "player");
+  if (!player && !on(band(q.f(targ, q.L.f.flags), kMonsterFlag))) return;
+  if (player && same_team(q, targ, attacker)) return;
+  q.set_f(attacker, f_hit_dealt, q.f(attacker, f_hit_dealt) + points);
+}
+
 // Quake's own order of a hit: the quad, the armour's share, the push (and the rocket jump's
 // extra on one's own blow), then the shield and the teams, then the health. Teamplay 1 and 3
 // spare teammates, 1 also one's own blows; 2 spares nobody. A mover's crush spares nobody.
@@ -144,6 +157,7 @@ bool quake_damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float
     if (own) return false;
   }
   q.set_f(targ, q.L.f.health, q.f(targ, q.L.f.health) - taken);
+  note_hit(q, targ, attacker, taken + saved);
   return true;
 }
 
@@ -250,6 +264,7 @@ void damage(A& q, int32_t targ, int32_t inflictor, int32_t attacker, float point
     return;
   }
   q.set_f(targ, q.L.f.health, q.f(targ, q.L.f.health) - taken);
+  note_hit(q, targ, attacker, taken + saved);
   q.set_ge(g_damage_attacker, attacker);
   const int32_t was_self = q.self();
   q.set_self(targ);

@@ -89,7 +89,8 @@ struct BotTeamConfig {
   std::string server = "127.0.0.1:27500";
   int bots = 4;
   std::string team = "bots";
-  int colour = 4;  // top and bottom
+  std::string password;  // the one a locked server asks of its players ("": none)
+  int colour = 4;        // top and bottom
   // A free for all's bots in one process: each on a team of its own name in a colour of its own,
   // so none takes another for a mate, and the map is learnt once for them all.
   bool strangers = false;

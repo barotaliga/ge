@@ -443,3 +443,21 @@ TEST(a_player_is_stood_where_a_recording_began) {
   CHECK(l.view.x == 10 && l.view.y == 45);
   CHECK(!m->place_player(*l.rules, 7, at));  // nobody plays there
 }
+
+TEST(a_toggled_crouch_is_only_for_a_body_that_ducks_on_its_feet) {
+  shooters_edge::hud::Status s;
+  const auto crouches = [&s](const char* game, const char* body, bool watching = false) {
+    return cl::key_footing(s, game, body, watching, 1).crouches;
+  };
+  CHECK(crouches("q2", "") && crouches("q3", ""));
+  CHECK(!crouches("q1", ""));   // nobody ducks in Quake...
+  CHECK(crouches("q1", "q2"));  // ...but in another game's body (cr_player_collision)
+  CHECK(!crouches("q2", "q1"));
+  CHECK(!crouches("q2", "", true));
+  s.water_level = 1;
+  CHECK(crouches("q2", ""));
+  s.water_level = 2;  // swimming
+  CHECK(!crouches("q2", "") && cl::key_footing(s, "q2", "", false, 1).plays);
+  s.water_level = 0, s.dead = true;
+  CHECK(!crouches("q2", "") && !cl::key_footing(s, "q2", "", false, 1).plays);
+}

@@ -15,6 +15,7 @@
 #include "camera/transition.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/faces.hpp"
 #include "movie/flights.hpp"
 #include "movie/page.hpp"
 
@@ -897,6 +898,14 @@ Moment moment_at(const Plan& plan, double t) {
       x.look_pitch = 0;
     }
     x.mouth = core::clamp(f.mouth(t, x.speaking), 0, 1);
+    const AsideAt aside = [&](const Aim& on) {
+      Aside s;
+      const double yaw = f.toward(on, t, &s.up);
+      s.left = -core::angle_diff(x.look_yaw, yaw), s.up -= x.look_pitch;
+      return s;
+    };
+    x.face = face_at(plan, a, t, x.mouth, aside);
+    x.limbs = limbs_at(plan, a, t);
     x.holds = &a.held[size_t(std::max(0, begun(a.held, t)))].thing;
     m.actors.push_back(x);
   }
@@ -914,6 +923,22 @@ Moment moment_at(const Plan& plan, double t) {
         if (a.player && a.in[size_t(m.source.index)] == x.player)
           is |= Figured{plan, a}.faced(std::min(t, plan.seconds - 1e-6), x.yaw, x.pitch);
       if (is) m.faced.push_back(x);
+      for (const ActorTrack& a : plan.actors) {
+        if (!a.player || a.in[size_t(m.source.index)] != x.player) continue;
+        if (a.face.empty() && a.limbs.empty()) continue;
+        if (!is) {
+          const Taken k = taken_at(all[i], m.source.at_s);
+          x.yaw = k.yaw, x.pitch = k.pitch;
+        }
+        const Figured f{plan, a};
+        const AsideAt aside = [&](const Aim& on) {
+          Aside s;
+          const double yaw = f.toward(on, t, &s.up);
+          s.left = -core::angle_diff(x.yaw, yaw), s.up -= x.pitch;
+          return s;
+        };
+        m.made.push_back({x.player, face_at(plan, a, t, 0, aside), limbs_at(plan, a, t)});
+      }
     }
   }
 

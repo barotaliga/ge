@@ -20,6 +20,7 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 | `footage` | A recording's players, and a scene's clock over it (`Stretch`) |
 | `plan`, `tracks` | Every line put on the clock: tracks, shots, words, cues |
 | `flights` | What is shot: bent, homing, thrown or out of a recording; the lively camera's swing |
+| `faces`, `script_faces` | Smiles, looks, blinks, limbs bent: layers over time; the bending is `engine/face` and `engine/ragdoll/posture` (lab `face`) |
 | `moment` | The film at one time, from the plan alone |
 | `look` | Config files, sifted and lent for a while |
 | `page` | Pages, titles in and out, transitions, at a time |

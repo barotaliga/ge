@@ -269,8 +269,8 @@ shows:
 | --- | --- | --- |
 | `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's the one its header names (`HubSpec::demo_game`). Forwarders name no game and are never left out: Play here goes through them. A TV node says its game by its record's `variant` key; one that says none is shown, and so is every node the hub started itself (`hub_shows`, `HubNode::started`) |
 | `hub_master`, `hub_browse_master` | `shared` | The engine's masters and the game's own, `host:port` words. `shared` is the servers folder every program of the game shares (docs/networking.md § Masters every program shares), so the hub asks the masters the player's browser asks; `hub_shared_servers` names another folder |
-| `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set |
-| `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
+| `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set. A server on another machine that never answers is named in the log once, with what to try |
+| `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look (a replay file without its end for five minutes: most likely still recorded), one that grew after it was taken put in the place of what was, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
 | `hub_movies` | `hub-movies` | THE ONE FOLDER of films the Movies page shows, whatever game they were made in (§ Movies); `""` none |
 | `hub_demo_relays` | `""` | Relays whose recordings the Demos page lists (§ Watching in a browser, ANOTHER RELAY'S RECORDINGS): `host:port` words, and `browsed` for every relay a browsed server names; read every `hub_demo_relays_every` seconds (300, at least 10). With no `hub_archive` the fetched ones are kept in `hub-archive` |
 | `hub_map_backends_<game>` | `""` | One a game the hub plays (`hub_map_backends` for a hub of one game): the game's web map sources, a text the engine hands the game unread (§ Watching in a browser, MAPS THE HUB LACKS) |
@@ -793,15 +793,11 @@ speaker says it waits until then, and a press that comes before the game is read
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
 config for every game, plain cfg text kept by the visitor's browser (`localStorage`, `ge-config`); the hub never
 sees it. The page has a row for each setting the game names (`HubSpec::page_settings`: a slider, a
-switch, a choice, or a box to paste a line into), the text itself, Upload (up to 256 KB), Download
+switch or a choice), the text itself, Upload (up to 256 KB), Download
 (`<id>.cfg`) and Reset. A row writes the last line that sets its name, or a new one, and leaves the
-rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
-
-- **A text row** (`Kind::text`: a code that sets several settings at once) puts its line last, since a
-  later line wins; emptied, its line goes. A setting changed after the code goes past it in turn.
-- **A row that moves another** names the lines to write along with its own (`HubSetting::along`): "when I
-  am put to 1, put that one to 0", "when I am put to anything but 0, put that one to 0", and, with
-  `was`, only if the other stood at that value.
+rest of the config alone. A row that moves another (`engine/hub/page_config.hpp`) names the lines to
+write along with its own (`HubSetting::along`): "when I am put to 1, put that one to 0", "when I am put
+to anything but 0, put that one to 0", and, with `was`, only if the other stood at that value.
 
 | From the page | In the game (`web/browser.hpp`) |
 | --- | --- |

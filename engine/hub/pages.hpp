@@ -77,14 +77,16 @@ Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target,
 
 // The pages one by one (tests and the lab call them).
 // With `stills` each live match's card is its picture (card.hpp) when the game has a board's look.
+// `has_player`: the hub serves the page's player, so a server a forwarder takes pages to has Play
+// here.
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
                          int64_t now_us, const Stills* stills = nullptr, bool watch_any = false,
-                         std::string_view game = "");
+                         std::string_view game = "", bool has_player = true);
 // `target`: the address asked for; its `?card=<address>` opens that server's card over the page and
 // its `?game=`, on a hub of several games, leaves that game's servers alone.
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us,
                          const Stills* stills = nullptr, std::string_view target = "/players",
-                         bool watch_any = false);
+                         bool watch_any = false, bool has_player = true);
 std::string scoreboard_page(const HubSpec& spec, const HubNode& n, const Stills* stills = nullptr);
 // The Demos page: the search form, a row a demo (scores folded away until asked), the pages.
 std::string demos_page(const Site& site, const HubSpec& spec, std::string_view target);
