@@ -76,6 +76,9 @@ struct SavedVideo {
   std::string why = {};       // failed
 };
 
+// A line of its report: the file is H.264 with AAC, which phones play too.
+inline constexpr std::string_view kPlaysAnywhere = "demovideo: it plays on phones too";
+
 // One line the program tells the window.
 struct VideoLine {
   enum class Kind : unsigned char { none, at, saved, failed } kind = Kind::none;

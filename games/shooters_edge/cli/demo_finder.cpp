@@ -582,14 +582,19 @@ std::unique_ptr<GameDemos> game_of_file(const gc::Ctx& ctx, std::unique_ptr<Game
     return ge::vfs::named_as(fs::path(file).filename().string(), kinds) &&
            cl::list_demo_file(file, &cl::adapter_of(p), f, why) != cl::ListedDemo::other_game;
   };
-  if (takes(*first->game)) return first;
+  // With no game played yet the CLI's own is the shell, which has no packs: the game itself then.
+  const bool shell = base_game(first->ctx).game != first->game->id;
+  if (!shell && takes(*first->game)) return first;
   for (const gc::GameWord& w : gc::games_served(ctx.spec))
     if (const profiles::GameProfile* p = profiles::find_game(w.value); p != nullptr && takes(*p))
       return open_game(ctx, &w);
   return first;
 }
 
-// What a word names: the number of one found, a recording's name or a file.
+}  // namespace
+
+namespace demos {
+
 bool pick(gc::Ctx& ctx, const char* command, Picked& out, int& exit) {
   if (ctx.words.size() != 1) {
     exit = gc::refuse(ctx, 2,
@@ -637,6 +642,22 @@ bool pick(gc::Ctx& ctx, const char* command, Picked& out, int& exit) {
   return false;
 }
 
+std::string missing_for(const GameDemos& g, const gr::RecordingFacts& f) {
+  if (!g.unplayable.empty()) return g.unplayable;
+  if (f.map.empty()) return {};
+  cl::SearchPath files;
+  std::string why;
+  if (!cl::open_game_dir(g.at.basedir, g.at.game, files, why, profiles::content_of(*g.game), true))
+    return why;
+  return cl::holds_map(files, *g.game, f.map)
+             ? ""
+             : "its map, " + f.map + ", is not in your " + g.title + " files";
+}
+
+}  // namespace demos
+
+namespace {
+
 int cmd_demos_fetch(gc::Ctx& ctx) {
   if (!gc::need_places(ctx)) return 1;
   Picked p;
@@ -649,19 +670,6 @@ int cmd_demos_fetch(gc::Ctx& ctx) {
                               {"fetched", json_bool(p.fetched)}}),
                     p.file, p.fetched ? "the demo is here" : "the demo was here already",
                     "secli demos play " + ctx.words[0]);
-}
-
-// Why the window could not show it; "" it can.
-std::string missing_for(const GameDemos& g, const gr::RecordingFacts& f) {
-  if (!g.unplayable.empty()) return g.unplayable;
-  if (f.map.empty()) return {};
-  cl::SearchPath files;
-  std::string why;
-  if (!cl::open_game_dir(g.at.basedir, g.at.game, files, why, profiles::content_of(*g.game), true))
-    return why;
-  return cl::holds_map(files, *g.game, f.map)
-             ? ""
-             : "its map, " + f.map + ", is not in your " + g.title + " files";
 }
 
 int cmd_demos_watch(gc::Ctx& ctx) {
@@ -846,6 +854,7 @@ int cmd_demos_sources(gc::Ctx& ctx) {
 }  // namespace
 
 void add_demo_finder(gc::Spec& s) {
+  add_demo_video(s);
   s.commands.push_back({"demos play", "<number|name|file>",
                         "watch a demo in the window: one of the last search (fetched first when it "
                         "is at a source), or a recording by its name or file. One player's view is "

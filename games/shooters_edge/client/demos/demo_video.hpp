@@ -136,6 +136,7 @@ struct DemoVideoReport {
   int64_t holes = 0, blood = 0;
   std::string container;  // mp4, webm, matroska
   std::string codec;
+  bool anywhere = false;  // H.264 with AAC: phones play it too
   std::string adapter;
   double from_s = 0, to_s = 0;  // the clip's window on the demo's timeline, s
   double length_s = 0;          // the clip's length asked for, s (0: to the end)

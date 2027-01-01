@@ -53,6 +53,7 @@ std::vector<std::string> demo_video_lines(const DemoVideoOptions& o, const DemoV
                 " loops, " + std::to_string(r.missing_sounds) + " names no pack has; voice " +
                 std::to_string(r.voice_frames) + " frames in " + std::to_string(r.voice_messages) +
                 " messages, " + std::to_string(r.voice_concealed) + " concealed");
+  if (r.anywhere) out.emplace_back(kPlaysAnywhere);
   const std::string words = r.text_font == "cache"   ? "the packs' console font, enhanced"
                             : r.text_font == "packs" ? "the packs' console font"
                             : r.text_font.empty()    ? ""
@@ -96,7 +97,10 @@ struct Beside {
     const fs::path asked = args.video;
     folder = asked.parent_path(), name = asked.filename().string();
     ext = "mkv";  // uncompressed
-    if (!codec.empty()) {
+    if (const std::string named = asked.extension().string();
+        named == ".mp4" || named == ".webm" || named == ".mkv" || named == ".gif") {
+      ext = named.substr(1), name = asked.stem().string();  // the kind asked for
+    } else if (!codec.empty()) {
       ge::capture::VideoEncoder probe;  // what `auto` is on this machine
       std::string why;
       probe.open(codec, {.width = o.width, .height = o.height, .fps = o.fps}, why);

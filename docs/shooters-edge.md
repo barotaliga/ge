@@ -811,7 +811,8 @@ them. The files go in the game folder's `videos/`, named for the demo and the mo
 - What is no file as it is watched (a broadcast, one recording of a series) is written to the
   system's temporary folder first and removed after.
 
-**From the command line.** `-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
+**From the command line.** `secli demos video` is the short way (docs/gamecli.md § Demos). Under it,
+`-demovideo <demo> <file>` turns a recorded game of any format into a video and quits; no window
 opens (`client/demos/demo_video.hpp`). The demo is played at its own pace on a fixed frame clock of
 `--fps=N` pictures a second (video.cfg's 60 by default; 30, 24, 25 or any rate over 0, fractions too), each
 picture drawn offscreen on the GPU by the window's own world frame: the map

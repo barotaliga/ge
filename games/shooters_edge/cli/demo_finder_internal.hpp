@@ -94,4 +94,12 @@ enum class Beside : uint8_t { leave, bring, bring_all };  // all: however much i
 MatchViews find_views(gc::Ctx& ctx, const Picked& p, const gr::RecordingFacts& f, Beside beside,
                       double wait_s);
 
+// What a command's one word names: the number of one found (fetched if need be), a recording's name
+// or a file. False with the refusal's code in `exit`.
+bool pick(gc::Ctx& ctx, const char* command, Picked& out, int& exit);
+// Why the window could not show it; "" it can.
+std::string missing_for(const GameDemos& g, const gr::RecordingFacts& f);
+
+void add_demo_video(gc::Spec& s);  // demo_to_video.cpp
+
 }  // namespace shooters_edge::cli::demos

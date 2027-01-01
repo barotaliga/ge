@@ -1,0 +1,55 @@
+---
+name: demos-video
+part-of: demos
+description: "Saving a demo, or a moment of it, as a video file with sound from the command line: finding the moment, whose eyes, size, quality, and a file that plays on a phone."
+---
+
+# A demo as a video
+
+One command, and no window opens:
+
+```
+secli demos moments 1                                 the best moments, when and whose
+secli demos video 1 kill.mp4 --from=4:31 --to=4:50 --player=ann
+```
+
+The demo is a number of the last `secli demos find`, a demo's name or a file.
+
+1. **Which part.** He named a time: use it. He said "the best part" or "his quad run": `secli demos moments
+   <demo>` lists them, the best first, with `from`, `to` and `player` ready for the command. Times are minutes
+   and seconds on the clock DEMOS shows, from the start of the demo. No `--from` and no `--to` is the whole
+   demo, which takes long and makes a big file: ask first.
+2. **Whose eyes.** `--player=<name or slot>`. In a demo of everybody: anybody; without it the picture follows
+   the action. In one player's demo: he himself, or another who recorded the same match beside it.
+3. **Make a short one first**: `--size=480p --fps=30` and five seconds. Look at it, then make the real one.
+4. **Tell him** the file's whole path, its length and its size.
+
+| Flag | What it does |
+| --- | --- |
+| `--size=720p` | `480p`, `720p`, `1080p` (without it), `1440p`, `4k`, or `1080x1920` for an upright picture |
+| `--fps=30` | pictures a second; 60 without it |
+| `--clean` | the picture alone: no status bar, no words, no chat |
+| `--classic` | the original game's look |
+| `--dry-run` | prints the command it would run, makes nothing |
+
+- **How long it takes.** With a graphics card less than the moment's own length, and about a minute to start. On
+  a machine without one, many times longer: a few seconds at 480p take minutes. It says on stderr how far it
+  is; give the command the time, or run it in the background.
+- **A file that is there already is refused**: name another.
+- **Quality** follows the size: the file is made for uploading at any of them, so a better picture is a larger
+  `--size`. What he always wants can stand in `video.cfg` in the game's folder (`demo_video_size 1440p`,
+  `demo_video_fps 60`, `demo_video_hud 0`, `demo_video_messages 0`); a flag wins over it.
+
+## It must play on his phone
+
+The `.mp4` is H.264 with AAC sound, which phones, browsers, chats and video sites all play. The answer's
+`plays_anywhere` says whether that came true.
+
+- macOS and Windows make it themselves.
+- On Linux the game has no H.264 of its own: the command uses `ffmpeg` when it is installed. Without it the
+  file holds AV1 and Opus: computers and video sites play it, many phones do not. Say so, and name the remedy:
+  install `ffmpeg` and run the command again.
+- Another ending is another kind: `.webm` for the web, `.mkv`, `.gif` (short, small, no sound).
+
+Several moments in one video, slow motion, cameras of his own, titles or music: that is a film, the
+`movie.md` topic.

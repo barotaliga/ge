@@ -659,6 +659,39 @@ int cmd_demos_split(gc::Ctx& ctx) {
                     "secli demos play <file> watches one");
 }
 
+// `ask` with its player named as a person types him: plain letters, any case, a part of the name.
+bool export_by_name(const std::vector<uint8_t>& file, ge::replay::ExportAsk ask,
+                    const std::vector<ge::replay::DemoFormat>& formats,
+                    ge::replay::ExportResult& made, std::string& error) {
+  const auto easy = [](std::string_view name) {
+    std::string s = ge::classic::plain_text(std::string(name));
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+  };
+  if (ask.player.find_first_not_of("0123456789") != std::string::npos) {
+    ge::replay::ExportAsk all = ask;
+    all.player.clear();
+    all.plan = true;
+    if (!ge::replay::export_demos(file, all, formats, made, error)) return false;
+    std::string names;
+    bool found = false;
+    for (const ge::replay::ExportFile& f : made.files) {
+      if (!found && easy(f.player.name).find(easy(ask.player)) != std::string::npos) {
+        ask.player = std::to_string(f.player.id);
+        found = true;
+      }
+      names += (names.empty() ? "" : ", ") + ge::classic::plain_text(f.player.name);
+    }
+    if (!found) {
+      error = "nobody in it is called " + ask.player + "; its players: " + names;
+      return false;
+    }
+    made = {};
+  }
+  return ge::replay::export_demos(file, ask, formats, made, error);
+}
+
 int cmd_demos_export(gc::Ctx& ctx) {
   if (ctx.words.size() != 1)
     return gc::refuse(ctx, 2, "demos export takes a replay file (.ged) or a demo series (.geds)",
@@ -675,17 +708,18 @@ int cmd_demos_export(gc::Ctx& ctx) {
   const std::vector<ge::replay::DemoFormat> formats = se_demo_formats();
   ge::replay::ExportResult made;
   std::string error;
-  if (!ge::replay::export_demos(bytes, ask, formats, made, error)) {
+  if (!export_by_name(bytes, ask, formats, made, error)) {
     // Not a replay file or a series: a plain multiview recording is one once packed.
     std::vector<uint8_t> packed;
     std::string why;
     client::DemoPackOptions options;
     options.describe = false;  // packed only to be taken apart
     if (!client::unwrap_recording(bytes, why) || !client::pack_demo(bytes, packed, why, options) ||
-        !ge::replay::export_demos(packed, ask, formats, made, why))
-      return gc::refuse(ctx, 1, file.filename().string() + " does not export: " + error,
-                        "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
-                        "[--pov=<player>] [--as=<format>]");
+        !export_by_name(packed, ask, formats, made, why))
+      return gc::refuse(
+          ctx, 1, file.filename().string() + " does not export: " + (why.empty() ? error : why),
+          "secli demos export <a server's .ged or .geds, an .mvd or an .mvd2> "
+          "[--pov=<player>] [--as=<format>]");
   }
   std::vector<std::string> rows;
   std::string text;

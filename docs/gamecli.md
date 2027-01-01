@@ -369,6 +369,8 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
 | `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command. One player's view is joined by the others' of its match (below); `--one` leaves them, `--all` has no bound |
 | `demos fetch <number or name>` | Brings one from a site and says where it lies |
 | `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
+| `demos moments <number, name or file>` | The demo's best moments, the best first: from when to when, whose and what, and every player's slot |
+| `demos video <number, name or file> [<out>]` | The demo, or `--from= --to=` of it, as a video with sound (below) |
 
 - **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
   rung. A question nothing meets is answered with nothing, never with the nearest.
@@ -385,6 +387,14 @@ index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), t
   read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
   and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
 - **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
+- **A video** (`cli/demo_to_video.cpp`) is the game's own `-demovideo` (docs/shooters-edge.md § A demo as a
+  video) started without a window, with the demo found, `--player=` turned into the one followed (or the file
+  of the one who recorded the same match), and the answer read off its log. An `.mp4` holds H.264 and AAC,
+  which play on a phone: the system's encoders on macOS and Windows; on Linux, where the game writes AV1 and Opus,
+  `ffmpeg` makes it over when it is installed, and `plays_anywhere` is false when it is not.
+- **Converting and joining** are `demos convert`, `demos export`, `demos pack` and `replay merge`. What
+  goes into what, what is lost, and how to tell that demos are of one match stands in the player's skill
+  (`games/shooters_edge/cli/skills/demos/demos-convert.md`; videos in `demos-video.md`).
 - The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
   folder, where DEMOS lists it.
 

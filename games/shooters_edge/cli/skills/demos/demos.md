@@ -1,7 +1,7 @@
 ---
 name: demos
-topic: "find a demo, recording or match and watch it, or add where demos are looked for"
-description: "Use when the player asks to see, find or play a demo (a recorded match): by who played (\"9 vs dr\"), a player, a clan, a map, a year or an event; or to add a folder or a site demos are looked for in."
+topic: "find, watch, convert or join demos (recorded matches), or save one as a video"
+description: "Use when the player asks to see, find or play a demo (a recorded match): by who played (\"9 vs dr\"), a player, a clan, a map, a year or an event; to turn a demo into another format; to join several players' demos of one match into one; to save a demo or a moment of it as a video; or to add a folder or a site demos are looked for in."
 ---
 
 # Demos: find one and play it
@@ -15,6 +15,15 @@ secli demos play 1                     the first of that list: fetched if need b
 ```
 
 "Show me the 9 vs dr demo" is those two commands. Do both; he asked to see it, not to have it listed.
+
+Something other than watching:
+
+| He wants | Read |
+| --- | --- |
+| A demo in another format (for an older program, an editor, a friend), smaller, or said what is in it | `demos-convert.md` |
+| Several players' demos of one match joined into one file, or one file taken apart again | `demos-convert.md` |
+| A demo, or a moment of it, as a video for a phone or a video site | `demos-video.md` |
+| A film: several moments, cuts, cameras of his own, titles, music | the films topic, `movie.md` |
 
 ## Finding
 

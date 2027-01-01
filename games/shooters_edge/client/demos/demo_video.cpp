@@ -570,6 +570,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   eo.fps = o.fps;
   eo.codec = o.codec;
   eo.crf = o.crf;
+  eo.aac = true;  // phones that play H.264 play no Opus
   eo.synth = o.sound ? &synth : nullptr;
   ge::capture::AvExport exp;
   if (gif) {
@@ -887,6 +888,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
     }
   } else {
     if (!exp.close(error)) return false;
+    report.anywhere = exp.plays_anywhere();
     if (o.file.empty() && o.memory) *o.memory = exp.memory();
     report.bytes = exp.bytes();
   }
