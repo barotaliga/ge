@@ -114,3 +114,13 @@ TEST(the_console_tries_keeps_and_goes_back) {
   g.con.execute("vid_try nonsense");
   CHECK(!g.w.screen.on_trial);
 }
+
+TEST(what_the_display_cannot_do_is_never_on_trial) {
+  Game g;
+  for (const char* line : {"vid_try 1920x1200@60", "vid_try 1920x1080@144", "vid_try desktop 3"}) {
+    g.con.execute(line);
+    CHECK(!g.w.screen.on_trial);
+  }
+  g.con.execute("vid_try 1920x1200@60 2");  // the other display has it
+  CHECK(g.w.screen.on_trial);
+}

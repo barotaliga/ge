@@ -284,6 +284,34 @@ struct Reader {
     return true;
   }
 
+  // `dies limp from rook force 500 up 30`.
+  void dies(Words& w, Direction& d) {
+    using Dying = Direction::Dying;
+    d.verb = Verb::die;
+    d.up = -1;
+    if (s.actors[static_cast<size_t>(s.actor(d.who))].prop)
+      return w.refuse("\"" + d.who + "\" is a prop: an actor dies");
+    if (w.take("limp"))
+      d.dying = Dying::limp;
+    else if (w.take("gibbed"))
+      d.dying = Dying::gibbed;
+    else if (w.take("playing"))
+      d.dying = Dying::clip, d.text = w.word("an animation");
+    while (w.wrong.empty()) {
+      if (w.take("force"))
+        d.speed = w.positive("the force, units a second");
+      else if (w.take("up"))
+        d.up = w.num("how many degrees up");
+      else if (w.take("from"))
+        d.facing = facing(w), d.away = true;
+      else if (w.take("toward"))
+        d.facing = facing(w), d.away = false;
+      else
+        break;
+    }
+    if (w.wrong.empty() && (d.up > 90 || d.up < -1)) w.refuse("up is 0 to 90 degrees");
+  }
+
   void recorded_verb(Words& w, Direction& d) {
     if (w.take2("looks", "as") && w.take("recorded")) {
       d.verb = Verb::look;
@@ -348,6 +376,8 @@ struct Reader {
     } else if (w.take("holds")) {
       d.verb = Verb::hold;
       d.text = w.word("what is held, or nothing");
+    } else if (w.take("dies")) {
+      dies(w, d);
     } else if (w.take("fires")) {
       d.verb = Verb::fire;
       if (w.take("at")) d.places = {w.place("who or what")};
@@ -355,7 +385,7 @@ struct Reader {
       w.refuse(
           w.found() +
           " where walks to, runs to, moves to, stands, appears, shown at, leaves, looks at, looks "
-          "ahead, looks up, turns to, says, plays, holds or fires may");
+          "ahead, looks up, turns to, says, plays, holds, fires or dies may");
     }
   }
 

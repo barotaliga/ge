@@ -18,6 +18,17 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   // Its own HUD while it is loaded (the shell's own is the corners).
   if (c.cvars().find("hud_style") != nullptr)
     shooters_edge::hud::add_game_look(c.cvars(), "Quake III Arena", true);
+  if (b.crosshair != nullptr) {
+    b.crosshair->shade[0] = b.crosshair->shade[1] = b.crosshair->shade[2] = 1;  // Quake II's own
+    b.crosshair->by_health = false;
+    // A shared crosshair put on: its own colour shows, and a hidden crosshair comes back.
+    b.crosshair->plain_colour = [cvars = &c.cvars()] {
+      cvars->set("cg_crosshairhealth", "0", con::Source::local);
+      const con::Cvar* drawn = cvars->find("cg_drawcrosshair");
+      if (drawn != nullptr && drawn->number == 0)
+        cvars->set("cg_drawcrosshair", "4", con::Source::local);
+    };
+  }
   if (b.sbar_fill != nullptr) *b.sbar_fill = 0;  // Quake's tiles beside its status bar set aside
   // A line typed in the console with no slash: a command when its first word is one (or an alias
   // or a setting), else said to everyone, as the game says a bare line in a match (con_chat 2;

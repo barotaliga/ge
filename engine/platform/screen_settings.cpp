@@ -253,6 +253,22 @@ void try_words(console::Console& c, const console::Args& a, WindowCvars& w) {
             " seconds; vid_keep keeps it, vid_back goes back at once.");
     return;
   }
+  // What the display cannot do is refused here: on trial it would be fifteen seconds of its own
+  // mode.
+  const ScreenState& s = w.screen;
+  if (!s.screens.empty()) {
+    const ui::ScreenFacts* on = facts_of(s.screens, choice.display, s.under);
+    if (on == nullptr && choice.display > 0) {
+      c.print("Display " + std::to_string(choice.display) + " is not connected.");
+      return;
+    }
+    if (choice.cover == ui::ScreenCover::full &&
+        (on == nullptr || !ui::lists_mode(*on, choice.mode))) {
+      c.print("This display has no " + ui::mode_text(choice.mode) +
+              " mode. vid_modes lists what it has.");
+      return;
+    }
+  }
   try_screen(w, choice, now_ns());
   c.print("vid_keep keeps this screen; it goes back in " +
           std::to_string(static_cast<int>(kTrialSeconds)) + " seconds.");

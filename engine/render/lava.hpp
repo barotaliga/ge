@@ -39,13 +39,13 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kLavaMapSide = 256;    // the raft map's texels a side
-inline constexpr uint32_t kLavaHeatSide = 512;   // the heat map's
-inline constexpr uint32_t kLavaSkinSide = 512;   // a skin texture's
-inline constexpr double kLavaSkinTile = 2.4;     // m: a skin texture's width on the ground
-inline constexpr int kLavaStampsMost = 64;       // the stamps a step takes
-inline constexpr uint32_t kLavaBlobsMost = 768;  // the bubbles and drops drawn a frame
-inline constexpr uint32_t kLavaGrid = 48;        // a pool's quads a side (lava.wgsl's kGrid)
+inline constexpr uint32_t kLavaMapSide = 256;     // the raft map's texels a side
+inline constexpr uint32_t kLavaHeatSide = 512;    // the heat map's
+inline constexpr uint32_t kLavaSkinSide = 512;    // a skin texture's
+inline constexpr double kLavaSkinTile = 2.4;      // m: a skin texture's width on the ground
+inline constexpr int kLavaStampsMost = 64;        // the stamps a step takes
+inline constexpr uint32_t kLavaBlobsMost = 1536;  // the bubbles and drops drawn a frame
+inline constexpr uint32_t kLavaGrid = 48;         // a pool's quads a side (lava.wgsl's kGrid)
 inline constexpr uint32_t kLavaBlobVertices = 8 * 14 * 6;  // a blob's (lava.wgsl's rings and sides)
 inline constexpr double kLavaBlobReach = 60;               // m: how far from the eye they are drawn
 inline constexpr double kLavaBehind = 0.4;  // s: a gap longer than this starts the clock anew
@@ -72,6 +72,10 @@ struct LavaPool {
   const uint32_t* cover =
       nullptr;  // a cell a bit, x fastest (LiquidGpuBody::cover); null: all open
   int cover_x = 0, cover_z = 0;
+  // How high the room over the melt is, kAirTopStep m a unit (render/lava_air.hpp's tops), x
+  // fastest over the box; null: nothing stands over it.
+  const uint8_t* tops = nullptr;
+  int tops_x = 0, tops_z = 0;
   uint32_t first = 0, blobs = 0;  // out: its rows of the blob buffer
 };
 
@@ -119,6 +123,13 @@ void create_lava(gpu::Device& device, gpu::PipelineSet& pipelines, Lava& lava,
 int lava_lake(gpu::Device& device, Lava& lava, double plate, double cover, double life);
 // Where a body at `level`, flowing at (`flow_x`, `flow_z`) m/s, lies on its lake's tile at `t`.
 std::array<double, 2> lava_offset(double level, double flow_x, double flow_z, double t);
+
+// The room over the melt at (x, z), m; 1e9 with nothing over it.
+double lava_room(const LavaPool& pool, double x, double z);
+// Whether a drop released at (x, z) is still in the air `s` seconds on: it is gone for good from
+// the moment it first meets a floor laid over the melt, whatever the frames it is drawn in.
+bool lava_drop_flies(const LavaPool& pool, const water::LavaDrop& drop, double x, double z,
+                     double s);
 
 // Steps the lakes to `view`'s time and uploads the frame's rows; `pools` the ones on the screen.
 void prepare_lava(gpu::Device& device, Lava& lava, const FrameView& view,

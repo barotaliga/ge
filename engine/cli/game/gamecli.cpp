@@ -8,6 +8,7 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "cli/game/gamecli.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -33,6 +34,11 @@ constexpr Command kEngine[] = {
      "help servers", "engine", nullptr},
     {"skill", "", "print a SKILL.md an agent installs to drive this game through this CLI",
      "skill > ~/.claude/skills/game/SKILL.md", "engine", nullptr},
+    {"install-skills", "[<skill>...]",
+     "the skills that teach an agent this game (this CLI, films, moves from a text file) put where "
+     "agents look: in this folder, in --path=<dir>, or with --global for every folder; run it "
+     "again after an update",
+     "install-skills --global", "engine", cmd_install_skills},
     {"path", "[<game>] [<name>]",
      "the game's folders and files (install, settings, screenshots, recordings, saves, caches, "
      "logs, programs) and which exist; a name prints that one and lists its files, a game's name "
@@ -212,6 +218,11 @@ const std::vector<CommandFlags>& flag_table() {
         {"pretty", "", "sections in a fixed order, values aligned, and the comments"},
         {"defaults", "", "with --pretty: every setting the file leaves alone too, at its default"},
         {"write", "", "rewrite the file in place (default: print it)"}}},
+      {"install-skills",
+       {{"global", "", "for every folder: in the home folder"},
+        {"path", "<dir>", "in this folder (default: the one you are in)"},
+        {"force", "", "also over a skill of the same name that is yours, or that you changed"},
+        {"dry-run", "", "say what would be written, write nothing"}}},
       {"masters", {{"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
       {"masters add",
        {{"name", "<name>", "the file's name (default: the address's host)"},
@@ -330,8 +341,13 @@ std::string kebab(std::string_view s) {
 int run_help(Ctx& ctx) {
   const std::string which =
       ctx.words.empty() ? "" : ctx.words[0] + (ctx.words.size() > 1 ? " " + ctx.words[1] : "");
+  // A group's first word ("controls") names all its commands.
+  const auto group = [&](const Command* c) {
+    return ctx.words.size() == 1 && std::string_view(c->name).starts_with(which + " ");
+  };
   if (!which.empty() && find_command(ctx.spec, which) == nullptr &&
-      find_command(ctx.spec, ctx.words[0]) == nullptr)
+      find_command(ctx.spec, ctx.words[0]) == nullptr &&
+      std::ranges::none_of(all_commands(ctx.spec), group))
     return refuse(ctx, 2, "no command is called '" + which + "'",
                   std::string(ctx.spec.cli) + " help");
   if (ctx.json) {

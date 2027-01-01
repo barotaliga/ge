@@ -198,6 +198,8 @@ Stage practice_stage() {
   f.walk = {"walk", 60, 80};
   f.run = {"run", 110, 200};
   f.eyes = 52;
+  f.deaths = {"fall"};
+  f.limp = f.gibs = true;
   s.figures = {f};
   s.sounds = {"bell.wav"};
   s.effects = {{"explosion", 0.8, 0}, {"rocket", 5, 900}};

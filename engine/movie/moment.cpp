@@ -207,6 +207,7 @@ struct Figured {
     return flat > 1e-6 ? libm::atan2(dx, dz) : 0;
   }
   double body(double t) const {
+    if (const Death* d = a.dead(t)) t = d->from_s;  // the dead turn to nobody
     const auto goal = [&](const Gaze& g, double at) {
       if (g.to == Gaze::To::aim) return toward(g.aim, at);
       if (g.to == Gaze::To::yaw) return g.yaw;
@@ -264,6 +265,7 @@ struct Figured {
     return true;
   }
   void head(double t, double body_yaw, double& yaw, double& pitch) const {
+    if (const Death* d = a.dead(t)) t = d->from_s;
     const int last = begun(a.head, t);
     if (last < 0) {
       yaw = body_yaw, pitch = 0;
@@ -699,6 +701,10 @@ struct Filming {
 
 }  // namespace
 
+double actor_yaw(const Plan& plan, int actor, double t) {
+  return Figured{plan, plan.actors[size_t(actor)]}.body(t);
+}
+
 Vec3 actor_place(const Plan& plan, int actor, double t) {
   return place(plan, plan.actors[size_t(actor)], t);
 }
@@ -796,9 +802,12 @@ Moment moment_at(const Plan& plan, double t) {
     }
     x.yaw = f.body(t);
     f.head(t, x.yaw, x.look_yaw, x.look_pitch);
+    if (!posed) x.dead = a.dead(t);
+    if (x.dead) x.dead_s = plan.since(x.dead->from_s, t);
     if (a.figure) {
-      x.legs = f.playing(t, false);
-      x.upper = a.figure->upper_free ? f.playing(t, true) : x.legs;
+      const double at = x.dead && x.dead->how != Death::How::clip ? x.dead->from_s - 1e-6 : t;
+      x.legs = f.playing(at, false);
+      x.upper = a.figure->upper_free ? f.playing(at, true) : x.legs;
     }
     if (posed) {
       x.pos = page_place(plan, a, *posed);

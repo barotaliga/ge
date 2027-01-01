@@ -295,7 +295,4 @@ TEST(a_file_that_breaks_off_keeps_what_was_read) {
   cl::kQwMetadataReader.read(bytes, "x.mvd", d, error);
   CHECK(d.players && d.players->size() == 2 && d.matches && d.matches->size() == 1);
   held_to_schema(d);
-  md::Demo packed;
-  CHECK(!cl::kQwMetadataReader.read(bytes, "a.qwz", packed, error));
-  CHECK(error.find("Qizmo") != std::string::npos);
 }

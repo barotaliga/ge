@@ -86,7 +86,12 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
   }
   if (const DemoPacking* packing = demo_packing_of(bytes); packing != nullptr) {
     std::vector<uint8_t> plain;
-    if (!packing->unpack(bytes, plain, error)) return false;
+    std::string cut;
+    if (!packing->unpack(bytes, plain, cut)) {
+      error = std::move(cut);
+      return false;
+    }
+    out.truncated = out.truncated || !cut.empty();
     bytes = std::move(plain);
     out.archive = packing->word;
   }

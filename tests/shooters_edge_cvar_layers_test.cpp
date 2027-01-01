@@ -25,6 +25,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "hud/crosshair_code.hpp"
 #include "net/net_cvars.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/client/demos/demo_playback.hpp"
@@ -315,6 +316,31 @@ TEST(q2_crosshair_is_its_own_and_the_first_games_comes_back) {
   CHECK(v.find("scr_centertime")->value == "2");
   CHECK(v.find("vid_flip_on_switch") == nullptr);
   CHECK(v.clashes().empty());
+}
+
+TEST(a_shared_crosshair_shows_its_own_colour_in_every_game) {
+  ge::hud::CrosshairLook green;
+  green.style = 2;
+  green.rgb = {0, 255, 0};
+  green.gap = 4;
+  for (const pr::GameProfile& g : pr::kGameProfiles) {
+    Window w(g);
+    con::Cvars& v = w.console.cvars();
+    const auto set = [&v](const char* name, const char* value) {
+      if (v.find(name) != nullptr) v.set(name, value, con::Source::local);
+    };
+    for (const char* name : {"ch_red", "ch_green", "cg_drawcrosshair", "crosshair"}) set(name, "0");
+    for (const char* name : {"ch_health", "cg_crosshairhealth"}) set(name, "1");
+    std::string why;
+    CHECK_MSG(ge::hud::wear_crosshair(v, w.hud.crosshair, green, &why), why);
+    ge::hud::CrosshairLook worn;
+    CHECK_MSG(ge::hud::crosshair_look(w.hud.crosshair, {}, &worn, &why) && worn == green,
+              std::string(g.id));
+    for (const char* name : {"cg_drawcrosshair", "crosshair"})
+      CHECK_MSG(v.find(name) == nullptr || v.find(name)->number != 0, std::string(g.id));
+    for (const char* name : {"ch_health", "cg_crosshairhealth"})
+      CHECK_MSG(v.find(name) == nullptr || v.find(name)->number == 0, std::string(g.id));
+  }
 }
 
 TEST(each_games_fov_and_move_speeds) {

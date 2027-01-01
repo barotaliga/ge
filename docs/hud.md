@@ -232,8 +232,10 @@ Shooter's Edge draws them in its HUD element, on Quake II's screen and in place 
 and Wolfenstein's pictures, `cr_crosshair`'s lent pictures included. Wolfenstein keeps its sign for a
 friend in sight and the knife's dot, and draws no style where it draws no mark (a scope, binoculars,
 a gun on its stand, leaning). Each menu has a row for the setting, which draws the
-style beside the page while it has the focus (`menu/crosshair_preview.hpp`). Classic mode holds it at
-0. A mod's own HUD code draws its own crosshair, which this does not reach.
+style beside the page while it has the focus (`menu/crosshair_preview.hpp`). The modern menu's
+Crosshair page (`menu/crosshair_page.hpp`) keeps the preview up for every row, adds Gap, Thickness,
+Outline, Copy Code and Paste Code, and dims what shapes a drawn style while the crosshair is the
+game's own mark or a picture. Classic mode holds it at 0. A mod's own HUD code draws its own crosshair, which this does not reach.
 
 ### The corner readouts
 

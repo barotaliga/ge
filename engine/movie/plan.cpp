@@ -14,6 +14,7 @@
 #include "camera/pose.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/deaths.hpp"
 #include "movie/moment.hpp"
 
 namespace ge::movie {
@@ -395,6 +396,10 @@ struct Maker {
   }
 
   double act(ActorTrack& a, const Direction& d, double t) {
+    if (a.dead(t) && d.verb != Verb::appear && d.verb != Verb::leave && d.verb != Verb::shown) {
+      warn(d.line, a.name + " is dead by then and does nothing: `" + a.name + " appears` first");
+      return t;
+    }
     switch (d.verb) {
       case Verb::walk:
       case Verb::run:
@@ -404,6 +409,7 @@ struct Maker {
       case Verb::appear: {
         if (!d.places.empty()) put(a, d.places[0], d.facing, t);
         a.seen.push_back({t, true});
+        if (a.dead(t)) a.deaths.back().to_s = t, a.clips.push_back({t, t, 0, false, false});
         return t;
       }
       case Verb::shown: {
@@ -469,6 +475,22 @@ struct Maker {
       }
       case Verb::say:
         return say(a, d, t);
+      case Verb::die: {
+        double yaw = 0;
+        const bool thrown_somewhere = d.facing.kind != Facing::Kind::none;
+        if (d.facing.kind == Facing::Kind::toward) {
+          const Vec3 is = actor_place(plan, index_of(a), t), to = where(d.facing.toward, t);
+          yaw = core::libm::atan2(to.x - is.x, to.z - is.z);
+        } else {
+          yaw = thrown_somewhere ? yaw_of(stage().axes, d.facing.degrees)
+                                 : actor_yaw(plan, index_of(a), t);
+        }
+        if (d.away || !thrown_somewhere) yaw += core::kPi;
+        std::string wrong;
+        const double done = die(plan, a, d, t, yaw, wrong);
+        if (!wrong.empty()) warn(d.line, wrong);
+        return done;
+      }
       case Verb::fire: {
         Happening h;
         h.kind = Happening::Kind::fire;
@@ -494,6 +516,8 @@ struct Maker {
     for (size_t i = 0; i < names.size() && i < 40; i++) out += (i ? ", " : "") + names[i];
     return out;
   }
+
+  int index_of(const ActorTrack& a) const { return int(&a - plan.actors.data()); }
 
   static bool walking(const ActorTrack& a, double t) {
     return std::ranges::any_of(
@@ -891,6 +915,12 @@ void empty(Plan& plan) {
 }
 
 }  // namespace
+
+const Death* ActorTrack::dead(double t) const {
+  for (const Death& d : deaths)
+    if (t >= d.from_s && t < d.to_s) return &d;
+  return nullptr;
+}
 
 const Page* Plan::page(double t) const {
   for (const Page& p : pages)

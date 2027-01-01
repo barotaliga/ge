@@ -5,6 +5,7 @@
 // ge:keywords downloads discord chat
 // ge:skill ui console
 // ge:test tests/shooters_edge_menu_modern_test.cpp
+#include "shooters_edge/menu/crosshair_page.hpp"
 #include "shooters_edge/menu/crosshair_preview.hpp"
 #include "shooters_edge/menu/modern/modern_rows.hpp"
 
@@ -94,6 +95,23 @@ constexpr Entry kRows[] = {
     percent("crosshair", "crosshair_size", "Size", 0.5, 3, 0.1, "How large it is."),
     also(percent("crosshair", "crosshair_alpha", "Opacity", 0, 1, 0.05, "How solid it is."),
          "transparent"),
+    advanced(also(dial("crosshair", "crosshair_gap", "Gap", -20, 40, 1,
+                       "How far its parts stand from the middle. 0 is the style's own."),
+                  "spread distance")),
+    advanced(also(percent("crosshair", "crosshair_thickness", "Thickness", 0.25, 5, 0.25,
+                          "How thick its lines are."),
+                  "width")),
+    advanced(also(percent("crosshair", "crosshair_outline", "Outline", 0, 5, 0.25,
+                          "The dark edge that shows it on a bright wall. 0 takes it off."),
+                  "border edge")),
+    // What the two do is the page's (crosshair_page.hpp).
+    advanced(
+        also(order("crosshair", kCopyCode, "Copy Code", "", "crosshair_code",
+                   "Your crosshair as a short text, to share or to use in another game.", true),
+             "crosshair_code share export")),
+    advanced(also(order("crosshair", kPasteCode, "Paste Code", "", "crosshair_code",
+                        "Puts on the crosshair of a code you copied.", true),
+                  "crosshair_code share import")),
     advanced(
         typed("crosshair", "crosshair_image", "Picture", "A picture of your own, by its name.")),
 

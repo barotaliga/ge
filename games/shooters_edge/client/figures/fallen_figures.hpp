@@ -8,6 +8,9 @@
 //   seen dead lies as the game has it.
 // - A FIGURE KILLED OUTRIGHT (its game puts pieces where it stood, `gibbed`) falls the same and is
 //   torn apart at once; so is a body its game tears later.
+// - IN A FILM'S OWN SCENE (`FallIn::told`) the figures told dead fall (Placed::death), each from
+// the
+//   pose its frames hold, and nobody else does.
 // - WHAT A BODY IS DRAWN AS is kept from the last frame its entity was drawn, so it lies on in its
 //   own skin and colours when its entity is gone, is another thing now, or lives again.
 //
@@ -57,10 +60,16 @@ struct FallIn {
   double t = 0;
   const double* eye = nullptr;
   uint32_t jumps = 0;  // FxFrame::jumps: another number than last frame's, nobody is known
+  bool told = false;   // a film's own scene
 };
 std::span<const Placed> fall_models(ge::gpu::Device* device, WorldModels& m,
                                     const ge::bsp::Map& map, std::span<const Placed> placed,
                                     const FallIn& in);
+
+// A film's told dead alone, brought to `t`: what `fall_models` draws, for the effects before it.
+// In full gravity, so each comes down where the film's own flight does.
+void fall_told(WorldModels& m, const ge::bsp::Map& map, std::span<const Placed> placed,
+               const FallenWorld& world, double t);
 
 // Whether `entity`, whose entity is `modelindex` now, was a living figure the last frame that a
 // body can be made of (its game has just put a piece where it stood).

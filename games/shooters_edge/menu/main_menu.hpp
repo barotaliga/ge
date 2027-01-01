@@ -31,6 +31,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -287,6 +288,12 @@ struct Host {
   // The player's crosshair (null: none): what the `r_crosshair` row's preview shows
   // (crosshair_preview.hpp).
   const ge::hud::CrosshairSettings* crosshair = nullptr;
+  // The loaded game's palette (768 bytes; empty: it has none), which a crosshair's colour by number
+  // means, and the system's clipboard, for the Crosshair page (crosshair_page.hpp); each may be
+  // empty. `copy` is false when the text was not taken.
+  std::function<std::vector<uint8_t>()> colours = {};
+  std::function<bool(std::string_view)> copy = {};
+  std::function<std::string()> paste = {};
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.
