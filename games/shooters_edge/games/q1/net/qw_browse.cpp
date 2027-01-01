@@ -150,8 +150,9 @@ bool qw_read_print(const uint8_t* data, size_t size, std::string& text) {
 std::string qw_mode(const std::vector<std::pair<std::string, std::string>>& keys) {
   if (const std::string* m = find(keys, "mode"); m != nullptr && !m->empty()) return *m;
   if (number(keys, "coop", 0) != 0) return "coop";
-  if (number(keys, "deathmatch", 0) != 0) return number(keys, "teamplay", 0) != 0 ? "team" : "ffa";
-  return "single";
+  if (number(keys, "deathmatch", 0) == 0) return "single";
+  if (number(keys, "teamplay", 0) != 0) return "team";
+  return number(keys, "maxclients", 0) == 2 ? "duel" : "ffa";  // room for no third player
 }
 
 bool qw_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {

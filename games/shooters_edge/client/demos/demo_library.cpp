@@ -46,6 +46,56 @@ gr::RecordingReader recording_reader(const GameAdapter& game) {
   };
 }
 
+std::string tell_library(const GameAdapter& game, const std::string& own_folder,
+                         const std::string& index, gr::LibrarySettings& settings,
+                         gr::NetRecordings& net, gr::NetRecordingsSetup sites) {
+  const std::string id(game.game->id);
+  std::error_code ec;
+  const std::filesystem::path whole =
+      std::filesystem::absolute(own_folder.empty() ? "." : own_folder, ec);
+  std::string own = ec ? own_folder : whole.lexically_normal().string();
+  // Its own endings alone. Those two games share (`.ged`) are told apart by what the file holds.
+  const std::vector<std::string> kinds(game.game->demo_extensions.begin(),
+                                       game.game->demo_extensions.end());
+  gr::RecordingLibrary& library = *settings.library;
+  settings.own = {own};
+  library.set_plain_name([](std::string_view name) { return ge::classic::plain_text(name); });
+  library.set_extensions(kinds);
+  library.set_beside(&beside_number);
+  library.set_reader(recording_reader(game), std::string(kReader) + " " + id);
+  library.set_index(index, id);
+  gr::apply_folders(settings);
+  sites.folder = (std::filesystem::path(own) / "net-demos").string();
+  sites.cache = (std::filesystem::path(index) / "sites").string();
+  sites.reading = site_reading(id, kinds);
+  sites.library = &library;
+  net.set(std::move(sites));
+  return own;
+}
+
+void add_demo_settings(ge::console::Console& con, gr::LibrarySettings& settings,
+                       gr::NetRecordings& net, std::string& my_names) {
+  con.cvars().bind({.name = "demo_my_names",
+                    .fallback = "",
+                    .flags = ge::console::kArchive,
+                    .help = "Names you have played under besides your name, for DEMOS' my matches.",
+                    .kind = ge::console::CvarKind::text,
+                    .values = "TEXT: names, a semicolon between them: anna; anna|away"},
+                   &my_names);
+  gr::add_library_settings(con, settings);
+  net.add_settings(con.cvars());
+}
+
+std::vector<std::string> player_names(const std::string& name, const std::string& more) {
+  std::vector<std::string> names;
+  std::istringstream words(name + ";" + more);
+  for (std::string n; std::getline(words, n, ';');) {
+    const size_t from = n.find_first_not_of(' '), to = n.find_last_not_of(' ');
+    if (from != std::string::npos) names.push_back(n.substr(from, to - from + 1));
+  }
+  return names;
+}
+
 // The recordings in the packs, theirs to read: `facts[i]` of `bytes[i]`.
 struct DemoLibrary::Packed {
   std::vector<gr::RecordingFacts> facts, unread;  // `unread`: what is told until they are read
@@ -67,15 +117,7 @@ void DemoLibrary::attach(ge::console::Console& con, menu::GameMenu& menu,
   settings_.marks = &marks_;
   settings_.mine = &mine_;
   con_ = &con;
-  con.cvars().bind({.name = "demo_my_names",
-                    .fallback = "",
-                    .flags = ge::console::kArchive,
-                    .help = "Names you have played under besides your name, for DEMOS' my matches.",
-                    .kind = ge::console::CvarKind::text,
-                    .values = "TEXT: names, a semicolon between them: anna; anna|away"},
-                   &my_names_);
-  gr::add_library_settings(con, settings_);
-  net_.add_settings(con.cvars());
+  add_demo_settings(con, settings_, net_, my_names_);
   read_names();
   menu.set_demos([this] { return visit(); });
 }
@@ -160,16 +202,11 @@ bool DemoLibrary::write_packed(const std::string& path, const std::string& targe
 
 void DemoLibrary::read_names() {
   const ge::console::Cvar* name = con_ != nullptr ? con_->cvars().find("name") : nullptr;
-  const std::string now = (name != nullptr ? name->value : std::string()) + ";" + my_names_;
+  const std::string named = name != nullptr ? name->value : std::string();
+  const std::string now = named + ";" + my_names_;
   if (now == named_) return;
   named_ = now;
-  std::vector<std::string> names;
-  std::istringstream words(now);
-  for (std::string n; std::getline(words, n, ';');) {
-    const size_t from = n.find_first_not_of(' '), to = n.find_last_not_of(' ');
-    if (from != std::string::npos) names.push_back(n.substr(from, to - from + 1));
-  }
-  mine_.set_names(names, library_.plain_name());
+  mine_.set_names(player_names(named, my_names_), library_.plain_name());
 }
 
 void DemoLibrary::watched(const std::string& path, double at_s, double length_s, bool end) {
@@ -208,31 +245,17 @@ void DemoLibrary::show_game(const GameAdapter& game, const ge::vfs::SearchPath& 
   files_ = &files;
   stories_.show_game(game, files);
   const std::string id(game.game->id);
-  std::error_code ec;
-  const std::filesystem::path whole = std::filesystem::absolute(folder.empty() ? "." : folder, ec);
-  const std::string own = ec ? folder : whole.lexically_normal().string();
-  // Its own endings alone. Those two games share (`.ged`) are told apart by what the file holds.
   const std::vector<std::string> kinds(game.game->demo_extensions.begin(),
                                        game.game->demo_extensions.end());
-  settings_.own = {own};
-  library_.set_extensions(kinds);
-  library_.set_beside(&beside_number);
-  library_.set_reader(recording_reader(game), std::string(kReader) + " " + id);
-  library_.set_index(index_, id);
-  gr::apply_folders(settings_);
-  net_.set({.folder = (std::filesystem::path(own) / "net-demos").string(),
-            .reading = site_reading(id, kinds),
-            .library = &library_,
-            .proxy =
-                [this] {
-                  const ge::console::Cvar* v =
-                      con_ != nullptr ? con_->cvars().find("cl_http_proxy") : nullptr;
-                  return v != nullptr ? v->value : std::string();
-                },
-            .say =
-                [this](const std::string& line) {
-                  if (con_ != nullptr) con_->print("demos: " + line);
-                }});
+  gr::NetRecordingsSetup sites;
+  sites.proxy = [this] {
+    const ge::console::Cvar* v = con_ != nullptr ? con_->cvars().find("cl_http_proxy") : nullptr;
+    return v != nullptr ? v->value : std::string();
+  };
+  sites.say = [this](const std::string& line) {
+    if (con_ != nullptr) con_->print("demos: " + line);
+  };
+  const std::string own = tell_library(game, folder, index_, settings_, net_, std::move(sites));
 
   packed_ = std::make_shared<Packed>();
   for (const ge::vfs::FolderEntry& e : packed_demos(files, kinds)) {

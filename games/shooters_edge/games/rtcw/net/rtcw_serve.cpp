@@ -303,6 +303,15 @@ bool RtcwServe<R>::rules_no_info(int slot) const {
          (rules.game.ents[size_t(slot)].r.sv_flags & sv::kRtcwSvNoServerInfo) != 0;
 }
 
+template <RtcwRelease R>
+int RtcwServe<R>::rules_watches(int slot) const {
+  if constexpr (R == RtcwRelease::kSingle)
+    return -1;  // one player, and nobody else to watch
+  else
+    return size_t(slot) < rules.match.players.size() ? rules.match.players[size_t(slot)].follows
+                                                     : -1;
+}
+
 // Every datagram that came read by the server end through the host, then its timers.
 template <RtcwRelease R>
 void RtcwServe<R>::pump_in(int64_t now_us) {

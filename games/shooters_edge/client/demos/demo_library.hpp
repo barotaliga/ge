@@ -23,9 +23,13 @@
 // ON THE NET (`demo_sources`): the engine's sites told this game's words (demo_sites.hpp); one
 // fetched lands in the game's `net-demos` folder, which the library searches like the rest.
 //
+// THE SAME WITHOUT A WINDOW: `tell_library` is all a game tells its library and its sites, for the
+// window and for `secli demos find` (cli/demo_finder.hpp) alike.
+//
 // ge:summary The loaded game's recordings indexed for DEMOS: its reader, folders and packs' own
 // ge:keywords demo-library demo index scan recordings folders demo_library show_game packed facts
-// ge:keywords recording_reader read_recording demo_folders pause page_story recordings-setup hands
+// ge:keywords tell_library player_names recording_reader read_recording demo_folders pause
+// ge:keywords page_story recordings-setup hands
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_demo_library_test.cpp
 #pragma once
@@ -60,6 +64,20 @@ struct GameAdapter;
 
 // The library's reader for `game`.
 ge::replay::RecordingReader recording_reader(const GameAdapter& game);
+
+// `settings`' library and `net` told of `game`: how its recordings are read and called, `own` (its
+// folder, searched with the player's folders in `settings`), the index kept in the folder `index`,
+// and its words for the sites. `sites`: what only the caller knows (who asks, the proxy, the
+// console); the rest of it is filled here. The own folder as the library has it.
+std::string tell_library(const GameAdapter& game, const std::string& own, const std::string& index,
+                         ge::replay::LibrarySettings& settings, ge::replay::NetRecordings& net,
+                         ge::replay::NetRecordingsSetup sites);
+// The settings DEMOS keeps, for the window and the command line alike: `demo_folders`,
+// `demo_sources`, and `demo_my_names` into `my_names`. All three outlive the console.
+void add_demo_settings(ge::console::Console& con, ge::replay::LibrarySettings& settings,
+                       ge::replay::NetRecordings& net, std::string& my_names);
+// The names a player goes by: `name`, and `more` (`demo_my_names`) with semicolons between.
+std::vector<std::string> player_names(const std::string& name, const std::string& more);
 
 // A story as the page lists it: its moments and players, and the match as the shooter's graph
 // (shooter/match_timeline.hpp) with its sides. `s` outlives the answer.

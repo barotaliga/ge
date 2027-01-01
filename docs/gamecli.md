@@ -18,9 +18,9 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | Layer | Where | What it gives |
 | --- | --- | --- |
 | Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
-| Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
+| Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views); `bug find/report` (§ Reporting a bug) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
-| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
+| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack` |
 
 ### The toolkit
 
@@ -73,7 +73,8 @@ but the built programs. It is ONE skill with topics in it, so an agent loads onl
 | File | |
 | --- | --- |
 | `shooters-edge/SKILL.md` | the index: what the skill is for, each topic's file and when to read it, the rules that always hold, where the programs are |
-| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), every command of this CLI (`secli`), and the others as they land |
+| `shooters-edge/topics/<name>.md` | one topic: films (`movie`), moves from a text file (`move-scripts`), settings, keys and configs (`player-config`: § The player's configs), a bug
+reported (`bug-report`: § Reporting a bug), every command of this CLI (`secli`), and the others as they land |
 
 | Where | |
 | --- | --- |
@@ -109,6 +110,34 @@ description: "Use when ..."          its first sentence is when to read it: the 
 `gamecli::skill_faults(spec)` says what is wrong with them (one missing from the index, a part nothing names, no
 front matter, words of the source tree). `tests/gamecli_skills_test.cpp` holds the engine's to it; a game with
 topics of its own holds its `Spec` to it in a test.
+
+## Reporting a bug
+
+`secli bug report "<title>" --what="<what happened>"` (and `ge bug report`, the same row:
+`engine/cli/toolkit/bug.hpp`) makes an issue at github.com/barotaliga/ge out of a bug an agent met. `bug find
+<words>` lists the open ones.
+
+```sh
+secli bug find rocket lift
+secli bug report "Rockets pass through the lift" --what="..." --steps="..." --game=quake --log=listen-27500
+secli bug report ... --yes=3fa91c20                 # the same words, the code it was shown with
+```
+
+- **The player sends it**, through GitHub's `gh` signed in as them; our programs hold no key. Without `gh` the
+  answer is a link to GitHub's new-issue page filled in, and the report in a file.
+- **Shown first.** Nothing goes out without `--yes=<code>`, and the code is a hash of the very text, so a text
+  the command never printed cannot be sent.
+- **Public, so masked** (`bug_text.hpp`): home folders, addresses of servers and people, e-mail, links, passwords,
+  keys, the player's own name, and the words of `--hide`. Of a log only its warnings and errors are taken, so
+  chat is not. It is a net and not a proof, which is why the text is shown.
+- **Inert.** Control and invisible characters go, Markdown is escaped, mentions and issue numbers are broken, a
+  log stands in a fence longer than any in it.
+- **Not twice.** An open issue that sounds the same must be answered with `--add-to=<n>` or `--new`. The same
+  report never goes out again, and at most five do in a day, counted in one folder for every program of ours
+  (`ge/bug-reports` in the system's state folder).
+
+The tests use a stand-in (`Call::github`). To try it by hand put a script called `gh` first on the PATH; never try
+it on the real repository.
 
 ## Finding games on a disk
 
@@ -326,6 +355,30 @@ what `join --reach` takes, and the answer's next step names the join for the fir
   before the `+connect`, as JOIN A GAME does.
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
+
+## Demos
+
+`secli demos find 9 vs dr` then `secli demos play 1`: a recording is found and the game started on it.
+The commands are Shooter's Edge's (`games/shooters_edge/cli/demo_finder.cpp`) over what the DEMOS page
+uses: the same folders and sites (`demo_folders`, `demo_sources`, both kept per game), the same library
+index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), the same search
+(`library_search.hpp`), so a demo one finds the other lists. Nothing opens a window before `play`.
+
+| Command | What it does |
+| --- | --- |
+| `demos find [words]` | Searches every added game (one by `--game=`), its folders and the sites in `demo_sources`. `a vs b` is who met, clans or players; `--player= --team= --map= --mode= --date= --event= --server= --score=` narrow it; `--source=<address>` asks one site this once, `--known` the ones the game knows of too, `--here` none. Each answer says how it fits (`fits`), and each source whether it answered |
+| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command |
+| `demos fetch <number or name>` | Brings one from a site and says where it lies |
+| `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
+
+- **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
+  rung. A question nothing meets is answered with nothing, never with the nearest.
+- **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
+  read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
+  and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
+- **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
+- The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
+  folder, where DEMOS lists it.
 
 ## A service
 

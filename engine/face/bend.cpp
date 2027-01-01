@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "face/face_space.hpp"
 
@@ -18,6 +19,7 @@ namespace {
 using core::clamp;
 using core::lerp;
 using core::smoothstep;
+namespace libm = core::libm;
 
 Vec3 sub(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 Vec3 add(const Vec3& a, const Vec3& b, double k = 1) {
@@ -319,6 +321,110 @@ void hang_inside(const Face& f, const Spots& s, const Expression& e, Patch& out)
     }
 }
 
+// How far out the skin is at `x`, `y`, seen from in front; `near` and a little more at the most, so
+// neither a cigar nor the tip of the nose is taken for it. False beside it.
+bool front_of(const Face& f, double x, double y, double near, double& z) {
+  bool any = false;
+  for (size_t t = 0; t < f.ground.size(); t += 3) {
+    const float* g = &f.ground_at[t * 3];
+    const double area = (g[3] - g[0]) * (g[7] - g[1]) - (g[6] - g[0]) * (g[4] - g[1]);
+    if (std::abs(area) < 1e-9) continue;
+    const double b = ((x - g[0]) * (g[7] - g[1]) - (g[6] - g[0]) * (y - g[1])) / area;
+    const double c = ((g[3] - g[0]) * (y - g[1]) - (x - g[0]) * (g[4] - g[1])) / area;
+    if (b < 0 || c < 0 || b + c > 1) continue;
+    const double at = g[2] + b * (g[5] - g[2]) + c * (g[8] - g[2]);
+    if (std::abs(at - near) < 0.4 && (!any || at > z)) any = true, z = at;
+  }
+  return any;
+}
+
+// AN EYE TORN OPEN: what is painted there is a dark smudge as often as an eye, and pulled wide it
+// is a wider smudge. So past half wide a ball shows between the lids, growing out of a slit: the
+// lids' dark edge, the white, the iris turned where he looks, the pupil and a glint, each a disc a
+// little over the last and none outside the lids. They lean as the skin there does and are one
+// stiff piece, so a brow or a nose that stands out cuts them cleanly.
+void hang_eye(const Face& f, const Spots& s, const Expression& e, int i, Patch& out) {
+  const double share = smoothstep(0.5, 1, -e.lid[i]);
+  if (share <= 0) return;
+  const double wide = 0.92 * f.marks.eye_wide;
+  const double high = std::max(1.2 * f.marks.eye_high, 0.58 * wide) * share;
+  const double most = high / share;
+  // The plane that lies on the skin round the eye: each slope alone, as the places are even.
+  double sum = 0, count = 0, lean[2] = {0, 0}, spread[2] = {0, 0};
+  double seen[25][3];
+  size_t n = 0;
+  for (int r = -2; r <= 2; r++)
+    for (int c = -2; c <= 2; c++) {
+      const double x = c * 0.45 * wide, y = r * 0.45 * most;
+      double z = 0;
+      if (!front_of(f, s.eye[i].x + x, s.eye[i].y + y, s.eye[i].z, z)) continue;
+      seen[n][0] = x, seen[n][1] = y, seen[n][2] = z, n++;
+      sum += z, count++;
+      lean[0] += x * z, lean[1] += y * z, spread[0] += x * x, spread[1] += y * y;
+    }
+  if (count < 1) return;
+  for (int k = 0; k < 2; k++)
+    lean[k] = spread[k] > 0 && n == 25 ? clamp(lean[k] / spread[k], -1, 1) : 0;
+  // Over all of it, but never off the face for a ridge's sake.
+  double out_by = -1e9;
+  for (size_t k = 0; k < n; k++)
+    out_by = std::max(out_by, seen[k][2] - lean[0] * seen[k][0] - lean[1] * seen[k][1]);
+  out_by = std::min(out_by + 0.025, sum / count + 0.17);
+
+  const double turn[2] = {e.look * 0.42 * wide, e.lift * 0.35 * high};
+  struct Disc {
+    double across,
+        up;        // its half width and height; of `wide` and `high`, a round one both of `wide`
+    double at[2];  // its middle, off the eye's
+    bool round;
+    uint8_t rgb[3];
+  };
+  const Disc discs[] = {
+      {1.07, 1.11, {0, 0}, false, {58, 34, 27}},
+      {0.98, 0.96, {0, 0}, false, {186, 172, 156}},
+      {0.42, 0.42, {turn[0], turn[1]}, true, {52, 56, 52}},
+      {0.2, 0.2, {turn[0], turn[1]}, true, {9, 8, 8}},
+      {0.07, 0.07, {turn[0] + 0.12 * wide, turn[1] + 0.14 * wide}, true, {226, 226, 220}}};
+  constexpr uint32_t kRound = 28, kRings = 4;
+  const Landing hold = land(f, s.eye[i]);
+  const Vec3 held_at = landed_at(f, hold);
+  double off = 0.006;
+  for (const Disc& d : discs) {
+    const auto base = static_cast<uint32_t>(out.inside.size());
+    for (uint32_t r = 0; r <= kRings; r++)
+      for (uint32_t k = 0; k < (r ? kRound : 1); k++) {
+        const double a = 2 * core::kPi * k / kRound, far = double(r) / kRings;
+        double x = d.at[0] + far * d.across * wide * libm::cos(a);
+        double y = d.at[1] + far * d.up * (d.round ? wide : high) * libm::sin(a);
+        if (d.round) {
+          x = clamp(x, -0.96 * wide, 0.96 * wide);
+          const double lid = 0.94 * high * std::sqrt(1 - x * x / (wide * wide));
+          y = clamp(y, -lid, lid);
+        }
+        Landing l = hold;
+        set_push(l, s.eye[i].x + x - held_at.x, s.eye[i].y + 0.12 * high + y - held_at.y,
+                 out_by + lean[0] * x + lean[1] * y + off - held_at.z);
+        out.inside.push_back(l);
+        // The upper lid's shade lies on the ball, and it is dark round its rim.
+        const double rim = std::max(x * x / (wide * wide), 0.0) + y * y / (high * high);
+        const double lit = (1 - 0.5 * smoothstep(0.1, 1, y / high)) *
+                           (1 - 0.3 * smoothstep(0.35, 1, rim)) * lerp(0.35, 1, share);
+        for (const uint8_t c : d.rgb) out.inside_rgb.push_back(static_cast<uint8_t>(c * lit));
+      }
+    const auto corner = [&](uint32_t r, uint32_t k) {
+      return r ? base + 1 + (r - 1) * kRound + k % kRound : base;
+    };
+    for (uint32_t r = 0; r < kRings; r++)
+      for (uint32_t k = 0; k < kRound; k++) {
+        const uint32_t a = corner(r, k), b = corner(r + 1, k), c = corner(r + 1, k + 1),
+                       q = corner(r, k + 1);
+        out.inside_indices.insert(out.inside_indices.end(), {a, b, c, a, c, b});
+        if (r) out.inside_indices.insert(out.inside_indices.end(), {a, c, q, a, q, c});
+      }
+    off += 0.005;
+  }
+}
+
 }  // namespace
 
 void bend(const Face& f, const Expression& expression, Patch& out) {
@@ -350,6 +456,7 @@ void bend(const Face& f, const Expression& expression, Patch& out) {
     l.tilt[1] = static_cast<float>((m.pz - v) / kStep);
   }
   if (f.marks.opens && (e.open > 0 || e.lip > 0)) hang_inside(f, s, e, out);
+  for (int i = 0; i < 2; i++) hang_eye(f, s, e, i, out);
 }
 
 Turned turned(const Face& f, std::span<const float> frame) {
