@@ -226,7 +226,6 @@ constexpr std::string_view kUnsavedOnPurpose[] = {
     "cam_chase",
     "password",
     "spectator",
-    "sv_voiceflood",
     "teamtask",
     "cl_freezedemo",
     "cl_reach",

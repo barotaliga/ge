@@ -123,6 +123,12 @@ modern::ModernMenu::Known GameMenu::known() const {
 void GameMenu::build_main() {
   main_ = build_menu(*table_, select_game_, packs_);
   screen_page_.build(main_, modern_built_);
+  mic_page_.build(main_, modern_built_);
+}
+
+void GameMenu::set_microphone(ui::MicDesk* desk) {
+  mic_page_.set_desk(desk);
+  build_main();
 }
 
 void GameMenu::set_screen(ui::ScreenDesk* desk) {
@@ -370,6 +376,7 @@ void GameMenu::hide() {
   if (con_ != nullptr) server_page_.leave(*con_);
   stream_page_.leave();
   question_page_.leave();
+  if (open_) mic_page_.leave(main_);
   if (open_) cue(ui::MenuCue::back);
   open_ = false;
   quit_up_ = false;

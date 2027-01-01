@@ -7,6 +7,7 @@
 // ge:keywords test trails strand orb missile_strand missile_orb trail_line round_line barrel_wisp
 // ge:keywords land_bolt fly_orb
 // ge:skill render shooter testing
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -15,6 +16,7 @@
 #include "bsp/map.hpp"
 #include "bsp/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/client/demos/demo_fx.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
 #include "shooters_edge/client/effects/world_fx_internal.hpp"
 #include "shooters_edge/client/held/fuse.hpp"
@@ -179,4 +181,54 @@ TEST(a_bolt_lands_on_a_wall_or_ends_in_the_air) {
   b.map_to = {300, 300, 60};
   cl::land_bolt(s.scene, s.state, b, 1.0, s.out);
   CHECK(!b.shot.lands && s.out.trail_lines.empty());
+}
+
+// A rocket in slow motion, its place rounded as a recording's is: its flame points straight back
+// along its way in every picture, and stays while the world stands still.
+TEST(a_rockets_flame_points_along_its_way_however_slowly_it_flies) {
+  Stage s;
+  cl::Missile m;
+  m.rocket = true;
+  m.entity = 40;
+  double worst = 1;
+  int seen = 0, pictures = 0;
+  for (int i = 0; i < 90; i++) {
+    const float x =
+        -60.0f + static_cast<float>(std::min(i, 70)) * 0.9f;  // the last 20 pictures: stopped
+    m.origin = {std::round(x * 8) / 8, std::round(x * 0.5f * 8) / 8, 100};
+    std::vector<cl::Missile> flying{m};
+    s.scene.missiles = flying;
+    cl::step_fx(s.scene, s.state, 1 + i / 60.0, 1 / 60.0, s.out);
+    if (i < 20) continue;  // out of the tube, its motor lit
+    pictures++;
+    for (const ge::render::MuzzleFire& f : s.out.flames) {
+      seen++;
+      const double along = -(f.pose.dir[0] + f.pose.dir[2] * 0.5) / std::sqrt(1.25);
+      worst = std::min(worst, along);
+    }
+  }
+  CHECK_MSG(seen == pictures, std::to_string(seen) + " of " + std::to_string(pictures));
+  CHECK_MSG(worst > 0.99, std::to_string(worst));
+}
+
+// A picture between two frames of a recording: the trail starts where the rocket is drawn.
+TEST(a_recordings_missile_lays_its_trail_where_its_model_is_drawn) {
+  cl::DemoState read, drawn;
+  read.entities.resize(50);
+  read.entities[40].present = true;
+  read.entities[40].origin = {100, 0, 0};
+  drawn.entities = read.entities;
+  drawn.entities[40].origin = {80, 0, 0};
+  drawn.entities[40].angles = {0, 90, 0};
+  cl::DemoFx fx;
+  cl::Missile m;
+  m.entity = 40;
+  m.origin = read.entities[40].origin;
+  fx.missiles.push_back(m);
+  cl::demo_missiles_at(drawn, fx);
+  CHECK(fx.missiles[0].origin.x == 80 && fx.missiles[0].yaw == 90);
+  drawn.entities[40].present = false;  // gone from the picture: left where it was read
+  drawn.entities[40].origin = {0, 0, 0};
+  cl::demo_missiles_at(drawn, fx);
+  CHECK(fx.missiles[0].origin.x == 80);
 }

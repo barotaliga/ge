@@ -756,39 +756,57 @@ void bar_chat_lines(MainRun& r, GameScreen& bar, const se::Status& status) {
   hud.layout.draw(overlay, f, se::hud_style(chat_art)), se::restore_chat(hud, kept);
 }
 
-// The microphone: opened the first time a voice key is held where voice is carried (a server
-// joined, or the window's own match), read every frame into it; the key names who hears it.
+// The microphone (platform/microphone.hpp), followed every frame, in the menus too, where its test
+// runs. It is wanted from the first talk key on where voice is carried (a server joined, or the
+// window's own match), or there at once when `voice_mode` sends it without a key. The key names
+// who hears it.
 void mic_frame(MainRun& r, double t) {
   auto& talk = r.early.talk;
   auto& remote = r.early.remote;
   auto& listen = r.early.listen;
-  auto& mic = r.mic;
+  auto& mic = r.early.microphone;
+  auto& gate = r.early.talk_gate;
+  auto& voice = r.early.voice_config;
   auto& mic_tried = r.mic_tried;
   auto& mic_samples = r.mic_samples;
-  auto& tell = r.tell;
+  ge::net::voice_cvars_apply(r.early.voice_cvars);
+  sn::voice_codec() = voice.codec;
+  const auto held_back = static_cast<float>(r.early.voice_cvars.jitter_s);
+  r.hearing.voices_at(voice.volume, remote.active ? held_back : 0);  // a recording plays whole
+  r.heard_here.voices_at(voice.volume, held_back);
   const ge::console::TalkVoice talking = ge::console::talk_voice(talk);
   const bool talk_key = talking.on || (remote.voip_key != nullptr && remote.voip_key->down());
   const bool voice_here = !remote.active && cl::listen_voice(listen);
-  if (!mic_tried && (sn::remote_talking(remote) || (voice_here && talk_key))) {
+  const bool carried = voice_here || sn::remote_has_voice(remote);
+  const bool by_itself = cl::talks_by_itself(voice);
+  if (!mic_tried && carried && (talk_key || by_itself)) {
     mic_tried = true;
-    mic = ge::platform::open_audio_in(ge::net::kVoiceRate);
-    tell(mic ? "voice: the microphone is on while you hold a talk key"
-             : "voice: no microphone (there is none, or the system refused permission). Allow "
-               "the microphone for Shooter's Edge and restart the game.",
-         t);
+    r.tell(by_itself ? "voice: the microphone is on; voice_mode 0 sends it only while you hold a "
+                       "talk key"
+                     : "voice: the microphone is on while you hold a talk key",
+           t);
   }
-  if (mic) {
-    const int n =
-        ge::platform::read_audio_in(*mic, mic_samples.data(), static_cast<int>(mic_samples.size()));
-    const std::span<const float> heard_mic{mic_samples.data(), static_cast<size_t>(n)};
-    if (remote.active)
-      sn::remote_mic(remote, heard_mic);
-    else if (voice_here) {
-      if (talking.on)  // told every frame he talks: a new map seats him afresh
-        cl::listen_command(listen,
-                           "voicetarg " + std::string(ge::console::chat_to_word(talking.to)));
-      cl::listen_mic(listen, heard_mic, talk_key);
-    }
+  mic.talk(mic_tried && carried);
+  mic.follow(r.speaker.get(), r.early.synth, ge::audio::kBusVoices, voice, r.early.console,
+             ge::platform::now_ns());
+  const bool was_missing = std::exchange(r.mic_missing, mic.missing());
+  if (r.mic_missing && !was_missing)
+    r.tell(
+        "voice: no microphone (there is none, or the system refused permission). Allow the "
+        "microphone for Shooter's Edge and restart the game.",
+        t);
+  const int n = mic.read(mic_samples.data(), static_cast<int>(mic_samples.size()));
+  const std::span<const float> heard{mic_samples.data(), static_cast<size_t>(n)};
+  const bool sent = cl::talk_gate(gate, voice, heard, talk_key) && carried && !mic.testing();
+  const bool to_all = cl::route_back(gate, talking.on, sent);
+  remote.voice_open = sent && !talk_key;
+  remote.voice_to_all = remote.voice_to_all || (remote.active && to_all);
+  if (remote.active) {
+    sn::remote_mic(remote, heard);
+  } else if (voice_here) {
+    if (talking.on || to_all)  // told every frame he talks: a new map seats him afresh
+      cl::listen_command(listen, "voicetarg " + std::string(ge::console::chat_to_word(talking.to)));
+    cl::listen_mic(listen, heard, sent);
   }
 }
 

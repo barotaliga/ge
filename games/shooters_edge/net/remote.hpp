@@ -397,6 +397,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   bool lerp = true;           // r_lerpmove (cl_lerp): 0 puts entities at the newest frame's
   bool solid_players = true;  // cl_predict_solid: others block the prediction
   bool voip = true;           // cl_voip: ask for voice when joining
+  bool voice_open =
+      false;  // the microphone is sent with no key held (voice_mode), set by the window
+  bool voice_to_all = false;  // ... and the next step tells the server "everyone", once
   bool kept = false;
   // cl_physfps, cl_physfps_spectator: the moves a second asked for (qw_client.hpp's
   // `client_move_rate`), taken by the client every step; the tick clock's fraction of a
@@ -566,6 +569,11 @@ void remote_mic(Remote& r, std::span<const float> samples);
 // and shows that he is talking. The key held names the voice's target (`voicetarg`), told to the
 // server as it changes.
 bool remote_talking(const Remote& r);
+// Whether the server joined carries voice, so that a microphone sent by itself may open.
+bool remote_has_voice(const Remote& r);
+// Whom the voice goes to from now on, as the server's `voicetarg` names it: the held key's route,
+// or everyone when `voice_to_all` asks (then cleared). "": as it was.
+std::string remote_voice_route(Remote& r);
 // A lobby word (`ready`, `team switch`, ...) to the server joined, whose lobby it is; false when
 // none is joined (or it is a broadcast watched), so the window's own lobby takes it.
 bool remote_lobby(Remote& r, const std::string& line);

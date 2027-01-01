@@ -80,11 +80,17 @@ class DemoHearing {
   void stop();
   // The sounds read (`soundlist`); null before the first.
   const DemoSounds* sounds() const { return sounds_.get(); }
+  // The players' voices at `volume`, held back `most_s` at most (DemoVoices::hear_at).
+  void voices_at(float volume, float most_s) {
+    voice_volume_ = volume, voice_most_s_ = most_s;
+    if (voices_) voices_->hear_at(volume, most_s);
+  }
   // Sounds stopped whose voices are still fading, for a test.
   size_t retired() const { return retired_.kept(); }
 
  private:
   ge::audio::Synth& synth_;
+  float voice_volume_ = 1, voice_most_s_ = 0;
   const bool* enhanced_ = nullptr;
   const ge::classic::Q2FxSwitches* q2_ = nullptr;
   const bool* own_things_ = nullptr;

@@ -482,6 +482,7 @@ int run_main(int argc, char** argv) {
                                            .hidden = args.hidden});
   if (!window) return 1;
   game_menu.set_screen(&early.desk);
+  game_menu.set_microphone(&early.microphone);
   auto device = ge::gpu::create_device();
   // The window's later state, owned here and read by the frame's stages (main_internal.hpp).
   MainLate late;
@@ -733,10 +734,9 @@ int run_main(int argc, char** argv) {
   const std::unique_ptr<ge::platform::AudioOut> speaker = ge::platform::open_audio(
       {.rate = ge::audio::kRate, .pull = main_window::pull_streamed, .user = &sounded});
   cl::add_sound_status_commands(console, speaker ? speaker->driver() : nullptr, synth);
-  // The microphone, opened the first time a talk key is held on a server joined (the system asks
-  // the player's leave then, never at start) and read every frame after (net/remote.hpp).
-  std::unique_ptr<ge::platform::AudioIn> mic;
-  bool mic_tried = false;
+  // The microphone (main_calls.cpp, mic_frame) is opened the first time it is wanted (the system
+  // asks the player's leave then, never at start) and read every frame after (net/remote.hpp).
+  bool mic_tried = false, mic_missing = false;
   std::vector<float> mic_samples(static_cast<size_t>(sn::kMicMostSamples));
   bool focused = ge::platform::has_focus(*window);
   // The player's faders on the synth's buses (audio/faders.hpp): `volume` the master over the
@@ -907,8 +907,8 @@ int run_main(int argc, char** argv) {
                     .pack_ask = pack_ask,
                     .pictures_enhanced = pictures_enhanced,
                     .window = window,
-                    .mic = mic,
                     .mic_tried = mic_tried,
+                    .mic_missing = mic_missing,
                     .mic_samples = mic_samples,
                     .focused = focused,
                     .mouse_off_said = mouse_off_said,
