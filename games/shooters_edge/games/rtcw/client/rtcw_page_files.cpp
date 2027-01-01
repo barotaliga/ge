@@ -150,11 +150,11 @@ constexpr std::string_view kPlaced[] = {
     "sound/world/stonefall.wav",
 };
 
-// A live match's page has no recording to say what kind it is: only a match is broadcast.
-constexpr auto kLive = [] {
-  std::array<std::string_view, std::size(kMatch) + std::size(kFighters) + std::size(kPlaced)> all{};
-  std::ranges::copy(kPlaced,
-                    std::ranges::copy(kFighters, std::ranges::copy(kMatch, all.begin()).out).out);
+// A live match's page has no recording to say what kind it is: only a match is broadcast. A visitor
+// who plays from his own folder names a map's files by the same row.
+constexpr auto kAnyMatch = [] {
+  std::array<std::string_view, std::size(kMatch) + std::size(kPlaced)> all{};
+  std::ranges::copy(kPlaced, std::ranges::copy(kMatch, all.begin()).out);
   return all;
 }();
 
@@ -195,7 +195,10 @@ void recorded(const DemoState& s, std::vector<std::string>& out) {
 
 }  // namespace
 
-const PageFiles kRtcwPageFiles{
-    .basics = kAlways, .model_folders = true, .recorded = recorded, .figures = kLive};
+const PageFiles kRtcwPageFiles{.basics = kAlways,
+                               .model_folders = true,
+                               .recorded = recorded,
+                               .figures = kFighters,
+                               .match = kAnyMatch};
 
 }  // namespace shooters_edge::client

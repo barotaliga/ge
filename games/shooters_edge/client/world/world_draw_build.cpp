@@ -355,7 +355,15 @@ void set_world_hdr(double sdr_white, double headroom) {
   g_hdr_room = headroom;
 }
 
+double world_hdr_white() { return g_hdr_white; }
+
 void set_world_frame_gen(WindowFrameGen* fg) { g_frame_gen = fg; }
+WindowFrameGen* world_frame_gen() { return g_frame_gen; }
+
+WorldDepth world_depth(const WorldDraw& w) {
+  if (w.materials && materials_classic(*w.materials)) return {materials_depth(*w.materials), 1};
+  return {w.targets.depth_view, 0};
+}
 
 void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
                 const shooters_edge::view::HandFrame* held, double dt,
@@ -513,10 +521,19 @@ WorldDrawPtr create_world_draw(ge::gpu::Device& d, const SearchPath& files, cons
   if (!read) return nullptr;
   WorldDrawPtr f = begin_world(d, std::move(read), width, height, format, picture, weapons, error);
   if (!f || !finish_world(d, *f, width, height, error)) return nullptr;
-  wait_living(f->living);  // a lab's first picture is lit as its last
-  if (f->extras) wait_extras_living(*f->extras);
-  f->air_fog.wait = true;  // and its fog
+  settle_world(*f);  // a lab's first picture is lit as its last
   return f;
+}
+
+bool world_settled(const WorldDraw& w) {
+  return !w.living.job.valid() ||
+         w.living.job.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
+void settle_world(WorldDraw& w) {
+  wait_living(w.living);
+  if (w.extras) wait_extras_living(*w.extras);
+  w.air_fog.wait = true;  // and its fog
 }
 
 const WorldModels& world_models(const WorldDraw& w) { return w.models; }

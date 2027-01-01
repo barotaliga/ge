@@ -506,7 +506,7 @@ void run(gl::Lab& lab) {
            const sm::ClassicArt& art = menu.art();
            const auto letter = [&](const ge::ui::Image& img, float x, float y, float tall) {
              ge::ui::Box b;
-             b.rect = {x * kZ, y * kZ, art.width_of(img) * kZ, tall * kZ};
+             b.rect = {x * kZ, y * kZ, art.letter_width(img) * kZ, tall * kZ};
              b.image = &img;
              b.uv = {0, 0, static_cast<float>(img.width), static_cast<float>(img.height)};
              b.nearest = true;
@@ -519,7 +519,7 @@ void run(gl::Lab& lab) {
              const auto tag = [&](std::string_view text, bool lit, float x, float y) {
                float wide = 0;
                for (const sm::TagPiece& p : sm::tag_pieces(art, text, lit, &wide)) {
-                 const float d = static_cast<float>(p.image->height) / art.height_of(*p.image);
+                 const float d = p.density > 0 ? p.density : art.density;
                  ge::ui::Box b;
                  b.rect = {(x + p.x) * kZ, y * kZ, p.w * kZ, sm::kPlateLine * kZ};
                  b.image = p.image;
@@ -547,7 +547,7 @@ void run(gl::Lab& lab) {
                const auto it = art.letters.find(c);
                if (it == art.letters.end()) continue;
                letter(it->second, x, top, sm::kCarvedLine);
-               x += art.width_of(it->second) + 4;
+               x += art.letter_width(it->second) + 4;
              }
            }
          });

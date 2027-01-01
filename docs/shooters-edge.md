@@ -2075,7 +2075,9 @@ every pass, and judged by captioned screenshots:
 - **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
   teleporter's face follow it), or the map's own `wateralpha` and kin; a player who sets
   `r_water_clear` 0 has every liquid solid (2: all but those the map paints see-through), the
-  water still with its waves and what it mirrors; a server
+  water still with its waves and what it mirrors; `r_water_under` 0 closes the surface to a
+  swimmer in the modern look (its waves and light, no window onto the room above), as every
+  competition ruleset has it, and a solid water is closed to him whatever it says; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world
@@ -2494,7 +2496,8 @@ GAME and SELECT GAME are drawn in the game's letters under carved titles (`menu/
 SELECT GAME's own row and title and DEMOS set by code in the strips' carved letters:
 `games/q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
 pack loads, dropping any speck of a neighbour a letter's box caught, and a word is laid out from them
-on one 20 px line with a pixel between letters). Lab `se-attract` draws
+on one 20 px line with a pixel between letters; on an enhanced menu each letter is drawn large in relief,
+`classic/letters_relief.hpp`, never cut from the enhanced strips). Lab `se-attract` draws
 the menu, SELECT GAME, OPTIONS, the watched recording, the console, DEMOS and JOIN A GAME over a
 played recording (`--basedir` a player's install; `--demo=none` over the title's dark, for a game
 whose recordings cannot play yet).
@@ -2505,7 +2508,8 @@ screen with the 320 x 200 one in its middle. The root is its main menu: the plaq
 down the left, a plate for each row, the lit plate and the spinning cursor on the focused row.
 Each page under it has its banner over the top. SELECT GAME and DEMOS have no plate of
 their own, so each is built from the other plates' letters cut out as see-through ink, the
-missing ones pieced from them, laid on a tag of the banners' dirty metal as wide as the word
+missing ones pieced from them or drawn (on an enhanced menu all of them drawn as strokes in the pack's
+steel, `games/q2/menu/q2_steel_letters.hpp`), laid on a tag of the banners' dirty metal as wide as the word
 (`games/q2/menu/q2_plate_letters.hpp`, held to the plates' print). The lobby and the scoreboard stay
 modern in Quake II until their pictures are read.
 

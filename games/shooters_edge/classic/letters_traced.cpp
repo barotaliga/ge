@@ -1,10 +1,10 @@
-// Following an ink's outline, cutting its steps, and filling it (letters.hpp).
+// Following an ink's outline, cutting its steps, and filling it (letters_traced.hpp).
 //
 // ge:summary The letter tracer: inks told apart, outlines followed and cut, filled and shaded
 // ge:keywords trace_glyph trace_glyph_sheet outline ring side step corner cut coverage shade ink
-// ge:skill enhance
+// ge:skill classic enhance
 // ge:test tests/shooters_edge_enhance_letters_test.cpp
-#include "shooters_edge/enhance/letters.hpp"
+#include "shooters_edge/classic/letters_traced.hpp"
 
 #include <algorithm>
 #include <array>
@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace ge::enhance {
+namespace ge::classic {
 
 namespace {
 
@@ -246,13 +246,12 @@ std::vector<Point> cut(const Ring& ring, const Shape& s, const Notches& notches)
   return out;
 }
 
-// How much of each pixel of the glyph drawn `scale` times larger `s` covers, 0..1.
-std::vector<float> coverage(const Shape& s, const Notches& notches, int scale) {
-  const int w = s.w * scale, h = s.h * scale;
+// How much of each pixel `s` covers, 0..1, the glyph drawn over `w` x `h` pixels.
+std::vector<float> coverage(const Shape& s, const Notches& notches, int w, int h) {
   std::vector<float> out(size_t(w) * size_t(h));
   std::vector<std::vector<Point>> lines;
   for (const Ring& ring : outlines(s)) lines.push_back(cut(ring, s, notches));
-  const float fine = 1.0f / float(scale * kFine);
+  const float across = float(w) / float(s.w), fine = float(s.h) / float(h * kFine);
   std::vector<float> crossings;
   for (int row = 0; row < h * kFine; row++) {
     const float y = (float(row) + 0.5f) * fine;
@@ -267,8 +266,8 @@ std::vector<float> coverage(const Shape& s, const Notches& notches, int scale) {
     float* to = &out[size_t(row / kFine) * size_t(w)];
     for (size_t i = 0; i + 1 < crossings.size(); i += 2) {
       // Exact along the row, in pixels.
-      const float from = std::clamp(crossings[i] * float(scale), 0.0f, float(w)),
-                  till = std::clamp(crossings[i + 1] * float(scale), 0.0f, float(w));
+      const float from = std::clamp(crossings[i] * across, 0.0f, float(w)),
+                  till = std::clamp(crossings[i + 1] * across, 0.0f, float(w));
       for (int x = int(from); x < w && float(x) < till; x++)
         to[x] += (std::min(till, float(x + 1)) - std::max(from, float(x))) / float(kFine);
     }
@@ -386,8 +385,9 @@ void trace_into(const assets::Image& from, int x0, int y0, int w, int h, Joins j
   const Shades of_letter{&from, x0, y0, &letter}, of_shadow{&from, x0, y0, &shadow};
   run_on(all, joins);
   run_on(letter, joins);
-  const std::vector<float> top = coverage(letter, notches, scale);
-  const std::vector<float> whole = two ? coverage(all, Notches(light_of.size()), scale) : top;
+  const std::vector<float> top = coverage(letter, notches, w * scale, h * scale);
+  const std::vector<float> whole =
+      two ? coverage(all, Notches(light_of.size()), w * scale, h * scale) : top;
   for (int y = 0; y < h * scale; y++)
     for (int x = 0; x < w * scale; x++) {
       const size_t i = size_t(y) * size_t(w * scale) + size_t(x);
@@ -583,4 +583,11 @@ assets::Image trace_glyph(const assets::Image& glyph, int scale) {
   return out;
 }
 
-}  // namespace ge::enhance
+std::vector<float> trace_shape(std::span<const uint8_t> in, int w, int h, int out_w, int out_h) {
+  Shape s(w, h);
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) s.in[s.at(x, y)] = in[size_t(y) * size_t(w) + size_t(x)];
+  return coverage(s, Notches(size_t(w) * size_t(h)), out_w, out_h);
+}
+
+}  // namespace ge::classic

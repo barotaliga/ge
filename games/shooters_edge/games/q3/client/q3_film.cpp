@@ -202,11 +202,19 @@ void put(const FilmScene& film, DemoState& s) {
   Q3Scene& scene = view->scene;
   scene.figures.clear(), scene.shots.clear(), scene.effects.clear(), scene.lines.clear();
   scene.returning.clear();
+  if (film.bare)
+    scene.items.clear(), scene.props.clear(), scene.bases.clear(), scene.beams.clear(),
+        scene.lights.clear();
   // The lights the level's own things carry stay; the film's are given anew.
   scene.time_ms += int32_t(film.t * 1000);
   view->server_time = scene.time_ms;
   for (size_t k = 0; k < s.figure_keys.size(); k++) s.names[k].clear(), s.figure_keys[k].clear();
   for (const FilmBody& b : film.bodies) {
+    if (b.figure == nullptr && b.model > 0)
+      scene.props.push_back({.entity = kFirstBody + b.id,
+                             .model = b.model,
+                             .origin = b.origin,
+                             .angles = {0, b.yaw, 0}});
     if (size_t(b.slot) >= s.figure_keys.size() || b.figure == nullptr) continue;
     const size_t k = size_t(b.slot);
     gc::content::Q3FigureAsk ask;
@@ -325,6 +333,7 @@ void tell(const DemoState& s, const gc::content::SearchPath& files, std::shared_
     torso.animation = clip_name(table->second, in.torso_anim, pose.torso_frame, was->second.torso);
     torso.frame = pose.torso_frame, torso.last_frame = pose.torso_before;
     torso.mix = double(pose.torso_back), torso.moved = moved;
+    torso.carried = true;
     out.push_back(std::move(legs)), out.push_back(std::move(torso));
     was->second.at_ms = now, was->second.jump_mark = f.jump_mark;
   }

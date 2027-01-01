@@ -73,7 +73,7 @@ bool tag_hook(const ClassicPen& pen, std::string_view id, float x, float y, bool
 void draw_pieces(const ClassicPen& pen, const std::vector<TagPiece>& pieces, float x, float y) {
   const ClassicArt& art = pen.art;
   for (const TagPiece& p : pieces) {
-    const float d = static_cast<float>(p.image->height) / art.height_of(*p.image);
+    const float d = p.density > 0 ? p.density : art.density;
     ui::Box b;
     if (p.shade != 1) b.fill = ui::solid({p.shade, p.shade, p.shade, 1});
     b.rect = pen.at(x + p.x, y, p.w, kPlateLine);

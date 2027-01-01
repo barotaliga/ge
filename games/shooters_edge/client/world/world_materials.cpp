@@ -738,6 +738,8 @@ void materials_bodies(const WorldMaterials& w, const double eye_m[3], std::vecto
   for (const ba::CasterBox& b : boxes) bodies.push_back({b.first / 3, b.count / 3});
 }
 
+wgpu::TextureView materials_depth(const WorldMaterials& w) { return w.draw.depth_view; }
+
 bool materials_classic_depth(const WorldMaterials& w, gr::XrayDepth& depth) {
   const ba::MaterialDraw& d = w.draw;
   if (!w.read->classic || !d.depth_view || d.far_units <= 0) return false;

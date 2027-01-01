@@ -217,6 +217,7 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
   std::copy(palette.begin(), palette.end(), out->palette.begin());
   uint64_t print = 0xcbf29ce484222325ULL;
   int printed = 0;
+  ClassicArt strips;  // the letters' as the pack has them
   for (std::string_view name : kNames) {
     const std::string path = "gfx/" + std::string(name) + ".lmp";
     const std::span<const uint8_t> bytes = find(path, store);
@@ -236,6 +237,8 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
       for (const uint8_t k : p.indices) print = (print ^ k) * 0x100000001b3ULL;
       printed++;
     }
+    if (name.ends_with("_menu") || name == "mainmenu")
+      strips.pictures.emplace(std::string(name), palette_picture(p, palette, kClear));
     out->pictures.emplace(std::string(name), picture("gfx/" + std::string(name), p, kClear));
   }
   for (const auto names : {std::span<const std::string_view>(kWadNames),
@@ -248,7 +251,7 @@ bool load_q1_menu_art(const FindFile& find, ClassicArt* out, std::string* error,
     }
   }
   if (printed == 2) out->strip_print = print;
-  cut_letters(out);
+  cut_letters(out, strips);
   if (out->find("mainmenu") == nullptr) {
     *error = "the packs have no gfx/mainmenu.lmp";
     *out = {};
