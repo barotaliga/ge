@@ -185,7 +185,7 @@ std::string search_line(const gc::Ctx& ctx) {
 
 // The sites asked until all have answered and their rows stand, `wait` seconds at most; false when
 // some have not.
-bool ask_sites(const Games& games, const std::string& words, double wait) {
+bool ask_sites(const Games& games, [[maybe_unused]] const std::string& words, double wait) {
   for (const auto& g : games) {
     g->net.open(now_s());
   }
@@ -317,14 +317,14 @@ struct Kept {
   std::string game, path, name, site, line;
 };
 
-void keep_found(const gc::Ctx& ctx, const std::vector<Found>& all, const std::string& line) {
+void keep_found(const gc::Ctx& ctx, const std::vector<Kept>& all, const std::string& line) {
   std::vector<std::string> rows;
   rows.reserve(all.size());
-  for (const Found& f : all)
-    rows.push_back(json_obj({{"game", json_str(f.in->word)},
-                             {"path", json_str(f.what->facts.path)},
-                             {"name", json_str(f.what->facts.name)},
-                             {"site", json_str(f.site)}}));
+  for (const Kept& k : all)
+    rows.push_back(json_obj({{"game", json_str(k.game)},
+                             {"path", json_str(k.path)},
+                             {"name", json_str(k.name)},
+                             {"site", json_str(k.site)}}));
   std::error_code ec;
   fs::create_directories(ctx.places.state, ec);
   const std::string text = json_obj({{"line", json_str(line)}, {"demos", json_arr(rows)}});
@@ -414,7 +414,11 @@ int cmd_demos_find(gc::Ctx& ctx) {
   if (ctx.has("limit"))
     most = static_cast<size_t>(std::max(1, std::atoi(ctx.flag("limit").c_str())));
   if (all.size() > most) all.resize(most);
-  keep_found(ctx, all, line);
+  std::vector<Kept> kept;
+  kept.reserve(all.size());
+  for (const Found& f : all)
+    kept.push_back({f.in->word, f.what->facts.path, f.what->facts.name, f.site, line});
+  keep_found(ctx, kept, line);
 
   std::vector<std::string> rows, sites;
   std::string text;
@@ -468,11 +472,14 @@ int cmd_demos_find(gc::Ctx& ctx) {
 struct Picked {
   std::unique_ptr<GameDemos> in;
   std::string file;
+  std::vector<std::string> others{};  // of the archive it came in
   bool fetched = false;
 };
 
-// One of the last search's, brought here when it is at a site. False with the refusal made.
-bool bring(gc::Ctx& ctx, const Kept& k, Picked& out, int& exit) {
+// `found[at]`, brought here when it is at a site, and from then on one of the player's own. False
+// with the refusal made.
+bool bring(gc::Ctx& ctx, std::vector<Kept> found, size_t at, Picked& out, int& exit) {
+  const Kept k = found[at];
   out.in = open_game(ctx, word_of(ctx, k.game));
   std::error_code ec;
   if (k.site.empty()) {
@@ -490,7 +497,14 @@ bool bring(gc::Ctx& ctx, const Kept& k, Picked& out, int& exit) {
   while (why.empty()) {
     g.net.step();
     out.file = g.net.file_of(k.path);
-    if (!out.file.empty()) return out.fetched = true;
+    if (!out.file.empty()) {
+      out.others = g.net.files_of(k.path);
+      std::erase(out.others, out.file);
+      found[at].path = out.file;
+      found[at].site.clear();
+      keep_found(ctx, found, k.line);
+      return out.fetched = true;
+    }
     if (!asked && g.net.site_of(k.path) >= 0) {
       g.net.fetch(k.path);
       asked = true;
@@ -539,7 +553,7 @@ bool pick(gc::Ctx& ctx, const char* command, Picked& out, int& exit) {
   size_t number = 0;
   const auto read = std::from_chars(word.data(), word.data() + word.size(), number);
   const bool is_number = read.ptr == word.data() + word.size() && number > 0;
-  if (is_number && number <= found.size()) return bring(ctx, found[number - 1], out, exit);
+  if (is_number && number <= found.size()) return bring(ctx, found, number - 1, out, exit);
   auto own = open_game(ctx, nullptr);
   if (const fs::path file = find_demo_file(own->ctx, word); !file.empty()) {
     std::error_code ec;
@@ -550,8 +564,8 @@ bool pick(gc::Ctx& ctx, const char* command, Picked& out, int& exit) {
   const auto named = [&word](const std::string& name) {
     return same(name, word) || same(fs::path(name).stem().string(), word);
   };
-  for (const Kept& k : found)
-    if (named(k.name)) return bring(ctx, k, out, exit);
+  for (size_t i = 0; i < found.size(); i++)
+    if (named(found[i].name)) return bring(ctx, found, i, out, exit);
   std::vector<std::string> not_added;
   Games games = open_games(ctx, exit, not_added);
   if (games.empty()) return false;
@@ -580,6 +594,7 @@ int cmd_demos_fetch(gc::Ctx& ctx) {
   return gc::answer(ctx,
                     json_obj({{"file", json_str(p.file)},
                               {"game", json_str(p.in->word)},
+                              {"others", json_strs(p.others)},
                               {"fetched", json_bool(p.fetched)}}),
                     p.file, p.fetched ? "the demo is here" : "the demo was here already",
                     "secli demos play " + ctx.words[0]);
@@ -637,6 +652,7 @@ int cmd_demos_watch(gc::Ctx& ctx) {
   return gc::answer(
       ctx,
       json_obj({{"file", json_str(p.file)},
+                {"others", json_strs(p.others)},
                 {"pid", json_num(pid)},
                 {"command", json_str(line)},
                 {"demo", found_json(one, 1)}}),
