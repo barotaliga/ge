@@ -49,6 +49,10 @@ Q3FigurePlaces add_q3_figure(Q3MeshList& list, const bsp::LightGrid& grid,
     model.before = part.before;
     model.frame = part.frame;
     model.back = part.back;
+    const size_t p = size_t(&part - parts);
+    model.positions = on.moved.at[p], model.directions = on.moved.directions[p];
+    if (p == 2 && on.moved.head != nullptr)
+      model.model = on.moved.head, model.look = on.moved.head_look;
     model.place = *part.place;
     model.lit_at = origin;
     model.shown = on.shown;

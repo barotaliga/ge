@@ -15,14 +15,6 @@ bool blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
 // A blank, or a line's end inside a block.
 bool gap(char c) { return blank(c) || c == '\n'; }
 
-// A brace at `i` written as a word of its own: a blank (or the start) before it, a blank, a `;`
-// or the end after it.
-bool brace_word(std::string_view s, size_t i) {
-  const bool before = i == 0 || gap(s[i - 1]) || s[i - 1] == ';';
-  const bool after = i + 1 >= s.size() || gap(s[i + 1]) || s[i + 1] == ';';
-  return before && after;
-}
-
 std::string trim(std::string_view s) {
   while (!s.empty() && blank(s.front())) s.remove_prefix(1);
   while (!s.empty() && blank(s.back())) s.remove_suffix(1);
@@ -36,6 +28,12 @@ bool name_char(char c) {
 }
 
 }  // namespace
+
+bool brace_word(std::string_view s, size_t i) {
+  const bool before = i == 0 || gap(s[i - 1]) || s[i - 1] == ';';
+  const bool after = i + 1 >= s.size() || gap(s[i + 1]) || s[i + 1] == ';';
+  return before && after;
+}
 
 std::vector<Line> split_commands(std::string_view text) {
   std::vector<Line> out;

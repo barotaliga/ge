@@ -548,6 +548,14 @@ class Cvars {
   int give_shared_to(std::string_view scope, std::span<const std::string_view> all = {});
   void set_scope(std::string_view scope);
   const std::string& scope() const { return scope_; }
+  // THE NAMES A GAME GOES BY in a file's `scope` (console/scope.hpp): more of them for the one
+  // loaded (its id, "q2", beside the scope "baseq2"; a server's own, which loads no game), and
+  // the scope a name means for the others, so their values are kept for them.
+  void set_scope_names(const std::vector<std::string>& names);
+  void know_scope(std::string_view name, std::string_view scope);
+  bool in_scope(std::string_view name) const;  // the loaded game's, or `game`
+  // The scope `name` means; "" when it is no name known here and some are.
+  std::string scope_named(std::string_view name) const;
   SetResult set_scoped(std::string_view scope, std::string_view name, std::string_view value,
                        Source source, bool chosen = true);
   // The scope's own value taken away (the common one comes back if it is loaded); false when it
@@ -606,6 +614,8 @@ class Cvars {
   std::string layer_ = "engine";
   std::vector<CvarClash> clashes_;
   std::string scope_;
+  std::vector<std::string> scope_names_;
+  std::map<std::string, std::string> known_scopes_;
   bool config_ = false;
   bool defaults_ = false;  // the game's own files are running (THE GAME'S OWN DEFAULTS)
   std::string pack_;       // whose defaults they are (defaults_from)

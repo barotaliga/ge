@@ -1,12 +1,14 @@
 // A film's files (engine/movie/pack.hpp).
 //
-// ge:summary Tests: a film and its files packed as one .gesz, read back; a climbing name refused
+// ge:summary Tests: a film and its files packed as one .gesz, read back, held to its checksums;
+// ge:summary a climbing name refused
 // ge:keywords test movie gesz pack zip traversal reload
 // ge:skill movie vfs testing
 // ge:test tests/movie_pack_test.cpp
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -55,6 +57,53 @@ TEST(packed_and_read_back) {
   CHECK(text_of(f, "theme.flac") == "music" && text_of(f, "rook/skin.png") == "skin");
   CHECK(!f.has("notes.txt") && !f.has("../theme.flac"));
   CHECK(!mv::pack_film(at / "night.gesz", at / "again.gesz", p, error));
+  fs::remove_all(at);
+}
+
+TEST(a_pack_held_to_its_list) {
+  const fs::path at = folder();
+  put(at / "night.ges", kFilm);
+  put(at / "theme.flac", "music of the night"), put(at / "hm.wav", "voice");
+  std::string map = "the map", error;
+  const mv::ReadFile game = [&](const std::string& f, std::vector<uint8_t>& out) {
+    if (f != "maps/hall.bsp") return false;
+    out.assign(map.begin(), map.end());
+    return true;
+  };
+  mv::Packed p;
+  CHECK(mv::pack_film(at / "night.ges", at / "a.gesz", p, error, game, {"maps/hall.bsp"}));
+  mv::FilmFiles f;
+  CHECK(f.open(at / "a.gesz", error) && f.check().listed && f.check().whole());
+  CHECK(f.differing(game).empty());
+  map = "the map, built again";
+  CHECK(f.differing(game) == std::vector<std::string>{"maps/hall.bsp"});
+  CHECK(f.differing([](const std::string&, std::vector<uint8_t>&) { return false; }).empty());
+  mv::PackList list;
+  CHECK(mv::read_pack_list(text_of(f, "files.sha256"), list));
+  CHECK(list.files.size() == 3 && list.files[0].name == "night.ges" && list.own.size() == 1);
+
+  // One byte of the music gone wrong on the way, and a voice taken out of the pack.
+  std::ifstream in(at / "a.gesz", std::ios::binary);
+  std::string bytes{std::istreambuf_iterator<char>(in), {}};
+  bytes[bytes.find("music of the night")] = 'M';
+  put(at / "b.gesz", bytes);
+  CHECK(f.open(at / "b.gesz", error));
+  CHECK(f.check().damaged == std::vector<std::string>{"theme.flac"} && f.check().missing.empty());
+  const auto raw = [](const std::string& s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+  const std::vector<uint8_t> zip =
+      ge::vfs::write_stored_zip({{"files.sha256", raw(mv::write_pack_list(list))},
+                                 {"night.ges", raw(kFilm)},
+                                 {"theme.flac", raw("another tune")}});
+  put(at / "c.gesz", std::string(zip.begin(), zip.end()));
+  CHECK(f.open(at / "c.gesz", error));
+  CHECK(f.check().damaged == std::vector<std::string>{"theme.flac"});
+  CHECK(f.check().missing == std::vector<std::string>{"hm.wav"});
+  // Packed before packs had a list: it plays, and nothing is claimed.
+  const std::vector<uint8_t> old = ge::vfs::write_stored_zip({{"night.ges", raw(kFilm)}});
+  put(at / "d.gesz", std::string(old.begin(), old.end()));
+  CHECK(f.open(at / "d.gesz", error) && !f.check().listed && f.check().whole());
+  CHECK(!mv::read_pack_list("something else\n", list));
+  CHECK(!mv::read_pack_list("# ge-film 1\nabc  x\n", list));
   fs::remove_all(at);
 }
 

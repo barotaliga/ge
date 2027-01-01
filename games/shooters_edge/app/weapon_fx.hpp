@@ -168,7 +168,9 @@ inline constexpr double kKickM = 0.6;
 void launch_kick(const double dir[3], const double velocity[3], double yaw_rate, double pitch_rate,
                  double out[3]);
 
-// A rocket's motor flame at `at` going `dir` (unit) this frame.
+// A rocket's motor flame this frame, the rocket's middle at `at` and going `dir` (unit): it starts
+// at the rocket's end, kTailM behind, so it never lies over the fins.
+inline constexpr double kTailM = 0.24;
 gr::MuzzleFire exhaust(const double at[3], const double dir[3], uint32_t seed, double now_s);
 // The light of that flame at `now_s`: at the nozzle, kNozzleM behind `at` along `dir` (a zero
 // `dir`, on it), the flame's orange-yellow, reaching kMotorLightM, its level wavering at a flame's

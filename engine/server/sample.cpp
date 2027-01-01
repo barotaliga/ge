@@ -216,6 +216,11 @@ ServerGame make() {
   g.fill_status = fill_status;
   g.console = console_line;
   g.version = 1;
+  // Its players join over the engine's own protocol, which needs no words of the game's.
+  static const SleepTalk talk{.protocol = g.protocol};
+  static const ScaleEntry entry{g.base_dir, g.title, g.default_port, "", &talk};
+  g.scale_games = &entry;
+  g.scale_count = 1;
   g.tv_frame = tv_frame;
   g.tv_keyframe = tv_keyframe;
   g.tv_commands = tv_commands;

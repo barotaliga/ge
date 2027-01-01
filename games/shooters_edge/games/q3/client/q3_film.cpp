@@ -20,10 +20,12 @@
 #include <vector>
 
 #include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/games/q3/client/q3_effects.hpp"
 #include "shooters_edge/games/q3/client/q3_film.hpp"
+#include "shooters_edge/games/q3/client/q3_front_faces.hpp"
 #include "shooters_edge/games/q3/defs/q3_arms.hpp"
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "shooters_edge/games/q3/defs/q3_figure_files.hpp"
@@ -95,6 +97,7 @@ void read(const gc::content::SearchPath& files, std::vector<FilmFigure>& figures
                        .upper_free = true,
                        .limp = true,
                        .gibs = true,
+                       .face = q3_front_face("models/players/" + name + "/head.md3") != nullptr,
                        .torn = "player/gibsplt1.wav"});
   }
 }
@@ -118,6 +121,7 @@ Q3SceneFigure figure(const FilmBody& b, bool own, int32_t now) {
   f.weapon = weapon_of(b.held);
   const bool fist = f.weapon == gc::kQ3Gauntlet;
   f.death = b.death;
+  f.moved = b.moved;
   if (b.death.told()) f.weapon = gc::kQ3WeaponNone;  // let go of
   int32_t legs = b.legs >= 0 ? b.legs : int32_t{gc::kQ3LegsIdle};
   int32_t torso = b.upper;
@@ -284,6 +288,16 @@ void face(DemoState& s, int slot, const sh::Vec3f& look) {
   s.module_view = std::move(view);
 }
 
+// A player of the recording whose face or limbs the film moves.
+void move(DemoState& s, int slot, const std::shared_ptr<const MovedBody>& moved) {
+  const Q3DemoView* const was = q3_demo_view(s);
+  if (was == nullptr) return;
+  auto view = std::make_shared<Q3DemoView>(*was);
+  for (Q3SceneFigure& f : view->scene.figures)
+    if (f.client == slot && f.entity == slot) f.moved = moved;
+  s.module_view = std::move(view);
+}
+
 // A figure's parts posed as the drawer poses them, by a memory of the trace's own.
 struct Told {
   struct Figure {
@@ -400,6 +414,7 @@ void q3_film_cast(FilmCast& cast) {
   cast.put = &put;
   cast.outside = &outside;
   cast.face = &face;
+  cast.moved = &move;
   cast.tell = &tell;
   constexpr const char* kBlast = "weapons/rocket/rocklx1a.wav";
   constexpr const char* kFizz = "weapons/plasma/plasmx1a.wav";

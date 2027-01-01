@@ -7,9 +7,11 @@
 // ge:test tests/gamecli_cli_test.cpp
 #include "server/process.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <thread>
 
 #ifdef _WIN32
@@ -32,6 +34,20 @@ extern char** environ;
 namespace ge::server {
 
 namespace fs = std::filesystem;
+
+std::string last_line(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return "";
+  in.seekg(0, std::ios::end);
+  const std::streamoff size = in.tellg();
+  in.seekg(std::max<std::streamoff>(0, size - 2048));
+  std::string line, last;
+  while (std::getline(in, line)) {
+    while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+    if (!line.empty()) last = line;
+  }
+  return last;
+}
 
 #ifdef _WIN32
 
@@ -149,6 +165,13 @@ bool process_alive(long pid, int* code) {
   return alive;
 }
 
+void process_ask_stop(long pid) {
+  HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
+  if (h == nullptr) return;
+  TerminateProcess(h, 0);
+  CloseHandle(h);
+}
+
 bool process_stop(long pid, int, std::string& error) {
   HANDLE h = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, static_cast<DWORD>(pid));
   if (h == nullptr) return true;  // gone already
@@ -159,10 +182,14 @@ bool process_stop(long pid, int, std::string& error) {
   return ok;
 }
 
-std::string self_dir(const char* argv0) {
+std::string self_program(const char* argv0) {
   char buf[MAX_PATH];
   const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-  const fs::path p = n > 0 ? fs::path(std::string(buf, n)) : fs::path(argv0 ? argv0 : "");
+  return n > 0 ? std::string(buf, n) : std::string(argv0 ? argv0 : "");
+}
+
+std::string self_dir(const char* argv0) {
+  const fs::path p = self_program(argv0);
   return p.has_parent_path() ? p.parent_path().string() : std::string(".");
 }
 
@@ -278,6 +305,8 @@ bool process_alive(long pid, int* code) {
   return ::kill(static_cast<pid_t>(pid), 0) == 0;
 }
 
+void process_ask_stop(long pid) { ::kill(static_cast<pid_t>(pid), SIGTERM); }
+
 bool process_stop(long pid, int grace_ms, std::string& error) {
   if (!process_alive(pid)) return true;
   if (::kill(static_cast<pid_t>(pid), SIGTERM) != 0) {
@@ -298,21 +327,26 @@ bool process_stop(long pid, int grace_ms, std::string& error) {
   return false;
 }
 
-std::string self_dir(const char* argv0) {
+std::string self_program(const char* argv0) {
   std::error_code ec;
 #if defined(__APPLE__)
   char buf[4096];
   uint32_t size = sizeof buf;
   if (_NSGetExecutablePath(buf, &size) == 0) {
     const fs::path p = fs::weakly_canonical(fs::path(buf), ec);
-    if (!ec) return p.parent_path().string();
+    if (!ec) return p.string();
   }
 #else
   const fs::path p = fs::read_symlink("/proc/self/exe", ec);
-  if (!ec) return p.parent_path().string();
+  if (!ec) return p.string();
 #endif
   const fs::path a = fs::absolute(fs::path(argv0 ? argv0 : ""), ec);
-  return ec || !a.has_parent_path() ? std::string(".") : a.parent_path().string();
+  return ec ? std::string() : a.string();
+}
+
+std::string self_dir(const char* argv0) {
+  const fs::path p = self_program(argv0);
+  return p.has_parent_path() ? p.parent_path().string() : std::string(".");
 }
 
 std::string program_path(const std::string& dir, const std::string& name) {

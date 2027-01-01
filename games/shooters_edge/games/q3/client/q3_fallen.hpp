@@ -58,6 +58,8 @@ class Q3Fallen {
   uint32_t add_look(const ge::classic::content::Q3FigureFiles& files,
                     const ge::classic::app::Q3FigureLook& look, std::string_view model,
                     std::string_view head);
+  // A look's bones, waited for (a film's figure: the same at every showing); null: none.
+  const Makeup* bones(uint32_t look) const;
   // What the bodies may add to a frame, `figure` being the largest figure's.
   static Q3ThingSize room(const Q3ThingSize& figure);
 

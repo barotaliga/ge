@@ -418,6 +418,9 @@ class Console {
   void append_file(std::string_view name, std::string_view path, std::string_view text,
                    Source source = Source::local);
   bool write_file(std::string_view name, std::string_view text) const;
+  // From here on `write_file` and `remove_file` touch no file and say they did, so a config can be
+  // run only to see what it does (report.hpp § NOTHING SAVED).
+  void hold_files() { files_held_ = true; }
 
   // OUTPUT: every printed line goes to the sink (default: kept in `output()`).
   void set_sink(std::function<void(std::string_view)> sink);
@@ -629,6 +632,9 @@ class Console {
   // a line by its name, a game's own `set <game>:<name>`, and the older file's `seta`), and one
   // line in the scrollback saying which; any other text as it is.
   std::string without_gone_settings(std::string_view text, const Origin& where);
+  // A file's text with its scopes settled (scope.hpp): a setting under its game's name, another
+  // game's commands out. A name no game here has is a warning.
+  std::string scopes_settled(std::string_view text, const Origin& where);
   void register_builtins();
   friend void register_script(Console&);
   friend void register_bind_commands(Console&);
@@ -717,6 +723,7 @@ class Console {
   int held_runs_ = 0;   // `wait n`: runs still to pass with nothing run
   bool quiet_ = false;  // inside print_quiet
   bool waiting_ = false;
+  bool files_held_ = false;             // hold_files
   mutable bool expanded_team_ = false;  // the last expansion used a team macro
   bool current_team_ = false;           // the running line is held by a team macro limit
 };

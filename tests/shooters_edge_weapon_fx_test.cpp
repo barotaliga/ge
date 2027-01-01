@@ -186,6 +186,7 @@ TEST(the_rockets_flame_points_back_out_of_its_motor) {
   const double to[3] = {3, 1, 0}, dir[3] = {1, 0, 0};
   const gr::MuzzleFire f = fx::exhaust(to, dir, 4, 2.0);
   CHECK(f.pose.dir[0] == -1);  // out of the motor, back along the flight
+  CHECK(std::fabs(f.pose.at[0] - (3 - fx::kTailM)) < 1e-6 && f.pose.at[1] == 1);  // behind the fins
   CHECK(f.pose.up[0] == 0 && f.pose.up[1] == 1);
   CHECK(f.shot.born_s < 2.0 && f.shot.look == &fx::exhaust_look());
 }

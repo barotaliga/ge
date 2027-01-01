@@ -47,6 +47,9 @@ sh::Vec3f player_turn(const DemoState& s, int slot, const DemoEntity& e);
 // The angles a frame holds for a player who looks `look`: what `player_look` reads back.
 sh::Vec3f player_sent(const DemoState& s, const sh::Vec3f& look);
 
+// The body of the player in `slot` in the frame, null when it has none for him.
+DemoEntity* player_body(DemoState& s, int slot);
+
 // The player in `slot` turned to look `look` in the frame: his figure, and the view when it is his.
 // False when he is not turned: one who has fallen lies as he did.
 bool face_player(DemoState& s, int slot, const sh::Vec3f& look);

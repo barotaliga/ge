@@ -185,6 +185,7 @@ struct Placed {
   ToldDeath death;  // a film's: how it died and how long ago (told_death.hpp)
   ToldFace face;    // and its mouth and its head (told_face.hpp), drawn from place `talks` of the
   int talks = -1;   // pool (talking_draw.hpp), once there
+  int rides = -1;   // carried by the figure there, whose hand the film moved
   // Its warp (world_fx.hpp, warps.hpp): short of whole an alias model is drawn dissolving to ash
   // or out of it (render/morph.hpp's MorphWarp).
   ge::render::MorphWarp warp;
@@ -430,6 +431,10 @@ struct ModelKind {
   std::vector<uint8_t> death_step;
   // Its face cut open to speak, when its game marked one (talking_face.hpp).
   std::shared_ptr<const FaceMesh> face;
+  // For a film to move its painted face or its limbs (moved_face.hpp): where that face is, and
+  // which of its points are one in the file (empty: neither can).
+  const FrontFace* front = nullptr;
+  std::vector<int> seams;
 };
 
 // THE PLAYERS' SKINS: the figure every player is drawn as, and the most pictures under `skins/`

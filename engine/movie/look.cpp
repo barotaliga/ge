@@ -10,6 +10,7 @@
 #include <array>
 
 #include "console/lex.hpp"
+#include "console/scope.hpp"
 
 namespace ge::movie {
 namespace {
@@ -58,7 +59,9 @@ void FilmLook::read_config(const std::string& file, int line, const ReadFile& re
   if (!read || !read(file, bytes) || bytes.size() > kMostBytes)
     return refused_.push_back(where + " is not among the film's or the game's files");
   std::vector<std::string> left;
-  const std::string text(bytes.begin(), bytes.end());
+  const std::string text = console::text_for(
+      {reinterpret_cast<const char*>(bytes.data()), bytes.size()},
+      [this](const std::string& game) { return std::as_const(console_).cvars().in_scope(game); });
   for (const console::Line& l : console::split_commands(text)) {
     const std::vector<std::string> w = console::tokenize(l.text);
     if (w.empty()) continue;

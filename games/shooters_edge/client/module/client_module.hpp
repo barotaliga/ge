@@ -190,6 +190,7 @@ struct OwnBodyUnits {
 };
 
 struct FaceMarks;  // client/figures/talking_face.hpp
+struct FrontFace;  // client/figures/front_face.hpp
 struct FilmCast;   // client/movie/film_cast.hpp
 
 struct ClientModule {
@@ -419,6 +420,9 @@ struct ClientModule {
   // WHERE ITS FIGURES' FACES ARE (talking_face.hpp), for a film to have them speak and look about:
   // the marks of the figure with this model file, null: none.
   const FaceMarks* (*face_marks)(std::string_view model) = nullptr;
+  // AND FOR ONE TO SMILE, WINK AND BLINK (moved_face.hpp): where the painted face is on the model
+  // file that holds the head, null: none marked.
+  const FrontFace* (*front_face)(std::string_view model) = nullptr;
   // AND WHEN ONE OF THEM IS NOT DEAD YET: its deaths that still act (a last shot, a stagger), each
   // drawn as its game animates it until that is over; only then does the body fall.
   std::span<const DyingAct> dying_acts{};

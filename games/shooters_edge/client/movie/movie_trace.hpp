@@ -15,12 +15,14 @@
 
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "movie/trace.hpp"
 #include "shooters_edge/client/content/files.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
+#include "shooters_edge/client/effects/missile_way.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 
@@ -28,11 +30,18 @@ namespace shooters_edge::client {
 
 class ThingsTrace {
  public:
+  struct Flying {
+    int entity = 0;
+    sh::Vec3f at;
+  };
   void cut();  // another recording or moment: nothing carries over
   // What `drawn` shows at `t` s, told apart by `read`, the recording's frame it is drawn towards.
   // `eyes`: the player whose eyes it is seen through, his weapon with it (-1: nobody's).
   void take(const DemoState& drawn, const DemoState& read, double t, int eyes, const FilmCast& cast,
             const GameAdapter& game, const SearchPath& files, std::vector<ge::movie::Drawn>& out);
+  // What the missiles among `out` trail: where their smoke and flames start and point, as the
+  // effects are told of them.
+  void tails(std::span<const Flying> missiles, std::vector<ge::movie::Drawn>& out);
 
  private:
   struct Known {
@@ -45,7 +54,8 @@ class ThingsTrace {
 
   std::map<std::string, Known> known_;
   std::map<std::string, std::vector<FilmClip>> clips_;
-  std::shared_ptr<void> told_;  // the game's own (FilmCast::tell)
+  std::shared_ptr<void> told_;                  // the game's own (FilmCast::tell)
+  std::map<int, MissileWay> ways_, ways_next_;  // each missile's, by its entity
   double last_ = -1;
 };
 

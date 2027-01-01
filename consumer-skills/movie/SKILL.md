@@ -86,7 +86,7 @@ last save name it on the command line (`+set r_quality 10`, the best; 0 is the p
 | `movie_save night` | an `.mp4` to send or put on a video site as it is; `720p30`, `1080p60`, `4k60`, `2560x1440@30` |
 | `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it, for an editor on Windows or Linux; a Mac's own players cannot open it |
 | `movie_save night prores4444` | the same for a Mac, where it is made and plays everywhere; `prores` and `prores422` are smaller |
-| `movie_pack night` | `night.gesz`: the film with all its files, to pass on |
+| `movie_pack night` | `night.gesz`: the film with all its files and a checksum of each, to pass on; whoever plays it is told of a damaged or missing file, and of a map that is another version than yours |
 
 Tell the player how: start the game, open the console (the key left of 1) and type the line. The video lands in
 `movies`, which `<game's CLI> path` shows.

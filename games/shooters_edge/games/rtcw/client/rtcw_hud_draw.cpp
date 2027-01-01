@@ -13,6 +13,7 @@
 #include "gen3/screen_field.hpp"
 #include "shooters_edge/classic/picture_opener.hpp"
 #include "shooters_edge/hud/crosshair.hpp"
+#include "shooters_edge/hud/mute_sign.hpp"
 
 namespace shooters_edge::client {
 
@@ -140,6 +141,9 @@ void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const Op> op
         break;
       case Op::Kind::fill:
         dl.rect(field.place(r, side, true), colour_of(op.tint));
+        break;
+      case Op::Kind::muted:
+        hud::draw_mute_sign(dl, field.fit(r, side)(r), op.tint.a);
         break;
       case Op::Kind::line:
         draw_line(dl, art, field.fit(r, side), op);

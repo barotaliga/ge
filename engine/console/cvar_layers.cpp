@@ -9,6 +9,7 @@
 // ge:keywords per-game-override unset_scoped split_scoped
 // ge:skill console
 // ge:test tests/console_cvar_layers_test.cpp
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -306,6 +307,31 @@ void Cvars::set_scope(std::string_view scope) {
     store(*c, want);
     c->below = c->value;
   }
+}
+
+void Cvars::set_scope_names(const std::vector<std::string>& names) {
+  scope_names_.clear();
+  for (const std::string& n : names)
+    if (!n.empty()) scope_names_.push_back(lower(n));
+}
+
+void Cvars::know_scope(std::string_view name, std::string_view scope) {
+  known_scopes_[lower(name)] = lower(scope);
+}
+
+bool Cvars::in_scope(std::string_view name) const {
+  const std::string key = lower(name);
+  return key == "game" || (!scope_.empty() && key == scope_) ||
+         std::find(scope_names_.begin(), scope_names_.end(), key) != scope_names_.end();
+}
+
+std::string Cvars::scope_named(std::string_view name) const {
+  std::string key = lower(name);
+  if (in_scope(key)) return scope_.empty() ? key : scope_;
+  if (const auto at = known_scopes_.find(key); at != known_scopes_.end()) return at->second;
+  for (const auto& [id, scope] : known_scopes_)
+    if (scope == key) return key;
+  return known_scopes_.empty() ? key : std::string();
 }
 
 SetResult Cvars::set_scoped(std::string_view scope, std::string_view name, std::string_view value,

@@ -1,0 +1,125 @@
+// server/scale_config.hpp: scaling.cfg as it is first written reads back as the defaults, a game
+// the program has no row for takes settings of its own, a file that does not read changes nothing,
+// and the limits are worked out from the machine.
+//
+// ge:summary Test: scaling.cfg written, read, refused, and the limits worked out
+// ge:keywords test server scaling scaling-cfg load_scale_cfg scale_limits
+// ge:skill net testing
+#include "server/scale_config.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "server/sample.hpp"
+#include "temp_dir.hpp"
+
+using namespace ge::server;
+namespace fs = std::filesystem;
+
+namespace {
+
+constexpr ScaleEntry kGames[] = {{"aa", "Alpha", 1000, "+set game aa"}, {"bb", "Beta", 2000, ""}};
+
+ServerGame two_games() {
+  ServerGame g = sample_game();
+  g.scale_games = kGames;
+  g.scale_count = 2;
+  return g;
+}
+
+std::string file(const std::string& text) {
+  const fs::path dir = fs::temp_directory_path() / "ge_scale_config_test";
+  fs::create_directories(dir);
+  const fs::path p = dir / "scaling.cfg";
+  std::ofstream(p, std::ios::binary) << text;
+  return p.string();
+}
+
+std::string served(const ScaleSettings& s) {
+  std::vector<const ScaleGameSettings*> out;
+  std::string error, said;
+  if (!scale_served(s, out, error)) return error;
+  for (const ScaleGameSettings* g : out)
+    said += (said.empty() ? "" : " ") + g->id + ":" + std::to_string(g->port);
+  return said;
+}
+
+}  // namespace
+
+TEST(scale_cfg_first_file_reads_back_as_the_defaults) {
+  const ServerGame g = two_games();
+  ScaleSettings s;
+  std::string error;
+  CHECK_MSG(load_scale_cfg(file(scale_cfg_text(g)), g, s, error), error);
+  CHECK(served(s) == "aa:1000 bb:2000");
+  CHECK(s.max_servers == 16 && s.max_cpu == 0 && s.max_memory == 0 && s.close_after_s == 60);
+  CHECK(s.all[0].own_args == "+set game aa");
+  // A program of one game serves that one on its own port.
+  CHECK_MSG(load_scale_cfg(file(scale_cfg_text(sample_game())), sample_game(), s, error), error);
+  CHECK(s.all.size() == 1 && s.all[0].port == sample_game().default_port);
+}
+
+TEST(scale_cfg_settings_and_a_game_of_its_own) {
+  const ServerGame g = two_games();
+  ScaleSettings s;
+  std::string error;
+  CHECK_MSG(load_scale_cfg(file("scale_games \"bb cc\" // two\nscale_max_servers 5\n"
+                                "scale_max_cpu 50\nscale_max_memory 900\nscale_close_after 60\n"
+                                "scope cc {\n  scale_port 3000\n"
+                                "  scale_args \"+set game cc --map=x\"\n}\n"
+                                "scope bb\nscale_max_servers 2\n"),
+                           g, s, error),
+            error);
+  CHECK_MSG(served(s) == "bb:2000 cc:3000", served(s));
+  CHECK(s.all[1].most == 2 && s.all[2].args == "+set game cc --map=x");
+  MachineSize m{4, 8000, 6000};
+  const ScaleLimits l = scale_limits(s, m);
+  CHECK(l.most == 5 && l.cpu == 2 && l.memory_mb == 900 && l.close_after_us == 60'000'000);
+  const ScaleLimits d = scale_limits(ScaleSettings{}, m);
+  CHECK(d.cpu == 3 && d.memory_mb == 3000);
+  CHECK(scale_limits(ScaleSettings{}, {1, 1000, 500}).cpu == 0.75);
+}
+
+TEST(scale_cfg_a_kind_is_its_game_with_a_file_of_its_own) {
+  const ServerGame g = two_games();
+  ScaleSettings s;
+  std::string error;
+  const std::string text =
+      "scale_args \"+set rate 9\"\nscale_games \"aa aa_duel bb\"\n"
+      "scope aa_duel {\n scale_port 1001\n scale_max_servers 3\n}\n"
+      "scope bb { scale_args \"\" }\nscope bb_ffa { scale_port 7 }\n";
+  CHECK_MSG(load_scale_cfg(file(text), g, s, error), error);
+  CHECK_MSG(served(s) == "aa:1000 aa_duel:1001 bb:2000", served(s));
+  CHECK(s.all[2].own_args == "+set game aa --cfg=servers/duel" && s.all[2].title == "Alpha duel");
+  // Outside every scope: every game's, until its own scope says something else.
+  CHECK(s.all[0].args == "+set rate 9" && s.all[2].args == "+set rate 9" && s.all[1].args.empty());
+  CHECK(s.all[2].most == 3 && s.all[0].most == 0 && s.max_servers == 16);
+}
+
+TEST(scale_cfg_that_does_not_read_changes_nothing) {
+  const ServerGame g = two_games();
+  ScaleSettings s = scale_defaults(g);
+  s.max_servers = 9;
+  std::string error;
+  const auto refused = [&](const char* text, const char* part) {
+    error.clear();
+    const bool ok = load_scale_cfg(file(text), g, s, error);
+    CHECK_MSG(!ok && error.find(part) != std::string::npos, std::string(text) + ": " + error);
+    CHECK(s.max_servers == 9);
+  };
+  refused("\nscale_max_server 5\n", "line 2");
+  refused("scale_games cc\n", "scope cc { scale_port");
+  refused("\nscope cc {\n scale_port 5\n}\n", "line 2: scope cc");
+  refused("scope aa {\n scale_max_cpu 5\n}\n", "line 2");
+  refused("scope aa { scale_port 2000 }\n", "give each its own port");
+  refused("scale_games \"a-b\"\n", "not a game's name");
+  CHECK(!load_scale_cfg("/nowhere/scaling.cfg", g, s, error));
+}
+
+TEST(scale_words_keep_quoted_ones_whole) {
+  const std::vector<std::string> w = scale_words("+set name \"My server\"  --map=x");
+  CHECK(w.size() == 4 && w[2] == "My server" && w[3] == "--map=x");
+}

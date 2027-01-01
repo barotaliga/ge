@@ -83,6 +83,14 @@ std::string http_redirect(std::string_view location);
 // a secure page, so it gives the page no WebGPU and the viewer cannot draw; `localhost` is the
 // same machine and does count. So a request for `0.0.0.0[:port]` is sent to `localhost[:port]`.
 std::string local_host(std::string_view host);
+
+// A page's ways into a server the hub asked on its own machine (127.0.0.1: a port held by
+// `--scale`, a server beside the hub) lead there for a visitor elsewhere too: join and spectate
+// links, the address written out and the forwarder a browser plays through name the machine as he
+// reached it
+// (`host`, the Host header). A visitor on the same machine, and a host that is no plain name or
+// IPv4 address, change nothing.
+void name_own_machine(Answer& page, std::string_view host);
 // An event stream's head, and one event (`data` on one line; an id the browser resumes from).
 std::string sse_head();
 std::string sse_event(std::string_view name, std::string_view data, uint64_t id);

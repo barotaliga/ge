@@ -80,7 +80,8 @@ enum class PacketType : uint8_t {
 };
 const char* packet_type_name(PacketType t);
 
-enum class DenyReason : uint8_t { full = 1, closed = 2 };
+// `no_room`: no server runs here, and the machine has no room to start one.
+enum class DenyReason : uint8_t { full = 1, closed = 2, no_room = 3 };
 
 // The game's protocol id: FNV-1a 32 of its name and version, so builds that cannot play
 // together never parse each other's packets.

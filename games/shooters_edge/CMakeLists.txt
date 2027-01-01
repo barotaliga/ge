@@ -510,6 +510,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/[a-z0-9]+/client/([a-z0
 # The rest of the GPU's own, a line each, so two branches that add a file do not meet on one line.
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(reload_watch|hung_lamps|own_thing_maps)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?talking_(face|draw)\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(moved_face|q3_moved)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?passing_flames\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?tv_waiting_screen\\.cpp$")
@@ -631,6 +632,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/figures/fallen.cpp client/figures/fallen_blows.cpp client/figures/fallen_draw.cpp client/figures/fallen_shape.cpp
       client/figures/fallen_meshes.cpp
       client/figures/talking_draw.cpp client/figures/talking_face.cpp
+      client/figures/moved_face.cpp ${CMAKE_CURRENT_SOURCE_DIR}/games/q3/client/q3_moved.cpp
       client/figures/fallen_figures.cpp client/figures/fallen_makeup.cpp client/figures/own_skeleton.cpp
       client/effects/burning.cpp
       client/view/death_view.cpp

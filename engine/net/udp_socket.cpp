@@ -64,6 +64,28 @@ void udp_close(UdpSocket& s) {
   s.local = Address{};
 }
 
+bool udp_wait(std::span<const UdpSocket* const> sockets, int wait_ms) {
+  constexpr size_t kMost = 64;
+  pollfd fds[kMost];
+  size_t n = 0;
+  for (const UdpSocket* s : sockets) {
+    if (s->handle == -1 || n == kMost) continue;
+    fds[n].fd = handle_of(s->handle);
+    fds[n].events = POLLIN;
+    fds[n].revents = 0;
+    n++;
+  }
+#if defined(_WIN32)
+  if (n == 0) {
+    Sleep(static_cast<DWORD>(wait_ms));
+    return false;
+  }
+  return WSAPoll(fds, static_cast<ULONG>(n), wait_ms) > 0;
+#else
+  return ::poll(fds, static_cast<nfds_t>(n), wait_ms) > 0;
+#endif
+}
+
 namespace {
 
 bool limited_broadcast(const Address& a) {

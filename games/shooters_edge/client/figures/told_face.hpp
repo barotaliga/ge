@@ -7,9 +7,13 @@
 // ge:test tests/shooters_edge_talking_face_test.cpp
 #pragma once
 
+#include <memory>
+
 namespace shooters_edge::client {
 
-inline constexpr int kTalkingPlaces = 6;  // the faces a picture may hold at once
+struct MovedBody;  // moved_body.hpp
+
+inline constexpr int kTalkingPlaces = 8;  // the faces a picture may hold at once
 
 struct ToldFace {
   bool told = false;
@@ -19,6 +23,8 @@ struct ToldFace {
   bool looks = false;
   float yaw = 0, pitch = 0;
   float nod = 0;  // degrees more, down
+  // Its expression and its limbs where the film moves them; null: it moves none.
+  std::shared_ptr<const MovedBody> moved = {};
 };
 
 }  // namespace shooters_edge::client

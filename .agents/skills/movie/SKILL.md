@@ -26,7 +26,7 @@ This is how to change `engine/movie/` (`ge_movie`, `ge::movie`, no GPU, simulati
 | `page` | Pages, titles in and out, transitions, at a time |
 | `art` | The film's fonts and pictures, read once |
 | `soundtrack`, `words` | Cues on the synth; the fade, bars and text over the picture, `.srt` |
-| `film`, `pack`, `deck` | Saved as a video; the `.gesz`; the console commands |
+| `film`, `pack`, `pack_list`, `deck` | Saved as a video; the `.gesz`; its `files.sha256`; the console commands |
 | `shots` | Which times to look at; stills and the labelled sheet |
 | `practice` | A made-up hall, a film and a recording, for the lab and the tests |
 

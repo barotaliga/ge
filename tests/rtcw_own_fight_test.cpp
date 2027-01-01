@@ -89,7 +89,11 @@ TEST(a_hit_is_harm_done_to_the_other_side) {
   CHECK(f.hits == 1);
   ps.persistant[kHarm] = 4;  // his own side
   cl::rtcw_own_fight_state(f, ps, Release::kMulti);
-  CHECK(f.hits == 1);
+  CHECK(f.hits == 1 && f.told == 1);
+  // In the campaign the rounds count by their events; the number alone tells the hit marker.
+  ps.persistant[kHarm] = 24;
+  cl::rtcw_own_fight_state(f, ps, Release::kSingle);
+  CHECK(f.hits == 1 && f.told == 2);
 }
 
 TEST(the_rifles_rounds_are_counted_with_and_without_its_scope) {
@@ -125,6 +129,7 @@ TEST(a_match_tells_the_men_he_put_down_and_not_his_points) {
   CHECK(standing(w).score == 0 && standing(w).hits == 0 && standing(w).melee);
   w.next();
   CHECK(standing(w).score == 1 && standing(w).hits == 1);
+  CHECK(w.demo.state.hits == 1);  // the hit marker's
   w.next();
   w.next();
   CHECK(standing(w).score == 1 && standing(w).in_game && !standing(w).precise);

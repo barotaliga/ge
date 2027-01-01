@@ -539,6 +539,10 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
     return remote.active ? ge::console::ChatRoster{} : cl::listen_roster(listen);
   };
   remote.hosted_here = [&remote] { return cl::local_is(cl::local_server(), remote.server_name); };
+  remote.watch_tv = [&early](const std::string& node) {
+    early.tv_ask = node;
+    return true;
+  };
   remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays

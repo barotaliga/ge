@@ -160,6 +160,38 @@ the game's own. Saved, each game's own value is a
 `set <game>:<name> <value>` line after the common ones; a split save sends the loaded game's
 lines to its file and the others' to the series' (`SaveScope::scopes`).
 
+#### Scopes in a file
+
+Many lines for one game are said once (`engine/console/scope.hpp`), in any config file: a player's, a
+server's, `scaling.cfg`, a hub's, a film's.
+
+```
+sensitivity 3          // every game
+scope qw {             // QuakeWorld only
+  sensitivity 4
+  bind f "impulse 7"
+}
+scope q2 q3            // two games, to the next `scope` or the end of the file
+fov 100
+scope                  // everybody's again
+```
+
+- **A setting** in a scope is that game's own value, exactly `<game>:<name> <value>`; kept for a game
+  that is not loaded. So the trace, a save, `<game>:<name>` and `unset` know no second form.
+- **Any other command** (`bind`, `alias`, `exec`, `map`) runs only when that game is the one loaded,
+  and is passed over quietly otherwise; so is a setting that only another game registers.
+- **The names** are the game's folder and its id (`Cvars::set_scope_names`, `know_scope`; `GameSwitch`
+  tells the loaded one's), `game` for the loaded one, and on a server its mods' folders too. A name
+  no game has is a warning with its line, and its lines are passed over.
+- **It ends with its file.** A file run by `exec` inside a scope starts with none; a typed line has
+  none. The innermost scope counts; the `{` may stand on the line below.
+- **An older config** reads as before: `scope` is only a scope with names after it, so an alias called
+  `scope` still runs.
+- **Saves** write `<game>:<name>` lines, never scopes: those are for files written by hand.
+- **A tool** asks `scope_parts(text)` for every command with whose it is; `cfg_with` changes the
+  loaded game's line where it stands, never reads another game's as everybody's, and adds no line
+  inside an open scope.
+
 #### Settings each game keeps for itself
 
 Some settings say something of one game: the folders its demos are in are not another game's. Such a

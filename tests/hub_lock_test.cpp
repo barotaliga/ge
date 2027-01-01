@@ -198,7 +198,7 @@ TEST(a_ticket_is_good_once_and_for_a_minute) {
   CHECK(lock.visits() == 1);
 }
 
-TEST(a_visit_gives_its_pages_map_then_one_at_a_time) {
+TEST(a_visit_gives_two_maps_at_once_then_one_at_a_time) {
   const fs::path dir = fs::temp_directory_path() / "ge-hub-lock-pace-test";
   ge::test::clear_dir(dir);
   std::vector<std::string> sha;
@@ -209,12 +209,15 @@ TEST(a_visit_gives_its_pages_map_then_one_at_a_time) {
   CHECK(lock.open("", error));
   Page p;
   CHECK(p.open(lock, 1, 0, sha[0]));
-  CHECK(p.ask(lock, sha[1], at, 0) == 429 && p.said == "wait 20\n");
   CHECK(p.ask(lock, sha[0], at, 0) == 200 && p.ask(lock, sha[0], at, 1) == 200);
-  CHECK(p.ask(lock, sha[1], at, kPaceS) == 200 && p.ask(lock, sha[2], at, kPaceS + 5) == 429);
+  CHECK(p.ask(lock, sha[1], at, 1) == 200);  // the server's own version of the page's map
+  CHECK(p.ask(lock, sha[2], at, 1) == 429 && p.said == "wait 20\n");
+  CHECK(p.ask(lock, sha[2], at, 1 + kPaceS) == 200);
+  CHECK(p.ask(lock, sha[3], at, kPaceS + 5) == 429);
   CHECK(p.ask(lock, std::string(64, '9'), at, 100) == 404);  // a file's own, not a pack's
-  Page live;  // a page that names none has its first at once
+  Page live;                                                 // a page that names none
   CHECK(live.open(lock, 2, 0) && live.ask(lock, sha[3], at, 0) == 200);
+  CHECK(live.ask(lock, sha[2], at, 0) == 200 && live.ask(lock, sha[1], at, 0) == 429);
   // Two maps an hour from one sender, on however many visits; those it has had stay open to it.
   lock.maps_an_hour = 2;
   for (uint8_t i = 0; i < 3; i++) {

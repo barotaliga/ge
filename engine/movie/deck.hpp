@@ -76,6 +76,10 @@ struct MovieHost {
   // The map from above for `movie_map`, asked once `ready` said yes to a moment on it. Null: a
   // grid.
   MapFrom above;
+  // The game's own files a film plays on besides those it names, as `hooks.read` reads them: its
+  // maps, a recording's too. A pack notes their checksums, and a film made with another version of
+  // one says so as it starts. Null: only the files it names.
+  std::function<std::vector<std::string>(const Script&, const FilmFiles&)> plays_on;
   // Drawing and the game's own sounds for a film being saved, and a file of the game's (a sound).
   FilmHooks hooks;
 };

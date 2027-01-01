@@ -8,6 +8,7 @@
 // ge:summary Test: secure nodes: tokens, sealed payloads, replays and forgeries refused, guards
 // ge:keywords test net node security token replay forged aead flood-guard throttle
 // ge:skill net testing
+#include <algorithm>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -323,4 +324,41 @@ TEST(secure_host_follows_a_client_its_nat_rebinds_and_no_one_else) {
   std::vector<std::vector<Event>> back(all.size());
   step(net, all, now, 300, &back);
   CHECK(messages(back[1]) == 1);
+}
+
+// Whoever answers in the host's place gives the cookie the host itself would, without its key.
+TEST(node_cookie_is_the_hosts_own_with_a_token_and_without) {
+  for (const bool sealed : {true, false}) {
+    SimNetwork net = make_sim_network(3, {});
+    auto host = make_end(net, 1, true);
+    host->n.config.security.on = sealed;
+    auto client = make_end(net, 2, false);
+    Transport tap;  // where the host would be, as the client sees it
+    open_sim_transport(tap, net, sim_address(7, 1));
+    if (sealed)
+      node_connect_secure(client->n, sim_address(7, 1), token_for(5), 0);
+    else
+      node_connect(client->n, sim_address(7, 1), 0);
+    node_flush(client->n, 0);
+    sim_advance(net, 1000);
+    uint8_t ask[kMaxDatagram], said[kMaxDatagram];
+    Address from;
+    const int n = transport_receive(tap, ask, sizeof ask, from, 1000);
+    CHECK(n == static_cast<int>(kMaxPacket));
+    transport_send(tap, sim_address(1, 1), ask, static_cast<size_t>(n), 1000);
+    sim_advance(net, 2000);
+    node_update(host->n, 2000);
+    node_flush(host->n, 2000);
+    sim_advance(net, 3000);
+    const int m = transport_receive(tap, said, sizeof said, from, 3000);
+    CHECK(m > 0);
+    Reader r = make_reader(said, static_cast<size_t>(std::max(m, 0)));
+    uint32_t of = 0;
+    PacketType type{};
+    Handshake h;
+    CHECK(read_packet_start(r, of, type) && type == PacketType::challenge);
+    CHECK(read_handshake(r, type, h));
+    CHECK(h.value ==
+          node_cookie(host->n.secret, sim_address(7, 1), ask, PacketType::request, h.salt));
+  }
 }

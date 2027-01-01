@@ -124,6 +124,9 @@ struct Controls {
   int side_speed = 400;
   int up_speed = 400;
   double move_speed_key = 2;
+  // Above 0, what a whole key asks for running, walking half of it, whatever those speeds say: a
+  // game whose commands carry the share of a key and no speed (Quake III Arena).
+  int whole_key = 0;
   double m_side = 0.8;   // m_side: the mouse's sideways counts as sidestep, units a count
   bool aim_turn = true;  // cl_aimhelp_turn: the view turns onto the aim help's bend
   // m_release: what takes the pointer back from the look (input::Release's bits)
@@ -139,6 +142,9 @@ struct Controls {
   // the frame was as recorded, which its shares are of however long it takes here. 0: a live frame.
   int64_t played_at_ns = 0, played_long_ns = 0;
   std::array<bool, 10> parts_down{};  // which of those keys the last read found held
+  // How long before the last read a key it found held counts from: after a played read a second,
+  // so that one let go at a recorded time before that read is still told by how long.
+  int64_t parts_back_ns = 0;
   // m_filter, m_accel and its kin, m_raw (mouse_feel.hpp); the filter's memory changes as the
   // view turns, so it is the one part a turn writes.
   mutable MouseFeel mouse;
