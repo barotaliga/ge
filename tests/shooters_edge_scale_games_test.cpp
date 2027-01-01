@@ -1,8 +1,8 @@
-// What `sesv --scale` serves (games/shooters_edge/net/scale_games.hpp): every game with a row has a
-// port of its own and words strangers ask it with, and Quake III's packed connect is opened and
-// closed again without a byte of the player's settings changing.
+// What `sesv --scale` serves (games/shooters_edge/net/scale_games.hpp): every game with a row
+// listens at its own port and has words strangers ask it with, and Quake III's packed connect is
+// opened and closed again without a byte of the player's settings changing.
 //
-// ge:summary Test: the games served as people come: their ports, what they are asked, the packed join
+// ge:summary Test: the games served as people come: ports, what they are asked, the packed join
 // ge:keywords test scale sleep scale_games recode packed-connect
 // ge:skill net testing
 #include <set>
