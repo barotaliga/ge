@@ -303,7 +303,8 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
       fs::remove(fs::path(t.unpacked).parent_path(), ec);  // the scratch folder, when empty
     }
   } cleanup{tree};
-  if (!open_tree(from, &tree, error, scratch.string())) return false;
+  if (!(opts.open ? opts.open(&tree, error) : open_tree(from, &tree, error, scratch.string())))
+    return false;
   tree.source = from;
   std::string prefix;
   const classic::content::Profile* game = find_game(tree, &prefix);
@@ -360,7 +361,7 @@ bool import_game(const std::string& from, const std::string& data_root, ImportRe
   }
   // The game's own folder pointed at: it plays from there, and a copy onto itself would read the
   // files it is writing.
-  if (std::error_code same; fs::equivalent(from, dir, same)) {
+  if (std::error_code same; !opts.open && fs::equivalent(from, dir, same)) {
     out->game_dir = dir.string();
     out->unchanged = true;
     return true;
