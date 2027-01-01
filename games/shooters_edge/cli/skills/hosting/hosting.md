@@ -92,7 +92,7 @@ secli server check --fs_basegame=q1                        # a wrong name or val
 secli server settings sv_ --fs_basegame=q1                 # what each ends as, and which file says so
 ```
 
-One setting later: `secli server set timelimit 10 --fs_basegame=q1`. The user's file is theirs: change lines, never start it over.
+One or more settings later: `secli server set timelimit 10 fraglimit 30 --fs_basegame=q1`. The user's file is theirs: change lines, never start it over.
 
 **Always set an rcon password or leave it empty. Never a guessable one.** Empty means nobody has it.
 
@@ -155,7 +155,7 @@ this; nobody wants to go back to a terminal to change the map.
 **In the public lists?** Only when they want strangers. Nothing is announced until you say so:
 
 ```sh
-secli masters                                                              # every game's lists, the game in the fourth column
+secli masters --game=q1                                                    # where its servers are listed
 secli masters add master.quakeservers.net:27000 --game=q1 --announce       # announced there from its next start
 ```
 

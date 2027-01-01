@@ -43,9 +43,16 @@ bool range_of(std::string_view word, double& lo, double& hi) {
   return (a == "N" || parse_number(a, lo)) && (b == "N" || parse_number(b, hi)) && lo <= hi;
 }
 
+// A stand-in for any text: a word in capitals that says what the text is (TEXT, NAME, FILE). A
+// value of a setting's own is never written so.
+bool any_text(std::string_view pattern) {
+  return pattern.size() > 1 &&
+         std::all_of(pattern.begin(), pattern.end(), [](char c) { return c >= 'A' && c <= 'Z'; });
+}
+
 // One pattern word against one value word.
 bool word_fits(std::string_view pattern, std::string_view value) {
-  if (pattern == "TEXT") return true;
+  if (any_text(pattern)) return true;
   double v = 0;
   if (pattern == "N") return parse_number(value, v);
   if (double lo = 0, hi = 0; range_of(pattern, lo, hi))
@@ -75,7 +82,7 @@ bool parse_values(std::string_view values, std::vector<ValueEntry>& out) {
 
 bool pattern_fits(std::string_view pattern, std::string_view value) {
   if (pattern == "\"\"") return trim(value).empty();
-  if (pattern == "TEXT") return true;  // any text, spaces and all
+  if (any_text(pattern)) return true;  // spaces and all
   if (const size_t comma = pattern.find(", "); comma != std::string_view::npos)
     return pattern_fits(trim(pattern.substr(0, comma)), value) ||
            pattern_fits(trim(pattern.substr(comma + 2)), value);
@@ -193,7 +200,7 @@ std::string related_line(std::string_view related) {
 
 // Whether a pattern is one value written out, not a range, a list or a stand-in.
 bool literal(std::string_view pattern) {
-  return pattern != "N" && pattern != "TEXT" && pattern.find("..") == std::string_view::npos &&
+  return pattern != "N" && !any_text(pattern) && pattern.find("..") == std::string_view::npos &&
          pattern.find(' ') == std::string_view::npos;
 }
 
@@ -407,7 +414,7 @@ std::vector<std::string> value_choices(const Cvar& c, size_t most) {
     if (!parse_values(c.values, entries)) return {};
     for (const ValueEntry& e : entries) {
       const std::string& p = e.pattern;
-      if (p == "TEXT" || p == "N" || p.find(' ') != std::string::npos) return {};
+      if (any_text(p) || p == "N" || p.find(' ') != std::string::npos) return {};
       if (double lo = 0, hi = 0; range_of(p, lo, hi)) {
         if (!spell(lo, hi)) return {};
         continue;

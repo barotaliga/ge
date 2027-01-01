@@ -15,6 +15,7 @@
 #include "camera/transition.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
+#include "movie/flights.hpp"
 #include "movie/page.hpp"
 
 namespace ge::movie {
@@ -74,6 +75,7 @@ const FootagePlayer* recorded(const Plan& plan, const ActorTrack& a, double t, T
   return &p;
 }
 Vec3 place(const Plan& plan, const ActorTrack& a, double t) {
+  if (a.flies) return a.flight.at(flown(plan, a.flight, t));
   if (a.player) {
     Taken k;
     return recorded(plan, a, t, k) ? k.pos : Vec3{0, 0, 0};
@@ -208,6 +210,10 @@ struct Figured {
   }
   double body(double t) const {
     if (const Death* d = a.dead(t)) t = d->from_s;  // the dead turn to nobody
+    if (a.flies) {
+      const Vec3 dir = a.flight.heading(flown(plan, a.flight, t));
+      return libm::atan2(dir.x, dir.z);
+    }
     const auto goal = [&](const Gaze& g, double at) {
       if (g.to == Gaze::To::aim) return toward(g.aim, at);
       if (g.to == Gaze::To::yaw) return g.yaw;
@@ -393,6 +399,10 @@ class Trail {
  public:
   Trail(const Plan& plan, int actor, const Take& take, double t) : actor_(actor) {
     const ActorTrack& a = plan.actors[size_t(actor)];
+    if (a.flies) {
+      shot(plan, a.flight, t);
+      return;
+    }
     const Figured f{plan, a};
     const Life life = life_of(plan, a, take, t);
     first_ = static_cast<int>(std::floor((t - kReach) / kTick));
@@ -404,27 +414,77 @@ class Trail {
     eyes_ = eyes(plan, a, life.held(t));
   }
   int actor() const { return actor_; }
+  // What a camera is aimed at: of something just shot, a little ahead of it, or a camera that sets
+  // out from the muzzle would look down on it.
   Vec3 head(double t) const {
+    return flies_ ? add(middle(t), ahead(t), 110 * libm::exp(-run(t) / 70)) : middle(t);
+  }
+  Vec3 middle(double t) const {
     Vec3 at{0, eyes_, 0};
-    ticks(t, kFollowSteady, [&](int k, double w) { at = add(at, pos_[size_t(k - first_)], w); });
+    ticks(t, flies_ ? kShotSteady : kFollowSteady,
+          [&](int k, double w) { at = add(at, pos_[size_t(k - first_)], w); });
     return at;
   }
   Vec3 beside(double t, double behind, double up, double side) const {
+    if (flies_) {
+      // It sets out from the muzzle and falls back to its distance as what it follows pulls away.
+      const double near = std::min(behind, 16.0), rest = behind - near;
+      if (rest > 0) behind = near + rest * (1 - libm::exp(-run(t) / rest));
+      const Vec3 on = ahead(t);
+      const double flat = core::hypot(on.x, on.z);
+      const Vec3 right = flat > 1e-3 ? Vec3{on.z / flat, 0, -on.x / flat} : Vec3{1, 0, 0};
+      Vec3 eye = add(add(middle(t), on, -behind), right, side);
+      eye.y += up;
+      return eye;
+    }
     double yaw = 0;
     ticks(t, kTurnSteady, [&](int k, double w) { yaw += yaw_[size_t(k - first_)] * w; });
     const Vec3 ahead = look_forward(yaw, 0), right{ahead.z, 0, -ahead.x};
-    Vec3 eye = add(add(head(t), ahead, -behind), right, side);
+    Vec3 eye = add(add(middle(t), ahead, -behind), right, side);
     eye.y += up;
     return eye;
   }
 
  private:
+  static constexpr double kShotSteady = 0.1, kShotTurn = 0.3;  // of something shot, s
   static constexpr double kReach = kGive * 2 + kTurnSteady + kTick;
   static constexpr int kAll = static_cast<int>(kReach * 2 / kTick) + 3;
   int actor_, first_ = 0;
   std::array<Vec3, kAll> pos_;
   std::array<double, kAll> yaw_{};
   double eyes_ = 0;
+  // Something shot: the way it goes at each tick, and how far it has come.
+  bool flies_ = false;
+  std::array<Vec3, kAll> ahead_;
+  std::array<double, kAll> run_{};
+
+  // A camera does not stop as a shot does: it slows down over the last of the way.
+  void shot(const Plan& plan, const Flight& f, double t) {
+    flies_ = true;
+    const double d = f.seconds, soft = std::min(0.12, d / 3), length = f.length();
+    first_ = static_cast<int>(std::floor((t - kReach) / kTick));
+    for (int i = 0; i < kAll; i++) {
+      double s = std::max(0.0, flown(plan, f, (first_ + i) * kTick));
+      if (soft > 0 && s > d - soft) {
+        const double left = std::max(0.0, d + soft - s);
+        s = d - left * left / soft / 4;
+      }
+      pos_[size_t(i)] = f.at(s);
+      ahead_[size_t(i)] = f.heading(s);
+      run_[size_t(i)] = d > 0 ? length * s / d : 0;
+    }
+  }
+  Vec3 ahead(double t) const {
+    Vec3 sum{0, 0, 0};
+    ticks(t, kShotTurn, [&](int k, double w) { sum = add(sum, ahead_[size_t(k - first_)], w); });
+    const double n = size(sum);
+    return n > 1e-6 ? Vec3{sum.x / n, sum.y / n, sum.z / n} : Vec3{0, 0, 1};
+  }
+  double run(double t) const {
+    double sum = 0;
+    ticks(t, kShotSteady, [&](int k, double w) { sum += run_[size_t(k - first_)] * w; });
+    return sum;
+  }
 };
 
 struct Filming {
@@ -491,21 +551,23 @@ struct Filming {
   struct Open {
     Vec3 eye, head{0, 0, 0};
     double bound = 0, tan_half = 0.5;
+    double lean = 0;  // a lively camera's
   };
   Open open(double when) const {
     Open o;
     o.eye = c.eye;
     if (c.follows >= 0) {
       const Trail& k = *trail(c.follows);
-      o = {k.beside(when, c.line->behind, c.line->up, c.line->side), k.head(when), 1};
+      o = {k.beside(when, c.line->behind, c.line->up, c.line->side), k.middle(when), 1};
     }
     Vec3& e = o.eye;
     double& tan_half = o.tan_half;
     tan_half = c.tan_half;
+    double lively = c.line->lively;
     for (const LensMove& m : c.moves) {
       if (when < m.from_s) break;
       const double w = done(m, when);
-      Vec3 at;
+      Vec3 at{0, 0, 0};
       switch (m.verb) {
         case Verb::go:
           // From where it is, were that not quite where the way begins.
@@ -515,10 +577,14 @@ struct Filming {
         case Verb::follow: {
           const Trail& k = *trail(m.aim.at[0].actor);
           e = lerp3(e, k.beside(when, m.behind, m.up, m.side), w);
-          o.head = o.bound > 0 ? lerp3(o.head, k.head(when), w) : k.head(when);
+          o.head = o.bound > 0 ? lerp3(o.head, k.middle(when), w) : k.middle(when);
           o.bound = core::lerp(o.bound, 1, w);
+          if (m.lively >= 0) lively = core::lerp(lively, m.lively, w);
           break;
         }
+        case Verb::lively:
+          lively = core::lerp(lively, m.amount, w);
+          break;
         case Verb::rise:
           e.y += m.amount * w;
           break;
@@ -563,7 +629,20 @@ struct Filming {
           break;
       }
     }
+    if (lively > 0 && o.bound > 0) swing(o, when, lively * o.bound);
     return o;
+  }
+
+  // Round what it follows and up and down, as someone who flies after it would.
+  void swing(Open& o, double when, double lively) const {
+    const Swing by = swing_at(when - std::min(take.from_s, when), lively,
+                              static_cast<int>(&c - plan.cameras.data()));
+    const Vec3 off = add(o.eye, o.head, -1);
+    const double flat = core::hypot(off.x, off.z), far = size(off) * by.far;
+    const double yaw = libm::atan2(off.x, off.z) + by.round;
+    const double up = core::clamp(libm::atan2(off.y, flat) + by.lift, -1.4, 1.4);
+    o.eye = add(o.head, look_forward(yaw, up), far);
+    o.lean = by.lean;
   }
 
   // The same, this side of a wall. How far it may be is asked for at every tick around: the
@@ -668,7 +747,7 @@ struct Filming {
       const Vec3 f = look_forward(pose.yaw, pose.pitch);
       return std::max(1.0, d.x * f.x + d.y * f.y + d.z * f.z);
     };
-    Vec3 at;
+    Vec3 at{0, 0, 0};
     double focus = 0;
     if (c.focus.any())
       focus = distance(c.focus);
@@ -732,6 +811,7 @@ camera::Pose camera_pose(const Plan& plan, int camera, double t, Lens* lens, cam
   p.eye = f.eye(tan_half, lens ? &lens->open : nullptr);
   p.fov_y = 2 * libm::atan(core::clamp(tan_half, 0.005, 6));
   f.aimed(p.eye, f.c.moves.size(), p.yaw, p.pitch, p.roll);
+  p.roll += f.open(t).lean;
   if (lens) f.glass(p, *lens);
   if (steady) *steady = p;
   f.unsteady(p);
@@ -779,7 +859,7 @@ Moment moment_at(const Plan& plan, double t) {
   m.page = plan.page(std::min(t, plan.seconds - 1e-6));
   for (size_t i = 0; i < plan.actors.size(); i++) {
     const ActorTrack& a = plan.actors[i];
-    if (a.player) continue;  // the recording itself shows them
+    if (a.player || a.flies) continue;  // the recording itself shows them, `under` what is shot
     const Posed* posed = nullptr;
     if (m.page) {
       for (const Posed& p : a.posed)
@@ -880,7 +960,7 @@ Moment moment_at(const Plan& plan, double t) {
     if (h.from_s > t) break;
     if (t >= h.to_s) continue;
     Under u{&h, plan.since(h.from_s, t), h.from};
-    if (h.flies) u.pos = lerp3(h.from, h.to, u.age_s / plan.since(h.from_s, h.to_s));
+    if (h.flies) u.pos = h.flight.at(u.age_s), u.vel = h.flight.vel(u.age_s);
     m.under.push_back(u);
   }
   for (const Subtitle& s : plan.subtitles) {

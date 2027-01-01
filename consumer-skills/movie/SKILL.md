@@ -243,7 +243,7 @@ scene "Everything they do"
   knox appears at desk                # alive again, or someone else who looks the same
   knox dies playing fall toward 90 force 200     # in an animation, pushed that way
   knox appears at desk
-  knox dies limp from rook force 700 up 35       # a limp body, thrown away from rook
+  knox dies ragdoll from rook force 700 up 35    # a ragdoll, thrown away from rook (`limp` is the same)
   knox appears at desk
   knox dies gibbed from rook force 500           # to pieces
   rook leaves                         # gone from the scene
@@ -255,6 +255,38 @@ the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as i
 
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
 are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
+
+## Following a rocket
+
+```ges
+map hall
+mark arch 200 340 60
+mark side 60 200 0
+actor rook figure guard at 60 60 0
+actor knox figure guard at 300 340 0
+camera ride behind shell 90 up 16 lively 0.7 lens 24
+camera blast at 200 200 60 looks at knox lens 35
+scene "One rocket"
+  cut to ride
+  knox runs to side at speed 200 meanwhile
+  effect rocket from rook to knox via arch homing at speed 400 as shell
+  0.15 before shell lands cut to blast
+  0.15 before shell lands speed to 0.12
+  when shell lands effect explosion at knox
+  when shell lands knox dies gibbed from shell force 900
+  0.2 after shell lands speed to 1 over 0.4
+  wait 1
+```
+
+- `as shell` names what is shot (once in a film). Its line lasts until it lands, unless it ends in `meanwhile`. `via` bends its way through
+  marks, `homing` follows someone who moves (write his walk above the shot), `high 120` throws it in an arc.
+- `lively` is how much a following camera swings about: 0 none, 0.5 some, 1 a lot. `ride lively 0.2 over 1`
+  changes it, `ride lively off` ends it. Keep it for what flies fast; people are followed without it.
+- `when shell lands`, `0.15 before`, `0.2 after` count the fight's own seconds, so slow motion moves nothing.
+- Cut away before it lands: a camera behind a blast sees only smoke. Put the next one to the side, and slow
+  down on the same moment.
+- In a recording: `shot rocket by ada on 4:16.2 as shell`, then the same lines. A wrong time is answered with
+  the nearest ones.
 
 ## Cameras
 
