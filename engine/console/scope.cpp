@@ -180,6 +180,20 @@ std::vector<ScopePart> scope_parts(std::string_view text) {
   return std::move(s.out);
 }
 
+size_t end_for_all(std::string_view text) {
+  if (!may_have_scopes(text)) return text.size();
+  size_t at = text.size();
+  bool open = false;
+  for (const ScopePart& p : scope_parts(text)) {
+    if (p.open && !open) {
+      const size_t before = p.from == 0 ? std::string_view::npos : text.rfind('\n', p.from - 1);
+      at = before == std::string_view::npos ? 0 : before + 1;
+    }
+    open = p.open;
+  }
+  return open ? at : text.size();
+}
+
 std::string with_scopes_settled(std::string_view text,
                                 const std::function<std::string(const ScopePart&)>& change) {
   std::string out;
