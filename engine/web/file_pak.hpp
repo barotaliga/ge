@@ -16,7 +16,8 @@
 // a part alone. The same words on every platform: the hub writes what the page reads.
 //
 // ge:summary The files a browser lacks asked for as paks made for it: the URL, the parts, the split
-// ge:keywords web hub pak parts bundle fewer-requests pak_asks pak_url pak_hashes split_pak pak_name
+// ge:keywords web hub pak parts bundle fewer-requests pak_asks pak_url
+// ge:keywords pak_hashes split_pak pak_name
 // ge:keywords crawler rate-limit request-count content-pak
 // ge:skill net
 // ge:test tests/web_file_pak_test.cpp

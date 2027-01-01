@@ -255,7 +255,9 @@ FinerIo page_finer_io() {
     std::string error;
     if (!fetch_bytes(url, bytes, error)) return false;
     text.assign(bytes.begin(), bytes.end());
-    return !locks() || text.empty() || ask_keys(list_name(url), error);
+    ListWait wait;  // the hub is making the first: there is no list, and no keys of one
+    if (text.empty() || read_list_wait(text, wait)) return false;
+    return !locks() || ask_keys(list_name(url), error);
   };
   io.all_kept = [](const std::vector<std::string>& urls, std::vector<std::vector<uint8_t>>& out) {
     std::string lines;

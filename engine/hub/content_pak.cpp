@@ -1,6 +1,6 @@
 // The files a browser lacks, sent as one pak (content.hpp's `content_pak_answer`).
 //
-// ge:summary The hub's answer to a page's ask for the files it lacks: one pak, each file by its hash
+// ge:summary The hub's answer to a page's ask for the files it lacks: one pak
 // ge:keywords hub content-pak content_pak_answer pak bundle fewer-requests files by-hash 413
 // ge:skill net
 // ge:test tests/hub_content_test.cpp

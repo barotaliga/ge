@@ -185,6 +185,7 @@ These reach a game by themselves once the steps before them are done. Open each 
   see it: `secli install-skills --path=<an empty folder>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
+- The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
   console synonyms it registers. A name its players know that is no synonym goes in
   `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.
