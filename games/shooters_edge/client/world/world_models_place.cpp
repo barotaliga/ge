@@ -522,6 +522,12 @@ bool detail::world_models::body_pose(const WorldModels& m, const Placed& placed,
     pose.a = pose.b = pose.shape->positions[pose.fallen->now.frame_a].data();
     return pose.fallen->body != 0;
   }
+  if (placed.talks >= 0 && size_t(placed.talks) < m.talking.mesh.size()) {
+    pose = {};
+    pose.shape = &m.shapes[m.talking.first + uint32_t(placed.talks)];
+    pose.a = pose.b = pose.shape->positions[m.talking.mesh[size_t(placed.talks)].now].data();
+    return true;
+  }
   // The model and frame as prepare_models picks them.
   const double at =
       k.synced ? time_s : time_s + double(uint32_t(placed.entity) * 2654435761u % 1000) * 1e-3;
