@@ -67,7 +67,7 @@ secli games add ~/Games --only=q1 --yes           # copied in (several hundred M
 ```
 
 For one run with a folder you know, `--fs_basedir_q1=<the folder holding id1>` (`_q2`, `_q3`, `_rtcw`) does it too,
-on every command. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
+on every `secli` command; `sesv` itself takes `--root=<that folder>`. Quake alone has a free release with the first episode's maps; a player can only join a map they have or the
 server sends. Quake's deathmatch maps (`dm1` to `dm6`) are in `pak1.pak`, the full game's.
 
 ## 3. Its settings
