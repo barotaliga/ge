@@ -176,4 +176,4 @@ Promoted from the lessons (`skill-reflection`): each held once in a real change,
 - Quake II's menu plates are monospaced cells; build a missing word as a plate of whole-height cells. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/games/q2/client/q2_adapter.cpp, games/shooters_edge/labs/gpu_se_attract_lab.cpp)
 - Set a missing carved word from letter pictures cut at load, not from runs of the strips. (games/shooters_edge/games/q1/menu/q1_carved_letters.cpp, games/shooters_edge/menu/classic_view.cpp)
 - Measure a classic strip's rows before aligning to them; its first band sits a pixel high. (games/shooters_edge/menu/classic_view.cpp, games/shooters_edge/games/q1/menu/q1_carved_letters.cpp, games/shooters_edge/menu/games_page.cpp)
-- A carved letter missing in one size is the other size with its straightest lines doubled. (games/shooters_edge/games/q1/menu/q1_carved_letters.cpp)
+- At the pack's own size a carved letter missing in one size is the other with its straightest lines doubled; larger, every letter is drawn from its outline (`draw_relief`). (games/shooters_edge/games/q1/menu/q1_carved_letters.cpp)

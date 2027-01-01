@@ -20,6 +20,7 @@
 #include "movie/deck.hpp"
 #include "movie/look.hpp"
 #include "movie/words.hpp"
+#include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/client/movie/movie_reel.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
@@ -30,32 +31,24 @@ namespace {
 namespace gm = ge::movie;
 namespace fs = std::filesystem;
 
+// A picture held up longer than this (a map being made ready) holds the film with it.
+constexpr double kMostFrameS = 0.1;
 constexpr double kSavingSaidS = 0.5;  // how far a video is, said this often while it is made
 
 }  // namespace
-
-// How far a line gets before a wall, asked with the recording it is in or without: then on the map
-// drawn last.
-struct FilmWalls {
-  MovieReel* reel;
-  double operator()(const ge::core::Vec3& from, const ge::core::Vec3& to) const {
-    return reel->clear(from, to);
-  }
-  double operator()(const ge::core::Vec3& from, const ge::core::Vec3& to,
-                    const gm::Footage* footage) const {
-    return reel->clear(from, to, footage);
-  }
-};
 
 struct WindowFilms {
   MainEarly& e;
   MainRun* const& stages;
   std::string opened = {};  // the game and folder the reel reads from
   std::unique_ptr<MovieReel> reel = {};
-  std::vector<fs::path> unpacked = {};  // a pack's recordings, written out to be read
-  ge::gpu::Target still = {};           // a saved picture's
-  bool drew = false;                    // a picture of the film was made for a file in this frame
-  bool watched = false;                 // this film was played in the window
+  std::vector<fs::path> unpacked = {};   // a pack's recordings, written out to be read
+  ge::gpu::Target still = {};            // a saved picture's
+  ge::gpu::Target kept = {};             // the window's last picture, for a dissolve
+  ReelTarget window = {};                // the window's size and format, no view of it
+  bool drew = false;                     // a picture of the film was made for a file in this frame
+  std::optional<gm::Moment> shown = {};  // what the window holds
+  bool watched = false;                  // this film was played in the window
   double said_s = 0;
   std::unique_ptr<gm::MovieDeck> deck = {};
 
@@ -113,6 +106,12 @@ struct WindowFilms {
     MovieReel* const r = &reel_now();
     s.axes = gm::Axes::z_up;
     s.unit_m = static_cast<double>(ge::bsp::kUnitM);
+    if (stages->adapter.game != nullptr) {
+      const ge::classic::content::Profile& packs = profiles::content_of(*stages->adapter.game);
+      s.maps = map_names(e.files, packs);
+      s.models = files_below(e.files, packs.models.dir, packs.models.ext);
+      s.sounds = files_below(e.files, packs.sounds.dir, packs.sounds.ext);
+    }
     std::vector<std::pair<std::string, std::string>> read_at;
     read_at.reserve(script.demos.size());
     for (const gm::DemoLine& d : script.demos)
@@ -123,9 +122,19 @@ struct WindowFilms {
           std::find_if(at.begin(), at.end(), [&](const auto& a) { return a.first == file; });
       return r->footage(file, it != at.end() ? it->second : file, out, error);
     };
-    if (std::any_of(script.scenes.begin(), script.scenes.end(),
-                    [](const gm::SceneLines& scene) { return scene.demo.empty(); })) {
-      if (script.map.empty()) {
+    // Scenes of the film's own, on its map; and pages somebody stands on, which need no map.
+    const bool own =
+        std::any_of(script.scenes.begin(), script.scenes.end(),
+                    [](const gm::SceneLines& scene) { return scene.demo.empty() && !scene.page; });
+    const bool pages =
+        !script.actors.empty() &&
+        std::any_of(script.scenes.begin(), script.scenes.end(),
+                    [](const gm::SceneLines& scene) { return scene.page.has_value(); });
+    s.tall = [r](std::string_view figure, std::string_view model) {
+      return r->tall(figure, model);
+    };
+    if (own || pages) {
+      if (own && script.map.empty()) {
         why = "The film has scenes of its own but no map. Name one: map <map>.";
         return gm::MovieHost::Load::failed;
       }
@@ -141,10 +150,11 @@ struct WindowFilms {
             "filmed.";
         return gm::MovieHost::Load::failed;
       }
-      if (!r->set(script.map, why)) return gm::MovieHost::Load::failed;
-      s.stand = [r](const ge::core::Vec3& at) { return r->stand(at); };
+      if (own && !r->set(script.map, why)) return gm::MovieHost::Load::failed;
+      if (own) s.stand = [r](const ge::core::Vec3& at) { return r->stand(at); };
     }
-    s.clear = FilmWalls{r};
+    s.clear = [r](const ge::core::Vec3& from, const ge::core::Vec3& to,
+                  const gm::Footage* footage) { return r->clear(from, to, footage); };
     return gm::MovieHost::Load::ready;
   }
 
@@ -166,11 +176,55 @@ struct WindowFilms {
     ge::ui::DrawList none;
     none.begin(out.width, out.height);
     if (!reel_now().draw(*stages->device, *deck->plan(), m, eyes(m), none,
-                         {.view = still.view, .width = w, .height = h}, error))
+                         {.view = still.view, .width = w, .height = h, .page = behind(m)}, error))
       return false;
     drew = true;
     out.rgba = ge::gpu::read_now(*stages->device, still).rgba;
     return true;
+  }
+
+  // The picture behind a page's figures; null: its colour alone.
+  const ge::ui::Image* behind(const gm::Moment& m) const {
+    if (m.page == nullptr || m.page->over->picture.empty()) return nullptr;
+    return deck->art().picture(m.page->over->picture);
+  }
+
+  bool ready(const gm::Moment& m) {
+    if (stages == nullptr || deck->plan() == nullptr || window.width == 0) return true;
+    return reel_now().ready(*stages->device, *deck->plan(), m, window);
+  }
+
+  // The window's last picture, drawn again to be read back: the screen's own cannot be.
+  bool keep(ge::ui::Image& out) {
+    const bool readable = window.format == wgpu::TextureFormat::RGBA8Unorm ||
+                          window.format == wgpu::TextureFormat::BGRA8Unorm;
+    if (!shown || !readable || deck->plan() == nullptr) return false;
+    if (kept.width != window.width || kept.height != window.height || kept.format != window.format)
+      kept = ge::gpu::create_target(*stages->device, "film.kept", window.width, window.height,
+                                    window.format);
+    std::string error;
+    if (!show(*shown,
+              {.view = kept.view,
+               .width = window.width,
+               .height = window.height,
+               .format = window.format},
+              error))
+      return false;
+    ge::gpu::Image img = ge::gpu::read_now(*stages->device, kept);
+    out.width = static_cast<int>(window.width), out.height = static_cast<int>(window.height);
+    out.rgba = std::move(img.rgba);
+    return true;
+  }
+
+  // The deck's moment with what lies over it, into the window.
+  bool show(const gm::Moment& m, ReelTarget to, std::string& error) {
+    ge::ui::DrawList over;
+    over.begin(static_cast<int>(to.width), static_cast<int>(to.height));
+    deck->draw(over);
+    if (m.page != nullptr && m.actors.empty())
+      return reel_now().fill(*stages->device, over, to, error);
+    to.page = behind(m);
+    return reel_now().draw(*stages->device, *deck->plan(), m, eyes(m), over, to, error);
   }
 
   // What the moment's picture would hold, for a trace (movie/trace.hpp).
@@ -184,6 +238,7 @@ struct WindowFilms {
     // (the film was picked there) would hide that.
     if (!std::exchange(watched, false) && stages != nullptr && !stages->args.hidden)
       e.con_view.set_open(true);
+    shown.reset();
     if (reel != nullptr) reel->silence();
     std::error_code ec;
     for (const fs::path& p : unpacked) fs::remove(p, ec);
@@ -211,7 +266,18 @@ WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages) {
   host.to_game = [f] { f->to_game(); };
   host.folder = [f] { return fs::path(f->e.files.own); };
   host.synth = &early.synth;
+  host.ready = [f](const gm::Moment& m) { return f->ready(m); };
+  host.keep = [f](ge::ui::Image& out) { return f->keep(out); };
+  host.hooks.letters = [f](ge::ui::Image& out) {
+    if (f->stages == nullptr) return false;
+    std::string from;
+    caption_type(f->e.files, f->stages->adapter, out, from);
+    return !out.rgba.empty();
+  };
   host.drawn = [f](const gm::Moment& m, std::vector<gm::Drawn>& out) { f->things(m, out); };
+  host.above = [f](const gm::MapAsk& ask, ge::overview::Picture& out) {
+    return f->reel_now().above(ask, out);
+  };
   host.hooks.draw = [f](const gm::Moment& m, ge::lab::Picture& out, std::string& error) {
     return f->draw(m, out, error);
   };
@@ -234,7 +300,10 @@ bool films_frame(MainRun& r, double t, double wall) {
       !r.early.con_view.open())
     r.early.console.insert("movie_stop\n");
   f.drew = false;
-  const gm::Moment* const m = f.deck->frame(wall);
+  f.window.width = static_cast<uint32_t>(r.w);
+  f.window.height = static_cast<uint32_t>(r.h);
+  f.window.format = world_format(r.late.frame_gen.get(), r.late.surface.format());
+  const gm::Moment* const m = f.deck->frame(std::min(wall, kMostFrameS));
   if (m == nullptr) return false;
   ++r.late.presented;
   if (f.deck->saving() || f.drew) {  // the pictures go into a file: how far it is, now and then
@@ -250,20 +319,15 @@ bool films_frame(MainRun& r, double t, double wall) {
   f.watched = true;
   const wgpu::TextureView target = r.acquire_frame();
   if (!target) return true;
-  ge::ui::DrawList overlay;
-  overlay.begin(r.w, r.h);
-  gm::draw_over(*m, overlay);
   std::string error;
-  if (!f.reel->draw(*r.device, *f.deck->plan(), *m, f.eyes(*m), overlay,
-                    {.view = target,
-                     .width = static_cast<uint32_t>(r.w),
-                     .height = static_cast<uint32_t>(r.h),
-                     .format = world_format(r.late.frame_gen.get(), r.late.surface.format())},
-                    error)) {
+  ReelTarget to = f.window;
+  to.view = target;
+  if (!f.show(*m, to, error)) {
     r.early.console.print("The film stopped: " + error + ".");
     r.early.console.insert("movie_stop\n");
     return true;
   }
+  f.shown = *m;
   f.reel->sound(*m, r.early.synth, true);
   r.shot_copy.frame(*r.device, shown_target(r.late.frame_gen.get(), r.late.surface), r.shots,
                     r.early.console);

@@ -209,4 +209,10 @@ int demo_video_main(ge::console::Console& console, const Args& args, const Searc
                     const shooters_edge::look::Picture& picture, const DemoPlayback& playback,
                     const ::shooters_edge::hud::Hud* hud = nullptr);
 
+// The words' type: classic-enhance's copy of the packs' glyph sheet in the packs' cache, else
+// the packs' own as `game`'s client row reads it; `from` says which ("charset" with neither:
+// `glyphs` left empty).
+void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
+                  std::string& from);
+
 }  // namespace shooters_edge::client

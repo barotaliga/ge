@@ -1,6 +1,6 @@
 ---
 title: Letters are traced from the pack's own, never grown
-scope: games/shooters_edge/enhance/letters.cpp
+scope: games/shooters_edge/classic/letters_traced.cpp
 concepts: [letters, glyph-sheet, conchars, plates, filter-bleed, density]
 date: 2026-12-26
 ---

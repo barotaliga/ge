@@ -11,7 +11,7 @@
 #include <utility>
 
 #include "shooters_edge/classic/enhance/cached.hpp"
-#include "shooters_edge/enhance/letters.hpp"
+#include "shooters_edge/classic/letters_traced.hpp"
 #include "shooters_edge/enhance/pictures.hpp"
 #include "shooters_edge/hub/cards.hpp"
 #include "shooters_edge/hub/enhancer.hpp"
@@ -26,7 +26,7 @@ namespace {
 constexpr int kLettersScale = 4;  // pixels a texel: sharp on a dense display at a heading's size
 
 void trace(ge::hub::CardPicture& sheet) {
-  ge::assets::Image big = ge::enhance::trace_glyph_sheet(
+  ge::assets::Image big = ge::classic::trace_glyph_sheet(
       {sheet.width, sheet.height, std::move(sheet.rgba)}, kLettersScale);
   sheet = {big.width, big.height, std::move(big.rgba)};
 }

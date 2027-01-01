@@ -58,6 +58,10 @@ class MovieSet {
   // The models the film needs put after those of `level` (an empty level's frame). `cast` and
   // `level` are kept as they are given.
   MovieSet(const ReadCast& cast, const DemoState& level, bool pitch_down);
+  // For a film's pages: nothing of `level` is there but its game. `lift`: how far an actor's place
+  // is over its lowest point (units); a page puts them by that point.
+  using Lift = std::function<float(const ge::movie::ActorLine&)>;
+  void bare(Lift lift);
 
   // The models `plan`'s figures, shots and effects need, listed before the world is made with them.
   void prepare(const ge::movie::Plan& plan);
@@ -80,6 +84,7 @@ class MovieSet {
   DemoState level_, now_;
   FilmScene scene_;  // for a game that puts it into the frame itself
   bool pitch_down_ = false;
+  Lift lift_;     // a page's; null: a level's set
   int base_ = 0;  // the first entity number of the film's own
 };
 

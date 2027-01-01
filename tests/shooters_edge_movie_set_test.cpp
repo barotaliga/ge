@@ -7,6 +7,7 @@
 // ge:keywords test movie set film actors movie_set film_clips missile blast eyes
 // ge:skill shooter testing
 #include "shooters_edge/client/movie/movie_set.hpp"
+#include "shooters_edge/client/movie/movie_studio.hpp"
 
 #include <cmath>
 #include <string>
@@ -136,6 +137,30 @@ TEST(a_rocket_flies_then_bursts_once) {
   CHECK(blasts == 1 && shots == 1 && bursts == 1);
 }
 
+TEST(slow_motion_slows_a_rocket_and_what_it_leaves) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\n"
+          "scene \"s\"\n  cut to c\n  ann holds rocketlauncher\n  speed to 0.5 over 0\n  wait 1\n"
+          "  ann fires at og\n  wait 5\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  double before = 0;
+  int flying = 0, blasts = 0;
+  for (int k = 1; k * 0.05 < plan.seconds; k++) {
+    const gm::Moment m = gm::moment_at(plan, k * 0.05);
+    std::vector<cl::DemoSound> heard;
+    const cl::DemoState& now = set.frame(plan, m, before, -1, {}, heard);
+    before = m.world_s;
+    flying += with_model(now, "progs/missile.mdl") != nullptr;
+    blasts += static_cast<int>(now.effects.size());
+  }
+  CHECK(flying >= 30 && flying <= 42);  // twice the pictures of the same flight
+  CHECK(blasts == 1);
+}
+
 TEST(a_cut_back_shows_the_same_picture) {
   const cl::ReadCast c = cast();
   gm::Plan plan;
@@ -176,4 +201,14 @@ TEST(a_trace_tells_a_teleporter_from_a_jump_of_the_picture) {
   const gm::Drawn after = take(1.09);
   CHECK(!after.moved && std::fabs(after.mix - 0.5) < 0.01);
   CHECK(take(1.2).last_frame == 7 && now[0].mix == 0);
+}
+
+TEST(a_page_has_a_room_in_every_family_with_nobody_in_it) {
+  for (const ge::bsp::Family family :
+       {ge::bsp::Family::v29, ge::bsp::Family::v38, ge::bsp::Family::v46}) {
+    std::string error;
+    const std::unique_ptr<cl::LoadedMap> room = cl::page_map(family, "maps/page.bsp", error);
+    CHECK_MSG(room != nullptr, error);
+    if (room != nullptr) CHECK(room->bsp.map.family == family && !room->bsp.map.surfaces.empty());
+  }
 }

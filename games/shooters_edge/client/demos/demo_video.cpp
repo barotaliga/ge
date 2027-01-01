@@ -94,32 +94,6 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes, std:
   return true;
 }
 
-// The words' type: classic-enhance's copy of the packs' glyph sheet in the packs' cache, else
-// the packs' own as `game`'s client row reads it; `from` says which ("charset" with neither:
-// `glyphs` left empty).
-void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
-                  std::string& from) {
-  if (!content_packs(files).empty()) {
-    const std::filesystem::path cache = content_cache(files);
-    // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
-    if (!cache.empty() &&
-        (caption_glyphs_from_png(cache / ge::classic::picture_file("conchars"), &glyphs) ||
-         caption_glyphs_from_png(cache / "pictures" / "conchars.png", &glyphs))) {
-      from = "cache";
-      return;
-    }
-  }
-  const CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
-    return find_file(files, p, store);
-  };
-  // The game's own sheet off its packs, where its client row reads one (caption_glyphs.hpp).
-  const ClientModule* m = game.game != nullptr ? client_module(game.game->id) : nullptr;
-  std::string why;
-  from = m != nullptr && m->caption_glyphs != nullptr && m->caption_glyphs(find, &glyphs, &why)
-             ? "packs"
-             : "charset";
-}
-
 // A Quake II entity's look bits (q2_look.hpp) onto its placing; its effect bits are the
 // Quake II's own, so none of them reaches the effects that read Quake's.
 void q2_placed(const DemoEntity& e, Placed& p) {
@@ -188,6 +162,29 @@ bool in_the_match(const DemoState& s, size_t slot) {
 }
 
 }  // namespace
+
+void caption_type(const SearchPath& files, const GameAdapter& game, ge::ui::Image& glyphs,
+                  std::string& from) {
+  if (!content_packs(files).empty()) {
+    const std::filesystem::path cache = content_cache(files);
+    // The enhanced sheet (upscaled, still 16 x 16 cells) first, then the cache's original.
+    if (!cache.empty() &&
+        (caption_glyphs_from_png(cache / ge::classic::picture_file("conchars"), &glyphs) ||
+         caption_glyphs_from_png(cache / "pictures" / "conchars.png", &glyphs))) {
+      from = "cache";
+      return;
+    }
+  }
+  const CaptionFind find = [&files](std::string_view p, std::vector<uint8_t>& store) {
+    return find_file(files, p, store);
+  };
+  // The game's own sheet off its packs, where its client row reads one (caption_glyphs.hpp).
+  const ClientModule* m = game.game != nullptr ? client_module(game.game->id) : nullptr;
+  std::string why;
+  from = m != nullptr && m->caption_glyphs != nullptr && m->caption_glyphs(find, &glyphs, &why)
+             ? "packs"
+             : "charset";
+}
 
 void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, float own_alpha) {
   out.clear();
@@ -605,8 +602,10 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   const PlaceNames no_places;  // the team overlay's places: none read for a video
   // The status bar as the window draws it with a classic game loaded: the packs' own pictures
   // (enhanced when scr_upscale is on and the cache has them), else the free art.
-  se::HudArt art;
-  if (o.hud) art = load_classic_pictures(files, look.ce.pictures).hud;
+  // The recording's game's own screen gets the same ones, as in the window (GameScreen::pictures).
+  ClassicPictures pics;
+  if (o.hud) pics = load_classic_pictures(files, look.ce.pictures, {}, o.game);
+  se::HudArt art = pics.hud;
   report.hud_art = art.bar.empty() ? "free" : "packs";
   if (art.bar.empty()) art = se::free_art();
   art.finish();
@@ -636,6 +635,8 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& window, const DemoVid
   const DemoState& read = t.demo.state;  // the last frame read (what is heard)
   // A game's recording's own bar (game_screen.hpp: Quake II's, from its program).
   const GameScreens screens = make_game_screens({.files = &files});
+  if (o.hud)
+    for (const auto& sc : screens) sc->pictures(pics);
 
   double from = std::max(o.from_s, 0.0);  // the clip's start on the demo's timeline, s
   double length = o.seconds;              // its length (0: to the end)

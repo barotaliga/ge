@@ -11,6 +11,7 @@
 #include "shooters_edge/games/q2/client/q2_cvars_internal.hpp"
 #include "shooters_edge/games/q2/client/q2_net_cvars.hpp"
 #include "shooters_edge/hud/layout.hpp"
+#include "ui/menu_size.hpp"
 
 namespace shooters_edge::client {
 
@@ -375,6 +376,18 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
                       "game's own size",
             .related = "scr_scale"},
            &b.menu->menu_scale());
+  if (v.find("menu_scale") != nullptr)  // the engine's (ui/menu_options.cpp): its plates and words
+                                        // are large, so its menus start smaller than the window
+    v.add({.name = "menu_scale",
+           .fallback = "0.65",
+           .flags = con::kArchive,
+           .help = "How large the menu is.",
+           .min = ge::ui::kLeastMenuScale,
+           .max = 1,
+           .values = "0.25..1: that share of its full size (0.65 the default, room between the "
+                     "plates)",
+           .overlap = con::Overlap::same,
+           .related = "menu_fill menu_padding menu_align ui_scale"});
   if (b.items_still != nullptr)
     v.bind({.name = "cl_nobob",
             .fallback = "0",

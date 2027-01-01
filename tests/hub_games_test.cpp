@@ -115,7 +115,9 @@ struct Fixture {
   Site site;
   Poller p;
 
-  Fixture() {
+  // `watched`: a game that is only watched here, not played in a page.
+  explicit Fixture(std::string_view watched = {}) {
+    for (HubGame& g : s.plays) g.played_in_page = g.id != watched;
     ge::test::clear_dir(dir);
     fs::create_directories(dir / "viewer");
     for (const char* one : {"arcade_viewer", "arcade_play"}) {
@@ -271,6 +273,17 @@ TEST(play_lists_each_games_maps) {
   CHECK(has(f.page("/play/alpha/yard"), "href=\"/play/alpha/tower\""));
   CHECK(has(f.page("/play/yard"), "--game=alpha"));  // an old address: the first that holds it
   CHECK(hub_answer(f.p, f.s, "/play/beta/tower", 0, f.site).code == 404);
+}
+
+TEST(play_leaves_out_a_game_not_played_in_a_page) {
+  Fixture f("beta");
+  f.site.free_dir = (f.dir / "viewer").string();  // the form for a visitor's own map too
+  const std::string h = f.page("/play");
+  CHECK(has(h, "A map of your own") && has(h, "<option value=\"alpha\""));
+  CHECK(!has(h, "<option value=\"beta\"") && !has(h, "/play/beta/"));
+  const Answer a = hub_answer(f.p, f.s, "/play/beta/yard", 0, f.site);
+  CHECK(a.code == 404 && has(a.body, "Beta Two is only watched here."));
+  CHECK(has(f.page("/play/alpha/yard"), "--play=yard"));
 }
 
 TEST(a_fetched_map_is_found_when_it_has_come) {

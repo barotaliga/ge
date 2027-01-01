@@ -28,7 +28,7 @@ constexpr double kStillCycleS = 0.05;  // v_bob_cycle's least: no bob (a cycle o
 void add_view_camera_cvars(ge::console::Cvars& c, ge::camera::CameraCvars& out) {
   ge::camera::CameraDefaults d;  // the classic look's numbers, in map units
   d.unit_m = ge::bsp::kUnitM;
-  d.bob = 0.02;
+  d.bob = 0;  // the view walks level (the classic bob is 0.02)
   d.bobcycle = 0.6;
   d.bobup = 0.5;
   d.rollangle = 0;  // a strafe leaves the view level (the classic lean is 2)

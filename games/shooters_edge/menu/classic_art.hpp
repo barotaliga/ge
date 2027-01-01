@@ -97,6 +97,12 @@ struct ClassicArt {
   // Quake II's tag letters with its tags' ends and space (q2_plate_letters.hpp), when the pictures
   // are the ones the cuts were measured on.
   std::map<char, ge::ui::Image> letters;
+  // Picture pixels a classic pixel in `letters` and `letters_lit`: drawn from the pack's own
+  // pixels, so finer than an enhanced set's pictures where the menu is larger than those.
+  float letter_density() const { return density > 1 ? 2 * density : 1; }
+  float letter_width(const ge::ui::Image& img) const {
+    return static_cast<float>(img.width) / letter_density();
+  }
   // The tag letters cut from the lit tags (`_sel`), each as wide as its plain one.
   std::map<char, ge::ui::Image> letters_lit;
 
