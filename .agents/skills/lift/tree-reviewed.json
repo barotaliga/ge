@@ -164,6 +164,12 @@
       "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
     },
     {
+      "file": "games/shooters_edge/games/rtcw/client/rtcw_watched.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: the constants, the mouse settings every game of the generation starts a recording with and the fields of one WatchedRow filled in order, as games/shooters_edge/games/q3/client/q3_watched.cpp fills them; ours is the older side: the Quake III Arena module's row was in the tree first (M204), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
       "file": "games/shooters_edge/games/rtcw/server/rtcw_space.cpp",
       "name": "(file scope)",
       "level": "fail",
