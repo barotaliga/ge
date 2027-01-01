@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,6 +23,7 @@
 #include "shooters_edge/client/figures/moved_body.hpp"
 #include "shooters_edge/client/movie/film_cast.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
+#include "shooters_edge/games/q1/client/qw_adapter.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gm = ge::movie;
@@ -331,6 +334,23 @@ TEST(a_trace_tells_where_a_missile_trails) {
   CHECK(std::fabs(std::sin(last->pitch) - 0.8) < 1e-5);
   trace.cut();
   trace.tails(std::span(&m, 1), out);
+}
+
+TEST(a_games_own_missiles_trail_too) {
+  cl::FilmCast cast;
+  cast.tell = [](const cl::DemoState&, const cl::SearchPath&, std::shared_ptr<void>&,
+                 std::vector<cl::FilmPart>& out) { out.push_back({.name = "#7 shot"}); };
+  cl::ThingsTrace trace;
+  const cl::DemoState s;
+  const cl::SearchPath files;
+  std::vector<gm::Drawn> out;
+  for (int i = 0; i < 2; i++) {
+    out.clear();
+    trace.take(s, s, i * 0.1, -1, cast, cl::qw_adapter(), files, out);
+    const cl::ThingsTrace::Flying m{.entity = 7, .at = {float(i) * 50, 0, 0}};
+    trace.tails(std::span(&m, 1), out);
+  }
+  CHECK(out.size() == 1 && out[0].tail.value_or(ge::movie::Tail{}).pos.x == 50);
 }
 
 TEST(a_trace_knows_what_has_feet) {

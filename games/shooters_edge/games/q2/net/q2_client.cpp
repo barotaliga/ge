@@ -628,6 +628,8 @@ std::string q2_download(Q2ClientEnd& c, const std::string& file) {
 
 void q2_client_stop(Q2ClientEnd& c) {
   wd::web_stop(c.http);
+  // The player's own copies read again.
+  for (const std::string& map : std::exchange(c.versions_drawn, {})) c.cfg.use_map(map, "");
   if (c.stage == ClientStage::signon || c.stage == ClientStage::active) {
     const uint8_t bye[] = {kClcStringCmd, 'd', 'i', 's', 'c', 'o', 'n', 'n', 'e', 'c', 't', 0};
     for (int k = 0; k < 3; k++) {
