@@ -404,7 +404,10 @@ TimedemoStep watch_live_step(DemoPlayback& p, Timedemo& t, const TvLive& live,
   } else {
     playback_record(p, t.demo);
   }
-  if (live.eye != nullptr) out = keep_level(r.level, t.demo.state, out);
+  if (live.eye != nullptr && keep_level(r.level, t.demo.state, out) != out) {
+    out = TimedemoStep::frame;
+    p.jumps++;  // who stands where the new eyes look has been there: nobody warps in
+  }
   return tv_live_hold(live, watch, out, t);
 }
 
