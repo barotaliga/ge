@@ -48,6 +48,7 @@ struct StillsConfig {
   int lacking_s = 60;             // a map the content lacks, and finer letters, asked for again
   bool png = false;               // kept and sent without loss (pick_window.hpp), not as JPEG
   std::shared_ptr<std::mutex> turn = {};  // held while one is drawn: two stores never draw at once
+  std::vector<std::string> left_out;  // games this hub does not show: their content is never asked
 };
 
 // Whether `name` may name a file (a map's or a game's).
@@ -93,6 +94,7 @@ class Stills {
 
  private:
   struct Entry;
+  bool left_out(std::string_view game) const;
   void work();
   void wake_locked() const;
   bool holds_locked(std::string_view game, std::string_view map) const;

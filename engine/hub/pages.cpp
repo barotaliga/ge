@@ -378,7 +378,7 @@ std::string html_escape(std::string_view raw) {
 
 std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view mode,
                          int64_t now_us, const Stills* stills, bool watch_any,
-                         std::string_view game) {
+                         std::string_view game, bool has_player) {
   std::vector<std::pair<int64_t, const HubNode*>> live, empty;
   int people = 0, broadcasts = 0;
   std::set<std::string> games;  // the games on now: a tab each, and their looks on the page
@@ -420,8 +420,8 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
        sum_count(static_cast<size_t>(broadcasts), " broadcast", " broadcasts") + "</p>";
   h += stills ? "<section class=\"cards shots\">\n" : "<section class=\"cards\">\n";
   for (const auto& r : live)
-    h += card(spec, *r.second, poller_page_forward(p, r.second->address) != nullptr, stills,
-              watch_any);
+    h += card(spec, *r.second, has_player && poller_page_forward(p, r.second->address) != nullptr,
+              stills, watch_any);
   h += "</section>";
   if (live.empty()) {
     const std::string word = game_word(spec, game);
@@ -437,7 +437,8 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
       const std::string addr = gn::to_string(r.second->address);
       h += "<li><b>" + html_escape(s.name) + "</b> " + html_escape(s.mode) + " · " +
            html_escape(s.map) + " · <code>" + html_escape(addr) + "</code><p class=\"act\">" +
-           ways_in(spec, s, addr, poller_page_forward(p, r.second->address) != nullptr) +
+           ways_in(spec, s, addr,
+                   has_player && poller_page_forward(p, r.second->address) != nullptr) +
            "</p></li>";
     }
     h += "</ul>";
@@ -453,7 +454,7 @@ std::string servers_page(const Poller& p, const HubSpec& spec, std::string_view 
 }
 
 std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, const Stills* stills,
-                         std::string_view target, bool watch_any) {
+                         std::string_view target, bool watch_any, bool has_player) {
   struct Row {
     const gn::StatusPlayer* player;
     const HubNode* node;
@@ -520,8 +521,10 @@ std::string players_page(const Poller& p, const HubSpec& spec, int64_t now_us, c
       gn::parse_address(query_param(target, "card"), at) ? poller_find(p, at) : nullptr;
   if (shown && shown->have && shown->kind == gn::NodeKind::game) {
     const std::string shut = here + (of_game.empty() ? "" : "?" + of_game);
-    h += "<div class=\"over\"><a class=\"shut\" href=\"" + shut + "\" aria-label=\"Close\"></a>" +
-         card(spec, *shown, poller_page_forward(p, at) != nullptr, stills, watch_any) + "</div>";
+    h +=
+        "<div class=\"over\"><a class=\"shut\" href=\"" + shut + "\" aria-label=\"Close\"></a>" +
+        card(spec, *shown, has_player && poller_page_forward(p, at) != nullptr, stills, watch_any) +
+        "</div>";
     if (std::string g = skin_game(spec, stills, shown->status); stills && stills->skin(g))
       worn.insert(std::move(g));
   }
@@ -720,15 +723,17 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   if (path == "/" || path.empty()) {
     return html(200,
                 servers_page(p, spec, query_param(target, "mode"), now_us, site.stills, site.relays,
-                             query_param(target, "game")),
+                             query_param(target, "game"), player_built(site, spec)),
                 kPageRefreshS);
   }
   if (Answer a; stills_answer(p, spec, site.stills, path, a)) return a;
   if (Answer a; skin_answer(site.stills, path, a)) return a;
   if (Answer a; pick_answer(site.picks, path, a)) return a;
   if (path == "/players")
-    return html(200, players_page(p, spec, now_us, site.stills, target, site.relays),
-                kPageRefreshS);
+    return html(
+        200,
+        players_page(p, spec, now_us, site.stills, target, site.relays, player_built(site, spec)),
+        kPageRefreshS);
   if (path == "/style.css") {
     Answer a = html(200, hub_stylesheet(), 3600);
     a.type = "text/css";

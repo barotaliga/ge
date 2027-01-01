@@ -308,6 +308,26 @@ TEST(a_server_named_by_hand_is_asked_with_no_master) {
   CHECK(n && n->have);  // back within a busy period
 }
 
+TEST(a_server_named_by_hand_that_never_answers_is_told_of_once) {
+  PollerConfig c = quick();
+  c.servers = {sim_address(40, 27500), sim_address(41, 27500), loopback_v4(27500)};
+  World w(c);
+  w.add(40, NodeKind::game, 1, 0);
+  CHECK(poller_silent(w.poller, {}).empty());  // not asked yet
+  w.run_s(10);
+  std::vector<std::string> said = poller_silent(w.poller, sim_address(1, 0));
+  CHECK(said.size() == 1);  // neither the one that answers nor this machine's own
+  CHECK_MSG(said[0].find(to_string(sim_address(41, 27500))) == 0, said[0]);
+  CHECK(said[0].find("next: check its address") != std::string::npos);
+  w.run_s(10);
+  CHECK(poller_silent(w.poller, {}).empty());  // once
+  // A hub that listens on this machine alone hears no other: the line says so.
+  World here(c);
+  here.run_s(10);
+  said = poller_silent(here.poller, loopback_v4(28900));
+  CHECK(said.size() == 2 && said[0].find("set hub_ip to 0.0.0.0") != std::string::npos);
+}
+
 TEST(a_record_of_a_game_not_shown_is_passed_by) {
   PollerConfig c = quick();
   c.shown = [](const Status& s) { return s.map != "hidden"; };

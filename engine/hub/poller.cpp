@@ -198,10 +198,11 @@ void poller_attach_broadcasts(Poller& p) {
   });
   for (const HubNode* node : nodes) {
     const HubNode& tv = *node;
-    std::string source, viewers;
+    std::string source, viewers, delay;
     for (const auto& [k, v] : tv.status.keys) {
       if (k == kSourceKey) source = v;
       if (k == "viewers") viewers = v;
+      if (k == "delay_s") delay = v;
     }
     gn::Address server;
     if (source.empty() || !gn::parse_address(source, server)) continue;
@@ -220,11 +221,36 @@ void poller_attach_broadcasts(Poller& p) {
       st.node = tv.address;
       st.stream = 1;
       st.viewers = static_cast<uint16_t>(std::clamp(std::atoi(viewers.c_str()), 0, 65535));
+      st.delay_s = static_cast<uint16_t>(std::clamp(std::atoi(delay.c_str()), 0, 65535));
       st.flags = kStreamNamedByNode;
       n.status.streams.push_back(st);
       break;
     }
   }
+}
+
+bool loopback(const gn::Address& a) {
+  if (a.family == gn::Family::ipv4) return a.bytes[0] == 127;
+  if (a.family != gn::Family::ipv6) return false;
+  for (int i = 0; i < 15; i++) {
+    if (a.bytes[i] != 0) return false;
+  }
+  return a.bytes[15] == 1;
+}
+
+std::vector<std::string> poller_silent(Poller& p, const gn::Address& bound) {
+  std::vector<std::string> lines;
+  for (HubNode& n : p.nodes) {
+    if (!n.silent || n.silence_told || !n.pinned || loopback(n.address)) continue;
+    n.silence_told = true;
+    lines.push_back(gn::to_string(n.address) +
+                    ", a server named by hand, does not answer, so no page shows it; " +
+                    (loopback(bound)
+                         ? "next: this hub listens on " + gn::to_string(bound) +
+                               ", which reaches this machine alone: set hub_ip to 0.0.0.0"
+                         : std::string("next: check its address and that its UDP port is open")));
+  }
+  return lines;
 }
 
 void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
@@ -272,6 +298,7 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
         n.asked_us = -1;
         n.tries = 0;
         n.cookie = 0;
+        n.silent = n.heard_us < 0;
         n.due_us = now_us + period(p, n);
         continue;
       }

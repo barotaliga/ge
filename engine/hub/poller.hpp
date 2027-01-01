@@ -68,13 +68,15 @@ struct HubNode {
   int64_t asked_us = -1;  // the last ask (-1: none outstanding)
   int tries = 0;          // asks sent for the outstanding one
   uint64_t nonce = 0, cookie = 0;
-  uint64_t record_hash = 0;  // the last record's bytes, hashed: a change bumps `changes`
-  uint64_t changes = 0;      // records that differed from the one before
-  int64_t phase_us = -1;     // when the record's phase last changed
-  bool browsed = false;      // read by the game's own protocol (browse.hpp), never asked here
-  std::string browsed_for;   // ... the game whose browse it was ("": the hub has one)
-  bool pinned = false;       // named by hand (`PollerConfig::servers`): never dropped
-  bool started = false;      // the hub's own (`poller_pin`): shown whatever games the hub is set to
+  uint64_t record_hash = 0;   // the last record's bytes, hashed: a change bumps `changes`
+  uint64_t changes = 0;       // records that differed from the one before
+  int64_t phase_us = -1;      // when the record's phase last changed
+  bool browsed = false;       // read by the game's own protocol (browse.hpp), never asked here
+  std::string browsed_for;    // ... the game whose browse it was ("": the hub has one)
+  bool pinned = false;        // named by hand (`PollerConfig::servers`): never dropped
+  bool silent = false;        // asked as often as it is at a turn, and never yet heard
+  bool silence_told = false;  // ... and the log has said so (`poller_silent`)
+  bool started = false;  // the hub's own (`poller_pin`): shown whatever games the hub is set to
   // A browsed server named by hand is asked for the engine's record too: one of ours says there
   // what its game's own status answer has no word for (the sides). `browse_update` lays it over.
   bool both = false;
@@ -114,6 +116,12 @@ bool poller_read(Poller& p, net::Transport& t, const uint8_t* data, size_t size,
                  const net::Address& from, int64_t now_us);
 // Everything waiting on the socket read, then the asks due: one call a frame.
 void poller_pump(Poller& p, net::Transport& t, int64_t now_us);
+
+bool loopback(const net::Address& a);  // this machine itself
+// A line for each server named by hand that has never answered, once: what an operator reads to
+// see why it is on no page (`bound`, the address the hub asks from). One on this machine is left
+// out: the hub looks for those on every usual port.
+std::vector<std::string> poller_silent(Poller& p, const net::Address& bound);
 
 // The status key a TV node names the game server it broadcasts under (tv/net_link.hpp writes it).
 inline constexpr std::string_view kSourceKey = "source";

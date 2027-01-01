@@ -154,8 +154,13 @@ std::vector<uint8_t> Stills::still_file(std::string_view game, std::string_view 
   return it == entries_.end() ? std::vector<uint8_t>() : it->second->file;
 }
 
+bool Stills::left_out(std::string_view game) const {
+  return std::find(config_.left_out.begin(), config_.left_out.end(), game) !=
+         config_.left_out.end();
+}
+
 const CardLook* Stills::look(std::string_view game) const {
-  if (!game_.look || !still_name_ok(game)) return nullptr;
+  if (!game_.look || !still_name_ok(game) || left_out(game)) return nullptr;
   std::lock_guard<std::mutex> l(mu_);
   auto it = looks_.find(std::string(game));
   if (it == looks_.end()) {
@@ -167,7 +172,7 @@ const CardLook* Stills::look(std::string_view game) const {
 }
 
 const GameSkin* Stills::skin(std::string_view game) const {
-  if (!game_.skin || !still_name_ok(game)) return nullptr;
+  if (!game_.skin || !still_name_ok(game) || left_out(game)) return nullptr;
   const CardLook* board = look(game);
   std::lock_guard<std::mutex> l(mu_);
   auto it = skins_.find(std::string(game));
@@ -207,6 +212,7 @@ bool Stills::holds(std::string_view game, std::string_view map) const {
 }
 
 bool Stills::holds_locked(std::string_view game, std::string_view map) const {
+  if (left_out(game)) return false;
   const auto now = std::chrono::steady_clock::now();
   const auto [it, fresh] = held_.try_emplace(std::string(game) + "/" + std::string(map));
   Held& h = it->second;
