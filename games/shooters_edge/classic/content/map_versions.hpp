@@ -47,7 +47,8 @@ std::string keep_version(const std::filesystem::path& folder, std::string_view m
                          const std::vector<uint8_t>& bytes, std::string& why);
 
 // The same into the game folder `files` is open on, and the file known to it at once: a search path
-// lists its folders when they are opened, so a version only written is not found until the next run.
+// lists its folders when they are opened, so a version only written is not found until the next
+// run.
 std::string keep_version(SearchPath& files, std::string_view map, uint32_t key,
                          const std::vector<uint8_t>& bytes, std::string& why);
 
