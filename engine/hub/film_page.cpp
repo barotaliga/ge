@@ -23,10 +23,7 @@ FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film
   FilmStage out;
   LoadingLook look{film.map, "", site.stills, nullptr, picture_tools(spec, save_glyph(url))};
   if (!spec.film_files || !viewer_built(site, spec)) {
-    out.html = loading_stop(spec, look,
-                            "This hub cannot draw films in the page yet. Save the film and play it "
-                            "in the game.",
-                            "");
+    out.why = "This hub cannot draw films in the page yet. Save the film and play it in the game.";
     return out;
   }
   FilmContent content;
@@ -55,8 +52,7 @@ FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film
   }
   if (state == FilmState::failed) {
     out.draws = false;
-    out.html =
-        loading_stop(spec, look, "The film cannot be drawn here: " + html_escape(why) + ".", "");
+    out.why = "The film cannot be drawn here: " + html_escape(why) + ".";
     return out;
   }
   if (gate.state != MapWant::ready) out.html = gate.html;

@@ -477,8 +477,10 @@ std::string size_text(int64_t bytes) {
   char out[32];
   if (bytes >= 1000000000)
     std::snprintf(out, sizeof out, "%.1f GB", static_cast<double>(bytes) / 1e9);
+  else if (bytes >= 1000000)
+    std::snprintf(out, sizeof out, "%.0f MB", static_cast<double>(bytes) / 1e6);
   else
-    std::snprintf(out, sizeof out, "%.0f MB", std::max(1.0, static_cast<double>(bytes) / 1e6));
+    std::snprintf(out, sizeof out, "%.0f KB", std::max(1.0, static_cast<double>(bytes) / 1e3));
   return out;
 }
 
@@ -555,10 +557,17 @@ Answer movie_page(const HubSpec& spec, const Movies& all, const Movie& m, bool v
     stage = film_stage(site, spec, m.live, file_path(live_name(m)), *all.packs);
   const bool live = has_live && (stage.draws || !has_video) && !(video && has_video);
   std::string h = top + nav(spec, "Movies");
-  h += live ? "<main class=\"filmpage\"><section class=\"stage\">" + stage.html + "</section>"
-            : "<main class=\"filmpage\">" + video_html(m);
+  h += "<main class=\"filmpage\">";
+  if (!live)
+    h += video_html(m);
+  else if (stage.draws)
+    h += "<section class=\"stage\">" + stage.html + "</section>";
+  else
+    h += (m.poster.empty() ? "<div class=\"shot plate\"><span>" + shown(m.title) + "</span></div>"
+                           : "<img class=\"shot\" alt=\"\" src=\"" + file_path(m.poster) + "\">") +
+         "<p class=\"warn\">" + stage.why + "</p>";
   h += "<h2>" + shown(m.title) + "</h2><p class=\"meta\">";
-  if (!m.live.by.empty()) h += "By " + shown(m.live.by) + " · ";
+  if (!m.live.by.empty()) h += shown(m.live.by) + " · ";
   if (!live) {
     const FilmProbe& p = m.files[0].probe;
     if (const std::string length = length_text(length_of(m)); !length.empty()) h += length + " · ";

@@ -120,7 +120,7 @@ TEST(a_film_is_packed_sent_and_drawn_with_every_game_s_files) {
   site.viewer_dir = (root / "viewer").string();
   put(root / "viewer/test_viewer.js", "js");
   std::string page = ask(spec, m, "/movie/night", site).body;
-  CHECK(has(page, "cannot draw films") && has(page, "Save the film (1 MB)"));
+  CHECK(has(page, "cannot draw films") && has(page, "Save the film (1 KB)"));
   CHECK(has(page, "movie_play night") && !has(page, "--film="));
 
   // One that does: one pack, the guest's files in a folder of their own.

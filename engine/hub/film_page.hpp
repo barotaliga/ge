@@ -21,7 +21,8 @@ namespace ge::hub {
 struct FilmStage {
   std::string html;
   int refresh_s = 0;   // > 0: the files are still coming, the page asks again after this
-  bool draws = false;  // the film is drawn, or will be; false: `html` says why not
+  bool draws = false;  // the film is drawn, or will be
+  std::string why;     // ... else the reason, HTML
 };
 // `url`: the film's pack on this hub.
 FilmStage film_stage(const Site& site, const HubSpec& spec, const LiveFilm& film,
