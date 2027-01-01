@@ -63,7 +63,7 @@ class WatchedPlayer {
   // How far the view stands up over the bar just drawn (FrameView::shift_y): 0 under a game's own
   // bar, which covers the view, and where no bar is.
   double view_rise() const { return rise_; }
-  hud::Hud& hud() { return hud_; }               // the shared bars' settings (page_settings.hpp)
+  hud::Hud& hud() { return hud_; }                  // the shared bars' settings (page_settings.hpp)
   view::ViewSettings& held() { return settings_; }  // how his weapon moves (page_look.hpp)
 
  private:

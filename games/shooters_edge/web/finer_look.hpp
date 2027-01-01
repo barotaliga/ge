@@ -63,12 +63,12 @@ class FinerLook {
 
   ge::web::FileStore& kept_;
   ge::web::Finer fetch_;
-  std::string pack_;   // the plain pack drawn
+  std::string pack_;    // the plain pack drawn
   bool plain_ = false;  // classic graphics
-  bool on_ = false;    // drawn finer, when there is anything to
-  bool have_ = false;  // something came
-  bool owed_ = false;  // something came that is not drawn yet
-  uint64_t left_ = 0;  // pictures said to have found no room
+  bool on_ = false;     // drawn finer, when there is anything to
+  bool have_ = false;   // something came
+  bool owed_ = false;   // something came that is not drawn yet
+  uint64_t left_ = 0;   // pictures said to have found no room
   double last_s_ = -kAgainS;
 };
 

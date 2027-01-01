@@ -14,7 +14,7 @@
 //
 // ge:summary A hub page's picture: the modern one, or classic graphics switched as it runs
 // ge:keywords web page look picture vid_classic classic-graphics classic-mode switch hub viewer
-// ge:keywords page_look PageLook r_quality quality-slider
+// ge:keywords page_look r_quality quality-slider
 // ge:skill net render
 // ge:test tests/shooters_edge_page_look_test.cpp
 #pragma once

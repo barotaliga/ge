@@ -327,8 +327,8 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       // Before the next is made: a page has no room for two.
       fx_state.models = nullptr;
       world.reset();
-      world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look.picture, weapons,
-                                    error, {l.server->models, {}, {}}, game);
+      world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look.picture,
+                                    weapons, error, {l.server->models, {}, {}}, game);
       if (!world)
         return fail(
             "This browser's graphics cannot draw this game's world yet. Play it in the game "
