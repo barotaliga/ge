@@ -74,6 +74,7 @@ void add_rtcw_cvars(ge::console::Console& c, GameCvarValues& values, const GameB
     // frame moves by its length; the mouse's acceleration goes by the frame's whole milliseconds.
     b.controls->held_parts = true;
     b.controls->mouse.rule = ge::shooter::AccelRule::per_whole_ms;
+    rtcw_own_hands().toggles = &b.controls->toggles;
   }
   add_gen3_join_cvars(c);
   add_gen3_predict_cvars(c);

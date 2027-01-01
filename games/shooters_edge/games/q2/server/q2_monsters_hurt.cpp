@@ -174,6 +174,9 @@ bool monster_damage(Q2Server& s, int e, int attacker, int damage, sh::Vec3f dir,
     lent_hurt(s, m, attacker, damage, dir, splash);
     return true;
   }
+#if SE_BUILT_Q1
+  if (!m.dead) damage = quake_worn(s, m, damage);
+#endif
   fight_dealt(s, attacker, e, damage);
   ent.health -= damage;
   // The knockback: 500 × damage / mass along the blow (a flier's too; not a swimmer's).

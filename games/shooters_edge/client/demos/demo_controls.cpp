@@ -103,10 +103,11 @@ void watched_facts(const Demo& d, std::string_view folder, gi::ControlsStart& s)
   if (m != nullptr) s.set_fact("game", std::string(m->id));
   if (!folder.empty()) s.set_fact("folder", std::string(folder));
   s.set_fact("map", d.state.map);
+  const std::string rules = m != nullptr && m->watched != nullptr ? m->watched->rules(d) : "";
   if (p != nullptr && p->module_rules)
-    s.set_fact("host", "hostdedicated");
+    s.set_fact("host", rules.empty() ? "hostdedicated" : "hostdedicated " + rules);
   else if (m != nullptr && m->watched != nullptr)
-    s.set_fact("rules", m->watched->rules(d));
+    s.set_fact("rules", rules);
   s.set_fact("step", std::string(kByPicture));
 }
 

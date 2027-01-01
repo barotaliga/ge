@@ -59,6 +59,10 @@ namespace shooters_edge::net {
 
 struct Q3Sweep;  // q3_remote_words.hpp
 
+// A movement key held whole while running, in the hands' unit (`Controls::whole_key`): the
+// command's 127, a walk's half of it its 64, and a key held for a part of the frame that part.
+inline constexpr int kQ3WholeKey = 320;
+
 // The join's state: what every game on the kit keeps (gen3_remote.hpp) and the game's own.
 struct Q3Remote : Gen3Remote<Q3EndGame> {
   // Servers looked for from the console (`localservers`, `ping`), kept across joins.

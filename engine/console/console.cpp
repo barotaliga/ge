@@ -633,6 +633,7 @@ void Console::dispatch(Entry& e) {
     } else if (const CommandGate* g = e.source != Source::server ? gate_of(name) : nullptr; g) {
       print(g->why);  // a ruleset's refusal reads as the game's words
     } else {
+      trace_.ran(name, args);
       cmd->second.fn(*this, args);
     }
   } else if (const auto al = aliases_.find(name); al != aliases_.end()) {
@@ -782,6 +783,7 @@ bool Console::read_file(std::string_view name, std::string& text) const {
 }
 
 bool Console::write_file(std::string_view name, std::string_view text) const {
+  if (files_held_) return true;
   if (!config_.empty() && name == kConfigFile) {
     std::error_code ec;
     if (config_.has_parent_path()) std::filesystem::create_directories(config_.parent_path(), ec);

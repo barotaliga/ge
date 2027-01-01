@@ -7,8 +7,8 @@
 #include "face/marks.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <span>
 
 #include "core/libm/libm.hpp"
@@ -38,9 +38,7 @@ struct Line {
   bool done() const { return i >= w.size() || !wrong.empty(); }
   void numbers(const char* what, std::span<double> out) {
     for (double& v : out) {
-      const char* from = i < w.size() ? w[i].data() : nullptr;
-      const char* to = from ? from + w[i].size() : nullptr;
-      if (!from || std::from_chars(from, to, v).ptr != to || !std::isfinite(v)) {
+      if (i >= w.size() || !read_number(w[i], v)) {
         wrong = std::string(what) + " takes " + std::to_string(out.size()) +
                 (out.size() > 1 ? " numbers" : " number");
         return;
@@ -51,6 +49,16 @@ struct Line {
 };
 
 }  // namespace
+
+// By strtod: Apple's library has no from_chars for a double.
+bool read_number(std::string_view word, double& out) {
+  const std::string text(word);
+  char* stop = nullptr;
+  const double v = std::strtod(text.c_str(), &stop);
+  if (text.empty() || *stop != 0 || !std::isfinite(v)) return false;
+  out = v;
+  return true;
+}
 
 bool read_marks(std::string_view text, std::vector<FrontMarks>& out, std::string& error) {
   for (int number = 1; !text.empty(); number++) {
