@@ -137,6 +137,10 @@ every `<game>_cli` (group `engine`). Never copy a `ge` command into a game's `Sp
 write `ge ` into a row's text: name `call.program`. A modder's command `ge` has and `secli` lacks
 moves there, group by group (M60c).
 
+**A bug reported** (`bug find`, `bug report`: `engine/cli/toolkit/bug.hpp`, `docs/gamecli.md` § Reporting a
+bug) is such a row, and the one that publishes: its text is masked and inert before it is shown, and only its
+code sends it. Tests and trials use a stand-in for GitHub, never the real repository.
+
 ## Consumer skills (`consumer-skills/`)
 
 The skills a game repo needs, written for a game repo (its paths, its `make` targets, the

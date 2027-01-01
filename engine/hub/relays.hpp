@@ -77,7 +77,8 @@ struct RelayConfig {
   int64_t start_us = 30'000'000;  // no record this long after the start: stopped, said why
   std::string program;            // the TV node's program, its full path
   std::string logs;               // the folder its log is written in ("": beside the hub)
-  std::string master;             // handed to the game's arguments (RelayAsk::master)
+  std::string bind;    // where the TV nodes listen, handed on as `--bind=` ("": anywhere)
+  std::string master;  // handed to the game's arguments (RelayAsk::master)
 };
 
 // A log another program writes, read as it grows.

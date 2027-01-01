@@ -221,5 +221,8 @@ TEST(a_hub_of_one_game_browses_as_before) {
   spec.browse = alpha();
   CHECK(browses_open(b, spec, o, {}, 100, at, 0, lines, error) && b.games.size() == 1);
   CHECK(browses_lines(b)[0].find("browse: ") == 0);
+  // Served on loopback, it still asks from a socket another machine can answer.
+  const gn::Address from = b.games[0]->socket.local;
+  CHECK_MSG(from == gn::ipv4(0, 0, 0, 0, from.port), gn::to_string(from));
   browses_close(b);
 }

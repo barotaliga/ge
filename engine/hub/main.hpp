@@ -11,8 +11,9 @@
 // `--browse-master` (the game's masters) and `--browse-server` (servers by hand) on a second UDP
 // socket (browse.hpp): the servers already out there, which never heard of the engine's master.
 //
-// THE FLAGS: --master=<host:port,...> (the masters to read), --serve-master[=port], --ip (where to
-// bind, both sockets), --port (the UDP socket's; 0 any), --http (the web port; the game's default),
+// THE FLAGS: --master=<host:port,...> (the masters to read), --serve-master[=port], --ip (where the
+// pages and the services listen; servers are asked from every address when it is this machine's),
+// --port (the UDP socket's; 0 any), --http (the web port; the game's default),
 // --list-every / --status-every / --busy-every (seconds), --for (seconds; 0 runs until killed),
 // --status (seconds between status lines), --browse-master / --browse-server (host:port,...),
 // --browse-every (seconds), --content=<dir> and --stills=<dir> (the maps' stills under the

@@ -54,6 +54,19 @@ namespace shooters_edge::net {
 template <RtcwRelease kRelease>
 using RtcwHost = Gen3Host<RtcwEndGame<kRelease>>;
 
+// What the numbers of a command kept for a recording mean (`rules_move`): its eight buttons, then
+// its eight weapon buttons, and the weapons from number 1 on.
+inline constexpr const char* kRtcwCommandButtons =
+    "attack talk use_holdable gesture walking sprint activate any attack2 zoom quick_grenade "
+    "reload lean_left lean_right drop";
+inline constexpr const char* kRtcwCommandWeapons =
+    "knife luger mp40 mauser fg42 grenade panzerfaust venom flamethrower tesla speargun knife2 "
+    "colt thompson garand bar pineapple rocket_launcher sniper_rifle snooper_scope venom_full "
+    "speargun_co2 fg42_scope bar2 sten medic_syringe ammo artillery silencer akimbo cross "
+    "dynamite dynamite2 prox monster_attack1 monster_attack2 monster_attack3 smoke_trail "
+    "gauntlet sniper mortar very_big_explosion medkit pliers smoke_grenade "
+    "binoculars";
+
 struct RtcwServeConfig {
   Gen3HostConfig host;
   server::RtcwRulesSettings rules;  // max_clients is taken from host.server
@@ -143,6 +156,10 @@ struct RtcwServe
   const std::string& rules_name(int slot) const { return rules.seats[size_t(slot)].name; }
   void rules_set_ping(int slot, int32_t ms) { rules.seats[size_t(slot)].ping = ms; }
   bool rules_no_info(int slot) const;
+  // Multiplayer: the player `slot` watches through his eyes; -1: he plays, flies free or waits.
+  int rules_watches(int slot) const;
+  // The bots' commands are among the clients' already.
+  std::span<const ge::replay::PlayerCommand> rules_more_commands() const { return {}; }
 
   // Words the rules hand out: numbered texts, lines to clients, the console.
   std::vector<int32_t>& rules_changed() { return rules.texts_changed; }
