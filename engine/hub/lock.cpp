@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,7 +19,9 @@
 #include "hub/content.hpp"
 #include "hub/content_files.hpp"
 #include "net/token.hpp"
+#include "vfs/pak.hpp"
 #include "web/file_list.hpp"
+#include "web/file_pak.hpp"
 #include "web/lock.hpp"
 
 namespace ge::hub {
@@ -84,8 +87,35 @@ net::Key Lock::decoy_of(const net::Key& id) const {
   return key;
 }
 
+// Each file of the pak under its own key, as it is sent alone: the page keeps it so.
+void Lock::lock_pak(Answer& a) const {
+  const std::span<const uint8_t> pak(reinterpret_cast<const uint8_t*>(a.body.data()),
+                                     a.body.size());
+  std::vector<std::span<const uint8_t>> files;
+  std::string error;
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> locked;
+  bool ok = web::split_pak(pak, a.locks, files, error);
+  for (size_t i = 0; ok && i < files.size(); i++) {
+    net::Key id;
+    ok = web::lock_id(a.locks[i], id);
+    if (!ok) break;
+    const std::string one =
+        web::lock_file({reinterpret_cast<const char*>(files[i].data()), files[i].size()}, id,
+                       key_of(id), Nonce().bytes);
+    locked.emplace_back(web::pak_name(a.locks[i]), std::vector<uint8_t>(one.begin(), one.end()));
+  }
+  std::vector<uint8_t> out;
+  if (!ok || !vfs::write_pak(locked, &out, &error)) {  // never sent open
+    a = {};
+    refuse(a, 503, "the files could not be locked");
+    return;
+  }
+  a.body.assign(out.begin(), out.end());
+}
+
 void Lock::lock(Answer& a) const {
   net::Key id;
+  if (a.code == 200 && !a.locks.empty()) return lock_pak(a);
   if (a.code != 200 || !web::lock_id(a.lock, id)) return;
   a.body = web::lock_file(a.body, id, key_of(id), Nonce().bytes);
 }

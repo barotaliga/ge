@@ -27,6 +27,7 @@
 //   voice_loss                            the loss the FEC is sized for, %
 //   voice_jitter      the longest playout delay a listener may choose, s
 //   voice_volume      every voice heard
+// The host's (`add_voice_server_cvars`):
 //   sv_voiceflood     the frames a talker may send at once before the host refuses them
 //
 // ge:summary The network's cvars: sv_fps, the rates, time sync and smoothing, bound to the config
@@ -81,6 +82,8 @@ struct VoiceCvars {
   double jitter_s = 0;  // voice_jitter
 };
 void add_voice_cvars(console::Cvars& cvars, VoiceCvars& out);
+// The host's own (`sv_voiceflood`), for a game whose server relays voice with net/voice.hpp.
+void add_voice_server_cvars(console::Cvars& cvars, VoiceConfig& config);
 void voice_cvars_apply(VoiceCvars& v);
 
 }  // namespace ge::net

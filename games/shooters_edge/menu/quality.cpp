@@ -209,6 +209,10 @@ void add_auto(ge::console::Console& con, QualityAuto& a) {
   con.set_command_related("r_quality", was.related + " r_budget");
 }
 
+}  // namespace
+
+const ge::console::PresetTable& quality_table() { return kTable; }
+
 // vid_classic 1 (classic mode, classic/classic_mode.hpp): each row but the picture's size (a
 // frame-rate step, not a look) held at level 0's value, and every setting marked `classic_mode` at
 // its own; a setting another owner (a ruleset) already holds stays theirs. 0: each given back.
@@ -234,7 +238,7 @@ void add_classic(ge::console::Console& con) {
   if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());
   ge::classic::classic_mode("crosshair_color");
   ge::classic::classic_mode("crosshair_alpha");
-  ge::classic::classic_mode("r_crosshair");  // 0: the game's own crosshair
+  ge::classic::classic_mode("r_crosshair", "0");  // the game's own crosshair
   ge::classic::classic_mode("r_viewmodel_idle");
   ge::classic::classic_mode("r_viewmodel_idle_rate");
   ge::classic::classic_mode("r_viewmodel_idle_exertion");
@@ -243,10 +247,6 @@ void add_classic(ge::console::Console& con) {
   cv.on_change("vid_classic",
                [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
 }
-
-}  // namespace
-
-const ge::console::PresetTable& quality_table() { return kTable; }
 
 void add_quality(ge::console::Console& con, QualityAuto* automatic) {
   add_classic(con);

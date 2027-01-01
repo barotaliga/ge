@@ -43,6 +43,9 @@ sees plain structs.
   as mono float at the rate asked for, and `read_audio_in` reads what was captured since the last
   read on the game thread (voice chat's `voice_sender_push`); SDL's dummy driver records silence,
   so `tests/platform_audio_test.cpp` runs it headless.
+- `engine/platform/microphone.hpp`: a game's one `Microphone` over that (M191): `voice_device`,
+  unplugged and back, `listen_played` and `read_audio_played` (what the device played, for the echo
+  canceller), `voice_test`. Voice chat reads `Microphone::read`, never `read_audio_in` beside it.
 - Headless, SDL's `dummy` driver (`SDL_AUDIO_DRIVER=dummy`) consumes the stream at the device's
   rate with no hardware: `tests/platform_audio_test.cpp` runs the real device path that way.
 - On Linux SDL finds PipeWire, PulseAudio and ALSA by their headers (`libpipewire-0.3-dev`,

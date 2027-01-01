@@ -126,6 +126,7 @@ and another did not is on in its own game and off in the others
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
 | Whose voice is heard, and the muted players' sign (`cl_voice_from`, M192) | `genres/shooter/voice_from.hpp`, `client/chat/voices_heard.hpp`, `hud/mute_sign.hpp` | `ClientModule::team_mates` where a team is not the `team` key; its scoreboard drawing the sign for `DemoState::muted`; gaps: Quake III has no voice chat to filter, Wolfenstein hands in neither | `ignore` a player and hold the scoreboard; `shooters_edge_voices_heard_test` | everyone |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
 
 ## Fair play
 
@@ -148,7 +149,7 @@ and another did not is on in its own game and off in the others
 | A demo drawn between its frames, uneven players and rockets evened out (`demo_lerp`, M205) | `client/demos/demo_lerp.hpp`, `demo_pace.hpp` | nothing: its recording read into `DemoState` (players, entities, the eye); a picture of its own between two snapshots, as the third engine generation's games draw, keeps its own curve | lab `se-demo-smooth`; `shooters_edge_demo_pace_test` | on (not in classic mode) |
 | Autotrack | `client/demos/demo_autotrack.hpp` | the same stats | its test | on in multiview |
 | Action replays (`demo_replays`), a live match rewound (M146) | `engine/replay/live_view.hpp`, `moment_feed.hpp`, `action_replay.hpp` | moments from the match's state, when each began, two weights a kind, a live recording it can seek ([demos](demos.md) § Action replays and autotrack) | lab `se-replays` | on |
-| Brightness set against a test picture (M193) | `engine/ui/brightness.hpp` | its Brightness row through `brightness_row`, with its renderer's tone for the look drawn now (`render::grade_through` over the table it graded with, or its own way), and a word while a look holds the setting; a game with its own pages calls `draw_brightness` | labs `menu`, `menu-gpu`; the slider moved with the picture in sight, on an HDR display too | not connected in any game yet |
+| Brightness set against a test picture (M193) | `engine/ui/brightness.hpp` | its Brightness row through `brightness_row` (a game on the shared menu: nothing, `games/shooters_edge/menu/brightness_row.hpp` does it for a row of `gamma`), with its renderer's tone for the look drawn now (`render::grade_through` over the table it graded with, or its own way), and a word while a look holds the setting; a game with its own pages calls `draw_brightness` | labs `menu`, `menu-gpu`; the slider moved with the picture in sight, on an HDR display too | Wolfenstein: its look on the shared row not looked at |
 | JOIN A GAME over the whole window: the servers, their columns, the selected one's players and settings (M150) | `engine/serverlist/server_browser.hpp`, `menu/servers_page.hpp`, `menu/servers_letters.hpp`, `menu/letter_sheet.hpp` | `ServerAsks::query`, `ServerAsks::filters`, `ServerAsks::watchable`, `ServerAsks::plays`, `ServerAsks::lan_first`; `GameAdapter::hub_board` for SPACE; `OwnLook::servers` and `OwnLook::server_preview` for its letters, map pictures and mode names. Joining from another game opens the server's (`net/join_game.hpp`); a game of two programs also `NetModule::remote_multiplayer` | lab `se-browser`; `shooters_edge_join_game_test`; one live server joined | on |
 | DEMOS: every recording by map, mode, players, teams and final score (M149) | `engine/replay/library.hpp`, `engine/replay/recordings_page.hpp`, `client/demos/demo_board.hpp` | what its shared state lacks: `ClientModule::demo_board`; the page in its own look: `OwnLook::letters` | labs `recordings`, `se-demos` | on |
 | Its look and its scoreboard on the hub (M148, M170, M172) | `engine/hub/`, `hub/looks.hpp`, `client/hud/hub_board.hpp` | a row in `hub/looks.hpp`, `GameAdapter::hub_board` ([online](online.md)) | labs `hub-pages`, `se-hub-cards` | on |
@@ -170,6 +171,7 @@ and another did not is on in its own game and off in the others
 | Its upscaled files under the names other clients read, and all of them in one pack for a friend (M200) | `classic/enhance/layout.hpp`, `enhance/share.hpp` | nothing: its content row; a kind of picture the older clients look for under another name goes in `layout.hpp`, and what to tell whoever gets the pack in `share_words` | `secli upscale <game> --out=up.pak`, loaded in the client people play it with; `classic_enhance_layout_test`, `shooters_edge_enhance_share_test` | a command |
 | Sharper graphics on the hub (M185) | `hub/enhancer.hpp`, `hub/fine.hpp`, `hub/finer.hpp`, `web/finer_look.hpp` | its pictures through the shared readers; its own drawing takes the finer ones as they come | lab `hub-viewer` with the hub's cache filled; `shooters_edge_hub_finer_test` | on |
 | Its files locked, and a visitor's own copy (M203) | `engine/hub/lock.hpp`, `engine/hub/files_page.hpp`, `engine/web/own_files.hpp` | the lock: nothing; `HubGame::own_folders`; `FileStore::own_walk` in its page; a new game hands in nothing more: the folders come from its content row and its look (`hub/plays.cpp`), the walk from its `page_files` rows, whose `match` names the folders its items, weapons and sounds lie in | the hub's `/files`, then a page with `hub_download 2` | every game |
+| The crosshair, the quality and classic graphics picked on the hub's Settings page (M211) | `client/window/page_look.hpp`, `client/window/page_settings.hpp`, `client/tv/watched_player.hpp` | nothing: its own bar takes the crosshair given to `draw_recorded`, its world reads `Picture::classic` | `shooters_edge_page_look_test`, `shooters_edge_watched_player_test`; a demo's page with each setting | the dot; quality 9 |
 | Playing in the browser: settings, bots and ready by a button, its own scoreboard (M171, M179) | `hub/settings.hpp`, `client/window/page_settings.hpp`, `client/hud/page_letters.hpp`, `client/tv/watched_player.hpp` | its settings' names in the page's list, its bots' command, its letters | lab `hub-viewer`; `shooters_edge_page_settings_test`, `shooters_edge_watched_player_test` | on |
 
 ## Servers, services and files
@@ -183,17 +185,21 @@ and another did not is on in its own game and off in the others
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
 | Discord presence, a stream, a demo saved as video (M23) | `client/window/discord_presence.hpp`, `client/window/window_stream.hpp`, `client/demos/video_save.hpp` | nothing; its map and mode names are read off its profile | lab `discord`; `shooters_edge_window_stream_test`, `shooters_edge_video_save_test` | off |
 | Its server's facts for lists, reports and accounts | `engine/server/`, `docs/servers.md` | `GameModule::match_phase`, `GameModule::lobby_team`, `ServerGame::fill_status` | lab `se-dedicated` | on |
-| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | nothing for the CLI itself; `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
+| A player's config looked at, traced, tried and changed from the CLI (M212) | `engine/cli/game/config_ask.hpp`, `engine/console/report.hpp` | its server (`Spec::server_game_of`) and its word for `--game` (`Spec::game_words`); `Console::set_idle_note` names each of its modes that overrides a setting. Now: no game yet (the shared half is in) | `secli settings trace fov`, `secli config show` | on |
 | The standalone bots play it | `bot/`, `docs/sebot.md` | its module `bot/<id>/` and its [`BotModule`](hooks.md) | `sebot connect --game=<id>` | - |
 
 ## Nothing to connect: look, and tick it off
 
 These reach a game by themselves once the steps before them are done. Open each once in the new game.
 
-- The player's agent's skills (`secli install-skills`, M210): written from the program's own tables. To
-  see it: `secli install-skills --path=<an empty folder>`.
+- The player's agent's skill (`secli install-skills`, M210, M222): one skill with a file for each topic. A
+  topic that says what each game does gets the new game's line. To see it: `secli install-skills
+  --path=<an empty folder>`.
+- A server, TV, proxy, forwarder or hub kept running by the system (`secli service add`, M216a): any
+  program beside the CLI. To see it: `secli service add try --dry-run -- <program>`.
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
+- The hub sends a page the files its browser lacks in a few paks, never one by one (M218).
 - The hub's buttons on the picture, in the play bar's row and shown with it, for every game that draws
   the engine's play bar (M219).
 - Search in the menu's settings (M187): its rows are found by the settings they write and by the
