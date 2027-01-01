@@ -46,6 +46,7 @@
 
 #include "gen3/server_message.hpp"
 #include "gen3/tv.hpp"
+#include "gen3/tv_clock.hpp"
 #include "replay/stream.hpp"
 
 namespace ge::gen3 {
@@ -53,11 +54,12 @@ namespace ge::gen3 {
 inline constexpr int kTvDemoEntities = 256;  // the most one snapshot written carries
 
 struct TvDemoNotes {
-  int64_t levels = 0;         // game states
-  int64_t snapshots = 0;      // frames converted
-  int64_t lines = 0;          // server commands carried
-  int64_t areas_dropped = 0;  // snapshots whose area bits the target has no place for
-  int32_t player = -1;        // the view: the recording's player, or the eye taken
+  int64_t levels = 0;              // game states
+  int64_t snapshots = 0;           // frames converted
+  int64_t lines = 0;               // server commands carried
+  int64_t areas_dropped = 0;       // snapshots whose area bits the target has no place for
+  int32_t player = -1;             // the view: the recording's player, or the eye taken
+  std::vector<TvClockStep> clock;  // from a replay file: its two clocks
 };
 
 // ONE EYE'S SNAPSHOT AS A MATCH OF ONE PLAYER: `player`'s state as the snapshot has it, and the
@@ -152,6 +154,7 @@ class TvEye {
   // From the next frame, the eye of `slot` (a slot nobody is in: the eye stays).
   void follow(int slot) { wanted_ = slot; }
   int following() const { return player_; }  // -1: none yet
+  const std::vector<TvClockStep>& clock() const { return notes_.clock; }
 
  private:
   bool in(int slot) const {

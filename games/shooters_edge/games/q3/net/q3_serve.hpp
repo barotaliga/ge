@@ -48,6 +48,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -61,6 +62,15 @@
 #include "shooters_edge/games/q3/server/q3_game.hpp"
 
 namespace shooters_edge::net {
+
+// What a player's command names (`PlayerCommand`), for recordings, broadcasts and spectators: its
+// buttons from bit 0 up, its weapons from number 1 up, as the game's own.
+inline constexpr const char* kQ3CommandButtons =
+    "attack talk use_holdable gesture walking affirmative negative get_flag guard_base patrol "
+    "follow_me any";
+inline constexpr const char* kQ3CommandWeapons =
+    "gauntlet machinegun shotgun grenade_launcher rocket_launcher lightning railgun plasma bfg "
+    "grappling_hook";
 
 struct Q3ServeConfig {
   Q3HostConfig host;
@@ -89,6 +99,7 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   // The seated bots hear what the rules told the players, just before it goes to the clients and is
   // let go of. Unset: no bots listen.
   std::function<void()> bots_hear;
+  std::span<const ge::replay::PlayerCommand> bot_commands;  // the seated bots', of this frame
 
   // Who an entity is sent to: the game's flag bits, a portal's range, the snapshot's cap.
   static constexpr ge::gen3::PickRules kPick = {
@@ -148,6 +159,9 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   int32_t rules_score(int slot) const;
   const std::string& rules_name(int slot) const;
   void rules_set_ping(int slot, int32_t ms);
+  // The player `slot` follows watching; -1: he plays, flies free or reads the scores.
+  int rules_watches(int slot) const;
+  std::span<const ge::replay::PlayerCommand> rules_more_commands() const { return bot_commands; }
   Q3ServerEnd& serve_end() { return host.end; }
   const Q3ServerEnd& serve_end() const { return host.end; }
   std::function<std::string(int, const std::string&)>& serve_admit() { return host.admit; }

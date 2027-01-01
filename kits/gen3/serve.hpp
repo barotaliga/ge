@@ -53,6 +53,7 @@
 #include "gen3/server_end.hpp"
 #include "gen3/sight.hpp"
 #include "replay/commands.hpp"
+#include "replay/watched_wire.hpp"
 #include "server/match.hpp"
 
 namespace ge::gen3 {
@@ -152,6 +153,11 @@ struct Serve {
   // Every player's command the rules were handed in the last `serve_frame`, in order, for a
   // recording's commands track; started over each frame.
   std::vector<ge::replay::PlayerCommand> commands;
+  // THE COMMANDS OF THE PLAYER A SPECTATOR FOLLOWS (replay/watched_wire.hpp), to a client that
+  // asked for them: a game whose rules say whom a slot follows has `rules_watches(slot)` (-1:
+  // nobody) and `rules_more_commands()`, the frame's commands of players no client plays.
+  bool tell_watched = true;                        // sv_demo_inputs
+  std::vector<ge::replay::WatchedSender> watched;  // a client's each
   std::string fault;  // the rules could not go on: the match is stopped
   // The seated players let in again once a level or a restart has let the clients in (true: a
   // restart). Unset: none.
@@ -196,6 +202,7 @@ struct Serve {
   std::string ask_in(int slot, const std::string& info, bool first_time);
   void take_events();
   void hold_for_menu();
+  void hear_watched(bool stepped);
   const SightReach& reach_of(int number);
   void fill_game_state();
   bool start_rules(bool restart);

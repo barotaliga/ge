@@ -440,6 +440,7 @@ TimedemoStep timedemo_step(Timedemo& t, std::string& error) {
       effects.swap(s.effects);
       continue;
     }
+    if (t.each_frame && !t.seeking) t.each_frame(t.demo);
     if (t.smooth) {
       lerp_frame(t.lerp, s, s.levels != t.levels, t.time);
       if (t.lerp.curve && !t.seeking) demo_peek(t);

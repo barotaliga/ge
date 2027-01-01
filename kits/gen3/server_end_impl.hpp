@@ -294,6 +294,13 @@ void send_snapshot(ServerEnd<G>& end, int index, const SnapshotOut<typename G::R
     w.write_byte(kSvcEnd);
     if (!w.overflowed) {
       if (attempt == 0) slot.sending = going;
+      if (snap && !snap->watched.empty()) {
+        BitWriter more = w;
+        more.write_byte(kSvcWatched);
+        more.write_short(int(snap->watched.size()));
+        more.write_data(snap->watched);
+        if (!more.overflowed) w = more;
+      }
       break;
     }
   }

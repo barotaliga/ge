@@ -181,6 +181,7 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
   int team_info = 0;
   if (!endpoint_number(c, "sv_teaminfo", 1, team_info, error)) return false;
   cfg.team_info = team_info == 1;
+  cfg.demo_inputs = c.demo_inputs != 0;
   cfg.antilag = antilag;
   cfg.antilag_exact = exact == 1;
   cfg.antilag_projectiles = projectiles == 1;

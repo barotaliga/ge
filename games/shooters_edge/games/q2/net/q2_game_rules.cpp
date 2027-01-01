@@ -382,19 +382,6 @@ int slots(const gs::ServerConfig& c) {
 
 namespace detail::q2_game {
 
-// The weapons a command names (`PlayerCommand::weapon`, `fired`: 1 the first), in SqWeapon's order.
-constexpr const char* kQ2CommandWeapons =
-    "blaster shotgun super_shotgun machinegun chaingun grenade_launcher rocket_launcher "
-    "hyperblaster railgun bfg hand_grenade ion_ripper phalanx trap chainfist etf_rifle "
-    "prox_launcher plasma_beam disruptor tesla q1_axe q1_shotgun q1_super_shotgun q1_nailgun "
-    "q1_super_nailgun q1_grenade_launcher q1_rocket_launcher q1_lightning q3_gauntlet "
-    "q3_machinegun q3_shotgun q3_grenade_launcher q3_rocket_launcher q3_lightning q3_railgun "
-    "q3_plasma q3_bfg";
-
-}  // namespace detail::q2_game
-
-namespace detail::q2_game {
-
 namespace {
 
 void demo_game(const void* game, ge::replay::metadata::Demo& demo) {
@@ -458,7 +445,7 @@ const gs::ServerGame& make() {
     s.tv_keyframe = tv_keyframe;
     s.tv_commands = tv_commands;
     s.command_weapons = kQ2CommandWeapons;
-    s.command_buttons = "attack use bit2 bit3 bit4 bit5 bit6 any";
+    s.command_buttons = kQ2CommandButtons;
     s.command_move = "units a second: forward, right, up (up jumps, down crouches)";
     s.player_view = player_view;
     s.demo_pov = [](void* game, bool on, const std::string& folder, std::string&) {

@@ -93,6 +93,7 @@ struct DyingAct {
 };
 
 struct CampaignRow;
+struct WatchedRow;
 
 struct ConfigPreset;
 
@@ -168,6 +169,9 @@ struct LiveEye {
   // From the next frame it writes, the eye of `slot` (a slot nobody is in: the eye stays).
   virtual void follow(int slot) = 0;
   virtual int following() const = 0;  // the slot whose eye it writes (-1: none yet)
+  // How far the recording's own clock is ahead of the stream's at `stream_ms`, ms: what else the
+  // stream tells (the players' commands) is timed by it.
+  virtual int64_t ahead_ms(int64_t /*stream_ms*/) const { return 0; }
 };
 
 // WHERE A GAME'S FIGURE HAS ITS EYES, ITS NECK AND ITS SKULL (`v_body`, own_body.hpp), in map
@@ -408,6 +412,8 @@ struct ClientModule {
   OwnBodyUnits own_body{};
   // Its single-player campaigns in the window (campaign_host.hpp). Null: it plays none there.
   const CampaignRow* campaign = nullptr;
+  // The player one watches recorded as controls (watched_row.hpp). Null: this game can't.
+  const WatchedRow* watched = nullptr;
 };
 
 // The first module's map_version line for these (""; none says the map differs).

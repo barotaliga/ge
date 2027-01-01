@@ -283,6 +283,10 @@ FrameEnd main_frame(MainRun& r) {
   const uint64_t now = r.deck.frame(ge::platform::now_ns(), input, queue);
   const int64_t ahead_ns = static_cast<int64_t>(now) - static_cast<int64_t>(ge::platform::now_ns());
   const bool replayed = r.deck.playing();
+  if (!replayed) {
+    r.early.listen.by_picture = r.early.remote.by_picture = false;
+    if (std::exchange(r.late.parts_lent, false)) r.early.controls.held_parts = false;
+  }
   if (std::exchange(r.late.play_begins, false)) last = now;  // no time before its first picture
   if (ge::platform::alt_enter(input, console))               // not the menu's ENTER too
     input.pressed[static_cast<size_t>(ge::platform::Key::enter)] = false;
@@ -319,6 +323,9 @@ FrameEnd main_frame(MainRun& r) {
   con_keys.taken = cl::lobby_taken_keys(listen);  // the lobby's keys press no pack bind
   // Nor on a row waiting for the key to bind: F6 bound there does not also save.
   if (game_menu.open() ? game_menu.waiting_key() : page_up) cl::page_takes_keys(con_keys.taken);
+  // A recorded frame's keys count for the part of it they were held there, whatever it takes here.
+  controls.played_at_ns = replayed ? ge::console::steady_now_ns() : 0;
+  controls.played_long_ns = replayed ? static_cast<int64_t>(wall * 1e9) : 0;
   ge::ui::feed_console(console, con_view, queue, con_keys);
   // The classic HUD prints its notices as the games did, on the console's own notify lines in its
   // letters, gone at once when their time is up; every other look shows the HUD's feed instead.

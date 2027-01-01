@@ -88,6 +88,9 @@ constexpr uint8_t ge_sheet = 125;
 // The newest of this client's moves the frame has run (a long: the move's sequence), sent to a
 // client whose moves come through the node (qw_native_ents.hpp), which predicts from it.
 constexpr uint8_t ge_moved = 126;
+// The commands of the player this spectator follows (a short length, then a packet of
+// replay/watched_wire.hpp; the ge set's `watched-commands`).
+constexpr uint8_t ge_watched = 112;
 }  // namespace svc
 
 namespace clc {
@@ -131,7 +134,7 @@ struct SvcMsg {
   std::vector<int32_t> ints;                       // the layout's integer fields, in order
   std::vector<float> floats;                       // its float, coord and angle fields, in order
   std::vector<std::string> strings;                // its strings, in order
-  std::vector<uint8_t> data;                       // a download block, nails, voice frames
+  std::vector<uint8_t> data;                       // a download block, nails, voice, commands
   std::vector<std::pair<uint32_t, uint32_t>> ext;  // serverdata's (magic, bits) pairs
   std::vector<EntityRecord> ents;                  // packet entities (read against the null state)
   PlayerState player;

@@ -91,6 +91,7 @@
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/demos/video_save.hpp"
+#include "shooters_edge/client/demos/watched_moments.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
 #include "shooters_edge/client/held/held.hpp"
 #include "shooters_edge/client/held/lent_hand.hpp"
@@ -322,7 +323,8 @@ struct MainEarly {
   bool play_ask = false;              // the demo asked for is played at its own pace (`playdemo`)
   std::vector<std::string> with_ask;  // more players' demos of its match (together_play.hpp)
   Timedemo bench;
-  shooters_edge::net::Remote remote;                // `connect`: the window on a server elsewhere
+  WatchedMoments watched;             // the player watched, frame by frame, for controls_record
+  shooters_edge::net::Remote remote;  // `connect`: the window on a server elsewhere
   shooters_edge::client::BotChildren bot_children;  // `addbot`: sebot started beside the game
   // A server this window started with BOTS (host_dedicated.hpp's `sebot_bots`): that many sebot
   // children join it once the window has (start_due_bots).
@@ -440,6 +442,8 @@ struct MainLate {
   FxFrame bench_fx;             // the demo's entities, players and effects this frame
   DemoFx bench_demo_fx;         // its temporary entities this level (demo_fx.hpp)
   ge::gpu::Target bench_off;    // the benchmark's frames that are not shown
+  bool parts_lent = false;      // `controls.held_parts` is on for a play-back alone
+  int64_t watched_frames = -1;  // the joined server's frame `watched` was last told
   uint64_t bench_shown_ns = 0;  // when the benchmark last showed a frame
   // The benchmark over: its report, vsync back, the listen server's world again.
   int bench_failed = 0;

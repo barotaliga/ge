@@ -40,7 +40,8 @@ void record_packet(ClientRecorder& r, double time, std::span<const uint8_t> head
     if (payload[from] == svc::ge_sheet || payload[from] == svc::ge_origin ||
         payload[from] == svc::ge_moved ||
         ((payload[from] == svc::ge_point || payload[from] == svc::ge_trail ||
-          payload[from] == svc::ge_aim || payload[from] == svc::ge_back) &&
+          payload[from] == svc::ge_aim || payload[from] == svc::ge_back ||
+          payload[from] == svc::ge_watched) &&
          !r.live)) {
       r.stripped++;
       continue;

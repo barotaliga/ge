@@ -5,7 +5,10 @@
 // ge:keywords q2-server frame rate suppress-count rate-hold sv_maxrate sv_minrate multiview
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
+#include <utility>
+
 #include "shooters_edge/games/q2/net/q2_net_server_internal.hpp"
+#include "shooters_edge/server/commands_ran.hpp"
 
 namespace shooters_edge::net {
 
@@ -121,6 +124,28 @@ void send_frames(Q2NetServer& s) {
   std::vector<uint8_t> block, rel, extra;
   std::vector<size_t> extra_ends;
   const auto ends = [&] { extra_ends.push_back(extra.size()); };
+  // The commands the frame ran of the player each spectator follows, to be told with his next
+  // frame.
+  const auto watching = [&s](int i) {
+    const Q2NetClient& c = s.clients[i];
+    return s.game != nullptr && c.stage == Q2Slot::active && s.game->players[i].chase >= 0 &&
+           ge::replay::may_watch_commands(c.spectator, c.told_watched, s.cfg.demo_inputs);
+  };
+  std::vector<ge::replay::PlayerCommand> ran;
+  bool read = false;
+  for (int i = 0; i < sh::kMaxClients; i++) {
+    if (!watching(i)) continue;
+    if (!std::exchange(read, true)) {
+      q2_ran_commands(*s.rules, ran);
+      // A chaser isn't told how the server turned the player he follows, so the views are whole.
+      for (ge::replay::PlayerCommand& r : ran)
+        for (int k = 0; k < 3 && r.player < static_cast<uint32_t>(sh::kMaxClients); k++)
+          r.view[k] +=
+              static_cast<float>(s.game->players[r.player].move.delta_angles[k]) * (360.0f / 65536);
+    }
+    s.clients[i].watched.follow(static_cast<uint32_t>(s.game->players[i].chase));
+    s.clients[i].watched.add(ran);
+  }
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy) continue;
@@ -330,6 +355,17 @@ void send_frames(Q2NetServer& s) {
       block.push_back(kSvcGeMoved);
       for (int k = 0; k < 4; k++) block.push_back(static_cast<uint8_t>(c.moved >> (8 * k)));
     }
+    std::vector<uint8_t> told;
+    if (watching(i) && c.watched.packet(told)) {  // what the player he follows did since
+      const size_t taken = (c.wire.room_grows ? rel.size() : 0) + 3;
+
+      if (c.ch.fragments || block.size() + told.size() + taken <= room) {
+        block.push_back(kSvcWatched);
+        block.push_back(static_cast<uint8_t>(told.size() & 255));
+        block.push_back(static_cast<uint8_t>(told.size() >> 8));
+        block.insert(block.end(), told.begin(), told.end());
+      }
+    }
     reliable_parts(c, rel, c.wire.reliable_ends);
     reliable_parts(c, extra, extra_ends);
     size = static_cast<int>(block.size());
@@ -411,5 +447,15 @@ void record_multiview(Q2NetServer& s) {
 }
 
 }  // namespace detail::q2_net_server
+
+void q2_ran_commands(const sv::RulesRunner& rules, std::vector<ge::replay::PlayerCommand>& out) {
+  const size_t first = out.size();
+  sv::ran_commands((*rules).sv, out);
+  const sv::Q2Server* q = sv::q2_of(rules);
+  if (q == nullptr) return;
+  for (size_t i = first; i < out.size(); i++)
+    if (out[i].player < static_cast<uint32_t>(sh::kMaxClients))
+      out[i].weapon = static_cast<uint32_t>(q->players[out[i].player].hand.weapon + 1);
+}
 
 }  // namespace shooters_edge::net

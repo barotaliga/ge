@@ -14,6 +14,7 @@
 #include "shooters_edge/client/demos/demo_embed.hpp"
 #include "shooters_edge/client/demos/demo_pack.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/client/demos/part_clock.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
 
 #include <algorithm>
@@ -137,7 +138,13 @@ bool open_demo(std::vector<uint8_t> bytes, Demo& out, std::string& error,
         q2_info.emplace_back(value.substr(0, value.find('\t')), value.substr(value.find('\t') + 1));
     std::vector<uint8_t> plain;
     std::string cut;
-    if (unpack_demo(bytes, plain, cut)) {
+    BroadcastClock clock;
+    if (unpack_demo(bytes, plain, cut, &clock)) {
+      if (out.keys != nullptr) {  // by the clock the recording goes by
+        auto keys = std::make_shared<ge::replay::InputTrack>(*out.keys);
+        for (ge::replay::TimedCommand& c : keys->commands) c.time_ms += clock.ahead_ms(c.time_ms);
+        out.keys = std::move(keys);
+      }
       bytes = std::move(plain);
       out.truncated = out.truncated || !cut.empty();
     } else {

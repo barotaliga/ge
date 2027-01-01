@@ -17,6 +17,7 @@
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
+#include "shooters_edge/games/q2/client/q2_watched.hpp"
 #include "shooters_edge/games/q2/defs/q2_move.hpp"
 #include "shooters_edge/games/q2/net/q2_client.hpp"
 #include "shooters_edge/games/q2/server/q2_combat.hpp"
@@ -107,6 +108,7 @@ Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   s.fetch_map_repo = q2_remote(r).join.map_repo;  // the server's map repositories first
   s.ask_arsenal = true;  // the weapons held and the ammunition, a weapon change predicted
   s.ask_scores = true;   // every player's frags: the announcer's lead (remix_voice.hpp)
+  s.ask_watched = true;  // the followed player's commands, for controls_record
   s.ask_match = true;    // the match's phase: a match recorded on its own (match_auto_record)
   s.read_file = [&r](const std::string& path) {
     return r.read_file ? r.read_file("", path) : std::vector<uint8_t>{};
@@ -386,6 +388,9 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     r.ents_new = st.entities;
     r.players_old.swap(r.players_new);
     r.players_new = st.players;
+    const auto him = static_cast<size_t>(client::q2_followed(st) + 1);
+    st.watched.at.reset();
+    if (him > 0 && him < st.entities.size()) st.watched.at = st.entities[him].origin;
     r.frame_old_s = r.frame_new_s;
     r.frame_new_s = now_s;
     if (st.levels != r.levels) {  // a new level: nothing to draw between

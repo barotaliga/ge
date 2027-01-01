@@ -12,6 +12,7 @@
 #include "replay/stream.hpp"
 #include "server/record.hpp"
 #include "shooters_edge/client/demos/demo_convert.hpp"
+#include "shooters_edge/client/demos/part_clock.hpp"
 #include "shooters_edge/games/q2/client/q2_demo_mvd2.hpp"
 #include "shooters_edge/games/q2/net/q2_tv_picture.hpp"
 
@@ -27,6 +28,7 @@ struct Q2LiveEye final : LiveEye {
   bool keyed = false;  // a keyframe opened the match
   int64_t read = 0;
   int wanted = -1;
+  std::vector<int64_t> came;  // when each part of the match did (part_clock.hpp)
 
   bool part(const gr::Chunk& c, std::string& error) {
     std::span<const uint8_t> match;
@@ -36,6 +38,7 @@ struct Q2LiveEye final : LiveEye {
       return false;
     }
     if (c.track == ge::server::kRecordFramesTrack) {
+      if (keyed && !match.empty()) came.push_back(c.time_ms);
       if (keyed) convert_feed(view, match);
       return true;
     }
@@ -47,6 +50,7 @@ struct Q2LiveEye final : LiveEye {
       return false;
     }
     keyed = true;
+    came.push_back(c.time_ms);
     convert_feed(view, match);
     return true;
   }
@@ -73,6 +77,9 @@ struct Q2LiveEye final : LiveEye {
   }
 
   int64_t blocks() const override { return read; }
+  int64_t ahead_ms(int64_t stream_ms) const override {
+    return part_clock_ahead(came, kBroadcastPartMs, stream_ms);
+  }
   void follow(int slot) override {
     if (slot == wanted || !mvd2_view_has(view, slot)) return;
     wanted = slot;

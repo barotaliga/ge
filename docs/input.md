@@ -338,6 +338,9 @@ the mouse's settings in the file are its own, so it plays the same under anyone'
 hands in `ControlsHost::watched` (every moment since it was last asked), `hands` and `moves`; a
 server that hides something says so in `Watched::refused`.
 
+The file holds his keys, not the match: a blow he took, a door someone had opened and a monster that
+stood in his way are not in it, so the run leaves his path where one of them mattered.
+
 ## Movement scripts
 
 A MOVEMENT SCRIPT is a move written from nothing, for an agent or a player with a text editor

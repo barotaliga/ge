@@ -402,6 +402,16 @@ struct DemoViewAround {
   LerpSpans spans;
 };
 
+// What our server told a spectator of the commands of the player he follows
+// (replay/watched_wire.hpp): the newest packets, unread, and how many there ever were.
+// client/demos/watched_moments.hpp reads them.
+struct DemoWatched {
+  uint64_t count = 0;
+  std::array<std::vector<uint8_t>, 8> packets;  // packet n in place n % 8
+  std::optional<ge::shooter::Vec3f> at;         // where he was told to be (drawn, he is run ahead)
+  void take(std::vector<uint8_t> packet) { packets[count++ % packets.size()] = std::move(packet); }
+};
+
 struct DemoState {
   // The game module whose format the recording is (client_module.hpp); null until one begins it.
   const ClientModule* module = nullptr;
@@ -589,7 +599,8 @@ struct DemoState {
   // Client: the last of the player's packets the server had when it sent this frame (the packet
   // header's acknowledgement; -1 unknown): the frame shows the commands up to that sequence.
   int64_t acked = -1;
-  std::string centre;  // a centre message or the finale's text (the last); empty when none
+  DemoWatched watched;  // watching on our server, or a recording made so
+  std::string centre;   // a centre message or the finale's text (the last); empty when none
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
   double ended_at = -1;

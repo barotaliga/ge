@@ -494,7 +494,7 @@ bool server_recording(const gr::StreamHeader& h) {
 // found). The first keyframe opens the match and every frame goes on from there, so the later
 // keyframes say nothing new. False when the broadcast has no such recording.
 bool server_block(const gr::Block& b, bool& started, const ClientModule*& from,
-                  std::vector<uint8_t>& out, std::string& error) {
+                  BroadcastClock& clock, std::vector<uint8_t>& out, std::string& error) {
   for (const gr::Chunk& c : b.chunks) {
     const bool keyframe = c.track == ge::server::kRecordKeyframeTrack;
     if (keyframe ? started : !started || c.track != ge::server::kRecordFramesTrack) continue;
@@ -513,6 +513,12 @@ bool server_block(const gr::Block& b, bool& started, const ClientModule*& from,
     } else if (from != nullptr && !from->broadcast_part(c.bytes, bytes)) {
       continue;  // a frame with nothing new
     }
+    // A record's first byte is the time since the one before it, none in a keyframe's.
+    if (from != nullptr)
+      clock.parts.push_back(c.time_ms);
+    else if (keyframe || (!clock.told && !bytes.empty()))
+      clock.ahead = (keyframe ? 0 : bytes[0]) - c.time_ms;
+    clock.told = !keyframe && (clock.told || !bytes.empty());
     started = true;
     out.insert(out.end(), bytes.begin(), bytes.end());
   }
@@ -558,7 +564,7 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
     }
     u.blocks++;
     if (st.server) {
-      if (!server_block(b, st.started, st.from, out, error)) return false;
+      if (!server_block(b, st.started, st.from, u.clock, out, error)) return false;
       continue;
     }
     for (const gr::Chunk& c : b.chunks) {
@@ -586,13 +592,15 @@ bool unpack_more(DemoUnpacker& u, std::span<const uint8_t> file, std::vector<uin
   return true;
 }
 
-bool unpack_demo(std::span<const uint8_t> file, std::vector<uint8_t>& out, std::string& error) {
+bool unpack_demo(std::span<const uint8_t> file, std::vector<uint8_t>& out, std::string& error,
+                 BroadcastClock* clock) {
   out.clear();
   DemoUnpacker u;
   if (!unpack_more(u, file, out, error)) return false;
   // A module's recording given its end (Quake II's length of -1); a cut file stops at its last
   // whole block.
   if (u.state->seen != nullptr && error.empty()) u.state->seen->end(out);
+  if (clock != nullptr) *clock = std::move(u.clock);
   return true;  // a cut file: what its whole blocks held, `error` naming the cut
 }
 

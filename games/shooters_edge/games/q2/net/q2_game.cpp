@@ -623,15 +623,14 @@ void tv_commands(const void* g, std::vector<ge::replay::PlayerCommand>& out) {
   const Game& game = *static_cast<const Game*>(g);
   if (!game.rules) return;
   const size_t first = out.size();
-  sv::ran_commands((*game.rules).sv, out);
+  q2_ran_commands(game.rules, out);
   const sv::Q2Server* q = sv::q2_of(game.rules);
   if (q == nullptr) return;
   int shooter[sh::kMaxClients];
   std::fill(std::begin(shooter), std::end(shooter), -1);
   for (size_t i = first; i < out.size(); ++i) {
-    ge::replay::PlayerCommand& c = out[i];
+    const ge::replay::PlayerCommand& c = out[i];
     if (c.player >= static_cast<uint32_t>(sh::kMaxClients)) continue;
-    c.weapon = static_cast<uint32_t>(q->players[c.player].hand.weapon + 1);
     const int prev = shooter[c.player];
     if (prev < 0 || (c.buttons & 1u) != 0 || (out[static_cast<size_t>(prev)].buttons & 1u) == 0)
       shooter[c.player] = static_cast<int>(i);

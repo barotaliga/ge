@@ -473,7 +473,6 @@ struct Mvd2ToQ2 final : ConvertStream {
     if (blocks.empty() || blocks.back().size() > 400) blocks.emplace_back();
     std::vector<uint8_t>& block = blocks.back();
     Out f{block};
-    number++;
     f.u8(kFrame);
     f.i32(number);
     f.i32(last_frame);
@@ -694,6 +693,7 @@ struct Mvd2ToQ2 final : ConvertStream {
       pos += 2 + len;
       if (b.level) signon = true;
       if (!b.frame) continue;
+      number++;  // the match's own count, whoever is seen from when: its time is the match's
       // The view's player: the one asked for, or the lowest playing once anyone plays.
       int want = c.options.pov;
       if (want == -1) want = pov >= 0 && !b.level ? pov : lowest_playing();
@@ -785,14 +785,14 @@ bool mvd2_follow(Demo& d, int slot, std::string& error) {
   if (!mvd2_view(d.multiview_source, slot, view, error, true)) return false;
   Demo next;
   if (!open_demo(view, next, error)) return false;
-  const int64_t frames = d.state.frames;
-  while (next.state.frames < frames) {
+  while (next.state.time < d.state.time) {
     const DemoRead r = next_frame(next, error);
     if (r == DemoRead::error) return false;
     if (r == DemoRead::end) break;
   }
   next.multiview_source = std::move(d.multiview_source);
   next.layers = std::move(d.layers);
+  next.keys = std::move(d.keys);
   next.inner_name = std::move(d.inner_name);
   next.track = slot;
   d = std::move(next);
