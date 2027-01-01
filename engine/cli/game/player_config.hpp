@@ -64,9 +64,17 @@ std::string shown_text(const console::Console& c, std::string_view text);
 
 // What an answer says when the game has written no catalog yet, so nothing can be checked.
 std::string no_catalog_note(const Ctx& ctx);
+// A name that is no setting's, refused: with the nearest one, or, where the game's settings are
+// not known, with how to get them.
+int refuse_unknown(Ctx& ctx, const std::string& name, const std::string& near, bool have_catalog);
 // The cvar `name` sets: its own, or the one another name for it reaches; null for none, and for a
 // spelling that sets several at once.
 console::Cvar* named(Player& p, const std::string& name);
+
+// Why `value` is none that `v` takes, or "": a number setting given a word, a switch what is no
+// switch's, a setting with words of its own another one. The console reads the first two as 0 and
+// keeps the third, which then does nothing: a command line must not do that in silence.
+std::string value_fault(const console::Cvar& v, const std::string& value);
 
 // The folders a config is found in by its name: `Places::configs`, else the settings folder.
 std::vector<std::filesystem::path> config_folders(const Ctx& ctx);

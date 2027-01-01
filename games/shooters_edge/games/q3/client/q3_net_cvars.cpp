@@ -8,6 +8,7 @@
 #include "shooters_edge/games/q3/client/q3_net_cvars.hpp"
 
 #include "shooters_edge/client/join/gen3_join_cvars.hpp"
+#include "shooters_edge/net/download_cvars.hpp"
 
 namespace shooters_edge::client {
 
@@ -17,6 +18,8 @@ void add_q3_net_cvars(con::Console& c) {
   add_gen3_join_cvars(c, {.snaps = 40});
   add_gen3_predict_cvars(c);
   con::Cvars& v = c.cvars();
+  // The community's archive of maps, which answers with the pack a map lies in.
+  net::add_map_sources_cvar(c, "https://ws.q3df.org/maps/download/%m");
   // The player's info as this game sends it: its own defaults for the shared names, and the keys
   // only its servers read (games/q3/net/q3_remote.cpp tells them at the join and when they move).
   v.add({.name = "name",

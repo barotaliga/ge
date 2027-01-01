@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #include "shooters_edge/games/q1/client/q1_net_cvars.hpp"
 
+#include "shooters_edge/net/download_cvars.hpp"
+
 #include <utility>
 
 namespace shooters_edge::client {
@@ -13,6 +15,11 @@ namespace shooters_edge::client {
 namespace con = ge::console;
 
 void add_q1_net_cvars(con::Console& c) {
+  // The community's mirror of every map, its free builds of the game's own, and the free builds of
+  // the rest.
+  net::add_map_sources_cvar(c,
+                            "https://maps.quakeworld.nu/all/ https://maps.quakeworld.nu/gpl/ "
+                            "github:fzwoch/quake_map_source/bsp");
   c.cvars().add_synonym("cl_net_clientport", "net_clientport");  // the client's own port
   c.cvars().add({.name = "cl_novweps",
                  .fallback = "0",

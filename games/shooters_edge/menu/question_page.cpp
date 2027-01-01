@@ -26,8 +26,9 @@ std::string cased(std::string s, bool lower) {
 void QuestionPage::ask(ge::ui::Menu& menu, Question q, bool lower) {
   question_ = std::move(q);
   answer_.clear();
-  ge::ui::Page* p = menu.page(kQuestionPage);
-  if (p == nullptr) p = &menu.add_page(std::string(kQuestionPage), "");
+  const std::string_view page = question_.box ? kQuestionBox : kQuestionPage;
+  ge::ui::Page* p = menu.page(page);
+  if (p == nullptr) p = &menu.add_page(std::string(page), "");
   p->title = cased(question_.title, lower);
   p->items.clear();
   int n = 0;
@@ -37,7 +38,7 @@ void QuestionPage::ask(ge::ui::Menu& menu, Question q, bool lower) {
   for (const auto& [id, words] : question_.answers)
     p->items.push_back({.id = id, .text = cased(words, lower), .kind = ItemKind::action});
   p->focus = -1;
-  menu.open(kQuestionPage);
+  menu.open(page);
   if (!question_.answers.empty()) menu.focus(question_.answers.front().first);
   asked_ = true;
 }
@@ -47,7 +48,14 @@ bool QuestionPage::event(const ge::ui::MenuEvent& e) {
     return false;
   answer_ = e.kind == ge::ui::EventKind::activated ? e.item : question_.back;
   asked_ = false;
-  return true;
+  return question_.more.empty() || answer_ != question_.more;
+}
+
+void QuestionPage::tell(ge::ui::Menu& menu, std::vector<std::string> lines) {
+  ge::ui::Page* p = menu.page(question_.box ? kQuestionBox : kQuestionPage);
+  if (!asked_ || p == nullptr || lines.size() != question_.lines.size()) return;
+  for (size_t i = 0; i < lines.size(); i++) p->items[i].text = lines[i];
+  question_.lines = std::move(lines);
 }
 
 void QuestionPage::leave() {

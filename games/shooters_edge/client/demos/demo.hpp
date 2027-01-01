@@ -268,6 +268,8 @@ struct DemoVoice {
   int gen = 0;                // the codec (high nibble) and the talker's stream generation (low)
   int seq = 0;                // the first frame's sequence, mod 256
   std::vector<uint8_t> data;  // the frames: each a u16 length and its bytes
+  // What the recording's maker said himself, kept beside what he heard (net/gen3_voice.hpp).
+  bool own = false;
 };
 
 // A temporary entity the frame sent: a hit, a spike, an explosion, a beam, a splash, blood.

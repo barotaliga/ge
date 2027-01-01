@@ -248,6 +248,12 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     }
   for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
   const bool single = word != "map";
+  // The window's own match relays its players' voices when he wants voice himself (`cl_voip`), as
+  // a match of its own rules does.
+  const ge::console::Cvar* voip = host.only && !single ? c.cvars().find("cl_voip") : nullptr;
+  if (voip != nullptr && voip->on() &&
+      std::none_of(rules.begin(), rules.end(), [](const auto& r) { return r.first == "sv_voip"; }))
+    rules.emplace_back("sv_voip", "1");
   if (const gs::ServerGame* own = local_game(host); own != nullptr) {
     host_local_match(c, host, *own, a[1], rules, word);
     return;
