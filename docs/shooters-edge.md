@@ -2494,7 +2494,8 @@ GAME and SELECT GAME are drawn in the game's letters under carved titles (`menu/
 SELECT GAME's own row and title and DEMOS set by code in the strips' carved letters:
 `games/q1/menu/q1_carved_letters.hpp` cuts each letter it knows out of the strips into its own picture when the
 pack loads, dropping any speck of a neighbour a letter's box caught, and a word is laid out from them
-on one 20 px line with a pixel between letters). Lab `se-attract` draws
+on one 20 px line with a pixel between letters; on an enhanced menu each letter is drawn large in relief,
+`classic/letters_relief.hpp`, never cut from the enhanced strips). Lab `se-attract` draws
 the menu, SELECT GAME, OPTIONS, the watched recording, the console, DEMOS and JOIN A GAME over a
 played recording (`--basedir` a player's install; `--demo=none` over the title's dark, for a game
 whose recordings cannot play yet).
@@ -2505,7 +2506,8 @@ screen with the 320 x 200 one in its middle. The root is its main menu: the plaq
 down the left, a plate for each row, the lit plate and the spinning cursor on the focused row.
 Each page under it has its banner over the top. SELECT GAME and DEMOS have no plate of
 their own, so each is built from the other plates' letters cut out as see-through ink, the
-missing ones pieced from them, laid on a tag of the banners' dirty metal as wide as the word
+missing ones pieced from them or drawn (on an enhanced menu all of them drawn as strokes in the pack's
+steel, `games/q2/menu/q2_steel_letters.hpp`), laid on a tag of the banners' dirty metal as wide as the word
 (`games/q2/menu/q2_plate_letters.hpp`, held to the plates' print). The lobby and the scoreboard stay
 modern in Quake II until their pictures are read.
 

@@ -17,6 +17,9 @@
 #include <utility>
 #include <vector>
 
+#include "shooters_edge/classic/letters_relief.hpp"
+#include "shooters_edge/games/q2/menu/q2_steel_letters.hpp"
+
 namespace shooters_edge::menu {
 
 namespace {
@@ -296,40 +299,55 @@ Bit part(char c, int x0, int y0, int x1, int y1, int dx = 0, int dy = 0) {
 Bit clear(int x, int y, int w, int h) { return {0, x, y, w, h, x, y, false}; }
 
 // Every capital: the seventeen cut whole (with their pads, so a serif past the cell comes along),
-// the nine pieced (the header says from what).
+// five pieced (the header says from what).
 std::vector<Recipe> recipes() {
   std::vector<Recipe> out;
   const auto full = [](char c) {
     const Source& s = *source_of(c);
     return part(c, -kPad, 0, cell_w(s) + kPad - 1, kLine - 1);
   };
-  out.reserve(kSources.size() + 9);
+  out.reserve(kSources.size() + 5);
   for (const Source& s : kSources) out.push_back({s.c, cell_w(s), {full(s.c)}});
   out.push_back({'B', 17, {part('P', -4, 0, 20, 15), part('D', -4, 16, 19, 31, 1)}});
   out.push_back({'C', 17, {full('O'), clear(11, 10, 10, 8)}});
   out.push_back({'F', 16, {part('E', -4, 0, 19, 16), part('E', -4, 17, 6, 31)}});
-  out.push_back({'H',
-                 17,
-                 {full('N'), clear(4, 8, 8, 12), clear(7, 20, 5, 3), part('E', 3, 13, 8, 15, 1),
-                  part('E', 3, 13, 8, 15, 3)}});
   out.push_back({'J', 15, {part('U', 8, 0, 20, 31, -2), part('U', 0, 18, 7, 31, -2)}});
-  out.push_back(
-      {'K', 17, {part('R', -4, 0, 6, 31), part('R', 7, 17, 20, 31), part('Y', 7, 6, 20, 16, -3)}});
   // W: two V's, the second's left serif on the first's right one.
   out.push_back({'W', 28, {full('V'), part('V', -4, 0, 20, 31, 11)}});
-  Bit under = part('Y', -4, 7, 20, 14, 0, 8);
-  under.flip = true;
-  out.push_back(
-      {'X', 17, {part('Y', -4, 0, 20, 14), under, part('A', -4, 19, 20, 31), clear(5, 19, 5, 2)}});
-  // Z: T's bar without its stem or its right tip, Y's right arm twice, one below and left of the
-  // other, down to L's foot without its stem.
-  out.push_back({'Z',
-                 17,
-                 {part('T', -4, 0, 20, 9), clear(-4, 9, 30, 5), clear(14, 0, 10, 9),
-                  part('L', -4, 19, 20, 31), clear(-4, 19, 9, 1), part('Y', 8, 8, 17, 14, 0, 1),
-                  part('Y', 8, 8, 17, 14, -6, 7)}});
   return out;
 }
+
+// --- The letters drawn ---
+
+// The four whose pieces never meet: drawn here, their faces' px from the cell's left and row
+// kDrawnTop.
+constexpr int kDrawnTop = 7, kDrawnRows = 16, kDrawnFoot = 14;
+struct Drawn {
+  char c;
+  std::array<std::string_view, kDrawnRows> rows;
+};
+constexpr std::array<Drawn, 4> kDrawn = {{
+    {'H',
+     {".######...######.", ".######...######.", "...###.....###...", "...###.....###...",
+      "...###.....###...", "...###.....###...", "...###.....###...", "...###########...",
+      "...###########...", "...###.....###...", "...###.....###...", "...###.....###...",
+      "...###.....###...", "...###.....###...", ".######...######.", ".######...######."}},
+    {'K',
+     {".#######..#####..", ".#######..#####..", "...###.....###...", "...###....###....",
+      "...###...###.....", "...###..###......", "...###.###.......", "...######........",
+      "...#######.......", "...###.####......", "...###..####.....", "...###...####....",
+      "...###....###....", "...###.....###...", ".#######...#####.", ".#######...#####."}},
+    {'X',
+     {".######...######.", ".######...######.", "...###.....###...", "....###...###....",
+      "....###...###....", ".....###.###.....", "......#####......", ".......###.......",
+      ".......###.......", "......#####......", ".....###.###.....", "....###...###....",
+      "....###...###....", "...###.....###...", ".######...######.", ".######...######."}},
+    {'Z',
+     {"..#############..", "..#############..", "..###.....#####..", "..##.....####....",
+      "........####.....", "........####.....", ".......####......", "......####.......",
+      ".....####........", "....####.........", "....####.........", "...####......##..",
+      "..####.......##..", "..###.......###..", "..#############..", "..#############.."}},
+}};
 
 // --- Painting a letter ---
 
@@ -436,6 +454,52 @@ Canvas lay(const Recipe& r, const std::array<Owners, 5>& own) {
   return cv;
 }
 
+// A drawn letter's cell, every px one of the tag's I: lit where its face starts, its stem over the
+// face, the shadow under its foot below it and the one beside its stem to the right.
+Canvas lay(const Drawn& r) {
+  const Source& i = *source_of('I');
+  const int left = cell_x(i), top = i.lift, stem = left + cell_w(i) / 2;
+  const auto of = [&](int y) {
+    return Px{static_cast<uint8_t>(i.plate), static_cast<int16_t>(stem),
+              static_cast<int16_t>(top + y), kCore};
+  };
+  const Px lit = of(kDrawnTop), face = of(kDrawnTop + kDrawnRows / 2),
+           dark = of(kDrawnTop + kDrawnRows);
+  // The shadow beside a stroke is the one beside the I's stem, softer than the one under its foot.
+  Px foot = of(kDrawnTop + kDrawnFoot);  // the top of a foot, at the serif's own px
+  foot.x = static_cast<int16_t>(stem - 3);
+  Px beside = face;
+  beside.x = static_cast<int16_t>(stem + 2);
+  Canvas cv;
+  cv.w = static_cast<int>(r.rows[0].size()) + 2 * kPad;
+  cv.px.assign(static_cast<size_t>(cv.w) * kLine, Px{});
+  const auto on = [&](int x, int y) {
+    return y >= 0 && y < kDrawnRows && x >= 0 && x < static_cast<int>(r.rows[0].size()) &&
+           r.rows[static_cast<size_t>(y)][static_cast<size_t>(x)] == '#';
+  };
+  // How many of the letter's px in a row, (x, y) among them, have nothing over them.
+  const auto open_above = [&](int x, int y) {
+    const auto open = [&](int a) { return on(a, y) && !on(a, y - 1); };
+    if (!open(x)) return 0;
+    int from = x, to = x;
+    while (open(from - 1)) from--;
+    while (open(to + 1)) to++;
+    return to - from + 1;
+  };
+  for (int y = 0; y <= kDrawnRows; y++)
+    for (int x = 0; x <= static_cast<int>(r.rows[0].size()); x++) {
+      Px& to = cv.at(x + kPad, y + kDrawnTop);
+      if (on(x, y))
+        // A slant's steps are its face, not its top.
+        to = open_above(x, y) >= 4 ? lit : y == kDrawnFoot && open_above(x, y) > 0 ? foot : face;
+      else if (on(x, y - 1))
+        to = dark;
+      else if (on(x - 1, y) || on(x - 1, y - 1))
+        to = beside;
+    }
+  return cv;
+}
+
 // The rim: whole for two px around the ink, then fading.
 constexpr std::array<float, 4> kRim = {1.0f, 1.0f, 0.6f, 0.25f};
 
@@ -498,6 +562,55 @@ ui::Image paint(const Canvas& cv, const Sheet& s) {
   return out;
 }
 
+// --- Drawn large ---
+
+// A small letter: its capital's rows kBandTop .. kBandEnd less four, its cell less three columns.
+constexpr int kBandTop = 6, kBandEnd = 23, kDropRows = 4, kDropCols = 3;
+// How light the steel's flat is, of its ramp.
+constexpr float kFlat = 62;
+
+// The face's steel and the shadow it throws on the tag.
+ge::classic::ReliefLook steel_look(const std::vector<Canvas>& all, const Sheet& s) {
+  ge::classic::ReliefLook look;
+  for (const Canvas& cv : all)
+    for (const Px& p : cv.px) {
+      if (p.kind != kCore) continue;
+      std::array<uint8_t, 3> c{};
+      for (size_t k = 0; k < 3; k++)
+        c[k] = static_cast<uint8_t>(std::min(
+            255.0f,
+            static_cast<float>(
+                s.plate[p.plate]->rgba[offset(*s.plate[p.plate], p.x * s.d, p.y * s.d) + k]) *
+                s.shade[p.plate]));
+      look.metal.take(c.data());
+    }
+  look.rim = {10, 9, 9};
+  look.rim_w = 0.5f, look.rim_fade = 1.6f;
+  look.drop_x = 0.9f, look.drop_y = 0.9f;
+  look.slope = 1.2f, look.lit = 125, look.dark = 22, look.round = 0.3f;
+  look.painted = 0.35f;
+  return look;
+}
+
+// The letter over `cell` classic px, `d` times the pack's size; the small one squeezed onto the
+// capitals' foot.
+ui::Image large(const ge::classic::ReliefLetter& face, const ge::classic::ReliefLook& look,
+                int cell, int d, bool small) {
+  const float unit = static_cast<float>(d), line = kPlateLine * unit;
+  const int w = small ? cell - kDropCols : cell;
+  const float high = small ? 1 - static_cast<float>(kDropRows) / (kBandEnd - kBandTop) : 1;
+  ge::assets::Image big =
+      ge::classic::draw_relief(face, look, w * d, kLine * d,
+                               {0, static_cast<float>(kBandEnd) * unit * (1 - high),
+                                static_cast<float>(w) * unit, line * high},
+                               d);
+  ui::Image out;
+  out.width = big.width;
+  out.height = big.height;
+  out.rgba = std::move(big.rgba);
+  return out;
+}
+
 // --- The small letters ---
 
 // The rows and columns a capital drops to become its small letter.
@@ -508,7 +621,6 @@ struct Shrink {
 // The letter's band (rows 6 to 22) loses the four of rows 9 to 18 most like the row under them, and
 // the three columns of its cell most like the column after them, a stem's (a run of 7 or more
 // bright ink pixels) last, never one beside a dropped one; a tie goes to the first.
-constexpr int kBandTop = 6, kBandEnd = 23, kDropRows = 4, kDropCols = 3;
 Shrink shrink_lines(const Canvas& cv, const Sheet& s) {
   const auto ink = [&](int x, int y) {
     const Px& p = cv.at(x, y);
@@ -643,7 +755,21 @@ void cut_plate_letters(ClassicArt* art, const ClassicArt& classic) {
   const Sheet plain = sheet_of(*art, "", own), lit = sheet_of(*art, "_sel", own);
   if (!plain.ok || !shapes.ok) return;
   const float steel = surface(banner, d, kMetalFrom, kMetalFrom + kMetalHalf);
-  const std::vector<Recipe> all = recipes();
+  std::vector<char> names;
+  std::vector<Canvas> all;
+  for (const Recipe& r : recipes()) names.push_back(r.c), all.push_back(lay(r, own));
+  for (const Drawn& r : kDrawn) names.push_back(r.c), all.push_back(lay(r));
+  const Sheet shapes_lit = sheet_of(classic, "_sel", own);
+  // How much lighter the lit steel is.
+  const auto mean = [&](const Sheet& s) {
+    float sum = 0, count = 0;
+    for (const Canvas& cv : all)
+      for (const Px& p : cv.px)
+        if (p.kind == kCore)
+          sum += lum(*s.plate[p.plate], p.x, p.y, s.d) * s.shade[p.plate], count++;
+    return count > 0 ? sum / count : 1;
+  };
+  const float glow = shapes_lit.ok ? mean(shapes_lit) / std::max(1.0f, mean(shapes)) : 1;
   for (const Sheet* s : {&plain, &lit}) {
     if (!s->ok) continue;
     auto& set = s == &plain ? art->letters : art->letters_lit;
@@ -653,23 +779,47 @@ void cut_plate_letters(ClassicArt* art, const ClassicArt& classic) {
     set.emplace('[', columns(game, 0, kLeft, 1.0f, d, false));
     set.emplace(']', columns(game, 86, kRight, 1.0f, d, false));
     set.emplace('_', metal(*banner, steel > 0 ? surface(&game, d) / steel : 1, d));
-    for (const Recipe& r : all) {
-      const Canvas cap = lay(r, own);
-      set.emplace(r.c, paint(cap, *s));
-      set.emplace(static_cast<char>(r.c - 'A' + 'a'),
-                  paint(shrink(cap, shrink_lines(cap, shapes)), *s));
+    const Sheet& pack = s == &lit && shapes_lit.ok ? shapes_lit : shapes;
+    const ge::classic::ReliefLook look = steel_look(all, pack);
+    for (size_t k = 0; k < all.size(); k++) {
+      const Canvas& cap = all[k];
+      const char small = static_cast<char>(names[k] - 'A' + 'a');
+      if (d > 1) {
+        ge::classic::ReliefLetter face = steel_letter(names[k], kPad, cap.w, kLine);
+        face.tone = kFlat * (s == &lit ? glow : 1);
+        const int fine = static_cast<int>(art->letter_density());
+        set.emplace(names[k], large(face, look, cap.w, fine, false));
+        set.emplace(small, large(face, look, cap.w, fine, true));
+        continue;
+      }
+      set.emplace(names[k], paint(cap, *s));
+      set.emplace(small, paint(shrink(cap, shrink_lines(cap, shapes)), *s));
     }
   }
 }
 
 namespace {
 
-// A letter's cell width (classic px): its picture without its pads; a space's; -1 when not cut.
+// The px a capital's cell gives up on its left and its right: the narrow letters stand in the cells
+// of a typewriter's, and an S before an I read as a word's end.
+struct Trim {
+  float left = 0, right = 0;
+};
+Trim trim_of(char c) {
+  if (c == 'I' || c == 'T') return {2, 0};
+  if (c == 'S') return {0, 1};
+  return {};
+}
+
+// A letter's cell width (classic px): its picture without its pads and what it gives up; a space's;
+// -1 when not cut.
 float advance(const ClassicArt& art, char c) {
   if (c == ' ') return kTagSpace;
   if (c == '[' || c == ']' || c == '_') return -1;
   const auto it = art.letters.find(c);
-  return it == art.letters.end() ? -1 : art.width_of(it->second) - 2 * kInkPad;
+  return it == art.letters.end()
+             ? -1
+             : art.letter_width(it->second) - 2 * kInkPad - trim_of(c).left - trim_of(c).right;
 }
 
 // The letters of `text` over the metal, cell after cell from `x`, from `set`.
@@ -679,7 +829,8 @@ void letter_pieces(const ClassicArt& art, const std::map<char, ui::Image>& set,
     if (c != ' ') {
       const auto it = set.find(c);
       const ui::Image& img = it != set.end() ? it->second : art.letters.at(c);
-      out->push_back({&img, x - kInkPad, 0, art.width_of(img), 1});
+      out->push_back(
+          {&img, x - kInkPad - trim_of(c).left, 0, art.letter_width(img), 1, art.letter_density()});
     }
     x += advance(art, c);
   }
@@ -694,7 +845,7 @@ float plate_layout(const ClassicArt& art, std::string_view text, std::vector<flo
   for (size_t i = 0; i < text.size(); i++) {
     const float a = advance(art, text[i]);
     if (a < 0) return 0;
-    if (xs != nullptr) (*xs)[i + 1] = x;
+    if (xs != nullptr) (*xs)[i + 1] = x - trim_of(text[i]).left;
     x += a;
   }
   if (xs != nullptr) xs->back() = x;
@@ -724,7 +875,7 @@ float banner_layout(const ClassicArt& art, std::string_view text, std::vector<fl
   for (size_t i = 0; i < text.size(); i++) {
     const float a = advance(art, text[i]);
     if (a < 0) return 0;
-    if (xs != nullptr) (*xs)[i] = word;
+    if (xs != nullptr) (*xs)[i] = word - trim_of(text[i]).left;
     word += a;
   }
   const float plain = std::max(kBannerRight - kBannerLeft, word + 8);

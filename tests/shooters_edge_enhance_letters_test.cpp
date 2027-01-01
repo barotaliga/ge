@@ -1,4 +1,4 @@
-// The packs' letters drawn large (games/shooters_edge/enhance/letters.hpp), on glyphs made
+// The packs' letters drawn large (games/shooters_edge/classic/letters_traced.hpp), on glyphs made
 // here: a straight stroke stays straight, as wide as it was and where it was; a stair of steps
 // comes out as one slope; a stem below a bowl ends square; a glyph keeps clear of its neighbours'
 // cells; letters that fade at their sides come out with a side a pixel wide and the pattern painted
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/enhance/letters.hpp"
+#include "shooters_edge/classic/letters_traced.hpp"
 #include "shooters_edge/enhance/pictures.hpp"
 
 namespace ce = ge::enhance;
@@ -52,7 +52,7 @@ TEST(a_straight_stroke_stays_where_it_was) {
   Image sheet = clear(kSheet, kSheet);
   const int cx = ('I' % 16) * kCell, cy = ('I' / 16) * kCell;
   for (int y = 1; y < 7; y++) put(sheet, cx + 3, cy + y);
-  const Image big = ce::trace_glyph_sheet(sheet, kScale);
+  const Image big = ge::classic::trace_glyph_sheet(sheet, kScale);
   CHECK(big.width == kSheet * kScale && big.height == kSheet * kScale);
   const int left = (cx + 3) * kScale;
   for (int y = cy * kScale + 5; y < (cy + 7) * kScale - 1; y++) {
@@ -66,7 +66,7 @@ TEST(a_stair_comes_out_as_one_slope) {
   Image glyph = clear(kCell, kCell);
   for (int y = 0; y < kCell; y++)
     for (int x = kCell - 1 - y; x < kCell; x++) put(glyph, x, y);
-  const Image big = ce::trace_glyph(glyph, kScale);
+  const Image big = ge::classic::trace_glyph(glyph, kScale);
   int before = side(big, 0, big.width, kScale);
   for (int y = kScale + 1; y < big.height - kScale; y++) {
     const int here = side(big, 0, big.width, y);
@@ -83,7 +83,7 @@ TEST(a_stem_below_a_bowl_ends_square) {
   for (int y = 0; y < kCell; y++)
     for (int x = 0; x < kCell; x++)
       if (kRows[y][size_t(x)] == '#') put(glyph, x, y);
-  const Image big = ce::trace_glyph(glyph, kScale);
+  const Image big = ge::classic::trace_glyph(glyph, kScale);
   // The stem is as wide in its last texel as above it, and the bowl's underside is level.
   for (int y = 6 * kScale + 1; y < 7 * kScale - 1; y++) {
     CHECK(alpha(big, kScale, y) == 255 && alpha(big, 3 * kScale - 1, y) == 255);
@@ -99,7 +99,7 @@ TEST(a_comma_still_slants) {
   Image glyph = clear(kCell, kCell);
   for (const int y : {4, 5}) put(glyph, 3, y), put(glyph, 4, y);
   put(glyph, 2, 6), put(glyph, 3, 6);
-  const Image big = ce::trace_glyph(glyph, kScale);
+  const Image big = ge::classic::trace_glyph(glyph, kScale);
   CHECK(alpha(big, 2 * kScale, 6 * kScale) < 128);
   CHECK(alpha(big, 4 * kScale - 1, 7 * kScale - 1) < 128);
 }
@@ -113,7 +113,7 @@ TEST(a_glyph_keeps_clear_of_its_neighbours) {
       if (x < kCell - 1) put(sheet, letter + x, cy + y);
       put(sheet, rule + x, cy + y);
     }
-  const Image big = ce::trace_glyph_sheet(sheet, kScale);
+  const Image big = ge::classic::trace_glyph_sheet(sheet, kScale);
   const int side = kCell * kScale, y0 = cy * kScale, a = letter * kScale, c = rule * kScale;
   CHECK(alpha(big, a + side / 2, y0 + side / 2) == 255);
   // The picture is drawn filtered, so a pixel of the cell's own side would show beside the next
@@ -135,7 +135,7 @@ TEST(a_pattern_in_a_letter_stays) {
       put(glyph, x, y, x == 4 || x == 19 ? 128 : 255);
       if (y % 2 != 0) glyph.rgba[(size_t(y) * 24 + size_t(x)) * 4] = 100;
     }
-  const Image big = ce::trace_glyph(glyph, kScale);
+  const Image big = ge::classic::trace_glyph(glyph, kScale);
   const auto red = [&](int y) {
     return int{big.rgba[(size_t(y) * size_t(big.width) + size_t(12 * kScale)) * 4]};
   };
@@ -148,7 +148,7 @@ TEST(letters_that_fade_come_out_sharp) {
   constexpr uint8_t kAcross[] = {130, 255, 255, 255, 255, 255, 255, 130};
   for (int y = 0; y < 24; y++)
     for (int x = 0; x < 8; x++) put(glyph, 8 + x, y, kAcross[x]);
-  const Image big = ce::trace_glyph(glyph, kScale);
+  const Image big = ge::classic::trace_glyph(glyph, kScale);
   const int y = 12 * kScale;
   int fading = 0;
   for (int x = 0; x < big.width / 2; x++) fading += alpha(big, x, y) > 8 && alpha(big, x, y) < 247;
@@ -186,7 +186,7 @@ TEST(a_shade_at_a_slots_end_is_its_point) {
         const int part = c == 'x' ? 25 : (c == 'o' && shaded ? 80 : 100);
         for (int k = 0; k < 3; k++) p[k] = uint8_t(p[k] * part / 100);
       }
-    return ce::trace_glyph(glyph, kScale);
+    return ge::classic::trace_glyph(glyph, kScale);
   };
   // How red the drawn pixel beside the stem is, just above the slot's end.
   const auto red = [](const Image& img) {

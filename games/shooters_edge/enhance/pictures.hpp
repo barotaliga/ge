@@ -16,9 +16,10 @@
 // and never wraps, what is seen through takes the colour beside it, so no fringe shows, and its
 // outline is drawn as the slope or the ring its texels stood for.
 //
-// LETTERS ARE TRACED INSTEAD (letters.hpp): the font sheets, the menus' fonts and most status bars'
-// numbers (`lettering_of`). The grower takes a small letter for a bumpy surface and rounds it off;
-// its outline, followed, keeps every side straight and every glyph to its own cell.
+// LETTERS ARE TRACED INSTEAD (classic/letters_traced.hpp): the font sheets, the menus' fonts and
+// most status bars' numbers (`lettering_of`). The grower takes a small letter for a bumpy surface
+// and rounds it off; its outline, followed, keeps every side straight and every glyph to its own
+// cell.
 //
 // A HUD draws the result at `scale` picture pixels an art pixel, filtered.
 //

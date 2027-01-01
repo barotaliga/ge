@@ -332,7 +332,7 @@ the portraits, the weapon, key and powerup icons, the 128x128 font sheet, and th
 - **Letters** are not read by the grower, which takes a small letter for a bumpy surface and rounds
   it off. The font sheets, the menus' fonts and most status bars' numbers (`lettering_of`) are drawn
   by their outlines, each glyph in its own cell
-  (`games/shooters_edge/enhance/letters.hpp`). A hard-edged glyph of eight texels a side is
+  (`games/shooters_edge/classic/letters_traced.hpp`). A hard-edged glyph of eight texels a side is
   traced: a straight stroke stays straight and as wide as it was, a stair becomes a slope, and the
   letter lies over its own shadow. A glyph drawn at a finer size with fading sides keeps its shape
   and gets a side one drawn pixel wide. Lettering that is a painting itself (the first game's big
