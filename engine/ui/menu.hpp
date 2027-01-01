@@ -17,7 +17,8 @@
 //   - back:    returns to the page below (the same as the back press).
 // An item may be `disabled` (shown, skipped by the focus) and `prominent` (a bigger slab: the
 // one press most players want, PLAY or RESUME), and may carry a `picture` the view shows large
-// beside the column while it has the focus (a save slot's, a level's). A disabled item may say why
+// beside the column while it has the focus (a save slot's, a level's), or draw one there itself
+// each frame (`paints`). A disabled item may say why
 // it cannot be changed now (`why`, a word: CLASSIC, SERVER), which stands where its value would.
 //
 // SIMPLE AND ADVANCED. An item may be `advanced`: with `Menu::show_advanced` off it is not shown,
@@ -55,13 +56,14 @@
 // ge:keywords pause settings menu-sound menu-cue click navigate-sound recipe menu_press
 // ge:keywords menu_list scripted-presses describe-page text-entry text-field typed erase
 // ge:keywords scroll long-page shown_from simple advanced show_advanced hidden_changed dimmed-why
-// ge:keywords show_row changed-setting
+// ge:keywords show_row changed-setting slider-word word_at off-at-zero paints live-picture
 // ge:skill ui
 // ge:test tests/ui_menu_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +71,9 @@
 #include "ui/image.hpp"
 
 namespace ge::ui {
+
+class DrawList;  // ui/draw.hpp
+struct Rect;     // ui/paint.hpp
 
 enum class ItemKind : uint8_t { action, toggle, choice, slider, text, label, back };
 
@@ -87,13 +92,20 @@ struct Item {
   bool on = false;                     // toggle
   std::vector<std::string> choices{};  // choice
   int choice = 0;
+  float paints_aspect = 16.0f / 9.0f;              // `paints`: its width for 1 high
   double value = 0, min = 0, max = 1, step = 0.1;  // slider
   std::string unit{};                              // slider: shown after the value ("%")
-  std::string entry{};                             // text: the words typed so far
-  size_t most = 64;                                // text: the most bytes it takes
+  // Slider: a word shown in the number's place while the value is `word_at` ("Off" at 0).
+  std::string word{};
+  double word_at = 0;
+  std::string entry{};  // text: the words typed so far
+  size_t most = 64;     // text: the most bytes it takes
   // A picture shown large beside the column while the item has the focus (a save's, a level's,
   // a replay's); the game owns it and keeps it alive while the item stands.
   const Image* picture = nullptr;
+  // The same, drawn live instead of kept as an image (a chart that answers a slider): handed the
+  // place to fill (`paints_aspect` wide for 1 high) and the page's opacity. `picture` wins.
+  std::function<void(DrawList&, const Rect&, float opacity)> paints{};
 
   bool stop() const { return kind != ItemKind::label && !disabled; }
 };
