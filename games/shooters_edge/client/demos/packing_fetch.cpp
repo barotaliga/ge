@@ -75,23 +75,41 @@ bool packing_fetch_step(PackingFetch& f, double now_s) {
   return false;
 }
 
-// The pages' lines are short: a game's letters are large, and its plaque stands beside them.
+// The boxes' lines are short: a game's letters are large.
 menu::Question packing_question(const PackingFiles& files) {
   const std::string what = files.what;
   return {.title = "Download " + what + "?",
-          .lines = {"This recording was packed by", what + ", an old program, and",
-                    "needs two of its files.", "", "They are fetched once, from", "a web archive."},
-          .answers = {{"yes", "Yes, download"}, {"no", "No"}},
-          .back = "no"};
+          .lines = {"This recording needs two", "files from " + what + ", an old",
+                    "packing program.", "Download them now?"},
+          .answers = {{"yes", "Yes"}, {"no", "No"}},
+          .back = "no",
+          .box = true,
+          .more = "yes"};
+}
+
+menu::Question packing_progress(const PackingFetch& f) {
+  const std::string what = f.files != nullptr ? f.files->what : "";
+  const int64_t got = static_cast<int64_t>(std::max(f.http.body.size(), f.http.raw.size()));
+  const std::string far =
+      f.http.total > 0 ? std::to_string(std::min<int64_t>(100, got * 100 / f.http.total)) + "%"
+                       : "";
+  return {.title = "Downloading " + what,
+          .lines = {"", "Downloading " + what + "...", far, ""},
+          .answers = {{"no", "Cancel"}},
+          .back = "no",
+          .box = true,
+          .more = {}};
 }
 
 menu::Question packing_by_hand(const PackingFiles& files, const std::string& folder) {
-  menu::Question q{
-      .title = std::string("Copy ") + files.what + "'s files",
-      .lines = {"They could not be downloaded", "just now. To play this, put", "", files.files, "",
-                std::string("from ") + files.version, "in this folder:", ""},
-      .answers = {{"yes", "Play it now"}, {"no", "Close"}},
-      .back = "no"};
+  const std::string what = files.what;
+  menu::Question q{.title = "Copy " + what + "'s files",
+                   .lines = {what + " could not be fetched.", "To play this, put", "", files.files,
+                             "", std::string("from ") + files.version, "in this folder:", ""},
+                   .answers = {{"yes", "Play it now"}, {"no", "Close"}},
+                   .back = "no",
+                   .box = true,
+                   .more = {}};
   // The folder in as many lines as it takes, broken at its slashes.
   std::string line;
   for (size_t at = 0; at < folder.size();) {

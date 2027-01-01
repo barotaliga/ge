@@ -256,3 +256,37 @@ TEST(the_question_is_a_page_in_the_games_look_answered_once) {
     CHECK_MSG(menu.take_answer() == answer && !menu.open(), answer);
   }
 }
+
+TEST(a_question_in_the_quit_box_is_told_anew_and_answered_by_letters) {
+  ge::console::Console con;
+  sm::GameMenu menu;
+  menu.add_cvars(con);
+  sm::Host host{.console = &con};
+  const sm::Question q{.title = "Fetch it?",
+                       .lines = {"one line", "another"},
+                       .answers = {{"yes", "Yes"}, {"no", "No"}},
+                       .back = "no",
+                       .box = true,
+                       .more = "yes"};
+  const auto type = [&](char letter) {
+    ge::ui::MenuInput in;
+    in.letter = letter;
+    menu.update(in, false, host, 0.016);
+  };
+  menu.ask(host, q);
+  CHECK(menu.main().top().id == sm::kQuestionBox);
+  menu.tell_question({"45%", "another"});
+  CHECK(menu.main().top().items[0].text == "45%");
+  type('y');  // the next question follows: the menu stays up for it
+  CHECK(menu.take_answer() == "yes" && menu.open() && !menu.asking());
+  menu.ask(host, {.title = "Fetching",
+                  .lines = {"0%"},
+                  .answers = {{"no", "Cancel"}},
+                  .back = "no",
+                  .box = true,
+                  .more = {}});
+  type('y');  // no row says yes: nothing is answered
+  CHECK(menu.asking() && menu.take_answer().empty());
+  type('n');
+  CHECK(menu.take_answer() == "no" && !menu.open());
+}

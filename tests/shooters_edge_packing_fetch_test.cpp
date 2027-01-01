@@ -158,6 +158,8 @@ TEST(another_file_by_that_name_is_kept_beside) {
 TEST(the_question_and_the_setting_name_the_program) {
   const Needs needs(archive(true));
   const shooters_edge::menu::Question q = cl::packing_question(needs.files);
+  for (const std::string& line : q.lines) CHECK_MSG(line.size() <= 24, line);  // the quit box's
+  CHECK(q.box && q.more == "yes");
   CHECK(q.title == "Download Qizmo?" && q.back == "no" && q.answers.front().first == "yes");
   ge::console::Cvars cvars;
   cl::add_packing_cvars(cvars);

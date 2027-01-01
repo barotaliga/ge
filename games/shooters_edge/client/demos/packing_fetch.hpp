@@ -44,7 +44,9 @@ bool packing_fetch_step(PackingFetch& f, double now_s);
 
 // The question before it: "yes", or "no" for anything else.
 menu::Question packing_question(const PackingFiles& files);
-// The page after it when no address gave the files: what to put where by hand. No address's own
+// The box while they come: how far the download is, and "no" to stop it.
+menu::Question packing_progress(const PackingFetch& f);
+// The box after it when no address gave the files: what to put where by hand. No address's own
 // failure is told. "yes" plays the recording again, with what was put there meanwhile.
 menu::Question packing_by_hand(const PackingFiles& files, const std::string& folder);
 
