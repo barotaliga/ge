@@ -32,8 +32,8 @@ struct Page {
   int status = 200;
   gw::FileList list;
   std::map<std::string, Bytes> hub, browser;  // by url
-  std::deque<gw::FinerAsk> asks;
-  int lists = 0, fetched = 0;
+  std::deque<gw::FinerGot> come;
+  int lists = 0, fetched = 0, paks = 0;
   double now = 0;
 
   void add(const std::string& name, const Bytes& b, bool packed = false) {
@@ -51,24 +51,43 @@ struct Page {
       lists++;
     };
     io.list_come = [this](std::string& text) { return answer(text); };
-    io.ask_files = [this](const std::vector<gw::FinerAsk>& a) {
-      asks.insert(asks.end(), a.begin(), a.end());
+    io.ask_browser = [this](const std::vector<gw::FinerAsk>& a) {
+      for (const gw::FinerAsk& f : a) {
+        gw::FinerGot out;
+        out.index = f.index;
+        out.from_browser = true;
+        out.status = browser.count(f.url) != 0 ? 200 : 404;
+        if (out.status == 200) out.bytes = browser.at(f.url);
+        out.checked = sha(out.bytes) == f.sha;
+        come.push_back(out);
+      }
     };
-    io.file_come = [this](gw::FinerGot& out) {
-      if (asks.empty()) return false;
-      const gw::FinerAsk a = asks.front();
-      asks.pop_front();
-      out.index = a.index;
-      out.from_browser = !a.hub_only && browser.count(a.url) != 0;
-      if (!out.from_browser) fetched++;
-      const auto& from = out.from_browser ? browser : hub;
-      out.status = from.count(a.url) != 0 ? 200 : 404;
-      if (out.status == 200) out.bytes = from.at(a.url);
-      out.checked = sha(out.bytes) == a.sha;
+    io.ask_paks = [this](const std::vector<std::string>& urls) {
+      for (size_t i = 0; i < urls.size(); i++) {
+        gw::FinerGot out;
+        out.index = i;
+        std::vector<std::string> shas;
+        CHECK(gw::pak_hashes(urls[i].substr(urls[i].find('=') + 1), shas));
+        std::vector<std::pair<std::string, Bytes>> files;
+        files.reserve(shas.size());
+        for (const std::string& s : shas)
+          files.emplace_back(gw::pak_name(s), hub.at(gw::file_url(s)));
+        std::string error;
+        CHECK(ge::vfs::write_pak(files, &out.bytes, &error));
+        come.push_back(out);
+        fetched += static_cast<int>(shas.size());
+        paks++;
+      }
+    };
+    io.open = [](Bytes&) {};
+    io.come = [this](gw::FinerGot& out) {
+      if (come.empty()) return false;
+      out = come.front();
+      come.pop_front();
       return true;
     };
     io.keep = [this](const std::string& url, const Bytes& b) { browser[url] = b; };
-    io.drop = [this] { asks.clear(); };
+    io.drop = [this] { come.clear(); };
     io.read_list = [this](const std::string&, std::string& text) { return answer(text) == 200; };
     io.all_kept = [this](const std::vector<std::string>& urls, std::vector<Bytes>& out) {
       for (const std::string& u : urls) {
@@ -150,6 +169,24 @@ TEST(a_second_visit_starts_with_them_only_when_all_are_there) {
   CHECK(!f.kept(kPack, third, pak) && third.held.empty());
 }
 
+// What a browser lacks is a few asks, never one a file, and only of what it lacks.
+TEST(hundreds_of_files_come_in_a_few_paks) {
+  Page p;
+  for (int i = 0; i < 380; i++)
+    p.add(std::to_string(i) + ".png", of("picture " + std::to_string(i)));
+  for (int i = 0; i < 130; i++) {
+    const gw::ListedFile& l = p.list.files[static_cast<size_t>(i) * 2];
+    p.browser[gw::file_url(l.sha)] = p.hub.at(gw::file_url(l.sha));
+  }
+  gw::Finer f(p.io());
+  gw::FileStore store;
+  Bytes pak;
+  f.start(kPack);
+  const gw::FinerNow now = run(f, store);
+  CHECK(now.state == gw::FinerState::whole && now.bytes == now.total && f.take(pak));
+  CHECK(names(pak).size() == 380 && p.fetched == 250 && p.paks == 5 && p.browser.size() == 380);
+}
+
 TEST(a_damaged_file_is_never_given) {
   Page p;
   p.add("a.png", of("first"));
@@ -178,7 +215,7 @@ TEST(a_damaged_file_is_never_given) {
 
 TEST(a_pack_with_none_and_a_map_change) {
   Page p;
-  p.status = 404;
+  p.status = 204;
   gw::Finer f(p.io());
   gw::FileStore store;
   f.start(kPack);

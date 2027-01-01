@@ -48,8 +48,14 @@ class QwSquadClient final : public SquadClient {
   std::string name_of(int i) const override {
     return present(i) ? info_get(c.userinfos[i], "name") : std::string();
   }
+  // In a free for all each is a side of his own, whatever team names the players' infos carry.
+  bool free_for_all() const {
+    return std::atoi(info_get(c.serverinfo, "deathmatch").c_str()) != 0 &&
+           std::atoi(info_get(c.serverinfo, "teamplay").c_str()) == 0;
+  }
   std::string team_of(int i) const override {
-    return present(i) ? info_get(c.userinfos[i], "team") : std::string();
+    if (!present(i)) return {};
+    return free_for_all() ? name_of(i) : info_get(c.userinfos[i], "team");
   }
   bool spectator(int i) const override {
     return present(i) && !info_get(c.userinfos[i], "*spectator").empty();
@@ -58,11 +64,6 @@ class QwSquadClient final : public SquadClient {
   // The side the server seated it on (a mod that picks sides writes it into the user info), else
   // the one it asked for.
   std::string team() const override {
-    // In a free for all each is a side of his own, whatever team names the players' infos carry.
-    if (!info_get(c.serverinfo, "deathmatch").empty() &&
-        std::atoi(info_get(c.serverinfo, "deathmatch").c_str()) != 0 &&
-        std::atoi(info_get(c.serverinfo, "teamplay").c_str()) == 0)
-      return c.cfg.name;
     const std::string seated = present(c.playernum) ? team_of(c.playernum) : std::string();
     return seated.empty() ? c.cfg.team : seated;
   }

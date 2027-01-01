@@ -7,7 +7,7 @@
 //
 //   /content/<plain pack's sha>.finer   the list (web/file_list.hpp), with a `more` line while the
 //                                       game is still making some; before the first is there, the
-//                                       wait answer (202, `ge-wait 1`); 404: there are none
+//                                       wait answer (202, `ge-wait 1`); 204: there are none
 //
 // THE GAME IS ASKED ON A THREAD OF THE HUB'S, never the pages': one pack at a time, the first time
 // a page asks for the list, and again every kFinerAgainS while there is more and somebody still

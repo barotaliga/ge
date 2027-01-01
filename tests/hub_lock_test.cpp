@@ -17,7 +17,9 @@
 #include "hub/content_files.hpp"
 #include "hub/http.hpp"
 #include "temp_dir.hpp"
+#include "vfs/pak.hpp"
 #include "web/file_list.hpp"
+#include "web/file_pak.hpp"
 #include "web/lock.hpp"
 
 using namespace ge::hub;
@@ -242,4 +244,30 @@ TEST(only_a_named_file_is_locked) {
   a.code = 404;
   lock.lock(a);
   CHECK(a.body == "a page");
+}
+
+TEST(each_file_of_a_pak_is_locked_alone) {
+  Lock lock;
+  std::string error;
+  CHECK(lock.open("", error));
+  const std::string other(64, 'd');
+  std::vector<uint8_t> pak;
+  CHECK(ge::vfs::write_pak({{ge::web::pak_name(kSha), {1, 2, 3}}, {ge::web::pak_name(other), {4}}},
+                           &pak, &error));
+  Answer a;
+  a.body.assign(pak.begin(), pak.end());
+  a.locks = {std::string(kSha), other};
+  lock.lock(a);
+  std::vector<uint8_t> sent(a.body.begin(), a.body.end());
+  std::vector<std::span<const uint8_t>> files;
+  CHECK_MSG(ge::web::split_pak(sent, a.locks, files, error), error);
+  std::vector<uint8_t> one(files[0].begin(), files[0].end());
+  ge::net::Key id, named;
+  CHECK(ge::web::locked_id(one, id) && ge::web::lock_id(kSha, named) && id == named);
+  std::span<uint8_t> plain;
+  CHECK(ge::web::open_locked(one, lock.key_of(id), plain) && plain.size() == 3 && plain[2] == 3);
+  // A body that is not the pak it says is never sent open.
+  a.locks.pop_back();
+  lock.lock(a);
+  CHECK(a.code == 503 && a.locks.empty());
 }

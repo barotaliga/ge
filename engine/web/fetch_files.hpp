@@ -3,9 +3,10 @@
 // not hold this session from the browser's own store when the browser kept it before (the Cache
 // Storage `browser_store()`, web/unlock.hpp, which a browser gives a secure page: https, or the
 // machine itself). What the store lacks comes from the hub: the whole pack when the store lacks
-// most of it, since one pack packs smaller than its files one by one, else each file it lacks by
-// its hash. Every file is checked against its hash before it is used or kept, so a damaged or stale
-// copy is never drawn from; the files from the hub are kept for the next visit.
+// most of it, since one pack packs smaller than its files one by one, else only the files it lacks,
+// in paks made for it (web/file_pak.hpp). Every file is checked against its hash before it is used
+// or kept, so a damaged or stale copy is never drawn from; the files from the hub are kept for the
+// next visit.
 //
 // A hub that is fetching the map itself says so (web/file_list.hpp's `ListWait`): the page asks
 // again each second, with the source and the bytes so far on the status line, for ten minutes at
