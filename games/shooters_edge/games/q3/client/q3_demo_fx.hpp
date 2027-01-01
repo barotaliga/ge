@@ -39,6 +39,8 @@ namespace shooters_edge::client {
 void q3_scene_fx(const Q3Scene& scene, DemoFx& fx);
 // The client module's `effects_frame`: `s`'s scene when the frame is Quake III's.
 void q3_effects_frame(const DemoState& s, DemoFx& fx);
+// The client module's `missiles_at`: the shots of `drawn`'s scene by their entities.
+void q3_missiles_at(const DemoState& drawn, std::span<Missile> missiles);
 
 // Whether `weapon` is one of Quake's or Quake II's worn in its slot (the server's `sv_wear`): its
 // shots, hits, blasts and lights are the shared effects' in every look, told as that game tells

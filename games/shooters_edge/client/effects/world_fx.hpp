@@ -469,6 +469,7 @@ struct FxState {
     bool nail = false;  // a nail (no rocket, grenade or glowing shot)
     bool grenade = false;
     bool plasma = false;  // a ball of plasma: what it burns where it lands
+    sh::Vec3f from{};     // where it was when `dir` was last read
   };
   std::unordered_map<int, Flight> flights, flights_next;
   // What flew where a frame ago, for the teleporters' water (world_fx_portals.cpp; world m).
