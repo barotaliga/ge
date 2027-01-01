@@ -281,6 +281,8 @@ FilesGate files_gate(const Site& site, const std::string& game) {
   if (f.state == FilesState::none) g.no_viewer = html_escape(f.why);
   return g;
 }
+// A Watch page whose TV node has not answered yet asks again this often.
+constexpr int kNodeWaitS = 3;
 constexpr const char* kOpening = "Opening the game's files...";
 
 // Why a hub of several games has no picture of `map` when its pack could not be made.
@@ -331,10 +333,13 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const HubNode* tv = poller_find(p, node);
   const std::string web = tv && tv->have ? status_key(tv->status, kWebPortKey) : std::string();
   std::string no_viewer;
+  MapGate gate;
   if (!tv || !tv->have) {
-    no_viewer =
-        "The hub has not heard from this broadcast's node, so it cannot show the "
-        "picture here.";
+    // A page opened as the broadcast starts: it asks again until the node has answered.
+    gate.state = MapWant::fetching;
+    gate.html =
+        "The hub has not heard from this broadcast's node yet. The picture starts when it answers.";
+    gate.refresh_s = kNodeWaitS;
   } else if (web.empty()) {
     no_viewer = "This broadcast takes no viewers in a browser; open it in the game instead.";
   }
@@ -344,10 +349,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const std::string title = source ? source->status.name : channel ? tv->status.name : "Broadcast";
   // The match's map: one the packs lack is fetched (map_backends.hpp) while the page waits; one in
   // a folder beside them (a fetched map) is handed on as its own pack after every pack.
-  MapGate gate;
   std::string map_pack, content;
   const std::string game = source && spec.game_of ? spec.game_of(source->status) : std::string();
-  if (source && no_viewer.empty() && (several_games(site) || (site.free() && spec.map_files)) &&
+  if (source && web.size() && (several_games(site) || (site.free() && spec.map_files)) &&
       viewer_built(site, spec)) {
     // Several games, or only free content: the match's map alone, from its own game's files.
     const std::string& map = source->status.map;
@@ -371,7 +375,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
       if (packed) content = content_path(pack.sha);
       if (!packed && gate.state != MapWant::fetching) no_viewer = no_map_words(map, pack);
     }
-  } else if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
+  } else if (source && web.size() && spec.map_files && viewer_built(site, spec) &&
              map_name_ok(source->status.map)) {
     const std::string& map = source->status.map;
     const std::vector<std::string> held = viewer_maps(site);

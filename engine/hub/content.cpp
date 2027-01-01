@@ -530,9 +530,12 @@ bool content_answer(std::string_view path, const Site& site, Answer& out, const 
     ContentPack pack;
     std::string why = "this hub makes no map's files";
     bool made = false;
-    if (spec != nullptr && m.size() > kList.size() && m.substr(m.size() - kList.size()) == kList &&
-        several_games(site) != game.empty()) {
-      m.remove_suffix(kList.size());
+    const bool list = m.size() > kList.size() && m.substr(m.size() - kList.size()) == kList;
+    if (list) m.remove_suffix(kList.size());
+    // A channel's page cannot say whose map its next recording is on: the one game that holds it.
+    if (list && spec != nullptr && several_games(site) && game.empty())
+      game = site.games->only_holding(m);
+    if (list && spec != nullptr && several_games(site) != game.empty()) {
       made = map_content(site, *spec, m, pack, why, game);
       // One it lacks: the game may fetch it (map_backends.hpp); the page asks again meanwhile.
       MapWanted w;

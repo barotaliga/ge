@@ -29,7 +29,9 @@ namespace {
 // once, when it comes before the game is ready.
 std::string sound_script() {
   constexpr int kRate = 48000;  // the synth's (audio/voice.hpp)
-  return "<script>(function(){var box=document.getElementById(\"sound\");if(!box)return;"
+  return "<script>(function(){var box=document.getElementById(\"sound\");"
+         // A page with no viewer on it (it says why, or waits) has nothing to be heard.
+         "if(!box||!window.Module)return;"
          "var b=document.getElementById(\"speaker\"),r=document.getElementById(\"volume\"),"
          "path=b.querySelector(\"path\"),v=80,off=false,woke=false;"
          "try{var k=localStorage.getItem(\"volume\");if(k!==null&&k>=0&&k<=100)v=+k;"
@@ -137,7 +139,8 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
          "function room(){var low=v.clientHeight<" +
          std::to_string(kLowPicture) +
          ";v.classList.toggle(\"low\",low);"
-         "Module.geRoom=low||top?0:.02+(k.offsetWidth+12)/Math.max(1,v.clientWidth);}"
+         "if(window.Module)Module.geRoom=low||top?0:.02+(k.offsetWidth+12)/"
+         "Math.max(1,v.clientWidth);}"
          "var see=new ResizeObserver(room);see.observe(v);see.observe(k);"
          "function wake(e){if(document.pointerLockElement==c)return;"
          // A thumb that plays is no hand that looks for a button, but at the picture's top.

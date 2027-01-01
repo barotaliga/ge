@@ -191,6 +191,7 @@ TEST(the_watch_page_says_why_there_is_no_picture) {
   CHECK(!has(a.body, "<canvas") && has(a.body, "takes no viewers in a browser"));
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.9:28000/2", 0, site, a));
   CHECK(!has(a.body, "<canvas") && has(a.body, "has not heard from this broadcast"));
+  CHECK(has(a.body, "http-equiv=\"refresh\""));  // and asks again until the node answers
   CHECK(watch_answer(sample(true), spec(), "/watch/nonsense", 0, site, a) && a.code == 404);
   CHECK(watch_answer(sample(true), spec(), "/watch/10.0.0.5:28000/x", 0, site, a) && a.code == 404);
   CHECK(!watch_answer(sample(true), spec(), "/demos", 0, site, a));

@@ -206,6 +206,18 @@ std::string Games::holding(std::string_view map) const {
   return "";
 }
 
+std::string Games::only_holding(std::string_view map) const {
+  std::string only;
+  for (const HubGame& g : games_) {
+    const GameFiles f = files(g.id);
+    if (!f.maps || !std::binary_search(f.maps->begin(), f.maps->end(), map, std::less<>()))
+      continue;
+    if (!only.empty()) return "";
+    only = g.id;
+  }
+  return only;
+}
+
 std::vector<const HubGame*> Games::offered(const Poller& p, const HubSpec& spec) const {
   std::vector<const HubGame*> out;
   for (size_t i = 0; i < games_.size(); i++) {

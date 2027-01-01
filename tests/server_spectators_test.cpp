@@ -3,19 +3,24 @@
 // 2 s delay. A spectator there from the start gets the whole match, no block sooner than the delay
 // after it closed, and plays it back to every player's view as the live server gave it; one who
 // comes late starts at the newest keyframe out and ends at the server's last views; one past
-// `sv_tvmaxviewers` is turned away with the reason. The settings are the server's cvars.
+// `sv_tvmaxviewers` is turned away with the reason. A browser is let in over TCP beside them. The
+// settings are the server's cvars.
 //
 // ge:summary Tests: spectators on the server's own TV, delayed, late, whole and turned away
 // ge:keywords test spectators server-tv sv_tvport sv_tvdelay sv_tvmaxviewers late-joiner playback
 // ge:skill replay net testing
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
 #include "console/cvar.hpp"
 #include "net/sim_network.hpp"
+#include "net/tcp_socket.hpp"
 #include "replay/stream.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
@@ -47,6 +52,55 @@ struct Spectator {
 };
 
 }  // namespace
+
+TEST(a_browser_watches_the_servers_own_tv_over_tcp) {
+  gn::SimNetwork net = gn::make_sim_network(5, gn::LinkConditions{});
+  gn::Transport game_port, tv_port;
+  gn::open_sim_transport(game_port, net, gn::sim_address(0, 27500));
+  gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27600));
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.tv_delay_s = 0;
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, sv::sample_game(), c, &game_port, nullptr, error), error);
+  if (!s.state) return;
+  sv::ServerTv t;
+  sv::server_tv_open(t, s, tv_port);
+  const auto key = [&](std::string_view k) {
+    for (const auto& [name, value] : tv::tv_host_status(t.host).keys)
+      if (name == k) return value;
+    return std::string();
+  };
+  CHECK(key(tv::kViewsKey) == "all" && key("web").empty());
+  if (!sv::server_tv_browsers(t, gn::loopback_v4(0), error)) {
+    std::printf("SKIP: no loopback TCP here: %s\n", error.c_str());
+    return;
+  }
+  const gn::Address at = t.web.listener.local;
+  CHECK(key("web") == std::to_string(at.port));
+  gn::TcpStream page;
+  CHECK(gn::tcp_connect(page, at, &error));
+  const std::string ask =
+      "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+      "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+  std::vector<uint8_t> in;
+  bool asked = false;
+  for (int i = 0; i < 3000 && in.empty(); i++) {
+    gn::tcp_pump(page);
+    if (!asked && !page.connecting) {
+      gn::tcp_send_bytes(page, reinterpret_cast<const uint8_t*>(ask.data()), ask.size());
+      asked = true;
+    }
+    sv::server_tv_frame(t, {}, 0);
+    gn::tcp_take_bytes(page, in);
+    if (in.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  CHECK(std::string(in.begin(), in.end()).find("101 Switching Protocols") != std::string::npos);
+  sv::server_tv_close(t, 0);
+  CHECK(t.web.links.empty() && t.host.web == nullptr && key("web").empty());
+  gn::tcp_close(page);
+}
 
 TEST(spectators_on_the_servers_own_tv_see_the_match_behind_its_delay) {
   gn::SimNetwork net = gn::make_sim_network(5, gn::LinkConditions{});

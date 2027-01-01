@@ -768,6 +768,10 @@ The page only asks. The viewer says each frame what is so and answers what was a
 (`engine/web/follow.hpp`): `page_following(name)`, `page_auto_track(state, names)`, `page_follow()`.
 One that says nothing (a match the visitor plays) has no button, and its names are only names.
 
+Of a live match there may be several broadcasts: one spectator's view, where there is nobody else to
+follow, and a server's own TV, which holds every player's (`docs/servers.md` § Spectators on the
+server). The server's card opens the second when a browser can watch it.
+
 ## The visitor's settings
 
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
