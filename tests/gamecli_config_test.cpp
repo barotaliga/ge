@@ -215,13 +215,17 @@ TEST(the_answer_is_the_games_own) {
   c.set_sink([](std::string_view) {});
   c.execute("fov 77", Source::code);
   write("../report.json", report_json(make_report(c)));
+  c.cvars().add({.name = "r_quality", .fallback = "5", .help = "How good the picture is."});
+  write("../catalog.txt", catalog_text(c.cvars()));
   const fs::path program = g_root / "toygame";
   std::ofstream(program) << "#!/bin/sh\n"
                             "grep '^cfg_report' \"$2\" | cut -d'\"' -f2 | while read -r f; do cp \""
                          << (g_root / "report.json").string()
                          << "\" \"$f\"; done\n"
                             "grep -q '^cfg_save \"duel\"' \"$2\" && echo 'fov 77' > \""
-                         << (g_root / "settings/duel.cfg").string() << "\"\nexit 0\n";
+                         << (g_root / "settings/duel.cfg").string() << "\"\ncp \""
+                         << (g_root / "catalog.txt").string() << "\" \""
+                         << (g_root / "settings" / kCatalogFile).string() << "\"\n";
   fs::permissions(program, fs::perms::owner_all);
   gc::Spec s = toy();
   s.window = "toygame";
@@ -231,6 +235,9 @@ TEST(the_answer_is_the_games_own) {
   const auto ask = [&](const std::vector<std::string>& args) {
     return gc::run(s, args, g_out, g_root.string());
   };
+  // A setting only the game knows, before the game was ever started.
+  CHECK(ask({"settings", "search", "picture"}) == 0);
+  CHECK_MSG(g_out.starts_with("r_quality"), g_out);
   CHECK_MSG(ask({"settings", "trace", "fov"}) == 0, g_out);
   CHECK_MSG(said("77") && !said("worked out"), g_out);
   CHECK_MSG(ask({"config", "save", "duel"}) == 0, g_out);

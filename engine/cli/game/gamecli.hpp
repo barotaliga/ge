@@ -211,9 +211,11 @@ struct Spec {
   void (*listen_words)(const Ctx& ctx, const HostAsk& ask,
                        std::vector<std::string>& words) = nullptr;
   // The window's command line for its SETTINGS REPORT: the whole start a player's own start makes,
-  // no window shown, then `console::answer_lines` on the file `ask`, then its end with nothing
-  // saved and no running mark held. What `config` and `settings trace` answer from, so they say
-  // what the game really ends up with; null: they work it out from the configs in the CLI.
+  // no window shown, then `console::answer_lines` on the file `ask`, then its end with no
+  // config saved and no running mark held; the catalog (console/catalog.hpp) is written, so the
+  // other commands know every setting of the game. What `config` and `settings trace` answer from,
+  // so they say what the game really ends up with; null: they work it out from the configs in the
+  // CLI.
   void (*report_words)(const Ctx& ctx, const std::string& ask,
                        std::vector<std::string>& words) = nullptr;
   // A hub's links (`link open`, hub/link.hpp): the window's command line to watch `address` as a

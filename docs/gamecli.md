@@ -168,7 +168,8 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   `Spec::report_words`: no window shown, the whole start the player's own start makes, then the lines of a file
   (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
   what set it, the configs read, the keys, the aliases, as JSON: `engine/console/report.hpp`), the `cfg_load` being
-  tried, and a second report. `--args="+set fov 110"` adds the command line the player starts with. For a game
+  tried, and a second report. It also writes the
+  catalog, so a player's first `settings search`, before the game was ever started, knows every setting. `--args="+set fov 110"` adds the command line the player starts with. For a game
   that gives no `report_words`, or whose program is not there, the CLI works it out from the files in the
   engine's order and says so in `note`.
 - **Nothing is lost by a change** (`player_config.hpp`). The file as it was is kept in `<state>/config-backups` (the

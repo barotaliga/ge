@@ -5,7 +5,7 @@
 // of its own, and the answer says so (`Asked::note`).
 //
 // ge:summary Asks the game what its settings end up as, by a report from its real start
-// ge:keywords gamecli ask_game Asked settings-report report_words effective-config
+// ge:keywords gamecli ask_game have_catalog_written Asked settings-report report_words effective-config
 // ge:skill agent-interface console
 // ge:test tests/gamecli_config_test.cpp
 #pragma once
@@ -29,6 +29,11 @@ struct Asked {
 // refused rather than worked out by the CLI (the lines write the game's files). The exit code of a
 // refusal already made, or 0.
 int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out);
+
+// The game asked once so that it writes its catalog (console/catalog.hpp), where a player's
+// commands find none: before its first start the CLI would know only the settings it links itself.
+// Says nothing when it cannot be.
+void have_catalog_written(Ctx& ctx);
 
 // `name` in quotes as a console line takes it.
 std::string quoted(const std::string& name);

@@ -125,6 +125,17 @@ int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
 
 std::string quoted(const std::string& name) { return "\"" + name + "\""; }
 
+void have_catalog_written(Ctx& ctx) {
+  const std::string program = window_path(ctx);
+  std::error_code ec;
+  if (ctx.spec.report_words == nullptr || ctx.spec.window[0] == '\0' || !fs::exists(program, ec))
+    return;
+  const std::string said = ctx.out;
+  Asked a;
+  ask_window(ctx, program, {}, a);
+  ctx.out = said;
+}
+
 int ask_game(Ctx& ctx, const std::vector<std::string>& lines, bool only_game, Asked& out) {
   if (!need_places(ctx)) return 1;
   const std::string program = window_path(ctx);

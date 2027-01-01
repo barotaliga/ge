@@ -15,6 +15,7 @@
 #include <utility>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/config_ask.hpp"
 #include "console/cfg.hpp"
 #include "core/replace_file.hpp"
 #include "core/running_mark.hpp"
@@ -42,6 +43,8 @@ bool load_player(Ctx& ctx, Player& p, bool run_config) {
   p.console->set_sink([](std::string_view) {});
   if (ctx.spec.add_cvars != nullptr) ctx.spec.add_cvars(*p.console);
   std::string text, error;
+  std::error_code ec;
+  if (!fs::exists(p.dir / con::kCatalogFile, ec)) have_catalog_written(ctx);
   if (read_text(p.dir / con::kCatalogFile, text)) {
     if (!con::read_catalog(text, p.catalog, error)) {
       refuse(ctx, 1, (p.dir / con::kCatalogFile).string() + ": " + error,
