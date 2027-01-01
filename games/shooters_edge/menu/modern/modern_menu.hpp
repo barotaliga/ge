@@ -23,7 +23,7 @@
 // ge:keywords modern-menu menu_modern modern-parts shared-tree search-page reset-page title_words
 // ge:keywords menu_advanced simple advanced
 // ge:skill ui console
-// ge:test tests/shooters_edge_menu_modern_test.cpp
+// ge:test tests/shooters_edge_menu_modern_test.cpp tests/shooters_edge_menu_search_test.cpp
 #pragma once
 
 #include <deque>
@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "shooters_edge/menu/modern/modern_parts.hpp"
+#include "ui/menu_search.hpp"
 
 namespace shooters_edge::menu {
 
@@ -45,6 +46,12 @@ inline constexpr std::string_view kResetPage = "reset";
 // Words as this menu writes them: each word's first letter large where the text is all in one case;
 // short names (LAN, FPS, BFG) and words with both cases stay.
 std::string title_words(std::string_view text);
+
+// The rows a search for `text` shows, best first, at most `kMostHits`: the engine's order, but a
+// row whose name or whose setting is exactly what was typed leads ("fov" is the view's, before the
+// weapon's own; "r_gamma" the brightness).
+inline constexpr size_t kMostHits = 12;
+std::vector<ge::ui::MenuHit> find_rows(const ge::ui::Menu& menu, std::string_view text);
 
 class ModernMenu {
  public:
@@ -58,8 +65,9 @@ class ModernMenu {
   bool stale(const Known& known) const;
   void clear();
 
-  // The search page's results for the words typed, when they have changed.
-  void refresh(ge::ui::Menu& menu);
+  // The search page's results for the words typed, when they have changed. `console`: whose
+  // synonyms find a row too (the loaded game's own spellings); may be null.
+  void refresh(ge::ui::Menu& menu, const ge::console::Console* console);
   // A press on a search's result (its row opened) or on the reset page (the page under it, or
   // every page, back to the defaults): true when it was one, and the menu wants a refresh.
   bool event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host);
@@ -68,6 +76,8 @@ class ModernMenu {
   std::string_view keep(std::string text);
   std::span<const Choice> titled(std::span<const Choice> choices);
   Entry restyled(Entry e);
+  // Each row's settings' synonyms in its words.
+  void name_rows(ge::ui::Menu& menu, const ge::console::Cvars& cvars);
 
   bool built_ = false;
   MenuTable table_;

@@ -425,8 +425,9 @@ bool load_server(Ctx& ctx, ServerSide& s) {
   if (!need_places(ctx)) return false;
   s.console->set_sink([](std::string_view) {});
   std::string error;
-  if (!server::server_configure(*s.console, {"--root=" + ctx.places.install}, s.config, s.cfg,
-                                *game, error)) {
+  std::vector<std::string> args = {"--root=" + ctx.places.install};
+  if (!ctx.places.keep.empty()) args.push_back("--keep=" + ctx.places.keep);
+  if (!server::server_configure(*s.console, args, s.config, s.cfg, *game, error)) {
     refuse(ctx, 1, "the server's settings do not read: " + error,
            "fix the line it names, then " + std::string(ctx.spec.cli) + " server settings");
     return false;
@@ -434,8 +435,11 @@ bool load_server(Ctx& ctx, ServerSide& s) {
   return true;
 }
 
+// The server.cfg `server set` writes: the one read last.
 fs::path server_cfg_path(const Ctx& ctx) {
-  return fs::path(ctx.places.install) / server_game(ctx)->base_dir / con::kServerFile;
+  const Places& p = ctx.places;
+  return fs::path(p.keep.empty() ? p.install : p.keep) / server_game(ctx)->base_dir /
+         con::kServerFile;
 }
 
 }  // namespace
@@ -658,8 +662,20 @@ int cmd_settings_import(Ctx& ctx) {
 int cmd_server_check(Ctx& ctx) {
   ServerSide s;
   if (!load_server(ctx, s)) return 1;
-  const fs::path file = ctx.words.empty() ? server_cfg_path(ctx) : fs::path(ctx.words[0]);
-  return check_files(ctx, *s.console, {file}, std::string(ctx.spec.cli) + " server check");
+  std::vector<fs::path> files;
+  if (!ctx.words.empty()) {
+    files = {fs::path(ctx.words[0])};
+  } else {
+    files = {server_cfg_path(ctx)};
+    // The one in the install is read too, before it; either may be missing.
+    const fs::path beside =
+        fs::path(ctx.places.install) / server_game(ctx)->base_dir / con::kServerFile;
+    if (beside != files[0] && fs::exists(beside)) {
+      if (!fs::exists(files[0])) files.clear();
+      files.insert(files.begin(), beside);
+    }
+  }
+  return check_files(ctx, *s.console, files, std::string(ctx.spec.cli) + " server check");
 }
 
 int cmd_server_format(Ctx& ctx) {

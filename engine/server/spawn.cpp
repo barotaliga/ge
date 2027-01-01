@@ -116,6 +116,8 @@ bool hosted_alive(const Hosted& h) { return h.pid > 0 && process_alive(h.pid); }
 std::vector<std::string> spawn_argv(const SpawnAsk& ask) {
   std::vector<std::string> argv = {ask.program};
   if (!ask.root.empty()) argv.push_back("--root=" + ask.root);
+  // Whole: the server runs in `root`.
+  if (!ask.keep.empty()) argv.push_back("--keep=" + fs::absolute(ask.keep).string());
   argv.push_back("--port=" + std::to_string(ask.port));
   argv.push_back("--for=" + core::num::to_string(ask.seconds));
   argv.push_back("--realtime");

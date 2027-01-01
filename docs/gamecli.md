@@ -89,7 +89,8 @@ player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SK
   refused. Without a catalog, an unknown name is kept and the answer says so.
 - **A server's settings** (`sv_` names, the game's rules) are refused by `settings set` and
   written by `server set` into the base game directory's `server.cfg`, the line that sets it
-  rewritten in place. `server settings` works them out exactly as the dedicated process does
+  rewritten in place (under `Places::keep`, when the game keeps what its servers write apart from
+  the install: both folders' files are read, that one last). `server settings` works them out exactly as the dedicated process does
   (`engine/server/config.hpp`'s layers, in this process) and says where each value came from. A
   CLI that serves several games names the one meant with `Spec::server_game_of`, and tells the
   dedicated program with `Spec::dedicated_words`.
@@ -152,7 +153,7 @@ what `join --reach` takes, and the answer's next step names the join for the fir
 
 - `host --dedicated` starts the game's dedicated server detached through the engine's launcher
   (`engine/server/spawn.hpp`: its own session, so it outlives the CLI and a closed terminal) with
-  `--root=<install> --port --for=0 --realtime` and the flags asked, a cfg file's lines handed over
+  `--root=<install> --port --for=0 --realtime` (`--keep=<Places::keep>` with them when there is one) and the flags asked, a cfg file's lines handed over
   with `--cfg=<file>`, its output in `<logs>/dedicated-<port>.log` (line-buffered, so the log
   reads as it runs). The CLI then asks it for its status for up to ten seconds and answers
   whether it serves, or with the end of its log when it died. With no `--port` it is the served

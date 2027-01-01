@@ -234,6 +234,14 @@ Every layer below 5 is read for EVERY game directory, not just the winning one, 
 search path grows a `find_all(name)` that lists each directory's copy in mount order. A file that
 is not there is skipped, as today.
 
+**A second folder (`--keep=<dir>`).** A game played from a folder of the player's own keeps what
+we write apart from their files. Everything the server writes under `<root>/<base>` (recordings,
+the accounts and `server.key`, the demo master's outbox, the players' own recordings, the console's
+history) goes under `<keep>/<base>` instead, and what the console writes by name (the ban file,
+the logs) under `<keep>`. Rows 3, 4 and 6 are read from both, the file under `--root` and then the
+one under `--keep`, which wins; `exec` and a profile look under `--keep` first. Without the flag
+nothing changes.
+
 **Where a value came from.** Every server cvar keeps the layer and the file and line that last
 set it. `ge server cfg [<prefix>]` (the binary's `--explain`) prints each value with its source and what it
 overrode:

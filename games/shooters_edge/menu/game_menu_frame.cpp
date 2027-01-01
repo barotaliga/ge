@@ -280,7 +280,7 @@ void GameMenu::update_page(const ui::MenuInput& real, bool escape, Host& host, d
       refresh_main(host);
     }
   }
-  modern_.refresh(main_);
+  modern_.refresh(main_, host.console);
   read_settings(main_, host);
   update_figure(in, host, dt);
   if (host.console != nullptr) {

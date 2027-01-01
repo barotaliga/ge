@@ -10,8 +10,10 @@
 #include <cctype>
 #include <cstdlib>
 
+#include "console/console.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/menu/films_page.hpp"
+#include "shooters_edge/menu/main_menu_internal.hpp"
 #include "shooters_edge/menu/modern/modern_rows.hpp"
 #include "ui/menu_search.hpp"
 
@@ -298,24 +300,66 @@ const MenuTable* ModernMenu::build(const MenuTable& game, const Known& known) {
   return &table_;
 }
 
-void ModernMenu::refresh(ge::ui::Menu& menu) {
+std::vector<ge::ui::MenuHit> find_rows(const ge::ui::Menu& menu, std::string_view text) {
+  std::string typed;
+  for (const char c : text) typed += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  while (typed.ends_with(' ')) typed.pop_back();
+  const auto whole = [&](const ge::ui::MenuHit& hit) {
+    const ge::ui::Item& row = *menu.page(hit.page)->find(hit.item);
+    std::string words = " " + row.text + " | " + row.words + " ";
+    for (char& c : words) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return words.starts_with(" " + typed + " |") ||
+           words.find(" " + typed + " ", words.find(" | ")) != std::string::npos;
+  };
+  std::vector<ge::ui::MenuHit> hits = ge::ui::search_menu(menu, text, 200);
+  // The foot is on every page: its rows count once, as the Settings page's.
+  std::erase_if(hits, [](const ge::ui::MenuHit& hit) {
+    return hit.item == kSearchPage ||
+           (hit.page != "options" && (hit.item == kResetPage || hit.item == "menu_advanced"));
+  });
+  std::ranges::stable_partition(hits, whole);
+  if (hits.size() > kMostHits) hits.resize(kMostHits);
+  return hits;
+}
+
+void ModernMenu::name_rows(ge::ui::Menu& menu, const ge::console::Cvars& cvars) {
+  const std::vector<ge::console::Synonym>& synonyms = cvars.synonyms();
+  for (const Entry& e : entries_) {
+    ge::ui::Page* page = menu.page(e.page);
+    ge::ui::Item* row = page != nullptr ? page->find(e.id) : nullptr;
+    if (row == nullptr) continue;
+    for (const std::string_view setting : detail::main_menu::settings_of(e)) {
+      const ge::console::Cvar* ours = cvars.find(setting);
+      if (ours == nullptr) continue;
+      for (const ge::console::Synonym& s : synonyms)
+        if (s.target == ours ||
+            std::ranges::any_of(s.parts, [ours](const auto& part) { return part.target == ours; }))
+          detail::main_menu::add_word(row->words, s.name);
+    }
+  }
+}
+
+void ModernMenu::refresh(ge::ui::Menu& menu, const ge::console::Console* console) {
   if (!built_ || menu.top().id != kSearchPage) return;
   ge::ui::Page& page = menu.top();
   page.searched = false;
   if (ge::ui::Page* reset = menu.page(kResetPage)) reset->searched = false;
   const ge::ui::Item* find = page.find("find");
   if (find == nullptr || find->entry == searched_) return;
+  if (console != nullptr) name_rows(menu, console->cvars());
   searched_ = find->entry;
   std::erase_if(page.items, [](const ge::ui::Item& it) { return it.id.starts_with("hit"); });
   hits_.clear();
-  constexpr size_t kMost = 12;
   auto at = std::ranges::find(page.items, std::string("find"), &ge::ui::Item::id) + 1;
-  for (const ge::ui::MenuHit& hit : ge::ui::search_menu(menu, searched_, kMost)) {
+  for (const ge::ui::MenuHit& hit : find_rows(menu, searched_)) {
     const ge::ui::Page* where = menu.page(hit.page);
     const ge::ui::Item* row = where != nullptr ? where->find(hit.item) : nullptr;
     if (row == nullptr) continue;
     ge::ui::Item it{.id = "hit" + std::to_string(hits_.size()), .text = row->text};
-    if (!where->title.empty()) it.text += " - " + where->title;
+    if (!where->title.empty()) {  // the page it is on in the values' column; pressed, it opens
+      it.kind = ItemKind::choice;
+      it.choices = {where->title};
+    }
     it.hint = hit.path;
     hits_.emplace_back(hit.page, hit.item);
     at = page.items.insert(at, std::move(it)) + 1;
@@ -325,7 +369,8 @@ void ModernMenu::refresh(ge::ui::Menu& menu) {
 }
 
 bool ModernMenu::event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& host) {
-  if (!built_ || e.kind != ge::ui::EventKind::activated) return false;
+  using ge::ui::EventKind;
+  if (!built_ || (e.kind != EventKind::activated && e.kind != EventKind::changed)) return false;
   if (e.page == kSearchPage && e.item.starts_with("hit")) {
     const auto n = static_cast<size_t>(std::atoi(e.item.c_str() + 3));
     if (n < hits_.size()) {
@@ -334,6 +379,7 @@ bool ModernMenu::event(const ge::ui::MenuEvent& e, ge::ui::Menu& menu, Host& hos
     }
     return true;
   }
+  if (e.kind != EventKind::activated) return false;
   if (e.page != kResetPage || (e.item != "page" && e.item != "all")) return false;
   const std::vector<std::string>& up = menu.stack();
   const std::string under = up.size() > 1 ? up[up.size() - 2] : std::string();

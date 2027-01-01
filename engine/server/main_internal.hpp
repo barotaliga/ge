@@ -230,7 +230,7 @@ struct ServerRun {
   std::string quit_reason;  // the words after the command, joined by single spaces
   std::string good_ip;      // `net_restart`: the last address that opened (good_port its port)
   std::string history_file;
-  std::filesystem::path game_dir;
+  std::filesystem::path game_dir;  // what the server writes: kept_dir of the base game
   // The commands file, the terminal and its editor (`terminal`, `edit_at`, `own_edit`, `edit_on`;
   // set as the loop starts).
   console::CommandsFile commands;

@@ -77,9 +77,11 @@ fs::path g_settings;  // the toy game's settings folder, set by each test
 fs::path g_series;    // a series' one config ("": none)
 fs::path g_own;       // the game's own config ("": none)
 fs::path g_first;     // a config read before them all ("": none)
+fs::path g_keep;      // where the servers keep what they write ("": the install)
 
 bool toy_locate(const gc::Ctx&, gc::Places& out, std::string&) {
   out.install = g_settings.parent_path().string();
+  out.keep = g_keep.string();
   out.settings = g_settings.string();
   out.series = g_series.string();
   out.own = g_own.string();
@@ -109,6 +111,7 @@ fs::path with_catalog(const char* name) {
   g_series.clear();
   g_own.clear();
   g_first.clear();
+  g_keep.clear();
   Cvars v;
   game_cvars(v);
   write(g_settings / kCatalogFile, catalog_text(v));
@@ -264,6 +267,21 @@ TEST(server_settings_and_set) {
             cfg);
   CHECK(run(s, {"server", "set", "sensitivity", "2"}, out) == 1);  // a player's, not the server's
   CHECK(run(s, {"server", "set", "sv_motd", "a\"b"}, out) == 2);
+  // The game keeps what its servers write in a folder of ours: the install's server.cfg is read and
+  // left alone, ours is written and wins, and a hosted server is told of it.
+  g_keep = root / "se";
+  CHECK_MSG(run(s, {"server", "set", "sv_hostname", "Kept"}, out) == 0, out);
+  CHECK(slurp(root / "base" / kServerFile) == cfg);
+  CHECK(slurp(g_keep / "base" / kServerFile) == "sv_hostname \"Kept\"\n");
+  CHECK(run(s, {"server", "settings", "sv_host", "--json"}, out) == 0);
+  CHECK(ge::core::read_flat(out, j, error, true));
+  CHECK(j["result.settings.0.value"].text == "Kept");
+  CHECK_MSG(run(s, {"server", "settings", "sv_motd"}, out) == 0 && out.find("\"hi\"") < out.size(),
+            out);
+  CHECK_MSG(run(s, {"server", "check"}, out) == 0 && out.find("set only") < out.size(), out);
+  s.server = "toy_server";
+  CHECK_MSG(run(s, {"host", "--dedicated", "--dry-run"}, out) == 0, out);
+  CHECK_MSG(out.find("--keep=" + fs::absolute(g_keep).string()) != std::string::npos, out);
   ge::test::clear_dir(root);
 }
 
