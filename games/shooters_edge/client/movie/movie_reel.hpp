@@ -21,6 +21,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -42,6 +43,7 @@
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"
 #include "shooters_edge/client/movie/movie_trace.hpp"
+#include "shooters_edge/client/movie/record_set.hpp"
 #include "shooters_edge/client/remix/remix.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "ui/draw.hpp"
@@ -63,7 +65,11 @@ struct ReelGame {
   const GameAdapter* adapter = nullptr;
   const ge::classic::look::Picture* picture = nullptr;
   const view::ViewSettings* hand = nullptr;  // the player's own held weapon's settings
-  std::vector<KnownGame> installed{};  // every game on this computer: who can be a film's guests
+  // How a level is set up empty (record_set.hpp). Null, as on a page that has no server: the
+  // levels came with the film, recorded already (`set_file`).
+  decltype(&client::record_set) record_set = nullptr;
+  // Every game on this computer, asked once: who can be a film's guests. Null: nobody.
+  std::function<std::vector<KnownGame>()> installed = nullptr;
 };
 
 // What the film's picture is drawn into.

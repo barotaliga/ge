@@ -11,7 +11,7 @@ A config is a text file of console lines: `name "value"`, `bind key "command"`, 
 to set something wins**. Changing and tracing one setting is `player-config.md`. Paks, textures, charsets, skins, sounds and where they go are `files.md`.
 
 Never work the order out by hand for one player: `secli config list --game=<game>` prints the files this game
-reads, in its order, those it does not read, and some it would read if they were there (not the game's own `config.id1.cfg`); `secli settings trace
+reads, in its order, those it does not read, and some it would read if they were there; `secli settings trace
 <name>` prints every line that set one setting. Both are the game's own answer. This page is for understanding it
 and for choosing where a thing belongs.
 
@@ -104,14 +104,34 @@ So a line in Quake's `autoexec.cfg` does not stay in Quake: `fov 90` or `bind F5
 quit. What is meant for one game needs one of these:
 
 - a **setting**: `secli settings set fov 120 --game=quake2 --one-game`, and no line for it in `autoexec.cfg`;
-- **keys, aliases or an `autoexec.cfg`** of one game: give that game its own config first. In its console `cfg_save_game`, or
-  from here a first line in it: `secli config bind F5 "cfg_load duel" --game=quake --file=<game>/settings/config.id1.cfg`. Tell the player what
-  that means: from then on what they change in that game stays there, and what they change elsewhere does not reach the
-  settings it has of its own.
+- **keys and aliases** of one game: `secli config bind F5 "cfg_load duel" --game=quake --one-game` (`config alias` the
+  same). It goes into that game's own config, which is made when there is none. Tell the player what that means: from then
+  on what they change in that game stays there, and what they change elsewhere does not reach the settings it has of its own;
+- an **`autoexec.cfg`** of one game: give that game its own config first, by such a key or by `cfg_save_game` in its console.
 
 `cfg_save_auto` says what quitting saves: `1` as above, `0` nothing (only `cfg_save` does), `2` always into the game's
 own config. A config for an occasion can begin with `cfg_save_auto 0` and the one that undoes it end with
 `cfg_save_auto 1`: quitting in between then keeps nothing of it.
+
+## Read and change a config where it lies
+
+`settings set` and `config bind` find the player's own config. For a file you name, a config by name, a server's or one
+the player sent, give its path; the game need not be there:
+
+```sh
+secli config get --path <data>/settings/duel.cfg                 # all it says, with the lines
+secli config set --path <data>/settings/duel.cfg fov 110 --dry-run   # fov: "120" -> "110"  line 2; writes nothing
+secli config remove --path <data>/settings/duel.cfg v_blend
+secli config set --path <data>/q1/id1/servers/27501.cfg --side=server --create --from=- <<'EOF'
+hostname "Friday duels"
+timelimit 10
+EOF
+```
+
+Only the named lines change: comments, the order and everything else stay. All the values are written or none. A line
+inside `scope q2 { }` is named `q2:fov`; a plain `fov` leaves it alone. This reads and changes the file, not the game:
+what the player ends up with is still `settings trace`'s answer. Writing a new config of many lines with comments, write
+the text file itself, then `secli settings check <path>`. The flags are in `player-config.md` § Any config file.
 
 ## Add a config
 
@@ -156,8 +176,8 @@ echo Duel setup on.
 Put both keys in that game's own config. Test with `secli config try duel` and `secli config try duel_off`. A match's ruleset may refuse some of it:
 `secli script help rulesets`.
 
-To undo a setup, delete the files you made (they are new, so no backup holds them) and `secli config restore <id>` the
-ones you changed; `secli config backups` has the ids.
+To undo a setup, delete the files you made and `secli config restore <id>` the
+ones you changed (the id of a file `secli` made takes it away again); `secli config backups` has the ids.
 
 ## How to divide it
 

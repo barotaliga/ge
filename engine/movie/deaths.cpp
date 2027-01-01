@@ -95,6 +95,9 @@ double die(Plan& plan, ActorTrack& a, const Direction& d, double t, double yaw,
   const Figure& f = *a.figure;
   Death x;
   x.from_s = t;
+  x.line = d.line;
+  if (d.away && d.facing.kind == Facing::Kind::toward)
+    x.by = plan.script.actor(d.facing.toward.name);
   x.how = d.dying == Dying::gibbed                                ? How::gibbed
           : d.dying == Dying::limp                                ? How::limp
           : d.dying == Dying::own && (f.limp || f.deaths.empty()) ? How::limp

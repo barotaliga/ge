@@ -200,7 +200,6 @@ const NetModule q1_net_module{
             .counts_unanswered = false,
             .rules_words = false,
             .weapon_model = false,
-            .net_graph = &q1_remote_net,
             .net_icon = &q1_remote_trouble,
             .each_frame = &q1_remote_console,
             .account_tag = &account_tag,

@@ -84,6 +84,9 @@ struct ClientConfig {
   // The packs for the game folder the level's system info names (a server's mod, known only once
   // its game state is here), put in `packs` before the proof is written; none: `packs` stands.
   std::function<void(std::string_view system_info, PackList& packs)> packs_for;
+  // The proof a server that checks packs waits for is sent by `client_prove` alone, not as the
+  // level is told: an owner that may fetch packs first would be put out for the ones it lacks.
+  bool prove_later = false;
 };
 
 struct ClientEvent {
@@ -140,6 +143,7 @@ struct ClientEnd {
 
   ServerStream<typename G::Records> stream;  // what the server sent
   int32_t server_id = 0;                     // the level's id, off its system info
+  bool proof_owed = false;                   // the level told waits for `client_prove`
   int32_t server_message = 0;                // the newest server message read
   int32_t last_packet_ms = 0;
 
@@ -202,6 +206,17 @@ void client_idle(ClientEnd<G>& end, int32_t now_ms);
 // A command to the server, sent with the next message and repeated until acknowledged.
 template <class G>
 void client_command(ClientEnd<G>& end, std::string_view text);
+// The proof owed for the level told (`ClientConfig::prove_later`), made of the packs held now.
+// Nothing when none is owed. No move may go before it: the server would put the player out.
+template <class G>
+void client_prove(ClientEnd<G>& end) {
+  if (!end.proof_owed) return;
+  end.proof_owed = false;
+  const std::string& system = end.stream.game.strings[size_t(kCsSystemInfo)];
+  if (end.config.packs_for) end.config.packs_for(system, end.config.packs);
+  client_command(end, pure_claim(packs_listed(end.config.packs, system),
+                                 end.stream.game.checksum_feed, end.server_id));
+}
 // Ask the server for the pack `name` ("baseq3/arena.pk3", from `q3_packs_missing`): its
 // blocks are acknowledged as they come, and an event says when it is whole or refused. One at
 // a time; once every pack is in, the command "donedl" asks for the level again.

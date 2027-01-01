@@ -57,14 +57,16 @@ BrowserGame browser_game(GameSearch& s, const SearchAsk& ask) {
   g.lan_first = how.lan_first;
   g.lan_last = how.lan_last;
   g.master_port = how.master_port;
-  g.shipped = s.ctx.spec.masters.shipped;
   g.id = how.shared_game;
-  g.servers_folder = shared_folder(s.ctx);
-  g.moves_lists = false;
   if (s.ctx.located) g.masters = s.ctx.places.masters;
   if (s.ctx.spec.spectate_words != nullptr)
     g.watch = [](const gn::ServerInfo&, const gn::Address& a) { return gn::to_string(a); };
   if (s.ctx.spec.browser_game != nullptr) s.ctx.spec.browser_game(s.ctx, g);
+  // Where the lists are is the CLI's to say, whatever the game's half filled: a game whose files
+  // this player has not added yet has no window's page to take them from.
+  g.shipped = s.ctx.spec.masters.shipped;
+  g.servers_folder = shared_folder(s.ctx);
+  g.moves_lists = false;
   const auto add = [&](const std::string& word, uint16_t port, auto&& take) {
     gn::Address a;
     std::string why;
