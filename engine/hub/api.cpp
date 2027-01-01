@@ -80,6 +80,7 @@ const char* const kPaths[] = {
     "/v1/masters",
     "/v1/demos",
     "/v1/demos/{sha256}",
+    "/v1/movies",
     "/v1/players/{name}",
     "/v1/matches",
     "/v1/matches/{id}",
