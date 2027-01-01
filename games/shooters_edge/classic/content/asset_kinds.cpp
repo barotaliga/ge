@@ -101,7 +101,7 @@ constexpr std::array kSecond = {
     FileKind{"maps", "the levels", "maps/", ".bsp", ".bsp, or a .pak of a map and its files",
              kMapMind},
     FileKind{"things", "what stands where in a map, in the place of its own list", "maps/", ".ent",
-             "text", "read by the server: on someone else's it changes nothing"},
+             "text", "read by the server, where its sv_entpath names the folder: sv_entpath maps"},
     FileKind{"player sounds", "a player figure's own voice", "players/", ".wav", kSound, ""},
     FileKind{"sounds", "every sound", "sound/", ".wav", kSound, kSoundMind},
     FileKind{"music", "the disc's tracks, 2 to 11", "music/", ".flac",

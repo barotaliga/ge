@@ -76,6 +76,7 @@ struct PackCheck {
   std::vector<std::string> configs;     // settings files, never installed
   std::vector<LeftOut> minds;           // taken, and what will look or sound wrong all the same
   std::vector<LeftOut> clashes;       // two of its files for one place: the one left out, the place
+  std::vector<std::string> skies;     // sky boxes, all six sides there, by the name they go under
   std::vector<std::string> charsets;  // pictures that look like letters under other names
   std::map<std::string, size_t> maps;  // how many are for one map of the game's alone
   size_t known = 0;                    // of `take`

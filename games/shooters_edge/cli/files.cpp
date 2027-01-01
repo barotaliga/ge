@@ -375,6 +375,9 @@ int cmd_which(gc::Ctx& ctx) {
   const std::string ending = dot == std::string::npos ? "" : asked.substr(dot);
   if (stem_of(asked) == asked && vfs::find(o.files.vfs, asked) != nullptr)
     return which_file(ctx, o, asked);
+  if (stem_of(asked) == asked && asked.starts_with("music/"))  // a track by its number
+    for (const char* e : {".flac", ".ogg", ".wav"})
+      if (vfs::find(o.files.vfs, asked + e) != nullptr) return which_file(ctx, o, asked + e);
   // A model or a sound by its file's name alone: the one place the game has of that name.
   if (stem_of(asked) == asked && !ending.empty())
     if (const auto named = content::places_named(o.files, asked); named.size() == 1)
@@ -393,9 +396,12 @@ int cmd_which(gc::Ctx& ctx) {
     const std::vector<std::string> like = names_like(o, stem_of(asked));
     if (like.size() == 1 && vfs::find(o.files.vfs, like[0]) != nullptr)
       return which_file(ctx, o, like[0]);
-    std::string why = std::string(o.game->what) + " has nothing named " + ctx.words[0];
+    std::string why = like.empty()
+                          ? std::string(o.game->what) + " has nothing named " + ctx.words[0]
+                          : ctx.words[0] + " is a part of more than one name";
+    if (like.size() == 1) why = "the whole name is";
     for (size_t i = 0; i < like.size() && i < 12; ++i)
-      why += (i == 0 ? "; it has " : ", ") + like[i];
+      why += (i > 0 ? ", " : like.size() == 1 ? " " : ": ") + like[i];
     if (like.size() > 12) why += " and " + std::to_string(like.size() - 12) + " more";
     return gc::refuse(ctx, 1, why,
                       like.empty() ? "secli files which " + o.word + " <part of a name>"
@@ -619,6 +625,7 @@ struct Looked {
   Opened o;
   content::PackAsk ask;
   content::PackCheck check;
+  std::map<std::string, std::vector<std::string>> played;  // its tracks, the maps each is heard on
 };
 
 bool look(gc::Ctx& ctx, const char* usage, Looked* l, int* exit) {
@@ -633,7 +640,15 @@ bool look(gc::Ctx& ctx, const char* usage, Looked* l, int* exit) {
   l->ask.letters = ctx.has("charset");
   l->ask.charset = ctx.flag("charset");
   std::string why;
-  if (content::check_pack(l->o.files, *l->o.game, l->ask, &l->check, &why)) return true;
+  if (content::check_pack(l->o.files, *l->o.game, l->ask, &l->check, &why)) {
+    std::map<std::string, std::vector<std::string>> all;
+    for (const content::PackEntry& e : l->check.take) {
+      if (!e.to.starts_with("music/")) continue;
+      if (all.empty()) all = content::music_of_maps(l->o.files, *l->o.game);
+      l->played[e.to] = all[e.to];
+    }
+    return true;
+  }
   *exit = gc::refuse(ctx, 1, l->ask.source + ": " + why, usage);
   return false;
 }
@@ -655,9 +670,11 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
                              {"known", json_bool(e.known)},
                              {"width", json_num(e.width)},
                              {"height", json_num(e.height)}}));
-  std::vector<std::string> maps;
+  std::vector<std::string> maps, tracks;
   maps.reserve(l.check.maps.size());
   for (const auto& [map, n] : l.check.maps) maps.push_back(map);
+  for (const auto& [track, on] : l.played)
+    tracks.push_back(json_obj({{"track", json_str(track)}, {"maps", strings(on)}}));
   return {{"game", json_str(l.o.game->id)},
           {"for_maps_alone", strings(maps)},
           {"source", json_str(l.ask.source)},
@@ -668,6 +685,8 @@ std::vector<std::pair<std::string, std::string>> check_json(const Looked& l) {
           {"left_out", left_json(l.check.left, "why")},
           {"will_look_wrong", left_json(l.check.minds, "why")},
           {"same_place", left_json(l.check.clashes, "place")},
+          {"skies", strings(l.check.skies)},
+          {"track_plays_on", json_arr(tracks)},
           {"charsets", strings(l.check.charsets)},
           {"settings_files", strings(l.check.configs)},
           {"read_first", strings(l.check.read_first)}};
@@ -713,6 +732,12 @@ std::string check_text(const Looked& l) {
        [&](size_t i) { return c.clashes[i].from + " -> " + c.clashes[i].why; });
   some("Put in, but it will not look or sound right:", c.minds.size(),
        [&](size_t i) { return c.minds[i].from + ": " + c.minds[i].why; });
+  for (const std::string& sky : c.skies)
+    text += l.o.game->id == "q3" || l.o.game->id == "rtcw"
+                ? "A sky: drawn on a map whose script names env/" + sky + "\n"
+                : "A sky: r_skyname " + sky + " draws it over every map\n";
+  for (const auto& [track, on] : l.played)
+    text += track + " is heard on " + (on.empty() ? "no map of the game's" : joined(on, 40)) + "\n";
   some("Left out:", c.left.size(), [&](size_t i) { return c.left[i].from + ": " + c.left[i].why; });
   some("Look like sets of letters (--charset=<name> uses one):", c.charsets.size(),
        [&](size_t i) { return c.charsets[i]; });
@@ -828,7 +853,11 @@ int cmd_add(gc::Ctx& ctx) {
   if (!others.empty())
     text +=
         "On these maps a picture for that map alone is drawn instead: " + joined(others, 40) + "\n";
-  text += "Textures show at the next map; letters and the status bar when the game starts.\n";
+  const auto any = [&](auto&& is) { return std::ranges::any_of(l.check.take, is); };
+  if (any([](const content::PackEntry& e) { return e.picture; }))
+    text += "Textures show at the next map; letters and the status bar when the game starts.\n";
+  if (any([](const content::PackEntry& e) { return !e.picture; }))
+    text += "Models, sounds, music and skies are read with the next map.\n";
   text += "To take it out: secli files remove " + l.o.word + " " + name + "\n";
   fields.emplace_back("done", json_bool(true));
   fields.emplace_back("files_written", strings(files));

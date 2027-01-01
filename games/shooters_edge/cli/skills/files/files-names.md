@@ -23,8 +23,8 @@ description: "The folders, file names and formats of every kind of replacement i
 - A mod or mission pack is a folder beside it (`Quake/hipnotic/`), and its files win over the game's while it is played.
   Files put in `id1` still show under a mod, where the mod has none of its own.
 - To use a game that is somewhere else, for one command: `--fs_basedir_q1=<the folder that holds id1>` (`_q2`, `_q3`, `_rtcw`); new files then
-  go in that folder's own `id1/`. To keep it: `secli games add`, or `fs_data_game` in the game's console with
-  `cfg_save`.
+  go in that folder's own `id1/`. To keep it: `secli games add`, which
+  says first what it would copy.
 
 ## What a pack is
 
@@ -70,8 +70,11 @@ written `#`.
 | Menu | `gfx/qplaque`, `gfx/ttl_main` | `pics/m_main_game` | `menu/art/fight_0` |
 | A model's skin | `textures/models/player_0` or `progs/player.mdl_0` | `players/male/grunt`, `models/monsters/soldier/skin` | `models/players/sarge/blue` |
 | Crosshair | `crosshairs/<name>`, then `crosshair_image <name>` in the console | the same | the same |
-| A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | `env/<name>rt` ... | in the map's own shader |
+| A sky | `env/<name>rt` and `lf ft bk up dn`, then `r_skyname <name>` | the same; under the map's own sky's name it needs no `r_skyname` | the pictures the map's own shader names |
 | A map's picture | `levelshots/dm3` | `levelshots/base1` | `levelshots/q3dm17` |
+
+The modern look paints a sky of its own over every map, until the map's sky is the user's: then theirs is the one drawn. A
+sky wants all six sides.
 
 Wolfenstein is as Quake III, with its own names: ask `secli files which wolfenstein <part of a name>`.
 
@@ -97,7 +100,7 @@ glows (on black). Each is optional; bumps and shine left out are made from the p
 | A player's voice | `sound/player/` | `players/male/death1.wav` | `sound/player/sarge/death1.wav` |
 | Music | `music/track02.flac` to `track11` | `music/track02.flac` to `track11` | `music/sonic1.wav` |
 | A map | `maps/dm3.bsp` | `maps/base1.bsp` | `maps/q3dm17.bsp` with `.aas` for bots |
-| A map's list of things | `maps/<map>.ent` | `maps/<map>.ent` | |
+| A map's list of things | `maps/<map>.ent` | `maps/<map>.ent`, with `sv_entpath maps` on the server | |
 | Coloured light | `maps/lits/<map>.lit` | in the map | in the map |
 | Names of places | `locs/<map>.loc` | | |
 | A film | | `video/ntro.cin` | `video/intro.roq` |

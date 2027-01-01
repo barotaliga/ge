@@ -200,6 +200,23 @@ TEST(letters_under_any_name_are_told_and_used_when_named) {
   CHECK(!q.ok);
 }
 
+// Six sides of one name are a sky, not six sets of letters.
+TEST(a_sky_is_told_by_its_six_sides) {
+  Quake q("ge_own_packs_sky");
+  std::vector<std::pair<std::string, Bytes>> sides;
+  for (const char* s : {"rt", "bk", "lf", "ft", "up", "dn"})
+    sides.emplace_back("Sunset/sunset_" + std::string(s) + ".tga", picture(256, 256));
+  const ct::PackCheck c = q.check(zip(q.root / "sky.zip", sides));
+  CHECK(q.ok && c.skies == std::vector<std::string>{"sunset"});
+  CHECK(c.charsets.empty() && c.known == 6);
+  CHECK(place(c, "sunset/sunset_rt.tga") == "env/sunset_rt.tga");
+  sides.pop_back();  // five are no sky
+  CHECK(q.check(zip(q.root / "five.zip", sides)).skies.empty());
+  write(q.root / "a.mp3", text("x"));
+  q.check(q.root / "a.mp3");
+  CHECK(!q.ok && q.why.find(".flac") != std::string::npos);
+}
+
 // A pack keeps what it likes in a picture's alpha: only a wall the game itself has holes in
 // (`{fence`) is open there.
 TEST(a_players_wall_is_solid_whatever_its_alpha) {

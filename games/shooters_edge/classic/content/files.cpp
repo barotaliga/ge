@@ -683,10 +683,24 @@ bool game_pack(const ge::vfs::Source& s) {
 bool stands_for_game_file(const SearchPath& path, std::string_view name) {
   const ge::vfs::FileRef* won = ge::vfs::find(path.vfs, name);
   if (won == nullptr || game_pack(path.vfs.sources[won->source])) return false;
-  std::optional<ge::vfs::FileRef> theirs = *won;
-  while (theirs && !game_pack(path.vfs.sources[theirs->source]))
-    theirs = ge::vfs::find_below(path.vfs, name, theirs->source);
-  if (!theirs) return false;
+  const auto theirs_of = [&](std::string_view file) {
+    const ge::vfs::FileRef* first = ge::vfs::find(path.vfs, file);
+    std::optional<ge::vfs::FileRef> at;
+    if (first != nullptr) at = *first;
+    while (at && !game_pack(path.vfs.sources[at->source]))
+      at = ge::vfs::find_below(path.vfs, file, at->source);
+    return at;
+  };
+  const std::optional<ge::vfs::FileRef> theirs = theirs_of(name);
+  if (!theirs) {
+    // A picture stands for the game's of another ending too: a .png over the packs' .tga.
+    constexpr std::array<std::string_view, 4> kPictures = {".png", ".tga", ".jpg", ".pcx"};
+    const size_t dot = std::min(name.rfind('.'), name.size());
+    return std::ranges::find(kPictures, name.substr(dot)) != kPictures.end() &&
+           std::ranges::any_of(kPictures, [&](std::string_view ending) {
+             return theirs_of(std::string(name.substr(0, dot)).append(ending)).has_value();
+           });
+  }
   if (theirs->size != won->size) return true;
   std::vector<uint8_t> a, b;
   std::string error;

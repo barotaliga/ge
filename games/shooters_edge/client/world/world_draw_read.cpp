@@ -178,8 +178,9 @@ void read_flat_sky(const SkyBoxFiles& found, std::span<const uint8_t> palette, b
 // map's sky is the one its server sends (`q2_sky`: the world's `sky`, else the server's own),
 // turned by its `skyaxis` and `skyrotate`. A map in a sky group (`skygroup`,
 // shooters_edge/classic/content/map_groups.hpp) draws the box named after its group in place of any
-// other.
-void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
+// other. True: the box drawn is the player's, by a name they gave or a picture of theirs in the
+// place of the game's.
+bool read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba::Scene& scene,
                   const look::Picture& picture, std::string_view map) {
   const bool typed = picture.sky_typed.for_map(map);
   std::string name = typed ? picture.sky_typed.name : picture.sky_name;
@@ -204,11 +205,14 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
     std::copy(picture.sky_typed.axis.begin(), picture.sky_typed.axis.end(), scene.sky_axis);
     scene.sky_rotate = picture.sky_typed.rotate;
   }
+  bool players = typed || !picture.sky_name.empty();
   if (files.groups && !typed)
     if (std::string group = ge::classic::content::group_of(files.groups->skies, map);
-        !group.empty())
+        !group.empty()) {
       name = std::move(group);
-  if (name.empty()) return;
+      players = true;
+    }
+  if (name.empty()) return false;
   scene.sky_box_name = ge::console::lower(name);
   GE_ZONE("world.sky_box");
   SkyBoxFiles found;
@@ -216,7 +220,7 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
   if (!sky_box_files(files, name, &found, &missing)) {
     ge::core::output::status("shooters_edge: the sky box " + name + " has no " + missing +
                              " picture under env/ or gfx/env/; the map's sky is drawn");
-    return;
+    return false;
   }
   std::array<ge::assets::Image, 6> pictures;
   for (size_t i = 0; i < 6; ++i) {
@@ -228,18 +232,21 @@ void read_sky_box(const SearchPath& files, std::span<const uint8_t> palette, ba:
       std::string line = "shooters_edge: " + at + " did not read";
       if (!why.empty()) line.append(" (").append(why).append(")");
       ge::core::output::status(line + "; the map's sky is drawn");
-      return;
+      return false;
     }
     pictures[i] = std::move(*img);
   }
   std::string why;
   if (!ba::build_sky_box(pictures, &scene, &why)) {
     ge::core::output::status("shooters_edge: " + why + "; the map's sky is drawn");
-    return;
+    return false;
   }
   read_flat_sky(found, palette, scene);
   ge::core::output::status("shooters_edge: the sky box " + name + " from " + found.paths[0] +
                            " and its five fellows");
+  return players || std::ranges::any_of(found.paths, [&](const std::string& at) {
+           return ge::classic::content::stands_for_game_file(files, at);
+         });
 }
 
 // The read's parts as load.read.* zones (the timedemo lab's load line splits load.read by them).
@@ -544,7 +551,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
                      map_palette);
   }
   part(3, 0.55f);  // the sky box, the rebake, the sky's style, a 46 map's materials
-  read_sky_box(files, map_palette, r->scene, picture, map.name);
+  r->players_sky = read_sky_box(files, map_palette, r->scene, picture, map.name);
   if (load.map_torches) r->torches = map_torches(r->scene.map);
   // r_light_sources and r_light_accents: the lights sorted by the sources the player sees, the
   // fill lights handed to theirs under 2, and the bright details' own glows (light_sources.hpp).
@@ -591,6 +598,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     error = "the map " + map.name + " cannot be drawn by its materials: " + error;
     return nullptr;
   }
+  if (r->materials) r->players_sky = materials_read_players_sky(*r->materials);
   bool known = true;
   // A painted sky holds its own land: one of ours stands round the map only where it is named.
   r->far_kind = ba::far_land_for(

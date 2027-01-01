@@ -28,6 +28,9 @@ The other file of this topic:
 
 ## Put a pack in
 
+If `secli files <game>` says the game is not added but the user has it: `secli games find <folder>` and `secli games add`
+(the topic `games`), or for one command `--fs_basedir_q3=<the folder that holds baseq3>` after it.
+
 The game comes first in every command: `quake` (QuakeWorld too), `quake2`, `quake3`, `wolfenstein`.
 
 ```sh
@@ -49,6 +52,8 @@ Read `check` before you add:
 | `known` near `files` | It is made for this game. Add it |
 | `known` is 0 | Another game's, or a charset under its own name (see below). Do not use `--anyway` to get past it |
 | some not known | Textures of other maps or of a mod. Harmless |
+| `skies` names some | A sky, all six sides there. See "A sky" |
+| `track_plays_on` | The maps each of its tracks is heard on: often more than the one the user named. Tell them |
 | `charsets` names some | Sets of letters. One of them is chosen with `--charset=<name>` |
 | `will_look_wrong` | Taken, but tell the user what it says: a model with fewer frames than the game's own, a skin that is missing, a looping sound that marks no loop |
 | `left_out` | Each with its reason: it does not read, or nothing says where it goes. Then name its place: `--as=sound/misc/hum` |
@@ -75,7 +80,24 @@ se -config /tmp/look.cfg +set fs_basegame q1 +set fs_enhance_auto 0 -mapstill dm
 
 `q1`, `q2`, `q3` or `rtcw` is the game. `-config` with a file of your own keeps the user's settings as they are, and
 `fs_enhance_auto 0` keeps the game from making upscaled graphics for a picture. Take one before and one after. It
-shows the map from where its makers point the camera, without letters or status bar.
+shows the map from where its makers point the camera, without letters or status bar, and under the map's own sky whatever
+`r_skyname` says.
+
+For the sky, the status bar or the weapon in the hand, play it from a file of commands, `/tmp/shot.cfg`:
+
+```
+map e1m1
+sleep 20
+screenshot look
+quit
+```
+
+```sh
+se -recipes -config /tmp/look.cfg +set fs_basegame q1 +set fs_enhance_auto 0 +set r_skyname sunset +exec /tmp/shot.cfg
+```
+
+The game says where the picture is; take it out of the user's folder when you have shown it. `sleep` is in seconds: a slow
+computer needs more.
 
 ## Any other thing: models, sounds, music, status bar, maps
 
@@ -96,14 +118,27 @@ which, and the words people use (`textures`, `charset`, `weapons`) work too.
 - **A file named as the game names it needs no `--as`.** `add` finds its place by its name alone if the game has just
   one of that name.
 - **Sounds and music** may be `.wav`, `.ogg` or `.flac`: `add` makes them what the game plays. An `.mp3` must be
-  turned into one of those first.
+  turned into one of those first: `ffmpeg -i in.mp3 out.wav`.
+- **One thing may have several sounds**, played in turn: `gunpain1` and `gunpain2` are both the gunner hurt. List the
+  sounds with a part of the name, and put the user's in each.
 - **A model** must be the game's own kind (`.mdl`, `.md2`, `.md3`) and have the same frames in the same order, or
   it stands still. Its skins come with it. `which` lists the pictures it is painted with.
 - **Music:** `secli files list <game> music` names each track and the maps it plays on, and with a map's name
-  after it, that map's. Quake and Quake II play tracks by number: `--as=music/track06`. Quake III plays its files by name.
+  after it, that map's. A track is the same on every map that plays it: one map of the game's own cannot have another. Quake and Quake II play tracks by number: `--as=music/track06`. Quake III plays its files by name.
 - **A whole player figure** (Quake II, Quake III) is a folder of its own, `players/<name>/` or
   `models/players/<name>/`. Put in, the player page of the menu lists it.
 - **A new map** goes in the same way, and is played with `map <name>` in the console.
+
+## A sky
+
+Six pictures, `<name>` and `rt lf ft bk up dn` (`sunset_rt.png` or `sunsetrt.png`). `add` knows them for a sky and puts
+them in. Under the name of a map's own sky (`secli files list quake2 skies`) they are drawn where that one was. In
+Quake, whose skies have no such pictures, and for one sky on every map in Quake II, name it: `r_skyname sunset`, and
+keep that in the user's config:
+
+```sh
+secli settings set r_skyname sunset --fs_basegame=q1 --one-game
+```
 
 ## Letters (a charset)
 

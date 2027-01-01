@@ -263,6 +263,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::set_bsp_trace(d, f.bsp, read.trace);          // r_raytrace's world, before the pipelines
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::Options first = look::world_options(in, {}, made);
+    first.pack_sky = first.pack_sky || f.players_sky;
     first.living = living_wanted(in, made);
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(first, f.scene));
@@ -427,6 +428,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
   f->sky = read->sky;
   f->night = read->night;
   f->sky_rows = read->sky_rows;
+  f->players_sky = read->players_sky;
   f->windows = std::move(read->windows);
   f->water_lit = read->water_lit;
   f->top_y = read->top_y;

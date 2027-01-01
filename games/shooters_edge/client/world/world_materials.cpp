@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/module/adapter_parts.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
@@ -136,6 +137,7 @@ struct MaterialsRead {
   std::vector<uint32_t> played;  // a texture of the map each, a bit a stage
   bool plays = false;            // something is played, or a fog is laid, over the modern frame
   bool own_sky = false, own_sun = false, has_portal = false;
+  bool players_sky = false;             // one of its pictures is the player's
   std::vector<ba::PlacedModel> models;  // the map's own, at rest
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
@@ -276,6 +278,21 @@ std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials
   return w.read->brush_fogs;
 }
 
+// Whether a picture of the sky `m` (its box's sides, its clouds) is the player's.
+static bool players_sky(const SearchPath& files, const br::Material& m) {
+  const auto theirs = [&](const std::string& name) {
+    return !name.empty() && !cc::theirs_of(files, name).empty() && cc::own_stands_in(files, name);
+  };
+  for (const std::string& box : {m.sky_outer, m.sky_inner})
+    for (const char* side : {"_rt", "_lf", "_ft", "_bk", "_up", "_dn"})
+      if (!box.empty() && theirs(box + side)) return true;
+  for (const br::Stage& stage : m.stages)
+    for (const br::Layer& layer : stage.layers)
+      for (const br::Picture& p : layer.frames)
+        if (p.kind == br::PictureKind::file && theirs(p.name)) return true;
+  return false;
+}
+
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
@@ -356,6 +373,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     if (i < map.textures.size() && (map.textures[i].portal || map.textures[i].fire))
       r.played[i] = 0;
     r.own_sky = r.own_sky || (r.played[i] != 0 && is_sky);
+    if (r.played[i] != 0 && is_sky && !r.players_sky) r.players_sky = players_sky(files, *m);
     r.has_portal = r.has_portal || (r.played[i] != 0 && m != nullptr && br::looked_through(*m));
   }
   if (const br::Sun* sun = br::map_sun(map, r.set.book)) {
@@ -537,6 +555,7 @@ bool materials_own_sky(const WorldMaterials& w) {
   return !w.engine_sky && materials_read_own_sky(*w.read);
 }
 bool materials_read_own_sky(const MaterialsRead& r) { return !r.classic && r.own_sky; }
+bool materials_read_players_sky(const MaterialsRead& r) { return r.own_sky && r.players_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
 

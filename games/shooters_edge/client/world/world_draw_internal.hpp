@@ -156,7 +156,10 @@ struct WorldDraw {  // NOLINT(clang-analyzer-optin.performance.Padding): fields 
   // A world made in the classic look: its extras (the modern look's water, lava, slime and flames,
   // hidden in the classic look) are made at the first frame that draws one (make_extras_late).
   bool extras_later = false;
-  bool sky_rows = false;     // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  bool sky_rows = false;  // its game keeps a table of its maps' skies (ClientModule::sky_rows)
+  // The map's sky is the player's (a box they named, or their pictures in place of the game's): it
+  // is drawn in the modern look too, whatever r_skies says.
+  bool players_sky = false;
   bool lent_specks = false;  // Quake's specks may fly in Quake II (WorldRead's)
   // A world made in the classic look: the modern frame's own passes that the classic frame never
   // runs (the cloud, the contact shade, the room probe, the far land) are made at the first frame
@@ -440,6 +443,7 @@ struct WorldRead {
   ba::Scene scene;
   ba::SkyPick own, classic, sky, night;  // WorldDraw's
   bool sky_rows = false;
+  bool players_sky = false;
   bool lent_specks = false;     // both paletted games' files are open: the specks are Quake's
   ge::bsp::WindowPlan windows;  // the map's, by its game's table (ClientModule::window_rows)
   double water_lit = 1;

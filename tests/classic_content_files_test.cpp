@@ -643,6 +643,9 @@ TEST(a_file_in_a_game_files_place_is_told_from_the_packs_own) {
   write(root / base / "maps" / "start.bsp", bytes_of("S"));  // the packs' own, unpacked
   write(root / base / "sound" / "new.wav", bytes_of("mine"));
   write_pack(root / "mod" / "pak1.pak", {{"sound/x.wav", bytes_of("LATER")}});
+  write_pack(root / base / "pak7.pak", {{"env/red_rt.tga", bytes_of("T")}});
+  write(root / base / "env" / "red_rt.png", bytes_of("P"));
+  write(root / base / "env" / "new_rt.png", bytes_of("P"));
   cc::SearchPath sp;
   std::string error;
   CHECK_MSG(cc::open_game_dir(root.string(), base, sp, error), error);
@@ -651,6 +654,9 @@ TEST(a_file_in_a_game_files_place_is_told_from_the_packs_own) {
   CHECK(!cc::stands_for_game_file(sp, "sound/new.wav"));  // in no file's place
   CHECK(!cc::stands_for_game_file(sp, "sound/x.wav"));    // a later pack of the game's own
   CHECK(!cc::stands_for_game_file(sp, "sound/none.wav"));
+  CHECK(cc::stands_for_game_file(sp, "env/red_rt.png"));  // over the packs' .tga
+  CHECK(!cc::stands_for_game_file(sp, "env/red_rt.tga"));
+  CHECK(!cc::stands_for_game_file(sp, "env/new_rt.png"));
   cc::SearchPath mod;
   CHECK_MSG(cc::open_game_dir(root.string(), "mod", mod, error), error);
   CHECK(cc::stands_for_game_file(mod, "sound/x.wav"));

@@ -165,6 +165,11 @@ bool open_source(const PackAsk& ask, vfs::SearchPath* out, std::string* error) {
              "and name that folder";
     return false;
   }
+  if (one_of(ending, {".mp3", ".opus", ".m4a", ".wma"})) {
+    *error = "the games play .wav, .ogg and .flac, not " + std::string(ending) +
+             ": make it one of those first";
+    return false;
+  }
   if (one_of(ending, {".png", ".tga",  ".jpg",    ".jpeg", ".wav", ".ogg", ".flac", ".loc", ".lit",
                       ".ent", ".mdl",  ".md2",    ".md3",  ".mdc", ".spr", ".sp2",  ".iqm", ".bsp",
                       ".aas", ".skin", ".shader", ".cin",  ".roq", ".lmp", ".pcx",  ".wal"}))
@@ -301,6 +306,7 @@ class Checker {
       names.push_back(is_picture(l.name) && safe_name(l.name) ? std::string(l.name) : "");
     take_wrappers_off(files_, known_, content_, names);
     for (size_t i = 0; i < listed.size(); ++i) one(listed[i], names[i]);
+    skies();
     if (!letters(error)) return false;
     if (!ask_.as.empty() && !placed(error)) return false;
     settle();
@@ -416,6 +422,31 @@ class Checker {
     return true;
   }
 
+  // Six square sides of one name are a sky, wherever they lay: they go in env/.
+  void skies() {
+    constexpr std::array<std::string_view, 6> kSides = {"rt", "bk", "lf", "ft", "up", "dn"};
+    std::map<std::string, std::map<std::string_view, size_t>> sets;
+    for (size_t i = 0; i < out_->take.size(); ++i) {
+      const PackEntry& e = out_->take[i];
+      const std::string_view stem = stem_of(e.from);
+      if (!is_picture(e.from) || e.width != e.height || file_of(stem).size() < 3) continue;
+      if (known_.contains(without_map_ending(stem_of(e.to)))) continue;
+      const auto side = std::ranges::find(kSides, stem.substr(stem.size() - 2));
+      if (side != kSides.end()) sets[std::string(stem.substr(0, stem.size() - 2))][*side] = i;
+    }
+    for (const auto& [base, sides] : sets) {
+      if (sides.size() != kSides.size()) continue;
+      std::string name(file_of(base));
+      for (const auto& [side, i] : sides) {
+        PackEntry& e = out_->take[i];
+        e.to = "env/" + name + std::string(side) + std::string(ending_of(e.to));
+        e.picture = false;
+      }
+      if (name.size() > 1 && name.ends_with('_')) name.pop_back();
+      out_->skies.push_back(std::move(name));
+    }
+  }
+
   // The picture asked for as the letters goes in their place; any other set is named.
   bool letters(std::string* error) {
     const std::string place(letters_place(content_));
@@ -423,6 +454,7 @@ class Checker {
     for (size_t i = 0; i < out_->take.size(); ++i) {
       const PackEntry& e = out_->take[i];
       if (!e.picture || e.width != e.height || e.width < 128) continue;
+      if (!ask_.as.empty()) continue;  // its place is said
       const std::string stem(stem_of(e.to));
       const bool other = stem.starts_with("textures/charsets/") ||
                          (!known_.contains(without_map_ending(stem)) &&
