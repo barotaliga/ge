@@ -172,13 +172,32 @@ bool node_carried(const HubNode& n) {
                      [](const auto& kv) { return kv.first == kSourceKey && !kv.second.empty(); });
 }
 
+namespace {
+// How good a broadcast is to open from a server's card: a browser's picture first, then a choice
+// of whom to follow.
+int worth_watching(const gn::Status& s) {
+  int worth = 0;
+  for (const auto& [k, v] : s.keys) {
+    if (k == "web" && !v.empty()) worth += 2;
+    if (k == kViewsKey && v == "all") worth += 1;
+  }
+  return worth;
+}
+}  // namespace
+
 void poller_attach_broadcasts(Poller& p) {
   for (HubNode& n : p.nodes) {
     std::erase_if(n.status.streams,
                   [](const gn::StatusStream& st) { return (st.flags & kStreamNamedByNode) != 0; });
   }
-  for (const HubNode& tv : p.nodes) {
-    if (!tv.have || tv.kind != gn::NodeKind::tv) continue;
+  std::vector<const HubNode*> nodes;
+  for (const HubNode& n : p.nodes)
+    if (n.have && n.kind == gn::NodeKind::tv) nodes.push_back(&n);
+  std::stable_sort(nodes.begin(), nodes.end(), [](const HubNode* a, const HubNode* b) {
+    return worth_watching(a->status) > worth_watching(b->status);
+  });
+  for (const HubNode* node : nodes) {
+    const HubNode& tv = *node;
     std::string source, viewers, delay;
     for (const auto& [k, v] : tv.status.keys) {
       if (k == kSourceKey) source = v;

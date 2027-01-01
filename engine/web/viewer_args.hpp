@@ -19,6 +19,9 @@
 //                     (`ws://h:p/play?to=...`, M56i5), the way in for a browser without
 //                     WebTransport; both may be given, to the same server, WebTransport first
 //   --cert=<hex>      with --join, the endpoint's certificate by its SHA-256 (64 hex digits)
+//   --preview         the game stands still on a map, drawn with the visitor's settings (the hub's
+//                     Settings page, hub/settings_preview.hpp); takes no keys and no mouse
+//   --map=<map>       with --preview, the map
 //   --pack=<url>      a content pack the world is drawn from, fetched; repeated, in mount order
 //   --game=<id>       which of the hub's games this is ("q2"), from a hub that shows several: the
 //                     viewer opens that game's own files and asks for its maps under its name
@@ -26,13 +29,15 @@
 //                     plain ones and these replace them as they come
 //   --speed=<x>       the demo's pace, 0..20 (1 by default)
 //
-// One of --demo, --run, --film, --tv, --play and --join is needed. A word the viewer does not know
-// is refused with its name, so a hub that hands a newer viewer's words to an older one says which.
+// One of --demo, --run, --film, --tv, --play, --join and --preview is needed. A word the viewer
+// does not know is refused with its name, so a hub that hands a newer viewer's words to an older
+// one says which.
 //
 // ge:summary The web viewer's arguments from the hub's page: the demo, the broadcast, a map to
 // ge:summary play, the packs
 // ge:keywords web viewer arguments module-arguments demo tv stream pack speed parse_viewer_args
 // ge:keywords film gesz guest_prefix guest-game mixed-games
+// ge:keywords preview settings-preview map
 // ge:keywords run input-log view watch-again game-id
 // ge:keywords play bots play-in-browser join join-ws cert webtransport server-certificate-hashes
 // ge:skill net
@@ -69,6 +74,8 @@ struct ViewerArgs {
   std::string join_ws;             // the forwarder's WebSocket URL to the same server ("": none)
   std::string join_to;             // the server they name (`to=`), "host:port"
   std::string cert;                // with `join`: the certificate's hash, 64 hex digits
+  bool preview = false;            // the settings' preview, on `map`
+  std::string map;                 // with `preview`
   std::vector<std::string> packs;  // the content packs' URLs, in mount order
   std::string game;                // the game's id ("": the page's hub shows one)
   bool finer = false;              // the pack's finer files wanted

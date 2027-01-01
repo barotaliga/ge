@@ -159,6 +159,7 @@
 #include "shooters_edge/client/window/manual.hpp"
 #include "shooters_edge/client/window/save_shot.hpp"
 #include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/client/window/settings_report.hpp"
 #include "shooters_edge/client/window/title.hpp"
 #include "shooters_edge/client/window/window_cvars.hpp"
 #include "shooters_edge/client/window/window_frame_gen.hpp"
@@ -446,11 +447,15 @@ int run_main(int argc, char** argv) {
   // controls_record, controls_play and the rest: before the + lines, which may play one.
   ge::platform::ControlsDeck deck(console, main_window::controls_host(early, stages));
   main_window::WindowFilmsPtr films = main_window::window_films(early, stages);  // movie_play ...
+  ge::render::add_speeds_cvar(console.cvars(), early.speeds);  // r_speeds: the frame's counters
+  if (!args.report.empty()) args.plus = cl::without_game_words(args.plus);
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
   cl::settle_settings(console.cvars(), chosen, data.folders);
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
   console.cvars().apply_latched();
+  if (!args.report.empty()) return cl::report_main(console, args.report);
+  const ge::core::RunningMark running = cl::hold_running_mark(console, series);
 
   // The HUD's type: the loaded classic game's glyph sheet writes its messages (hud/layout.hpp).
   const auto hud_look = [&] { return se::hud_style(cl::hud_art_of(files, classic_art, free_art)); };

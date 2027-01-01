@@ -12,7 +12,9 @@
 #include <cstdio>
 #include <string>
 
+#include "hub/controls.hpp"
 #include "hub/pages.hpp"
+#include "hub/settings_preview.hpp"
 
 namespace ge::hub {
 
@@ -70,7 +72,7 @@ nav a.on{color:var(--ink);background:var(--panel2)}
 main{max-width:var(--wide,1280px);margin:0 auto;padding:22px 16px}
 .busy{max-width:560px;margin:28px auto -20px;padding:0 16px;display:grid;grid-template-columns:minmax(0,auto) minmax(80px,1fr) 3em;
 gap:8px 12px;align-items:center;font-size:13px;color:var(--dim)}.busy[hidden]{display:none}.busy-row{display:contents}
-.busy-row b{font-weight:400;text-align:right}.busy progress{width:100%;height:4px;accent-color:var(--accent)}
+.busy-row b{font-weight:400;text-align:right}.busy progress{width:100%}
 footer{color:var(--dim);font-size:13px;padding:36px 16px;text-align:center}
 /* the games of a hub that shows several (games.cpp), a row under the bar */
 nav.games{gap:0 2px;padding:0 max(10px,calc(50vw - 630px));border-bottom:1px solid var(--line);
@@ -139,18 +141,22 @@ text-transform:uppercase;letter-spacing:.1em;border-bottom:1px solid var(--line)
 table.score tr:nth-child(even):not(.team) td{background:color-mix(in srgb,var(--panel2) 60%,transparent)}
 table.score td:first-child{border-radius:6px 0 0 6px}table.score td:last-child{border-radius:0 6px 6px 0}
 table.score td.own{box-shadow:inset -3px 0 var(--t)}
-table.score tr.on:not(.team) td:not(.own){background:rgba(255,255,255,.2)}
+table.score tr.on:not(.team) td{background:color-mix(in srgb,var(--ink) 20%,transparent)}
+/* a name to press (follow.cpp): the whole of its row, lit under the pointer */
+#live-score .can{cursor:pointer}table.score tr.can:not(.on):hover td{
+background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.who:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 tr.team td{font:700 17px var(--display);padding:5px 4px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .watchers{margin:6px 16px;color:var(--dim);font-size:13px}
 .act{display:flex;gap:8px;align-items:center;margin:12px 16px;flex-wrap:wrap}
-.btn,form.search button,.acct button{display:inline-block;padding:8px 14px;border-radius:10px;
+.btn,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){display:inline-block;padding:8px 14px;border-radius:10px;
 background:var(--panel2);color:var(--ink);border:1px solid var(--line);font:600 13px/1 var(--display);
 text-transform:uppercase;letter-spacing:.08em;cursor:pointer;white-space:nowrap}
 .btn:hover{text-decoration:none;border-color:var(--accent);color:var(--accent)}
-.btn.watch,.btn.play,form.search button,.acct button{background:var(--accent);color:var(--accent-ink);
+.btn.watch,.btn.play,form.search button:where(:not(.pick)),.acct button:where(:not(.pick)){background:var(--accent);color:var(--accent-ink);
 border-color:var(--accent);box-shadow:0 6px 18px -8px var(--accent)}
-.btn.watch:hover,.btn.play:hover,form.search button:hover,.acct button:hover{filter:brightness(1.08);
+.btn.watch:hover,.btn.play:hover,form.search button:where(:not(.pick)):hover,.acct button:where(:not(.pick)):hover{filter:brightness(1.08);
 color:var(--accent-ink)}
 .act .small{margin-left:auto;font-size:13px}
 .plays,.sizes{display:flex;gap:inherit}
@@ -172,10 +178,10 @@ color:var(--dim);overflow-wrap:anywhere}ul.empty .act{margin:10px 0 2px}
 margin:16px;overflow:hidden;box-shadow:var(--shadow)}.overlay table.score{margin-bottom:12px}
 /* the movies (movies.cpp) */
 .film .still{position:relative}.film .still .phase{position:absolute;right:10px;bottom:10px;color:#fff;background:rgba(0,0,0,.7)}
-.film .shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111;pointer-events:none}
-.film .plate{display:grid;place-items:center;padding:24px;box-sizing:border-box;color:#fff;font-weight:700;font-size:22px;text-align:center}.film h2{margin-top:12px}.film .meta{margin-bottom:14px}
+.film .shot,.filmpage>.shot{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#111;pointer-events:none}
+.film .plate,.filmpage>.plate{display:grid;place-items:center;padding:24px;box-sizing:border-box;color:#fff;font-weight:700;font-size:22px;text-align:center}.film h2{margin-top:12px}.film .meta{margin-bottom:14px}
 .filmpage>video{display:block;width:100%;max-height:78vh;background:#000;border-radius:var(--radius);margin:0 auto 18px}
-.filmpage>.stage{margin:0 0 18px}.filmpage>h2{font-size:26px;margin:0}.filmpage>.meta{margin:4px 0 14px}.filmpage .about{max-width:70ch;white-space:pre-line}.filmpage>.act{margin:14px 0 26px}
+.filmpage>.stage{margin:0 0 18px}.filmpage>.shot{max-height:78vh;object-fit:contain;border-radius:var(--radius)}.filmpage>h2{font-size:26px;margin:0}.filmpage>.meta{margin:4px 0 14px}.filmpage .about{max-width:70ch;white-space:pre-line}.filmpage>.act{margin:14px 0 26px}
 /* the lists: players, demos, numbers */
 table.players,table.demos{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);
 border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
@@ -191,9 +197,9 @@ details{color:var(--dim);font-size:13px}summary{cursor:pointer}
 border-radius:999px;background:color-mix(in srgb,var(--hot) 14%,transparent);color:var(--hot)}
 .pager{display:flex;gap:16px;margin:14px 0}
 form.search{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
-form.search input,form.search select,.acct input{font:inherit;padding:8px 12px;border-radius:10px;
-border:1px solid var(--line);background:var(--panel);color:var(--ink);min-width:0}
-form.search input:focus,form.search select:focus,.acct input:focus{outline:2px solid
+form.search input,.acct input:not([type=range],[type=checkbox]){font:inherit;padding:8px 12px;border-radius:10px;
+border:1px solid var(--rail);background:var(--field);color:var(--ink);min-width:0}
+form.search input:focus,.acct input:not([type=range],[type=checkbox]):focus{outline:2px solid
 color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px;border-color:var(--accent)}
 label.without{color:var(--dim);font-size:14px;align-self:center}
 main.stats h2,main.watch h2,main.radar h2{font-size:32px;line-height:1.05;margin:6px 0 6px}
@@ -245,7 +251,9 @@ padding:7px 8px;filter:drop-shadow(0 1px 2px #000)}
 margin-right:6px;filter:none}.tools .btn.open:hover{border-color:#fff}
 .tools .btn svg{display:block}.tools .glyph[aria-pressed=true]{color:#fff}
 .tools #ready[aria-pressed=false]{background:var(--accent);color:var(--accent-ink);filter:none}
-.tools .sound{gap:0}.tools .sound input{width:0;opacity:0;margin:0;transition:width .15s,opacity .15s}
+.tools .track{display:flex;align-items:center;gap:6px;opacity:.75}.tools .track[hidden]{display:none}
+.tools .track[aria-pressed=true]{opacity:1;background:rgba(255,255,255,.22)}.low .tools .track span{display:none}
+.tools .sound{gap:0}.tools .sound input{--accent:#fff;--rail:rgba(255,255,255,.35);--thumb:12px;width:0;opacity:0;margin:0;transition:width .15s,opacity .15s}
 .tools .sound:hover input,.tools .sound:focus-within input{width:76px;opacity:1;margin:0 8px 0 2px}
 /* the theatre: the picture as large as the window takes under the bar with its buttons, the panel in
    all that is left beside it and as high, the title below */
@@ -312,7 +320,7 @@ content-visibility:auto;contain-intrinsic-size:auto 22px}
 .theatre>aside{height:var(--pic,calc(100vh - 130px));overflow-y:auto;box-sizing:border-box;border-width:0 0 0 1px;
 border-radius:0;box-shadow:none}
 .sound{display:inline-flex;align-items:center;gap:6px}.sound[hidden]{display:none}
-.sound input{width:84px;accent-color:var(--accent)}.sound .wait{opacity:.55}
+.sound input{width:84px}.sound .wait{opacity:.55}
 ul.also{list-style:none;padding:0;margin:0;display:grid;gap:2px}
 ul.also li{padding:6px 8px;border-radius:8px}ul.also li:hover{background:var(--panel2)}
 ul.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;
@@ -335,17 +343,16 @@ ul.legend{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;padding:0}
 main.acct{max-width:640px}.acct form{display:grid;gap:12px;max-width:420px;margin:10px 0 22px;
 background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
 box-shadow:var(--shadow)}.acct label{display:grid;gap:5px;color:var(--dim);font-size:14px}
-.acct button{justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
+.acct button:where(:not(.pick)){justify-self:start}.acct :disabled{opacity:.5;cursor:not-allowed}
 .acct .code{font:700 34px var(--mono);letter-spacing:.14em;background:var(--panel);display:inline-block;
 padding:10px 18px;border-radius:12px;border:1px dashed var(--accent);color:var(--accent)}
 /* the visitor's settings */
 .prefs form{max-width:none}.prefs label{grid-template-columns:minmax(0,1fr) minmax(0,220px) 48px;align-items:center;
-gap:14px;color:var(--ink);font-size:15px}.prefs label small{display:block}.prefs input[type=checkbox]{justify-self:start;
-width:20px;height:20px}.prefs input,.prefs progress{accent-color:var(--accent)}.prefs input[type=range]{padding:0;width:100%}
-.prefs select{font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
-color:var(--ink);width:100%}.prefs output{font-variant-numeric:tabular-nums;text-align:right}.prefs .act{margin:12px 0}
-.prefs textarea{width:100%;font:13px/1.5 var(--mono);padding:12px;border-radius:12px;border:1px solid var(--line);
-background:var(--panel);color:var(--ink);resize:vertical}
+gap:14px;color:var(--ink);font-size:15px}.prefs label small{display:block}.prefs input[type=checkbox]{justify-self:start}
+.prefs input[type=range],.prefs .pick,.prefs select{width:100%}
+.prefs output{font-variant-numeric:tabular-nums;text-align:right}.prefs .act{margin:12px 0}
+.prefs textarea{width:100%;font:13px/1.5 var(--mono);padding:12px;border-radius:12px;border:1px solid var(--rail);
+background:var(--field);color:var(--ink);resize:vertical}
 /* a server's card opened over the page */
 .over{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;overflow:auto;
 background:rgba(0,0,0,.72)}.over .shut{position:absolute;inset:0;cursor:zoom-out}
@@ -359,7 +366,8 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 @media (max-width:900px){main.watch:has(aside .board),main.watch.theatre{grid-template-columns:1fr}
 .log .lines{height:340px}.theatre>aside{height:auto}}
 @media (max-width:700px){main.watch{grid-template-columns:1fr}#theatre{display:none}}
-@media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span{grid-column:1/-1}
+@media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span,.prefs .pick{grid-column:1/-1}
+.prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
 nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}
@@ -395,7 +403,7 @@ tr.skin td{background:var(--panel);color:var(--ink)}tr.skin a,tr.skin td.playing
 .filters.games{margin-bottom:10px}.skin .filters a{border-radius:0}
 .skin table.score td{border-radius:0!important}
 .card h2{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.card h2 .gl b{flex-wrap:nowrap}
-.skin input,.skin select,.skin button,.skin ul.empty li,.skin .none,.skin .tag{border-radius:0}
+.skin input:not([type=range]),.skin select,.skin button,.skin ul.empty li,.skin .none,.skin .tag{border-radius:0}
 .skin table.demos .gl b,.skin table.players td:first-child .gl b{flex-wrap:nowrap}
 @media (max-width:480px){.skin table.players .gl,.skin table.demos .gl{--gl:11px}}
 /* the scores over the map's picture (board.cpp): the sheet's unit is --u, whole half pixels when crisp */
@@ -413,12 +421,17 @@ min-height:calc(100cqw*var(--least,0))}
 .sheet img{image-rendering:var(--px)}
 .sheet .t{white-space:nowrap;line-height:0;--gl:calc(var(--u)*var(--h));transform-origin:0 0;
 transform:scaleX(calc(var(--w)/var(--h)))}
-/* the player the picture beside the scores follows (watch.cpp follow_script): the whole of his row,
+/* the player the picture beside the scores follows (follow.cpp): the whole of his row,
 --rx and --rw in the sheet's units, with the letters' own stretch taken out again */
 .sheet .t.on::before{content:"";position:absolute;z-index:-1;
 left:calc(var(--u)*(var(--rx) - var(--x))*var(--h)/var(--w));width:calc(var(--u)*var(--rw)*var(--h)/var(--w));
 box-sizing:border-box;top:-12%;bottom:-12%;
 background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sheet .t.can::after{content:"";position:absolute;
+left:calc(var(--u)*(var(--rx) - var(--x))*var(--h)/var(--w));width:calc(var(--u)*var(--rw)*var(--h)/var(--w));
+box-sizing:border-box;top:-12%;bottom:-12%}
+.sheet .t.can:hover::after{background:rgba(255,255,255,.12)}
+.sheet .t:focus-visible{outline:none}.sheet .t:focus-visible::after{box-shadow:inset 0 0 0 2px var(--accent)}
 .sheet .sh{filter:drop-shadow(calc(var(--gl)/8) calc(var(--gl)/8) 0 #000)}
 .sheet .gl,.sheet .gl b{display:inline-flex;flex-wrap:nowrap;max-width:none;line-height:1}
 .sheet .t .gl i{flex:none;margin-right:0;font-size:var(--gl)}.sheet .t .gl i.sp{width:1em}
@@ -426,6 +439,8 @@ background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)
   // Each byte's cell in a 16 x 16 sheet: column c % 16, row c / 16.
   static const std::string all = [] {
     std::string cells = css;
+    cells += controls_css();
+    cells += preview_css();
     for (int c = 0; c < 256; c++) {
       char rule[48];
       std::snprintf(rule, sizeof rule, ".g%02x{--gx:%d;--gy:%d}", c, -(c % 16), -(c / 16));

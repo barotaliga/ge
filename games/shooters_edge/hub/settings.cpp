@@ -11,11 +11,40 @@
 #include <utility>
 
 #include "hud/crosshair.hpp"
+#include "net/packet.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
+#include "shooters_edge/hub/installs.hpp"
+#include "shooters_edge/hub/plays.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/quality.hpp"
+#include "shooters_edge/net/shared_masters.hpp"
 
 namespace shooters_edge::hub {
+
+ge::hub::HubSpec plain_spec() {
+  ge::hub::HubSpec s;
+  s.game = "Shooter's Edge";
+  s.id = "shooters_edge";
+  s.protocol = ge::net::protocol_id("shooters_edge", 1);
+  s.http_port = 28080;
+  // Every game built in: its servers in its own protocol, the masters its install names, its files
+  // and maps (hub/plays.hpp).
+  s.plays = hub_plays();
+  for (const ge::hub::HubGame& g : s.plays) s.games.push_back(g.id);
+  // The masters every program shares: the player's servers folder and those each game ships, as
+  // the window's JOIN A GAME asks them.
+  s.data_folder = [] { return hub_data_folders().root; };
+  s.shipped = net::shipped_masters();
+  // This machine: a hosted match's and a dedicated server's ports (QuakeWorld's six, Quake II's,
+  // Quake III Arena's).
+  s.local_servers = "127.0.0.1:27500-27505 127.0.0.1:27910 127.0.0.1:27960";
+  return s;
+}
+
+const ge::hub::HubSpec& settings_spec() {
+  static const ge::hub::HubSpec spec = plain_spec();
+  return spec;
+}
 
 void fill_page_settings(ge::hub::HubSpec& s) {
   using Row = ge::hub::HubSetting;

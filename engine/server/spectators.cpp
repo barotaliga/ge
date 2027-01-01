@@ -28,8 +28,15 @@ void server_tv_open(ServerTv& t, const Server& s, net::Transport& transport) {
   if (!s.beat.config.masters.empty())
     tv::tv_host_list(t.host, s.beat.config.masters, s.beat.config.version,
                      uint64_t{c.seed} * 7919u + 12u);
+  t.host.every_view = true;
   t.on = true;
   t.error.clear();
+}
+
+bool server_tv_browsers(ServerTv& t, const net::Address& bind, std::string& error) {
+  if (!tv::tv_web_listen(t.web, bind, error)) return false;
+  t.host.web = &t.web;
+  return true;
 }
 
 bool server_tv_frame(ServerTv& t, std::span<const uint8_t> fresh, int64_t now_us) {
@@ -50,6 +57,11 @@ void server_tv_end(ServerTv& t) {
 void server_tv_close(ServerTv& t, int64_t now_us) {
   if (!t.on) return;
   tv::tv_host_unlist(t.host, now_us);
+  if (t.host.web != nullptr) {
+    tv::tv_web_flush(t.web);
+    tv::tv_web_close(t.web);
+    t.host.web = nullptr;
+  }
   t.on = false;
 }
 

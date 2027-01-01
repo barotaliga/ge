@@ -48,7 +48,7 @@ Stamp stamp_of(const fs::path& dir, const std::string& name,
             std::chrono::milliseconds(500))
             .count();
     out.words += file + " " + std::to_string(size) + " " +
-                 std::to_string(time.time_since_epoch().count()) + "\n";
+                 std::to_string(static_cast<long long>(time.time_since_epoch().count())) + "\n";
     out.newest_s = std::max(out.newest_s, at);
   };
   add(name);
@@ -131,7 +131,7 @@ std::map<std::string, LiveFilm> live_films(LiveFilms& l, const fs::path& dir,
       s.film = {};
       std::string error;
       if (!read_film(l, dir, name, stem, s, error))
-        said.push_back("movies: " + name + " is left out: " + error);
+        said.push_back(std::string("movies: ").append(name).append(" is left out: ").append(error));
       now = stamp_of(dir, name, s.beside);  // of the files it names now
       s.stamp = now.words;
       s.film.time_s = now.newest_s;

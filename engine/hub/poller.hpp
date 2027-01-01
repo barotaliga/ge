@@ -125,11 +125,14 @@ std::vector<std::string> poller_silent(Poller& p, const net::Address& bound);
 
 // The status key a TV node names the game server it broadcasts under (tv/net_link.hpp writes it).
 inline constexpr std::string_view kSourceKey = "source";
+// Said (`all`) by a broadcast of every player's view rather than one spectator's (the same file).
+inline constexpr std::string_view kViewsKey = "views";
 // A stream the hub added to a game server's record because a TV node's record names that server
 // as its source (`kSourceKey`): the server says nothing of the broadcast itself (a classic
 // server, or ours with a TV node watching it). Never on the wire; put back after every update.
 inline constexpr uint8_t kStreamNamedByNode = 0x80;
-// Every TV node's broadcast laid on the record of the server it names (`kStreamNamedByNode`),
+// Every TV node's broadcast laid on the record of the server it names (`kStreamNamedByNode`), the
+// best to watch first (a card opens the first: one a browser can watch, then one of every view),
 // those of the last call taken off first; `poller_update` calls it. A source on loopback or
 // "any" is the TV node's own host.
 void poller_attach_broadcasts(Poller& p);

@@ -8,7 +8,7 @@
 // two under one name (`night.ges` and `night.gesz`) the one written last is the film.
 //
 // ge:summary The hub's .ges and .gesz films: found, a .ges packed, read for title, game and map
-// ge:keywords hub movies films ges gesz live_films LiveFilm pack_film film-pack live-film
+// ge:keywords hub movies films ges gesz live_films pack_film film-pack live-film
 // ge:skill net movie
 // ge:test tests/hub_live_films_test.cpp
 #pragma once
