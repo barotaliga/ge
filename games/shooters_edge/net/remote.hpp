@@ -373,6 +373,9 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // Set while joined to a server that checks packs, so the game's files give only the loose files
   // such a server lets through (classic/content/files.hpp `SearchPath::pure`); null: not told.
   bool* pure_files = nullptr;
+  // True while the server joined is the one this window runs (the level a player started himself):
+  // whoever sets the rule is not held to it, so his own pictures show. Empty: never.
+  std::function<bool()> hosted_here;
   // The packs of `packs_from` such a server does not name passed over while it is joined, a flag a
   // source (vfs `shut_sources`; empty: all are read again). Null: the window reads them all.
   std::function<void(const std::vector<bool>& shut)> shut_packs;

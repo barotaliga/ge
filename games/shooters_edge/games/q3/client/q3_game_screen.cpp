@@ -139,6 +139,27 @@ void q3_board_of(const DemoState& ds, const Q3DemoView& view, hud::Q3BoardInput&
 
 namespace {
 
+// The crosshairs read so far forgotten: each is read again when next asked.
+void forget_crosshairs(Q3HudArt& art) {
+  for (char c = 'a'; c <= 'j'; c++) art.pictures.erase(std::string("gfx/2d/crosshair") + c);
+}
+
+// The player's own picture (`crosshair_image`) put in the crosshairs' place, or taken out of it.
+void players_crosshair_as(const ge::hud::CrosshairSettings& set, Q3HudArt& art) {
+  const ge::ui::Image none;
+  bool shown = false;
+  const ge::ui::Image* drawn = ge::hud::crosshair_picture(set, none, 1, {}, &shown).image;
+  const uint64_t of = drawn == &set.picture ? set.picture.revision : 0;
+  if (of == art.players_crosshair_of) return;
+  art.players_crosshair_of = of;
+  art.players_crosshair = {};
+  if (of != 0) {
+    const auto side = static_cast<float>(std::max(set.picture.width, set.picture.height));
+    art.players_crosshair = {.game = "player", .marks = {set.picture}, .density = side / 24};
+  }
+  forget_crosshairs(art);
+}
+
 // Quake III's own HUD draws its crosshair (q3_hud.hpp), as big and where the shared
 // crosshair_size, crosshair_x and crosshair_y say: 1 is its side of 24, the place in the field's
 // units, held inside the field.
@@ -150,6 +171,7 @@ void crosshair_as(const ge::hud::CrosshairSettings& set, hud::Q3HudSwitches& on,
   on.crosshair_size = std::clamp(static_cast<float>(set.size * 24), 1.0f, hud::kQ3FieldHeight);
   on.crosshair_x = inside(set.offset[0], hud::kQ3FieldWidth);
   on.crosshair_y = inside(set.offset[1], hud::kQ3FieldHeight);
+  players_crosshair_as(set, art);
   on.crosshair_styled = ge::hud::draws_crosshair_style(set);
   if (!on.crosshair_styled) return;
   art.crosshair_style.style = set.style;
@@ -180,7 +202,7 @@ void Q3GameScreen::pictures(const ClassicPictures& pics) {
       pics.crosshair.marks.size() != art.crosshair.marks.size()) {
     // Another game's crosshairs, or the packs' own again: each read again when next asked.
     art.crosshair = pics.crosshair;
-    for (char c = 'a'; c <= 'j'; c++) art.pictures.erase(std::string("gfx/2d/crosshair") + c);
+    forget_crosshairs(art);
   }
   if (cache == art.cache && pics.own_things == art.own_things) return;
   // Every picture read so far was read from the other source: read each again when next asked.

@@ -95,7 +95,8 @@ rtcw/main/
   then a loose file wins over a pack, and of two packs the later by name.
 - Several textures can share one picture: a text file `city4_1.link` that says `city4_2.png`.
 - New files are seen at the next map (or type `r_reload`).
-- A server that checks everyone's files (a pure server) shows only the game's own textures.
+- A server that checks everyone's files (a pure server) shows only the game's own textures. A game
+  you start yourself always shows yours.
 
 ## Bumps, shine and glow
 

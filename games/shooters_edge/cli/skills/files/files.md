@@ -206,8 +206,8 @@ secli upscale quake --out=quake-upscaled.pak    # the same graphics as a file, f
   everywhere, also under the `smackdown` ruleset. Changed **sounds**, **models** and **player
   skins** are another matter: many leagues forbid them, so do not add those for a user who plays matches without
   saying so. A changed **map** is refused by the server.
-- **Quake III, Wolfenstein**: a pure server (`sv_pure 1`, nearly all) shows only the game's own files. The user's textures
-  are back as soon as they leave. That is the server's rule; there is no way round it to offer.
+- **Quake III, Wolfenstein**: a pure server (`sv_pure 1`, nearly all) shows only the game's own files. The user's pictures
+  are back as soon as they leave, and a game they start themselves always shows them. That is the server's rule; there is no way round it to offer.
 - Textures that make walls plain or players glow are cheating on most servers even where nothing checks. Say so
   once if that is what the user asks for.
 - To give players new maps with their own textures and sounds on the user's own server, pack them with the map:

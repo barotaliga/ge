@@ -307,7 +307,8 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
 // packs alone and the loose files of its kinds.
 inline void hold_files(Remote& r, std::string_view system_info) {
   if (r.pure_files != nullptr)
-    *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1";
+    *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1" &&
+                    !(r.hosted_here && r.hosted_here());
   if (r.shut_packs && r.packs_from != nullptr)
     r.shut_packs(ge::gen3::packs_unlisted(*r.packs_from, system_info));
 }
