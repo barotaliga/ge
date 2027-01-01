@@ -41,11 +41,13 @@
 namespace ge::hub {
 
 struct StillsConfig {
-  std::string cache;                  // the folder the stills are kept in
-  std::string content;                // the game's content (HubStills' hooks read it)
-  int width = 960, height = 540;      // a still's size, and a card's
-  bool thread = true;                 // draw on a worker (false: only `make_waiting` draws)
-  int lacking_s = 60;                 // a map the content lacks, and finer letters, asked for again
+  std::string cache;              // the folder the stills are kept in
+  std::string content;            // the game's content (HubStills' hooks read it)
+  int width = 960, height = 540;  // a still's size, and a card's
+  bool thread = true;             // draw on a worker (false: only `make_waiting` draws)
+  int lacking_s = 60;             // a map the content lacks, and finer letters, asked for again
+  bool png = false;               // kept and sent without loss (pick_window.hpp), not as JPEG
+  std::shared_ptr<std::mutex> turn = {};  // held while one is drawn: two stores never draw at once
   std::vector<std::string> left_out;  // games this hub does not show: their content is never asked
 };
 
