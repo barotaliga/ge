@@ -93,3 +93,4 @@ Arguments are cvars set before the recipe (`+set recipe_server host:port`), read
 | `recipes/server-settings-change.cfg` | The same, the second row stepped once and the page read back (own servers only) |
 | `recipes/server-settings-owner.cfg` | A stock server with no match mod: the owner's rows dimmed, then turned with `recipe_password` over the remote console and read back (own servers only) |
 | `recipes/enhance-and-play.cfg` | A loaded install enhanced (`enhance` in the console; its end line in the dump), then `recipe_map` started from the cache; rerun until the run's end line shows (the run resumes from its journal) |
+| `recipes/menu-pages.cfg` | Every page of the modern menu and the ESCAPE page in a level, a picture and a listing each (`recipe_map=dm3 recipe_wait=10 r_quality=0 fs_enhance_auto=0 --timeout=400`) |
