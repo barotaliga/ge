@@ -12,6 +12,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -52,7 +54,31 @@ std::vector<double> bake(size_t workers) {
   return out;
 }
 
+// Destroyed after every static made while the program ran, the pool's threads among them: a bake
+// still covers its range then, on its caller's thread. What fails there fails the run.
+struct LastAct {
+  bool asked = false;
+  ~LastAct() {
+    if (!asked) return;
+    const std::thread::id here = std::this_thread::get_id();
+    std::atomic<size_t> done{0}, elsewhere{0};
+    parallel_bands(1000, 8, [&](size_t b, size_t e) {
+      done += e - b;
+      elsewhere += std::this_thread::get_id() != here;
+    });
+    if (done == 1000 && elsewhere == 0) return;
+    std::fputs("FAIL core_parallel_test: a bake as the program ended\n", stderr);
+    std::_Exit(1);
+  }
+} g_last_act;
+
 }  // namespace
+
+// The check itself is LastAct's, once every other static is gone.
+TEST(parallel_bake_after_the_pool_has_ended_covers_the_range) {
+  CHECK(bands_of(1000, 8).size() == 8);
+  g_last_act.asked = true;
+}
 
 TEST(parallel_bands_tile_the_range) {
   for (const size_t count : {size_t{0}, size_t{1}, size_t{5}, size_t{1000}}) {

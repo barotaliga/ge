@@ -34,11 +34,20 @@ struct FilmFigure {
   float walk = 90, run = 220;             // units a second
   float walk_frame = -1, run_frame = -1;  // a frame of that clip; -1: the clip of that name
   float attack_frame = -1;                // the same of what it does as it fires
-  float eyes = 22;                        // over its place, units
+  float eyes = 22;                        // over its place as it stands, units: its face
   int skin = 0;
   std::string idle{};       // the clip it stands in; "": the first `stand`
   bool upper_free = false;  // its body does one thing while its legs do another
 };
+
+// Where a figure's face is over its place, units. Measured on the model as it stands: a body's box
+// says nothing of one that stoops, lies or goes on four legs.
+struct FilmFace {
+  std::string_view figure;
+  float eyes;
+};
+// Its face in `faces`, else `other`.
+float film_eyes(std::span<const FilmFace> faces, std::string_view figure, float other);
 
 // Something fired from the hand.
 struct FilmShot {

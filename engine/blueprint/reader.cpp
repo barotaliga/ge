@@ -58,9 +58,10 @@ struct Bytes {
 }  // namespace
 
 const Reader& Reader::standard() {
-  static const std::unique_ptr<Reader> one = [] {
+  // Never destroyed: a background thread may still be reading as the program ends.
+  static const Reader* const one = [] {
     std::string error;
-    return from({kReaderWeights, kReaderWeights_size}, &error);
+    return from({kReaderWeights, kReaderWeights_size}, &error).release();
   }();
   return *one;
 }
