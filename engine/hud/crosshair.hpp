@@ -13,6 +13,18 @@
 // that keeps it readable on a bright wall. The caller asks `draws_crosshair_style` once it knows a
 // crosshair shows at all, and draws the style in place of `crosshair_picture`'s picture.
 //
+// ITS SHAPE, for the ten styles alone (a game's own picture stays as it is), with a change shown
+// at the next frame:
+//   - `crosshair_gap` opens it by so many pixels of a 1080-line screen, or closes it below 0: a
+//     cross's strokes, needles and a horizon stand further out, a ring and arcs grow, a dot opens
+//     into a ring, a chevron drops. Closed up, strokes meet in the middle and a dot there goes; a
+//     ring stays round its dot, and the lone dot and the chevron are as they were.
+//   - `crosshair_thickness` times its strokes' own. At 1 and over a stroke is an even number of
+//     pixels round the screen's middle; under 1 it may be one pixel (or three), and the whole
+//     crosshair then stands on the pixel right and below of the middle so that it stays even.
+//   - `crosshair_outline` times the dark rim's own; 0 takes the rim off.
+// All of it goes in a short code players share: `hud/crosshair_code.hpp`.
+//
 // ITS PLACE: `crosshair_x` and `crosshair_y` move it from the view's middle, right and down, in the
 // HUD's art pixels (a classic screen's pixel). A game may tint it further by its own shares of red,
 // green and blue (`shade`), or colour it by the player's health (`by_health`: white at full,
@@ -30,6 +42,7 @@
 // ge:summary size and opacity, the picture a screen draws
 // ge:keywords crosshair crosshair_color crosshair_size crosshair_alpha crosshair-style
 // ge:keywords r_crosshair reticle
+// ge:keywords crosshair_gap crosshair_thickness crosshair_outline rim
 // ge:keywords crosshair_image crosshair-picture read_image
 // ge:keywords palette-index crosshair_picture crosshair_x crosshair_y health-colour
 // ge:skill ui
@@ -50,15 +63,25 @@
 namespace ge::hud {
 
 inline constexpr int32_t kCrosshairStyles = 10;  // the highest `r_crosshair`
+inline constexpr double kCrosshairSizeLeast = 0.1, kCrosshairSizeMost = 9;  // crosshair_size
+inline constexpr double kCrosshairGapLeast = -20, kCrosshairGapMost = 40;   // crosshair_gap
+inline constexpr double kCrosshairThinnest = 0.25, kCrosshairThickest = 5;  // crosshair_thickness
+inline constexpr double kCrosshairOutlineMost = 5;                          // crosshair_outline
 
 struct CrosshairSettings {
   int32_t mark = 1;             // crosshair
   int32_t style = 0;            // r_crosshair (0: the game's own look)
   std::string colour;           // crosshair_color ("": the mark's own colours)
   double size = 1, alpha = 1;   // crosshair_size, crosshair_alpha
+  double gap = 0;               // crosshair_gap: px of a 1080-line screen, at size 1
+  double thickness = 1;         // crosshair_thickness: times the style's own
+  double outline = 1;           // crosshair_outline: times the rim's own (0: none)
   double offset[2] = {0, 0};    // crosshair_x, crosshair_y: art pixels right and down
   double shade[3] = {1, 1, 1};  // a game's own shares of red, green and blue (1: the colour's)
   bool by_health = false;       // a game's: the colour the player's health (crosshair_health)
+  // A game with colours of its own over the player's (`shade`, `by_health`) turns them off here
+  // through its own settings, when a shared crosshair is put on (`wear_crosshair`); empty: none.
+  std::function<void()> plain_colour;
   // The loaded game's own meaning of `crosshair` (docs/porting-games.md § One name, one meaning):
   // its number picks one of the game's own pictures (1..N). The game's layer
   // binds `crosshair` to `mark` and sets this; the caller hands picture `mark` as `own`.
@@ -73,8 +96,9 @@ struct CrosshairSettings {
 };
 
 // Registers crosshair, r_crosshair, crosshair_color, crosshair_size, crosshair_alpha,
-// crosshair_image, crosshair_x and crosshair_y over `s` (it must outlive `cvars`), each archived,
-// its default the value `s` holds now: a game sets its own first.
+// crosshair_gap, crosshair_thickness, crosshair_outline, crosshair_image, crosshair_x and
+// crosshair_y over `s` (it must outlive `cvars`), each archived, its default the value `s` holds
+// now: a game sets its own first.
 void add_crosshair_cvars(console::Cvars& cvars, CrosshairSettings& s);
 
 // The colour `text` names: one number an index into `palette` (256 RGB triples; empty: a grey of
@@ -103,9 +127,10 @@ bool draws_crosshair_style(const CrosshairSettings& s);
 std::string_view crosshair_style_name(int32_t style);
 
 // Draws `s.style` centred on (x, y) target px, for a screen whose short side is `lines` px (its
-// sizes are a 1080-line screen's), its light part `tint`, at `s.size` and `s.alpha`. Nothing for
-// style 0. The centre is taken to the nearest corner between pixels, a screen's middle when its
-// sides are even, so the straight strokes stay whole pixels wide.
+// sizes are a 1080-line screen's), its light part `tint`, at `s.size` and `s.alpha`, its gap,
+// thickness and outline `s`'s. Nothing for style 0. The centre is taken to the nearest corner
+// between pixels, a screen's middle when its sides are even, so the straight strokes stay whole
+// pixels wide.
 void draw_crosshair_style(ui::DrawList& dl, const CrosshairSettings& s, ui::Color tint, float x,
                           float y, float lines);
 
