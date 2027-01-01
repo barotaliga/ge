@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <charconv>
+#include <chrono>
+#include <cstdio>
 #include <map>
 #include <set>
 
@@ -30,6 +32,7 @@ constexpr size_t kMostName = 150;  // bytes of a file's or a folder's name
 constexpr size_t kMostText = 200;  // bytes of anything a site says of a match
 constexpr size_t kMostListed = 100'000;
 constexpr int kHubPage = 500, kHubPages = 200;
+constexpr int64_t kMostZip = int64_t{1} << 32;  // a larger one has a directory not read here
 
 char low(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 std::string lower(std::string_view s) {
@@ -389,6 +392,44 @@ bool read_files(std::string_view body, std::string_view list, std::string_view n
   return !out.empty();
 }
 
+// Where the last folder of `path` ends, past its '/'; 0 when it lies in none.
+size_t folders_end(std::string_view path) {
+  const size_t cut = path.rfind('/');
+  return cut == std::string_view::npos ? 0 : cut + 1;
+}
+
+// A page's words from the end of the tag `text` begins in to `end`.
+std::string page_text(std::string_view text, std::string_view end) {
+  text.remove_prefix(std::min(text.find('>'), text.size()));
+  if (!text.empty()) text.remove_prefix(1);
+  text = trimmed(text.substr(0, text.find(end)));
+  std::string out;
+  while (!text.empty()) {
+    static constexpr std::pair<std::string_view, char> kMarks[] = {
+        {"&amp;", '&'},  {"&lt;", '<'},    {"&gt;", '>'},
+        {"&quot;", '"'}, {"&#039;", '\''}, {"&#39;", '\''}};
+    const auto mark = std::find_if(std::begin(kMarks), std::end(kMarks),
+                                   [&](const auto& m) { return text.starts_with(m.first); });
+    const bool found = mark != std::end(kMarks);
+    const char c = found ? mark->second : text.front();
+    if (static_cast<unsigned char>(c) >= ' ' && c != 0x7f) out += c;
+    text.remove_prefix(found ? mark->first.size() : 1);
+  }
+  return out;
+}
+
+// "2011-01-22 15:02:46" as Unix seconds; 0 when it is none.
+int64_t page_time(const std::string& text) {
+  int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
+  if (std::sscanf(text.c_str(), "%4d-%2d-%2d %2d:%2d:%2d", &y, &mo, &d, &h, &mi, &s) < 5) return 0;
+  const std::chrono::year_month_day day{std::chrono::year(y),
+                                        std::chrono::month(static_cast<unsigned>(mo)),
+                                        std::chrono::day(static_cast<unsigned>(d))};
+  if (!day.ok()) return 0;
+  return int64_t{std::chrono::sys_days(day).time_since_epoch().count()} * 86400 + h * 3600 +
+         mi * 60 + s;
+}
+
 SiteRecording recording_of(const ListedFile& f, std::string url, bool blob) {
   SiteRecording one;
   one.url = std::move(url);
@@ -553,7 +594,78 @@ bool read_site_list(const RecordingSite& site, const SiteQuestion& asked, std::s
                                       (site.ref.empty() ? "HEAD" : net::url_escape(site.ref)) + "/";
   for (const ListedFile& f : files) {
     if (f.path.empty() || (!item && f.type != "blob") || !within(f.path, site.folder)) continue;
-    add_file(how, f.path, recording_of(f, base + net::url_escape(f.path), !item), out);
+    SiteRecording one = recording_of(f, base + net::url_escape(f.path), !item);
+    const std::string name = lower(f.path);
+    if (item && f.bytes > 0 &&
+        (name.ends_with(".tar") || (name.ends_with(".zip") && f.bytes >= kMostZip))) {
+      out.archives.push_back(
+          {one.url, f.path, one.facts.bytes, f.written_s, kListedByPage, one.sha1, false});
+      continue;
+    }
+    add_file(how, f.path, std::move(one), out);
+  }
+  return true;
+}
+
+std::string archive_page(const SiteArchive& archive) { return archive.url + '/'; }
+
+bool read_archive_page(const SiteArchive& archive, std::string_view body, const SiteReading& how,
+                       SiteListing& out, std::string& why) {
+  std::vector<ListedFile> files;
+  while (files.size() < kMostListed) {
+    const size_t at = body.find("<tr");
+    if (at == std::string_view::npos) break;
+    body.remove_prefix(at + 3);
+    std::string_view row = body.substr(0, body.find("<tr"));
+    const size_t link = row.find("<a ");
+    if (link == std::string_view::npos) continue;  // the heading, or a folder
+    row.remove_prefix(link);
+    ListedFile f;
+    f.path = swapped(page_text(row, "</a>"), '\\', '/');
+    // After the link: a picture's, when it was written, and its size.
+    std::string_view written, size;
+    for (size_t cell = row.find("<td"); cell != std::string_view::npos; cell = row.find("<td")) {
+      row.remove_prefix(cell + 3);
+      written = size;
+      size = row.substr(0, row.find("<td"));
+    }
+    f.written_s = page_time(page_text(written, "<"));
+    const std::string digits = page_text(size, "<");
+    std::from_chars(digits.data(), digits.data() + digits.size(), f.bytes);
+    if (f.bytes > 0 && !f.path.empty() && f.path.size() < 1024 && !f.path.ends_with('/'))
+      files.push_back(std::move(f));
+  }
+  if (files.empty()) {
+    why = "its page lists no files";
+    return false;
+  }
+  // The folders they all lie in tell nothing of any one of them, but for the last.
+  size_t shared = folders_end(files.front().path);
+  for (const ListedFile& f : files)
+    while (shared > 0 && f.path.compare(0, shared, files.front().path, 0, shared) != 0)
+      shared = folders_end(std::string_view(files.front().path).substr(0, shared - 1));
+  if (shared > 0) shared = folders_end(std::string_view(files.front().path).substr(0, shared - 1));
+  for (const ListedFile& f : files) {
+    if (out.recordings.size() >= kMostListed) break;
+    const std::string_view name = last_of(f.path);
+    SiteRecording one;
+    if (!vfs::named_as(name, how.endings)) {
+      for (size_t k = 0; k < how.archives.size() && one.opens < 0; k++)
+        if (lower(name).ends_with(lower(how.archives[k].ending))) one.opens = static_cast<int>(k);
+      if (one.opens < 0) continue;
+    }
+    // A member's own folders are one word in its address.
+    std::string path = net::url_escape(f.path);
+    for (size_t at = path.find('/'); at != std::string::npos; at = path.find('/', at))
+      path.replace(at, 1, "%2F");
+    one.url = one.facts.path = archive_page(archive) + path;
+    one.slow = true;
+    one.folder = folders_of(archive.path + '/' + f.path.substr(shared));
+    one.facts.name = file_name_of(name);
+    one.facts.bytes = static_cast<uint64_t>(f.bytes);
+    one.facts.written_s = f.written_s;
+    fill_by_name(one.facts, name, how);
+    out.recordings.push_back(std::move(one));
   }
   return true;
 }
@@ -596,7 +708,8 @@ void add_archived(const SiteArchive& archive, const std::vector<ArchivedRecordin
 std::string kept_at(const RecordingSite& site, const SiteRecording& r) {
   std::string out = site.keeps + '/';
   if (!r.folder.empty()) out += file_name_of(r.folder) + '/';
-  return out + r.facts.name;
+  if (r.opens < 0) return out + r.facts.name;
+  return out + file_name_of(r.facts.name.substr(0, r.facts.name.rfind('.')));
 }
 
 void part_names(std::vector<SiteRecording>& all) {

@@ -1061,6 +1061,13 @@ hub is asked over https first; one with a port that answers as no hub is tried a
   its directory alone (`vfs::list_zip_in`), and one recording is taken out of it by its own bytes. A
   game hands in the kinds of its own (`ArchiveKind`). Past 64 archives at one site the small ones are
   not looked into.
+- **An archive at an item that is no zip** (a `.tar`, or a zip of 4 GB and more) is listed by the
+  page archive.org makes for it, `download/<item>/<archive>/`, and what is in it fetched by itself
+  from below that address. A zip in it cannot be looked into first: it is a row under its own name,
+  and becomes the folder `<zip's name>/` with each of its recordings (`files_of`).
+- **Lists are kept** in the folder `NetRecordingsSetup::cache`, since such a page takes the site up to
+  a minute: an item's and a repository's for a day, a hub's and a relay's for ten minutes.
+  `ask_again` passes over them.
 - **A fetch** is one at a time, beside the game, and goes on while the page is closed. The file is
   `.part` until its size, the digest the site gives and its packing are right.
 - **Where it goes.** `net-demos/<site>/<folder>/<file>`, in letters every system takes. A hub's file is
@@ -1069,7 +1076,8 @@ hub is asked over https first; one with a port that answers as no hub is tried a
   is gone while it is there.
 
 `tests/replay_recording_site_test.cpp` holds the addresses, lists and names;
-`tests/replay_recordings_page_net_test.cpp` fetches from a server of its own. No test asks a site.
+`tests/replay_recordings_page_net_test.cpp` and `tests/replay_net_archive_test.cpp` fetch from a
+server of their own. No test asks a site.
 
 ## Timedemo (M85)
 

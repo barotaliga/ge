@@ -16,11 +16,18 @@
 // folder is the one the recording is in at the site, as one name; an archive's path stands before
 // the folders inside it; for a hub it is the server. The file has the site's own name for it; a
 // hub's, which has none, is named by when it was played (UTC), mode and map. A second one that
-// would get a name taken in the same list has eight digits of its own after it.
+// would get a name taken in the same list has eight digits of its own after it. An archive that
+// comes whole (below) is a folder by its own name, with its recordings in it.
+//
+// AN ARCHIVE AT AN ITEM is looked into where it lies when it is a zip. One that is none, or a zip
+// too large to have its directory read, is listed by a page of the site's own, and what is in it
+// fetched by itself. What is a zip there cannot be looked into first: it is a row under its own
+// name, and its recordings come out when it is here.
 //
 // ge:summary A site with recordings: its address read, its lists read, each recording's file named
 // ge:keywords demo_sources hub relay internet-archive github demo-list net-demos site address
 // ge:keywords demo_filenames read_site site_questions read_site_list demos-from-the-net
+// ge:keywords tar view-archive read_archive_page
 // ge:skill replay net
 // ge:test tests/replay_recording_site_test.cpp
 #pragma once
@@ -98,7 +105,11 @@ struct SiteRecording {
   int archive = -1;      // the kind of archive, in `SiteReading::archives`
   uint64_t archive_bytes = 0;
   ArchivedRecording inside;
+  // The file is an archive of this kind, and comes whole: it may have several recordings, or none.
+  int opens = -1;
+  bool slow = false;  // the site makes it while it is waited for: a minute may pass without a byte
 };
+constexpr int kListedByPage = -1;  // a SiteArchive's kind: `archive_page` lists it
 // An archive whose recordings are not known yet.
 struct SiteArchive {
   std::string url, path;  // its place at the site
@@ -123,6 +134,11 @@ std::vector<SiteQuestion> site_questions(const RecordingSite& site, const SiteRe
 // The answer's recordings after those in `out`. False with `why` when it is no list.
 bool read_site_list(const RecordingSite& site, const SiteQuestion& asked, std::string_view body,
                     const SiteReading& how, SiteListing& out, std::string& why);
+// The page that lists a `kListedByPage` archive, and its recordings after those in `out`. False
+// with `why` when it is no such page.
+std::string archive_page(const SiteArchive& archive);
+bool read_archive_page(const SiteArchive& archive, std::string_view body, const SiteReading& how,
+                       SiteListing& out, std::string& why);
 // An archive as one row, where its kind is a recording to the game; else nothing.
 void add_whole(const SiteArchive& archive, const SiteReading& how, SiteListing& out);
 // What `kind` found in `archive`, among the rest.
@@ -136,7 +152,7 @@ std::vector<std::string> relay_list_names(std::string_view body,
 
 // Recordings that would become the same file told apart: the first keeps its name.
 void part_names(std::vector<SiteRecording>& all);
-// `<site>/<folder>/<file>` of it, with '/' between.
+// `<site>/<folder>/<file>` of it, with '/' between; of an archive that comes whole, its folder.
 std::string kept_at(const RecordingSite& site, const SiteRecording& r);
 // A name as a file may have on every system.
 std::string file_name_of(std::string_view name);

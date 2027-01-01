@@ -4,8 +4,11 @@
 //   dm3 quad            the words anywhere: name, map, map's title, players, teams, server, mode,
 //                       date
 //   "red alert"         one text
+//   9 vs dr  "red alert" v blue
+//                       the two stood against each other (library_versus.hpp); best first
 //   -bots               leaves out what has it
 //   map:dm3             in that one place; also name: title: player: team: server: mode:
+//                       event: folder:
 //   30-12  30:12        the result, either way round, of two teams or of a duel's two players (or
 //                       that text anywhere)
 //   score:100           someone or some team had it; score:>100, score:<0, score:30-12
@@ -41,6 +44,10 @@ namespace ge::replay {
 struct RecordingHit {
   uint32_t row = 0;
   uint16_t fields = 0;  // where the words were found: a bit per RecordingField
+  // With an `A vs B` among the words, how well it says so, and the list is by it first:
+  // 1 whole names on two sides, 2 the file's name or folder says it, 3 that with more letters grown
+  // on to it, 4 parts of the names on two sides. 0: no such words.
+  uint8_t how = 0;
   bool in(RecordingField f) const { return (fields >> f & 1) != 0; }
 };
 
