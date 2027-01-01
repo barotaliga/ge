@@ -1,13 +1,15 @@
 // The WAV reader: walk the RIFF chunks once, keep `fmt `, `data`, `smpl`, `cue ` and the
 // labelled text in `LIST` `adtl`, then decode the data to mono floats and settle the loop.
 //
-// ge:summary The WAV reader: RIFF chunks, PCM 8/16 and float decoded to mono, the loop settled
-// ge:keywords wav riff chunk fmt data smpl cue ltxt adtl decode downmix loop read_wav
+// ge:summary The WAV reader: RIFF chunks, PCM and float decoded to mono, the loop settled
+// ge:keywords wav riff chunk fmt data smpl cue ltxt adtl decode downmix loop read_wav find_wav
 // ge:skill audio
 // ge:test tests/audio_pcm_test.cpp
 #include "audio/pcm.hpp"
 
 #include <cstring>
+
+#include "audio/wav_layout.hpp"
 
 namespace ge::audio {
 
@@ -35,7 +37,8 @@ constexpr uint16_t kFormatExtensible = 0xFFFE;
 
 }  // namespace
 
-bool read_wav(std::span<const uint8_t> b, std::string_view where, Pcm* out, std::string* error) {
+bool find_wav(std::span<const uint8_t> b, std::string_view where, WavLayout* out,
+              std::string* error) {
   const char* kNotWav = "check the file is a RIFF WAVE file (not compressed audio renamed .wav)";
   if (b.size() < 12 || !is(b.data(), "RIFF") || !is(b.data() + 8, "WAVE")) {
     return fail(error, where, "not a RIFF WAVE header", 0, kNotWav);
@@ -107,11 +110,14 @@ bool read_wav(std::span<const uint8_t> b, std::string_view where, Pcm* out, std:
   const bool pcm8 = format == kFormatPcm && bits == 8;
   const bool pcm16 = format == kFormatPcm && bits == 16;
   const bool float32 = format == kFormatFloat && bits == 32;
-  if (!pcm8 && !pcm16 && !float32) {
+  const bool pcm24 = format == kFormatPcm && bits == 24;
+  const bool pcm32 = format == kFormatPcm && bits == 32;
+  if (!pcm8 && !pcm16 && !pcm24 && !pcm32 && !float32) {
     return fail(error, where,
                 "unsupported sample format " + std::to_string(format) + " at " +
                     std::to_string(bits) + " bits",
-                fmt_at, "convert it to 16-bit PCM (8-bit PCM and 32-bit float also read)");
+                fmt_at,
+                "convert it to 16-bit PCM (8, 24 and 32-bit PCM and 32-bit float also read)");
   }
   if (channels < 1 || rate < 1) {
     return fail(
@@ -122,27 +128,17 @@ bool read_wav(std::span<const uint8_t> b, std::string_view where, Pcm* out, std:
   const size_t width = static_cast<size_t>(bits / 8);
   const size_t frame_bytes = width * static_cast<size_t>(channels);
   const size_t frames = data_size / frame_bytes;
-  Pcm pcm;
-  pcm.rate = rate;
-  pcm.samples.resize(frames);
-  const float mix = 1.0f / static_cast<float>(channels);
-  for (size_t f = 0; f < frames; f++) {
-    const uint8_t* s = data + f * frame_bytes;
-    float sum = 0;
-    for (int ch = 0; ch < channels; ch++, s += width) {
-      if (pcm8) {
-        sum += static_cast<float>(static_cast<int>(s[0]) - 128) * (1.0f / 128);
-      } else if (pcm16) {
-        sum += static_cast<float>(static_cast<int16_t>(u16(s))) * (1.0f / 32768);
-      } else {
-        const uint32_t bitsof = u32(s);
-        float v;
-        std::memcpy(&v, &bitsof, 4);
-        sum += v != v ? 0 : v < -1 ? -1 : v > 1 ? 1 : v;
-      }
-    }
-    pcm.samples[f] = channels == 1 ? sum : sum * mix;
-  }
+  WavLayout w;
+  w.kind = pcm8    ? WavLayout::Kind::pcm8
+           : pcm16 ? WavLayout::Kind::pcm16
+           : pcm24 ? WavLayout::Kind::pcm24
+           : pcm32 ? WavLayout::Kind::pcm32
+                   : WavLayout::Kind::float32;
+  w.rate = rate;
+  w.channels = channels;
+  w.width = static_cast<int>(width);
+  w.frames = static_cast<int64_t>(frames);
+  w.data = data;
   // The loop, by the order the header states.
   const int64_t n = static_cast<int64_t>(frames);
   int64_t start = -1, end = n;
@@ -159,9 +155,29 @@ bool read_wav(std::span<const uint8_t> b, std::string_view where, Pcm* out, std:
   if (start >= 0) {
     if (end > n) end = n;
     if (start < end) {
-      pcm.loop_start = start;
-      pcm.loop_end = end;
+      w.loop_start = start;
+      w.loop_end = end;
     }
+  }
+  *out = w;
+  return true;
+}
+
+bool read_wav(std::span<const uint8_t> bytes, std::string_view where, Pcm* out,
+              std::string* error) {
+  WavLayout w;
+  if (!find_wav(bytes, where, &w, error)) return false;
+  Pcm pcm;
+  pcm.rate = w.rate;
+  pcm.loop_start = w.loop_start;
+  pcm.loop_end = w.loop_end;
+  pcm.samples.resize(static_cast<size_t>(w.frames));
+  const float mix = 1.0f / static_cast<float>(w.channels);
+  int64_t at = 0;
+  for (float& x : pcm.samples) {
+    float sum = 0;
+    for (int ch = 0; ch < w.channels; ch++) sum += w.sample(at++);
+    x = w.channels == 1 ? sum : sum * mix;
   }
   *out = std::move(pcm);
   return true;

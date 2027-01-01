@@ -188,6 +188,7 @@ and another did not is on in its own game and off in the others
 
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
+| Its sounds and soundtrack as FLAC, OGG or MP3 (M240) | `engine/audio/sound_file.hpp`, `engine/audio/music.hpp`, `vfs::find_any` | its sounds opened through the reader, by every name one may be kept under | `audio_sound_file_test`, `audio_music_test` | on |
 | Its master servers, shared by every program (M155) | `net/shared_masters.hpp` | `ServerAsks::shipped` (a table in its `defs/`), `ServerAsks::install_masters`, `ServerAsks::master_port` | lab `server-browser`; `shooters_edge_shared_masters_test` | on |
 | Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/map_sites.hpp`, `net/download_cvars.cpp` | its sites (`add_map_sources_cvar` in its layer); how its client knows the server's version (a checksum, a pack's id) and where in the join it looks (`q2_client_maps.cpp`, `gen3_remote_versions.hpp`). Now: QuakeWorld, Quake II, Quake III Arena; a gap in Return to Castle Wolfenstein: no sites named, its multiplayer map packs are then fetched as Quake III Arena's | a join on a server that hands out no map | on |
 | Its own data folder (`fs_data`, `fs_data_game`) | `client/content/data_folders.hpp` | nothing: `Profile::id` names it | `shooters_edge_data_folders_test` | the library |
@@ -241,6 +242,7 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 ## Gaps (rows a game lacks today)
 
+- Every game: a FLAC, OGG or MP3 in place of a WAV, and a soundtrack played where it lies (M240b, next).
 - Quake: footsteps (it ships no step sounds; remix carries them).
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide).

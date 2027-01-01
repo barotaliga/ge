@@ -141,6 +141,11 @@ install(FILES
 
 # The built-in UI font is compiled into ge::ui; its licence travels with the package.
 install(FILES "${PROJECT_SOURCE_DIR}/engine/ui/fonts/OFL.txt" DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gameengine2 RENAME FONT-OFL.txt)
+# So do those of the sound readers compiled into ge::audio (SoundCodecs.cmake).
+install(FILES "${GE_DEPS_DIR}/libogg-${GE_OGG_VERSION}/COPYING"
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gameengine2 RENAME LIBOGG-LICENSE.txt)
+install(FILES "${GE_DEPS_DIR}/libvorbis-${GE_VORBIS_VERSION}/COPYING"
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/gameengine2 RENAME LIBVORBIS-LICENSE.txt)
 # The charsets' committed atlases and layers, for a game that loads the PNGs rather than
 # building them (engine/charset/charset.hpp's atlas_path, relative to this directory).
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/engine/charset/atlases" "${PROJECT_SOURCE_DIR}/engine/charset/layers"

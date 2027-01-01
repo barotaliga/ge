@@ -568,6 +568,16 @@ const FileRef* find(const SearchPath& sp, std::string_view path) {
   return s.used ? &s.ref : nullptr;
 }
 
+int find_any(const SearchPath& sp, std::span<const std::string> paths, const FileRef** out) {
+  int best = -1;
+  const FileRef* file = nullptr;
+  for (size_t i = 0; i < paths.size(); i++)
+    if (const FileRef* f = find(sp, paths[i]); f && (!file || f->source > file->source))
+      file = f, best = static_cast<int>(i);
+  if (out) *out = file;
+  return best;
+}
+
 std::optional<FileRef> find_below(const SearchPath& sp, std::string_view path, size_t sources) {
   if (path.empty()) return std::nullopt;
   std::string folded(path);
