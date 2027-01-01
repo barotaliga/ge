@@ -266,6 +266,8 @@ void face(DemoState& s, int slot, const sh::Vec3f& look) {
     if (f.client == slot && f.entity == slot && !fallen)
       f.pose.view = {look.x, look.y, f.pose.view[2]};
   }
+  view->scene.lines.clear();  // a bolt leaves where he now looks
+  q3_scene_lines(view->scene);
   s.module_view = std::move(view);
 }
 

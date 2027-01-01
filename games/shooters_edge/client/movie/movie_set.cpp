@@ -15,6 +15,7 @@
 #include <system_error>
 
 #include "server/hosted.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/listen/host_dedicated.hpp"
 #include "shooters_edge/net/net_module.hpp"
 
@@ -141,6 +142,7 @@ bool read_cast(const ClientModule* module, const GameAdapter& adapter, const Sea
   out.cast.read = all.read;
   out.cast.put = all.put;
   out.cast.outside = all.outside;
+  out.cast.face = all.face;
   out.cast.tell = all.tell;
   if (all.read != nullptr) {
     all.read(files, out.cast.figures, out.clips);

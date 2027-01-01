@@ -20,6 +20,7 @@
 #include "camera/first_person.hpp"
 #include "shooters_edge/client/content/map_load.hpp"
 #include "shooters_edge/client/demos/demo_fx.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_video.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/effects/world_fx.hpp"
