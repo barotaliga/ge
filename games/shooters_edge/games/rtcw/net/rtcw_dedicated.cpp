@@ -19,6 +19,7 @@
 #include "gen3/lines.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/vm_words.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_serve_level.hpp"
@@ -136,11 +137,22 @@ bool start_level(Game& g, const std::string& name, bool cheats, sv::RtcwLuggage 
   });
 }
 
-bool load_save(Game& g, const std::string& slot) {
-  const std::string path = rtcw_save_path(g.root, slot);
+// Where the file at `path` under the install is written; a name that is no slot's stays none.
+std::string written_at(const std::string& path) {
+  return path.empty() ? path : gc::content::kept_path(path);
+}
+
+std::vector<uint8_t> whole_file(const std::string& path) {
+  if (path.empty()) return {};
   std::ifstream in(path, std::ios::binary);
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-  if (path.empty() || bytes.empty()) {
+  return {std::istreambuf_iterator<char>(in), {}};
+}
+
+bool load_save(Game& g, const std::string& slot) {
+  const std::string own = rtcw_save_path(g.root, slot), kept = written_at(own);
+  std::vector<uint8_t> bytes = whole_file(kept);
+  if (bytes.empty() && kept != own) bytes = whole_file(own);  // one the player brought himself
+  if (bytes.empty()) {
     g.said.push_back("There is no saved game \"" + slot + "\".");
     return false;
   }
@@ -163,7 +175,7 @@ bool load_save(Game& g, const std::string& slot) {
 // Written beside the old one and put in its place whole: a save cut short never replaces a good
 // one.
 void keep_save(Game& g, const sv::RtcwOwnSave& save) {
-  const std::string path = rtcw_save_path(g.root, save.slot);
+  const std::string path = written_at(rtcw_save_path(g.root, save.slot));
   std::error_code ec;
   bool kept = false;
   if (!path.empty()) {

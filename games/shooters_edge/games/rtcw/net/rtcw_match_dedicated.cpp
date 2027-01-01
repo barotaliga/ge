@@ -20,6 +20,7 @@
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "gen3/vm_words.hpp"
+#include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/games/rtcw/net/rtcw_dedicated.hpp"
@@ -111,6 +112,15 @@ void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
           .values = "1: poorly; 2: fairly (the default); 3: well; 4: best",
           .related = "bot_minplayers addbot"},
          &roster.skill);
+}
+
+// Every setting of the server's own, beside the rules': one bound elsewhere is no setting of the
+// program (its command line, its server.cfg, its manual), which are made from these.
+void bind_own_settings(Game& g) {
+  bind_bot_settings(g.cvars, g.roster);
+  rtcw_other_maps_bind(g.cvars, g.others);
+  rtcw_owner_bind(g.owner, g.cvars);
+  g3::bind_match_log(g.cvars, g.log, "");
 }
 
 // What the match logged since the last look, added to the file's end (gen3's `keep_match_log`).
@@ -363,17 +373,14 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     return nullptr;
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
-  bind_bot_settings(g->cvars, g->roster);
-  rtcw_other_maps_bind(g->cvars, g->others);
-  rtcw_owner_bind(g->owner, g->cvars);
+  bind_own_settings(*g);
   g->owner.shared_masters = announce_masters("rtcw", c.masters);
   rtcw_owner_serves(g->owner, g->serve);
-  g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;
   g->roster.other = [&others = g->others](const std::string& map, std::vector<uint8_t>& bytes) {
     return rtcw_other_map(others, map, bytes);
   };
-  g->roster.keep = c.root + "/" + std::string(content->base_dir);
+  g->roster.keep = gc::content::kept_path(c.root + "/" + std::string(content->base_dir));
   g->log.folder = g->roster.keep;
   // A run whose clock is not the wall's but has players (a lab's) asks to wait for it as well.
   g->roster.waits = c.offline || c.rules.contains("bot_map_waits");
@@ -654,9 +661,7 @@ RtcwMpServe& rtcw_match_serve(void* game) { return of(game).serve; }
 
 std::vector<con::ManualEntry> rtcw_match_manual(std::string_view layer) {
   const auto g = std::make_unique<Game>();
-  bind_bot_settings(g->cvars, g->roster);
-  rtcw_other_maps_bind(g->cvars, g->others);
-  rtcw_owner_bind(g->owner, g->cvars);
+  bind_own_settings(*g);
   sv::rtcw_match_settings_add(g->cvars, g->serve.rules.set);
   return con::describe_settings(g->cvars, layer);
 }
