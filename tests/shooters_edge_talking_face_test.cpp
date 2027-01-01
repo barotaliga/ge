@@ -81,12 +81,13 @@ const std::vector<std::string> kNames = {"stand1", "step1"};
 struct Posed {
   std::vector<float> at, normal;
   // The point now there whose place was nearest to `x y z` (units) shut.
+  // The last of several: the first are the model's own, which its finer triangles replace.
   const float* of(const std::vector<float>& shut, float x, float y, float z) const {
     size_t best = 0;
     float least = 1e9f;
     for (size_t v = 0; v + 2 < shut.size(); v += 3) {
       const float d = std::hypot(shut[v] - x * kM, shut[v + 1] - y * kM, shut[v + 2] - z * kM);
-      if (d < least - 1e-7f) least = d, best = v;
+      if (d <= least + 1e-7f) least = std::min(d, least), best = v;
     }
     return &at[best];
   }
@@ -120,7 +121,8 @@ TEST(the_chin_falls_and_the_brow_does_not) {
   if (f == nullptr) return;
   const std::vector<float> shut = pose(*f, m, 0, {.told = true}).at;
   const Posed open = pose(*f, m, 0, {.told = true, .mouth = 1});
-  CHECK(open.of(shut, 4, 18, 4)[1] < (18 - 0.5f) * kM);
+  CHECK_MSG(open.of(shut, 4, 18, 4)[1] < (18 - 0.5f) * kM,
+            std::to_string(open.of(shut, 4, 18, 4)[1] / kM));
   near(open.of(shut, 4, 28, 4)[1], 28 * kM);
   near(open.of(shut, 4, -24, 8)[1], -24 * kM);
 }

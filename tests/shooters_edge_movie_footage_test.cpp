@@ -1,7 +1,7 @@
 // games/shooters_edge/client/movie/movie_reel.hpp's `read_footage`: a scripted match read through
 // for a film: its map and length, every player's name and place over time, one who dies gone for as
 // long as he is dead and back where he comes back, a slot nobody holds left out; a file that is not
-// there refused.
+// there refused; a rocket of the match followed from shot to hit.
 //
 // ge:summary Test: a recording's players, places and lives read for a film's cameras
 // ge:keywords test movie footage read_footage players lives respawn recording
@@ -109,6 +109,32 @@ TEST(what_happens_is_told_in_words) {
   CHECK_MSG(f.events.size() >= 6, all);
   CHECK_MSG(all.find(" with a rocket") != std::string::npos, all);
   CHECK_MSG(all.find(" kills in ") != std::string::npos, all);
+}
+
+TEST(a_rocket_of_the_match_is_followed) {
+  const Folder folder;
+  const std::string file = (folder.dir / "rocket.mvd").string();
+  const std::vector<uint8_t> bytes = cl::write_multiview_match(cl::highlight_match());
+  std::ofstream(file, std::ios::binary)
+      .write(reinterpret_cast<const char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
+  const cl::SearchPath files;
+  const cl::ReelGame game{.files = &files, .id = "qw", .adapter = &cl::qw_adapter()};
+  ge::movie::Footage f;
+  std::vector<int> slots;
+  std::string error;
+  CHECK_MSG(cl::read_footage(game, file, f, slots, error), error);
+  CHECK(f.flights.size() >= 4);
+  if (f.flights.empty()) return;
+  const int by = f.flights[0].by;  // the watched player stands where the first leaves
+  CHECK(by >= 0 && f.players[static_cast<size_t>(by)].name == "watched");
+  for (const ge::movie::FootageFlight& one : f.flights) {
+    CHECK(one.what == "rocket" && one.frames.size() >= 2);
+    for (size_t i = 1; i < one.frames.size(); i++)
+      CHECK(one.frames[i].at_s > one.frames[i - 1].at_s);
+    const ge::movie::Vec3 a = one.frames.front().pos, b = one.frames.back().pos;
+    CHECK(std::hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 50);
+  }
 }
 
 TEST(a_file_that_is_not_there_is_refused) {

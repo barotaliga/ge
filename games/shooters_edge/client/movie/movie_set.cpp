@@ -481,6 +481,7 @@ void MovieSet::figure(const gm::Plan& plan, const gm::ActorMoment& a, double t, 
           (*clips)[static_cast<size_t>(lies)].first + (*clips)[static_cast<size_t>(lies)].count - 1;
   }
   if (a.dead == nullptr) body.face = face(plan, a, t);
+  if (f != nullptr && f->player) body.face.pitch *= 2.0f / 3;  // the rest his body leans
   if (flash) body.effects |= level_.format == DemoFormat::q2 ? 0 : kFlashBit;
 
   if (!in_slot) {
