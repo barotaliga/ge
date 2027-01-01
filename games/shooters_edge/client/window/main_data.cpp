@@ -15,6 +15,7 @@
 #include "shooters_edge/client/content/install_configs.hpp"
 #include "shooters_edge/client/content/installs.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
+#include "shooters_edge/client/demos/demo_archive.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 #include "shooters_edge/client/window/settings.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
@@ -69,6 +70,7 @@ void follow_installs(MainRun& r, const cl::FolderChange& ch, bool moved) {
     cvars.set(cl::basedir_setting(id), dir, ge::console::Source::code);
   cvars.set(std::string(cl::kBaseGame), next.game, ge::console::Source::code);
   r.base_seen = r.base.game + "\n" + r.base.dir(r.base.game);
+  cl::demo_packings_look_in(r.base, r.early.data.folders.root);
 }
 
 // The change made: the settings of the old folder saved, the new one remembered and played from.
@@ -147,6 +149,7 @@ std::string start_folders(cl::DataSwitch& d, cl::Args& args, const std::string& 
   base.from = d.placed;
   cl::place_game(d.folders, said, base.game, d.placed);
   cl::settle_installs(base, d.folders, args.plus);
+  cl::demo_packings_look_in(base, d.folders.root);
   // A game pointed at is copied into the data folder and played from there.
   std::string first = cl::take_in_basedir(&base, d.folders, cl::played_live(args));
   constexpr std::string_view only = profiles::only_built_game();

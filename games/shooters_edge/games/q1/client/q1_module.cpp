@@ -2,8 +2,8 @@
 // which the window, the web viewer and the demo video read Quake's content with, and nQuake's
 // settings pack (`cfg_nquake`, nquake.hpp), its own settings (q1_cvars.hpp), and its recording
 // formats with their conversions (q1_demo.hpp), and the Dzip archive its single-player recordings
-// are shared in (q1_demo_dzip.hpp), the packing its multiview ones come in
-// (net/mvdz.hpp), and its glyph sheet for the demo video's words
+// are shared in (q1_demo_dzip.hpp), the packings QuakeWorld's come in
+// (net/mvdz.hpp, net/qwz.hpp), and its glyph sheet for the demo video's words
 // (q1_caption_glyphs.hpp). Quake's own effects and HUD are the shared client's defaults.
 //
 // ge:summary Quake's row of the client module table: its adapter, settings pack and recordings
@@ -29,6 +29,8 @@
 #include "shooters_edge/games/q1/client/qw_demo_status.hpp"
 #include "shooters_edge/games/q1/client/qw_metadata.hpp"
 #include "shooters_edge/games/q1/net/mvdz.hpp"
+#include "shooters_edge/games/q1/net/qizmo_files.hpp"
+#include "shooters_edge/games/q1/net/qwz.hpp"
 
 namespace shooters_edge::client {
 
@@ -46,12 +48,20 @@ std::unique_ptr<DemoWords> metadata_words(const Demo& d, std::string_view name) 
   return d.state.format == DemoFormat::single ? q1_metadata_words(name) : qw_metadata_words(name);
 }
 
-// Multiview recordings packed by their own fields.
-constexpr DemoPacking kMvdzPacking{.word = "mvdz",
-                                   .ending = "mvdz",
-                                   .is = &net::is_mvdz,
-                                   .unpack = &net::mvdz_unpack,
-                                   .pack = &net::mvdz_pack};
+// Multiview recordings packed by their own fields, and client ones packed by Qizmo, which are
+// only read: with the player's own Qizmo.
+constexpr DemoPacking kPackings[] = {
+    {.word = "mvdz",
+     .ending = "mvdz",
+     .is = &net::is_mvdz,
+     .unpack = &net::mvdz_unpack,
+     .pack = &net::mvdz_pack},
+    {.word = "qwz",
+     .ending = "qwz",
+     .is = &net::is_qwz,
+     .unpack = &net::qwz_unpack,
+     .look_in = &net::qizmo_look_in},
+};
 
 bool demo_trim(const std::vector<uint8_t>& recording, const TrimRange& range,
                std::vector<uint8_t>& out, std::string& error) {
@@ -75,7 +85,7 @@ const ClientModule q1_client_module{
         "client recording (a time and a record type 0..2) or a multiview recording (a "
         "milliseconds byte, a record type and the server data)",
     .archive = &q1_dzip_archive,
-    .packing = &kMvdzPacking,
+    .packings = kPackings,
     .demo_record = &qw_demo_record,
     .caption_glyphs = &q1_caption_glyphs,
     .modelless_is_hidden = true,

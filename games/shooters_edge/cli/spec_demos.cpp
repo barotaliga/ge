@@ -492,6 +492,14 @@ int cmd_demos_convert(gc::Ctx& ctx) {
   // A game module's own pair first (its recording into a server's replay file, or one player's
   // eye of a replay file as its recording: NetModule::demo_convert).
   if (const int done = module_convert(ctx, file, out); done >= 0) return done;
+  std::string ext = out.extension().string();
+  for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  const client::DemoPacking* packing =
+      ext.empty() ? nullptr : client::demo_packing_by_ending(std::string_view(ext).substr(1));
+  if (packing != nullptr && packing->pack == nullptr)
+    return gc::refuse(
+        ctx, 1, "a " + ext + " is read here, never written",
+        "secli demos pack " + file.filename().string() + " packs it as a replay file");
   client::DemoFormat to{};
   if (!client::format_of_name(out.string(), to)) return refuse_format(ctx, file, out);
   if (fs::exists(out))
@@ -508,11 +516,7 @@ int cmd_demos_convert(gc::Ctx& ctx) {
       !client::convert_demo(std::move(bytes), to, {}, converted, notes, error))
     return gc::refuse(ctx, 1, file.filename().string() + " does not convert: " + error,
                       "secli demos convert <a .dem> <name>.mvd");
-  std::string ext = out.extension().string();
-  for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  if (const client::DemoPacking* packing =
-          client::demo_packing_by_ending(std::string_view(ext).substr(1));
-      packing != nullptr) {
+  if (packing != nullptr) {
     std::vector<uint8_t> packed;
     if (!packing->pack(converted, packed, error))
       return gc::refuse(ctx, 1, file.filename().string() + " does not pack: " + error,
@@ -566,8 +570,16 @@ int cmd_demos_unpack(gc::Ctx& ctx) {
   std::string cut;
   if (packing != nullptr ? !packing->unpack(bytes, plain, cut)
                          : !client::unpack_demo(bytes, plain, cut))
-    return gc::refuse(ctx, 1, file.string() + " does not open: " + cut, "pack the recording again");
-  const char* ext = client::is_multiview(plain) ? ".mvd" : ".dem";
+    return gc::refuse(ctx, 1, file.string() + " does not open: " + cut,
+                      packing != nullptr && packing->look_in != nullptr
+                          ? "put its files there, then unpack it again"
+                          : "pack the recording again");
+  client::Demo opened;  // its format names the file
+  std::string not_opened;
+  const std::string ext = client::is_multiview(plain) ? ".mvd"
+                          : packing != nullptr && client::open_demo(plain, opened, not_opened)
+                              ? client::plain_extension(opened.state.format)
+                              : ".dem";
   const fs::path out = fs::path(file).replace_extension(ext);
   if (fs::exists(out))
     return gc::refuse(ctx, 1, out.string() + " is already there",
