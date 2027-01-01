@@ -117,6 +117,7 @@ void wake(Sleeper& s, Joiner j, int64_t now_us) {
     if (w.peer == j.peer) {  // said again: the newest words, the same wait
       w.words = std::move(j.words);
       w.number = j.number;
+      w.packed = j.packed;
       w.heard_us = now_us;
       return;
     }
@@ -152,25 +153,51 @@ void turn_away(Sleeper& s, const Joiner& j, std::vector<SleepOut>& out) {
   out.push_back({j.peer, std::string(view(b, w.size))});
 }
 
-// The number of ours that `words`, a join of `peer`'s, brings back; 0 when it brings none. `plain`:
-// the join unpacked.
-uint32_t our_number(const Sleeper& s, const gn::Address& peer, std::string_view words,
-                    std::string& plain) {
-  plain = words;
-  if (s.talk->recode != nullptr && !s.talk->recode(false, std::string(words), plain)) return 0;
-  const uint32_t n = number_for(s, peer);
-  return find_number(plain, std::to_string(n)) != std::string_view::npos ? n : 0;
+// The join `j.words` read for the number we gave its sender: unpacked when it is packed, with
+// `j.number` 0 when it brings none of ours.
+void read_join(const Sleeper& s, Joiner& j) {
+  const uint32_t n = number_for(s, j.peer);
+  const std::string text = std::to_string(n);
+  if (find_number(j.words, text) == std::string_view::npos) {
+    std::string plain;
+    if (s.talk->recode == nullptr || !s.talk->recode(false, j.words, plain) ||
+        find_number(plain, text) == std::string_view::npos)
+      return;
+    j.words = std::move(plain);
+    j.packed = true;
+  }
+  j.number = n;
 }
 
-// `plain` with `ours` become `theirs`, packed again as the game sends one; "" when it cannot be.
-std::string with_number(const Sleeper& s, std::string plain, uint32_t ours,
-                        std::string_view theirs) {
-  const std::string was = std::to_string(ours);
+// `j`'s join with its number become `theirs`, packed again if it was; "" when it cannot be.
+std::string with_number(const Sleeper& s, const Joiner& j, std::string_view theirs) {
+  std::string plain = j.words;
+  const std::string was = std::to_string(j.number);
   const size_t at = find_number(plain, was);
   if (at != std::string::npos) plain.replace(at, was.size(), theirs);
-  std::string packed = plain;
-  if (s.talk->recode != nullptr && !s.talk->recode(true, plain, packed)) packed.clear();
+  if (!j.packed) return plain;
+  std::string packed;
+  if (!s.talk->recode(true, plain, packed)) packed.clear();
   return packed;
+}
+
+// Whether `v` asks `a`; `word` is the asker's own that is to come back.
+bool asks(std::string_view v, const SleepAsk& a, std::string_view& word) {
+  word = {};
+  if (!a.echo && !a.any) return trimmed(v) == trimmed(a.words);
+  if (!v.starts_with(trimmed(a.words))) return false;
+  if (!a.echo) return true;
+  word = trimmed(v.substr(trimmed(a.words).size()));
+  while (!word.empty() && word.front() == ' ') word.remove_prefix(1);
+  return true;
+}
+constexpr size_t kMostWord = 64;  // never an answer swelled by the question
+
+// `a` as the server is asked it while learning.
+std::string question(const SleepAsk& a) {
+  std::string b(a.words);
+  if (a.echo) b += (b.ends_with(' ') ? "" : " ") + std::string(kEcho);
+  return b;
 }
 
 // The engine's own protocol: its handshake and its status question.
@@ -203,7 +230,7 @@ bool hear_own(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
     gn::write_handshake(w, own, t, of);
     out.push_back({from, std::string(view(b, w.size))});
   };
-  const uint64_t cookie = gn::node_cookie(s.secret, from, h.salt);
+  const uint64_t cookie = gn::node_cookie(s.secret, from, data, type, h.salt);
   if (type == gn::PacketType::request) {
     if (may_say(s, from, now_us)) say(gn::PacketType::challenge, {h.salt, cookie, 0, 0, 0});
     return true;
@@ -219,7 +246,7 @@ bool hear_own(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
 }
 
 // The questions asked while learning, in order: the game's, its challenge, the engine's status.
-size_t steps(const Sleeper& s) { return s.talk->asks.size() + 2; }
+size_t steps(const Sleeper& s) { return s.talk->asks.size() + s.talk->challenges.size() + 1; }
 
 }  // namespace
 
@@ -253,17 +280,17 @@ bool sleep_hear(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
   if (!t.join.empty() && v.starts_with(t.join)) {
     Joiner j;
     j.peer = from;
-    j.plain = t.challenge.empty();
+    j.plain = t.challenges.empty();
+    j.words = v;
     if (j.plain) {
       if (takes == SleepTakes::ours) return false;
-      j.words = v;
     } else {
-      j.number = our_number(s, from, v, j.words);
+      read_join(s, j);
       // A number of a server that has ended since: nobody can take it, and his game asks again.
       if (j.number == 0) return takes == SleepTakes::all;
       for (const Sleeper::Handed& h : s.handed)
         if (h.peer == from && h.ours == j.number) {
-          std::string again = with_number(s, std::move(j.words), h.ours, h.theirs);
+          std::string again = with_number(s, j, h.theirs);
           if (!again.empty()) out.push_back({from, std::move(again), true});
           return true;
         }
@@ -272,27 +299,23 @@ bool sleep_hear(Sleeper& s, SleepTakes takes, const uint8_t* data, size_t size,
     return true;
   }
   if (takes == SleepTakes::ours) return false;
-  if (!t.challenge.empty() && v.starts_with(trimmed(t.challenge))) {
+  std::string_view word;
+  for (size_t i = 0; i < t.challenges.size(); i++) {
+    if (!asks(v, t.challenges[i], word)) continue;
     size_t begin = 0, end = 0;
-    if (number_at(s.challenge_said, 0, begin, end) && may_say(s, from, now_us)) {
-      std::string b = s.challenge_said;
+    if (word.size() <= kMostWord && i < s.challenge_said.size() &&
+        number_at(s.challenge_said[i], 0, begin, end) && may_say(s, from, now_us)) {
+      std::string b = s.challenge_said[i];
       b.replace(begin, end - begin, std::to_string(number_for(s, from)));
-      out.push_back({from, std::move(b)});
+      out.push_back({from, t.challenges[i].echo ? replaced(std::move(b), kEcho, word) : b});
     }
     return true;
   }
   if (takes == SleepTakes::joins) return hear_own(s, takes, data, size, from, now_us, out);
   for (size_t i = 0; i < t.asks.size() && i < s.said.size(); i++) {
     const SleepAsk& a = t.asks[i];
-    std::string_view word;
-    if (!a.echo && trimmed(v) != trimmed(a.words)) continue;
-    if (a.echo) {
-      if (!v.starts_with(a.words)) continue;
-      word = trimmed(v.substr(a.words.size()));
-      while (!word.empty() && word.front() == ' ') word.remove_prefix(1);
-      if (word.size() > 64) return true;  // never an answer swelled by the question
-    }
-    if (s.said[i].empty() || !may_say(s, from, now_us)) return true;
+    if (!asks(v, a, word)) continue;
+    if (word.size() > kMostWord || s.said[i].empty() || !may_say(s, from, now_us)) return true;
     for (const std::string& part : s.said[i])
       out.push_back({from, a.echo ? replaced(part, kEcho, word) : part});
     return true;
@@ -311,25 +334,21 @@ bool sleep_probe(Sleeper& s, int64_t now_us, std::vector<SleepOut>& out) {
     s.step++;
   } else {
     s.said.assign(t.asks.size(), {});
+    s.challenge_said.assign(t.challenges.size(), {});
     s.step = 0;
   }
-  // What this game does not ask is passed over.
-  if (s.step == t.asks.size() && t.challenge.empty()) s.step++;
-  if (s.step == t.asks.size() + 1 && t.protocol == 0) s.step++;
+  const size_t first = t.asks.size(), own = first + t.challenges.size();
+  if (s.step == own && t.protocol == 0) s.step++;
   s.asked_us = now_us;
   if (s.step >= steps(s)) {
     s.learned = true;
     s.learned_us = now_us;
     return true;
   }
-  if (s.step < t.asks.size()) {
-    const SleepAsk& a = t.asks[s.step];
-    std::string b(a.words);
-    if (a.echo) b += (b.ends_with(' ') ? "" : " ") + std::string(kEcho);
-    ask(std::move(b));
-  } else if (s.step == t.asks.size()) {
-    s.challenge_said.clear();
-    ask(std::string(t.challenge));
+  if (s.step < first) {
+    ask(question(t.asks[s.step]));
+  } else if (s.step < own) {
+    ask(question(t.challenges[s.step - first]));
   } else {
     uint8_t b[gn::kStatusAskSize];
     ask(std::string(view(b, gn::status_ask(t.protocol, kNonce, 0, b))));
@@ -342,8 +361,8 @@ void sleep_learn(Sleeper& s, const uint8_t* data, size_t size) {
   const std::string_view v = view(data, size);
   if (s.step < s.said.size()) {
     if (s.said[s.step].size() < kMostParts) s.said[s.step].emplace_back(v);
-  } else if (s.step == s.said.size()) {
-    if (s.challenge_said.empty()) s.challenge_said = v;
+  } else if (const size_t form = s.step - s.said.size(); form < s.challenge_said.size()) {
+    if (s.challenge_said[form].empty()) s.challenge_said[form] = v;
   } else {
     gn::Status read;
     const gn::StatusReply r = gn::status_read_reply(data, size, kNonce, s.cookie, read);
@@ -401,7 +420,7 @@ void sleep_step(Sleeper& s, bool up, bool room, int64_t now_us, std::vector<Slee
     }
     if (j.asked_us == 0 || now_us - j.asked_us > 1'000'000) {
       j.asked_us = now_us;
-      out.push_back({j.peer, std::string(s.talk->challenge), true});
+      out.push_back({j.peer, question(s.talk->challenges[0]), true});
     }
     i++;
   }
@@ -416,11 +435,12 @@ bool sleep_number(Sleeper& s, const gn::Address& peer, const uint8_t* data, size
   size_t begin = 0, end = 0;
   // Its words up to the number are those of the answer learned.
   size_t known = 0, known_end = 0;
-  if (!number_at(v, 0, begin, end) || !number_at(s.challenge_said, 0, known, known_end) ||
-      v.substr(0, begin) != std::string_view(s.challenge_said).substr(0, known))
+  if (s.challenge_said.empty() || !number_at(v, 0, begin, end) ||
+      !number_at(s.challenge_said[0], 0, known, known_end) ||
+      v.substr(0, begin) != std::string_view(s.challenge_said[0]).substr(0, known))
     return false;
   std::string theirs(v.substr(begin, end - begin));
-  std::string join = with_number(s, std::move(it->words), it->number, theirs);
+  std::string join = with_number(s, *it, theirs);
   if (!join.empty()) out.push_back({peer, std::move(join), true});
   if (s.handed.size() < kMostHanded)
     s.handed.push_back({peer, it->number, std::move(theirs), now_us});

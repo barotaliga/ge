@@ -30,6 +30,7 @@ const gn::Address kPort = gn::sim_address(1, 27500);
 const gn::Address kBack = gn::sim_address(1, 40000);
 const gn::Address kMaster = gn::sim_address(9, 27000);
 const SleepAsk kAsks[] = {{OOB "status\n"}, {OOB "info ", true}};
+const SleepAsk kNumbers[] = {{OOB "getnumber\n"}, {OOB "getnumber ", true}};
 // The join goes over the wire backwards, as a packed one would.
 bool recode(bool, const std::string& in, std::string& out) {
   out = in;
@@ -37,7 +38,7 @@ bool recode(bool, const std::string& in, std::string& out) {
   return true;
 }
 const SleepTalk kTalk{.asks = kAsks,
-                      .challenge = OOB "getnumber\n",
+                      .challenges = kNumbers,
                       .join = OOB "connect ",
                       .refuse_head = OOB "print\n",
                       .refuse_tail = "\n",
@@ -72,7 +73,9 @@ struct Server {
     for (const auto& [from, v] : read(game, now)) {
       if (v == OOB "status\n") send(game, from, OOB "n\\map\\dm4", now);
       if (v.starts_with(OOB "info ")) send(game, from, OOB "told " + v.substr(9) + " dm4", now);
-      if (v == OOB "getnumber\n") send(game, from, OOB "number " + std::to_string(number), now);
+      if (v.starts_with(OOB "getnumber"))
+        send(game, from,
+             OOB "number " + std::to_string(number) + (v.size() > 14 ? v.substr(13) : ""), now);
       if (!v.starts_with(OOB "connect ")) continue;
       std::string plain;
       recode(false, v, plain);
@@ -198,6 +201,7 @@ TEST(sleep_the_join_reaches_the_new_server_with_its_number) {
   World w;
   w.learn();
   const int number = w.number();
+  CHECK(w.told(OOB "getnumber xyz") == OOB "number " + std::to_string(number) + " xyz");
   w.told(connect(number));
   w.start(222);
   w.step(false);
@@ -213,6 +217,19 @@ TEST(sleep_the_join_reaches_the_new_server_with_its_number) {
   CHECK(w.server->joined.size() == 2 && w.server->joined.back() == want);
   // A server that is up answers for itself.
   CHECK(w.told(OOB "getnumber\n", true) == OOB "number 222");
+}
+
+// One whose game does not pack its join is read as it comes, and handed over the same way.
+TEST(sleep_a_join_that_came_plain_goes_plain) {
+  World w;
+  w.learn();
+  w.told(OOB "connect number=" + std::to_string(w.number()));
+  w.start(5);
+  for (int i = 0; i < 3; i++) w.step(i > 0);
+  std::string plain;
+  recode(false, OOB "connect number=5", plain);  // the made-up server unpacks whatever it gets
+  CHECK(w.server->joined ==
+        std::vector<std::string>{gn::to_string(w.ann_at) + " " + plain.substr(12)});
 }
 
 TEST(sleep_a_player_is_told_when_no_server_can_start) {

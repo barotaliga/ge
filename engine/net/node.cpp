@@ -18,7 +18,7 @@ namespace {
 constexpr uint64_t kCookieOf = 1, kKeyOf = 2;
 
 uint64_t make_cookie(const Node& n, const Address& from, uint64_t salt) {
-  return node_cookie(n.secret, from, salt);
+  return secret_hash(n.secret, kCookieOf, address_hash(from), salt);
 }
 
 uint64_t make_key(const Node& n, uint64_t salt, uint64_t cookie) {
@@ -27,9 +27,9 @@ uint64_t make_key(const Node& n, uint64_t salt, uint64_t cookie) {
 
 // A security-on host binds the cookie to the token too, so a response must carry the token its
 // request did.
-uint64_t token_bits(const OpenedToken& t) {
+uint64_t tag_bits(const uint8_t* tag) {
   uint64_t v = 0;
-  for (int i = 0; i < 8; i++) v |= static_cast<uint64_t>(t.tag[i]) << (8 * i);
+  for (int i = 0; i < 8; i++) v |= static_cast<uint64_t>(tag[i]) << (8 * i);
   return v;
 }
 
@@ -270,7 +270,8 @@ void on_handshake(Node& n, const Address& from, PacketType type, const Handshake
                   const OpenedToken* tok, int64_t now_us) {
   const int at = find_peer(n, from);
   Peer* p = at >= 0 ? &n.peers[at] : nullptr;
-  const uint64_t salt = h.salt ^ (tok ? token_bits(*tok) : 0);  // what the cookie is made of
+  const uint64_t salt =
+      h.salt ^ (tok ? tag_bits(tok->tag.data()) : 0);  // what the cookie is made of
   const Key* to_client = tok ? &tok->to_client : nullptr;
   switch (type) {
     case PacketType::request: {
@@ -376,8 +377,12 @@ void on_handshake(Node& n, const Address& from, PacketType type, const Handshake
 
 }  // namespace
 
-uint64_t node_cookie(uint64_t secret, const Address& from, uint64_t salt) {
-  return secret_hash(secret, kCookieOf, address_hash(from), salt);
+uint64_t node_cookie(uint64_t secret, const Address& from, const uint8_t* packet, PacketType type,
+                     uint64_t salt) {
+  // A packet without a token has nothing but zeros where its tag would be.
+  const size_t token = type == PacketType::request ? kRequestTokenAt : kResponseTokenAt;
+  const uint64_t tag = tag_bits(packet + token + kSealedTokenBytes - kTagBytes);
+  return secret_hash(secret, kCookieOf, address_hash(from), salt ^ tag);
 }
 
 const char* event_name(EventType t) {

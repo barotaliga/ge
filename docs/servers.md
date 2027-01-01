@@ -322,6 +322,12 @@ sesv --scale=/srv/se/scaling.cfg # the file somewhere else
   been on for ten seconds, or the open one is full or in a match, one empty spare starts beside it;
   starts come ten seconds apart, two for a game with no room left. A game that says nothing of how
   its port answers (`ScaleEntry::sleep`) is always run this way.
+- **A TV, a forwarder and a proxy** (`engine/server/scale_beside.hpp`) for a game that has them, each
+  when its port is set. A TV stands beside a server from the first person on it until it ends, so
+  many can watch; the server that ends with only its TV left does end. The forwarder (for players
+  whose own way here is bad) and the proxy's far end (for a slow line) run while the game is served,
+  and a player who comes through them wakes a server like any other. What they use counts against the
+  limits. One that falls over is started again.
 - **Who counts.** Only players the game itself has accepted: a server's own bots, queries and
   half-made connections start nothing and hold nothing.
 - **The limits.** Most servers, most processor, most memory. A start that would pass one is refused,
@@ -345,6 +351,10 @@ by a change, and a file that does not read changes nothing and says its line.
 | `scale_port`, in a game's scope | the game's one port | the game's usual port |
 | `scale_max_servers`, in a game's scope | most servers of that game | no limit of its own |
 | `scale_args` | flags for the servers' command line (a map, a folder); outside a scope every game's | none |
+| `scale_tv_ports`, in a game's scope | a TV for each of its servers, the first on the first port: `"27950-27953"`; a server past the last has none | none |
+| `scale_tv_web_ports`, in a game's scope | the same for the TVs' web pages | none |
+| `scale_tv_args`, in a game's scope | more words for its TVs, such as the file with the passwords | none |
+| `scale_forward_port`, `scale_proxy_port`, in a game's scope | a forwarder and a proxy's far end on that port | none |
 
 One game's settings stand in its scope (`docs/console.md` § Scopes in a file). A game may be served
 as several KINDS, each on its own port: `<game>_<kind>` is that game with

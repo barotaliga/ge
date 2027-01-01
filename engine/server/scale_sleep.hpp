@@ -54,6 +54,7 @@ struct Joiner {
   net::Address peer;
   std::string words;     // the join as it came
   uint32_t number = 0;   // the challenge we gave (`plain`: none)
+  bool packed = false;   // `words` are unpacked: packed again for the server
   bool plain = false;    // handed over as it is
   bool own = false;      // the engine's own protocol's
   int64_t since_us = 0;  // when it was first held
@@ -75,7 +76,7 @@ struct Sleeper {
   int64_t asked_us = 0;
   uint64_t cookie = 0;
   std::vector<std::vector<std::string>> said;  // by question, each answer's datagrams
-  std::string challenge_said;
+  std::vector<std::string> challenge_said;     // by form of the question
   bool has_status = false;
   net::Status status;
   struct Beat {

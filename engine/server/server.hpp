@@ -310,16 +310,21 @@ struct GameWord {
 // What strangers say to a game's server, for a port that answers with no server running
 // (scale_sleep.hpp): whole datagrams, as they go over the wire.
 struct SleepAsk {
-  std::string_view words;  // what a browser or a master asks
+  std::string_view words;  // what is asked
   bool echo = false;       // a word of the asker's follows it and comes back in the answer
+  bool any = false;        // whatever follows it, the answer is the same
 };
 struct SleepTalk {
+  // What browsers and masters ask; the first that fits is answered, so `any` and `echo` go last.
   std::span<const SleepAsk> asks{};
-  std::string_view challenge{};  // asks for the number a join must bring ("": the game has none)
-  std::string_view join{};       // how a join begins ("": only the engine's own protocol joins)
+  // What asks for the number a join must bring (none: the game has none). The first form is the
+  // plainest, which the servers are asked with too.
+  std::span<const SleepAsk> challenges{};
+  std::string_view join{};  // how a join begins ("": only the engine's own protocol joins)
   // A player turned away: the datagram before and after the sentence he reads.
   std::string_view refuse_head{}, refuse_tail{};
-  // A join that is packed: undone (`pack` false) so the number can be read, and done again.
+  // A join whose number cannot be read as it comes, because it is packed: undone (`pack` false)
+  // and done again. Null: none is. One that came plain is never given to it.
   bool (*recode)(bool pack, const std::string& in, std::string& out) = nullptr;
   uint32_t protocol = 0;  // the engine's own session protocol, when the servers speak it (0: not)
 };
