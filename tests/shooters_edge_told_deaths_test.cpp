@@ -5,7 +5,7 @@
 // in time. A whole film: who dies limp, who is blown apart, and nobody else takes his place.
 //
 // ge:summary Test: a film's dead thrown as told, limp or in pieces, the same after a jump in time
-// ge:keywords test told death film limp gibbed push force lay_told step_told FilmGibs seek
+// ge:keywords test told death film limp gibbed push force lay_told step_told film_gibs seek
 // ge:skill shooter movie testing
 #include "shooters_edge/client/figures/told_death.hpp"
 

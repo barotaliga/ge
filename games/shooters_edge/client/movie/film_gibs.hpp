@@ -4,7 +4,7 @@
 // is come to; a step done once is kept for the picture after.
 //
 // ge:summary The pieces of a film's figure blown apart: thrown by its game, flown, bounced, at rest
-// ge:keywords film gibs pieces gibbed movie dies thrown bounce FilmGibs
+// ge:keywords film gibs pieces gibbed movie dies thrown bounce film_gibs
 // ge:skill shooter movie
 // ge:test tests/shooters_edge_told_deaths_test.cpp
 #pragma once
