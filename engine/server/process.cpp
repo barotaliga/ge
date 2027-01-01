@@ -157,10 +157,14 @@ bool process_stop(long pid, int, std::string& error) {
   return ok;
 }
 
-std::string self_dir(const char* argv0) {
+std::string self_program(const char* argv0) {
   char buf[MAX_PATH];
   const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-  const fs::path p = n > 0 ? fs::path(std::string(buf, n)) : fs::path(argv0 ? argv0 : "");
+  return n > 0 ? std::string(buf, n) : std::string(argv0 ? argv0 : "");
+}
+
+std::string self_dir(const char* argv0) {
+  const fs::path p = self_program(argv0);
   return p.has_parent_path() ? p.parent_path().string() : std::string(".");
 }
 
@@ -284,21 +288,26 @@ bool process_stop(long pid, int grace_ms, std::string& error) {
   return false;
 }
 
-std::string self_dir(const char* argv0) {
+std::string self_program(const char* argv0) {
   std::error_code ec;
 #if defined(__APPLE__)
   char buf[4096];
   uint32_t size = sizeof buf;
   if (_NSGetExecutablePath(buf, &size) == 0) {
     const fs::path p = fs::weakly_canonical(fs::path(buf), ec);
-    if (!ec) return p.parent_path().string();
+    if (!ec) return p.string();
   }
 #else
   const fs::path p = fs::read_symlink("/proc/self/exe", ec);
-  if (!ec) return p.parent_path().string();
+  if (!ec) return p.string();
 #endif
   const fs::path a = fs::absolute(fs::path(argv0 ? argv0 : ""), ec);
-  return ec || !a.has_parent_path() ? std::string(".") : a.parent_path().string();
+  return ec ? std::string() : a.string();
+}
+
+std::string self_dir(const char* argv0) {
+  const fs::path p = self_program(argv0);
+  return p.has_parent_path() ? p.parent_path().string() : std::string(".");
 }
 
 std::string program_path(const std::string& dir, const std::string& name) {

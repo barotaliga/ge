@@ -17,7 +17,7 @@
 // --seed --password --visibility --motd --admin; where the settings are read: --root --keep --base
 // --mod --cfg --explain; and how the process runs: --for --status --realtime --offline --log
 // --replay
-// --record --commands --ports --manual --help (`--manual=PATH`: every setting, command and flag
+// --record --commands --ports --scale --manual --help (`--manual=PATH`: every setting, command and flag
 // written for the reference manual, console/manual.hpp, then quit).
 //
 // MANY SERVERS IN ONE PROCESS (`--ports=27500,27501`, or `27500-27503`): a server on each port,
@@ -33,6 +33,9 @@
 // service's sv_accountport, sv_tvport, sv_http_port, a log file's name) is set per port in its
 // file. `--port`, `--offline`, `--replay`, `--record`, `--log` and `--manual` are one server's
 // and refused with `--ports`; `--explain` explains each port's values in turn.
+//
+// SERVERS AS THEY ARE NEEDED (`--scale`, or `--scale=FILE`): one process on each game's one port,
+// servers started behind it when people come (scale_run.hpp, docs/servers.md).
 //
 // THE CONSOLE AT RUN TIME: with `--commands=PATH` the server runs each line added to that file
 // (a launcher's way in: spawn.hpp's hosted_command), a few times a second. `mod <dirs>` there

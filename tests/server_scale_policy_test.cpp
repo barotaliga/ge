@@ -1,0 +1,159 @@
+// server/scale_policy.hpp: a home a game, a spare once people are on, one start at a time, the
+// fullest open server filled first, extras ended after a while and never one with somebody on it,
+// every limit refused with its reason.
+//
+// ge:summary Test: when a game's servers start, which is open and when one ends
+// ge:keywords test server scaling policy scale_plan spare home limits close-after drain
+// ge:skill net testing
+#include "server/scale_policy.hpp"
+
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+
+using namespace ge::server;
+
+namespace {
+
+constexpr int64_t kS = 1'000'000;
+using Kind = ScaleAct::Kind;
+
+ScaleServer up(int slot, int people, int64_t since_us = kS, int seats = 8) {
+  ScaleServer s;
+  s.slot = slot;
+  s.ready = true;
+  s.people = people;
+  s.seats = seats;
+  (people > 0 ? s.people_us : s.empty_us) = since_us;
+  if (people >= seats) s.full_us = since_us;
+  s.cpu = people > 0 ? 0.05 : 0.01;
+  s.memory_mb = 40;
+  return s;
+}
+
+ScaleGameState game(std::vector<ScaleServer> servers, const char* id = "qw") {
+  ScaleGameState g;
+  g.id = id;
+  g.servers = std::move(servers);
+  return g;
+}
+
+// The plan as words: "+qw1" a start, "-qw2" an end.
+std::string plan(const std::vector<ScaleGameState>& games, int64_t at, ScaleLimits l = {},
+                 bool drain = false, ScaleMemory memory = {}, ScalePlan* out = nullptr) {
+  const ScalePlan p = scale_plan(games, l, memory, drain, at);
+  std::string said;
+  for (const ScaleAct& a : p.acts)
+    said += (said.empty() ? "" : " ") + std::string(a.kind == Kind::start ? "+" : "-") +
+            games[static_cast<size_t>(a.game)].id + std::to_string(a.slot);
+  if (out != nullptr) *out = p;
+  return said;
+}
+
+bool has(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
+
+}  // namespace
+
+TEST(scale_each_game_gets_its_home_one_after_the_other) {
+  CHECK(plan({game({}), game({}, "q2")}, kS) == "+qw1");
+  ScaleServer starting;
+  starting.slot = 1;
+  CHECK(plan({game({starting}), game({}, "q2")}, kS).empty());
+  CHECK(plan({game({up(1, 0)}), game({}, "q2")}, kS) == "+q21");
+  CHECK(plan({game({up(1, 0)}), game({up(1, 0)}, "q2")}, 900 * kS).empty());
+}
+
+TEST(scale_people_bring_a_spare_and_only_one) {
+  CHECK(plan({game({up(1, 1, 5 * kS)})}, 5 * kS + kPeopleUs - 1).empty());
+  CHECK(plan({game({up(1, 1, 5 * kS)})}, 5 * kS + kPeopleUs) == "+qw2");
+  CHECK(plan({game({up(1, 8, 5 * kS)})}, 5 * kS + kFullUs) == "+qw2");
+  ScaleServer starting;
+  starting.slot = 2;
+  CHECK(plan({game({up(1, 8), starting})}, 99 * kS).empty());
+  CHECK(plan({game({up(1, 8), up(2, 0)})}, 99 * kS).empty());
+  CHECK(plan({game({up(1, 8), up(2, 3), up(4, 1)})}, 99 * kS) == "+qw3");
+  // Two games want one at once: one now, the other after a while.
+  const std::vector<ScaleGameState> two{game({up(1, 2)}), game({up(1, 2)}, "q2")};
+  CHECK(plan(two, 99 * kS) == "+qw2");
+  ScaleMemory m;
+  m.last_start_us = 99 * kS;
+  CHECK(plan(two, 99 * kS + kStartUs - 1, {}, false, m).empty());
+  CHECK(!plan(two, 99 * kS + kStartUs, {}, false, m).empty());
+  // The one with no room left goes first, and sooner.
+  m.last_start_us = 99 * kS;
+  CHECK(plan({game({up(1, 2)}), game({up(1, 8)}, "q2")}, 99 * kS + kFullStartUs, {}, false, m) ==
+        "+q22");
+}
+
+TEST(scale_the_fullest_server_with_room_is_open) {
+  const auto open = [](std::vector<ScaleServer> s) {
+    ScalePlan p;
+    plan({game(std::move(s))}, 99 * kS, {}, false, {}, &p);
+    return p.open[0];
+  };
+  CHECK(open({up(1, 2), up(2, 5), up(3, 0)}) == 2);
+  CHECK(open({up(1, 2), up(2, 8), up(3, 0)}) == 1);
+  CHECK(open({up(1, 8), up(2, 8), up(3, 0)}) == 3);
+  CHECK(open({up(2, 0), up(1, 0)}) == 1);
+  CHECK(open({up(2, 8), up(1, 8)}) == 1);  // all full: the home says so
+  ScaleServer match = up(1, 4);
+  match.match = true;
+  CHECK(open({match, up(2, 0)}) == 2);
+  CHECK(open({match, up(2, 8)}) == 1);  // room to watch is better than none
+  ScaleServer going = up(1, 3);
+  going.closing = true;
+  CHECK(open({going, up(2, 0)}) == 2);
+}
+
+TEST(scale_an_extra_ends_after_a_while_with_nobody_on_it) {
+  const ScaleLimits l;
+  const int64_t late = kS + l.close_after_us;
+  CHECK(plan({game({up(1, 0), up(2, 0), up(3, 0)})}, late - 1).empty());
+  CHECK(plan({game({up(1, 0), up(2, 0), up(3, 0)})}, late) == "-qw3");
+  CHECK(plan({game({up(1, 0), up(2, 1)})}, late).empty());  // somebody is on it
+  CHECK(plan({game({up(1, 3), up(2, 0)})}, late).empty());  // it is the spare
+  CHECK(plan({game({up(1, 3), up(2, 0), up(3, 0)})}, late) == "-qw3");
+  ScaleServer held = up(2, 0);
+  held.held = true;
+  CHECK(plan({game({up(1, 0), held})}, late).empty());
+  CHECK(plan({game({up(1, 0)})}, 10 * late).empty());  // the home stays
+}
+
+TEST(scale_limits_refuse_with_their_reason_and_end_only_empties) {
+  ScalePlan p;
+  ScaleLimits l;
+  l.most = 1;
+  CHECK(plan({game({up(1, 2)})}, 99 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.why[0], "limit of 1 servers"), p.why[0]);
+  l = {};
+  ScaleGameState own = game({up(1, 2)});
+  own.most = 1;
+  CHECK(plan({own}, 99 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.why[0], "the game is at its limit of 1 server"), p.why[0]);
+  l.cpu = 0.15;  // the one being played on counts for what it may come to take
+  CHECK(plan({game({up(1, 2)})}, 99 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.why[0], "processor limit"), p.why[0]);
+  l = {};
+  l.memory_mb = 120;
+  CHECK(plan({game({up(1, 2)})}, 99 * kS, l, false, {}, &p).empty());
+  CHECK_MSG(has(p.why[0], "memory limit"), p.why[0]);
+  // Past a limit for a while: the empty extra goes at once, the played one and the home never.
+  ScaleMemory m;
+  m.over_us = kS;
+  l.memory_mb = 100;
+  CHECK(plan({game({up(1, 0), up(2, 4), up(3, 0)})}, kS + kOverUs, l, false, m) == "-qw3");
+  CHECK(plan({game({up(1, 0), up(2, 4), up(3, 2)})}, kS + kOverUs, l, false, m).empty());
+}
+
+TEST(scale_a_drain_starts_nothing_and_ends_every_empty_server) {
+  CHECK(plan({game({up(1, 0), up(2, 4), up(3, 0)}), game({}, "q2")}, 99 * kS, {}, true) ==
+        "-qw1 -qw3");
+}
+
+TEST(scale_a_failed_start_waits) {
+  ScaleGameState g = game({});
+  g.not_before_us = 50 * kS;
+  CHECK(plan({g}, 49 * kS).empty());
+  CHECK(plan({g}, 50 * kS) == "+qw1");
+}

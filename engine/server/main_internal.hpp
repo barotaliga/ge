@@ -13,12 +13,14 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "console/commands_file.hpp"
+#include "net/front_link.hpp"
 #include "net/packet_log.hpp"
 #include "net/rates.hpp"
 #include "net/transport.hpp"
@@ -201,6 +203,11 @@ struct ServerRun {
   void print_lines();
   void log_check();
 
+  // BEHIND A FRONT (`--scale`, scale_run.hpp): what sets this server apart from its game's others
+  // (its name, its TV's port, its logs' names), then the report and the front's lines each frame.
+  void front_settings();
+  void front_frame();
+
   // The members are ordered to pack (largest alignment first, the flags last).
   const ServerGame& game;
   console::Console& con;
@@ -238,6 +245,8 @@ struct ServerRun {
   gn::Rates rates;
   SeriesKeeper lineups;  // kept across map and mod changes: a clan fight spans maps
   TermEdit own_edit;
+  // The link to the process that holds this server's public port; null on a port of its own.
+  std::unique_ptr<gn::FrontLink> front;
   gn::Transport sock;
   gn::Transport lan;
   gn::Transport tv_sock;

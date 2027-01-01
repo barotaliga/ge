@@ -1,0 +1,80 @@
+// SCALING.CFG (docs/servers.md § Servers that start as they are needed): one file for the whole
+// machine, `scaling.cfg` in the servers folder (net/shared_servers.hpp), in the console's own
+// language. It says what may be used for serving games and each game's port; what a game plays is
+// its server.cfg's, as for any server.
+//
+//   scale_games "qw q2"      which games ("" every one the program knows)
+//   scale_max_servers 16     the most servers at once, in all
+//   scale_max_cpu 75         the most of the machine's processor, per cent (0: all but one core)
+//   scale_max_memory 4096    the most memory, MB (0: half of what is free at the start)
+//   scale_close_after 300    seconds an extra server stays open with nobody on it
+//   scale_ip ""              the address the ports are opened on ("": every one)
+//   scale_port_qw 27500      a game's one port
+//   scale_max_servers_qw 0   the most servers of that game (0: only the limit for all)
+//   scale_args_qw ""         more words for its servers' command line; never a password, which
+//                            belongs in server.cfg: a command line can be read by every user
+//
+// The file is written with its comments the first time, for its owner alone to read. It is read
+// again when it changes; one that does not read is said and the settings before it stay.
+//
+// ge:summary scaling.cfg: the host's limits and each game's port, written once and re-read
+// ge:keywords server scaling scaling-cfg scale_games scale_max_servers scale_max_cpu
+// ge:keywords scale_max_memory scale_close_after scale_port scale_args config servers-folder
+// ge:skill net console
+// ge:test tests/server_scale_config_test.cpp
+#pragma once
+
+#include <span>
+#include <string>
+#include <vector>
+
+#include "server/scale_measure.hpp"
+#include "server/scale_policy.hpp"
+#include "server/server.hpp"
+
+namespace ge::console {
+class Console;
+}
+
+namespace ge::server {
+
+struct ScaleGameSettings {
+  std::string id, title;
+  std::string own_args;  // what makes the program serve it (ScaleEntry::args)
+  int port = 0;
+  int most = 0;
+  std::string args;
+};
+
+struct ScaleSettings {
+  std::string games;  // the ids served, "" all
+  int max_servers = 16;
+  int max_cpu = 0;
+  int max_memory = 0;
+  double close_after_s = 300;
+  std::string ip;
+  std::vector<ScaleGameSettings> all;  // every game with settings, served or not
+};
+
+// The settings as they stand with no file: the games of `game`'s table.
+ScaleSettings scale_defaults(const ServerGame& game);
+// Every setting on `con`, bound to `s`'s fields (which must outlive it), at the values `s` holds.
+void bind_scale_settings(console::Console& con, ScaleSettings& s);
+// The file at `path` over the defaults; a game it names that the table lacks gets settings of its
+// own (it needs a port). False with its line and what to do, `s` then as it was.
+bool load_scale_cfg(const std::string& path, const ServerGame& game, ScaleSettings& s,
+                    std::string& error);
+// The games served, in the order named. False with `error` for one with no port, or two on one.
+bool scale_served(const ScaleSettings& s, std::vector<const ScaleGameSettings*>& out,
+                  std::string& error);
+// The limits in cores and megabytes, 0 worked out from the machine as it stood at the start.
+ScaleLimits scale_limits(const ScaleSettings& s, const MachineSize& machine);
+// The file as it is first written.
+std::string scale_cfg_text(const ServerGame& game);
+// `<data folder>/servers/scaling.cfg`, "" when the game has no data folder.
+std::string scale_cfg_path(const ServerGame& game);
+
+// Words split by spaces, one in double quotes kept whole (`+set sv_hostname "My server"`).
+std::vector<std::string> scale_words(const std::string& text);
+
+}  // namespace ge::server

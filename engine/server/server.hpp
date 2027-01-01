@@ -307,6 +307,17 @@ struct GameWord {
   const char* related = nullptr;
 };
 
+// One of the games a program serves when it starts servers as they are needed (`--scale`,
+// scale_config.hpp): its id in scaling.cfg, its name for a person, the port it always answers on and
+// the words that make the program serve it ("+set fs_basegame q2"), split by spaces. None: the
+// program serves its one game, under its base folder's name on its default port.
+struct ScaleEntry {
+  const char* id;
+  const char* title;
+  uint16_t port;
+  const char* args;
+};
+
 // A game's server, as functions over its own state (`void*`, made by `create`). Called once a
 // frame, so the indirection costs nothing that matters; nothing is registered at run time.
 struct ServerGame {
@@ -341,6 +352,8 @@ struct ServerGame {
   int command_name_count = 0;
   const GameMeta* metas = nullptr;  // the game's meta-cvars' levels (GameMeta), `meta_count`
   int meta_count = 0;
+  const ScaleEntry* scale_games = nullptr;  // the games `--scale` can serve, `scale_count`
+  int scale_count = 0;
 
   // The game on `config`'s map with its bots; null with `error` (what and the next action).
   void* (*create)(const ServerConfig& config, std::string& error) = nullptr;

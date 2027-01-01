@@ -58,6 +58,7 @@
 #include "server/pov_record.hpp"
 #include "server/record.hpp"
 #include "server/router.hpp"
+#include "server/scale_run.hpp"
 #include "server/spectators.hpp"
 #include "server/terminal.hpp"
 
@@ -125,6 +126,10 @@ constexpr ServerFlag kServerFlags[] = {
     {"--ports", "N,N", nullptr,
      "host a server on each port (or range, 27500-27503) in this one process, each reading "
      "servers/<port>.cfg after server.cfg; typed lines go to one (@PORT picks it)",
+     2},
+    {"--scale", "[=FILE]", nullptr,
+     "serve every game of scaling.cfg, one port a game, starting a server as the last one gets "
+     "players and ending it when they have gone (default FILE: scaling.cfg in the servers folder)",
      2},
     {"--manual", "PATH", nullptr,
      "write every setting, command and flag for the reference manual, then quit", 2},
@@ -454,6 +459,14 @@ int main_body(int argc, char** argv, const ServerGame& game, const console::Manu
   }
   std::vector<int> ports;
   std::string error;
+#if !defined(GE_NO_PROCESSES)
+  for (size_t i = 0; i < args.size(); i++) {
+    if (args[i] != "--scale" && args[i].rfind("--scale=", 0) != 0) continue;
+    const std::string file = args[i].size() > 8 ? args[i].substr(8) : "";
+    args.erase(args.begin() + static_cast<std::ptrdiff_t>(i));
+    return scale_main(args, file, game);
+  }
+#endif
   if (!take_ports(args, ports, error)) {
     std::fprintf(stderr, "%s: %s\n", game.binary, error.c_str());
     return 1;

@@ -8,7 +8,7 @@
 // ge:summary The programs a game starts: detached, logged, asked after, stopped
 // ge:keywords gamecli process spawn detached posix_spawn createprocess pid alive stop kill log
 // ge:keywords idle low-priority
-// ge:keywords self_dir program_path executable
+// ge:keywords self_dir self_program program_path executable
 // ge:skill net agent-interface
 // ge:test tests/gamecli_cli_test.cpp tests/server_process_test.cpp
 #pragma once
@@ -34,8 +34,9 @@ bool process_alive(long pid, int* code = nullptr);
 // Process `pid` asked to stop, then made to after `grace_ms`; false with `error` when it cannot be.
 bool process_stop(long pid, int grace_ms, std::string& error);
 
-// The folder of the running program (`argv0` when the platform cannot say), without a trailing
-// separator; "" when unknown.
+// The running program's own file, and the folder it is in (`argv0` when the platform cannot say),
+// without a trailing separator; "" and "." when unknown.
+std::string self_program(const char* argv0);
 std::string self_dir(const char* argv0);
 // `<dir>/<name>` with the platform's executable suffix (".exe" on Windows).
 std::string program_path(const std::string& dir, const std::string& name);

@@ -1,0 +1,162 @@
+// The rules that start and end a game's servers, defined.
+//
+// ge:summary scale_plan defined: the open server, the spare, the limits, the ends
+// ge:keywords server scaling policy scale_plan
+// ge:skill net
+// ge:test tests/server_scale_policy_test.cpp
+#include "server/scale_policy.hpp"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace ge::server {
+
+namespace {
+
+bool empty_now(const ScaleServer& s) { return s.people == 0 && !s.match && !s.held; }
+
+int open_of(const ScaleGameState& g) {
+  const ScaleServer* best = nullptr;
+  // Joinable first, then one with room (its match takes watchers), then the home, whose own words
+  // turn a player away.
+  const auto rank = [](const ScaleServer& s) {
+    if (scale_joinable(s)) return 2;
+    return s.people < s.seats ? 1 : 0;
+  };
+  for (const ScaleServer& s : g.servers) {
+    if (!s.ready || s.closing) continue;
+    if (best == nullptr) {
+      best = &s;
+      continue;
+    }
+    const int a = rank(s), b = rank(*best);
+    if (a != b                                ? a > b
+        : (a > 0 && s.people != best->people) ? s.people > best->people
+                                              : s.slot < best->slot)
+      best = &s;
+  }
+  return best == nullptr ? 0 : best->slot;
+}
+
+std::string number(const char* format, double v) {
+  char b[48];
+  std::snprintf(b, sizeof b, format, v);
+  return b;
+}
+
+// Why one more server of `g` may not start; "" when it may. `home`: its first, which only has to
+// fit as it stands idle.
+std::string refused(const std::vector<ScaleGameState>& games, const ScaleGameState& g,
+                    const ScaleLimits& limits, bool home) {
+  size_t all = 0;
+  double cpu = home ? g.cost.idle_cpu : g.cost.busy_cpu, memory = g.cost.memory_mb;
+  for (const ScaleGameState& o : games) {
+    all += o.servers.size();
+    for (const ScaleServer& s : o.servers) {
+      // A server being played on may fill up; an idle home counts as it is, or the homes alone
+      // would take a small machine's whole limit.
+      cpu += s.people > 0 ? std::max(s.cpu, o.cost.busy_cpu) : std::max(s.cpu, o.cost.idle_cpu);
+      memory += std::max(s.memory_mb, s.ready ? 0.0 : o.cost.memory_mb);
+    }
+  }
+  if (static_cast<int>(all) >= limits.most)
+    return "the host is at its limit of " + std::to_string(limits.most) + " servers";
+  if (g.most > 0 && static_cast<int>(g.servers.size()) >= g.most)
+    return "the game is at its limit of " + std::to_string(g.most) +
+           (g.most == 1 ? " server" : " servers");
+  if (cpu > limits.cpu)
+    return "one more server could pass the processor limit (" + number("%.2f", cpu) + " of " +
+           number("%.2f", limits.cpu) + " cores)";
+  if (memory > limits.memory_mb)
+    return "one more server could pass the memory limit (" + number("%.0f", memory) + " of " +
+           number("%.0f", limits.memory_mb) + " MB)";
+  return "";
+}
+
+}  // namespace
+
+bool scale_joinable(const ScaleServer& s) {
+  return s.ready && !s.closing && !s.match && s.people < s.seats;
+}
+
+ScalePlan scale_plan(const std::vector<ScaleGameState>& games, const ScaleLimits& limits,
+                     ScaleMemory& memory, bool drain, int64_t now_us) {
+  ScalePlan plan;
+  plan.why.resize(games.size());
+  double cpu = 0, mb = 0;
+  bool starting = false;
+  for (const ScaleGameState& g : games) {
+    plan.open.push_back(open_of(g));
+    for (const ScaleServer& s : g.servers) {
+      cpu += s.cpu;
+      mb += s.memory_mb;
+      starting = starting || (!s.ready && !s.closing);
+    }
+  }
+  const bool over = cpu > limits.cpu || mb > limits.memory_mb;
+  if (!over) memory.over_us = 0;
+  if (over && memory.over_us == 0) memory.over_us = now_us;
+  const bool shed = over && now_us - memory.over_us >= kOverUs;
+
+  // The ends. One a game a step, the highest slot first, so the low ones stay.
+  for (size_t i = 0; i < games.size(); i++) {
+    const ScaleGameState& g = games[i];
+    const ScaleServer* last = nullptr;
+    int empties = 0;
+    for (const ScaleServer& s : g.servers) {
+      if (!s.ready || s.closing || !empty_now(s)) continue;
+      empties++;
+      if (drain) {
+        plan.acts.push_back({ScaleAct::Kind::close, static_cast<int>(i), s.slot});
+        continue;
+      }
+      const bool due = empties > 0 && now_us - s.empty_us >= limits.close_after_us;
+      if (s.slot > 1 && (shed || due) && (last == nullptr || s.slot > last->slot)) last = &s;
+    }
+    if (!drain && last != nullptr && (shed || empties > 1))
+      plan.acts.push_back({ScaleAct::Kind::close, static_cast<int>(i), last->slot});
+  }
+  if (drain) return plan;
+
+  // The starts: every home first, then one spare at a time.
+  for (size_t i = 0; i < games.size() && !starting; i++) {
+    const ScaleGameState& g = games[i];
+    if (std::any_of(g.servers.begin(), g.servers.end(),
+                    [](const ScaleServer& s) { return s.slot == 1; }) ||
+        now_us < g.not_before_us)
+      continue;
+    plan.why[i] = refused(games, g, limits, true);
+    if (!plan.why[i].empty()) continue;
+    plan.acts.push_back({ScaleAct::Kind::start, static_cast<int>(i), 1});
+    starting = true;
+  }
+  // A game with no room anywhere goes before one that only wants its spare, and waits less.
+  for (const bool urgent : {true, false}) {
+    for (size_t i = 0; i < games.size(); i++) {
+      const ScaleGameState& g = games[i];
+      bool spare = false, wanted = false, room = false;
+      for (const ScaleServer& s : g.servers) {
+        spare = spare || (!s.closing && (!s.ready || (scale_joinable(s) && s.people == 0)));
+        room = room || scale_joinable(s);
+        wanted = wanted || (s.people_us != 0 && now_us - s.people_us >= kPeopleUs) ||
+                 (s.full_us != 0 && now_us - s.full_us >= kFullUs);
+      }
+      if (spare || !wanted || urgent == room) continue;
+      plan.why[i] = refused(games, g, limits, false);
+      if (!plan.why[i].empty() || starting || now_us < g.not_before_us ||
+          (memory.last_start_us >= 0 &&
+           now_us - memory.last_start_us < (urgent ? kFullStartUs : kStartUs)))
+        continue;
+      int slot = 1;  // the lowest free one
+      while (std::any_of(g.servers.begin(), g.servers.end(),
+                         [slot](const ScaleServer& s) { return s.slot == slot; }))
+        slot++;
+      plan.acts.push_back({ScaleAct::Kind::start, static_cast<int>(i), slot});
+      memory.last_start_us = now_us;
+      starting = true;
+    }
+  }
+  return plan;
+}
+
+}  // namespace ge::server

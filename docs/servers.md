@@ -286,6 +286,76 @@ asks to avoid); servers stepped by one loop without threads (the run is written 
 that waits for its frames, and splitting it into steps touches every one of its parts for the
 same result as the lock).
 
+### Servers that start as they are needed
+
+`--scale` runs every game on one fixed port each and keeps only the servers somebody needs
+(`engine/server/scale_run.hpp`; row M227). One process holds the ports and starts the servers
+behind them, each a process of its own of the same program, so every game's dedicated binary has
+it and a server that crashes takes only its own players with it.
+
+```sh
+sesv --scale                     # every game in servers/scaling.cfg; other flags go to each server
+sesv --scale=/srv/se/scaling.cfg # the file somewhere else
+```
+
+- **One port a game** (`engine/server/scale_front.hpp`). A player always uses the game's port. The
+  front hands each datagram on with the sender's own address, so bans, limits and logs see who he
+  is. A seated player stays with his server to the end (also when his router gives him a new port);
+  everybody else gets the OPEN server: the fullest one with room and no match under way, so people
+  end up together. Lists and masters see one server a game, the open one.
+- **When one starts** (`engine/server/scale_policy.hpp`). Each game keeps one server, the home. When
+  people have been on for ten seconds, or the open one is full or in a match, one empty spare starts
+  beside it: the next player never waits for a map to load. Only players the game itself has
+  accepted count: a server's own bots, queries and half-made connections start nothing. Starts
+  come one at a time and ten seconds apart; a game with no room left goes first and waits two.
+- **When one ends.** An extra server with nobody on it for `scale_close_after` seconds, while
+  another is empty too. Never the home, never one with a player, a TV viewer or a recording.
+- **The limits.** Most servers, most processor, most memory. A start that would pass one is refused,
+  and the log, `status` and the state file say which. What a new server will cost is what that
+  game's servers have been measured to cost. Past a limit an empty extra ends at once; a server
+  somebody plays on is never ended or slowed. A player who finds every server full reads the
+  game's own words for a full server.
+
+**`servers/scaling.cfg`**, in the base folder's `servers/`, is written with every setting explained
+at the first start (readable by its owner only) and read again when it changes; nobody is thrown out
+by a change, and a file that does not read changes nothing and says its line.
+
+| Setting | What | Unset |
+| --- | --- | --- |
+| `scale_games` | the games served | every game the program knows |
+| `scale_max_servers` | most servers at once, all games together | 16 |
+| `scale_max_cpu` | most processor, % of the whole machine | all but one core |
+| `scale_max_memory` | most memory, MB | half of what was free at the start |
+| `scale_close_after` | seconds an extra stays with nobody on it | 300 |
+| `scale_ip` | the address to listen on | every one |
+| `scale_port_<game>` | the game's one port | the game's usual port |
+| `scale_max_servers_<game>` | most servers of that game | no limit of its own |
+| `scale_args_<game>` | flags for that game's servers (its map, its folder) | none |
+
+**The servers' own settings** are the usual layers: `server.cfg`, and the game's port file
+(`servers/27500.cfg`) for all of its servers. The second server's name ends in ` #2`; its TV and
+HTTPS ports are the first one's plus one; its log is `servers/logs/<game>-2.log`. Logins stay on
+only for the first server unless `sv_accountmaster` names a master they all ask.
+
+**Its console** (the terminal, or `--commands=FILE`): `status`; `tell q3 map q3dm6`, `tell qw#2
+status` and `tell all say ...`; `drain` starts nothing more and ends each server as it empties, then
+itself, for an update nobody is thrown out by (`drain 0` takes it back); `quit`. Other programs read
+`scaling-state.json` beside the cfg.
+
+**For a game:** `ServerGame::scale_games` names the games one program serves (id, title, port,
+flags); without it the program's own game is the one served. `people` must leave bots out.
+
+Not there yet: IPv6 on the shared port, and asking for one server by name (a friend's game on the
+third one is joined when it is the open one, or by watching the first). `--ports` is the other way
+to run many servers, each with its own port and all the time; the two are refused together.
+
+Considered and not taken: a port per server (players and lists would have to follow them); handing
+the socket itself to the child (one socket cannot be read by several processes without each getting
+the others' players); putting the last empty server to sleep (measured: an idle server costs 0.2 to
+0.45% of a core, so a sleeping one saves nothing a player's wait would be worth).
+
+### The server's own cvars
+
 **The server's own cvars** (named with the console's prefixes, `docs/console.md`):
 
 | Cvar | What | Flags |
