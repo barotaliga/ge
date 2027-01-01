@@ -23,6 +23,7 @@
 #include "shooters_edge/games/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/games/q1/client/q1_face_marks.hpp"
 #include "shooters_edge/games/q1/client/q1_film.hpp"
+#include "shooters_edge/games/q1/client/q1_front_faces.hpp"
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/client/q1_skies.hpp"
 #include "shooters_edge/games/q1/client/q1_trim.hpp"
@@ -107,6 +108,7 @@ const ClientModule q1_client_module{
         ".dem of one player's view, and a .qwd to a .mvd or a .dem",
     .corpse_marks = &q1_corpse_marks,
     .face_marks = &q1_face_marks,
+    .front_face = &q1_front_face,
     .carriers = kFlags,
     .preset = &kNquakePreset,
     .campaign = &kQ1CampaignRow,

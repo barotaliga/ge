@@ -73,6 +73,8 @@ void GameSwitch::add_game(std::string_view id, std::string_view scope) {
   id_ = std::string(id);
   layer_ = lowered(layer_for_game(id));
   scope_ = std::string(scope);
+  cvars_.set_scope_names({id_});
+  cvars_.know_scope(id_, scope_);
   cvars_.set_scope(scope_);
   if (calls_.add_shared && cvars_.find(calls_.shared_probe) == nullptr) {
     cvars_.set_layer(calls_.shared_layer);

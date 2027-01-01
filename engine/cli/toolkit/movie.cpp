@@ -52,6 +52,13 @@ Outcome run_check(const Call& call) {
   std::vector<std::string> missing = movie::files_of(s);
   std::erase_if(missing, [&](const std::string& f) { return film.has(f); });
   own_files(missing, call.words[0], o);
+  const movie::PackCheck pack = film.check();
+  for (const std::string& f : pack.damaged)
+    o.findings.push_back({Severity::error, f + " in the pack is damaged", call.words[0],
+                          "pack the film again from its folder, or get the pack again"});
+  for (const std::string& f : pack.missing)
+    o.findings.push_back({Severity::error, f + " is missing from the pack", call.words[0],
+                          "pack the film again from its folder, or get the pack again"});
   o.summary = "it reads: " + std::to_string(s.scenes.size()) + " scenes, " +
               std::to_string(s.cameras.size()) + " cameras, " + std::to_string(s.actors.size()) +
               " actors and props";
@@ -134,8 +141,8 @@ constexpr Row kRows[] = {
      1,
      1,
      "build",
-     "read a film's text file and name every line that does not read, and the files it wants that "
-     "are not beside it",
+     "read a film's text file and name every line that does not read, the files it wants that are "
+     "not beside it, and a pack's files that are damaged or missing",
      {},
      "movie check night.ges",
      "ge",

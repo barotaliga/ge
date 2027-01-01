@@ -38,6 +38,7 @@
 #include "shooters_edge/games/q3/client/q3_lent_scene.hpp"
 #include "shooters_edge/games/q3/client/q3_marks.hpp"
 #include "shooters_edge/games/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/games/q3/client/q3_moved.hpp"
 #include "shooters_edge/games/q3/client/q3_scene.hpp"
 #include "shooters_edge/games/q3/client/q3_strikes.hpp"
 #include "shooters_edge/games/q3/client/q3_team_arena_looks.hpp"
@@ -190,7 +191,8 @@ struct Figure {
   cc::Q3FigureFiles files;
   ca::Q3FigureLook look;
   Size size;
-  uint32_t fallen = 0;  // its row of the fallen's looks
+  uint32_t fallen = 0;              // its row of the fallen's looks
+  std::unique_ptr<Q3HeadCut> head;  // its face cut for a film; null: none marked
 };
 
 // A weapon in a figure's hands: its item's model with what hangs on it.
@@ -383,6 +385,7 @@ class Q3Things final : public WorldThings {
   Q3Scene lent_scene_;
   std::vector<size_t> holograms_at_;  // the rows of the frame's models coming back
   Q3LentHands lent_hands_;            // the hands' frames this frame, where no torso leads them
+  Q3Moved moved_figures_;             // those a film moves
   Q3Fallen fallen_;                   // the dead as they fall (v_ragdoll)
   Q3SharedFx shared_;                 // what the shared effects light in place of ours this frame
   ThingsMuzzle own_muzzle_;  // the viewer's gun's muzzle the shared fire burns on (own_muzzle)
