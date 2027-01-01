@@ -135,7 +135,8 @@ bool still(const Plan& plan, double t, const FilmHooks& hooks, const Art* art, i
 Sheet::Sheet(const Plan& plan, const Art* art, std::vector<double> times, int columns, int width)
     : plan_(plan), art_(art), times_(std::move(times)), columns_(columns), width_(width) {
   const double shape = plan.script.picture > 0 ? plan.script.picture : kWindow;
-  height_ = std::max(2, static_cast<int>(std::lround(width / shape)));
+  if (shape < 1) width_ = width_ * 5 / 8;  // no taller than it must be
+  height_ = std::max(2, static_cast<int>(std::lround(width_ / shape)));
   columns_ = std::max(1, std::min(columns, static_cast<int>(times_.size())));
   const int rows = (static_cast<int>(times_.size()) + columns_ - 1) / columns_;
   sheet_ = lab::create_picture(columns_ * (width_ + kGap) + kGap,

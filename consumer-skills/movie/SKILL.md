@@ -84,6 +84,7 @@ last save name it on the command line (`+set r_quality 10`, the best; 0 is the p
 | `movie_save night rough scene 2` | a small quick video of one scene |
 | `movie_play night`, `movie_seek 1:05`, `movie_pause`, `movie_scene 2`, `movie_where` | in a window: played, one scene over and over as the file is saved again; where the camera is, as a film writes it |
 | `movie_save night` | an `.mp4` to send or put on a video site as it is; `720p30`, `1080p60`, `4k60`, `2560x1440@30` |
+| `movie_save night upright` | 1080x1920 for Instagram, TikTok and YouTube Shorts (§ For a phone); the word `upright` goes with `movie_play`, `movie_still`, `movie_sheet` and `movie_trace` too |
 | `movie_save night editor` | a lossless `.mov` with voices, effects and music apart and the subtitles beside it, for an editor on Windows or Linux; a Mac's own players cannot open it |
 | `movie_save night prores4444` | the same for a Mac, where it is made and plays everywhere; `prores` and `prores422` are smaller |
 | `movie_pack night` | `night.gesz`: the film with all its files and a checksum of each, to pass on; whoever plays it is told of a damaged or missing file, and of a map that is another version than yours |
@@ -478,6 +479,33 @@ scenes or for one scene in it; `set <setting> <value>` is one. Nothing of the pl
 are back when the film ends. Commands, binds and passwords in it are left out. `<game's CLI> settings list` names them.
 Faces too dark is the usual fault: in Quake `set gamma 0.8` (less is brighter), or stand them under one of the map's lamps.
 
+## For a phone: Instagram, TikTok, YouTube Shorts
+
+`movie_save night upright` gives the same film as 1080x1920, drawn upright, not cut out of the wide one. The camera is
+turned on its side as a phone is: people are as large as they were, the sides of the wide picture are gone, and there is more above and below.
+Two whom a camera `looks at` both stay in the picture (its lens is made wider, up to twice). Titles and subtitles are made to fit
+and keep clear of the sites' buttons and captions, which cover the top 14% and the lower 35% of the picture.
+
+Look at it before you save it: `movie_sheet night upright` and `movie_trace night upright`, which also names whoever `speaks outside the
+upright picture`. Where a shot needs another framing upright, give a line for one shape only; every other line is for both:
+
+```
+camera both at 40 -200 60 looks at rook and knox
+only upright camera talker at 300 120 60 looks at knox lens 50
+scene "In the hall"
+  only wide cut to both
+  only upright cut to talker
+  only upright set r_gamma 1.2
+```
+
+`only` goes before a line that is whole by itself, not before `scene`, `page`, `together` or `credits`. What usually needs it:
+a figure at the far side of a wide shot, a title beside somebody (put it over them), a page with figures side by side.
+
+- Keep it short: YouTube takes 3 minutes as a Short, TikTok 3 from every account, Instagram 15. The save says when it is longer.
+- Begin with what happens: nobody waits for a slow opening on a phone.
+- On a Mac and on Windows the file goes up as it is. On Linux the save ends with the `ffmpeg` line that makes H.264 and AAC of it: run that
+  and put up the `-phone.mp4`; Instagram and TikTok do not take the first.
+
 ## When it goes wrong
 
 - `movie_trace` says the camera `is pressed by a wall` or `stands in a wall`: another place for it, or
@@ -486,6 +514,8 @@ Faces too dark is the usual fault: in Quake `set gamma 0.8` (less is brighter), 
   not say where they look, so say `ada turns ahead`. A player of a recording `slides` or `skips`: the
   recording is so; take another moment of it. Its file has, picture by picture, `step` (how far it went)
   and `change` (how much that differs from the picture before: near 0 is smooth).
+- Someone `dies from rook, but the shot passes 74 units from` them: the viewer sees it miss. Fire at who dies
+  (`rook fires at knox`), not at a place, no more than a second before the `dies` line.
 - The film does not open on a phone: it was saved on Linux, which makes AV1 with Opus. Turn it into what
   every phone plays before you send it: `ffmpeg -i night.mp4 -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac
   -b:a 320k -movflags +faststart night-phone.mp4`. Films saved on macOS and Windows are so already.

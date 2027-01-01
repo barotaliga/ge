@@ -362,6 +362,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, view, fx, lk == look::Look::modern);
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
+  o.pack_sky = o.pack_sky || f.players_sky;
   // A 46 map whose game keeps a table of skies stands under ours while r_skies is on.
   if (f.materials) materials_engine_sky(*f.materials, f.sky_rows && !o.pack_sky);
   // A 46 map's own sky is its materials', played over the frame where its surfaces left the depth
@@ -642,9 +643,18 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       seat_guests(f.models.in_living.guests, moving, o.dynamic_strength, o.software_brightest,
                   view.eye);
     flashes_in_view(f, view);
-    ba::set_dynamic_lights(f.bsp, o.unlit > 0 || (f.picture && f.picture->flash_blend)
-                                      ? std::span<const effects::Light>()
-                                      : lit);
+    const bool no_moment = o.unlit > 0 || (f.picture && f.picture->flash_blend);
+    f.dark.clear();
+    if (o.mode == ba::Mode::v2 && !no_moment) {
+      // What takes light away is no light of the modern look's: a hold on the picture of its own.
+      if (f.materials) {
+        const std::span<const ba::DarkLight> glooms = materials_dark(*f.materials);
+        f.dark.assign(glooms.begin(), glooms.end());
+      }
+      lit = part_dark(lit, o.dynamic_strength, f.lit_left, f.dark);
+    }
+    ba::set_dark_lights(f.bsp, f.dark);
+    ba::set_dynamic_lights(f.bsp, no_moment ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();
          k++)  // the server's flicker, pulses and switches
       if (f.bsp.light_styles[k] != fx.light_styles[k])

@@ -632,12 +632,6 @@
       "why": "numbers: a test's six sample points, one a cube face: decimals chosen here"
     },
     {
-      "file": "tests/texgen_recipe_test.cpp",
-      "name": "TEST",
-      "level": "fail",
-      "why": "struct: a list of CHECK(has(first_error(...))) lines over our own recipe mistakes: one call shape repeated"
-    },
-    {
       "file": "tests/viewmodel_held_test.cpp",
       "name": "TEST",
       "level": "warn",

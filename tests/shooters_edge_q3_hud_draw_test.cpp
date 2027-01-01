@@ -107,6 +107,18 @@ TEST(a_wide_screen_keeps_the_field_s_shape_each_op_held_to_its_edge) {
   CHECK(dl.cmds()[3].box.rect.y == 900 && dl.cmds()[3].box.rect.h == 60);  // its own height
 }
 
+// crosshair_image: the player's own picture stands for every mark, over another game's too.
+TEST(the_players_own_crosshair_picture_stands_for_every_mark) {
+  client::Q3HudArt art;
+  art.crosshair = {.game = "q1", .marks = {ui::make_image(8, 8, {1, 1, 1, 1})}, .density = 1};
+  art.players_crosshair = {
+      .game = "player", .marks = {ui::make_image(48, 32, {1, 0, 1, 1})}, .density = 2};
+  for (const char* name : {"gfx/2d/crosshaira", "gfx/2d/crosshaire"}) {
+    const client::Q3HudPicture* p = client::q3_hud_picture(art, name);
+    CHECK(p != nullptr && p->image.width == 48 && p->image.height == 48);  // square: its shape kept
+  }
+}
+
 // cr_crosshair: another game's marks stand for the game's own crosshairs by their letters, each at
 // its own size in the middle of the square the crosshair is drawn over (24 of the field's pixels).
 TEST(another_games_crosshair_marks_stand_in_the_middle_at_their_own_size) {
