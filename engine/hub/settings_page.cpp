@@ -42,15 +42,11 @@ std::string row_html(const HubSetting& s) {
       for (const auto& [value, label] : s.choices) h += option(value, label);
       h += "</select>";
       break;
-    case HubSetting::Kind::text:
-      h += "<input type=\"text\" " + who + " spellcheck=\"false\" autocomplete=\"off\">";
-      break;
   }
   return h + "</label>";
 }
 
-// The page's hands over the config in the box (page_config.hpp changes it). A text row is taken
-// when it is whole: pasted, or left.
+// The page's hands over the config in the box (page_config.hpp changes it).
 constexpr std::string_view kSettingsScript = R"js(<script>(function(){
 var box=document.getElementById("config"),said=document.getElementById("said"),
 rows=[].slice.call(document.querySelectorAll("[data-name]"));
@@ -61,9 +57,7 @@ if(r.type=="checkbox")r.checked=gePrefs.same(v,r.dataset.on);else r.value=v;
 if(r.type=="range")r.nextElementSibling.textContent=v;});}
 function put(r){box.value=gePrefs.put(box.value,r.dataset.name,
 r.type=="checkbox"?(r.checked?r.dataset.on:r.dataset.off):r.value);show();keep("Saved.");}
-rows.forEach(function(r){if(r.type!="text"){r.addEventListener("input",function(){put(r);});return;}
-r.addEventListener("change",function(){put(r);});
-r.addEventListener("paste",function(){setTimeout(function(){put(r);},0);});});
+rows.forEach(function(r){r.addEventListener("input",function(){put(r);});});
 box.addEventListener("input",function(){show();keep("Saved.");});
 document.getElementById("up").onclick=function(){document.getElementById("file").click();};
 document.getElementById("file").onchange=function(){var f=this.files[0],me=this;if(!f)return;

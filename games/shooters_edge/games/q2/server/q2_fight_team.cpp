@@ -64,6 +64,24 @@ bool fight_skin_mates(const Q2Server& s, int a, int b) {
   return !ta.empty() && ta == team_part(info(s, b, "skin"), by_model);
 }
 
+void fight_tell_teams(Q2Server& s) {
+  const char* by = s.cvars.find("coop")->on()    ? "all"
+                   : !deathmatch(s) || ctf_on(s) ? ""
+                   : fight_anyflag(s, 128)       ? "model"
+                   : fight_anyflag(s, 64)        ? "skin"
+                                                 : "";
+  const auto at =
+      std::ranges::find_if(s.serverinfo, [](const auto& kv) { return kv.first == "teams_by"; });
+  if (at == s.serverinfo.end()) {
+    if (*by == 0) return;  // never told: nobody is waiting to hear that it ended
+    s.serverinfo.emplace_back("teams_by", by);
+  } else {
+    if (at->second == by) return;
+    at->second = by;
+  }
+  s.settings_changes++;
+}
+
 float fight_fov(const Q2Server& s, int slot) {
   if ((fight_dmflag(s, 32768)) || s.intermission_at > 0) return 90;
   const std::string text = info(s, slot, "fov");

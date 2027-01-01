@@ -380,6 +380,7 @@ void rules_frame(Q2Server& s) {
   for (int i = 0; i < sh::kMaxClients; i++)  // the bodies' frames, once the frame is done
     if (s.clients[i].active && !s.clients[i].spectator) pose_player(s, i);
   ctf_look_frame(s);
+  fight_tell_teams(s);
   commands_frame(s);  // a completed switch leaves the last weapon for `weaplast`
   for (int i = 0; i < sh::kMaxClients; i++)  // and what each sees of it, and its tint
     if (s.clients[i].active) {

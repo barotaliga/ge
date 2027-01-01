@@ -17,7 +17,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 
 | Layer | Where | What it gives |
 | --- | --- | --- |
-| Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
+| Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
@@ -247,10 +247,29 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 
 ## Servers
 
-`servers` is the in-game browser's list (`engine/net/server_list.hpp`) on a socket of the CLI's
-own, driven by the wall clock until every reply is in or `--wait` passes: the LAN broadcast, the
-masters (the player's `sb_masters`, the shared servers folder's, the install's lists, `--master`) and the named servers
-(`sb_servers`, `--server`). `players` and `server info` ask one server; `rcon` sends the game's
+`servers find` is JOIN A GAME without a window: each game's own page (`serverlist::ServerBrowser`) opened on
+the player's settings and folders, driven by the wall clock until every reply is in or `--wait` passes, its rows
+printed (`engine/cli/game/server_finder.hpp`). So the lists (the LAN, `sb_masters`, the servers folder's masters
+and hubs, web lists, favourites, a rendezvous, `--master`, `--server`), the filters, the search words, the saved
+searches, friends and the ping through forwarders are the page's, and a filter added to the page needs only
+its flag here.
+
+- **Every game at once**: `servers find` asks for every game the player has (`Spec::game_words`, those whose
+  files `locate` finds); `--game=<word>` for one, `servers` for the game the CLI is on. A server that speaks
+  two games' languages is one row, the first game's.
+- **Nothing hidden unsaid**: the player's own switches are set aside (`--my-filters` keeps them), and
+  `left_out` counts what the search left out. `servers filters` lists the flags, the search words, the
+  saved searches and each game's own filters with their choices.
+- **A game hands in** what its window gives its page, through `Spec::browser_game`: its filters, its words,
+  which maps and files the player has, how it is watched. Left null, the game is searched by every shared filter.
+- **Names are strangers' text**: printed through the page's own plain letters, one line, cut at 60.
+- `servers join <address>` asks the server with each game's query, so the game need not be named, and refuses
+  before the window opens when there is no answer, a password, no slot, something the player lacks or the game
+  open already, each with the way round (`--password`, `--when-free`, `--spectate`, `--anyway`). A map that must
+  be fetched is said and no reason to refuse. It then starts the window as `join` does
+  (`Spec::join_words`, `spectate_words`). A password is masked in everything printed.
+
+`players` and `server info` ask one server; `rcon` sends the game's
 remote console request (`--password`, else the player's `rcon_password`) and gathers the reply's
 packets. `route <address>` runs the same refresh, then asks every forwarder it found for its list
 and answers the lowest summed ping to the server (`engine/hops/forward/routes.hpp`): straight, or the

@@ -9,7 +9,7 @@
 if(NOT DEFINED GE_HOST_TOOLS OR GE_HOST_TOOLS)
   file(GLOB GE_GAMECLI_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/cli/game/*.cpp)
   add_library(ge_gamecli STATIC ${GE_GAMECLI_SOURCES})
-  target_link_libraries(ge_gamecli PUBLIC ge_core ge_console ge_net ge_server ge_hub ge_forward ge_account ge_toolkit ge_mod)
+  target_link_libraries(ge_gamecli PUBLIC ge_core ge_console ge_net ge_server ge_hub ge_forward ge_account ge_toolkit ge_mod ge_serverlist)
   # The topics `install-skills` carries: every consumer skill with a `topic:` line.
   include(cmake/EmbedTopics.cmake)
   ge_embed_topics(ge_gamecli engine_topics ${CMAKE_CURRENT_SOURCE_DIR}/consumer-skills/*/SKILL.md)

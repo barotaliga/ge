@@ -47,6 +47,16 @@ void join_keys(ServerEntry& e) {
   }
 }
 
+// Programs that sit on public servers as a player and say so by nothing but their name.
+bool known_bot_name(std::string_view name) {
+  std::string letters;
+  for (const char c : name) {
+    const char low = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    if (low >= 'a' && low <= 'z') letters += low;
+  }
+  return letters.starts_with("wallfly") || letters.starts_with("lamebot");
+}
+
 void ask_masters(ServerList& l, int64_t now_us) {
   if (l.query.master == nullptr) return;
   uint8_t out[256];
@@ -177,6 +187,11 @@ void read_reply(ServerList& l, const Address& from, const uint8_t* data, size_t 
     e.more.awaited = first;  // a live update does not make the refresh run again
     e.more.tries = 0;
     e.more.asked_us = -1;
+  }
+  for (ServerPlayer& p : info.roster) {
+    if (p.bot || p.spectator || !known_bot_name(p.name)) continue;
+    p.bot = true;
+    if (info.bots > 0) info.bots++;
   }
   if (info.bots == 0)
     info.bots = static_cast<int>(

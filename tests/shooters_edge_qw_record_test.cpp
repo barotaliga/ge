@@ -404,6 +404,7 @@ TEST(the_demo_pack_cvars_default_to_packed) {
   cl::RecordSettings rs;
   cl::bind_record_cvars(con, rs);
   CHECK(cl::record_pack_level(rs) == cl::kDefaultPackLevel);
+  CHECK(rs.pictures == 1);  // and given its pictures when it ends
   con.execute("demo_pack 0");
   CHECK(cl::record_pack_level(rs) == 0);
   con.execute("demo_pack 1; demo_pack_level 3");

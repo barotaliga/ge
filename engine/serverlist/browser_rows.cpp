@@ -204,6 +204,7 @@ void ServerBrowser::State::rank_shown() {
   if (own.column == 0) found_order(list, rows);
   group_rows();
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
+  fold_matches();
   const int last = static_cast<int>(rows.size()) - 1;
   pick = std::min(pick, std::max(0, last));
 }
@@ -312,6 +313,39 @@ void ServerBrowser::State::flip_sort() {
   st.put("sb_sortservers", !was.empty() && was[0] == '-' ? was.substr(1) : "-" + was);
 }
 
+// Its whole order: nearest first after any other column, as the page starts.
+bool ServerBrowser::sort_by(std::string_view word) {
+  const bool turned = word.starts_with('-');
+  std::string said(word.substr(turned ? 1 : 0));
+  std::erase(said, ' ');
+  for (const Code& c : kCodes) {
+    std::string name(c.word);
+    std::erase(name, ' ');
+    if (!folded_equal(name, said)) continue;
+    std::string order;
+    if (c.column == ServerColumn::players)
+      order = turned ? "63" : "";  // busy first, by people
+    else
+      order = std::string(turned ? "-" : "") + c.letter;
+    if (c.column != ServerColumn::players && c.column != ServerColumn::ping && !turned)
+      order += '3';
+    st_->own.column = 99;
+    st_->put("sb_sortservers", order);
+    st_->rank_round_pick();
+    return true;
+  }
+  return false;
+}
+
+std::vector<std::string> ServerBrowser::sort_columns() {
+  std::vector<std::string> out;
+  for (const Code& c : kCodes) {
+    out.emplace_back(c.word);
+    std::erase(out.back(), ' ');
+  }
+  return out;
+}
+
 void ServerBrowser::State::next_mode() {
   State& st = *this;
   std::set<std::string> seen;
@@ -371,6 +405,9 @@ std::string ServerBrowser::note() const {
   if (!st_->note.empty()) return st_->note;
   if (!st_->strangers.empty()) return "No server sends \"" + st_->strangers.front() + "\".";
   return st_->filter_fault;
+}
+std::string ServerBrowser::plain(std::string_view words) const {
+  return printable(st_->plain_name(words));
 }
 int64_t ServerBrowser::clock_us() const { return st_->now_us; }
 const std::string& ServerBrowser::address() const { return st_->address; }

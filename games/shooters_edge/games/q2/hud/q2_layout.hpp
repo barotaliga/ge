@@ -58,7 +58,7 @@ inline constexpr int kLayoutSkins = 1312;    // the first player's `name\model/s
 
 // One thing the program draws, its top left in screen pixels.
 struct LayoutOp {
-  enum class Kind : uint8_t { picture, text, fill };
+  enum class Kind : uint8_t { picture, text, fill, muted };  // muted: hud/mute_sign.hpp, `w` by `h`
   Kind kind = Kind::picture;
   int x = 0, y = 0;
   // A picture by the program's name for it (`num_3`, `i_health`, `/players/male/grunt_i.pcx`; see
@@ -79,6 +79,7 @@ struct LayoutInput {
   int width = 320, height = 240;   // the screen, px
   int64_t frame = 0;               // the server frame last received (the numbers' flashing)
   int self = -1;                   // the viewer's client number (a `ctf` row's colour)
+  uint32_t muted = 0;              // the clients the viewer muted, a bit each: marked in their rows
   // The server's string `index` (0..2079), empty when none.
   std::string_view (*string)(const void* ctx, int index) = nullptr;
   const void* ctx = nullptr;

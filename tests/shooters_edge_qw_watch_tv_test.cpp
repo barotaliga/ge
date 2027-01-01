@@ -74,6 +74,7 @@ struct Rig {
   int64_t now = 0;
   std::vector<uint8_t> map_file;     // the server's own copy of its map (empty: it asks for none)
   std::vector<std::string> folders;  // where the node looks for it
+  std::string lock, key;  // the server's spectator password, and the one the node is given
 
   bool start(std::string& error) {
     if (!sv::build_test_mod(progs, error)) return false;
@@ -103,6 +104,7 @@ struct Rig {
         if (path == kMap) *out = map_file;
         return path == kMap;
       };
+    sc.spectator_password = lock;
     if (!cn::qw_start(server, rules, st, sc, error)) return false;
     cn::ClientConfig pc;
     pc.name = "runner";
@@ -114,6 +116,7 @@ struct Rig {
     c.delay_s = 1;
     c.seed = 7;
     c.map_folders = folders;
+    c.server_password = key;
     cn::watch_tv_start(node, server_at, c, 0);
     return true;
   }
@@ -148,6 +151,19 @@ TEST(a_window_joined_to_the_node_is_sent_the_servers_match) {
   cl::Demo demo;
   CHECK_MSG(cl::open_demo(std::move(recording), demo, error), error);
   CHECK(cn::watch_tv_status(r.node).find("viewers 1") != std::string::npos);
+}
+
+TEST(a_node_gives_the_servers_spectator_password) {
+  for (const bool right : {true, false}) {
+    auto owned = std::make_unique<Rig>();
+    Rig& r = *owned;
+    r.lock = "watchers";
+    r.key = right ? "watchers" : "";
+    std::string error;
+    CHECK_MSG(r.start(error), error);
+    for (int i = 0; i < 300; i++) r.tick();
+    CHECK((r.node.watcher && r.node.watcher->in_match) == right);
+  }
 }
 
 TEST(the_nodes_record_names_its_server_under_the_games_protocol) {

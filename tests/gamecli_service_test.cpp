@@ -52,6 +52,11 @@ int run(std::vector<std::string> args, std::string& out, const fs::path& root) {
   spec.window = "mygame";
   spec.server = "gesample";
   spec.server_game = &gs::sample_game();
+  spec.flags = {{"basedir", "<dir>", "where the game's files are"}};
+  spec.locate = [](const gc::Ctx& ctx, gc::Places& p, std::string&) {
+    p.install = ctx.has("basedir") ? ctx.flag("basedir") : "chosen";
+    return true;
+  };
   args.insert(args.begin(),
               {"--state=" + (root / "state").string(), "--logs=" + (root / "logs").string()});
   return gc::run(spec, args, out, (root / "bin").string());
@@ -187,6 +192,11 @@ TEST(a_dry_run_shows_everything_and_writes_nothing) {
              "--status=5"},
             out, root) == 0);
   CHECK_MSG(!has(out, "--port=") && !has(out, "--commands=") && !has(out, "--status=60"), out);
+  // So does where the game's files are, said in the server's own words.
+  CHECK(run({"service", "add", "own", "--dry-run", "--", "gesample", "+set", "basedir", "mine"},
+            out, root) == 0);
+  const std::string mine = fs::absolute("mine").string(), chosen = fs::absolute("chosen").string();
+  CHECK_MSG(has(out, "mine") && has(out, mine) && !has(out, chosen), out);
   ge::test::clear_dir(root);
 }
 

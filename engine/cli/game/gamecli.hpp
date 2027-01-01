@@ -55,6 +55,9 @@ struct HubSpec;
 namespace ge::console {
 struct Ruleset;
 }
+namespace ge::serverlist {
+struct BrowserGame;
+}
 
 namespace ge::gamecli {
 
@@ -203,6 +206,12 @@ struct Spec {
   // How servers of the game `ctx` names are asked, for a CLI that serves several games: in place of
   // `query`, `routes`, `rcon`, `read_rcon` and the ports above; may be null.
   Asks (*asks_of)(const Ctx& ctx) = nullptr;
+  // What the game `ctx` names gives its own server browser page beyond how its servers are asked,
+  // which is filled already (serverlist/server_browser.hpp): its filters, the words its servers and
+  // maps are read by, whether the player has a map, what else a join takes, how a match is watched.
+  // `servers find` and `servers join` then show and refuse what the page does. Its functions
+  // outlive the call: they keep copies, never `ctx` itself. May be null.
+  void (*browser_game)(const Ctx& ctx, serverlist::BrowserGame& game) = nullptr;
   // Words added to a dedicated server's command line (`host --dedicated`): the game it runs, for a
   // program that runs several; may be null.
   void (*dedicated_words)(const Ctx& ctx, std::vector<std::string>& words) = nullptr;
@@ -223,7 +232,8 @@ struct Spec {
   std::span<const console::Ruleset> (*rulesets)(const Ctx& ctx) = nullptr;
   // The places; false with `error` (what is missing and the next action).
   bool (*locate)(const Ctx& ctx, Places& out, std::string& error) = nullptr;
-  // The window's command line to join `address`, and to host a listen server on `ask`.
+  // The window's command line to join `address` (with `--password`'s value, when given, as the
+  // password it sends; `spectate_words` the same), and to host a listen server on `ask`.
   void (*join_words)(const Ctx& ctx, const std::string& address,
                      std::vector<std::string>& words) = nullptr;
   void (*listen_words)(const Ctx& ctx, const HostAsk& ask,

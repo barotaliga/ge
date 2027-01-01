@@ -90,15 +90,6 @@ void send(HttpConn& c, const std::string& bytes) {
   feed(c);
 }
 
-bool loopback(const gn::Address& a) {
-  if (a.family == gn::Family::ipv4) return a.bytes[0] == 127;
-  if (a.family != gn::Family::ipv6) return false;
-  for (int i = 0; i < 15; i++) {
-    if (a.bytes[i] != 0) return false;
-  }
-  return a.bytes[15] == 1;
-}
-
 // A forwarded address, written with or without its port.
 bool forwarded_address(std::string_view text, gn::Address& out) {
   return gn::parse_address(text, out) || gn::parse_address(std::string(text) + ":0", out) ||
