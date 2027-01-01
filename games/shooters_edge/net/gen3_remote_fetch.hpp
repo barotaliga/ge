@@ -45,6 +45,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/client/join/join_shown.hpp"
 #include "shooters_edge/net/gen3_host.hpp"
+#include "shooters_edge/net/gen3_remote_versions.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
@@ -62,6 +63,7 @@ struct Gen3Fetching {
   // folder the server names (its `fs_game`), which what came is kept under.
   ge::shooter::MapRepoFetch repo;
   std::string repo_game;
+  Gen3Sites sites;  // the player's own map sites (gen3_remote_versions.hpp)
   // The file coming down the connection as the connecting screen times it: its name and the
   // join's clock when it was first seen coming.
   std::string fetch_seen;
@@ -227,6 +229,21 @@ void fetch_next(Gen3Fetching& q, ge::gen3::ClientEnd<EG>& end, std::vector<std::
   said.push_back("Fetching " + q.fetching.front() + " from the server");
 }
 
+// A pack the server would not send while the window holds no such level: told as the join ends, with
+// what the player can do.
+inline std::string refused_words(const Gen3Fetching& q) {
+  std::string why = q.sites.refused_why;
+  while (!why.empty() && (why.back() == '.' || why.back() == '\n')) why.pop_back();
+  const std::string& name = q.sites.refused;
+  const size_t slash = name.find('/');
+  return "The server will not send " + name + ": " + why +
+         (q.sites.asked_for == q.loading
+              ? ", and none of your map sites (cl_map_sources) has it"
+              : std::string()) +
+         ". To play here, put " + name.substr(slash + 1) + " in your " + name.substr(0, slash) +
+         " folder.";
+}
+
 }  // namespace gen3_remote_detail
 
 // Packs the level needs and the window lacks, asked for before anything of the level is read.
@@ -245,7 +262,16 @@ void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
   });
   // cl_allowdownload 0 fetches nothing: the level is played out of the window's own packs when
   // it is in them, and the join ends in words when not.
-  if (!q.fetching.empty() && !over.gone && r.setting && r.setting("cl_allowdownload") == "0") {
+  const bool sends = !r.setting || r.setting("cl_allowdownload") != "0";
+  // What the server will not be asked for, and a level nobody names a pack of: the player's map
+  // sites first; this is come back to when they are done.
+  if (!over.gone && (q.fetching.empty() || !sends) &&
+      gen3_sites_start(game, r, q.sites, system, q.loading,
+                       gen3_window_packs(game, r, system, q.loading), said)) {
+    q.fetching.clear();
+    return;
+  }
+  if (!q.fetching.empty() && !over.gone && !sends) {
     if (!gen3_remote_detail::holds_level(r, q)) {
       over.break_off("The server plays " + q.loading + " out of " + q.fetching.front() +
                      ", which this game does not have. Set cl_allowdownload to 1 to fetch it.");
@@ -261,27 +287,67 @@ void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
   if (!q.fetching.empty() && !over.gone) gen3_remote_detail::fetch_next(q, end, said);
 }
 
+// The level asked for again with what the window has, or the join over when it has no such level:
+// the packs the server would not send, and the player's map sites asked, are behind it.
+template <class EG>
+void gen3_play_without(const ge::gen3::PackGame& game, const Remote& r, Gen3Fetching& q,
+                       ge::gen3::ClientEnd<EG>& end, Gen3Over& over) {
+  if (!gen3_remote_detail::holds_level(r, q)) {
+    over.break_off(gen3_remote_detail::refused_words(q));
+    return;
+  }
+  q.sites.refused.clear();
+  if (!q.fetched.empty()) gen3_remote_detail::hold_packs(game, r, end);
+  ge::gen3::client_command(end, "donedl");
+}
+
 // The server will not send the pack asked for (`why` its words): it ends the join only when the
-// level is in none of the window's own; a server's extra pack of programs or looks is played
-// without.
+// level is in none of the window's own and on none of the player's map sites; a server's extra pack
+// of programs or looks is played without.
 template <class EG>
 void gen3_pack_refused(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
                        ge::gen3::ClientEnd<EG>& end, const std::string& why, Gen3Over& over,
                        std::vector<std::string>& said) {
   const std::string name = q.fetching.front();
-  if (!gen3_remote_detail::holds_level(r, q)) {
-    over.break_off("The server will not send " + name + ": " + why);
-    return;
-  }
-  said.push_back("The server will not send " + name + ", so the match is played without it");
+  if (q.sites.refused.empty()) q.sites.refused = name, q.sites.refused_why = why;
+  if (gen3_remote_detail::holds_level(r, q))
+    said.push_back("The server will not send " + name + ", so the match is played without it");
   q.unsent.push_back(name);
   q.fetching.erase(q.fetching.begin());
   if (!q.fetching.empty()) {
     gen3_remote_detail::fetch_next(q, end, said);
     return;
   }
-  if (!q.fetched.empty()) gen3_remote_detail::hold_packs(game, r, end);
-  ge::gen3::client_command(end, "donedl");
+  const std::string system = end.stream.game.strings[size_t(ge::gen3::kCsSystemInfo)];
+  if (gen3_sites_start(game, r, q.sites, system, q.loading,
+                       gen3_window_packs(game, r, system, q.loading), said))
+    return;
+  gen3_play_without(game, r, q, end, over);
+}
+
+// The player's map sites are done: the level again with the pack they gave, or as it can be played
+// without.
+template <class EG>
+void gen3_sites_over(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
+                     ge::gen3::ClientEnd<EG>& end, const std::string& system, bool came,
+                     Gen3Over& over, std::vector<std::string>& said) {
+  if (came) {
+    q.sites.refused.clear();
+    gen3_remote_detail::hold_packs(game, r, end);
+    ge::gen3::client_command(end, "donedl");
+    return;
+  }
+  const bool held = gen3_remote_detail::holds_level(r, q);
+  if (held)
+    said.push_back("None of your map sites (cl_map_sources) has the server's version of " +
+                   q.loading + ". You play yours, which may differ. Ask the people who run the "
+                   "server where theirs is from.");
+  else
+    r.map_nowhere = map_nowhere_words(q.loading, true, true, q.loading + ".pk3");
+  if (!q.sites.refused.empty())
+    gen3_play_without(game, r, q, end, over);
+  else
+    gen3_ask_packs(game, r, q, end, system, over, said);
 }
 
 // The pack asked for is whole in `end.fetch`: kept, and the next asked for, or the level again.

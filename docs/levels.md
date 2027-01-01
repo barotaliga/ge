@@ -940,16 +940,25 @@ nothing of repositories does from the start: the server reads them out of what i
 sv_map_repo "github:FortressOne/map-repo"
 ```
 
-**The player's own map sites** (`cl_map_sources`; QuakeWorld). The last place a joining player's
-game looks, after the server and the repositories it names: a flat mirror of the community's maps
-and the free builds of Quake's own maps, each asked at its top (`.`). It serves two cases:
+**The player's own map sites** (`cl_map_sources`, each game its own list;
+`games/shooters_edge/net/map_sites.hpp`). The last place a joining player's game looks, after the
+server and the repositories it names: mirrors of the community's maps and the free builds of Quake's
+own maps, each asked at its top (`.`), or, for an address with `%m` in it, once, with the map's name
+in that place, the answer a pack, a zip with the map or the map. It serves two cases:
 
 - A map he lacks and the server does not hand out: fetched and kept in the maps folder.
 - A map the server plays in ANOTHER VERSION than his (a later release's maps are not the first
-  release's). The server's refusal names the checksums it takes; a site's copy is taken only when
-  its checksum is one of them (`MapRepoOptions::accept`), any other is said and passed over. It is
-  kept in `maps/versions/`, beside his own, which is never replaced, and the game joins again at
-  once. When no site has it the player is told so and what he can do.
+  release's). A site's copy is taken only when it is the server's version, any other is said and
+  passed over; it is kept beside his own, which is never replaced and is read again once he leaves.
+  When no site has it the player is told so and what he can do.
+
+How each game tells a version:
+
+| Game | The server's version is | Kept as | When nobody has it |
+| --- | --- | --- | --- |
+| QuakeWorld | one of the checksums its refusal names (`MapRepoOptions::accept`); the game joins again with it | `maps/versions/<name>.<checksum>.bsp` | the join ends in words |
+| Quake II | the checksum among the level's settings, looked at before the level is entered (`q2_client_maps.cpp`) | the same | the join ends in words |
+| Quake III Arena | the id of the pack the level lies in (`MapRepoOptions::accept_pack`; `gen3_remote_versions.hpp`) | `<pack>-v<id>.pk3` beside the game's packs, passed over except on a server that plays it | his own copy is played and he is told; with no copy the join ends |
 
 **Free builds in the player's own textures** (`games/shooters_edge/classic/content/borrowed_textures.hpp`).
 The free builds of Quake's maps carry the original texture names over flat colours. When the game

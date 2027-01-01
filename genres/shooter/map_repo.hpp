@@ -12,6 +12,9 @@
 //    from the game folder (`maps/<name>.bsp`, `sound/...`, `progs/...`). The folder is listed (a
 //    GitHub repository's tree; any other address has no listing and no third shape), its files
 //    fetched several at once and written as the map's pack.
+// A site that answers a map by its name alone, whatever its files are called, is named with `%m`
+// where the name goes (`https://ws.q3df.org/maps/download/%m`): one ask, its answer taken as the
+// map's pack, a zip holding the map, or the map, by what it is.
 // Several repositories are tried in the order named.
 //
 // THE ADDRESS (`read_map_repo`): `github:<owner>/<repo>[@<ref>][/<folder>]`, the repository's page
@@ -28,7 +31,8 @@
 //
 // A VERSION OF A MAP: a map's name may stand for several files (a later release's, a rebuilt one),
 // and `MapRepoOptions::accept` says which is wanted; the repositories are searched until one holds
-// it.
+// it. Where a version is known by the whole pack (a pack's id), `MapRepoOptions::accept_pack` is
+// asked instead and only packs are taken.
 //
 // A fetch is stepped each frame and never blocks: `map_repo_start`, `map_repo_step` until it is
 // over, then `map_repo_keep` writes what came into a game folder.
@@ -38,7 +42,7 @@
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
 // ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
-// ge:keywords map-version accept wanted-version
+// ge:keywords map-version accept accept_pack wanted-version by-name %m
 // ge:keywords sv_map_repo_keep map_repo_trim map_repo_played least-recently-played kept-book
 // ge:skill shooter net
 // ge:test tests/shooter_map_repo_test.cpp
@@ -66,6 +70,7 @@ struct MapRepo {
   std::string list_head, list_tail;
   std::string media;  // where a file kept as a large-file pointer is asked instead ("" none)
   std::string page;   // an address a person can open in a browser
+  bool by_name = false;  // `files` holds `%m`, where the map's name goes: the one thing asked
 };
 
 // `text` as a repository; false when it is none of the forms above.
@@ -93,6 +98,9 @@ struct MapRepoOptions {
   // of a pack or a zip too); one it turns down is said and passed over, and the next shape and
   // the next repository are asked. Null: the first map found is taken.
   std::function<bool(std::span<const uint8_t> map)> accept;
+  // The same asked of a whole pack, as it came. Set, a map on its own is never taken. Null: not
+  // asked.
+  std::function<bool(std::span<const uint8_t> pack)> accept_pack;
 };
 
 enum class MapRepoShape : uint8_t { none, pack, map, package };

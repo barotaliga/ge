@@ -304,6 +304,56 @@ TEST(the_version_wanted_is_found_among_the_repositories) {
   gn::file_server_close(s.server);
 }
 
+// A site asked by the map's name alone (`%m`): its answer is a pack, a zip holding the map, the map,
+// or a page of words, which is none.
+TEST(a_site_asked_by_the_maps_name_gives_a_pack_or_a_map) {
+  sh::MapRepo site;
+  CHECK(sh::read_map_repo("https://host.invalid/maps/download/%m", &site));
+  CHECK(site.by_name && site.page == "https://host.invalid/maps/download/");
+  CHECK(!sh::read_map_repo("https://%m.invalid/maps/", &site));
+  Served s;
+  if (!open(s)) return;
+  const std::vector<uint8_t> pk3 = vfs::write_stored_zip({{"maps/arena.bsp", text("ARENA")}});
+  s.files["get/arena"] = pk3;
+  s.files["get/well"] = text("WELL");
+  s.files["get/deep"] = vfs::write_stored_zip({{"games/maps/Deep.BSP", text("DEEP")}});
+  s.files["get/none"] = text("<html>no such map</html>");
+  s.files["flat/none.pk3"] = vfs::write_stored_zip({{"maps/none.bsp", text("NONE")}});
+  s.files["flat/arena.bsp"] = text("LOOSE");
+  const std::string host = "http://127.0.0.1:" + std::to_string(s.server.listener.local.port);
+  const std::vector<sh::MapRepo> repos =
+      sh::read_map_repos(host + "/get/%m " + host + "/flat/");
+  CHECK(repos.size() == 2);
+  double now = 0;
+  const auto fetch = [&](const std::string& map, const sh::MapRepoOptions& o = {}) {
+    sh::MapRepoFetch f;
+    sh::map_repo_start(f, repos, ".", map, o, now);
+    CHECK(run(s, f, now));
+    return f;
+  };
+  sh::MapRepoFetch f = fetch("arena");
+  CHECK(f.shape == sh::MapRepoShape::pack && f.files[0].first == "maps/arena.pk3");
+  CHECK(f.files[0].second == pk3 && sh::map_repo_page(f) == host + "/get/");
+  f = fetch("well");
+  CHECK(f.shape == sh::MapRepoShape::map && f.files[0].second == text("WELL"));
+  f = fetch("deep");
+  CHECK(f.shape == sh::MapRepoShape::map && f.files[0].first == "maps/deep.bsp" &&
+        f.files[0].second == text("DEEP"));
+  f = fetch("none");  // the page passed over, the next site's pack taken
+  CHECK(f.shape == sh::MapRepoShape::pack && f.repo == 1);
+  // A pack wanted by its own bytes: another pack is another version, a loose map is never taken.
+  sh::MapRepoOptions o;
+  o.accept_pack = [&](std::span<const uint8_t> pack) {
+    return std::equal(pack.begin(), pack.end(), pk3.begin(), pk3.end());
+  };
+  CHECK(fetch("arena", o).shape == sh::MapRepoShape::pack);
+  CHECK(fetch("well", o).state == sh::MapRepoState::failed);
+  f = fetch("none", o);
+  CHECK(f.state == sh::MapRepoState::failed && !f.said.empty() &&
+        f.said.back().find("another version") != std::string::npos);
+  gn::file_server_close(s.server);
+}
+
 // A map carrying its own files as a zip on its end opens them as its pack when it is read.
 TEST(a_map_with_its_files_appended_is_its_own_pack) {
   const std::vector<uint8_t> zip = vfs::write_stored_zip(

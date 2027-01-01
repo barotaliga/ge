@@ -177,7 +177,7 @@ and another did not is on in its own game and off in the others
 | Feature | Shared | A game connects it by | See that it works | Default |
 | --- | --- | --- | --- | --- |
 | Its master servers, shared by every program (M155) | `net/shared_masters.hpp` | `ServerAsks::shipped` (a table in its `defs/`), `ServerAsks::install_masters`, `ServerAsks::master_port` | lab `server-browser`; `shooters_edge_shared_masters_test` | on |
-| Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/download_cvars.cpp` | `ClientModule::map_version`, and a server's refusal of the map read by its client. Now: QuakeWorld | a join on a server that hands out no map | on |
+| Maps from the web's map sites, in the server's version (`cl_map_sources`, M181) | `net/map_sites.hpp`, `net/download_cvars.cpp` | its sites (`add_map_sources_cvar` in its layer); how its client knows the server's version (a checksum, a pack's id) and where in the join it looks (`q2_client_maps.cpp`, `gen3_remote_versions.hpp`). Now: QuakeWorld, Quake II, Quake III Arena; a gap in Return to Castle Wolfenstein: no sites named, its multiplayer map packs are then fetched as Quake III Arena's | a join on a server that hands out no map | on |
 | Its own data folder (`fs_data`, `fs_data_game`) | `client/content/data_folders.hpp` | nothing: `Profile::id` names it | `shooters_edge_data_folders_test` | the library |
 | Found on a player's disk by what its files hold, each pack checked, and added (`secli games find`, `games add`, M217) | `classic/content/find_games.hpp`, `classic/content/known_packs.hpp`, `cli/games.cpp` | its rows in `known_packs.cpp`: the released packs by SHA-256, and the parts with their maps. Now: every game | `secli games find <folder>`; `classic_content_find_games_test`, `shooters_edge_cli_games_test` | - |
 | Everything written for it kept in `se/` inside the player's own folder, which starts on its own when copied (M177) | `classic/content/game_homes.hpp`, `client/content/game_home_setup.hpp` | passing each folder its module writes in through `content::kept_path` (its server's logs, bans, recordings). Now: every game | `shooters_edge_game_homes_test`, `rtcw_dedicated_test` | on, for a folder outside the data folder |
@@ -220,4 +220,3 @@ These reach a game by themselves once the steps before them are done. Open each 
 - Quake II: an item's return as an event in its recordings.
 - Return to Castle Wolfenstein: its powers' looks (left out on purpose: its players hide), its
   multiplayer's own pictures (`ui_mp/`: flags, boards, the page of the sides) upscaled (M185).
-- Every game: maps from the web outside QuakeWorld (M181).

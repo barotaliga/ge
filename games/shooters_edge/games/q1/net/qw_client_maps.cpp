@@ -15,6 +15,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_remote_join_test.cpp
 #include "shooters_edge/games/q1/net/qw_client_internal.hpp"
+#include "shooters_edge/net/map_sites.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -24,12 +25,6 @@ using namespace detail::qw_client;
 namespace detail::qw_client {
 
 namespace {
-
-// "dm4" of "maps/dm4.bsp" ("" when the path is no map's).
-std::string map_word(const std::string& path) {
-  if (!path.starts_with("maps/") || !path.ends_with(".bsp") || path.size() < 10) return "";
-  return path.substr(5, path.size() - 9);
-}
 
 // What the server has said of the map so far.
 struct Told {
@@ -66,14 +61,7 @@ uint32_t version_sum(const std::string& map, const std::vector<uint8_t>& bsp) {
 std::string refusal_words(const QwClientEnd& c, const std::string& why) {
   const std::string map = map_word(wanted_version(why).map);
   if (map.empty()) return why;
-  const bool sites = !c.cfg.map_sources.empty();
-  const std::string nowhere = sites ? ", and none of your map sites (cl_map_sources) has it" : "";
-  if (c.map_lacked)
-    return "you don't have " + map + ". The server does not hand it out" + nowhere +
-           ". To play here, put " + map + ".bsp in your maps folder";
-  return "the server plays another version of " + map +
-         " than yours. It does not hand its version out" + nowhere +
-         ". To play here, ask the people who run the server where its " + map + " is from";
+  return map_nowhere_words(map, c.map_lacked, !c.cfg.map_sources.empty(), map + ".bsp");
 }
 
 // The version the first `prespawn` sends (ClientConfig::map_versions): the one this server took
@@ -142,19 +130,16 @@ bool ask_map_sources(QwClientEnd& c, bool version) {
       if (take_version(c, c.cfg.version_from(map, sum))) return true;
     return false;
   }
-  std::vector<ge::shooter::MapRepo> sites = ge::shooter::read_map_repos(c.cfg.map_sources);
-  if (sites.empty()) return false;
+  if (ge::shooter::read_map_repos(c.cfg.map_sources).empty()) return false;
   c.sources_asked = true;
   ge::shooter::MapRepoOptions o;
-  o.http.user_agent = c.cfg.web.user_agent;
-  o.http.proxy = c.cfg.web.proxy;
   if (version || !c.cfg.wanted.sums.empty())
     o.accept = [path = c.models[1], told = told_of(c)](std::span<const uint8_t> bsp) {
       return sum_to_send(told, path, map_checksums(bsp)).has_value();
     };
-  ge::shooter::map_repo_start(c.repo, std::move(sites), ".", map, o, c.now);
-  c.source_version = version && c.repo.state == ge::shooter::MapRepoState::running;
-  return c.repo.state == ge::shooter::MapRepoState::running;
+  const bool asked = map_sites_ask(c.repo, c.cfg.map_sources, map, c.cfg.web, std::move(o), c.now);
+  c.source_version = version && asked;
+  return asked;
 }
 
 void take_source_version(QwClientEnd& c, const ge::shooter::MapRepoFetch& done) {
@@ -163,8 +148,8 @@ void take_source_version(QwClientEnd& c, const ge::shooter::MapRepoFetch& done) 
   const bool got = c.models.size() >= 2 && ge::shooter::map_repo_map(done, &bytes, &why) &&
                    take_version(c, bytes);
   if (got)
-    c.repo_said.push_back("Got the server's version of " + map_word(c.models[1]) + " from " +
-                          ge::shooter::map_repo_page(done) + ".");
+    c.repo_said.push_back(
+        map_came_words(map_word(c.models[1]), ge::shooter::map_repo_page(done)));
   else
     c.version_unfetched = true;
 }

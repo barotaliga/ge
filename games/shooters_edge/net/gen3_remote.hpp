@@ -284,7 +284,8 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
   const int32_t gap = end.stage == Stage::active ? in_game : kLoadingMoveMs;
   // While the window fetches the level's map itself it makes no move, so the server holds the
   // player out of the level; it hears from the window all the same.
-  const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running;
+  const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running ||
+                            q.sites.fetch.state == ge::shooter::MapRepoState::running;
   // Nor on the step a level is told: what the window lacks of it is settled below, and a move
   // sent first would put the player in the level before its map is in.
   const bool level_told = std::any_of(end.events.begin(), end.events.end(), [](const auto& e) {
@@ -305,11 +306,12 @@ void send_move(Remote& r, typename G::State& q, int32_t now_ms) {
 
 // The window's files held to what the server joined lets through: while it checks packs, its own
 // packs alone and the loose files of its kinds.
-inline void hold_files(Remote& r, std::string_view system_info) {
+inline void hold_files(const ge::gen3::PackGame& game, Remote& r, std::string_view system_info,
+                       const std::string& map) {
   if (r.pure_files != nullptr)
     *r.pure_files = ge::gen3::packet_info_value(system_info, "sv_pure") == "1";
   if (r.shut_packs && r.packs_from != nullptr)
-    r.shut_packs(ge::gen3::packs_unlisted(*r.packs_from, system_info));
+    r.shut_packs(gen3_shut(game, *r.packs_from, system_info, map));
 }
 
 // The window's packs made those of the join's program, and the end told of them when they changed.
@@ -318,7 +320,7 @@ void hold_program(Remote& r, typename G::State& q) {
   if (!remote_mount_program(r) || r.packs_from == nullptr) return;
   auto& end = q.join->end;
   hold_packs(G::kPacks, r, end);
-  hold_files(r, end.stream.game.strings[size_t(ge::gen3::kCsSystemInfo)]);
+  hold_files(G::kPacks, r, end.stream.game.strings[size_t(ge::gen3::kCsSystemInfo)], q.loading);
 }
 
 // A game state came: the level's name, what the server holds the window to, the game's own part.
@@ -327,7 +329,7 @@ void level_told(Remote& r, typename G::State& q) {
   const auto& strings = q.join->end.stream.game.strings;
   q.loading = ge::gen3::packet_info_value(strings[size_t(ge::gen3::kCsServerInfo)], "mapname");
   const std::string& system = strings[size_t(ge::gen3::kCsSystemInfo)];
-  hold_files(r, system);
+  hold_files(G::kPacks, r, system, q.loading);
   // The server's cheat switch is the window's while joined: off holds every cheat setting
   // at its default (let go when the join ends), on lets them move as on a level of one's own.
   if (r.ignore.con != nullptr) {
@@ -401,7 +403,7 @@ bool tell_stage(Remote& r, typename G::State& q, const Gen3Over& over,
     said.push_back("ERROR: " + over.dropped);
     said.push_back("********************");
   }
-  hold_files(r, "");
+  hold_files(G::kPacks, r, "", "");
   r.own_server = r.standing = false;
   r.why = words.empty() ? "the connection was lost" : words;
   // The reason waits for the main page, which shows it over the root until a key is pressed.
@@ -532,6 +534,9 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
   r.levels = 0;
   r.said = ClientStage::challenge;
   r.why.clear();
+  r.map_nowhere.clear();
+  q.sites.map_sources = cfg.map_sources;
+  q.sites.web = cfg.web;
   r.world = nullptr;
   r.predicted = false;
   r.lerped = 0;
@@ -547,7 +552,7 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
 template <class G>
 void gen3_remote_stop(Remote& r) {
   typename G::State& q = G::state(r);
-  gen3_remote_detail::hold_files(r, "");
+  gen3_remote_detail::hold_files(G::kPacks, r, "", "");
   r.own_server = r.standing = false;
   r.join_shown = nullptr;
   G::stopped(r, q);
@@ -599,6 +604,10 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   if (q.repo.state == ge::shooter::MapRepoState::running && gen3_repo_step(r, q, said) &&
       !over.gone)
     gen3_ask_packs(G::kPacks, r, q, end, system, over, said);
+  if (q.sites.fetch.state == ge::shooter::MapRepoState::running && !over.gone)
+    if (const SitesStep sites = gen3_sites_step(G::kPacks, r, q.sites, system, said);
+        sites != SitesStep::waiting)
+      gen3_sites_over(G::kPacks, r, q, end, system, sites == SitesStep::came, over, said);
   gen3_tell_fetch(r, q, end);
   // The map repositories the server names, for the settings page's map row (remote_sheet.hpp).
   r.sheet.map_repo_told = ge::gen3::packet_info_value(system, "sv_mapRepo");
@@ -624,7 +633,8 @@ RemoteStep gen3_remote_step(Remote& r, double wall_s, std::vector<std::string>& 
   st.started.clear();
   st.stopped.clear();
   // The level waits for its map or its packs: nothing of it is read yet.
-  if (!q.fetching.empty() || q.repo.state == ge::shooter::MapRepoState::running) {
+  if (!q.fetching.empty() || q.repo.state == ge::shooter::MapRepoState::running ||
+      q.sites.fetch.state == ge::shooter::MapRepoState::running) {
     end.recording.bytes.clear();
     end.recording.state_at = -1;
     return RemoteStep::waiting;

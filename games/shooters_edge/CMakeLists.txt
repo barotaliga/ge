@@ -134,7 +134,7 @@ set(se_netclient_q3 games/q3/net/q3_net_client games/q3/net/q3_packs
     games/q3/net/q3_server_message
     games/q3/net/q3_delta games/q3/net/q3_predict games/q3/net/q3_predict_solids games/q3/net/q3_space
     games/q3/net/q3_brush_collide)
-set(se_netclient_q2 games/q2/net/q2_client games/q2/net/q2_client_connect games/q2/net/q2_checksum_table games/q2/net/q2_net
+set(se_netclient_q2 games/q2/net/q2_client games/q2/net/q2_client_connect games/q2/net/q2_client_maps games/q2/net/q2_checksum_table games/q2/net/q2_net
     games/q2/net/q2_net_ext games/q2/net/q2_proto_in games/q2/net/q2_predict games/q2/net/q2_native_ents games/q2/net/q2_fetch
     games/q2/client/q2_demo_dm2 games/q2/client/q2_demo_dm2_frames games/q2/client/q2_demo_dm2_temp
     games/q2/client/q2_demo_hidden games/q2/client/q2_own_kick

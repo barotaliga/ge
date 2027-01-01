@@ -26,9 +26,11 @@
 #include "console/manual.hpp"
 #include "console/view.hpp"
 #include "core/output.hpp"
+#include "gen3/packs.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/classic/content/map_versions.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/chat/team_point.hpp"
@@ -292,6 +294,17 @@ void wire_team_chat(client::TeamChat& chat, client::Listen& listen, Remote& remo
   };
 }
 
+namespace {
+
+// "pak0.pk3", "sp_pak2.pk3": what a game numbers its own packs as.
+bool is_game_pack(std::string_view file) {
+  file = file.substr(0, file.rfind('.'));
+  const size_t end = file.find_last_not_of("0123456789");
+  return end != file.npos && end + 1 < file.size() && file.substr(0, end + 1).ends_with("pak");
+}
+
+}  // namespace
+
 bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::string& name,
                        std::span<const uint8_t> bytes, std::string& why) {
   namespace fs = std::filesystem;
@@ -303,7 +316,7 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
     return text;
   };
   // A map's pack ("baseq3/maps/q3ctfx.pk3") is kept beside its map and opened with it alone.
-  const bool map_pack = folded(file).starts_with("maps/");
+  bool map_pack = folded(file).starts_with("maps/");
   if (map_pack) file.erase(0, 5);
   bool plain =
       file.size() > 4 && file.ends_with(".pk3") && file.front() != '_' && file.front() != '.';
@@ -323,9 +336,29 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
     return false;
   }
   home = ge::classic::content::kept_path(home.string());
-  const fs::path at = map_pack ? home / "maps" / file : home / file;
+  // Its own of that name is another version (what is held is never fetched): the server's is kept
+  // beside it, under a version's name, and read only on a server that plays it. A map's pack then
+  // goes among the game's packs. The game's own packs have no versions.
+  fs::path at = map_pack ? home / "maps" / file : home / file;
   std::error_code ec;
-  if (fs::exists(at, ec)) {
+  bool there = fs::exists(at, ec);
+  for (const ge::vfs::Source& source : files.vfs.sources) {
+    if (folded(source.game) != folded(folder)) continue;
+    const fs::path held(source.path);
+    there = there || (source.kind == ge::vfs::SourceKind::directory
+                          ? map_pack && fs::exists(held / "maps" / file, ec)
+                          : !map_pack && folded(held.filename().string()) == folded(file));
+  }
+  if (ge::gen3::Pack pack;
+      there && !is_game_pack(folded(file)) && ge::gen3::pack_of_zip({}, "", bytes, pack)) {
+    file = ge::classic::content::map_version_name(
+               (map_pack ? "maps-" : "") + folded(file.substr(0, file.size() - 4)), pack.id) +
+           ".pk3";
+    map_pack = false;
+    at = home / file;
+    there = fs::exists(at, ec);
+  }
+  if (there) {
     why = "a file of that name is there already";
     return false;
   }

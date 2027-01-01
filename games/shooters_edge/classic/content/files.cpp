@@ -21,6 +21,7 @@
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/game_homes.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/map_version_name.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/zip.hpp"
@@ -96,6 +97,13 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
         why + ". Replace the damaged archive, or move it out of " + (root / game).string() + ".";
     return false;
   }
+  // Packs kept from servers that play another version of one (map_version_name.hpp) are passed over
+  // until such a server is joined.
+  std::vector<bool> shut(out.vfs.sources.size());
+  for (size_t n = 0; n < shut.size(); n++)
+    shut[n] = out.vfs.sources[n].kind == ge::vfs::SourceKind::zip &&
+              read_map_version_name(fs::path(out.vfs.sources[n].path).stem().string()).has_value();
+  if (std::find(shut.begin(), shut.end(), true) != shut.end()) ge::vfs::shut_sources(&out.vfs, shut);
   out.folder = (root / game).string();
   return true;
 }

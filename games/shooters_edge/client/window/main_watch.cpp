@@ -363,7 +363,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     // Its place names, from where it played and the map's own.
     cl::map_started(places, adapter, from, ds.map, bench_map ? &bench_map->bsp.map : nullptr);
     if (!bench_map) {
-      if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return exit_with(1);
+      const std::string& nowhere = remote.map_nowhere;
+      if (!end_bench(drawn_remote && !nowhere.empty() ? nowhere
+                                                      : "the demo's map " + ds.map + ": " + error,
+                     t))
+        return exit_with(1);
       return kNextFrame;
     }
     if (std::string v = cl::map_version(ds.map_checksum, bench_map->file, drawn_remote);

@@ -9,6 +9,27 @@
 
 namespace shooters_edge::net {
 
+namespace {
+
+constexpr const char* kMapSourcesHelp =
+    "Map sites searched when a server does not hand out its map, or its own version of a map you "
+    "have. Your copy is never replaced.";
+constexpr const char* kMapSourcesValues =
+    "web addresses with a space between, searched in turn, %m in one standing for the map's name; "
+    "\"\": none";
+
+}  // namespace
+
+void add_map_sources_cvar(ge::console::Console& con, const char* sites) {
+  con.cvars().add({.name = "cl_map_sources",
+                   .fallback = sites,
+                   .flags = ge::console::kArchive | ge::console::kPerGame,
+                   .help = kMapSourcesHelp,
+                   .kind = ge::console::CvarKind::text,
+                   .values = kMapSourcesValues,
+                   .overlap = ge::console::Overlap::same});
+}
+
 void add_download_cvars(ge::console::Console& con) {
   // Downloads from a web address (shooters_edge/classic/content/web_downloads.hpp), read at each
   // `connect`; the server list's web lists read `cl_http_timeout` (menu/servers_page.hpp).
@@ -71,13 +92,11 @@ void add_download_cvars(ge::console::Console& con) {
                    .values = "1: from the repositories first (the default); 0: from the server "
                              "only"});
   con.cvars().add({.name = "cl_map_sources",
-                   .fallback = "https://maps.quakeworld.nu/all/ https://maps.quakeworld.nu/gpl/ "
-                               "github:fzwoch/quake_map_source/bsp",
-                   .flags = ge::console::kArchive,
-                   .help = "Map sites searched when a server does not hand out its map, or its "
-                           "own version of a map you have. Your copy is never replaced.",
+                   .fallback = "",  // each game's own sites (add_map_sources_cvar)
+                   .flags = ge::console::kArchive | ge::console::kPerGame,
+                   .help = kMapSourcesHelp,
                    .kind = ge::console::CvarKind::text,
-                   .values = "web addresses with a space between, searched in turn; \"\": none"});
+                   .values = kMapSourcesValues});
   con.cvars().add({.name = "cl_http_timeout",
                    .fallback = "15",
                    .flags = ge::console::kArchive,

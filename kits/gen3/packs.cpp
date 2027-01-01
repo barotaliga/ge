@@ -198,17 +198,24 @@ void packs_tell(const PackList& list, std::string& info) {
   if (!list.map_repo.empty()) pair(info, "sv_mapRepo", list.map_repo);
 }
 
-std::vector<std::string> packs_missing(const PackGame& game, std::string_view system_info,
-                                       std::span<const Pack> mine) {
-  std::vector<std::string> ids, names, missing;
+std::vector<NamedPack> packs_referenced(std::string_view system_info) {
+  std::vector<std::string> ids, names;
   line_words(packet_info_value(system_info, "sv_referencedPaks"), ids);
   line_words(packet_info_value(system_info, "sv_referencedPakNames"), names);
-  for (size_t i = 0; i < ids.size() && i < names.size(); i++) {
-    if (game.stock(names[i])) continue;
-    const uint32_t id = uint32_t(read_int(ids[i]));
+  std::vector<NamedPack> out;
+  for (size_t i = 0; i < ids.size() && i < names.size(); i++)
+    out.push_back({uint32_t(read_int(ids[i])), names[i]});
+  return out;
+}
+
+std::vector<std::string> packs_missing(const PackGame& game, std::string_view system_info,
+                                       std::span<const Pack> mine) {
+  std::vector<std::string> missing;
+  for (const NamedPack& told : packs_referenced(system_info)) {
+    if (game.stock(told.name)) continue;
     const bool held =
-        std::any_of(mine.begin(), mine.end(), [&](const Pack& p) { return p.id == id; });
-    if (!held) missing.push_back(names[i] + std::string(kPackEnding));
+        std::any_of(mine.begin(), mine.end(), [&](const Pack& p) { return p.id == told.id; });
+    if (!held) missing.push_back(told.name + std::string(kPackEnding));
   }
   return missing;
 }

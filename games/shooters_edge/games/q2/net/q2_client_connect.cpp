@@ -6,6 +6,7 @@
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/games/q2/net/q2_client_internal.hpp"
+#include "shooters_edge/net/map_sites.hpp"
 
 namespace shooters_edge::net {
 
@@ -188,12 +189,18 @@ void read_oob(Q2ClientEnd& c, const uint8_t* data, size_t size) {
   }
 }
 
-bool lacks(const Q2ClientEnd& c, const std::string& path) {
-  return c.downloaded.count(path) == 0 && (!c.cfg.read_file || c.cfg.read_file(path).empty());
+// The player's copy of the level's map is another version than the server's, which is being fetched:
+// it is as good as lacked, and a part of a file kept from a download cut short may be of any.
+static bool version_hunted(Q2ClientEnd& c, const std::string& path) {
+  return c.version_wanted && path == level_map(c);
+}
+
+bool lacks(Q2ClientEnd& c, const std::string& path) {
+  return c.downloaded.count(path) == 0 && (version_hunted(c, path) || !c.cfg.read_file || c.cfg.read_file(path).empty());
 }
 
 // Lacked, never asked for on this connection, and let through by the player's download switches.
-bool wanted(const Q2ClientEnd& c, const std::string& path) {
+bool wanted(Q2ClientEnd& c, const std::string& path) {
   return c.asked.count(path) == 0 && q2_download_allowed(c.cfg.allow, path) && lacks(c, path);
 }
 
@@ -239,11 +246,17 @@ void queue_level(Q2ClientEnd& c) {
 
 void take_map_repo(Q2ClientEnd& c) {
   const ge::shooter::MapRepoFetch done = std::exchange(c.repo, {});
+  const bool from_sites = std::exchange(c.from_sites, false);
   for (const std::string& line : done.said) c.http.said.push_back("[REPO] " + line);
   const std::vector<std::string>& models = q2_demo(c).state.models;
   std::string name, why;
   std::vector<uint8_t> bytes;
-  if (models.size() > 1 && ge::shooter::map_repo_file(done, &name, &bytes, &why)) {
+  if (c.version_wanted) {
+    if (ge::shooter::map_repo_map(done, &bytes, &why) && take_version(c, level_map(c), bytes) &&
+        !c.version_wanted)
+      c.http.said.push_back(
+          map_came_words(map_word(level_map(c)), ge::shooter::map_repo_page(done)));
+  } else if (models.size() > 1 && ge::shooter::map_repo_file(done, &name, &bytes, &why)) {
     const std::string& world = models[1];
     c.http.said.push_back("[REPO] " + world + " came from " + ge::shooter::map_repo_page(done));
     if (c.cfg.keep_file) c.cfg.keep_file(name, bytes, nullptr);
@@ -260,10 +273,15 @@ void take_map_repo(Q2ClientEnd& c) {
         }
       c.downloaded[world] = std::move(bytes);
     }
-  } else if (!done.error.empty()) {
+  } else if (!done.error.empty() && !from_sites) {
     c.http.said.push_back("[REPO] " + done.error + ": the server's own files instead");
   }
-  if (!c.held_begin.empty()) fetch_level(c);
+  if (from_sites) {  // the level's files the map names, once it is in
+    c.fetch_stage = std::min(c.fetch_stage, 1);
+    next_fetch(c);
+  } else if (!c.held_begin.empty()) {
+    fetch_level(c);
+  }
 }
 
 // A map pack fetched: every file of it held as fetched on this connection, so none of them is
@@ -302,6 +320,7 @@ void next_fetch(Q2ClientEnd& c) {
       continue;
     }
     if (c.fetch_stage < 1 || c.fetch_stage >= 3 || !c.cfg.fetch_level) {
+      if (!c.held_begin.empty() && map_still_lacked(c)) return;  // his map sites, or the end
       if (!c.held_begin.empty()) q2_client_command(c, c.held_begin);
       c.held_begin.clear();
       return;
@@ -311,7 +330,8 @@ void next_fetch(Q2ClientEnd& c) {
   c.fetching = c.fetch_queue.front();
   c.fetch_queue.erase(c.fetch_queue.begin());
   // A download cut short before: the rest asked for from what is held.
-  if (c.cfg.held.read) c.fetched_bytes = c.cfg.held.read(c.fetching);
+  if (c.cfg.held.read && !version_hunted(c, c.fetching))
+    c.fetched_bytes = c.cfg.held.read(c.fetching);
   c.fetched_from = c.fetched_bytes.size();
   q2_client_command(
       c,
@@ -328,6 +348,7 @@ void start_fetch(Q2ClientEnd& c, const std::string& begin) {
   c.held_begin = begin;
   const std::vector<std::string>& models = q2_demo(c).state.models;
   if (c.cfg.map_begins && models.size() > 1) c.cfg.map_begins(models[1]);
+  choose_map_version(c);
   // A map the game lacks whose server named its map repositories: asked of them first, the level's
   // own fetch once they answer (take_map_repo).
   ge::shooter::map_repo_cancel(c.repo);
@@ -340,6 +361,8 @@ void start_fetch(Q2ClientEnd& c, const std::string& begin) {
       ge::shooter::read_map_repo_told(told, &game, &repos)) {
     ge::shooter::MapRepoOptions o;
     o.http.user_agent = c.cfg.http.user_agent;
+    if (c.version_wanted)
+      o.accept = [&c](std::span<const uint8_t> bsp) { return version_right(c, bsp); };
     ge::shooter::map_repo_start(c.repo, std::move(repos), std::move(game),
                                 models[1].substr(5, models[1].size() - 9), o, c.now);
     if (c.repo.state == ge::shooter::MapRepoState::running) return;
@@ -354,7 +377,7 @@ void fetch_level(Q2ClientEnd& c) {
   // A map the game lacks whose server named its pack: the pack first, the rest after it.
   const std::string pack = std::exchange(c.map_pack, {});
   const std::string_view stem = ge::vfs::map_pack_stem(pack);
-  if (!stem.empty() && models.size() > 1 && std::string(stem) + ".bsp" == models[1] &&
+  if (!stem.empty() && !c.version_wanted && models.size() > 1 && std::string(stem) + ".bsp" == models[1] &&
       wanted(c, models[1]) && wanted(c, pack)) {
     c.asked.insert(pack);
     c.fetch_queue.push_back(pack);
@@ -387,7 +410,7 @@ void take_downloads(Q2ClientEnd& c) {
       next_fetch(c);
       continue;
     }
-    if (c.cfg.held.add && !p.bytes.empty())
+    if (c.cfg.held.add && !version_hunted(c, c.fetching) && !p.bytes.empty())
       c.cfg.held.add(c.fetching, p.bytes, c.fetched_bytes.empty());
     c.fetched_bytes.insert(c.fetched_bytes.end(), p.bytes.begin(), p.bytes.end());
     if (p.percent == 100 && c.in.download_ready) {  // 36's compressed download, inflated whole
@@ -401,10 +424,11 @@ void take_downloads(Q2ClientEnd& c) {
       q2_client_command(c, "nextdl");
       continue;
     }
-    c.downloaded[c.fetching] = c.fetched_bytes;
-    if (c.cfg.held.drop) c.cfg.held.drop(c.fetching);
+    const bool version = take_version(c, c.fetching, c.fetched_bytes);
+    if (!version) c.downloaded[c.fetching] = c.fetched_bytes;
+    if (c.cfg.held.drop && !version) c.cfg.held.drop(c.fetching);
     c.http.said.push_back("[UDP] " + c.fetching + " [DONE] " + files_left(c));
-    if (c.cfg.keep_file)
+    if (c.cfg.keep_file && !version)
       c.cfg.keep_file(c.fetching, c.fetched_bytes, c.fetched_origin ? &c.fetching_origin : nullptr);
     if (c.fetching == c.map_pack_fetch) take_map_pack(c, c.fetching, c.fetched_bytes);
     next_fetch(c);
@@ -423,6 +447,7 @@ void step_http(Q2ClientEnd& c) {
       },
       done);
   for (auto& [path, bytes] : done.files) {
+    if (take_version(c, path, bytes)) continue;
     if (c.cfg.keep_file) c.cfg.keep_file(path, bytes, nullptr);
     if (path == c.map_pack_fetch) take_map_pack(c, path, bytes);
     c.downloaded[path] = std::move(bytes);

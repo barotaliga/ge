@@ -121,6 +121,12 @@ Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   s.map_begins = [&r](const std::string& map_file) {
     if (r.map_begins) r.map_begins(map_file);
   };
+  // The map in the server's version, when his is another (q2_client_maps.cpp). A server on this
+  // computer plays what the window has: no site is asked for that.
+  if (!r.server_name.starts_with("127.")) s.map_sources = cfg.map_sources;
+  s.map_versions = cfg.map_versions;
+  s.keep_version = cfg.keep_version;
+  s.use_map = cfg.use_map;
   s.held = r.held;  // a download cut short resumed
   s.brain = [&r](int) {
     sh::MoveCmd m = r.hands;
@@ -302,6 +308,7 @@ void q2_remote_start(Remote& r, const JoinConfig& cfg) {
   r.levels = 0;
   r.said = ClientStage::challenge;
   r.why.clear();
+  r.map_nowhere.clear();
   r.world = nullptr;
   r.predicted = false;
   r.jump_aid = {};
@@ -354,6 +361,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     if (r.said == ClientStage::dropped && !c.refused.empty()) line += ": " + c.refused;
     if (news) said.push_back(line);
   }
+  r.map_nowhere = c.map_nowhere;
   if (c.stage == ClientStage::dropped) {
     r.why = c.refused.empty() ? "the connection was lost" : c.refused;
     remote_disconnect(r);
