@@ -1,7 +1,7 @@
 ---
 title: A live match on a local hub needs the hub's own master
 scope: games/shooters_edge/hub, engine/hub, engine/server
-concepts: [sehub, sesv, sv_tvport, sv_master, hub_serve_master, live, watch-page, sebot]
+concepts: [sehub, sesv, tv-port, master, live, watch-page, sebot]
 date: 2027-01-01
 ---
 To see a real match of several players live in a hub's page, in any game: `sehub
