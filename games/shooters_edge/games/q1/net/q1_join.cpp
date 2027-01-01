@@ -844,11 +844,6 @@ bool q1_remote_spectator(const Remote& r) { return q1_join(r).end.cfg.spectator;
 
 void q1_remote_user_info(Remote& r) { quake_user_info(r); }
 
-const ge::hud::NetHistory* q1_remote_net(const Remote& r) {
-  const Q1Join& qj = q1_join(r);
-  return qj.nq ? nullptr : &qj.end.net;
-}
-
 bool q1_remote_trouble(const Remote& r) {
   const Q1Join& qj = q1_join(r);
   if (qj.nq)

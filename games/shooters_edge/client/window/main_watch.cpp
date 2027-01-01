@@ -586,8 +586,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                            cl::shows_scores(game_cvars.screen_2d), win.level_stats);
   if (bench.active && bench.paced && !attract && !game_menu.open())  // none on a game joined
     cl::playback_draw(overlay, playback, bench, w, h, t);
-  cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t),
-                   drawn_remote ? sn::remote_net(remote) : nullptr);
+  const ge::hud::NetHistory* packets = drawn_remote ? sn::remote_net(remote) : nullptr;
+  r.late.connection.follow(packets, ds.levels, remote.standing, wall);
+  cl::draw_corners(overlay, w, h, pacing, hud.readouts, cl::corner_readings(nullptr, t), packets,
+                   &r.late.connection);
   cl::draw_trouble_icons(overlay, w, h, cl::hud_art_of(files, classic_art, free_art), pacing.times,
                          win.show_turtle, sn::remote_net_trouble(remote));
   // The hit mark of the player whose eyes these are: afresh on a level, a jump or another player.

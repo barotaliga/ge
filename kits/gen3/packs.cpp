@@ -211,13 +211,17 @@ std::vector<NamedPack> packs_referenced(std::string_view system_info) {
 std::vector<std::string> packs_missing(const PackGame& game, std::string_view system_info,
                                        std::span<const Pack> mine) {
   std::vector<std::string> missing;
-  for (const NamedPack& told : packs_referenced(system_info)) {
-    if (game.stock(told.name)) continue;
-    const bool held =
-        std::any_of(mine.begin(), mine.end(), [&](const Pack& p) { return p.id == told.id; });
-    if (!held) missing.push_back(told.name + std::string(kPackEnding));
-  }
+  for (const NamedPack& told : packs_unheld(system_info, mine))
+    if (!game.stock(told.name)) missing.push_back(told.name + std::string(kPackEnding));
   return missing;
+}
+
+std::vector<NamedPack> packs_unheld(std::string_view system_info, std::span<const Pack> mine) {
+  std::vector<NamedPack> told = packs_referenced(system_info);
+  std::erase_if(told, [&](const NamedPack& t) {
+    return std::any_of(mine.begin(), mine.end(), [&](const Pack& p) { return p.id == t.id; });
+  });
+  return told;
 }
 
 PackList packs_listed(const PackList& mine, std::string_view system_info) {

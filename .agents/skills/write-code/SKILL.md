@@ -138,6 +138,8 @@ their way from the start:
   -- -k 0` lists every such file at once.
 - **No `std::from_chars` into a `double`** (deleted in Apple's libc++): check the characters, then
   `strtod`. **No helper named like a standard algorithm** (`distance`): MSVC's ADL picks `std::`'s.
+- **No `"\u200b"` in a plain string**: MSVC writes it in the machine's code page and refuses one that is
+  not in it (C4566). Write its UTF-8 bytes, `"\xe2\x80\x8b"`, and name the character in a comment.
 - **A float is no condition**: `scale == 0`, never `!scale` (Apple Clang's `-Wfloat-conversion`).
 - **GCC's `-Wconversion` is the strict one the other way**: `0.004f * float(i)` for an `int` `i`,
   `static_cast<double>(n)` for a 64-bit count into a double; Apple Clang passes both, the queue's

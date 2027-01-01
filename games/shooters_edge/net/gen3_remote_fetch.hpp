@@ -6,7 +6,11 @@
 // with the packs then held (`donedl`). Until then nothing of the level is read. A pack the server
 // will not send, or one that cannot be kept, ends the join in words, unless the window holds the
 // level's map all the same: then the match is played without that pack. `cl_allowdownload 0`
-// fetches nothing.
+// fetches nothing. A pack of a mod's folder the window has not open is never fetched: the player is
+// told how to start the mod.
+//
+// A SERVER THAT CHECKS PACKS gets the window's proof (`client_prove`) only once nothing is left to
+// fetch: sent before, it lacks the packs still to come and the server puts the player out.
 //
 // A LEVEL PLAYED OUT OF ITS MAP PACK (the system info's `sv_mapPack`, the pack listed under its
 // alias "<folder>/maps-<name>") is held when the zip pack beside the map is, mounted or not.
@@ -22,7 +26,7 @@
 // ge:summary the connecting screen
 // ge:keywords gen3-remote packs download cl_allowdownload donedl keep_pack map-pack sv_mappack
 // ge:keywords sv_maprepo cl_map_repo cl_downloadname gen3_window_packs gen3_kept_pack_name
-// ge:keywords gen3_repo_start gen3_ask_packs loading-foot join-shown
+// ge:keywords gen3_repo_start gen3_ask_packs gen3_unproved_words loading-foot join-shown
 // ge:skill net gen3
 // ge:test tests/shooters_edge_q3_packs_test.cpp tests/shooters_edge_q3_remote_servers_test.cpp
 #pragma once
@@ -245,12 +249,74 @@ inline std::string refused_words(const Gen3Fetching& q) {
 
 }  // namespace gen3_remote_detail
 
+namespace gen3_remote_detail {
+
+// The pack `name` ("osp/zz-osp.pk3") is of a game folder the window has open: another's (a mod's
+// the server plays) has no place here, neither to be kept in nor to be read from.
+inline bool folder_open(const Remote& r, std::string_view name) {
+  const std::string folder = lower(name.substr(0, name.find('/')));
+  return std::any_of(r.packs_from->sources.begin(), r.packs_from->sources.end(),
+                     [&](const ge::vfs::Source& s) { return lower(s.game) == folder; });
+}
+
+// What to do about a mod the server plays that this game was not started with.
+inline std::string mod_words(const std::string& pack) {
+  const std::string folder = pack.substr(0, pack.find('/'));
+  return "The server plays the mod " + folder +
+         ", and your game runs without it. Put the mod's folder, " + folder +
+         ", beside the game's own, choose it under MODS in the main menu, then join again.";
+}
+
+}  // namespace gen3_remote_detail
+
+// What a player can do who was put out (`dropped` the server's words) because his files are not the
+// server's: the packs it reads from that he lacks, and where each is from. "" when it was another
+// reason, or he lacks none.
+inline std::string gen3_unproved_words(const ge::gen3::PackGame& game, const Remote& r,
+                                       std::string_view system_info, std::string_view map,
+                                       std::string_view dropped) {
+  // The classic servers' two ways to say it, and ours (gen3/server_end_impl.hpp).
+  constexpr std::array<std::string_view, 3> kUnproved = {"Unpure client", "validate pure client",
+                                                         "This server checks game files"};
+  if (std::none_of(kUnproved.begin(), kUnproved.end(),
+                   [&](std::string_view w) { return dropped.find(w) != dropped.npos; }))
+    return {};
+  if (r.packs_from == nullptr) return {};
+  std::string own, other, mod;
+  for (const ge::gen3::NamedPack& pack :
+       ge::gen3::packs_unheld(system_info, gen3_window_packs(game, r, system_info, map))) {
+    const std::string file = pack.name + std::string(ge::gen3::kPackEnding);
+    if (!gen3_remote_detail::folder_open(r, file)) {
+      mod = file;
+      continue;
+    }
+    std::string& list = game.stock(pack.name) ? own : other;
+    list += (list.empty() ? "" : ", ") + file;
+  }
+  std::string words;
+  if (!mod.empty()) words += " " + gen3_remote_detail::mod_words(mod);
+  if (!own.empty())
+    words += " The server wants " + own + ", which your game does not have. Install " +
+             (game.own_packs_from.empty() ? std::string("the game's last update")
+                                          : std::string(game.own_packs_from)) +
+             ", then join again.";
+  if (!other.empty())
+    words += " The server wants " + other + ", which you do not have. " +
+             (r.setting && r.setting("cl_allowdownload") == "0"
+                  ? "Set cl_allowdownload to 1 to fetch what is missing, then join again."
+                  : "Ask the people who run the server where to get it.");
+  return words;
+}
+
 // Packs the level needs and the window lacks, asked for before anything of the level is read.
 template <class EG>
 void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
                     ge::gen3::ClientEnd<EG>& end, const std::string& system, Gen3Over& over,
                     std::vector<std::string>& said) {
-  if (!r.keep_pack || r.packs_from == nullptr) return;
+  if (!r.keep_pack || r.packs_from == nullptr) {
+    ge::gen3::client_prove(end);
+    return;
+  }
   q.fetching = ge::gen3::packs_missing(game, system, gen3_window_packs(game, r, system, q.loading));
   for (const std::string& name : q.fetching)
     if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end())
@@ -259,6 +325,20 @@ void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
   std::erase_if(q.fetching, [&](const std::string& name) {
     return std::find(q.unsent.begin(), q.unsent.end(), name) != q.unsent.end();
   });
+  // A mod's pack has no folder here to be kept in: it is played without, as far as the server lets.
+  if (const auto mod = std::find_if(
+          q.fetching.begin(), q.fetching.end(),
+          [&](const std::string& name) { return !gen3_remote_detail::folder_open(r, name); });
+      mod != q.fetching.end() && !over.gone) {
+    const std::string words = gen3_remote_detail::mod_words(*mod);
+    if (gen3_remote_detail::holds_level(r, q))
+      said.push_back(words);
+    else
+      over.break_off(words);
+    std::erase_if(q.fetching, [&](const std::string& name) {
+      return !gen3_remote_detail::folder_open(r, name);
+    });
+  }
   // cl_allowdownload 0 fetches nothing: the level is played out of the window's own packs when
   // it is in them, and the join ends in words when not.
   const bool sends = !r.setting || r.setting("cl_allowdownload") != "0";
@@ -283,7 +363,11 @@ void gen3_ask_packs(const ge::gen3::PackGame& game, Remote& r, Gen3Fetching& q,
     }
     q.fetching.clear();
   }
-  if (!q.fetching.empty() && !over.gone) gen3_remote_detail::fetch_next(q, end, said);
+  if (over.gone) return;
+  if (!q.fetching.empty())
+    gen3_remote_detail::fetch_next(q, end, said);
+  else
+    ge::gen3::client_prove(end);  // the level is played with what is held
 }
 
 // The level asked for again with what the window has, or the join over when it has no such level:
@@ -423,6 +507,7 @@ bool gen3_join_shown(Gen3Fetching& q, const Gen3Join<EG>* join, const std::strin
   shown.server = server;
   shown.map = q.loading;
   shown.asked = end.tries;
+  if (end.stage <= Stage::connecting) shown.answer = join->answered;
   if (join->dialling || end.stage <= Stage::asking) {
     shown.step = Step::challenge;
   } else if (end.stage == Stage::connecting) {

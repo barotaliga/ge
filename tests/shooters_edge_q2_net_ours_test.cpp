@@ -258,6 +258,12 @@ TEST(the_rate_holds_back_frames_past_a_clients_bytes_a_second) {
   CHECK(ss.wire.suppress <= 10);  // the count the next frame carries, a frame's worth at most
   CHECK(ss.full_frames <= 2);     // a held frame is no lost frame: the deltas go on
   CHECK(s.stage == cn::ClientStage::active);
+  // The window's record of the line: held back, and not lost.
+  int choked = 0;
+  for (int i = 0; i < ge::hud::kNetPackets; i++)
+    choked += ge::hud::net_mark(s.net, i) == ge::hud::PacketMark::choked ? 1 : 0;
+  CHECK_MSG(choked >= 15 && ge::hud::net_loss_percent(s.net) == 0, std::to_string(choked));
+  CHECK(ge::hud::net_mark(f.net, 0) == ge::hud::PacketMark::arrived);
 }
 
 // At `sv_fps` 40 a client that asks for every frame (`*ge_ext` bit 256) is sent forty a second,
