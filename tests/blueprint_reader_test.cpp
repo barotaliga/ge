@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,22 @@ float apart(const bp::Plane& a, const bp::Plane& b, int dx, int dy) {
   return most;
 }
 
+// The height read off `picture(16, 16)`; the program's last act asks for it again.
+std::vector<float> g_height;
+
+// Destroyed after every static made while the program ran: where a background thread that is still
+// making textures finds itself as the program ends. What fails there fails the run.
+struct LastAct {
+  ~LastAct() {
+    if (g_height.empty()) return;
+    if (bp::Reader::standard().read(picture(16, 16), bp::Kind::unknown, 1).height.v == g_height)
+      return;
+    std::fputs("FAIL blueprint_reader_test: the standard reader was gone as the program ended\n",
+               stderr);
+    std::_Exit(1);
+  }
+} g_last_act;
+
 }  // namespace
 
 // Read with the border moved to the middle, every point comes out as it did at the border: the
@@ -73,6 +90,12 @@ TEST(the_border_is_read_as_any_other_place) {
     CHECK(apart(a.light, b.light, dx, dy) < 1e-4f);
     CHECK(apart(a.metal, b.metal, dx, dy) < 1e-4f);
   }
+}
+
+// The check itself is LastAct's, once every other static is gone.
+TEST(the_standard_reader_outlives_every_static) {
+  g_height = bp::Reader::standard().read(picture(16, 16), bp::Kind::unknown, 1).height.v;
+  CHECK(!g_height.empty());
 }
 
 TEST(damaged_weights_are_refused) {
