@@ -310,6 +310,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
     int64_t asked_us = 0;
   } first_follow;
   bool walking = false;             // the hands move at a walk (`cl_run` against `+speed`)
+  bool by_picture = false;          // each command as long as its picture (controls played back)
   bool keys_caught = false;         // the console, a menu or a chat line has the keys
   double mouse_x = 0, mouse_y = 0;  // the pointer's counts since the last command sent
   std::vector<SentCommand> sent;    // this join's commands with their counts (match_record.hpp)

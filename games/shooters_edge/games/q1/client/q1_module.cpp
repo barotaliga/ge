@@ -24,6 +24,7 @@
 #include "shooters_edge/games/q1/client/q1_metadata.hpp"
 #include "shooters_edge/games/q1/client/q1_skies.hpp"
 #include "shooters_edge/games/q1/client/q1_trim.hpp"
+#include "shooters_edge/games/q1/client/q1_watched.hpp"
 #include "shooters_edge/games/q1/client/q1_windows.hpp"
 #include "shooters_edge/games/q1/client/qw_adapter.hpp"
 #include "shooters_edge/games/q1/client/qw_demo_status.hpp"
@@ -102,6 +103,7 @@ const ClientModule q1_client_module{
     .corpse_marks = &q1_corpse_marks,
     .carriers = kFlags,
     .preset = &kNquakePreset,
-    .campaign = &kQ1CampaignRow};
+    .campaign = &kQ1CampaignRow,
+    .watched = &kQ1WatchedRow};
 
 }  // namespace shooters_edge::client

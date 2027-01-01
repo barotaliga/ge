@@ -27,6 +27,7 @@
 #include "shooters_edge/games/q3/client/q3_metadata.hpp"
 #include "shooters_edge/games/q3/client/q3_obituary.hpp"
 #include "shooters_edge/games/q3/client/q3_skies.hpp"
+#include "shooters_edge/games/q3/client/q3_watched.hpp"
 #include "shooters_edge/games/q3/client/q3_windows.hpp"
 #include "shooters_edge/games/q3/server/q3_lent_wear.hpp"
 #include "shooters_edge/games/q3/server/q3_worn_arms.hpp"
@@ -120,6 +121,7 @@ const ClientModule q3_client_module{
     // neck's bend matters: the torso's neck ends 8 under the eye.
     .own_body =
         {.ahead = 6, .neck_below = 8, .neck_behind = 3, .nod_below = 2, .nod_behind = 4, .hide = 6},
+    .watched = &kQ3WatchedRow,
 };
 
 }  // namespace shooters_edge::client

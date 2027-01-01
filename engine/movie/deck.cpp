@@ -98,8 +98,8 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       "<scene> [once]: plays one scene over and over, by name or number, while its "
       "lines are changed. all: the whole film again.",
       [this](const Args& a) { scene(a); });
-  add("movie_still", "[time] [size]: a picture of the film as it is now, or at a time.",
-      [this](const Args& a) { still_of(a); });
+  make("movie_still", "[film] [time] [size]: a picture of the film as it is now, or at a time.",
+       [this](const Args& a) { still_of(a); });
   make("movie_sheet",
        "[film] [scene <scene>] [cuts|<n>]: many small pictures on one, each with its "
        "scene, time and camera. cuts: one at every cut and camera move.",
@@ -177,6 +177,7 @@ void MovieDeck::play(const console::Args& a) {
   file_ = f;
   script_ = std::move(script);
   scene_.clear(), save_scene_.clear();
+  still_asked_ = {};
   sheet_asked_ = has_asked_ = close_after_ = save_asked_ = trace_asked_ = map_asked_ = once_ =
       false;
   at_ = std::max(0.0, word(a, 2).empty() ? 0.0 : read_time(word(a, 2)));
@@ -324,14 +325,30 @@ void MovieDeck::scene(const console::Args& a) {
 }
 
 void MovieDeck::still_of(const console::Args& a) {
-  if (phase_ != Phase::playing || save_ || sheet_) return console_.print("No film is playing.");
+  if (save_ || sheet_) return console_.print("The film is busy being saved.");
   FilmOptions size;
   double t = at_;
   for (size_t i = 1; i < a.words.size(); i++) {
     if (read_film_size(a.words[i], size)) continue;
-    t = read_time(a.words[i]);
-    if (t < 0) return console_.print("Not a time or a size: " + a.words[i] + ".");
+    const double said = read_time(a.words[i]);
+    if (said >= 0) {
+      t = said;
+      continue;
+    }
+    if (i > 1) return console_.print("Not a time or a size: " + a.words[i] + ".");
+    // Of a film by name: taken once it is up, and the film is over.
+    begin(a, a.words[i]);
+    if (phase_ != Phase::loading) return;
+    close_after_ = true;
+    still_asked_ = a;
+    still_asked_.words.erase(still_asked_.words.begin() + 1);
+    return;
   }
+  if (phase_ == Phase::loading) {
+    still_asked_ = a;
+    return;
+  }
+  if (phase_ != Phase::playing) return console_.print("No film is playing.");
   t = std::min(t, plan_->seconds);
   look_.wear(size_t(scene_at(*plan_, t)));
   lab::Picture p;
@@ -609,7 +626,7 @@ void MovieDeck::has(const std::string& about) const {
 
 bool MovieDeck::busy() const {
   return save_ || sheet_ || trace_ || map_ || !map_left_.empty() || save_asked_ || sheet_asked_ ||
-         trace_asked_ || map_asked_ || has_asked_;
+         !still_asked_.words.empty() || trace_asked_ || map_asked_ || has_asked_;
 }
 
 // The next of what was asked for in a row, once the one before it is done.
@@ -655,6 +672,7 @@ void MovieDeck::end(const std::string& why) {
           "makes one that they and every editor on a Mac can.");
     save_.reset();
   }
+  still_asked_ = {};
   save_asked_ = sheet_asked_ = has_asked_ = trace_asked_ = map_asked_ = false;
   phase_ = Phase::off;
   let_go();
@@ -765,6 +783,7 @@ const Moment* MovieDeck::frame(double dt) {
     return &now_;
   }
   if (has_asked_) has(has_about_), has_asked_ = false;
+  if (!still_asked_.words.empty()) still_of(std::exchange(still_asked_, {}));
   if (sheet_asked_ || sheet_) {
     if (track_) track_->silence(stems());
     take_sheet();

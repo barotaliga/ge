@@ -225,7 +225,7 @@ scene "Everything they do"
   knox appears at desk                # alive again, or someone else who looks the same
   knox dies playing fall toward 90 force 200     # in an animation, pushed that way
   knox appears at desk
-  knox dies limp from rook force 700 up 35       # a limp body, thrown away from rook
+  knox dies ragdoll from rook force 700 up 35    # a ragdoll, thrown away from rook (`limp` is the same)
   knox appears at desk
   knox dies gibbed from rook force 500           # to pieces
   rook leaves                         # gone from the scene
@@ -260,7 +260,7 @@ scene "One rocket"
   wait 1
 ```
 
-- `as shell` names what is shot (once in a film); the next line begins at once. `via` bends its way through
+- `as shell` names what is shot (once in a film). Its line lasts until it lands, unless it ends in `meanwhile`. `via` bends its way through
   marks, `homing` follows someone who moves (write his walk above the shot), `high 120` throws it in an arc.
 - `lively` is how much a following camera swings about: 0 none, 0.5 some, 1 a lot. `ride lively 0.2 over 1`
   changes it, `ride lively off` ends it. Keep it for what flies fast; people are followed without it.

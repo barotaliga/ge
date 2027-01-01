@@ -3118,6 +3118,10 @@ strength, and each chosen to cost nothing when it is off and almost nothing when
 - **Baked into the grade's table, free:** contrast (an S-curve about middle grey, the ends held),
   saturation and a white balance (temperature, tint) in linear light keeping the luminance, and
   gamma (`apply_grade_knobs` after the game's own grade).
+  A menu is drawn after this pass, so a colour it shows is not graded; where it must look as the
+  game would (the brightness test picture, `ui/brightness.hpp`), it takes the colour through the
+  same table by `grade_through`. The 2D pass then puts it where the post pass would, on an HDR
+  target too (`tests/render_post_test.cpp`).
 - **One quarter-size compute pass, `lens`, after the bloom:** the sun streaming through what
   stands in front of it (a 32-step radial march toward the sun's place over the open sky round it,
   read off the depth target, started at the first step inside the sun's radius so a far texel

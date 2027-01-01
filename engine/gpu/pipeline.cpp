@@ -97,9 +97,12 @@ uint32_t PipelineSet::note(Device& device, std::string label) {
   ++device.pipelines_created;
   if (!device.loading) {
     ++device.pipelines_after_load;
-    out::error("gpu: pipeline '" + label +
-               "' created mid-run, after end_load. A pipeline compiles for milliseconds on a "
-               "real GPU, so this is a hitch: add it to the manifest; skill: gpu, § Pipelines.");
+    // For who works on the game (`--log=gpu=info`): a player can do nothing about it.
+    out::log_on(
+        gpu_log(), out::Level::info,
+        "gpu: pipeline '" + label +
+            "' created mid-run, after end_load. A pipeline compiles for milliseconds on a "
+            "real GPU, so this is a hitch: add it to the manifest; skill: gpu, § Pipelines.");
   }
   if (label.empty()) {
     out::warn("gpu: a pipeline with no label; next: give it one, errors and captures name it.");

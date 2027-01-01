@@ -144,6 +144,15 @@ TEST(asked_from_a_script_and_then_the_next_command) {
   CHECK(g.said.find("demo first 0:04.50 Ada caught Bo at the door") != g.said.npos);
   CHECK(g.said.find("figure") == g.said.npos);
   g.film(kFilm, 2);
+  g.type("movie_still night 0:02 320x180");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-2.00.png") && !g.deck->playing());
+  // And in a script's next line, before the film it plays is up.
+  g.type("movie_play night");
+  g.type("movie_still 0:01 320x180");
+  for (int i = 0; i < 4; i++) g.deck->frame(0.1);
+  CHECK(fs::exists(g.at / "movies/stills/night-1.00.png") && g.deck->playing());
+  g.type("movie_stop");
   g.type("movie_sheet night cuts");
   g.type("movie_then echo sheeted");
   for (int i = 0; i < 9; i++) g.deck->frame(0.1);

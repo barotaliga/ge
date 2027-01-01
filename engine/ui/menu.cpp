@@ -306,6 +306,9 @@ std::string item_value(const Item& item, std::string_view on, std::string_view o
                  ? std::string()
                  : item.choices[static_cast<size_t>(item.choice) % item.choices.size()];
     case ItemKind::slider: {
+      // Half a step: a value stepped to there by adding carries the sums' last bits.
+      if (!item.word.empty() && std::fabs(item.value - item.word_at) < item.step * 0.5)
+        return item.word;
       char buf[32];
       const bool whole = item.step >= 1 && std::floor(item.step) == item.step;
       std::snprintf(buf, sizeof buf, whole ? "%.0f" : "%.1f", item.value);

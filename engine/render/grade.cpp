@@ -62,4 +62,30 @@ void apply_grade_knobs(std::span<float> table, const GradeKnobs& k) {
   for (size_t i = 0; i + 2 < table.size(); i += 3) grade_colour(k, &table[i]);
 }
 
+void grade_through(std::span<const float> table, float rgb[3]) {
+  size_t n = 2;
+  while (n * n * n * 3 < table.size()) ++n;
+  if (n * n * n * 3 != table.size()) return;
+  size_t low[3];
+  float part[3];
+  for (size_t c = 0; c < 3; ++c) {
+    const float at = std::clamp(rgb[c], 0.0f, 1.0f) * static_cast<float>(n - 1);
+    low[c] = std::min(static_cast<size_t>(at), n - 2);
+    part[c] = at - static_cast<float>(low[c]);
+  }
+  float out[3] = {0, 0, 0};
+  for (size_t corner = 0; corner < 8; ++corner) {
+    size_t i[3];
+    float weight = 1;
+    for (size_t c = 0; c < 3; ++c) {
+      const size_t up = (corner >> c) & 1;
+      i[c] = low[c] + up;
+      weight *= up != 0 ? part[c] : 1.0f - part[c];
+    }
+    const float* entry = &table[(((i[2] * n) + i[1]) * n + i[0]) * 3];
+    for (size_t c = 0; c < 3; ++c) out[c] += weight * entry[c];
+  }
+  for (size_t c = 0; c < 3; ++c) rgb[c] = out[c];
+}
+
 }  // namespace ge::render

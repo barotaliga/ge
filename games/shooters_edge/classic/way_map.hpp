@@ -51,6 +51,7 @@ struct WayMap {
     std::string name;
     ge::shooter::Vec3f lo, hi;
     bool start = false;
+    int flags = 0;  // its spawn flags: Quake tells its boxes of health apart by them
   };
 
   ge::shooter::BspWorld hulls;                   // 29 and BSP2

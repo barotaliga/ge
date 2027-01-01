@@ -152,6 +152,35 @@ TEST(the_watcher_tracks_a_player_and_its_recording_plays_as_his_view) {
   CHECK(d.state.spectator[static_cast<size_t>(r.watcher.client.playernum)]);
 }
 
+// A player still coming in is named before he is in the game: the server refuses to track him, and
+// once he stands in sight his records come all the same, so only being told again helps.
+TEST(a_player_followed_while_he_comes_in_is_tracked_once_he_is_here) {
+  auto owned = std::make_unique<Rig>();
+  Rig& r = *owned;
+  std::string error;
+  CHECK_MSG(r.start(error), error);
+  const auto step = [&](bool player) {
+    r.now += 13000;
+    gn::sim_advance(r.net, r.now);
+    cn::qw_frame(r.server, r.now);
+    if (player) cn::client_tick(r.a, r.now);
+    cn::watcher_tick(r.watcher, r.now);
+  };
+  const auto spawned = [&] {
+    return r.a.playernum >= 0 && r.server.clients[r.a.playernum].state == cn::ConnState::spawned;
+  };
+  // He has his seat and waits on the way in: the watcher's camera goes to him by his name.
+  int i = 0;
+  for (; i < 900 && r.watcher.camera.slot < 0; i++) step(r.a.playernum < 0);
+  CHECK(r.watcher.camera.slot >= 0);
+  CHECK_MSG(!spawned(), "he was in the game before the camera went to him");
+  for (int k = 0; k < 30; k++) step(false);
+  for (i = 0; i < 900 && !spawned(); i++) step(true);
+  CHECK(spawned());
+  for (int k = 0; k < 40; k++) step(true);
+  CHECK(r.server.clients[r.watcher.client.playernum].track == r.a.playernum);
+}
+
 TEST(ptrack_is_a_spectators_and_a_bad_slot_is_refused) {
   auto owned = std::make_unique<Rig>();
   Rig& r = *owned;
