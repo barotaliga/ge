@@ -345,7 +345,7 @@ struct ScaleEntry {
   // this program's and its words, `{server}` the address they serve, `{port}` their own, `{web}`
   // a TV's page (a word whose braces come to nothing is left out). Null: the game has none.
   const char* tv = nullptr;  // "setv --watch={server} --port={port} --web={web}"
-  // A game whose TV reads a port of its own instead of a spectator's place: the server's words for
+  // A game whose TV reads its own port instead of a spectator's place: the server's words for
   // it, "+set sv_tvport {feed}", and {server} above is then that port.
   const char* tv_feed = nullptr;
   const char* forward = nullptr;  // "sefwd --server={server} --port={port}"

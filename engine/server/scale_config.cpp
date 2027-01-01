@@ -62,9 +62,9 @@ constexpr const char* kHelpTvArgs =
     "More words for the TVs' command line, such as a file with the passwords. Never a password "
     "itself: every user of the machine can read a command line.";
 constexpr const char* kHelpForward =
-    "The port of a forwarder to this game, for players whose own way here is bad. 0: none.";
+    "The port a forwarder holds for this game, for players whose own way here is bad. 0: none.";
 constexpr const char* kHelpProxy =
-    "The port of the far end of a proxy to this game, for a slow or lossy line. 0: none.";
+    "The port the far end of a proxy to this game holds, for a slow or lossy line. 0: none.";
 
 void text(cn::Console& con, const std::string& name, std::string* field, const char* help) {
   const std::string now = *field;
@@ -109,14 +109,31 @@ void bind_game(cn::Console& con, ScaleGameSettings& g) {
   integer(con, "scale_keep_warm", &g.keep_warm, 0, 1, kHelpWarm);
 }
 
-// What only one game can have.
+// What only one game can have: its own share of the servers, and where its TVs, its forwarder and
+// its proxy are found.
+struct GameWords {
+  const char* name;
+  std::string ScaleGameSettings::*field;
+  const char* help;
+};
+constexpr GameWords kTvWords[] = {
+    {"scale_tv_ports", &ScaleGameSettings::tv_ports, kHelpTv},
+    {"scale_tv_web_ports", &ScaleGameSettings::tv_web_ports, kHelpTvWeb},
+    {"scale_tv_args", &ScaleGameSettings::tv_args, kHelpTvArgs},
+};
+struct GamePort {
+  const char* name;
+  int ScaleGameSettings::*field;
+  const char* help;
+};
+constexpr GamePort kHopPorts[] = {
+    {"scale_forward_port", &ScaleGameSettings::forward_port, kHelpForward},
+    {"scale_proxy_port", &ScaleGameSettings::proxy_port, kHelpProxy},
+};
 void bind_beside(cn::Console& con, ScaleGameSettings& g) {
+  for (const GamePort& hop : kHopPorts) integer(con, hop.name, &(g.*hop.field), 0, 65535, hop.help);
+  for (const GameWords& tv : kTvWords) text(con, tv.name, &(g.*tv.field), tv.help);
   integer(con, "scale_max_servers", &g.most, 0, 256, kHelpServers);
-  text(con, "scale_tv_ports", &g.tv_ports, kHelpTv);
-  text(con, "scale_tv_web_ports", &g.tv_web_ports, kHelpTvWeb);
-  text(con, "scale_tv_args", &g.tv_args, kHelpTvArgs);
-  integer(con, "scale_forward_port", &g.forward_port, 0, 65535, kHelpForward);
-  integer(con, "scale_proxy_port", &g.proxy_port, 0, 65535, kHelpProxy);
 }
 
 // Both ends of a range of ports; false when it is none.

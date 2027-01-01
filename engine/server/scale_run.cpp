@@ -114,7 +114,7 @@ std::string text_of(const char* format, double v) {
   return b;
 }
 
-// A port of this machine nobody has now.
+// A port on this machine nobody has now.
 uint16_t free_port() {
   net::Address at;
   net::parse_address("127.0.0.1:0", at);

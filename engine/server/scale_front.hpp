@@ -20,7 +20,7 @@
 // (scale_sleep.hpp): strangers' questions at once, a join when a server is up, which then sees the
 // player come as if he had just asked. `sleep.talk` null: the game cannot, and nobody is answered.
 //
-// A DOOR is a port of this machine alone that leads to one server whoever is open: the host's own
+// A DOOR is a port on this machine alone that leads to one server whoever is open: the host's own
 // TV watches the server it was started for through it.
 //
 // A flood of forged addresses fills nothing but its own places: the flows are a fixed table, a
