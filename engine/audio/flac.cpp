@@ -500,7 +500,7 @@ bool FlacReader::open(std::string* error) {
     at += len;
   }
   if (!streaminfo) return fail("the FLAC file has no STREAMINFO block");
-  at_ = first_ = at;
+  at_ = at;
   places_.assign(1, {0, at});
   return true;
 }

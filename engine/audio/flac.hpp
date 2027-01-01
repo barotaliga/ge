@@ -62,7 +62,7 @@ class FlacReader {
   };
   std::span<const uint8_t> bytes_;
   FlacInfo info_;
-  size_t at_ = 0, first_ = 0;
+  size_t at_ = 0;
   uint64_t sample_ = 0, number_ = 0, skip_ = 0;
   std::vector<Place> places_;  // where each frame met begins
   std::vector<std::vector<int32_t>> ch_;
