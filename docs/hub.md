@@ -536,8 +536,8 @@ hides it with its playback bar, so nothing lies over a picture that is only watc
 hidden over the black borders too; buttons and links keep theirs.
 
 THE CONTROLS OVER THE PICTURE (`engine/hub/picture_buttons.hpp`). Every page with a picture (Watch,
-Demo, Play and Play here) has its buttons on it, nothing under it: the link to the installed game, a
-recording's map and file, a match's bot and ready, the sound, the settings (in a tab of their own,
+Demo, Play and Play here) has its buttons on it, but for the link that opens the match in the installed game,
+which stands alone under it: a recording's map and file, a match's bot and ready, the sound, the settings (in a tab of their own,
 so the match goes on), the theatre and the whole screen. Where the game draws a playback bar they
 lie in the bar's row and come and go with it: the viewer says each paint whether a bar was drawn and
 where (`ui::play_bar_page`, the page's `playbar` event), and the bar keeps its clock, title and live

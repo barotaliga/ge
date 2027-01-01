@@ -402,13 +402,8 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "</p>";
   }
   h += "</div><section class=\"stage\">";
-  const LoadingLook scene{
-      source ? source->status.map : std::string(), look, site.stills,
-      source ? &source->status : nullptr,
-      picture_tools(spec, "<a class=\"btn open\" href=\"" + scheme_of(spec) + "://tv/" +
-                              html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
-                              (source ? link_query(spec, source->status) : std::string()) +
-                              "\">Watch in the game</a>")};
+  const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
+                          source ? &source->status : nullptr, picture_tools(spec, "")};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -418,6 +413,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content, false, map_pack);
   }
+  h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
+       html_escape(gn::to_string(node)) + "/" + std::to_string(stream) +
+       (source ? link_query(spec, source->status) : std::string()) + "\">Watch in the game</a></p>";
   if (!listed.empty()) {
     h += "<p class=\"small\">This channel plays its recordings in order and everyone sees the "
          "same moment. Step off it with Next, Previous, Shuffle or the Playlist, and come back "
@@ -499,11 +497,6 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   if (no_viewer.empty() && draws && !packed && !files.wait && several_games(site))
     no_viewer = "The demo's files could not be made ready here: " + html_escape(why) + ".";
   std::string links;
-  if (!r->run) {
-    links = "<a class=\"btn open\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
-    if (link_host(site.host)) links += "?hub=" + site.host;
-    links += "\">Play in the game</a>";
-  }
   if (r->radar) links += "<a class=\"btn open\" href=\"/radar/" + r->sha + "\">Map</a>";
   links += save_glyph("/" + row_path(*r));
   const LoadingLook scene{r->map, game, site.stills, nullptr, picture_tools(spec, links)};
@@ -514,6 +507,11 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
     std::vector<std::string> args = {(r->run ? "--run=/" : "--demo=/") + row_path(*r)};
     add_game_arg(site, game, args);
     h += viewer_slot(site, spec, args, scene, no_viewer, content);
+  }
+  if (!r->run) {
+    h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://demo/" + r->sha;
+    if (link_host(site.host)) h += "?hub=" + site.host;
+    h += "\">Play in the game</a></p>";
   }
   std::string players = "<h3>Players</h3><ul class=\"also\">";
   for (const DemoPlayer& pl : r->players) {
@@ -760,17 +758,15 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p></div><section class=\"stage\">";
   const LoadingLook scene{s.map, look, site.stills, &s,
-                          picture_tools(spec,
-                                        "<a class=\"btn open\" href=\"" + scheme_of(spec) +
-                                            "://join/" + html_escape(gn::to_string(server)) +
-                                            link_query(spec, s) + "\">Join in the game</a>",
-                                        true, play_buttons(spec, false))};
+                          picture_tools(spec, "", true, play_buttons(spec, false))};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
     if (gate.state != MapWant::ready) h += gate.html;
     h += viewer_slot(site, spec, args, scene, no_viewer, content, true);
   }
+  h += "<p class=\"act\"><a class=\"btn\" href=\"" + scheme_of(spec) + "://join/" +
+       html_escape(gn::to_string(server)) + link_query(spec, s) + "\">Join in the game</a></p>";
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "

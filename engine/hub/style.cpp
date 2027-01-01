@@ -243,11 +243,12 @@ margin-right:6px;filter:none}.tools .btn.open:hover{border-color:#fff}
 .tools .sound:hover input,.tools .sound:focus-within input{width:76px;opacity:1;margin:0 8px 0 2px}
 /* the theatre: the picture as large as the window takes under the bar with its buttons, the panel in
    all that is left beside it and as high, the title below */
-main.watch.theatre{grid-template-columns:minmax(0,calc((100vh - 76px)*16/9)) minmax(clamp(300px,24vw,460px),1fr);
+main.watch.theatre{grid-template-columns:minmax(0,calc((100vh - 130px)*16/9)) minmax(clamp(300px,24vw,460px),1fr);
 max-width:none;padding:0 0 22px;gap:0}
 html:has(main.theatre) .banner{display:none!important}
 .theatre>.stage{display:flex;flex-direction:column}
 .theatre .viewer{order:-2;width:100%;border-radius:0}
+.theatre>.stage>.act{order:-1}
 main.watch.theatre>.head,main.watch.theatre>.stage>:not(.viewer),main.watch.theatre>.pictures{width:calc(100% - 32px);max-width:1248px;
 margin-left:auto;margin-right:auto}
 .viewer:fullscreen{width:100%;height:100%;max-width:none;aspect-ratio:auto;border-radius:0;box-shadow:none}
@@ -261,6 +262,7 @@ rgba(0,0,0,.85)),var(--shot) center/cover}
 .scene .mapname{font-size:clamp(24px,5vw,44px);margin-right:auto}
 .skin main.watch .scene .mapname .gl{--gl:clamp(24px,4vw,40px)}
 .scene .board{flex:0 0 100%;box-sizing:border-box;padding:0 max(0px,calc(50% - 320px))}
+main.watch>.stage>.act{margin:14px 0}
 ul.who{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:0;padding:0;font-size:15px}
 .load{position:absolute;left:5%;right:5%;bottom:6%;color:#f2f2f2;text-shadow:0 1px 3px #000}
 .load p{margin:0 0 10px;font-size:15px;line-height:1.35}
@@ -301,7 +303,7 @@ content-visibility:auto;contain-intrinsic-size:auto 22px}
 .log time{flex:0 0 40px;text-align:right;color:var(--dim);font-size:12px;line-height:19px;font-variant-numeric:tabular-nums}
 .skin main.watch .log .gl{--gl:14px;word-spacing:.3em}
 .log .newest{position:absolute;right:18px;bottom:8px}.log .newest[hidden]{display:none}
-.theatre>aside{height:var(--pic,calc(100vh - 76px));overflow-y:auto;box-sizing:border-box;border-width:0 0 0 1px;
+.theatre>aside{height:var(--pic,calc(100vh - 130px));overflow-y:auto;box-sizing:border-box;border-width:0 0 0 1px;
 border-radius:0;box-shadow:none}
 .sound{display:inline-flex;align-items:center;gap:6px}.sound[hidden]{display:none}
 .sound input{width:84px;accent-color:var(--accent)}.sound .wait{opacity:.55}
