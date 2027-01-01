@@ -18,7 +18,7 @@
 //
 // ge:summary The bug group: a bug reported as a GitHub issue, shown first, never sent twice
 // ge:keywords toolkit bug bug-report issue github gh report duplicate rate-limit confirm code
-// ge:keywords bug_rows GithubAsk secli
+// ge:keywords bug_rows github-ask secli
 // ge:skill agent-interface
 // ge:test tests/toolkit_bug_test.cpp
 #pragma once
