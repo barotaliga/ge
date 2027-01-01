@@ -122,6 +122,9 @@ TEST(every_game_has_the_same_pages_with_short_names) {
     check_same(text("multi", "host"), "Host");
     check_same(text("video", "r_quality"), "Quality");
     check_same(text("host", "maxclients"), "Players");
+    check_same(text("mouse", "cl_crouch_toggle"), who == "q1" ? "" : "Crouch");  // nobody ducks
+    check_same(text("mouse", "cl_walk_toggle"), "Walk");
+    check_same(text("mouse", "cl_zoom_toggle"), "Zoom");
     std::set<std::string> keys;
     for (const sm::Control& c : t->controls)
       CHECK_MSG(keys.emplace(c.command).second,

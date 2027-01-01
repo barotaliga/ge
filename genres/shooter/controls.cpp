@@ -2,6 +2,7 @@
 //
 // ge:summary Any shooter's keys and mouse: the move buttons, mouse look, cl_run, lookspring
 // ge:keywords controls read_controls turn_view buttons key_moves add_control_cvars
+// ge:keywords hold-or-toggle key-toggle cl_crouch_toggle cl_walk_toggle cl_zoom_toggle stand_keys
 // ge:keywords zoom_in zoom_out look_through zoom_lens_now
 // ge:skill input shooter
 // ge:test tests/shooters_edge_listen_test.cpp
@@ -40,6 +41,25 @@ void look_through(console::Cvars& v, const Controls& c) {
   v.set("sensitivity", core::num::to_string(slowed), console::Source::local);
 }
 
+// The view and the mouse as they were before the zoom.
+void zoom_back(console::Cvars& v, Controls& c) {
+  c.toggles.zoom_on = false;
+  if (!std::exchange(c.zoom.on, false)) return;
+  v.set("fov", c.zoom.fov, console::Source::local);
+  v.set("sensitivity", c.zoom.sensitivity, console::Source::local);
+}
+
+// What a key set to toggle reads as: `on` flipped by each press. One set to hold reads `held`.
+bool toggled(console::Button* b, bool setting, bool& on, bool held) {
+  const bool press = b != nullptr && std::exchange(b->pressed, false);
+  if (!setting) {
+    on = false;
+    return held;
+  }
+  if (press) on = !on;
+  return on;
+}
+
 }  // namespace
 
 Lens zoom_lens_now(const Controls& c) {
@@ -50,22 +70,24 @@ Lens zoom_lens_now(const Controls& c) {
 
 void add_control_cvars(console::Console& con, Controls& c) {
   add_mouse_cvars(con.cvars(), c.mouse);
-  // +zoom: the lens narrowed while held, the mouse slowed by as much, both put back on release.
+  c.cvars = &con.cvars();
+  // +zoom: the lens narrowed while held (or until the next press: cl_zoom_toggle), the mouse slowed
+  // by as much, both put back after.
   con.add_command("+zoom", "+zoom: Narrows your view while held, and slows the mouse to match.",
                   [&c](console::Console& k, const console::Args&) {
                     const console::Cvar* fov = k.cvars().find("fov");
                     const console::Cvar* sens = k.cvars().find("sensitivity");
+                    if (c.toggles.zoom && c.zoom.on) return zoom_back(k.cvars(), c);
                     if (c.zoom.on || fov == nullptr || sens == nullptr) return;
+                    c.toggles.zoom_on = c.toggles.zoom;
                     c.zoom = {.on = true, .fov = fov->value, .sensitivity = sens->value, .step = 0};
                     c.lens_s = 0;
                     look_through(k.cvars(), c);
                   });
   con.add_command("-zoom", "-zoom: Puts your view and the mouse back as they were before +zoom.",
                   [&c](console::Console& k, const console::Args&) {
-                    if (!c.zoom.on) return;
-                    c.zoom.on = false;
-                    k.cvars().set("fov", c.zoom.fov, console::Source::local);
-                    k.cvars().set("sensitivity", c.zoom.sensitivity, console::Source::local);
+                    if (c.toggles.zoom && c.toggles.zoom_on) return;  // until the next press
+                    zoom_back(k.cvars(), c);
                   });
   const auto step = [&con, &c](const char* name, const char* help, int by) {
     con.add_command(name, help, [&c, by](console::Console& k, const console::Args&) {
@@ -174,8 +196,35 @@ void add_control_cvars(console::Console& con, Controls& c) {
                     .flags = console::kArchive,
                     .help = "Whether you always run.",
                     .kind = console::CvarKind::boolean,
-                    .values = "0: walk, and +speed runs; 1: run, and +speed walks (the default)"},
+                    .values = "0: walk, and +speed runs; 1: run, and +speed walks (the default)",
+                    .related = "+speed cl_walk_toggle"},
                    &c.run);
+  struct Toggle {
+    const char* name;
+    const char* help;
+    const char* related;
+    bool* field;
+  };
+  const Toggle toggles[] = {
+      {"cl_crouch_toggle",
+       "Whether the crouch key keeps you down until you press it again. A jump stands you up too. "
+       "In water the key always swims down while held.",
+       "+movedown cl_walk_toggle cl_zoom_toggle", &c.toggles.crouch},
+      {"cl_walk_toggle",
+       "Whether the walk key keeps you walking until you press it again (running, with cl_run 0).",
+       "+speed cl_run cl_crouch_toggle cl_zoom_toggle", &c.toggles.walk},
+      {"cl_zoom_toggle", "Whether the zoom key keeps the view narrowed until you press it again.",
+       "+zoom cl_crouch_toggle cl_walk_toggle", &c.toggles.zoom}};
+  for (const Toggle& t : toggles)
+    con.cvars().bind({.name = t.name,
+                      .fallback = "0",
+                      .flags = console::kArchive,
+                      .help = t.help,
+                      .kind = console::CvarKind::boolean,
+                      .values = "0: while you hold it (the default); 1: until the next press, your "
+                                "death, a new level or the menu",
+                      .related = t.related},
+                     t.field);
   con.cvars().bind(
       {.name = "lookstrafe",
        .fallback = "0",
@@ -330,11 +379,11 @@ void add_control_cvars(console::Console& con, Controls& c) {
       {"+strafe", "+moveleft +moveright"},
       {"+klook", "+mlook"},
       {"+mlook", "+klook lookspring"},
-      {"+movedown", "+moveup +jump"},
+      {"+movedown", "+moveup +jump cl_crouch_toggle"},
       {"cl_backspeed", "cl_forwardspeed cl_sidespeed cl_movespeedkey"},
       {"cl_forwardspeed", "cl_backspeed cl_sidespeed cl_movespeedkey"},
       {"cl_sidespeed", "cl_forwardspeed cl_backspeed"},
-      {"+zoom", "zoom_in zoom_out fov m_autosens"},
+      {"+zoom", "zoom_in zoom_out fov m_autosens cl_zoom_toggle"},
       {"zoom_in", "+zoom zoom_out"},
       {"zoom_out", "+zoom zoom_in"},
       {"force_centerview", "centerview"},
@@ -384,6 +433,9 @@ Moves button_moves(Controls& c, int64_t now_ns) {
   m.moveright = down(b.moveright);
   m.moveup = down(b.moveup);
   m.movedown = down(b.movedown);
+  const auto went_down = [](const console::Button* p) { return p != nullptr && p->pressed; };
+  const bool rises = went_down(b.jump) || went_down(b.moveup);  // stands up a toggled crouch
+  if (b.moveup != nullptr) b.moveup->pressed = false;
   // A tap is not lost: a key pressed and let go between two reads (a quick click in one slow
   // frame) still reads as down once.
   const auto tapped = [](console::Button* p) {
@@ -402,6 +454,11 @@ Moves button_moves(Controls& c, int64_t now_ns) {
   m.klook = down(b.klook);
   m.mlook = down(b.mlook);
   if (c.held_parts) take_parts(c, m, now_ns);
+  KeyToggles& k = c.toggles;
+  if (rises) k.crouch_on = false;
+  m.movedown = toggled(b.movedown, k.crouch && k.footing.crouches, k.crouch_on, m.movedown);
+  if (k.crouch_on) m.part.movedown = 1;
+  m.speed = toggled(b.speed, k.walk && k.footing.plays, k.walk_on, m.speed);
   m.center = b.center || (b.mlook_held && !m.mlook && c.lookspring && !c.freelook);
   c.buttons.mlook_held = m.mlook;
   c.buttons.center = false;
@@ -417,7 +474,19 @@ Moves button_moves(Controls& c, int64_t now_ns) {
   return m;
 }
 
+void stand_keys(Controls& c, const KeyFooting& now) {
+  KeyFooting& was = c.toggles.footing;
+  if ((was.plays && !now.plays) || was.level != now.level) let_go_keys(c);
+  was = now;
+}
+
+void let_go_keys(Controls& c) {
+  c.toggles.crouch_on = c.toggles.walk_on = false;
+  if (c.toggles.zoom_on && c.cvars != nullptr) zoom_back(*c.cvars, c);
+}
+
 void release_buttons(Controls& c) {
+  let_go_keys(c);
   ControlButtons& b = c.buttons;
   for (console::Button* p :
        {b.forward, b.back,   b.moveleft, b.moveright, b.moveup, b.movedown, b.jump,

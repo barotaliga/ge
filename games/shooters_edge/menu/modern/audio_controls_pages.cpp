@@ -17,6 +17,7 @@ constexpr Choice kBackground[] = {{"Play", "0"}, {"Mute Minimised", "1"}, {"Mute
 constexpr Choice kChat[] = {{"Off", "0"}, {"All", "1"}, {"Team", "2"}};
 constexpr Choice kMicrophone[] = {{"Hold Key", "0"}, {"When Speaking", "1"}, {"Always", "2"}};
 constexpr Choice kDevice[] = {{"Default", ""}};
+constexpr Choice kHold[] = {{"Hold", "0"}, {"Toggle", "1"}};
 constexpr Choice kZoom[] = {{"Same", "0"}, {"Matched", "1"}};
 constexpr Choice kPointers[] = {{"Original", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}};
 
@@ -53,6 +54,14 @@ constexpr Entry kRows[] = {
          "Matched: the mouse slows down as you zoom in."),
     also(toggle("mouse", "m_invert", "Invert", "Mouse forward looks down."), "pitch upside"),
     also(toggle("mouse", "cl_run", "Always Run", "Run without a key; the Walk key walks."), "walk"),
+    also(pick("mouse", "cl_crouch_toggle", "Crouch", kHold,
+              "Toggle: one press ducks, the next or a jump stands you up."),
+         "duck hold toggle"),
+    also(pick("mouse", "cl_walk_toggle", "Walk", kHold, "Toggle: one press walks, the next runs."),
+         "hold toggle slow"),
+    also(pick("mouse", "cl_zoom_toggle", "Zoom", kHold,
+              "Toggle: one press zooms in, the next back out."),
+         "hold toggle scope"),
     advanced(toggle("mouse", "m_raw", "Raw Input",
                     "The mouse as it moves, without the system's speed-up.")),
     advanced(toggle("mouse", "m_filter", "Smoothing", "Each turn evened with the one before.")),

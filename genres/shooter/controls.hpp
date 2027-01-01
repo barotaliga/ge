@@ -42,9 +42,10 @@
 // ge:keywords freelook mlook klook lookup lookdown centerview force_centerview m_forward m_side use
 // ge:keywords pitch-drift drift_pitch v_centermove v_centerspeed
 // ge:keywords zoom zoom-key m_autosens autosens auto_sens
+// ge:keywords hold-or-toggle key-toggle cl_crouch_toggle cl_walk_toggle cl_zoom_toggle stand_keys
 // ge:keywords scope zoom_in zoom_out zoom_lens_now zoom-steps
 // ge:skill input shooter
-// ge:test tests/shooters_edge_listen_test.cpp
+// ge:test tests/shooters_edge_listen_test.cpp tests/shooter_key_toggles_test.cpp
 #pragma once
 
 #include <string>
@@ -82,6 +83,25 @@ inline constexpr double kZoomFov = 35;
 // whose own zoomed view is narrower already has none.
 inline constexpr double kZoomNarrowest = 10;
 inline constexpr int kZoomSteps = 4;
+
+// HOLD OR TOGGLE (`cl_crouch_toggle`, `cl_walk_toggle`, `cl_zoom_toggle`, each off as the games
+// shipped): with a key's setting on, a press puts the crouch, the walk or the zoom on and the next
+// press takes it off. The moves read as if the key were held for that time, so the command a
+// server gets is the one a held key makes. What is on is let go of when the player dies or only
+// watches, when a level starts, when the menu or the console takes the keys (`release_buttons`)
+// and when its setting goes back to hold; a jump lets go of the crouch, which would hold him down.
+// Where the key does not crouch (`KeyFooting::crouches`) it swims or flies down, always by
+// holding.
+struct KeyFooting {
+  bool plays = true;      // alive, in a game of his own or joined, not watching one
+  bool crouches = false;  // +movedown crouches him now: a body that can, not swimming
+  int level = 0;          // another number for each level begun
+};
+struct KeyToggles {
+  bool crouch = false, walk = false, zoom = false;           // the settings
+  bool crouch_on = false, walk_on = false, zoom_on = false;  // what a press put on
+  KeyFooting footing;                                        // as `stand_keys` last said
+};
 
 struct Controls {
   double sensitivity = 3;  // the mouse's speed, a classic config's number (`yaw_per_count`)
@@ -131,7 +151,9 @@ struct Controls {
     std::string fov, sensitivity;
     int step = 0;
   } zoom;
-  mutable double lens_s = 0;  // how long the scope was up: its drift's clock (turn_view)
+  KeyToggles toggles;
+  console::Cvars* cvars = nullptr;  // the console's settings, for the zoom let go (let_go_keys)
+  mutable double lens_s = 0;        // how long the scope was up: its drift's clock (turn_view)
   // m_autosens: the mouse slowed (or sped) by the lens: 0 off; 90..179 the lens it is tuned at,
   // degrees across at 4:3; any other value tunes it at 90. `lens_fov` is the view's `fov` (0:
   // the rig's 90), set by the window; without it the lens is 90.
@@ -207,7 +229,11 @@ MouseDegrees mouse_degrees(const Controls& c);
 // move and turn key's share of the time since the last read (at `now_ns` on
 // `console::steady_now_ns`'s clock; 0: now), a key held for any of it reading as down.
 Moves button_moves(Controls& c, int64_t now_ns = 0);
-// Every button let go (the menu or the console took the keys).
+// What the player stands on and in now, told before each frame's `button_moves` (KeyToggles).
+void stand_keys(Controls& c, const KeyFooting& now);
+// Every toggled key let go: the crouch, the walk, and the zoom with its view and mouse put back.
+void let_go_keys(Controls& c);
+// Every button let go, toggled ones too (the menu or the console took the keys).
 void release_buttons(Controls& c);
 // The moves the default keys make, read off the input state: W A S D, SPACE, the left button,
 // 1..8 and the wheel.

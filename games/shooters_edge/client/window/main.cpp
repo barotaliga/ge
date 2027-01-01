@@ -374,7 +374,8 @@ int run_main(int argc, char** argv) {
       cl::settings_dir(args.basedir, args.game).parent_path() / "stufftext-whitelist.txt";
   cl::add_save_global_command(console, series);  // the player's own config, not this copy's
   cl::add_auto_save_setting(console, series);
-  const auto saves = [&console, &series, &con_view](const auto& save) {
+  const auto saves = [&console, &series, &con_view, &early](const auto& save) {
+    cl::let_go_keys(early.controls);  // a toggled zoom's view and mouse are not the player's own
     save(console, series.empty() ? std::filesystem::path() : series.back());
     con_view.save_history();  // the typed lines, beside the config
   };

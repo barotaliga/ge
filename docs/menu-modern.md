@@ -250,7 +250,7 @@ A key already in use says which row it is taken from, and asks.
 | Name | Values | Setting | Mode |
 |---|---|---|---|
 | Always Run | Off, On | `cl_run` | S |
-| Crouch, Walk, Zoom | Hold, Toggle | new | S |
+| Crouch (not in Quake), Walk, Zoom | Hold, Toggle | `cl_crouch_toggle`, `cl_walk_toggle`, `cl_zoom_toggle` | S |
 
 ### 3.5 Game
 
