@@ -589,7 +589,12 @@ bool MovieReel::draw(ge::gpu::Device& device, const gm::Plan& plan, const gm::Mo
   view.frame = o->frame++;
 
   o->demo_fx.draw_own = slot < 0;
-  if (jumped) demo_fx_jump(++o->jumps, read, o->demo_fx, o->fx_state, o->fx);
+  if (jumped) {
+    demo_fx_jump(++o->jumps, read, o->demo_fx, o->fx_state, o->fx);
+    // Back to before it was spilt: the walls are clean again (what came since is pressed anew).
+    for (ge::detail::Decal& d : o->fx_state.marks.decals)
+      if (d.born_s > std::min(since_s, at_s)) d.live = false;
+  }
   o->demo_fx.draw_own = slot < 0;
   o->fx_state.models = &world_models(*o->world);
   // In a scene of the film's own only those it says are dead fall, as it says.

@@ -10,6 +10,7 @@
 #include "shooters_edge/client/movie/movie_set.hpp"
 #include "shooters_edge/client/movie/movie_studio.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -153,6 +154,74 @@ TEST(a_rocket_flies_then_bursts_once) {
   }
   CHECK(flying >= 15 && flying <= 21);  // about 480 units at 500 a second
   CHECK(blasts == 1 && shots == 1 && bursts == 1);
+}
+
+TEST(what_is_thrown_leaves_each_hand_in_its_turn) {
+  cl::ReadCast c = cast();
+  c.cast.shots[0].thrown = {{.at_s = 0.5, .from = {10, -50, 90}},
+                            {.at_s = 1.5, .from = {10, 50, 90}}};
+  gm::Plan plan;
+  plan_of(c, kFight, plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  // Fired at 1 s: nothing has left him at 1.4, one ball at 1.55 from his right, one at 2.55 from
+  // his left, each from its own height.
+  const auto ball = [&](double t) {
+    return with_model(set.frame(plan, gm::moment_at(plan, t), t - 0.01, -1, {}, heard),
+                      "progs/missile.mdl");
+  };
+  CHECK(ball(1.4) == nullptr);
+  const cl::DemoEntity* const right = ball(1.52);
+  CHECK(right != nullptr && right->origin.y < -40 && right->origin.z > 105);
+  const cl::DemoEntity* const left = ball(2.52);
+  CHECK(left != nullptr && left->origin.y > 40 && left->origin.z > 105);
+}
+
+TEST(what_lies_about_is_gone_once_walked_over) {
+  cl::ReadCast c = cast();
+  c.cast.taken = [](std::string_view m) { return m == "progs/end1.mdl"; };
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nmark far 300 0 24\nscene \"s\"\n  cut to c\n"
+          "  ann walks to far\n",
+          plan);
+  cl::DemoState s = level();
+  s.models.emplace_back("progs/end1.mdl");
+  s.entities.resize(3);
+  s.entities[1].present = s.entities[2].present = true;
+  s.entities[1].model = s.entities[2].model = 2;
+  s.entities[1].origin = {150, 10, 24};
+  s.entities[2].origin = {150, 90, 24};  // beside her way
+  cl::MovieSet set(c, s, true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  const cl::DemoState& before = set.frame(plan, gm::moment_at(plan, 0.1), 0, -1, {}, heard);
+  CHECK(before.entities[1].present && before.entities[2].present);
+  const cl::DemoState& after =
+      set.frame(plan, gm::moment_at(plan, plan.seconds - 0.01), 0.1, -1, {}, heard);
+  CHECK(!after.entities[1].present && after.entities[2].present);
+}
+
+TEST(a_speaker_has_a_mouth_and_a_head_that_looks) {
+  const cl::ReadCast c = cast();
+  gm::Plan plan;
+  plan_of(c,
+          "camera c at -200 0 60 looks at ann\nscene \"s\"\n  cut to c\n  wait 1\n"
+          "  ann looks left 40\n  ann says \"It is open\"\n",
+          plan);
+  cl::MovieSet set(c, level(), true);
+  set.prepare(plan);
+  std::vector<cl::DemoSound> heard;
+  CHECK(!set.frame(plan, gm::moment_at(plan, 0.5), 0.4, -1, {}, heard).players[0].face.told);
+  float widest = 0, turned = 0;
+  for (int i = 0; 1.1 + i * 0.05 < plan.seconds; i++) {
+    const double t = 1.1 + i * 0.05;
+    const cl::ToldFace f =
+        set.frame(plan, gm::moment_at(plan, t), t - 0.05, -1, {}, heard).players[0].face;
+    widest = std::max(widest, f.mouth), turned = std::max(turned, f.yaw);
+  }
+  CHECK(widest > 0.3f && std::fabs(turned - 40) < 0.5f);
 }
 
 TEST(slow_motion_slows_a_rocket_and_what_it_leaves) {

@@ -19,6 +19,7 @@
 #include "core/search_words.hpp"
 #include "replay/demo_name.hpp"
 #include "replay/library_dates.hpp"
+#include "replay/library_versus.hpp"
 
 namespace ge::replay {
 
@@ -39,6 +40,7 @@ struct Term {
   std::optional<AskedDate> date;
   std::optional<int32_t> above, below;
   Mark mark = Mark::none;
+  std::optional<Versus> versus;  // then nothing above
 };
 
 std::optional<int32_t> whole(std::string_view s) {
@@ -82,6 +84,8 @@ constexpr Place kPlaces[] = {{"name", bit(kFieldName)},
                              {"team", bit(kFieldTeams)},
                              {"server", bit(kFieldServer)},
                              {"mode", bit(kFieldMode)},
+                             {"event", bit(kFieldEvent)},
+                             {"folder", bit(kFieldFolder)},
                              {"date", bit(kFieldDate)},
                              {"score", bit(kFieldScores)},
                              {"tag", bit(kFieldTags)},
@@ -118,6 +122,14 @@ size_t take_date(const std::vector<core::SearchWord>& words, size_t i, int64_t t
   return took;
 }
 
+// Whether `words[i]`, the one after it and a third say `A vs B`.
+bool says_versus(const std::vector<core::SearchWord>& words, size_t i) {
+  if (i + 2 >= words.size()) return false;
+  const core::SearchWord &a = words[i], &by = words[i + 1], &b = words[i + 2];
+  const auto plain = [](const core::SearchWord& w) { return !w.leave_out && w.place.empty(); };
+  return plain(a) && plain(b) && plain(by) && !by.quoted && (by.text == "vs" || by.text == "v");
+}
+
 // `named`: the player's names are known, so the bare word `mine` is his matches.
 std::vector<Term> read_words(std::string_view typed, int64_t today, bool named) {
   std::vector<Term> out;
@@ -125,6 +137,14 @@ std::vector<Term> read_words(std::string_view typed, int64_t today, bool named) 
   for (size_t i = 0; i < words.size(); i++) {
     core::SearchWord& w = words[i];
     Term t;
+    if (says_versus(words, i)) {
+      t.versus.emplace(w.text, words[i + 2].text);
+      out.push_back(std::move(t));
+      i += 2;
+      continue;
+    }
+    // `9 vs` and no more yet.
+    if (i > 0 && i + 1 == words.size() && !w.quoted && w.whole == "vs") break;
     t.leave_out = w.leave_out;
     if (named && !w.quoted && w.place.empty() && w.text == "mine") w.place = "is";
     if (w.place == "is") {
@@ -165,6 +185,7 @@ struct Sieve {
   std::vector<uint16_t> found;                  // this term's
   std::vector<uint16_t> fields;
   std::vector<uint8_t> stands;
+  std::vector<uint8_t> says;  // `RecordingHit::how`; empty: nobody asked for two sides
   size_t standing;
 
   Sieve(const RecordingRows& r, std::span<const RecordingMark* const> m,
@@ -275,7 +296,33 @@ struct Sieve {
     found = std::move(all);
   }
 
+  // Both names somewhere first, which most rows lack; then those rows by themselves.
+  void hold_to(const Versus& v) {
+    constexpr uint16_t kIn =
+        bit(kFieldName) | bit(kFieldPlayers) | bit(kFieldTeams) | bit(kFieldFolder);
+    for (const std::string_view rare : {v.rare_a(), v.rare_b()}) {
+      std::fill(found.begin(), found.end(), uint16_t{0});
+      look_for(rare, kIn);
+      standing = 0;
+      for (size_t i = 0; i < rows.size(); i++) {
+        if (found[i] == 0) stands[i] = 0;
+        standing += stands[i];
+      }
+    }
+    says.resize(rows.size(), 0);
+    standing = 0;
+    for (size_t i = 0; i < rows.size(); i++) {
+      if (stands[i] == 0) continue;
+      const Versus::Said said = v.said_by(*rows.list[i]);
+      stands[i] = said.how != 0 ? 1 : 0;
+      standing += stands[i];
+      says[i] = std::max(says[i], said.how);
+      fields[i] |= said.fields;
+    }
+  }
+
   void hold_to(const Term& t) {
+    if (t.versus) return hold_to(*t.versus);
     std::fill(found.begin(), found.end(), uint16_t{0});
     if (t.texts.size() > 1)
       look_for_all(t);
@@ -316,7 +363,8 @@ std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::stri
   const std::vector<uint32_t>& all = rows.orders[static_cast<size_t>(by_marks ? kByDate : by) - 1];
   std::vector<RecordingHit> out;
   for (const uint32_t row : all)
-    if (sieve.stands[row] != 0) out.push_back({row, sieve.fields[row]});
+    if (sieve.stands[row] != 0)
+      out.push_back({row, sieve.fields[row], sieve.says.empty() ? uint8_t{0} : sieve.says[row]});
   if (by_marks && !marked.empty()) {
     std::stable_sort(out.begin(), out.end(), [&](const RecordingHit& a, const RecordingHit& b) {
       const RecordingMark *x = marked[a.row], *y = marked[b.row];
@@ -326,6 +374,9 @@ std::vector<RecordingHit> search_recordings(const RecordingRows& rows, std::stri
     });
   }
   if (order < 0) std::reverse(out.begin(), out.end());
+  if (!sieve.says.empty())
+    std::stable_sort(out.begin(), out.end(),
+                     [](const RecordingHit& a, const RecordingHit& b) { return a.how < b.how; });
   return out;
 }
 

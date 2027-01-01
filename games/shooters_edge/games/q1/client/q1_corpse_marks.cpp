@@ -4,7 +4,8 @@
 // frame `pose` names (x forward, y up, z to its right). A gun, a sword or an axe is `gear`: never
 // flesh, and let go of. The mission packs' figures built on a body here use its marks.
 //
-// What is not here keeps the game's own death: what bursts (the tar baby), and the two bosses.
+// What is not here keeps the game's own death: what bursts (the tar baby), and the last of the
+// bosses.
 //
 // ge:summary Quake's figures' corpse marks: each one's bones, joints, flesh and gear
 // ge:keywords corpse-marks ragdoll marks skeleton q1 progs soldier ogre knight
@@ -340,6 +341,26 @@ part shin.r   thigh.r  shin       r flesh   -2 -12 5   -6.5 -21.5 6
 part foot.r   shin.r   foot       r flesh   -6.5 -21.5 6   -1 -23.5 6
 )";
 
+// He stands in the lava to his waist: there are no legs to fall on.
+constexpr std::string_view kChthon = R"(ragdoll-marks 1
+name q1-chthon
+pose walk1
+height 265
+forward 1 0 0
+stands no
+part pelvis  -      pelvis    - flesh  30 12 10    36 60 10
+part belly   pelvis belly     - flesh  36 60 10    42 110 10
+part chest   belly  chest     - flesh  42 110 10   30 185 8
+part neck    chest  neck      - flesh  30 185 8    50 205 2
+part head    neck   head      - flesh  50 205 2    72 250 0
+part arm.r   chest  upper_arm r flesh  18 190 88   44 158 108
+part fore.r  arm.r  forearm   r flesh  44 158 108  108 138 152
+part hand.r  fore.r hand      r flesh  108 138 152 160 122 162
+part arm.l   chest  upper_arm l flesh  20 186 -86  50 158 -106
+part fore.l  arm.l  forearm   l flesh  50 158 -106 110 144 -136
+part hand.l  fore.l hand      l flesh  110 144 -136 165 128 -138
+)";
+
 struct Row {
   std::string_view model, marks;
 };
@@ -351,7 +372,7 @@ constexpr Row kRows[] = {
     {"progs/knight.mdl", kKnight},     {"progs/ogre.mdl", kOgre},
     {"progs/shalrath.mdl", kShalrath}, {"progs/shambler.mdl", kShambler},
     {"progs/wizard.mdl", kWizard},     {"progs/zombie.mdl", kZombie},
-    {"progs/mummy.mdl", kZombie},
+    {"progs/mummy.mdl", kZombie},      {"progs/boss.mdl", kChthon},
 };
 
 }  // namespace

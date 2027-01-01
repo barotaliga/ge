@@ -608,6 +608,31 @@ cl::GameBindings game_bindings(MainEarly& early) {
   return bindings;
 }
 
+bool hidden_can_end(const MainEarly& early, const Args& args, bool opened) {
+  if (!args.hidden) return true;
+  const auto asked = [&](std::string_view word) {
+    return std::ranges::find(args.plus, word) != args.plus.end();
+  };
+  for (size_t w = 0; w + 1 < args.plus.size(); w++) {
+    std::string text;
+    if (args.plus[w] != "+exec" ||
+        early.console.read_file(ge::console::cfg_file_name(args.plus[w + 1]), text))
+      continue;
+    out::error("shooters_edge: +exec " + args.plus[w + 1] +
+               ": no such file, so this hidden run would never end; next: put it in the game's "
+               "folder, or name one that is there");
+    return false;
+  }
+  if (opened || args.recipes || args.frames != 0 || !args.manual.empty() || !args.tv.empty() ||
+      !args.demovideo.empty() || !args.playdemo.empty() || !args.timedemo.empty() ||
+      asked("+connect") || asked("+quit"))
+    return true;
+  out::error("shooters_edge: no game to open (" + early.error +
+             "), and -hidden has nobody to pick one; next: name its folder, +set fs_basegame q1 "
+             "+set fs_basedir_q1 <folder>");
+  return false;
+}
+
 // The game folder opened or not, told; false when the window cannot go on without it (a map other
 // than the arena asked for), the menu's clicks from the free recordings when there are no packs.
 bool tell_game_opened(MainEarly& early, bool opened) {
