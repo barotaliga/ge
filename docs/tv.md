@@ -763,6 +763,14 @@ read as the number nearest the newest one the reader knows), and for a packed or
 reference as a distance back (under 48). Ten bytes on a coded frame, nine on a plain one; it was
 eighteen and fourteen.
 
+**The largest datagrams**: the link takes every datagram a socket can hand it (1472 bytes). When the
+frame's own bytes would push it past that, the frame goes as two halves with the frame's number on
+each, repeated as any frame is, and the far end puts them together before it reads it. Nothing is
+dropped for its size: the classic games join on a run of their largest packets, each said again
+until it is answered, so one size the link would not take held a player at joining for good.
+`run_proxy_joins` (`trial.hpp`) holds it: six players join behind one near proxy at once, told one
+thing after another at every size down from the largest.
+
 The session opens like forward's route (a padded open, a cookie, then opened or a refusal in
 words), and the far proxy reaches only the servers on its allow list. While it opens, the near
 proxy holds the newest datagram its client has sent and passes it on the moment the session is
