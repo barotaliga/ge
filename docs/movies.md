@@ -81,7 +81,7 @@ cameras, marks and config if it wants them.
 `trigger <thing of the map>`, `speed to <n> over <t>` (slow motion, below).
 
 **An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
-`looks at <who, and who>`, `looks ahead`, `turns to`, `says "<words>" [voice <file>]`,
+`looks at <who, and who>`, `looks up|down|left|right <n>`, `looks ahead`, `turns to <n or who>`, `turns ahead`, `says "<words>" [voice <file>]`,
 `plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`. Ways go round walls where the
 game knows a way; `via <mark>` says which.
 
@@ -90,6 +90,17 @@ how long it takes. `high <n>` is how far over the higher of its two ends its top
 at 45 degrees); `over <t>` or `at speed <n>` says how long instead, and with `high` too it floats or
 snaps as it must. `moves to ... evenly` is one pace from its first moment to its last, so several in a
 row are one movement; without it each starts and stops gently.
+
+**Which way they face.** Whoever walks, runs or jumps faces the way they go, and looks level. `turns to 90`
+(degrees, or someone) turns the body, `turns ahead` back to the way it goes. `looks` turns the head and the
+weapon: `looks at knox`, `looks up 20`, `looks left 40 down 10` (degrees off the body), `looks ahead`
+straight again. A head turns 68 degrees to a side; past that, turn the body.
+
+**The players of a recording** go where it was recorded, and a film may say where they face and look, with
+the same lines: `ada turns ahead`, `ada looks up 15`, `ada looks at bo`. The whole figure and its weapon
+turn, and the view too in `cut to eyes of ada`. `ada looks as recorded` gives it back; so does the next
+scene. Whoever's recording does not say where they look (they never turn in all of it) faces the way
+they go.
 
 **Slow motion.** `speed to 0.25 over 0.3` slows what everyone DOES, in a recording's scene and in a staged
 one: walks, jumps, animations, effects on their way. Words, titles, sounds, `wait` and the cameras go by
@@ -289,6 +300,7 @@ Picture by picture: movies/traces/night.tsv
 | `whips round` | Someone passes close by the lens: stand it farther off, or cut before |
 | `stands in a wall`, `is pressed by a wall` | Give the camera another place, or `behind` a shorter distance |
 | `leaps`, `whirls` | An actor put somewhere else in view: cut first |
+| `never turns` | The recording does not say where they look: `<player> turns ahead`, or say where with `turns to` and `looks` |
 | `slides`, `skips`, `goes back`, `is gone for` | The model or the recording, not the film: show another moment of it |
 
 What the film asks for is not named: its cuts, `shakes`, `handheld`, a move that is `suddenly`. The
@@ -388,6 +400,11 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 4. **A recording's scene** (`Moment::source`): the recording read to `at_s`, forward or back, at
    `speed`, on whatever map it is; its own free or following view replaced by the moment's camera, or
    by the player `eyes` with their weapon and no status bar.
+   `Moment::faced` names the recording's players whom the film turns (`ada looks up 20`): draw them by
+   its `yaw` and `pitch`, body, weapon and view, in place of what was read, and say so in `drawn`. A
+   recording gives `Taken::yaw` and `pitch` of everyone, whoever recorded it too. A staged figure's
+   `ActorMoment::look_yaw` and `look_pitch` turn its head, and its upper body with the weapon where
+   those are apart.
    In a staged scene `Moment::world_s` and `pace` are the world's clock and how fast it runs: what the
    game keeps going itself (trails, smoke, falling pieces) goes by it, as `Under::age_s` and
    `ActorMoment::vel` already do. `Stage::gravity` and `Figure::air` are for its jumps.

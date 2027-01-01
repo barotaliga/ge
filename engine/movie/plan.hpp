@@ -60,10 +60,11 @@ struct Move {
 // Turned to at `from_s`, until the next.
 struct Gaze {
   double from_s = 0;
-  enum class To : uint8_t { yaw, aim, way } to = To::yaw;
-  double yaw = 0;
+  // `angles`: a head's, `yaw` off its body and `pitch` up. `recorded`: a player's, as it was.
+  enum class To : uint8_t { yaw, aim, way, angles, recorded } to = To::yaw;
+  double yaw = 0, pitch = 0;
   Aim aim;
-  int move = -1;  // `way`
+  int move = -1;  // `way`, of a body; -1: the way it then goes
 };
 
 struct ClipCue {

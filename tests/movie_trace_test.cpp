@@ -140,3 +140,19 @@ TEST(someone_put_elsewhere_as_the_film_cuts) {
                    }),
             "nothing looks wrong"));
 }
+
+TEST(a_player_who_never_turns_is_found) {
+  const std::string film =
+      "demo d round.demo\nplayer ada \"Ada\"\ncamera c at 420 40 120 looks at ada\n"
+      "scene \"s\" from d 2 to 6\n  cut to c\n";
+  const auto game = [](bool turns) {
+    return [=](const mv::Moment& m, std::vector<mv::Drawn>& out) {
+      const mv::Taken k = mv::taken_at(m.source.footage->players[0], m.source.at_s);
+      mv::Drawn d;
+      d.name = "Ada", d.pos = k.pos, d.yaw = turns ? k.yaw : 0;
+      out.push_back(d);
+    };
+  };
+  CHECK(has(traced(film, game(false)), "Ada never turns"));
+  CHECK(has(traced(film, game(true)), "nothing looks wrong"));
+}

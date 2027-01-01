@@ -70,6 +70,9 @@ class Trace {
     int64_t at = -1;
     std::string animation;
     int frame = 0, lowest = 0;
+    double yaw0 = 0, pitch0 = 0, went = 0, bent = 0;  // since it was first seen
+    Vec3 way0{0, 0, 0};
+    bool turned = false;
     double still = 0;  // pictures at the recording's own speed, over the ground on one frame
   };
   struct Going {  // a fault that may not be over
@@ -80,6 +83,7 @@ class Trace {
   };
   void camera(const Moment& m);
   void thing(const Moment& m, const Drawn& d, bool recorded);
+  void never_turns(const Moment& m, const Drawn& d, Seen& s, const Vec3& step);
   void row(const Moment& m, const char* kind, const std::string& name, const Vec3& pos, double yaw,
            double pitch, double roll, const Vec3& step, double turn, double change,
            const std::string& rest);

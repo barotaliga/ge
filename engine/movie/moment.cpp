@@ -168,20 +168,21 @@ Vec3 middle(const Plan& plan, const Aim& aim, double t) {
   return sum;
 }
 
-// A turn through a list of goals: each reached from the one before along the side it began on.
+// A turn through a list of goals: each reached from the one before along the side it began on; one
+// that stands since `scene` began is there at once.
 double turned(const Plan& plan, const std::vector<Gaze>& goals, double t, double rate,
-              const std::function<double(const Gaze&, double)>& goal, int last) {
+              const std::function<double(const Gaze&, double)>& goal, int last, double scene = -1) {
   if (last < 0) return 0;
   const Gaze& g = goals[size_t(last)];
   const double to = goal(g, t);
   const double into = plan.since(g.from_s, t);
-  if (last == 0 || into > 1.5) return to;
-  const double first =
-      core::angle_diff(turned(plan, goals, g.from_s, rate, goal, last - 1), goal(g, g.from_s));
+  if (last == 0 || into > 1.5 || g.from_s <= scene) return to;
+  const double first = core::angle_diff(turned(plan, goals, g.from_s, rate, goal, last - 1, scene),
+                                        goal(g, g.from_s));
   const double takes = core::clamp(std::fabs(first) / rate, 0.2, 0.9);
   const double w = share(0, takes, into);
   if (w >= 1) return to;
-  const double from = turned(plan, goals, t, rate, goal, last - 1);
+  const double from = turned(plan, goals, t, rate, goal, last - 1, scene);
   const double now = first + core::angle_diff(first, to - from);
   return from + now * w;
 }
@@ -206,19 +207,61 @@ struct Figured {
     return flat > 1e-6 ? libm::atan2(dx, dz) : 0;
   }
   double body(double t) const {
-    if (a.player) {
-      Taken k;
-      return recorded(plan, a, t, k) ? k.yaw : 0;
-    }
     const auto goal = [&](const Gaze& g, double at) {
       if (g.to == Gaze::To::aim) return toward(g.aim, at);
-      if (g.to == Gaze::To::way) {
-        const Move& m = a.moves[size_t(g.move)];
-        return heading_along(m, plan.since(m.from_s, at));
+      if (g.to == Gaze::To::yaw) return g.yaw;
+      if (a.player) {
+        Taken k;
+        if (!recorded(plan, a, at, k)) return 0.0;
+        return g.to == Gaze::To::way ? k.way : k.yaw;
       }
-      return g.yaw;
+      const Move& m = g.move >= 0 ? a.moves[size_t(g.move)] : on_the_way(at);
+      if (m.at.back() <= 0) return 0.0;
+      return heading_along(m, core::clamp(plan.since(m.from_s, at), 0, m.seconds));
     };
-    return turned(plan, a.body, t, kTurnRate, goal, std::max(0, begun(a.body, t)));
+    return turned(plan, a.body, t, kTurnRate, goal, std::max(0, begun(a.body, t)), scene_of(t));
+  }
+  // The move that says which way somebody goes at `t`, or last went.
+  const Move& on_the_way(double t) const {
+    int i = std::max(0, begun(a.moves, t));
+    while (i > 0 && a.moves[size_t(i)].at.back() <= 0) i--;
+    return a.moves[size_t(i)];
+  }
+  // A recording's scene begins with everyone turned as its first lines say.
+  double scene_of(double t) const {
+    const Stretch* s = a.player ? plan.stretch(t) : nullptr;
+    return s ? s->from_s : -1;
+  }
+  // Whether the film turns this player now, and where: the whole figure with the weapon, no neck
+  // holding it back.
+  bool faced(double t, double& yaw, double& pitch) const {
+    Taken k;
+    const FootagePlayer* p = recorded(plan, a, t, k);
+    if (!p) return false;
+    yaw = k.yaw, pitch = k.pitch;
+    const auto told = [&](const std::vector<Gaze>& list) {
+      const int i = begun(list, t);
+      if (i < 0) return false;
+      return list[size_t(i)].to != Gaze::To::recorded ||
+             (i > 0 && list[size_t(i)].from_s > scene_of(t) && t < list[size_t(i)].from_s + 1.5);
+    };
+    if (!told(a.body) && !told(a.head)) return p->guessed;
+    const auto goal = [&](const Gaze& g, double at) {
+      return g.to == Gaze::To::aim ? toward(g.aim, at)
+                                   : body(at) + (g.to == Gaze::To::angles ? g.yaw : 0);
+    };
+    const auto nod = [&](const Gaze& g) {
+      double up = g.to == Gaze::To::recorded ? k.pitch : g.pitch;
+      if (g.to == Gaze::To::aim) toward(g.aim, t, &up);
+      return up;
+    };
+    const int i = std::max(0, begun(a.head, t));
+    yaw = turned(plan, a.head, t, kHeadRate, goal, i, scene_of(t));
+    const Gaze& g = a.head[size_t(i)];
+    const double w =
+        i == 0 || g.from_s <= scene_of(t) ? 1 : share(0, 0.35, plan.since(g.from_s, t));
+    pitch = w < 1 ? core::lerp(nod(a.head[size_t(i - 1)]), nod(g), w) : nod(g);
+    return true;
   }
   void head(double t, double body_yaw, double& yaw, double& pitch) const {
     const int last = begun(a.head, t);
@@ -227,7 +270,8 @@ struct Figured {
       return;
     }
     const auto goal = [&](const Gaze& g, double at) {
-      return g.to == Gaze::To::aim ? toward(g.aim, at) : body(at);
+      return g.to == Gaze::To::aim ? toward(g.aim, at)
+                                   : body(at) + (g.to == Gaze::To::angles ? g.yaw : 0);
     };
     // The first look is turned to from straight ahead.
     const Gaze& g = a.head[size_t(last)];
@@ -240,6 +284,7 @@ struct Figured {
       yaw = body_yaw + core::clamp(core::angle_diff(body_yaw, at), -kNeck, kNeck);
     }
     const auto nod = [&](const Gaze& to) {
+      if (to.to == Gaze::To::angles) return to.pitch;  // as far as it was told to
       double p = 0;
       if (to.to == Gaze::To::aim) toward(to.aim, t, &p);
       return core::clamp(p, -kNod, kNod);
@@ -708,9 +753,8 @@ camera::Pose shot_pose(const Plan& plan, const Shot& shot, double t, Lens& lens,
   const Figured f{plan, a};
   camera::Pose p;
   p.eye = add(place(plan, a, t), {0, eyes(plan, a, t), 0});
-  Taken k;
   if (a.player) {
-    if (recorded(plan, a, t, k)) p.yaw = k.yaw, p.pitch = k.pitch;
+    f.faced(t, p.yaw, p.pitch);
   } else {
     f.head(t, f.body(t), p.yaw, p.pitch);
   }
@@ -770,6 +814,19 @@ Moment moment_at(const Plan& plan, double t) {
 
   if (const Stretch* st = plan.stretch(std::min(t, plan.seconds - 1e-6)))
     m.source = {&plan.footage[size_t(st->footage)], st->footage, st->at(t), st->speed(t)};
+
+  if (m.source.footage) {
+    const std::vector<FootagePlayer>& all = m.source.footage->players;
+    for (size_t i = 0; i < all.size(); i++) {
+      Faced x{static_cast<int>(i), 0, 0};
+      bool is = all[i].guessed;
+      if (is) x.yaw = taken_at(all[i], m.source.at_s).yaw;
+      for (const ActorTrack& a : plan.actors)
+        if (a.player && a.in[size_t(m.source.index)] == x.player)
+          is |= Figured{plan, a}.faced(std::min(t, plan.seconds - 1e-6), x.yaw, x.pitch);
+      if (is) m.faced.push_back(x);
+    }
+  }
 
   m.world_s = plan.clock.at(t), m.pace = plan.clock.speed(t);
   for (const Stretch& s : plan.stretches)
