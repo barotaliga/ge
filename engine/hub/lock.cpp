@@ -176,9 +176,9 @@ int64_t Lock::wait_for(Visit& v, const std::string& pack, const std::string& fro
                        bool& hour) {
   hour = false;
   if (v.packs.count(pack) != 0) return 0;
-  // A page that names no pack (a live match) has its first at once.
-  const bool own = pack == v.own || (v.own.empty() && v.packs.empty());
-  if (!own && now_s - v.last_s < kPaceS) return kPaceS - (now_s - v.last_s);
+  // Counted, not by name: a live match's page may name no pack.
+  const bool at_once = pack == v.own || v.packs.size() < kAtOnce;
+  if (!at_once && now_s - v.last_s < kPaceS) return kPaceS - (now_s - v.last_s);
   if (maps_an_hour > 0 && !from.empty()) {
     if (sent_.size() >= kMostSenders && sent_.count(from) == 0) sent_.erase(sent_.begin());
     auto& given = sent_[from];
