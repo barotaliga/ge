@@ -36,7 +36,7 @@ constexpr uint8_t forward = 22, side = 24, up = 26, buttons = 28, impulse = 29, 
 constexpr uint8_t player_speed = 31, player_model = 37, player_skin = 38, player_effects = 39;
 constexpr uint8_t weapon_frame = 40, entity = 41, entity_number = 42, entity_high = 43;
 constexpr uint8_t entity_low = 44, entity_model = 45, entity_frame = 46, entity_colormap = 47;
-constexpr uint8_t entity_skin = 48, entity_effects = 49, stat_index = 63, stat_value = 64;
+constexpr uint8_t entity_skin = 48, entity_effects = 49, stat_index = 63;
 constexpr uint8_t sound_channel = 65, sound_volume = 67, sound_fade = 68, sound_name = 69;
 constexpr uint8_t sound_flags = 70, sound_at = 71, print_level = 77, frags = 84, armour = 86;
 constexpr uint8_t blood = 87, damage_at = 88, effect_kind = 94, other_entity = 95, beam_flags = 97;
