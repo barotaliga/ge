@@ -105,7 +105,7 @@ struct Broadcast {
   std::array<bool, 64> keys{};
 
   Broadcast() {
-    tv.start(cl::kReplayGame);
+    tv.start("quakeworld");
     tv.clock(0);
     watch.have_header = true;
     p.replays.watched = true;

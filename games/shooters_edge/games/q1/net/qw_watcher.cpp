@@ -10,6 +10,7 @@
 #include <string>
 
 #include "shooters_edge/client/demos/demo_v2.hpp"
+#include "shooters_edge/games/q1/client/q1_metadata.hpp"
 
 namespace shooters_edge::net {
 
@@ -41,7 +42,7 @@ void watcher_start(QwWatcher& w, gn::Transport& t, const gn::Address& server, Cl
   w.in_match = false;
   ge::replay::Meta m = {{"recorder", "watcher"}, {"server", gn::to_string(server)}};
   m.insert(m.end(), meta.begin(), meta.end());
-  w.cast.start(client::kReplayGame, m);
+  w.cast.start(client::kQwRecordedGame, m);
   client_start(w.client, t, server, cfg, static_cast<double>(now_us) / 1e6);
   w.client.record = &w.recording;
 }

@@ -39,6 +39,8 @@
 //
 // THE GAME comes in as `C`: what the face asks (gen3/tv_face.hpp), and
 //   static constexpr const char* kId, *kTitle;          // "q3", "Quake III Arena"
+//   static constexpr std::string_view kRecordedGame;    // "quake3", the word a recording's header
+//                                                       // names it by; left out, kId is that word
 //   static constexpr std::string_view kHeartbeatWord;   // what its masters are sent
 //   static constexpr std::string_view kFollowNext;      // a spectator's ask for the next player
 //   static std::string seat_info(const std::string& name, const std::string& password);

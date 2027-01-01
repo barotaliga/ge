@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "replay/series.hpp"
 #include "replay/stream.hpp"
 #include "shooters_edge/client/demos/demo.hpp"
 #include "shooters_edge/client/demos/demo_v2.hpp"
@@ -95,6 +96,21 @@ TEST(client_and_single_player_recordings_come_back_as_bytes) {
   }
 }
 
+TEST(a_replay_file_names_the_game_its_recording_is_of) {
+  const auto named = [](const std::vector<uint8_t>& rec) {
+    std::vector<uint8_t> file;
+    std::string error;
+    ge::replay::StreamReader r;
+    CHECK_MSG(se::pack_demo(rec, file, error), error);
+    CHECK_MSG(ge::replay::read_stream_header(file, r, error), error);
+    CHECK(ge::replay::meta_get(r.header.meta, "variant").empty());
+    return r.header.game;
+  };
+  CHECK(named(se::write_single_demo(script())) == "quake");
+  CHECK(named(se::write_client_demo(script())) == "quakeworld");
+  CHECK(named(se::write_multiview_match(match())) == "quakeworld");
+}
+
 TEST(a_multiview_recording_packs_smaller_than_zstd_alone) {
   const auto rec = se::write_multiview_match(match());
   std::string why;
@@ -161,6 +177,8 @@ TEST(another_games_file_is_refused) {
   std::string error;
   CHECK(!se::unpack_demo(file, back, error));
   CHECK_MSG(error.find("fall_line") != std::string::npos, error);
+  se::Demo d;  // the demo player: whole, but of a game this build has not
+  CHECK(!se::open_demo(file, d, error) && d.other_game);
 }
 
 TEST(the_demo_player_opens_a_replay_file) {

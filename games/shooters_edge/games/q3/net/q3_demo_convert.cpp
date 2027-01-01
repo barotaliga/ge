@@ -17,6 +17,7 @@
 #include "gen3/tv_demo_impl.hpp"
 #include "shooters_edge/client/tv/gen3_live_eye.hpp"
 #include "shooters_edge/games/q3/client/q3_demo_dm68.hpp"
+#include "shooters_edge/games/q3/client/q3_metadata.hpp"
 #include "shooters_edge/games/q3/defs/q3_defs.hpp"
 #include "shooters_edge/games/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/games/q3/server/q3_game.hpp"
@@ -91,7 +92,7 @@ int q3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8
   return client::gen3_replay_eye<Q3Convert>(replay, player, out, error);
 }
 std::unique_ptr<client::LiveEye> q3_live_eye(std::span<const uint8_t> stream) {
-  return client::gen3_live_eye<Q3Convert>(stream, "q3");
+  return client::gen3_live_eye<Q3Convert>(stream, client::kQ3RecordedGame);
 }
 
 }  // namespace shooters_edge::net

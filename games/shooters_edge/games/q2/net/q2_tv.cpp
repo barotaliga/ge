@@ -5,6 +5,7 @@
 // ge:skill replay shooter
 // ge:test tests/shooters_edge_q2_tv_test.cpp
 #include "shooters_edge/games/q2/net/q2_tv.hpp"
+#include "shooters_edge/games/q2/client/q2_metadata.hpp"
 
 #include <memory>
 #include <string>
@@ -16,7 +17,6 @@ namespace gr = ge::replay;
 
 namespace {
 
-constexpr const char* kGame = "shooters_edge";
 constexpr int64_t kChunkMs = 1000;  // ten 10 Hz frames
 constexpr size_t kChunkBlocks = 10;
 
@@ -48,7 +48,7 @@ void q2_broadcast_begin(Q2Broadcast& b, int keyframe_seconds, uint64_t bytes,
   b.taken = 0;
   b.keyframe_seconds = keyframe_seconds;
   gr::StreamHeader h;
-  h.game = kGame;
+  h.game = kQ2RecordedGame;
   h.meta = {{"format", "q2"},
             {"bytes", std::to_string(bytes)},
             {"keyframe_seconds", std::to_string(keyframe_seconds)}};
