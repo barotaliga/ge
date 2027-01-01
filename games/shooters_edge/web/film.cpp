@@ -32,6 +32,7 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/view/hand.hpp"
 #include "shooters_edge/web/finer_look.hpp"
+#include "shooters_edge/web/own_level.hpp"
 #include "shooters_edge/web/page_size.hpp"
 #include "ui/play_bar.hpp"
 #include "web/browser.hpp"
@@ -210,6 +211,11 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
   look.open(console);
   look.wear(console, set);
 
+  decltype(&cl::record_set) level = nullptr;  // none: the levels came with the film
+#ifdef SE_WEB_PLAY
+  own_level_files(files);
+  level = own_level;
+#endif
   const cl::GameAdapter& adapter = cl::adapter_of(args.game);
   const cl::FilmGame game = {.reel = {.files = &files,
                                       .basedir = kFolder,
@@ -218,7 +224,8 @@ int film_in_page(const ge::web::ViewerArgs& args, const client::SearchPath& file
                                       .module = cl::client_module(args.game),
                                       .adapter = &adapter,
                                       .picture = &look.picture,
-                                      .hand = &look.hand},
+                                      .hand = &look.hand,
+                                      .record_set = level},
                              .device = device.get()};
   ge::audio::Synth synth;
   cl::FilmPlayer player({.game = [&] { return &game; }});
