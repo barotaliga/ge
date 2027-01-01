@@ -1,5 +1,5 @@
-// THE MICROPHONE'S ROWS ON AN AUDIO PAGE, the same in every game: Microphone (each one the system
-// has, and its default), Hear Yourself (the test: your own voice as the others get it) and, while
+// THE MICROPHONE'S ROWS ON AN AUDIO PAGE, the same in every game: Mic Device (each one the system
+// has, and its default), Mic Test (the test: your own voice as the others get it) and, while
 // it is on, a line that says what is wrong when something is. Beside the test, and beside the
 // sensitivity's own row when the page has one, a live meter: the voice's level, the level it has
 // to pass to be sent, lit while it does.
@@ -44,8 +44,8 @@ class MicDesk {
 
 // The words, each replaceable by a game's own strings.
 struct MicWords {
-  std::string device = "Microphone", usual = "System Default", gone = " (not connected)";
-  std::string test = "Hear Yourself",
+  std::string device = "Mic Device", usual = "System Default", gone = " (not connected)";
+  std::string test = "Mic Test",
               hint = "Your voice as the others hear it. Nobody else hears the test.";
 };
 
