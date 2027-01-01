@@ -319,7 +319,7 @@ TEST(a_live_matchs_fetched_map_reaches_the_watch_page) {
   const size_t packs = a.body.find("--pack=/viewer/pak0.pak");
   const size_t own = a.body.find("--pack=/" + content_path(pack.sha));
   CHECK(packs != std::string::npos && own != std::string::npos && packs < own);
-  CHECK(has(a.body, "--tv=ws://"));
+  CHECK(has(a.body, "--tv=/live/"));
   // The log: the fetch begun, then in.
   const std::vector<std::string> lines = map_fetch_lines(s, 0);
   CHECK(lines.size() == 2);

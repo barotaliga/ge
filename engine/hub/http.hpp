@@ -26,6 +26,7 @@
 #include "account/service.hpp"
 #include "hub/api.hpp"
 #include "hub/archive.hpp"
+#include "hub/carry.hpp"
 #include "hub/results.hpp"
 #include "hub/upload.hpp"
 #include "net/tcp_socket.hpp"
@@ -114,6 +115,7 @@ struct HttpServer {
   net::TcpListener listener;
   std::vector<HttpConn> conns;
   HttpStats stats;
+  Carry carry;                           // live streams passed on to the nodes (carry.hpp)
   const Archive* archive = nullptr;      // the demo archive the pages read (null: none)
   Archive* store = nullptr;              // ... the one uploads are kept in (null: none taken)
   Uploads* uploads = nullptr;            // the demo master (upload.hpp; null: off)
