@@ -17,6 +17,8 @@
 #include "movie/deaths.hpp"
 #include "movie/faces.hpp"
 #include "movie/flights.hpp"
+#include "movie/hits.hpp"
+#include "movie/lens.hpp"
 #include "movie/moment.hpp"
 
 namespace ge::movie {
@@ -38,11 +40,10 @@ Vec3 mix(const Vec3& a, const Vec3& b, double t) {
   return {core::lerp(a.x, b.x, t), core::lerp(a.y, b.y, t), core::lerp(a.z, b.z, t)};
 }
 
-double tan_half_of(const LensWords& l, double film_tan, double sensor) {
+double tan_half_of(const LensWords& l, double film_tan, const Script& s) {
   double t = film_tan;
-  if (l.mm > 0) t = sensor / 2 / l.mm;
-  if (l.fov > 0)
-    t = core::libm::tan(camera::fov_y_of(std::min(l.fov, 170.0) * core::kPi / 180) / 2);
+  if (l.mm > 0) t = s.sensor / 2 / l.mm;
+  if (l.fov > 0) t = core::libm::tan(fov_y_across(s, l.fov) / 2);
   if (l.zoom > 0) t /= l.zoom;
   return t;
 }
@@ -444,7 +445,7 @@ struct Maker {
       case Verb::fov: {
         LensWords w;
         (d.verb == Verb::zoom ? w.zoom : d.verb == Verb::lens ? w.mm : w.fov) = d.amount;
-        m.amount = tan_half_of(w, film_tan, script().sensor);
+        m.amount = tan_half_of(w, film_tan, script());
         m.verb = Verb::fov;
         break;
       }
@@ -899,7 +900,7 @@ struct Maker {
     for (CameraTrack& c : plan.cameras) {
       if (c.line->at.given) c.eye = where(c.line->at, 0);
       c.follows = script().actor(c.line->follows);
-      c.tan_half = tan_half_of(c.line->lens, film_tan, script().sensor);
+      c.tan_half = tan_half_of(c.line->lens, film_tan, script());
       c.aperture = std::max(0.0, c.line->lens.aperture);
     }
     for (CameraTrack& c : plan.cameras) {
@@ -912,7 +913,7 @@ struct Maker {
   }
 
   void make() {
-    film_tan = tan_half_of({-1, script().fov, -1, -1}, 0.5, script().sensor);
+    film_tan = tan_half_of({-1, script().fov, -1, -1}, 0.5, script());
     if (plan.footage.empty()) footage();
     cast();
     if (!ok) return;
@@ -989,6 +990,8 @@ bool make_plan(Script script, Stage stage, Plan& plan, std::vector<Problem>& pro
     m.said.resize(known + 1);
     plan.clock.paces = std::move(m.said);
   }
+  if (ok)
+    for (const Miss& x : misses(plan)) problems.push_back({x.line, x.who + " " + x.says, true});
   std::ranges::stable_sort(problems, {}, &Problem::line);
   return ok;
 }

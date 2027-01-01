@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "capture/phone.hpp"
 #include "charset/charset.hpp"
 #include "movie/faces.hpp"
 #include "movie/script_words.hpp"
@@ -55,7 +56,7 @@ struct Reader {
     static constexpr std::string_view kOwn[] = {
         "cut",      "wait", "fade",   "title",   "music",   "sound",     "scene", "end",    "at",
         "together", "in",   "effect", "trigger", "on",      "speed",     "eyes",  "config", "set",
-        "page",     "font", "titles", "credits", "picture", "subtitles", "shot",  "when"};
+        "page",     "font", "titles", "credits", "picture", "subtitles", "shot",  "when",   "only"};
     if (std::ranges::find(kOwn, name) != std::end(kOwn))
       w.refuse("\"" + name + "\" is a direction of its own; choose another name");
     return name;
@@ -824,13 +825,41 @@ struct Reader {
            });
   }
 
+  // `only upright <line>`, `only wide <line>`: the line alone is left, and whether it counts.
+  bool for_this_shape(Words& w) {
+    if (!w.take("only")) return true;
+    s.shaped = true;
+    const bool upright = w.take("upright");
+    if (!upright && !w.take("wide")) {
+      w.refuse("`only` is followed by upright or wide, then the line: only upright cut to close");
+      return false;
+    }
+    w.w.erase(w.w.begin(), w.w.begin() + 2);
+    w.in_quotes.erase(w.in_quotes.begin(), w.in_quotes.begin() + 2);
+    w.i = 0;
+    if (w.w.empty()) {
+      w.refuse("a line must follow `only upright`");
+      return false;
+    }
+    for (size_t i = 0; i < w.w.size(); i++)
+      for (const char* block : {"together", "credits", "end", "scene", "page"})
+        if (!w.in_quotes[i] && w.w[i] == block && (i == 0 || w.w[0] == "at")) {
+          w.refuse("`only` stands before a line that is whole by itself, not before `" + w.w[i] +
+                   "`");
+          return false;
+        }
+    return upright == s.upright;
+  }
+
   void read(std::string_view text) {
     for (const auto& [n, raw] : input::text::lines(text)) {
       line = n;
       Words w = read_words(raw);
       if (w.w.empty()) continue;
-      statement(w);
-      if (w.wrong.empty() && !w.done()) w.refuse("nothing more may follow, but " + w.found());
+      const bool here = for_this_shape(w);
+      if (here) statement(w);
+      if (here && w.wrong.empty() && !w.done())
+        w.refuse("nothing more may follow, but " + w.found());
       if (!w.wrong.empty()) bad(line, w.wrong);
     }
     close_blocks();
@@ -902,10 +931,16 @@ double read_time(std::string_view word) {
   return m < 0 || sec < 0 ? -1 : m * 60 + sec;
 }
 
-bool read_script(std::string_view text, Script& script, std::vector<Problem>& problems) {
+bool read_script(std::string_view text, Script& script, std::vector<Problem>& problems,
+                 bool upright) {
   script = {};
+  script.upright = upright;
   Reader r{script, problems, true, 0, {}};
   r.read(text);
+  if (upright) {
+    script.picture = capture::kPhoneShape;
+    script.sensor *= capture::kTurned;
+  }
   std::ranges::stable_sort(problems, {}, &Problem::line);
   return r.ok;
 }

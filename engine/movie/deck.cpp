@@ -14,6 +14,7 @@
 #include <fstream>
 #include <utility>
 
+#include "capture/phone.hpp"
 #include "charset/charset.hpp"
 #include "core/math.hpp"
 #include "core/safe_path.hpp"
@@ -64,14 +65,25 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
   // What is made of a film one after the other: asked for while another is made, it comes after.
   const auto make = [&](const char* name, const char* help, auto run) {
     add(name, help, [this, run](const Args& a) {
-      if (!busy()) return run(a);
-      next_.push_back([run, a] { run(a); });
+      // `upright` may stand anywhere after the film's name, and is the film's, not the command's.
+      Args b = a;
+      const bool upright = std::erase(b.words, "upright") > 0;
+      const auto go = [this, run, b, upright] {
+        upright_ = upright;
+        run(b);
+      };
+      if (!busy()) return go();
+      next_.push_back(go);
     });
   };
   add("movie_play",
-      "<file> [time]: plays a film of the movies folder. Save its text and it goes on "
-      "from the same moment.",
-      [this](const Args& a) { play(a); });
+      "<file> [time] [upright]: plays a film of the movies folder. Save its text and it goes on "
+      "from the same moment. upright: as it is for a phone.",
+      [this](const Args& a) {
+        Args b = a;
+        upright_ = std::erase(b.words, "upright") > 0;
+        play(b);
+      });
   add("movie_stop", "Stops the film.", [this](const Args&) {
     next_.clear();
     if (phase_ == Phase::off) return console_.print("No film is playing.");
@@ -90,7 +102,8 @@ MovieDeck::MovieDeck(console::Console& console, MovieHost host)
       [this](const Args&) { where(); });
   make("movie_save",
        "<file> [upload|editor|prores] [size] [from] [to]: saves a film as an .mp4 to upload, "
-       "or a lossless .mov for a video editor. Sizes: 720p30, 1080p60, 4k60, 2560x1440@30.",
+       "or a lossless .mov for a video editor. Sizes: 720p30, 1080p60, 4k60, 2560x1440@30, and "
+       "upright for Instagram, TikTok and YouTube Shorts.",
        [this](const Args& a) { save(a); });
   add("movie_pack", "<file>: the film with its voices, music and models as one .gesz to pass on.",
       [this](const Args& a) { pack(word(a, 1)); });
@@ -166,7 +179,7 @@ void MovieDeck::play(const console::Args& a) {
   if (!files.open(f, error)) return console_.print("The film cannot be opened: " + error + ".");
   Script script;
   std::vector<Problem> problems;
-  if (!read_script(files.text(), script, problems))
+  if (!read_script(files.text(), script, problems, upright_))
     return console_.print(words_of(f.filename()) + " cannot play yet:\n" + problem_text(problems));
   const PackCheck check = files.check();
   for (const std::string& m : check.damaged)
@@ -263,6 +276,7 @@ void MovieDeck::pack(const std::string& name) {
 void MovieDeck::save(const console::Args& a) {
   if (save_) return console_.print("A film is being saved. movie_stop ends it.");
   FilmOptions o;
+  if (upright_) read_film_size("upright", o);
   std::vector<double> times;
   std::string scene;
   for (size_t i = 2; i < a.words.size(); i++) {
@@ -281,6 +295,7 @@ void MovieDeck::save(const console::Args& a) {
                           " editor makes a lossless film.");
   if (!times.empty()) o.from = times[0];
   if (times.size() > 1) o.to = times[1];
+  upright_ = o.upright();
   begin(a, word(a, 1));
   if (phase_ != Phase::loading) return;
   save_scene_ = scene;
@@ -341,6 +356,7 @@ void MovieDeck::scene(const console::Args& a) {
 void MovieDeck::still_of(const console::Args& a) {
   if (save_ || sheet_) return console_.print("The film is busy being saved.");
   FilmOptions size;
+  if (script_.upright) read_film_size("upright", size);
   double t = at_;
   for (size_t i = 1; i < a.words.size(); i++) {
     if (read_film_size(a.words[i], size)) continue;
@@ -683,6 +699,16 @@ void MovieDeck::end(const std::string& why) {
     else
       console_.print((whole ? "Film saved: " : "Film saved up to where it was stopped: ") +
                      save_as_.file);
+    if (error.empty() && save_as_.kind == FilmKind::upload && !save_->plays_anywhere()) {
+      const std::string& f = save_as_.file;
+      const std::string phone = f.substr(0, f.size() - 4) + "-phone.mp4";
+      console_.print("ffmpeg makes one that every phone plays" +
+                     std::string(script_.upright ? " and Instagram and TikTok take" : "") +
+                     ":\nffmpeg -i \"" + f +
+                     "\" -c:v libx264 -crf 18 -maxrate 24M -bufsize 48M -pix_fmt yuv420p -c:a aac "
+                     "-b:a 320k -movflags +faststart \"" +
+                     phone + "\"");
+    }
     if (error.empty() && save_as_.kind == FilmKind::editor && !save_as_.prores &&
         !capture::prores_encoder_name().empty())
       console_.print(
@@ -776,6 +802,9 @@ void MovieDeck::stage() {
     console_.print(
         "This computer has no encoder for the kind of film every phone plays (H.264 with AAC). A "
         "video site takes this one; some phones and players cannot open it.");
+  if (const std::string long_by = capture::phone_limits(save->seconds());
+      script_.upright && !long_by.empty())
+    console_.print(long_by);
   save_ = std::move(save);
 }
 
@@ -840,7 +869,7 @@ const Moment* MovieDeck::frame(double dt) {
     if (files_.changed()) {
       Script script;
       std::vector<Problem> problems;
-      if (read_script(files_.text(), script, problems)) {
+      if (read_script(files_.text(), script, problems, script_.upright)) {
         script_ = std::move(script);
         read_look();
         phase_ = Phase::loading;  // the stage is asked again: it may name another model
