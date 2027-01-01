@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_demo_controls_test.cpp
 #include "shooters_edge/cli/controls_ways.hpp"
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <memory>
@@ -29,11 +30,9 @@ namespace {
 namespace tk = ge::toolkit;
 
 constexpr std::array<std::string_view, 2> kRows = {"controls cut", "controls find"};
-// The recordings read, by their endings.
-constexpr auto kEndings = std::to_array<std::string_view>(
-    {".ged", ".mvd", ".qwd", ".dem", ".mvd2", ".dm2", ".dm_66", ".dm_67", ".dm_68", ".mvdz",
-     // Packed ones: what is inside says which it is.
-     ".gz", ".xz", ".bz2", ".zst", ".zip"});
+// Packed recordings' endings: what is inside says which it is.
+constexpr auto kPacked =
+    std::to_array<std::string_view>({".mvdz", ".gz", ".xz", ".bz2", ".zst", ".zip"});
 
 // The maps of a demo's levels off the installs `ctx` names, each game's opened once.
 class Maps {
@@ -94,8 +93,7 @@ int run(gc::Ctx& ctx) {
         moment, error);
   };
   std::vector<ge::input::ControlsDemoReader> readers;
-  readers.reserve(kEndings.size());
-  for (const std::string_view ending : kEndings) readers.push_back({ending, read});
+  for (const std::string_view ending : controls_demo_endings()) readers.push_back({ending, read});
   call.controls_readers = readers;
   const tk::Outcome o = tk::run_row(*row, call);
   std::ostringstream out;
@@ -105,6 +103,15 @@ int run(gc::Ctx& ctx) {
 }
 
 }  // namespace
+
+std::vector<std::string_view> controls_demo_endings() {
+  std::vector<std::string_view> out;
+  for (const profiles::GameProfile& g : profiles::kGameProfiles)
+    for (const std::string_view e : g.demo_extensions)
+      if (std::ranges::find(out, e) == out.end()) out.push_back(e);
+  out.insert(out.end(), kPacked.begin(), kPacked.end());
+  return out;
+}
 
 // The rows' words are literals, so their views end in a NUL and stand as the table's strings.
 std::vector<gc::Command> controls_ways_commands() {

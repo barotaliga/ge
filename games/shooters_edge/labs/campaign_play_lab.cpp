@@ -54,6 +54,8 @@ struct Played {
   play::LevelResult run;
   std::vector<sb::Vec3f> way;
   std::vector<sb::SoloKillers> killers;
+  double hurt = 0;  // taken off him, health and armour
+  int guests = 0;   // monsters another game's stand in for
 };
 
 std::string at(ge::shooter::Vec3f p) {
@@ -150,14 +152,17 @@ std::vector<Played> play_levels(gl::Lab& lab, Game& game, int levels, const std:
       in >> start.at[0] >> start.at[1] >> start.at[2];
     }
     if (i == 0 && (start.goal > 0 || !lab.arg("from").empty())) rules.start = &start;
+    const double before = game.hurt.taken;
     p.run = play::play_level(level, rules);
+    p.hurt = game.hurt.taken - before;
+    p.guests = game.swapped();
     p.way = level.way();
     p.killers = level.killers();
     out.push_back(p);
-    std::fprintf(stderr, "%s: %s%s, %.0f s (%.0f played), %d returns\n", p.row.c_str(),
-                 play::level_end_name(p.run.end),
+    std::fprintf(stderr, "%s: %s%s, %.0f s (%.0f played), %d returns, %.0f hurt, %d guests\n",
+                 p.row.c_str(), play::level_end_name(p.run.end),
                  p.run.why.empty() ? "" : (": " + p.run.why).c_str(), p.run.level_s, p.run.played_s,
-                 p.run.returns);
+                 p.run.returns, p.hurt, p.guests);
     if (p.run.end != play::LevelEnd::left || i + 1 == levels) break;
     if (!game.next_level()) {
       lab.fail("campaign-play: " + game.error, "next: read the error");
@@ -171,12 +176,15 @@ void report(gl::Lab& lab, const std::vector<Played>& all) {
   std::vector<std::pair<std::string, play::LevelResult>> runs;
   gl::LabTable held{"against the kept runs", {"run", "is"}, {}};
   gl::LabTable killers{"what killed him", {"run", "step", "at", "by", "times"}, {}};
-  double out = 0, returns = 0, played = 0;
+  gl::LabTable cost{"what it took off him", {"run", "health and armour", "guests"}, {}};
+  double out = 0, returns = 0, played = 0, hurt = 0;
   for (const Played& p : all) {
     runs.emplace_back(p.row, p.run);
     out += p.run.end == play::LevelEnd::left ? 1 : 0;
     returns += p.run.returns;
     played += p.run.played_s;
+    hurt += p.hurt;
+    cost.rows.push_back({p.row, to_fixed(p.hurt, 0), std::to_string(p.guests)});
     for (size_t i = 0; i < std::min<size_t>(p.killers.size(), 3); i++) {
       const sb::SoloKillers& k = p.killers[i];
       killers.rows.push_back(
@@ -194,12 +202,14 @@ void report(gl::Lab& lab, const std::vector<Played>& all) {
       lab.fail("campaign-play: " + h.text, "next: `--say=1` on that level, then the picture");
   }
   lab.table(play::runs_table(runs));
+  lab.table(cost);
   if (!held.rows.empty()) lab.table(held);
   if (!killers.rows.empty()) lab.table(killers);
   lab.metric("levels.played", static_cast<double>(all.size()), "count");
   lab.metric("levels.out", out, "count");
   lab.metric("returns", returns, "count");
   lab.metric("played_s", played, "s");
+  lab.metric("hurt", hurt, "hp");
 }
 
 // The trails over the floors of the maps in `pak`.
@@ -248,6 +258,13 @@ void play_game(gl::Lab& lab, Game& game, const std::string& dice,
   }
   const std::vector<Played> all =
       play_levels(lab, game, static_cast<int>(lab.arg_num("levels")), dice);
+  gl::LabTable foes{"what each sort of monster took off him",
+                    {"monster", "s after him in sight", "took", "a second"},
+                    {}};
+  for (const auto& [name, f] : game.hurt.foes)
+    foes.rows.push_back({name, to_fixed(f.seen_s, 1), to_fixed(f.took, 0),
+                         to_fixed(f.seen_s > 0 ? f.took / f.seen_s : 0, 2)});
+  lab.table(foes);
   report(lab, all);
   if (pak != nullptr) draw(lab, all, *content, *pak);
   if (lab.arg("reach") == "2") list_reach(lab, game);
@@ -261,22 +278,28 @@ bool read_file(const std::string& path, std::vector<uint8_t>& out) {
 
 void run(gl::Lab& lab) {
   const int skill = static_cast<int>(lab.arg_num("skill"));
+  sl::SoloGuests guests{lab.arg("monsters"), lab.arg("match") != "0"};
+  std::string whose;  // in the rows' names, so a level with guests is held to no kept run
+  if (!guests.game.empty()) whose = "." + guests.game + (guests.match ? "" : ".own");
   if (lab.arg("as") == "q2") {
     const auto game = std::make_unique<sl::SoloQ2>();
     std::vector<uint8_t> bytes;
     const std::string first = lab.arg("first");
+    game->guests = guests;
     if (!read_file(lab.arg("game"), bytes))
       lab.fail("campaign-play: no pack at --game=" + lab.arg("game"),
                "next: --game=<Quake II's pak0.pak, the demo's or the game's>");
     else if (!game->begin(std::move(bytes), first.empty() ? "demo1" : first, skill))
       lab.fail("campaign-play: " + game->error, "next: check --first");
     else
-      play_game(lab, *game, "." + std::to_string(skill), &game->content(), &game->pak());
+      play_game(lab, *game, "." + std::to_string(skill) + whose, &game->content(), &game->pak());
     return;
   }
   const auto seed = static_cast<uint32_t>(lab.arg_num("seed"));
   const auto game = std::make_unique<sl::SoloQ1>();
   sl::Q1Packs packs;
+  packs.guests = guests;
+  game->guests = &packs.guests;
   std::string error, first = lab.arg("first");
   bool begun = false;
   if (lab.arg("game").empty()) {
@@ -295,8 +318,8 @@ void run(gl::Lab& lab) {
     lab.fail("campaign-play: " + game->error, "next: check --first");
     return;
   }
-  play_game(lab, *game, "." + std::to_string(skill) + "." + std::to_string(seed), &packs.content,
-            packs.content.empty() ? nullptr : &packs.pak);
+  play_game(lab, *game, "." + std::to_string(skill) + "." + std::to_string(seed) + whose,
+            &packs.content, packs.content.empty() ? nullptr : &packs.pak);
 }
 
 const gl::LabSpec kSpec{
@@ -314,6 +337,9 @@ const gl::LabSpec kSpec{
         {"levels", "1", "at most this many levels, one after another"},
         {"skill", "1", "the campaign's skill (0..3)"},
         {"seed", "1", "the campaign's seed"},
+        {"monsters", "",
+         "q1, q2 or rtcw: that game's monsters in the levels (`cr_monsters`; none: their own)"},
+        {"match", "1", "with --monsters, 0: with their own numbers (`cr_monsters_match 0`)"},
         {"steps", "", "steps instead of the level's own, `;` between them"},
         {"step", "0", "begin at this step of the plan, 0 the first"},
         {"from", "", "begin at this place, x y z"},

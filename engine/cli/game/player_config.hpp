@@ -73,6 +73,8 @@ std::vector<std::filesystem::path> config_folders(const Ctx& ctx);
 // The config `name` names: a path to a file, a config the game reads at its start by its file
 // name, or one in the folders (".cfg" may be left out); empty when there is none.
 std::filesystem::path find_config(const Ctx& ctx, const Player& p, const std::string& name);
+// `name` as the game's `cfg_load` finds it: with the ".cfg" it was found by.
+std::string name_to_load(const Ctx& ctx, const Player& p, const std::string& name);
 // The same, or where a new one of that name goes; empty when the name leads out of the folder.
 std::filesystem::path config_to_write(const Ctx& ctx, const Player& p, const std::string& name);
 // Whether the game writes `file` itself as it quits.
@@ -81,7 +83,7 @@ bool game_runs(const Ctx& ctx);
 
 // `text` written to `file` (WRITING above): 0, or the exit code of a refusal already made.
 // `instead`: what the player can do in the running game ("" nothing). `backup`: the backup's id,
-// "" when there was no file before. `secret`: the change is a password.
+// "" when nothing was written. `secret`: the change is a password.
 int write_config(Ctx& ctx, const std::filesystem::path& file, const std::string& text,
                  const std::string& instead, std::string& backup, bool secret = false);
 // Refused because the game runs and keeps `file`, the answer made; 0 when it may be written.
@@ -91,11 +93,13 @@ struct Backup {
   std::string id;              // "20270101-120000", with "-2" for a second in one second
   std::filesystem::path file;  // the config it is of
   std::filesystem::path kept;  // where the backup lies
+  bool none = false;           // there was no file: putting it back takes the file away
 };
 inline constexpr size_t kMostBackups = 200;   // the oldest go
 std::vector<Backup> backups(const Ctx& ctx);  // the newest first
-// `file` kept as it is now; false with `error`. True with `id` "" when there is no such file.
+// `file` kept as it is now, also that there is none; false with `error`.
+// `made`: the game has just made the file, so what is kept is that there was none.
 bool keep_backup(const Ctx& ctx, const std::filesystem::path& file, std::string& id,
-                 std::string& error);
+                 std::string& error, bool made = false);
 
 }  // namespace ge::gamecli

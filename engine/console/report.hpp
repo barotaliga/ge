@@ -11,7 +11,7 @@
 // ge:summary The settings report: values, every place that set each, configs, binds, as JSON
 // ge:keywords cfg_report report settings-report make_report report_json read_report
 // ge:keywords effective-config in-force provenance why-set no-effect json machine-readable
-// ge:keywords register_report_command answer_lines setting_json
+// ge:keywords register_report_command answer_lines setting_json hold_saves
 // ge:skill console agent-interface
 // ge:test tests/console_report_test.cpp
 #pragma once
@@ -67,6 +67,18 @@ struct ReportAlias {
   std::string name, body;
 };
 
+// A command the program has: what a config may run that is no setting.
+struct ReportCommand {
+  std::string name, help, values;
+  std::vector<std::string> names;  // other names that run it
+};
+
+// A command a config's line ran (trace.hpp, TraceRan).
+struct ReportRan {
+  std::string name, text, file;
+  int line = 0;
+};
+
 struct ReportProblem {
   std::string file, what, next;
   int line = 0;
@@ -79,9 +91,12 @@ struct Report {
   std::vector<ReportBind> binds;
   std::vector<ReportAlias> aliases;
   std::vector<ReportProblem> problems;
+  std::vector<ReportCommand> commands;  // by name
+  std::vector<ReportRan> ran;           // in order
 
   // By its own name or another that reaches it, any case; null for none.
   const ReportSetting* find(std::string_view name) const;
+  const ReportCommand* find_command(std::string_view name) const;
 };
 
 Report make_report(const Console& c);
@@ -96,6 +111,12 @@ std::string setting_json(const ReportSetting& s);
 // as the operator's own, each to its end (waits and all). What a program started to report calls
 // once its start is over; false when there is no such file.
 bool answer_lines(Console& con, const std::string& file);
+
+// NOTHING SAVED: this line among them, and no config is written or deleted by the lines after it (a
+// config tried that says `cfg_save` itself). `hold_saves` does the same to a console of the
+// caller's.
+inline constexpr std::string_view kNothingSaved = "// nothing is saved from here on";
+void hold_saves(Console& con);
 
 void register_report_command(Console& con);
 

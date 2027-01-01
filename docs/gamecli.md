@@ -235,11 +235,11 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
 
 | Command | Answers |
 | --- | --- |
-| `settings search <words>` | the settings whose name, help, values or classic names hold the words |
-| `settings trace <name>...` | the value the game ends up with, every line that set it, the one in force, and why it has no effect; `--with=<config>` as if that one were loaded |
-| `config list` | the configs the game reads at its start, in order, and the others |
+| `settings search <words>` | the settings and commands whose name, help, values or classic names hold the words |
+| `settings trace <name>...` | the value the game ends up with, every line that set it, the one in force, and why it has no effect; `--with=<config>` as if that one were loaded; for a command, what it does and the configs' lines that run it |
+| `config list` | the configs the game reads at its start, in order, the ones it looks for in vain, and the others |
 | `config show [<name>]` | the active config as the game has it after its start, or one file |
-| `config try <name>` | what would change if it were loaded, and what it asks for in vain |
+| `config try <name>` | what would change if it were loaded, the commands it runs, and what it asks for in vain; nothing is saved, even by a `cfg_save` in it |
 | `config save <name>`, `config use <name>` | written by the game itself (`cfg_save`, `cfg_load`) |
 | `config bind`, `config alias`, `settings set`, `settings reset` | one line changed; `--file=<config>` in that config |
 | `config backups`, `config restore <id>` | every config as it was before each change |
@@ -254,7 +254,8 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   `server check` and `server format` are the server's side of the same. A word that names one of
   the games picks it; where the game has a `--game` of its own (a mod's folder), any other word is that.
 - **One game or all.** Where games share a config a plain set reaches them all, and says so; `--one-game` writes
-  the picked game's own value (`<scope>:<name>`). `settings set` and `server set` take several pairs, all or none.
+  the picked game's own value (`<scope>:<name>`), and a key or an alias to the game's own config beside the shared
+  one (`config.<scope>.cfg`, `duel.<scope>.cfg`). `settings set` and `server set` take several pairs, all or none.
 - **Passwords are never printed** (`secret_name`): an answer says `(set)`. A new server.cfg or hub.cfg, one given a
   password, and every backup are their owner's alone to read.
 - **The game answers, not a copy of its rules** (`config_ask.hpp`). The CLI starts the window by
@@ -262,11 +263,11 @@ For an agent that sets a player up without the menus (`engine/cli/game/config.cp
   (`console::answer_lines`) and its end, with nothing saved. The lines are `cfg_report "<file>"` (every value with
   what set it, the configs read, the keys, the aliases, as JSON: `engine/console/report.hpp`), the `cfg_load` being
   tried, and a second report. It also writes the
-  catalog, so a player's first `settings search`, before the game was ever started, knows every setting. `--args="+set fov 110"` adds the command line the player starts with. For a game
+  catalog, and the CLI keeps its commands (`<state>/commands-<game>.json`), so a player's first `settings search`, before the game was ever started, knows every setting and command. `--args="+set fov 110"` adds the command line the player starts with. For a game
   that gives no `report_words`, or whose program is not there, the CLI works it out from the files in the
   engine's order and says so in `note`.
 - **Nothing is lost by a change** (`player_config.hpp`). The file as it was is kept in `<state>/config-backups` (the
-  newest 200), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
+  newest 200; for a new one, that there was none), then one line is replaced: comments, keys and lines the CLI does not know stay. A config the
   game writes itself when it quits is refused while it runs, which the window tells by the lock it holds on
   `Places::running` (`engine/core/running_mark.hpp`); `--while-running` writes anyway.
 - **What a game hands in**: `server_game_of`, `hub` (its `HubSpec`; `Places::hub_cfg` when its hub.cfg has a place),
