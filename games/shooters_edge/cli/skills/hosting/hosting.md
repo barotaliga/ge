@@ -97,7 +97,21 @@ One or more settings later: `secli server set timelimit 10 fraglimit 30 --fs_bas
 
 **Always set an rcon password or leave it empty. Never a guessable one.** Empty means nobody has it.
 
-Start from these. They are starting points: the words of the user win.
+**A server for a competition, or for one mode played properly, starts from a template**: the settings leagues play by, and where each comes from.
+
+```sh
+secli host templates                       # every one, by game: duel, 2on2, 4on4, capture the flag, clan arena, midair...
+secli host templates ktx                   # those about KTX, the mod QuakeWorld's leagues play; a whole name shows one
+secli host new ktx-4on4 --name="Ann's league" --map=dm3 --rcon --dry-run    # what it would write
+secli host new ktx-4on4 --name="Ann's league" --map=dm3 --rcon              # written; the answer ends with the line that starts it
+```
+
+It writes a file of its own (`servers/ktx_4on4.cfg`; `--as=friday` another name, `--as=server` the `server.cfg` itself) and never over one
+that is there. What you leave out stays at the template's value; any other setting goes behind it as `name=value` (`sv_antilag=1`).
+`--rcon` and `--private` make up the passwords in the file, so none passes through you. A mod that is missing is said, with where it is free
+to get: fetch it only when the user says so. To change one value later: `player-config.md` § A server's config.
+
+For an evening with friends start from these. They are starting points: the words of the user win.
 
 | Play | Quake | Quake II | Quake III |
 | --- | --- | --- | --- |
@@ -196,7 +210,7 @@ secli host --dedicated --fs_basegame=q3 --game=missionpack --map=mpteam1
 ```
 
 Its own `server.cfg` is read after the game's. A mod made as a Windows or Linux library for the old program cannot run
-here; Quake's mods (`progs.dat`, `qwprogs.dat`) and Quake III's (`qagame.qvm`) can. Players need the mod's files too, or a server that sends
+here (Rocket Arena 3, Quake II's mods); Quake's mods (`progs.dat`, `qwprogs.dat`, `qwprogs.qvm`) and Quake III's (`qagame.qvm`) can. Players need the mod's files too, or a server that sends
 them (below).
 
 ## Maps players lack

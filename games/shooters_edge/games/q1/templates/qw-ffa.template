@@ -1,0 +1,21 @@
+topic: qw-ffa
+title: QuakeWorld, free for all
+about: Everybody against everybody, twenty minutes a map, in and out at any time; weapons stay, a killed player drops the Quad.
+game: q1
+kind: qw
+source: KTX's own settings for free for all (https://github.com/QW-Group/ktx)
+source: The guide to the modes (https://www.quakeworld.nu/guide/gamemodes)
+---
+sv_hostname "QuakeWorld, free for all"  // the name in the server list
+sv_maxclients 16                        // who plays
+sv_maxspectators 4                      // who watches
+sv_map dm3                              // the first map
+sv_maprotation "dm2 dm4 dm6 dm3"        // the maps after it, in turn
+deathmatch 3                            // weapons stay, ammunition comes back after 15 s
+teamplay 0                              // no teams
+timelimit 20                            // minutes a map
+fraglimit 0                             // none: the clock ends it
+sv_dropquad 1                           // a killed player drops the Quad, with the time it had left
+sv_dropring 1                           // and the ring
+sv_antilag 2                            // every shot judged where its shooter saw the others, as leagues play
+maxfps 77                               // the most moves a second, as leagues play

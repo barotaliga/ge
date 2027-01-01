@@ -1,0 +1,25 @@
+topic: q3-tdm
+title: Quake III, teams of four
+about: Two teams of four, twenty minutes: the league match of Quake III.
+game: q3
+kind: q3
+source: OSP's table of its modes (https://games.square-r00t.net/downloads/quake/quakeIII/osp/cfg-DefaultModeReference/)
+note: A tie is played on until somebody scores. Nobody types ready: the match starts g_warmup seconds after enough are in.
+---
+sv_hostname "Quake III, teams of four"         // the name in the server list
+sv_maxclients 12                               // who plays and who watches
+sv_map q3dm7                                   // the first map
+sv_maprotation "pro-q3dm6 q3dm14 q3dm6 q3dm7"  // the maps after it, in turn
+g_gametype 3                                   // 3: two teams, the frags decide
+g_maxgameclients 8                             // how many of them play
+timelimit 20                                   // minutes
+fraglimit 0                                    // none: the clock ends it
+g_friendlyfire 1                               // a shot at your own team hurts it
+g_forcerespawn 20                              // a dead player comes back after that many seconds at the latest
+g_weaponteamrespawn 30                         // the seconds before a taken weapon is back
+g_dowarmup 1                                   // a countdown before each match
+g_warmup 15                                    // its seconds
+g_synchronousclients 0                         // every player's move the moment it comes
+pmove_fixed 1                                  // and in steps of one length, so a jump is the same at any frame rate
+sv_antilag 1                                   // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                                // each match recorded, into demos/

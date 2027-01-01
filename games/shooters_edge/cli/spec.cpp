@@ -13,6 +13,7 @@
 #include "shooters_edge/cli/bots_train.hpp"
 #include "shooters_edge/cli/demo_finder.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
+#include "shooters_edge/cli/host_templates.hpp"
 #include "shooters_edge/cli/hotspots.hpp"
 
 #include <algorithm>
@@ -785,6 +786,8 @@ gc::Spec make() {
   for (const gc::Command& c : games_commands()) s.commands.push_back(c);
   for (const gc::Command& c : scale_commands()) s.commands.push_back(c);
   for (const gc::CommandFlags& f : games_command_flags()) s.command_flags.push_back(f);
+  for (const gc::Command& c : template_commands()) s.commands.push_back(c);
+  for (const gc::CommandFlags& f : template_command_flags()) s.command_flags.push_back(f);
   s.commands.push_back({"demos", "", "the recordings in the game folder: name, size, file",
                         "demos --json", "shooters_edge", cmd_demos});
   add_demo_finder(s);

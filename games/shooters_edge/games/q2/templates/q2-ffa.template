@@ -1,0 +1,16 @@
+topic: q2-ffa
+title: Quake II, free for all
+about: Everybody against everybody, fifteen minutes or thirty frags a map, in and out at any time.
+game: q2
+kind: q2
+source: What public servers of the game commonly run: a short clock and a frag limit
+---
+sv_hostname "Quake II, free for all"  // the name in the server list
+sv_maxclients 16                      // who plays and who watches
+sv_map q2dm1                          // the first map
+sv_maprotation "q2dm2 q2dm3 q2dm4 q2dm5 q2dm6 q2dm7 q2dm8 q2dm1"  // the maps after it, in turn
+dmflags 1040                          // 16 a powerup works at once + 1024 a dead player comes back by himself
+timelimit 15                          // minutes a map
+fraglimit 30                          // or the frags that end it
+sv_antilag 1                          // bullets, pellets and slugs judged where the shooter saw the others
+sv_idlekick_time 300                  // a player who does nothing for five minutes makes room

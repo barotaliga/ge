@@ -50,8 +50,9 @@ scope q2 {
   `scale_tv_ports "27950-27953"` in a game's scope (one a server; `scale_tv_web_ports` the same for browsers),
   `scale_forward_port`, `scale_proxy_port`. Somebody who joins through those two starts a server just the same. A TV
   shows the match 45 seconds late, so leave `scale_close_after` at 60 or the viewers miss the end. The page is the hub, on port 28080: `scale_hub 0` leaves it out.
-- A kind of play of its own (`qw_duel`) needs its file first: `servers/duel.cfg`, in the same folder as `scaling.cfg`,
-  with what differs (`sv_hostname "Ann's duels"`, `sv_maxclients 2`, `deathmatch 3`).
+- A kind of play of its own (`qw_duel`) needs its file first: `servers/duel.cfg` in the game's own folder, beside its `server.cfg`
+  (`secli server settings --fs_basegame=q1` names it), with what differs. `secli host new qw-1on1 --as=duel` makes a whole one for a
+  competition and answers with the scope to add, a mod's words among them (`secli host templates`: duels, teams, flags...).
 - `scale_keep_warm 1` keeps one server of each game up, so the first one to join waits for nothing.
 - A game whose files were not found by `secli path <game>`: `scale_args "+set fs_basedir_q2 /srv/quake2"` in its scope.
 

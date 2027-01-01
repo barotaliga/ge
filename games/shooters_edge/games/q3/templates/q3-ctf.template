@@ -1,0 +1,25 @@
+topic: q3-ctf
+title: Quake III, capture the flag
+about: Two teams of up to eight, each after the flag of the other, twenty minutes.
+game: q3
+kind: q3
+source: OSP's table of its modes (https://games.square-r00t.net/downloads/quake/quakeIII/osp/cfg-DefaultModeReference/)
+note: A tie is played on until somebody scores. Nobody types ready: the match starts g_warmup seconds after enough are in.
+---
+sv_hostname "Quake III, capture the flag"     // the name in the server list
+sv_maxclients 16                              // who plays and who watches
+sv_map q3ctf1                                 // the first map
+sv_maprotation "q3ctf2 q3ctf3 q3ctf4 q3ctf1"  // the maps after it, in turn
+g_gametype 4                                  // 4: capture the flag
+timelimit 20                                  // minutes
+capturelimit 0                                // none: the clock ends it
+fraglimit 0                                   // none
+g_friendlyfire 0                              // a shot at your own team does nothing
+g_forcerespawn 20                             // a dead player comes back after that many seconds at the latest
+g_weaponrespawn 5                             // the seconds before a taken weapon is back
+g_dowarmup 1                                  // a countdown before each match
+g_warmup 15                                   // its seconds
+g_synchronousclients 0                        // every player's move the moment it comes
+pmove_fixed 1                                 // and in steps of one length, so a jump is the same at any frame rate
+sv_antilag 1                                  // bullets, pellets and slugs judged where the shooter saw the others
+sv_autorecord 1                               // each match recorded, into demos/

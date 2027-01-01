@@ -1,0 +1,20 @@
+topic: cpma-1v1-vq3
+title: CPMA, duel with the game's own movement
+about: Two players, the others wait in line, with Quake III's own movement and weapons and the mod's match rules.
+game: q3
+kind: q3
+mod: cpma
+get: Free: Challenge ProMode Arena 1.53 and its map pack from https://playmorepromode.com/downloads, unpacked into cpma/ beside baseq3/ (the maps' pk3 files go into baseq3/). It does not start without the map pack.
+mod-sets: g_gametype sv_lobby g_dowarmup
+mod-settings: mode_start server_gameplay
+source: Challenge ProMode's guides (https://playmorepromode.com/guides)
+note: CPMA asks the public master servers by itself to list the server. To keep it private, close its port to the internet or use --private.
+note: Its settings for a mode are in cpma/modes; players ready up in the game (readyup).
+---
+sv_hostname "CPMA, duel with the game's own movement"  // the name in the server list
+sv_maxclients 8          // who plays and who watches
+sv_map pro-q3dm6         // the first map
+sv_maprotation "pro-q3tourney2 pro-q3dm13 pro-q3tourney4 pro-q3dm6"  // the maps after it, in turn
+set mode_start "1V1"     // the mode the mod starts in
+set server_gameplay VQ3  // CPM: the mod's own fast movement and weapons; CQ3, VQ3: the game's own
+pmove_fixed 1            // the moves in steps of one length, so a jump is the same at any frame rate
