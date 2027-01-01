@@ -479,7 +479,7 @@ constexpr Row kRows[] = {
      run_inputs},
     {"replay metadata", "<demo>...", 1, -1, "see",
      "what demos say about themselves: date, players, matches, scores and statistics, in the JSON "
-     "format every game shares (docs/demo-metadata); --json prints all of it",
+     "format every game shares; --json prints all of it",
      kMetadataFlags, "replay metadata duel_dm6.mvd --write", "game-cli", run_metadata},
     {"replay index", "<folder>", 1, 1, "see",
      "every demo in a folder and its sub-folders read into one index, demos.json; run again, it "

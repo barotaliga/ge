@@ -17,7 +17,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 
 | Layer | Where | What it gives |
 | --- | --- | --- |
-| Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
+| Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
 | Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
@@ -63,7 +63,28 @@ Text by default, a few lines; with `--json`, one object:
 Exit codes: 0 done, 1 refused (the error says why, `next` the step), 2 a usage error (an unknown
 command or flag is refused, never ignored). `help --json` is the catalog. `skill` prints a
 `SKILL.md` generated from the same rows (the loop, every command, the rules an agent keeps): a
-player's agent installs it with `secli skill > ~/.claude/skills/shooters-edge/SKILL.md`.
+player's agent gets it with the others by `install-skills`.
+
+## The player's skills
+
+`secli install-skills` writes what an agent needs to know of the game where agents look for it, with nothing
+but the built programs: the CLI's own skill, `movie` (films) and `move-scripts` (moves from a text file).
+Words name the ones wanted.
+
+| Where | |
+| --- | --- |
+| (nothing) | the folder one is in: `.agents/skills` (Codex, Gemini CLI and others) and `.claude/skills` (Claude Code) |
+| `--path=<dir>` | the same two in that folder |
+| `--global` | the same two in the home folder, for every folder |
+
+Run again after an update of the game it brings them up to date. Each file's last line carries its hash, so a
+skill the player changed, or their own by the same name, stays and is named until `--force`. `--dry-run` says
+what would be written.
+
+**To add one** (`engine/cli/game/skills.cpp`): a consumer skill that needs only the built programs, which it names
+`<game's CLI>` and `<game's program>`; an embed line in `engine/cli/game/module.cmake`; a row in `kGuides`, and
+its name in `tests/gamecli_skills_test.cpp`, which fails one that points into the engine's tree. A guide the
+engine already carries (`movie`) needs the row alone.
 
 ## Settings
 
