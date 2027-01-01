@@ -247,7 +247,7 @@ std::vector<uint8_t> wav_as_flac(std::span<const uint8_t> bytes) {
 void to_stereo(const SoundInfo& info, const float* in, int frames, float* out) {
   const int ch = info.channels;
   if (ch == 1) {
-    for (int i = 0; i < frames; i++) out[2 * i] = out[2 * i + 1] = in[i];
+    for (int i = 0; i < frames; i++, out += 2) out[0] = out[1] = in[i];
     return;
   }
   if (ch == 2) {
@@ -257,12 +257,12 @@ void to_stereo(const SoundInfo& info, const float* in, int frames, float* out) {
   // Vorbis puts the centre second where it has three channels or five and more.
   const int right = info.format == SoundFormat::ogg && (ch == 3 || ch >= 5) ? 2 : 1;
   const float share = 1.0f / (1.0f + 0.5f * static_cast<float>(ch - 2));
-  for (int i = 0; i < frames; i++, in += ch) {
+  for (int i = 0; i < frames; i++, in += ch, out += 2) {
     float rest = 0;
     for (int c = 1; c < ch; c++)
       if (c != right) rest += in[c];
-    out[2 * i] = (in[0] + 0.5f * rest) * share;
-    out[2 * i + 1] = (in[right] + 0.5f * rest) * share;
+    out[0] = (in[0] + 0.5f * rest) * share;
+    out[1] = (in[right] + 0.5f * rest) * share;
   }
 }
 
