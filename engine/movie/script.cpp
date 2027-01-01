@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include "charset/charset.hpp"
+#include "movie/faces.hpp"
 #include "movie/script_words.hpp"
 
 namespace ge::movie {
@@ -229,7 +230,9 @@ struct Reader {
 
   // The words any direction may end with. Returns whether one was taken.
   bool tail(Words& w, Direction& d) {
-    if (w.take("over") || w.take("for"))
+    if ((d.verb == Verb::face || d.verb == Verb::bend) && w.take("for"))
+      d.lasts = w.time("how long it stays");
+    else if (w.take("over") || w.take("for"))
       d.seconds = w.time("how long");
     else if ((d.verb == Verb::jump || d.verb == Verb::effect) && w.take("high"))
       d.high = w.positive("how high");
@@ -365,12 +368,13 @@ struct Reader {
     if (w.take2("looks", "as") && w.take("recorded")) {
       d.verb = Verb::look;
       d.given = true;
-    } else if (!facing_verb(w, d)) {
+    } else if (!face_verb(w, d) && !facing_verb(w, d)) {
       w.refuse(
           "\"" + d.who +
           "\" is a player in a recording, who goes where it was recorded; a film can say where "
-          "they face and look: turns to, turns ahead, looks at, looks up, looks ahead, looks as "
-          "recorded");
+          "they face and look, and what their face does: turns to, turns ahead, looks at, looks "
+          "up, "
+          "looks ahead, looks as recorded, smiles, squints, eyes at, bends");
     }
   }
 
@@ -419,7 +423,7 @@ struct Reader {
       if (w.take("at")) d.places = {w.place("a mark")};
     } else if (w.take("leaves")) {
       d.verb = Verb::leave;
-    } else if (facing_verb(w, d)) {
+    } else if (face_verb(w, d) || facing_verb(w, d)) {
     } else if (w.take("says")) {
       d.verb = Verb::say;
       d.text = w.word("the words, in quotes");
@@ -438,7 +442,10 @@ struct Reader {
       w.refuse(
           w.found() +
           " where walks to, runs to, moves to, stands, appears, shown at, leaves, looks at, looks "
-          "ahead, looks up, turns to, says, plays, holds, fires or dies may");
+          "ahead, looks up, turns to, says, plays, holds, fires, dies, a word for the face "
+          "(smiles, "
+          "grins, smirks, frowns, looks angry, squints, blinks, winks, stares, raises, lowers, "
+          "eyes, face, relaxes) or bends may");
     }
   }
 

@@ -256,6 +256,66 @@ the `dies` line. Give a thrown body a wide, still camera and `speed to 0.3` as i
 Without a voice a line stays up for as long as it takes to read. With one, the mouth moves to it. Voices
 are made in another program, as `.wav` or `.flac`; ask the player to record them, or leave subtitles.
 
+## Faces and limbs
+
+```ges
+map hall
+actor rook figure guard at 0 0 0
+actor knox figure guard at 90 0 0 facing 180
+camera face ahead of knox 42 up -2 side 8 looks at knox lens 85 aperture 2
+camera wide at 40 -200 60 looks at rook and knox
+scene "Without a word"
+  cut to face
+  knox smiles 0.6 over 0.8            # how much (0 to 1, all the way without it), how slowly
+  wait 1.5
+  knox eyes left                      # the eyes alone: left, right, up, down, each with how much; or at rook; ahead
+  knox raises an eyebrow              # left eyebrow, right eyebrow, eyebrows; lowers the same way
+  wait 1
+  knox frowns and squints 0.5 over 0.4     # the frown takes the smile's place; what `and` joins comes at once
+  knox says "You again."              # the mouth speaks on top of whatever the face does
+  knox looks surprised for 1          # angry, sad, scared, surprised, doubtful, disgusted, sleepy; `for`: then gone again
+  knox blinks
+  knox winks right
+  knox face jaw 0.4 over 0.2          # one part by itself, -1 to 1
+  knox relaxes over 1                 # face and limbs back to what they were
+  cut to wide
+  knox bends left elbow 60 over 0.5   # degrees more than his animation has it; 0: as the animation again
+  knox bends right shoulder 20 sideways 70 twisted 10
+  knox bends neck 25
+  rook head size 1.8 over 1           # head, arms, hands, legs, feet; `left hand size 2`
+  wait 2
+```
+
+- `smiles`, `grins`, `smirks` (`smirks right`), `frowns` and the `looks ...` words are moods: one at a time, each
+  takes the last one's place. Mix two in one line: `looks sad 0.4 and surprised 0.6`. Everything else adds up.
+- Nobody believes his eyes at once. Give it beats, close, with nothing said, and the word at the end:
+
+  ```
+  knox stares
+  knox looks doubtful over 0.3
+  wait 0.8
+  knox blinks
+  wait 0.3
+  knox blinks
+  wait 0.3
+  knox looks surprised over 0.15     # fast: a slow surprise looks bored
+  knox bends neck -12 over 0.15      # the head goes back with it
+  wait 1.2
+  ```
+- The parts of `face`: `corner` (of the mouth, up or down), `wide`, `jaw`, `lip` (the upper one), `lid` (1 shut, -1
+  wide open), `brow`, `knit` (the brows together), `look` and `lift` (the eyes), `puff` (the cheeks). `corner`, `lid`
+  and `brow` have a left and a right: `face left lid 0.5`. Left is his own left.
+- The joints of `bends`: neck, waist, and left or right shoulder, elbow, wrist, hip, knee, ankle, or both of them:
+  shoulders, elbows, wrists, hips, knees, ankles. What `size` takes: head, arm, hand, leg or foot with a side, or both. The first number bends as such a joint does: an arm up in front, an elbow
+  shut, a head down. None goes further than a body's does. Feet do not stay on the floor and a hand that leaves
+  a rifle leaves the other one holding it, so look at a still.
+- Someone whose face you direct blinks now and then. `knox stares` stops that until he `blinks` or `relaxes`.
+- It shows only close: a lens of 85 or more and the camera 40 to 60 away, level with the eyes. 0.4 to 0.7 is
+  someone feeling it, 1 is a cartoon. Hold a face a second before the cut; change it on a reaction, not on a word.
+- Faces were painted for far away. A figure behind a full helmet or a visor has none that moves (the film says so
+  when it is read). Look at a still of every close shot and take less where the paint shows its stretch.
+- A recording's players do it too: `ada smiles`.
+
 ## Following a rocket
 
 ```ges

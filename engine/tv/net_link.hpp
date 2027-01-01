@@ -43,6 +43,9 @@ struct TvHost {
   // The game server this node broadcasts, as `host:port` ("": none named): its record says so
   // under `kSourceKey`, so a hub shows the broadcast's Watch on that server's card.
   std::string source;
+  // Every player's view is in the broadcast, not one spectator's: its record says so under
+  // `kViewsKey`, and a hub that has both of a match shows this one.
+  bool every_view = false;
   // The protocol the masters list this node under and its status asks come on (0: the TV wire's
   // own): a game's, so that game's hub finds its broadcasts among its servers.
   uint32_t public_protocol = 0;
@@ -51,6 +54,8 @@ struct TvHost {
 // The status key a TV node names the game server it broadcasts under (`TvHost::source`); a hub
 // reads it (hub/poller.hpp's `kSourceKey`).
 inline constexpr std::string_view kSourceKey = "source";
+// The status key of a broadcast that holds every player's view, with the value `all`.
+inline constexpr std::string_view kViewsKey = "views";
 
 // A host on an open transport (`max_peers` up to engine/net's 32).
 void tv_host_init(TvHost& h, const Config& config, net::Transport& transport, int max_peers,

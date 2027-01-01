@@ -20,6 +20,7 @@
 #include "shooters_edge/games/rtcw/client/rtcw_sample_match.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_shared_fx.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_skies.hpp"
+#include "shooters_edge/games/rtcw/client/rtcw_watched.hpp"
 #include "shooters_edge/games/rtcw/client/rtcw_windows.hpp"
 
 namespace shooters_edge::client {
@@ -57,6 +58,7 @@ const ClientModule rtcw_client_module{.id = "rtcw",
                                       .view_between = &rtcw_view_between,
                                       .view_late = &rtcw_view_late,
                                       .make_screen = &make_rtcw_screen,
-                                      .add_cvars = &add_rtcw_cvars};
+                                      .add_cvars = &add_rtcw_cvars,
+                                      .watched = &kRtcwWatchedRow};
 
 }  // namespace shooters_edge::client

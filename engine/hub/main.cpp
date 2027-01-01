@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -29,6 +30,7 @@
 #include "hub/http.hpp"
 #include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
+#include "hub/pick_window.hpp"
 #include "hub/poller.hpp"
 #include "hub/relay_demos.hpp"
 #include "hub/relays.hpp"
@@ -632,11 +634,17 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   HubSpec site_spec = spec;
   site_spec.stats = accounts.open;  // the pages link the Leaders page
   site_spec.results = browsing;     // ... and the classic servers' Results
-  std::unique_ptr<Stills> stills;
+  http.content = o.content;
+  std::unique_ptr<Stills> stills, picks;
+  const auto turn = std::make_shared<std::mutex>();  // the two draw one at a time
   if (!o.content.empty() && spec.stills.render) {
     StillsConfig sc;
     sc.cache = o.stills;
     sc.content = o.content;
+    sc.turn = turn;
+    for (const std::string& game : spec.games)
+      if (!games.empty() && std::find(games.begin(), games.end(), game) == games.end())
+        sc.left_out.push_back(game);
     stills = std::make_unique<Stills>(spec.stills, sc);
     http.stills = stills.get();
     // The games' finer letters are begun now, not at the first visit.
@@ -646,9 +654,23 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   } else if (!o.content.empty() && spec.plays.empty()) {
     std::printf("%s_hub: this build draws no map stills (--content ignored)\n", spec.id.c_str());
   }
+  if (!o.content.empty() && spec.setting_pictures.draw) {
+    picks = std::make_unique<Stills>(
+        pick_hooks(spec.setting_pictures),
+        pick_config((std::filesystem::path(o.stills) / "settings").string(), o.content, turn));
+    http.picks = picks.get();
+  }
   if (!o.viewer.empty()) {
     http.viewer_dir = o.viewer;
-    std::printf("%s_hub: viewer files from %s\n", spec.id.c_str(), o.viewer.c_str());
+    Site site;
+    site.viewer_dir = o.viewer;
+    if (viewer_built(site, spec) || player_built(site, spec))
+      std::printf("%s_hub: viewer files from %s\n", spec.id.c_str(), o.viewer.c_str());
+    else
+      std::printf(
+          "%s_hub: no viewer in %s, so no page draws the game; next: put the build's viewer there, "
+          "or name its folder (hub_viewer)\n",
+          spec.id.c_str(), o.viewer.c_str());
   }
   // THE SEVERAL GAMES' OWN FILES (games.hpp), opened on a thread of their own: --content is handed
   // on as it is, a folder or a word the game knows.
@@ -736,6 +758,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
     relays.said.clear();
     for (std::string& line : several.take_said()) lines.push_back(std::move(line));
+    for (std::string& line : poller_silent(p, udp_at)) lines.push_back(std::move(line));
     if (finer)
       for (std::string& line : finer->take_said()) lines.push_back(std::move(line));
     for (const std::string& line : lines)

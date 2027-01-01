@@ -30,6 +30,9 @@ constexpr int kGone = 4;              // away for no longer: it flickered
 constexpr int kSkip = 3;              // frames of an animation left out
 constexpr double kApart = 0.5;        // faults nearer in time than this are one, s
 constexpr double kPressed = 0.25;     // of its distance is all the walls leave a camera
+constexpr double kStray = 3;          // a tail's move against its missile, units
+constexpr double kSwing = 15;         // a tail's turn, degrees
+constexpr double kStall = 0.35;       // of the steps round it: a missile that stood still
 constexpr size_t kMostTold = 40;
 
 constexpr double degrees(double r) { return r * 180 / core::kPi; }
@@ -184,6 +187,7 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
     if (size(step) > kLeap * std::max(1.0, pace)) fault("leaps", d.name, m.t, size(step));
     if (!recorded && std::fabs(turn) > core::kPi / 6) fault("whirls", d.name, m.t, degrees(turn));
   }
+  if (d.tail && s.pictures > 0) missile(m, d, s, step);
   if (recorded && !d.carried && m.source.footage->player(d.name) >= 0) never_turns(m, d, s, step);
   if (!d.animation.empty()) {
     if (d.animation != s.animation || s.pictures == 0) {
@@ -205,9 +209,30 @@ void Trace::thing(const Moment& m, const Drawn& d, bool recorded) {
   }
   row(m, "model", d.name, d.pos, d.yaw, d.pitch, d.roll, step, turn, change,
       d.model + "\t" + d.animation + words("\t%d\t%d\t%.2f", d.frame, d.last_frame, d.mix));
+  s.step0 = s.step, s.tail = d.tail;
   s.pos = d.pos, s.step = step, s.yaw = d.yaw;
   s.animation = d.animation, s.frame = d.frame;
   s.pictures++, s.at = next_;
+}
+
+// What flies goes evenly, and its flame and smoke start from it and point back along its way:
+// placed by another clock than the missile's, they run to and fro behind it.
+void Trace::missile(const Moment& m, const Drawn& d, const Seen& s, const Vec3& step) {
+  if (s.pictures > 2 && size(step) > 1 && size(s.step0) > 1 &&
+      size(s.step) < kStall * std::min(size(step), size(s.step0)))
+    fault("stalls", d.name, m.t - kDt, size(step));
+  if (!s.tail || !d.tail) return;
+  const double stray = size(less(less(d.tail->pos, d.pos), less(s.tail->pos, s.pos)));
+  if (stray > kStray) fault("strays", d.name, m.t, stray);
+  const auto nose = [](const Tail& t) {
+    const double level = core::libm::cos(t.pitch);
+    return Vec3{core::libm::sin(t.yaw) * level, core::libm::sin(t.pitch),
+                core::libm::cos(t.yaw) * level};
+  };
+  const Vec3 is = nose(*d.tail), was = nose(*s.tail);
+  const double by = degrees(
+      2 * core::libm::atan2(size(less(is, was)), size({is.x + was.x, is.y + was.y, is.z + was.z})));
+  if (by > kSwing) fault("swings", d.name, m.t, by);
 }
 
 // A player who runs here and there and looks one way through it all: the recording does not say
@@ -290,6 +315,13 @@ std::vector<Fault> Trace::faults() const {
       f.says = words("turns %.0f degrees in one picture", g.most);
     else if (kind == "skips")
       f.says = words("skips %.0f frames", g.most) + of;
+    else if (kind == "stalls")
+      f.says =
+          words("goes by fits and starts: stands still, then %.0f units in one picture", g.most);
+    else if (kind == "strays")
+      f.says = words("does not keep its trail: that jumps %.0f units against it", g.most);
+    else if (kind == "swings")
+      f.says = words("swings its flame %.0f degrees in one picture", g.most);
     else if (kind == "fixed")
       f.says = words("never turns, while its way turns %.0f degrees", g.most);
     else if (kind == "backwards")

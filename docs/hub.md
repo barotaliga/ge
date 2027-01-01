@@ -237,8 +237,8 @@ shows:
 | --- | --- | --- |
 | `hub_games` | `""` (all) | The games whose servers and demos the pages show, of those a game's hub plays (`HubSpec::games`; Shooter's Edge: `q1 q2 q3`). A server's game is its record's (`HubSpec::game_of`), a demo's the one its header names (`HubSpec::demo_game`). Forwarders name no game and are never left out: Play here goes through them. A TV node says its game by its record's `variant` key; one that says none is shown, and so is every node the hub started itself (`hub_shows`, `HubNode::started`) |
 | `hub_master`, `hub_browse_master` | `shared` | The engine's masters and the game's own, `host:port` words. `shared` is the servers folder every program of the game shares (docs/networking.md § Masters every program shares), so the hub asks the masters the player's browser asks; `hub_shared_servers` names another folder |
-| `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set |
-| `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
+| `hub_servers` | `local` | Servers asked for their status by hand, no master between: `host:port` words, a range a port each (`127.0.0.1:27500-27505`). `local` is the game's own ports on this machine (`HubSpec::local_servers`), so a match hosted from the window shows with nothing set. A server on another machine that never answers is named in the log once, with what to try |
+| `hub_demos` | `local` | Folders whose recordings the archive takes where they lie, every `hub_demos_every` seconds, five deep: replay files, runs and the game's own recordings it packs (`HubSpec::demo_pack`), a file written in the last 10 s left for the next look (a replay file without its end for five minutes: most likely still recorded), one that grew after it was taken put in the place of what was, each tagged `local`. `local` is the game's data folder (`HubSpec::local_demos`). With no `hub_archive` they are kept in `hub-archive` |
 | `hub_demo_relays` | `""` | Relays whose recordings the Demos page lists (§ Watching in a browser, ANOTHER RELAY'S RECORDINGS): `host:port` words, and `browsed` for every relay a browsed server names; read every `hub_demo_relays_every` seconds (300, at least 10). With no `hub_archive` the fetched ones are kept in `hub-archive` |
 | `hub_map_backends_<game>` | `""` | One a game the hub plays (`hub_map_backends` for a hub of one game): the game's web map sources, a text the engine hands the game unread (§ Watching in a browser, MAPS THE HUB LACKS) |
 
@@ -755,20 +755,38 @@ page, so the sound follows at once and stays in step while it is off; the browse
 (`volume`, `muted`). A browser plays nothing before a visitor's first press on the page, so the
 speaker says it waits until then, and a press that comes before the game is ready counts.
 
+## Whom the picture follows
+
+A visitor who watches, live or in a recording, chooses whom the picture follows (`engine/hub/follow.hpp`,
+M232). **Auto** over the picture, beside Settings, is lit while the camera chooses; a press hands the
+choice over or takes it back. **A name in the scores** beside the picture, in the game's own board or
+the plain table, is a button: a press anywhere on its row follows that player, and so do Enter and
+Space on it. The followed player's row is marked. Following somebody by hand, on the page or in the
+picture, turns Auto off; Auto turns it on again.
+
+The page only asks. The viewer says each frame what is so and answers what was asked
+(`engine/web/follow.hpp`): `page_following(name)`, `page_auto_track(state, names)`, `page_follow()`.
+One that says nothing (a match the visitor plays) has no button, and its names are only names.
+
+Of a live match there may be several broadcasts: one spectator's view, where there is nobody else to
+follow, and a server's own TV, which holds every player's (`docs/servers.md` § Spectators on the
+server). The server's card opens the second when a browser can watch it.
+
 ## The visitor's settings
 
 `/settings` (`engine/hub/settings_page.hpp`) sets the games shown in the page. The settings are one
 config for every game, plain cfg text kept by the visitor's browser (`localStorage`, `ge-config`); the hub never
 sees it. The page has a row for each setting the game names (`HubSpec::page_settings`: a slider, a
-switch, a choice, or a box to paste a line into), the text itself, Upload (up to 256 KB), Download
+switch or a choice), the text itself, Upload (up to 256 KB), Download
 (`<id>.cfg`) and Reset. A row writes the last line that sets its name, or a new one, and leaves the
-rest of the config alone. Two rows go further (`engine/hub/page_config.hpp`):
+rest of the config alone. A row that moves another (`engine/hub/page_config.hpp`) names the lines to
+write along with its own (`HubSetting::along`): "when I am put to 1, put that one to 0", "when I am put
+to anything but 0, put that one to 0", and, with `was`, only if the other stood at that value.
 
-- **A text row** (`Kind::text`: a code that sets several settings at once) puts its line last, since a
-  later line wins; emptied, its line goes. A setting changed after the code goes past it in turn.
-- **A row that moves another** names the lines to write along with its own (`HubSetting::along`): "when I
-  am put to 1, put that one to 0", "when I am put to anything but 0, put that one to 0", and, with
-  `was`, only if the other stood at that value.
+- **A row another turns off** (`HubSetting::off_by`) is dimmed while that toggle is on, says so, and
+  keeps its own value, which is back in use the moment the toggle goes off.
+- **A row picked by pictures** (`HubSetting::pictures`) opens a window over the page with a card for
+  each choice (§ The pages' controls).
 
 | From the page | In the game (`web/browser.hpp`) |
 | --- | --- |
@@ -794,6 +812,38 @@ the page never shows one against the other. All change the picture of a match al
 another tab. Where the crosshair stands is the page's to get right: a status bar lifts the view, and
 the shots' point with it, so the bar and the crosshair are laid out by the same rise
 (`client/tv/watched_player.hpp`).
+
+**The settings seen as they change** (`engine/hub/settings_preview.hpp`): beside the rows the game itself
+stands on one of its maps, and each change shows in it at once; on a phone it stays over the rows.
+
+| Piece | How |
+| --- | --- |
+| Which game, which map | The ones of the picture the visitor came from (`/settings?game=<id>&map=<map>`), else the first game whose files are open and whose `HubSpec::preview_map` names a map. A game for which it names none has its rows alone |
+| The game | Its viewer told `--preview --map=<map>` (`web/viewer_args.hpp`) with a pack of what it draws (`HubSpec::preview_files`: the map, the status bar, the weapon in hand; unset, the match's own pack). What the browser holds from a match is not fetched again. It takes no key and no mouse: the page has boxes to write in |
+| When it starts | Once the page is in view, in a browser that can draw it and is not set to save data. Until then, and where it cannot, the picture of the chosen HUD (the first row with `pictures`) stands there |
+| A change | Each row whose value moved is a line on `Module.geCommands` (`page_commands`); the upscaled graphics go by `web::page_finer` |
+| A choice pointed at in a pick window | Shown and not kept; leaving it brings the kept one back. The window opens over the rows and leaves the game in sight |
+
+## The pages' controls
+
+Every slider, checkbox and dropdown of the hub is drawn in the page's own look
+(`engine/hub/controls.hpp`), the same in Chrome, Firefox and Safari. A page writes the plain HTML
+element and nothing else; `html()` links `/controls.js` on a page that has one that needs it.
+
+| What | How |
+| --- | --- |
+| Slider, checkbox | The browser's own element with its drawing turned off: keys, touch and a screen reader work as ever |
+| Dropdown | The `<select>` stays as the value (a form sends it, a script sets it and hears `input` and `change`); its face is a button and the page's own list, with the keys a select has (arrows, Home, End, letters, Enter, Escape) |
+| Dimmed | `disabled` on the element, at any time |
+| A window over the page | `window_html`, a `<dialog>`; `data-window="<id>"` on a button opens it, on a select makes it the list |
+
+**Picked by its picture** (`engine/hub/pick_window.hpp`): a choice row with `pictures` shows what each
+choice looks like in the game the visitor came from (the Settings button on a picture links
+`/settings?game=<id>&map=<map>`), else in the first of the row's games this hub has files of. The game gives
+`HubSpec::setting_pictures`: `key`, a digest of all that draws a picture ("" when there is none), and
+`draw`. The hub asks for each once, on a worker, never beside a map's still, and keeps it as a PNG in
+`<stills>/settings/<game>/`. `/pick/<game>/<setting>/<value>.png` answers 202 until it is made. A
+choice without a picture is a card with its name.
 
 ## Files in paks
 

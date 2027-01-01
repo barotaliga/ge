@@ -172,17 +172,37 @@ bool node_carried(const HubNode& n) {
                      [](const auto& kv) { return kv.first == kSourceKey && !kv.second.empty(); });
 }
 
+namespace {
+// How good a broadcast is to open from a server's card: a browser's picture first, then a choice
+// of whom to follow.
+int worth_watching(const gn::Status& s) {
+  int worth = 0;
+  for (const auto& [k, v] : s.keys) {
+    if (k == "web" && !v.empty()) worth += 2;
+    if (k == kViewsKey && v == "all") worth += 1;
+  }
+  return worth;
+}
+}  // namespace
+
 void poller_attach_broadcasts(Poller& p) {
   for (HubNode& n : p.nodes) {
     std::erase_if(n.status.streams,
                   [](const gn::StatusStream& st) { return (st.flags & kStreamNamedByNode) != 0; });
   }
-  for (const HubNode& tv : p.nodes) {
-    if (!tv.have || tv.kind != gn::NodeKind::tv) continue;
-    std::string source, viewers;
+  std::vector<const HubNode*> nodes;
+  for (const HubNode& n : p.nodes)
+    if (n.have && n.kind == gn::NodeKind::tv) nodes.push_back(&n);
+  std::stable_sort(nodes.begin(), nodes.end(), [](const HubNode* a, const HubNode* b) {
+    return worth_watching(a->status) > worth_watching(b->status);
+  });
+  for (const HubNode* node : nodes) {
+    const HubNode& tv = *node;
+    std::string source, viewers, delay;
     for (const auto& [k, v] : tv.status.keys) {
       if (k == kSourceKey) source = v;
       if (k == "viewers") viewers = v;
+      if (k == "delay_s") delay = v;
     }
     gn::Address server;
     if (source.empty() || !gn::parse_address(source, server)) continue;
@@ -201,11 +221,36 @@ void poller_attach_broadcasts(Poller& p) {
       st.node = tv.address;
       st.stream = 1;
       st.viewers = static_cast<uint16_t>(std::clamp(std::atoi(viewers.c_str()), 0, 65535));
+      st.delay_s = static_cast<uint16_t>(std::clamp(std::atoi(delay.c_str()), 0, 65535));
       st.flags = kStreamNamedByNode;
       n.status.streams.push_back(st);
       break;
     }
   }
+}
+
+bool loopback(const gn::Address& a) {
+  if (a.family == gn::Family::ipv4) return a.bytes[0] == 127;
+  if (a.family != gn::Family::ipv6) return false;
+  for (int i = 0; i < 15; i++) {
+    if (a.bytes[i] != 0) return false;
+  }
+  return a.bytes[15] == 1;
+}
+
+std::vector<std::string> poller_silent(Poller& p, const gn::Address& bound) {
+  std::vector<std::string> lines;
+  for (HubNode& n : p.nodes) {
+    if (!n.silent || n.silence_told || !n.pinned || loopback(n.address)) continue;
+    n.silence_told = true;
+    lines.push_back(gn::to_string(n.address) +
+                    ", a server named by hand, does not answer, so no page shows it; " +
+                    (loopback(bound)
+                         ? "next: this hub listens on " + gn::to_string(bound) +
+                               ", which reaches this machine alone: set hub_ip to 0.0.0.0"
+                         : std::string("next: check its address and that its UDP port is open")));
+  }
+  return lines;
 }
 
 void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
@@ -253,6 +298,7 @@ void poller_update(Poller& p, gn::Transport& t, int64_t now_us) {
         n.asked_us = -1;
         n.tries = 0;
         n.cookie = 0;
+        n.silent = n.heard_us < 0;
         n.due_us = now_us + period(p, n);
         continue;
       }

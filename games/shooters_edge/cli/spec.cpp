@@ -46,9 +46,11 @@
 #include "shooters_edge/cli/games.hpp"
 #include "shooters_edge/cli/map_pack.hpp"
 #include "shooters_edge/cli/mod_run.hpp"
+#include "shooters_edge/cli/side_settings.hpp"
 #include "shooters_edge/cli/spec_internal.hpp"
 #include "shooters_edge/client/chat/team_chat.hpp"
 #include "shooters_edge/client/content/game_folder.hpp"
+#include "shooters_edge/client/content/install_configs.hpp"
 #include "shooters_edge/client/content/install_search.hpp"
 #include "shooters_edge/client/content/kept_games.hpp"
 #include "shooters_edge/client/content/take_in.hpp"
@@ -65,6 +67,8 @@
 #include "shooters_edge/client/window/controls.hpp"
 #include "shooters_edge/client/window/cvar_layers.hpp"
 #include "shooters_edge/client/window/settings.hpp"
+#include "shooters_edge/client/window/settings_report.hpp"
+#include "shooters_edge/hub/settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -359,6 +363,10 @@ void add_game_layer(const gc::Ctx& ctx, ge::console::Console& con) {
   auto values = std::make_shared<cl::GameCvarValues>();
   cl::add_game_cvars(con, *values, shooters_edge::profiles::game_or_home(base_game(ctx).game), {});
   con.keep(values);
+  // The window's commands as it told them, so a config's `enemycolor 4 4` is known here too.
+  const cl::Args a = folders(ctx);
+  std::ifstream f(cl::settings_dir(a.basedir, a.game) / cl::kCommandsFile, std::ios::binary);
+  cl::add_told_commands(con, std::string(std::istreambuf_iterator<char>(f), {}));
 }
 
 // The rulesets the game `--fs_basegame` names plays under: Quake II's, else QuakeWorld's.
@@ -436,6 +444,19 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
   out.keep = ge::classic::content::kept_root(a.basedir);
   out.settings = cl::settings_dir(a.basedir, a.game).string();
   out.series = series_file(ctx, a.basedir).string();
+  const std::vector<fs::path> shared = {out.series};
+  out.running = cl::running_mark_file(shared).string();
+  // Where the window finds a config by name: `cfg_load` in the shared folder first.
+  const auto find_in = [&out](const fs::path& dir) {
+    std::error_code ec;
+    if (fs::is_directory(dir, ec) &&
+        std::ranges::find(out.configs, dir.string()) == out.configs.end())
+      out.configs.push_back(dir.string());
+  };
+  find_in(fs::path(out.series).parent_path());
+  if (const auto* row = ge::classic::content::find_profile(a.profile); row != nullptr)
+    for (const fs::path& dir : cl::config_dirs(a.basedir, a.game, *row))
+      if (dir != ".") find_in(dir);
   // Each game's folder, kept in a file of its own before it (client/content/kept_games.hpp).
   for (const fs::path& f : cl::game_files(out.series)) out.first.push_back(f.string());
   // The game's own config over the series' (classic/game_configs.hpp), read last when it is there.
@@ -454,7 +475,7 @@ bool locate(const gc::Ctx& ctx, gc::Places& out, std::string& error) {
 
 const ge::server::ServerGame* server_game_of(const gc::Ctx& ctx) {
   const net::NetModule* m = served(ctx);
-  return m != nullptr ? &m->server_game() : nullptr;
+  return m != nullptr ? &told_server_game(*m) : nullptr;
 }
 
 // How the servers of the game played are listed, queried and commanded.
@@ -480,6 +501,20 @@ void dedicated_words(const gc::Ctx& ctx, std::vector<std::string>& w) {
   if (const std::string mod = ctx.flag("game"); !mod.empty()) w.push_back("--mod=" + mod);
   if (const net::NetModule* m = served(ctx); m != nullptr)
     w.insert(w.end(), {"+set", std::string(cl::kBaseGame), std::string(m->id)});
+}
+
+// The window's settings report (client/window/settings_report.hpp).
+void report_words(const gc::Ctx& ctx, const std::string& ask, std::vector<std::string>& w) {
+  // Only what was asked for: the rest the window finds itself, as on the player's own start, and a
+  // word given here would be told as set by the command line.
+  w.insert(w.end(), {"-report", ask});
+  if (ctx.has("game")) w.insert(w.end(), {"-game", ctx.flag("game")});
+  for (const std::string& name : setting_flags())
+    if (ctx.has(name)) w.insert(w.end(), {"+set", name, ctx.flag(name)});
+  // A game the window would not find by itself: its copy in the data folder, never opened yet.
+  const cl::BaseGame base = base_game(ctx);
+  if (!base.game.empty() && base.dir(base.game).empty())
+    w.insert(w.end(), {"+set", cl::basedir_setting(base.game), folders(ctx).basedir});
 }
 
 void join_words(const gc::Ctx& ctx, const std::string& address, std::vector<std::string>& w) {
@@ -643,6 +678,8 @@ gc::Spec make() {
   s.masters.shipped = net::shipped_masters();
   s.data_folder = data_folder;
   s.server_game_of = server_game_of;
+  s.hub = &hub::settings_spec();
+  s.programs = side_programs();
   s.dedicated_words = dedicated_words;
   s.add_cvars = add_cvars;
   s.add_script = add_script;
@@ -650,6 +687,7 @@ gc::Spec make() {
   s.rulesets = rulesets_of;
   s.topics = ge::gamecli::shooters_edge_topics();
   s.locate = locate;
+  s.report_words = report_words;
   s.join_words = join_words;
   s.listen_words = listen_words;
   s.spectate_words = spectate_words;

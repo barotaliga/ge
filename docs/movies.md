@@ -83,7 +83,7 @@ cameras, marks and config if it wants them.
 
 **An actor:** `walks to`, `runs to`, `moves to` (carried), `jumps to <place> [high <n>]` (thrown), `stands`, `appears [at]`, `leaves`,
 `looks at <who, and who>`, `looks up|down|left|right <n>`, `looks ahead`, `turns to <n or who>`, `turns ahead`, `says "<words>" [voice <file>]`,
-`plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`, `dies`. Ways go round walls where the
+`plays <animation> [and stays]`, `holds <thing>`, `fires [at <who>]`, `dies`, and what the face and the limbs do (§ Faces and limbs). Ways go round walls where the
 game knows a way; `via <mark>` says which.
 
 A **jump** goes in one throw from where they are, falling as the game's things fall: how high decides
@@ -165,6 +165,41 @@ walk waits as long as it then takes. The next scene is as fast as it was made.
 
 Each takes `over <t>`, and begins and ends gently unless it says `evenly` or `suddenly`. A long lens
 wide open blurs what is before and behind; `aperture off` keeps everything sharp.
+
+## Faces and limbs
+
+```
+  knox smiles 0.6 over 0.8
+  knox eyes at rook
+  knox raises left eyebrow 0.5
+  knox frowns and squints 0.5 for 2
+  knox face jaw 0.4
+  knox bends left elbow 60 over 0.5
+  rook head size 1.8
+  knox relaxes over 1
+```
+
+| Words | What |
+| --- | --- |
+| `smiles`, `grins`, `smirks [left\|right]`, `frowns`, `looks angry\|sad\|scared\|surprised\|doubtful\|disgusted\|sleepy` | a mood: one at a time, the next takes its place. `and` mixes two: `looks sad 0.4 and surprised 0.6`. Eyes opened past half (`scared`, `surprised`, `face lid -1`) show real whites and irises, however dark they are painted |
+| `squints`, `raises\|lowers an eyebrow\|left eyebrow\|right eyebrow\|eyebrows` | over any mood |
+| `eyes at <who>`, `eyes left\|right\|up\|down [n]`, `eyes ahead` | the eyes alone; `looks at` turns the head |
+| `face [left\|right] <part> <n>` | one part: corner, wide, jaw, lip, lid, brow, knit, look, lift, puff |
+| `blinks`, `winks [left\|right]`, `stares` | someone whose face the film directs also blinks of himself, but for one who stares |
+| `bends left\|right <joint> <degrees> [sideways <n>] [twisted <n>]`, `bends neck\|waist ...`, `bends elbows ...` | over what the animation does; no further than such a joint goes |
+| `head\|arms\|hands\|legs\|feet size <n>` | that many times as big |
+| `relaxes` | all of it back |
+
+Each takes how much (0 to 1, all the way without it), `over <t>` for how slowly it comes and `for <t>` to go back
+after that long. Until then it stays, like a camera's zoom, and adds up with the rest, speech on top. Left is
+his own left. It is a film's only: nobody's face or arm moves so in a game.
+
+**How a face that was only painted can move** (`engine/face/face.hpp`): the front of the head is cut into small
+triangles round the eyes and the mouth, and their corners slide over the model's own surface, so the paint goes
+with the skin: a lid comes down over a painted eye, a painted mouth curves. Under open lips there are teeth. The model
+itself is unchanged and its animations carry the face. Who wears a closed helmet has no face to move.
+
+**How a limb bends** (`engine/ragdoll/posture.hpp`): by the same bones and skin as its dead body falls with.
 
 ## Pages, titles and transitions
 
@@ -341,6 +376,8 @@ Picture by picture: movies/traces/night.tsv
 | `whips round` | Someone passes close by the lens: stand it farther off, or cut before |
 | `stands in a wall`, `is pressed by a wall` | Give the camera another place, or `behind` a shorter distance |
 | `leaps`, `whirls` | An actor put somewhere else in view: cut first |
+| `goes by fits and starts` | A missile is drawn where the recording last said, not evenly between: the game's to mend |
+| `does not keep its trail`, `swings its flame` | The trail or flame is placed by another clock than its missile: the game's to mend |
 | `never turns` | The recording does not say where they look: `<player> turns ahead`, or say where with `turns to` and `looks` |
 | `slides`, `skips`, `goes back`, `is gone for` | The model or the recording, not the film: show another moment of it |
 
@@ -457,6 +494,13 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    itself, `dead_s` of the world's seconds after they left `dead->pos` at `dead->vel` in the pose of `legs`,
    the same whichever way that moment was come to (worked out from the death at a fixed step, kept
    between pictures that follow each other). `ActorTrack::deaths` are all of them, for their noise.
+   Faces and limbs: say `Figure::face` of a figure whose face it has marks for and `Figure::limbs` of one it has a
+   skeleton for. Then a figure with `ActorMoment::limbs` is its frame through `ragdoll::bend_body` first, and its
+   head that frame through `face::bend` (when the expression changed) and `face::pose` (each picture), with
+   `ActorMoment::face`: speech is already in it, so `mouth` is for a figure without one. `Moment::made` is the same for the
+   players of a recording. One near the camera is enough: past a few metres nobody sees a smile, and the model
+   as it is costs nothing. The marks (`face::Marks`) are seven points on the model at rest; the lab `face` shows
+   them and what each word does with them.
 5. **`hooks`** for saving: `draw` the same into a picture of any size, `sounds` for the recording's and
    the effects' own noise between two times, `read` for a sound file of the game's.
 6. **`ready` and `keep`**: `Moment::next` names the next recording and `next_in_s` how soon: load its map
@@ -465,7 +509,8 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
    console letters, `Stage::tall` says how tall a model stands.
 7. **`allows`** when it has more settings of the picture than the engine knows; `left` to come back.
 8. **`drawn`** for `movie_trace`: every model it would draw in a moment, with its place, turn,
-   animation and frames (`Drawn`, trace.hpp), nothing drawn. A name stays with one thing; what another
+   animation and frames (`Drawn`, trace.hpp), nothing drawn. A missile says too where its flame
+   or smoke starts and points (`tail`), as the renderer was told. A name stays with one thing; what another
    thing carries (a torso, a weapon) says so. Asked in rising time, 60 a second.
 9. **`above`** for `movie_map`: the map from above as `overview::Picture` (engine/overview), for the
    part `MapAsk` names or more; floors over its `hi[2]` left out, or a roof hides the scene; `roof` filled, for
