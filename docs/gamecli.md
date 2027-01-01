@@ -20,7 +20,7 @@ The CLI is built in the three homes every feature lives in (docs/architecture.md
 | Engine | `engine/cli/game/` (`ge::gamecli`, `cmake/GameCli.cmake`) | The frame (the command table, the parser, the answer, `help`, `help --json`, `skill`, `install-skills`) and every generic command: `path`, `settings list/get/set/reset/check/format`, `server settings/set/check/format`, `servers`, `servers find/filters/join`, `server info`, `players`, `rcon`, `route`, `host`, `host list`, `host stop`, `host send`, `join`, `logs`, `account signup/signin/code/recover/show`, `friends list/add/remove/block/unblock/invite/invites/status`, `ranked find/status/leave` |
 | Toolkit | `engine/cli/toolkit/` (`ge::toolkit`) | The command groups `ge` and every game's CLI share, run under the program's own name: `pak ls/extract/build/convert/sum`; `qc build/disasm/run/trace/profile` where the game links the quakec plugin; `mod check/pack/key/sign` where it loads C++ mods; `map info/ents/liquids/slice/check` where it links the bsp plugin; `replay export` where it has demo writers and `replay merge` where it has readers of single-view demos (`docs/replays.md` § Export to a game's own demos, § Merging views); `bug find/report` (§ Reporting a bug) |
 | Plugin | `genres/<name>/cli/` or `kits/<name>/cli/` (built into `ge_<name>_cli`) | A group of rows any game linking the plugin adds, with the flags each row takes (`Spec::command_flags`): classic enhance's `content` (the install's packs, their release by SHA-256, the enhanced cache) and `upscale` (everything of a game upscaled into one folder or pack, for ezQuake or a friend); the brush maps' `map build` and `map plan` (a map compiled from a plan or an SVG floor plan, docs/levels.md) |
-| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos play`, `demos pack`, `demos unpack` |
+| Game | `games/<game>/cli/` | The game's `Spec` (its programs, ports, protocol, places, launch words, the settings it registers) and its own rows: Shooter's Edge's `demos`, `demos find/play/fetch/sources`, `demos pack`, `demos unpack` |
 
 ### The toolkit
 
@@ -354,6 +354,30 @@ what `join --reach` takes, and the answer's next step names the join for the fir
   before the `+connect`, as JOIN A GAME does.
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
+
+## Demos
+
+`secli demos find 9 vs dr` then `secli demos play 1`: a recording is found and the game started on it.
+The commands are Shooter's Edge's (`games/shooters_edge/cli/demo_finder.cpp`) over what the DEMOS page
+uses: the same folders and sites (`demo_folders`, `demo_sources`, both kept per game), the same library
+index, reader and fetcher (`engine/replay/library.hpp`, `net_recordings.hpp`), the same search
+(`library_search.hpp`), so a demo one finds the other lists. Nothing opens a window before `play`.
+
+| Command | What it does |
+| --- | --- |
+| `demos find [words]` | Searches every added game (one by `--game=`), its folders and the sites in `demo_sources`. `a vs b` is who met, clans or players; `--player= --team= --map= --mode= --date= --event= --server= --score=` narrow it; `--source=<address>` asks one site this once, `--known` the ones the game knows of too, `--here` none. Each answer says how it fits (`fits`), and each source whether it answered |
+| `demos play <number, name or file>` | A number of the last search. Fetches it if need be, reads it, and starts the game on it. Refuses, with the reason, when the game is not added or the map is not in its files (`--anyway`); `--dry-run` says the command |
+| `demos fetch <number or name>` | Brings one from a site and says where it lies |
+| `demos sources [add\|remove <address>]` | The sites of each game and the known ones |
+
+- **Who met.** Whole names on both sides first, then the file's name, then parts of names; `fits` names the
+  rung. A question nothing meets is answered with nothing, never with the nearest.
+- **Known sites.** A game's module names them (`ClientModule::demo_sites`): the QuakeWorld Hub's archive,
+  read with the key its own page hands every visitor and never kept (`games/q1/client/qw_hub_site.hpp`),
+  and the Challenge-TV collections at archive.org. They are asked with `--known`, once added, and when a player without sources finds nothing in his folders.
+- **Gently.** A list is kept in `<data folder>/recordings/sites`: ten minutes for a hub, a day for an archive.
+- The last search is `<state>/demos-found.json`; what was fetched lies in `net-demos` beside the game's own
+  folder, where DEMOS lists it.
 
 ## A service
 

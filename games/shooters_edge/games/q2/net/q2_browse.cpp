@@ -52,7 +52,8 @@ bool starts(const uint8_t* data, size_t size, std::string_view with) {
 std::string q2_mode(const Keys& keys) {
   if (number(keys, "coop", 0) != 0) return "coop";
   if (number(keys, "deathmatch", 0) == 0) return "single";
-  return (number(keys, "dmflags", 0) & (64 | 128)) != 0 ? "team" : "ffa";
+  if ((number(keys, "dmflags", 0) & (64 | 128)) != 0) return "team";
+  return number(keys, "maxclients", 0) == 2 ? "duel" : "ffa";  // room for no third player
 }
 
 // `frags ping "name"`: the name in quotes may hold spaces.
