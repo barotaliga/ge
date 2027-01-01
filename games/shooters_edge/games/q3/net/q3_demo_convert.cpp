@@ -88,8 +88,8 @@ bool q3_replay_players(std::span<const uint8_t> replay, std::vector<int>& out, s
   return ge::gen3::tv_demo_players<Q3Convert>(replay, out, error);
 }
 int q3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-                  std::string& error) {
-  return client::gen3_replay_eye<Q3Convert>(replay, player, out, error);
+                  std::vector<ge::gen3::TvClockStep>& clock, std::string& error) {
+  return client::gen3_replay_eye<Q3Convert>(replay, player, out, clock, error);
 }
 std::unique_ptr<client::LiveEye> q3_live_eye(std::span<const uint8_t> stream) {
   return client::gen3_live_eye<Q3Convert>(stream, client::kQ3RecordedGame);

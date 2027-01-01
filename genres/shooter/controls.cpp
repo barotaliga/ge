@@ -398,16 +398,28 @@ namespace {
 
 // Each move and turn key's share of the time since the last read (Controls::held_parts).
 void take_parts(Controls& c, Moves& m, int64_t now_ns) {
-  const int64_t now = now_ns != 0 ? now_ns : console::steady_now_ns();
+  const int64_t now = c.played_at_ns != 0 ? c.played_at_ns
+                      : now_ns != 0       ? now_ns
+                                          : console::steady_now_ns();
   const int64_t since = c.parts_read_ns > 0 ? now - c.parts_read_ns : 0;
   c.parts_read_ns = now;
   const ControlButtons& b = c.buttons;
+  size_t key = 0;
   const auto part = [&](console::Button* p, bool& held, float& share) {
+    bool& was = c.parts_down[key++];
     if (p == nullptr) return;
-    const int64_t ns = p->take_held_ns(now);
+    int64_t ns = p->take_held_ns(now);
+    const bool from_the_start = std::exchange(was, p->down());
     if (since <= 0) return;  // the first read: what is held reads whole
-    share = static_cast<float>(
-        std::clamp(static_cast<double>(ns) / static_cast<double>(since), 0.0, 1.0));
+    int64_t of = since;
+    if (c.played_at_ns != 0 && c.played_long_ns > 0) {
+      // A key's times count back from the frame's end; one held into the frame is short by what
+      // it was let go before that.
+      of = c.played_long_ns;
+      if (from_the_start) ns += of - since;
+    }
+    share =
+        static_cast<float>(std::clamp(static_cast<double>(ns) / static_cast<double>(of), 0.0, 1.0));
     held = share > 0;
   };
   part(b.forward, m.forward, m.part.forward);

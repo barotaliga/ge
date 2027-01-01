@@ -32,6 +32,7 @@
 #include "shooter/controls.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/rules_world.hpp"
+#include "shooters_edge/client/demos/demo_controls.hpp"
 #include "shooters_edge/client/listen/host_local.hpp"
 #include "shooters_edge/client/window/main_internal.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -42,6 +43,7 @@ namespace {
 namespace gi = ge::input;
 namespace sv = shooters_edge::server;
 
+constexpr std::string_view kByPicture = "picture";  // the `step` of a watched player's recording
 constexpr int kIdleFrames = 120;   // with nothing loading: the map asked for will not come
 constexpr int kSettleFrames = 20;  // drawn with the player in the map before a recording is played
 
@@ -122,6 +124,7 @@ struct Host {
   int stood = 0;         // frames he has stood in it, drawn
   int idle = 0;          // frames in which nothing loads and the map is not there
   bool served = false;
+  gi::FitStep moves = {};  // the watched player's movement
 
   std::string game() const {
     return stages != nullptr && stages->adapter.game != nullptr
@@ -129,7 +132,26 @@ struct Host {
                : std::string();
   }
 
+  // Whether a player is being watched: in a demo of his choosing, on a TV stream or as a spectator.
+  // The demo behind the title is nobody's choice: there his own keys are recorded.
+  bool watching() const {
+    if (stages == nullptr) return false;
+    if (e.remote.active) return net::remote_watching(e.remote);
+    return e.bench.active && e.bench.paced && !(stages->on_title && e.game_menu.open());
+  }
+  std::vector<gi::Watched> watched() const {
+    if (!watching()) return {};
+    return e.watched.take();
+  }
+
+  // What it takes to play the watched match's map oneself: its rules, in a match of the window's
+  // own, each of its pictures one command as his were.
+  void describe_watched(gi::ControlsStart& s) const {
+    watched_facts(e.remote.active ? e.remote.demo : e.bench.demo, stages->args.game, s);
+  }
+
   void describe(gi::ControlsStart& s) const {
+    if (watching() && e.watched.any()) return describe_watched(s);
     const Listen& l = e.listen;
     s.set_fact("game", game());
     if (stages != nullptr && !stages->args.game.empty()) s.set_fact("folder", stages->args.game);
@@ -169,12 +191,35 @@ struct Host {
     return "";
   }
 
+  // The match he hosts has turned him to where the recording began, and his window hears of it a
+  // picture or more later. Until then his own look is the old one, and steering by it would turn
+  // him a second time.
+  struct Turning {
+    sh::Vec3f to, view, held;
+  };
+  mutable std::optional<Turning> turning{};
+
+  // Where he looks in the match he hosts.
+  sh::Vec3f look_in(const net::Remote& r) const {
+    const sh::Vec3f shown = r.view + r.held_turn;
+    if (!turning) return shown;
+    constexpr float kHeard = 2;  // degrees
+    const auto apart = [](float a, float b) { return std::abs(std::remainder(a - b, 360.0F)); };
+    const Turning& t = *turning;
+    const bool heard = apart(r.held_turn.y, t.held.y) > 0.01F ||
+                       apart(r.held_turn.x, t.held.x) > 0.01F ||
+                       (apart(shown.y, t.to.y) < kHeard && apart(shown.x, t.to.x) < kHeard);
+    if (!heard) return t.to + (r.view - t.view);
+    turning.reset();
+    return shown;
+  }
+
   std::optional<gi::ControlsPlace> place() const {
     const net::Remote& r = e.remote;
     if (r.active && r.demo.state.map.empty()) return std::nullopt;  // still joining
     if (sv::PlayerPlace p; void* const game = served_game(r)) {
       if (!r.joined->served_player(r, game, p) || p.dead) return std::nullopt;
-      p.view = r.view + r.held_turn;
+      p.view = look_in(r);
       return place_of(p);
     }
     if (r.active) {
@@ -196,7 +241,7 @@ struct Host {
     sv::PlayerPlace p;
     if (void* const game = served_game(r)) {
       if (r.demo.state.map.empty() || !r.joined->served_player(r, game, p)) return std::nullopt;
-      p.view = r.view + r.held_turn;
+      p.view = look_in(r);
     } else {
       if (!on_own_rules(e) || e.listen.server->world.entities.size() < 2) return std::nullopt;
       const PlayerState me = player_state(e.listen);
@@ -299,8 +344,10 @@ struct Host {
     if (!s.place) return;
     const sv::PlayerPlace p{vec(s.place->at), vec(s.place->angles), vec(s.place->velocity)};
     if (void* const game = served_game(e.remote)) {
+      e.remote.by_picture = s.fact("step") == kByPicture;
       if (e.remote.joined->serve_player_at != nullptr)
-        e.remote.joined->serve_player_at(e.remote, game, p);
+        if (e.remote.joined->serve_player_at(e.remote, game, p))
+          turning = Turning{p.view, e.remote.view, e.remote.held_turn};
       return;
     }
     Listen& l = e.listen;
@@ -311,8 +358,24 @@ struct Host {
       return;
     }
     l.view = p.view;
+    l.by_picture = s.fact("step") == kByPicture;
+    if (l.by_picture && !e.controls.held_parts)  // his commands may hold a key for a part of one
+      e.controls.held_parts = stages->late.parts_lent = true;
     l.owed = std::clamp(std::strtod(std::string(s.fact("step")).c_str(), nullptr) * 1e-3, 0.0, 0.1);
     l.taps = 0;
+  }
+
+  gi::WatchHands hands() {
+    moves = e.watched.moves();  // over the map he is on, for a source that has no commands
+    const WatchedRow* const row = e.watched.row();
+    if (row == nullptr) return {};
+    gi::WatchHands h = row->hands();
+    if (const double own = e.watched.picture(); own > 0) h.picture = own;
+    return h;
+  }
+
+  gi::FitBody moved(const gi::FitBody& body, const gi::FitKeys& keys, double seconds) const {
+    return moves ? moves(body, keys, seconds) : body;
   }
 
   void to_game() const {
@@ -330,7 +393,7 @@ struct Host {
 }  // namespace
 
 ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stages) {
-  const auto h = std::make_shared<Host>(Host{.e = early, .stages = stages});
+  const auto h = std::make_shared<Host>(Host{.e = early, .stages = stages, .turning = {}});
   return {.describe = [h](gi::ControlsStart& s) { h->describe(s); },
           .state = [h] { return h->state(); },
           .refuses_play = [h] { return h->refuses(); },
@@ -340,6 +403,10 @@ ge::platform::ControlsHost controls_host(MainEarly& early, MainRun* const& stage
           .put = [h](const gi::ControlsStart& s) { h->put(s); },
           .place = [h] { return h->place(); },
           .sense = [h] { return h->sense(); },
+          .watched = [h] { return h->watched(); },
+          .hands = [h] { return h->hands(); },
+          .moves = [h](const gi::FitBody& body, const gi::FitKeys& keys,
+                       double seconds) { return h->moved(body, keys, seconds); },
           .to_game = [h] { h->to_game(); },
           .folder = [h] { return h->folder(); },
           .terminal = {}};

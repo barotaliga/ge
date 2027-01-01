@@ -1,7 +1,7 @@
 # games/shooters_edge/games/q1/net/qw_trial.hpp's digest by preset (index into preset_names): 3 clients, 20 s, seed 1 (tests/shooters_edge_qw_server_test.cpp)
-0 1b6e65d5eee64980
-1 c4297db3478c1895
-2 7ad427f825293913
-3 4293bbd516586be2
-4 28b9da025078cde0
-5 828bc695146cdf07
+0 33b24e68d42e0536
+1 217060e6c86bad03
+2 3e6402580f695427
+3 ff95627617ddddae
+4 806ee74ee0e0f144
+5 c52180ad48304000

@@ -12,6 +12,7 @@
 
 #include "shooters_edge/client/demos/demo_highlights.hpp"
 #include "shooters_edge/client/demos/demo_lerp.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/view/view.hpp"
 
 namespace shooters_edge::client {
@@ -87,8 +88,10 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
                                   : model_of(e.model);
     const sh::Vec3f& as_read = k < read.players.size() ? read.players[k].origin : e.origin;
     const bool fell = e.death.told();  // thrown: it has no feet on the ground
-    thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, e, as_read,
-          kPlayerSnapUnits);
+    DemoEntity facing = e;  // told by where he looks: his body leans by a part of it alone
+    facing.angles = player_look(drawn, static_cast<int>(k), e);
+    thing("player " + std::to_string(k + 1) + (said.empty() ? "" : " " + said), model, facing,
+          as_read, kPlayerSnapUnits);
     out.back().carried = fell;
   }
   for (size_t k = 1; k < drawn.entities.size(); k++) {
@@ -97,8 +100,11 @@ void ThingsTrace::take(const DemoState& drawn, const DemoState& read, double t, 
     const std::string model = model_of(e.model);
     const sh::Vec3f& as_read = k < read.entities.size() ? read.entities[k].origin : e.origin;
     // The number is used again for another thing once this one is gone: the model is in the name.
-    thing("#" + std::to_string(k) + " " + std::filesystem::path(model).stem().string(), model, e,
-          as_read, kEntitySnapUnits);
+    DemoEntity facing = e;  // a single-player recording's players are among them
+    if (drawn.format == DemoFormat::single && k <= static_cast<size_t>(drawn.max_clients))
+      facing.angles = player_look(drawn, static_cast<int>(k) - 1, e);
+    thing("#" + std::to_string(k) + " " + std::filesystem::path(model).stem().string(), model,
+          facing, as_read, kEntitySnapUnits);
     // A rocket, a grenade or a thing that lies there has no feet to walk with.
     out.back().carried =
         e.death.told() || std::none_of(cast.figures.begin(), cast.figures.end(),

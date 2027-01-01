@@ -38,6 +38,7 @@
 #include "shooters_edge/client/demos/demo_v2.hpp"
 #include "shooters_edge/client/demos/timedemo.hpp"
 #include "shooters_edge/client/module/client_module.hpp"
+#include "shooters_edge/client/tv/live_commands.hpp"
 #include "tv/net_link.hpp"
 #include "tv/node.hpp"
 
@@ -53,6 +54,7 @@ struct TvLive {
   // `track` (demo_track, the track keys) picks the eye; the change shows from the blocks not yet
   // in hand, a second or two on.
   std::unique_ptr<LiveEye> eye;
+  LiveCommands commands;                     // its players' commands, when the server gives them
   const ClientModule* eye_module = nullptr;  // whose it is: asked first to read what the eye gives
   bool probed = false;                       // the modules were asked for an eye reader
   std::vector<uint8_t> opening;              // the recording before it opens (`kLiveLead` blocks)

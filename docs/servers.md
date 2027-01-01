@@ -971,7 +971,10 @@ show his keys live and record what he really did (`docs/input.md` § Another pla
   `sv_demo_inputs 0`, which keeps them out of recordings and TV too.
 - **On the wire**: each packet numbers its first command and holds again what the two packets before
   it held, so up to two lost in a row lose nothing and the client counts what a longer gap did. How a
-  game's protocol carries the bytes is the game's.
+  game's protocol carries the bytes is the game's: QuakeWorld and Quake II as message 112 once
+  `*ge_ext` bit 1048576 is agreed (`games/shooters_edge/net/ge_ext.hpp`), Quake III Arena behind
+  the end of a server message, to a client whose user info says `watch_commands 1`. Everyone else's
+  bytes are as they were.
 
 ## Fast downloads: the server's files over HTTPS
 

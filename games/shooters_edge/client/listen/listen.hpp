@@ -413,7 +413,10 @@ struct Listen {
   uint32_t sequence = 0;
   sh::MoveCmd cmds[3];  // the three newest, oldest first
   double owed = 0;      // wall seconds not yet run, s
-  int64_t frames = 0;   // server frames run on this map
+  // A recording of the player watched is played back (`controls_play`): each frame's time is one
+  // command, as his were, whatever length each had, not the server's own steps.
+  bool by_picture = false;
+  int64_t frames = 0;  // server frames run on this map
   // Quake II's rules frame whose items back and teleporter pads were last thrown (-1 none).
   int64_t q2_fx_frame = -1;
   sh::Vec3f view;        // the player's view angles, degrees (his aim)
@@ -705,6 +708,8 @@ bool listen_command(Listen& l, const std::string& line);
 // One server frame with the player's command `cmd` (its angles are `l.view`, its length the
 // server's frame; an impulse waiting goes with it).
 void listen_frame(Listen& l, sh::MoveCmd cmd);
+// The player's move alone, `cmd.msec` long, with `frames` of the match server's after it.
+void listen_move(Listen& l, sh::MoveCmd cmd, int frames);
 // The frames `wall_s` more wall time makes due, each with `cmd`; returns how many ran.
 int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd);
 

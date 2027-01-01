@@ -404,6 +404,16 @@ struct DemoViewAround {
   LerpSpans spans;
 };
 
+// What our server told a spectator of the commands of the player he follows
+// (replay/watched_wire.hpp): the newest packets, unread, and how many there ever were.
+// client/demos/watched_moments.hpp reads them.
+struct DemoWatched {
+  uint64_t count = 0;
+  std::array<std::vector<uint8_t>, 8> packets;  // packet n in place n % 8
+  std::optional<ge::shooter::Vec3f> at;         // where he was told to be (drawn, he is run ahead)
+  void take(std::vector<uint8_t> packet) { packets[count++ % packets.size()] = std::move(packet); }
+};
+
 struct DemoState {
   // The game module whose format the recording is (client_module.hpp); null until one begins it.
   const ClientModule* module = nullptr;
@@ -597,7 +607,8 @@ struct DemoState {
   // Client: the last of the player's packets the server had when it sent this frame (the packet
   // header's acknowledgement; -1 unknown): the frame shows the commands up to that sequence.
   int64_t acked = -1;
-  std::string centre;  // a centre message or the finale's text (the last); empty when none
+  DemoWatched watched;  // watching on our server, or a recording made so
+  std::string centre;   // a centre message or the finale's text (the last); empty when none
   // A single-player program's level end as a joiner or a recording sees it: the clock when the
   // intermission came (-1: none this level), and the finale's text and when it came.
   double ended_at = -1;
@@ -771,7 +782,7 @@ struct Demo {
   // Ridden, he is the view's player (`DemoState::player`): his origin, his model left out, his
   // weapon; the stats are his already, as the server sent them.
   int recorder = -1;
-  bool recorder_watches = false;
+  float recorder_yaw = 0;  // the way he last faced on his feet, degrees: his body lies so
   double unmatched_since = -1;
   int64_t hidden = 0;  // records no client sees (the recorder's own data), skipped
   std::vector<HiddenBlock>* hidden_blocks = nullptr;  // where their blocks go (null: nowhere)
@@ -782,6 +793,7 @@ struct Demo {
   std::array<Q2View, 16> views;
   std::shared_ptr<void> q2_own_kick;  // its hit kick told apart (games/q2/client/q2_own_kick.hpp)
   int max_clients = 0;
+  bool recorder_watches = false;  // the recorder is a spectator
   bool framed = false;
   // Quake II format read off a live connection (games/q2/net/q2_client.hpp): the lines the server
   // stuffed (each with its newline; the reader appends, its owner takes them), the server's

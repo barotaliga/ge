@@ -38,6 +38,7 @@
 #include "shooters_edge/client/content/map_load.hpp"
 #include "shooters_edge/client/demos/demo_caption.hpp"
 #include "shooters_edge/client/demos/demo_highlights.hpp"
+#include "shooters_edge/client/demos/demo_players.hpp"
 #include "shooters_edge/client/demos/demo_scan.hpp"
 #include "shooters_edge/client/demos/demo_sound.hpp"
 #include "shooters_edge/client/demos/demo_voice.hpp"
@@ -224,7 +225,9 @@ void demo_placed(const DemoState& s, std::vector<Placed>& out, bool draw_own, fl
     p.scale = e.scale;
     for (int c = 0; c < 3; c++) p.colormod[c] = e.colormod[c];
     p.origin = e.origin;
-    p.angles = e.angles;
+    const int slot = entity - 1;  // the players come first
+    const int players = s.format == DemoFormat::single ? s.max_clients : int(s.players.size());
+    p.angles = slot >= 0 && slot < players ? player_turn(s, slot, e) : e.angles;
     p.death = e.death;
     if (entity == listener) p.alpha *= own_alpha;  // cam_chase's fade near a wall
     int carried = 0;

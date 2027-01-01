@@ -18,8 +18,11 @@
 #include "gpu_support.hpp"
 #include "render/bloom.hpp"
 #include "render/frame.hpp"
+#include "render/grade.hpp"
 #include "render/post.hpp"
 #include "render/sky.hpp"
+#include "render/ui_pass.hpp"
+#include "ui/draw.hpp"
 
 namespace {
 
@@ -193,6 +196,68 @@ TEST(the_grade_is_read_in_its_layout) {
   r::set_grade(d, s.plain, std::vector<float>(3));  // the wrong size: an error line, no change
   const ge::gpu::Image kept = draw(d, s, s.plain, false, out);
   CHECK(at(kept, 5, 5, 0) == at(swapped, 5, 5, 0));
+  CHECK(d.errors.load() == 0);
+}
+
+// A menu's test picture (ui/brightness.hpp) stands for the game's own pixels only if the 2D pass
+// puts a colour taken through the grade's table where the post pass puts it: on an 8-bit target
+// and on an HDR one, its white at the display's.
+TEST(a_colour_through_the_table_drawn_by_the_2d_pass_is_the_post_passes) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  std::vector<float> table = r::identity_grade();
+  r::apply_grade_knobs(table, {.gamma = 1.8});
+  for (const float white : {0.0f, 2.5f}) {
+    const auto format =
+        white > 0 ? wgpu::TextureFormat::RGBA16Float : wgpu::TextureFormat::RGBA8Unorm;
+    ge::gpu::PipelineSet& sets = s.pipelines;
+    r::Post post;
+    r::create_post(d, sets, post, s.layout, format);
+    r::UiPass ui;
+    r::create_ui_pass(d, sets, ui, format);
+    CHECK(sets.finish(d));
+    ge::gpu::Target out = ge::gpu::create_target(d, "test.out", kW, kH, format);
+    if (white > 0) {
+      out.hdr_white = ui.hdr_white = white;
+      r::set_post_hdr(d, post, white, 4);
+    }
+    const auto game = [&](const float colour[3]) {
+      fill(d, s, colour, 0);
+      return draw(d, s, post, false, out);
+    };
+    const float colour[3] = {0.05f, 0.01f, 0.002f};
+    r::set_grade(d, post, r::identity_grade());
+    const ge::gpu::Image before = game(colour);
+    r::set_grade(d, post, table);
+    const ge::gpu::Image after = game(colour);
+
+    float shown[3];
+    for (int c = 0; c < 3; ++c) shown[c] = static_cast<float>(at(before, 5, 5, c)) / 255.0f;
+    r::grade_through(table, shown);
+    ge::ui::DrawList list;
+    list.begin(static_cast<int>(kW), static_cast<int>(kH));
+    ge::ui::Box box;
+    box.rect = {0, 0, kW, kH};
+    box.fill = ge::ui::solid({shown[0], shown[1], shown[2], 1});
+    list.box(box);
+    s.rec.begin_frame(d);
+    r::prepare_ui(d, ui, list, kW, kH);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    r::encode_ui(ui, sets, s.rec, e, out.view);
+    s.rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    s.rec.after_submit(d);
+    const ge::gpu::Image menu = ge::gpu::read_now(d, out);
+    CHECK(at(after, 5, 5, 0) > at(before, 5, 5, 0) + 20);  // the table did brighten it
+    for (int k = 0; k < 3; ++k) {
+      // Half a level of each picture's rounding, made steeper by the gamma near black.
+      CHECK(std::abs(at(menu, 5, 5, k) - at(after, 5, 5, k)) <= 3);
+    }
+  }
   CHECK(d.errors.load() == 0);
 }
 

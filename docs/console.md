@@ -866,6 +866,16 @@ own look. A game that uses none of them keeps the menu it had.
   in sight until its page closes. The page that shows results sets `Page::searched` off.
 - **Size** (`menu_size.hpp`). The slab view takes it in `MenuStyle::size`; a game that draws its own
   pages asks `menu_space` for the pixels in a unit and the units it has.
+- **A word for one value of a slider.** `Item::word` stands in the number's place while the value is
+  `Item::word_at` (0 unless said): a slider whose 0 switches the thing off says "Off", not "0%".
+  `item_value` gives it, so a game that draws its own rows by it has nothing to do.
+- **A picture drawn live.** `Item::paints` draws in the picture's place beside the column while the row
+  has the focus, each frame, so it can answer the row's slider.
+- **Brightness** (`brightness.hpp`). `brightness_row` makes the brightness slider show a test picture
+  (marks a little lighter than black, marks a little darker than white, a grey scale, a dim passage)
+  and the line that says what should just be seen; with a word it dims the row instead, for a look
+  that holds the brightness. The game hands in what its renderer makes of a colour now
+  (`docs/rendering.md` § Post); `draw_brightness` draws the picture for a game with its own pages.
 - **The settings** (`MenuOptions::bind`, `menu_options.hpp`):
 
 | Name | Default | What it does |

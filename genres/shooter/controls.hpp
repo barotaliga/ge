@@ -135,6 +135,10 @@ struct Controls {
   // whole. `parts_read_ns` is the last read's time on the console's steady clock.
   bool held_parts = false;
   int64_t parts_read_ns = 0;
+  // A frame PLAYED BACK (recorded controls): when its keys were fed, on that clock, and how long
+  // the frame was as recorded, which its shares are of however long it takes here. 0: a live frame.
+  int64_t played_at_ns = 0, played_long_ns = 0;
+  std::array<bool, 10> parts_down{};  // which of those keys the last read found held
   // m_filter, m_accel and its kin, m_raw (mouse_feel.hpp); the filter's memory changes as the
   // view turns, so it is the one part a turn writes.
   mutable MouseFeel mouse;

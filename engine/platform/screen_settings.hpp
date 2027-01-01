@@ -18,6 +18,7 @@
 // ge:summary The chosen screen: planned on the displays there are, tried before it is kept
 // ge:keywords screen-settings vid_resolution vid_try vid_keep vid_back vid_modes trial revert
 // ge:keywords keep-settings display-unplugged hot-plug fallback plan_full follow_screen
+// ge:keywords screen_settling mode-change freeze frozen-picture hitch
 // ge:keywords try_screen keep_screen undo_screen window_desk refresh-rate resolution
 // ge:skill platform ui
 // ge:test tests/platform_screen_settings_test.cpp
@@ -65,6 +66,7 @@ struct ScreenState {
   uint64_t until_ns = 0;
   bool going_back = false;  // a trial ended unkept: the window's size before it is due
   int was_width = 0, was_height = 0;
+  uint64_t changed_ns = 0;  // when full screen, its mode or the displays last changed; 0: never
 };
 
 // How the screen is covered: `display` for `set_fullscreen`, and its mode, or its own.
@@ -92,6 +94,12 @@ ScreenWant screen_wanted(WindowCvars& w, uint64_t now_ns);
 // Whether the window covers the screen now, a choice on trial too (`vid_fullscreen` says only
 // what was kept).
 bool covers_screen(const WindowCvars& w);
+
+// Whether the picture stands still because the screen is changing: entering, leaving or changing a
+// full-screen mode holds the frames back for a second or more, and so does a display coming or
+// going. What reports a frozen picture leaves these seconds out.
+inline constexpr double kSettleSeconds = 3;
+bool screen_settling(const WindowCvars& w, uint64_t now_ns);
 
 // Once a frame, by `follow_window_cvars`: the displays read again when one came or went, and the
 // window told what changed.
