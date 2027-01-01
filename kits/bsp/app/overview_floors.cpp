@@ -127,7 +127,8 @@ void see_under_beams(ov::Floors& floors, const std::vector<float>& under,
 
 }  // namespace
 
-ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss, bool under_beams) {
+ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss, bool under_beams,
+                           float ceiling) {
   ov::Floors floors = ov::empty_floors(fr, ss);
   // Each column's second highest floor, kept only to look under a beam.
   std::vector<float> under, under_rgb;
@@ -153,6 +154,7 @@ ov::Floors overview_floors(const Scene& scene, const ov::Frame& fr, int ss, bool
       tri.y[c] = double(fr.py(tri.corner[c]->pos[2] * to_m)) * ss;
       tri.height[c] = tri.corner[c]->pos[1] * to_m;
     }
+    if (std::min({tri.height[0], tri.height[1], tri.height[2]}) > ceiling) continue;
     tri.twice_area = (tri.x[1] - tri.x[0]) * (tri.y[2] - tri.y[0]) -
                      (tri.x[2] - tri.x[0]) * (tri.y[1] - tri.y[0]);
     if (std::fabs(tri.twice_area) < 1e-9) continue;

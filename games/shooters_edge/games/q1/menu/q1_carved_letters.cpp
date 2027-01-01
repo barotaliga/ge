@@ -1,17 +1,26 @@
-// The menu's carved letters cut one by one from the pack's strips (q1_carved_letters.hpp).
+// The menu's carved letters cut one by one from the pack's strips (q1_carved_letters.hpp). All of
+// it is done on the pack's own pixels; a letter for an enhanced set is then drawn large by its
+// outline (classic/letters_relief.hpp), and set in its other size from that large drawing.
 //
-// ge:summary Cuts the carved letters out of the strips by their own pixels, and measures words
-// ge:keywords menu classic carved-letters letter-pictures strips speck connected-parts
+// ge:summary Cuts the carved letters out of the strips, draws the missing ones, traces them large
+// ge:keywords menu classic carved-letters letter-pictures strips speck connected-parts rim traced
+// ge:keywords drawn-letters patina copper relief
 // ge:skill ui
-// ge:test tests/shooters_edge_menu_test.cpp
+// ge:test tests/shooters_edge_menu_pages_test.cpp
 #include "shooters_edge/games/q1/menu/q1_carved_letters.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <initializer_list>
 #include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
+
+#include "shooters_edge/classic/letters_relief.hpp"
+#include "shooters_edge/games/q1/menu/q1_copper_letters.hpp"
 
 namespace shooters_edge::menu {
 
@@ -23,6 +32,7 @@ namespace ui = ge::ui;
 constexpr uint64_t kStripPrint = 0xb378b8eec94a7f36ULL;
 // A part of a piece smaller than this (pixels at the pack's own size) is a speck of a neighbour.
 constexpr int kSpeck = 6;
+constexpr int kLine = static_cast<int>(kCarvedLine);
 
 // The spacing, measured between the inks of the strips' own words: 1 px between letters (39 of
 // the strips' 46 gaps; the rest 2), and a word's space 5 px before a round capital ("New Game":
@@ -35,33 +45,27 @@ bool round_left(char c) {
 // A piece of a letter: the box x0..x1, y0..y1 (classic px, inclusive) of `picture`, set at `dx`
 // from the letter's left and with the box's top on row `top` of the line. The strips' first band
 // (`mainmenu`'s and `sp_menu`'s top row of words) sits a pixel higher than the others, so a piece
-// from it is set a row lower than its place in the band. A leaning piece keeps, on its box's row
-// j, only the columns from `lean` * j on: the cut between two letters whose diagonals lie side by
-// side (the A and the v of Save, the a and the y of Player).
+// from it is set a row lower than its place in the band. A piece that is `alone` keeps only the
+// largest part of the box that no rim parts, with its rim: a letter whose diagonal lies along its
+// neighbour's (the v of Save).
 struct Piece {
   std::string_view picture;
   int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   int dx = 0, top = 0;
-  float lean = 0;
+  bool alone = false;
 };
 struct Letter {
   char c;
   std::span<const Piece> pieces;
 };
 
-constexpr Piece kQ[] = {{"mainmenu", 0, 80, 22, 103, 0, 0}};  // Quit's Q, its tail to row 23
-constexpr Piece kU[] = {{"mainmenu", 23, 83, 41, 95, 0, 3}};  // Quit's u
-constexpr Piece kI[] = {{"mainmenu", 43, 83, 50, 95, 0, 3}};  // Quit's i
-// Player's a from its apex's broad row: its point would stand a pixel above every flat top.
-constexpr Piece kA[] = {{"mainmenu", 151, 3, 167, 14, 0, 4}};
+constexpr Piece kQ[] = {{"mainmenu", 0, 80, 22, 103, 0, 0}};    // Quit's Q, its tail to row 23
+constexpr Piece kU[] = {{"mainmenu", 23, 83, 41, 95, 0, 3}};    // Quit's u
+constexpr Piece kI[] = {{"mainmenu", 43, 83, 50, 95, 0, 3}};    // Quit's i
+constexpr Piece kA[] = {{"mp_menu", 70, 1, 90, 14, 0, 2}};      // the a of "Join a Game", by itself
 constexpr Piece kE[] = {{"mainmenu", 153, 63, 169, 75, 0, 3}};  // Ordering's e
-// The k: Player's r stem, Player's y right arm against it (short of the e's stem beside it), the
-// r's leg under the arm.
-constexpr Piece kK[] = {{"mainmenu", 199, 2, 208, 14, 0, 3},
-                        {"mainmenu", 176, 2, 182, 9, 9, 3},
-                        {"mainmenu", 211, 9, 220, 14, 9, 10}};
-constexpr Piece kS[] = {{"mainmenu", 1, 0, 20, 19, 0, 1}};    // Single's S
-constexpr Piece kL[] = {{"mainmenu", 40, 60, 56, 79, 0, 0}};  // Help's l
+constexpr Piece kS[] = {{"mainmenu", 1, 0, 20, 19, 0, 1}};      // Single's S
+constexpr Piece kL[] = {{"mainmenu", 40, 60, 56, 79, 0, 0}};    // Help's l
 // The c: the left half of Options' o and the ends of its right half's top and foot, open between.
 constexpr Piece kC[] = {{"mainmenu", 67, 40, 77, 59, 0, 0},
                         {"mainmenu", 78, 43, 83, 45, 11, 3},
@@ -84,22 +88,22 @@ constexpr Piece kCapN[] = {{"sp_menu", 1, 0, 21, 19, 0, 1}};      // New's N
 constexpr Piece kCapL[] = {{"sp_menu", 2, 20, 20, 39, 0, 0}};     // Load's L
 constexpr Piece kCapJ[] = {{"mp_menu", 3, 0, 12, 19, 0, 1}};      // Join's J, its foot to row 19
 // And the other small capitals.
-constexpr Piece kN[] = {{"mainmenu", 88, 40, 105, 59, 0, 0}};    // Options' n
-constexpr Piece kGs[] = {{"mainmenu", 219, 60, 237, 79, 0, 0}};  // Ordering's g, its tail to 19
-constexpr Piece kR[] = {{"mainmenu", 114, 60, 133, 79, 0, 0}};   // Ordering's r
-constexpr Piece kP[] = {{"mainmenu", 86, 20, 104, 39, 0, 0}};    // Multiplayer's p
-constexpr Piece kDs[] = {{"mainmenu", 134, 60, 152, 79, 0, 0}};  // Ordering's d
-constexpr Piece kW[] = {{"sp_menu", 39, 0, 65, 19, 0, 1}};       // New's w
-// Save's v and Player's y, each cut from the a beside it along the a's leg.
-constexpr Piece kV[] = {{"sp_menu", 28, 40, 49, 59, 0, 0, 0.7F}};
-constexpr Piece kY[] = {{"mainmenu", 163, 0, 181, 19, 0, 1, 0.45F}};
+constexpr Piece kN[] = {{"mainmenu", 88, 40, 105, 59, 0, 0}};      // Options' n
+constexpr Piece kGs[] = {{"mainmenu", 219, 60, 237, 79, 0, 0}};    // Ordering's g, its tail to 19
+constexpr Piece kR[] = {{"mainmenu", 114, 60, 133, 79, 0, 0}};     // Ordering's r
+constexpr Piece kP[] = {{"mainmenu", 86, 20, 104, 39, 0, 0}};      // Multiplayer's p
+constexpr Piece kDs[] = {{"mainmenu", 134, 60, 152, 79, 0, 0}};    // Ordering's d
+constexpr Piece kW[] = {{"sp_menu", 38, 0, 65, 19, 0, 1}};         // New's w
+constexpr Piece kV[] = {{"sp_menu", 30, 40, 50, 59, 0, 0, true}};  // Save's v
+// Player's y, from the column its foot shares with the a's.
+constexpr Piece kY[] = {{"mainmenu", 168, 0, 181, 19, 0, 1}};
 
 constexpr Letter kLetters[] = {{'Q', kQ},    {'u', kU},    {'i', kI},    {'a', kA},    {'e', kE},
-                               {'k', kK},    {'S', kS},    {'l', kL},    {'c', kC},    {'t', kT},
-                               {'o', kO},    {'s', kSs},   {'G', kG},    {'m', kM},    {'D', kD},
-                               {'M', kCapM}, {'H', kCapH}, {'O', kCapO}, {'P', kCapP}, {'N', kCapN},
-                               {'L', kCapL}, {'J', kCapJ}, {'n', kN},    {'g', kGs},   {'r', kR},
-                               {'p', kP},    {'d', kDs},   {'w', kW},    {'v', kV},    {'y', kY}};
+                               {'S', kS},    {'l', kL},    {'c', kC},    {'t', kT},    {'o', kO},
+                               {'s', kSs},   {'G', kG},    {'m', kM},    {'D', kD},    {'M', kCapM},
+                               {'H', kCapH}, {'O', kCapO}, {'P', kCapP}, {'N', kCapN}, {'L', kCapL},
+                               {'J', kCapJ}, {'n', kN},    {'g', kGs},   {'r', kR},    {'p', kP},
+                               {'d', kDs},   {'w', kW},    {'v', kV},    {'y', kY}};
 
 // The letters the strips hold in one size only, made from the other size: a small capital grown
 // into its capital (three rows and 15 % of its columns more), a capital shrunk into its small
@@ -111,132 +115,269 @@ struct Sized {
   bool grow;
 };
 constexpr Sized kSized[] = {
-    {'A', 'a', true}, {'C', 'c', true},  {'E', 'e', true},  {'I', 'i', true}, {'K', 'k', true},
-    {'R', 'r', true}, {'T', 't', true},  {'U', 'u', true},  {'V', 'v', true}, {'W', 'w', true},
-    {'Y', 'y', true}, {'h', 'H', false}, {'j', 'J', false}, {'q', 'Q', false}};
+    {'A', 'a', true},  {'B', 'b', true},  {'C', 'c', true}, {'E', 'e', true}, {'F', 'f', true},
+    {'I', 'i', true},  {'K', 'k', true},  {'R', 'r', true}, {'T', 't', true}, {'U', 'u', true},
+    {'V', 'v', true},  {'W', 'w', true},  {'X', 'x', true}, {'Y', 'y', true}, {'Z', 'z', true},
+    {'h', 'H', false}, {'j', 'J', false}, {'q', 'Q', false}};
 
-// Copies the parts of `src`'s box that are no speck onto `dst` at (x, y), px.
-void put_piece(const ui::Image& src, int bx, int by, int bw, int bh, int d, float lean,
-               ui::Image& dst, int x, int y) {
-  std::vector<int> label(static_cast<size_t>(bw) * static_cast<size_t>(bh), 0);
-  const auto solid = [&](int i, int j) {
-    return src.rgba[(static_cast<size_t>(by + j) * static_cast<size_t>(src.width) +
-                     static_cast<size_t>(bx + i)) *
-                        4 +
-                    3] > 0;
-  };
-  const auto at = [bw](int i, int j) {
-    return static_cast<size_t>(j) * static_cast<size_t>(bw) + static_cast<size_t>(i);
-  };
-  std::vector<int> sizes(1, 0);
+// THE LETTERS THE STRIPS LACK IN BOTH SIZES, our own drawings in the strips' manner: broad stems
+// and falling strokes, thin rising ones, serifs a row thick, a stem parted from its bowl. Eleven
+// rows, the small capitals' faces (rows 4 to 14 of the line); their colours come from the strips.
+struct Drawn {
+  char c;
+  std::array<std::string_view, 11> rows;
+};
+constexpr Drawn kDrawn[] = {
+    {'b',
+     {"###########....", ".#####...####..", ".#####....####.", ".#####...####..", ".#####.####....",
+      ".#####...####..", ".#####....####.", ".#####.....####", ".#####....####.", ".#####...####..",
+      "###########...."}},
+    {'k',
+     {"#######...#####", ".#####.....##..", ".#####....##...", ".#####...##....", ".#####..##.....",
+      ".#####.####....", ".#####.#####...", ".#####...####..", ".#####....####.", ".#####.....####",
+      "#######.....####"}},
+    {'x',
+     {"#######..#####", ".#####....##..", "..####...##...", "...####.##....", "....#####.....",
+      ".....####.....", "....#.####....", "...##..####...", "..##...#####..", ".###....#####.",
+      "#####..#######"}},
+    {'z',
+     {".############", ".###....####.", ".#.....####..", "......####...", ".....####....",
+      "....####.....", "...####......", "..####.....#.", ".####.....##.", "####.....###.",
+      "############."}},
+};
+
+// --- A letter at the pack's own pixels ---
+
+size_t offset(const ui::Image& img, int x, int y) {
+  return (static_cast<size_t>(y) * static_cast<size_t>(img.width) + static_cast<size_t>(x)) * 4;
+}
+uint8_t* px(ui::Image& img, int x, int y) { return &img.rgba[offset(img, x, y)]; }
+const uint8_t* px(const ui::Image& img, int x, int y) { return &img.rgba[offset(img, x, y)]; }
+bool seen(const ui::Image& img, int x, int y) {
+  return x >= 0 && y >= 0 && x < img.width && y < img.height && px(img, x, y)[3] != 0;
+}
+float light(const uint8_t* c) {
+  return 0.3f * static_cast<float>(c[0]) + 0.6f * static_cast<float>(c[1]) +
+         0.1f * static_cast<float>(c[2]);
+}
+
+// The rim round every letter is one colour, darker than any of the metal.
+constexpr std::array<uint8_t, 4> kRim = {35, 19, 7, 255};
+constexpr float kRimLight = 24;
+bool metal(const ui::Image& img, int x, int y) {
+  return seen(img, x, y) && light(px(img, x, y)) >= kRimLight;
+}
+// A face or a highlight, never the shade a letter's side runs out in.
+constexpr float kFaceLight = 60;
+// That shade's own lightness ends here.
+constexpr float kShade = 26;
+
+// A clear letter `w` px wide on the carved line.
+ui::Image blank(int w) {
+  ui::Image out;
+  out.width = w;
+  out.height = kLine;
+  out.rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(kLine) * 4, 0);
+  return out;
+}
+
+void copy_px(const ui::Image& from, int x, int y, ui::Image& to, int tx, int ty) {
+  if (tx >= 0 && ty >= 0 && tx < to.width && ty < to.height)
+    std::copy_n(px(from, x, y), 4, px(to, tx, ty));
+}
+
+// The 4-connected parts of what `in` holds of `img`: each pixel's part (0 none), and their sizes.
+template <typename In>
+std::vector<int> parts(const ui::Image& img, In in, std::vector<int>* sizes) {
+  std::vector<int> label(static_cast<size_t>(img.width) * static_cast<size_t>(img.height), 0);
+  const auto at = [&](int x, int y) -> int& { return label[offset(img, x, y) / 4]; };
+  sizes->assign(1, 0);
   std::vector<std::pair<int, int>> stack;
-  for (int j = 0; j < bh; j++)
-    for (int i = 0; i < bw; i++) {
-      if (!solid(i, j) || label[at(i, j)] != 0) continue;
-      const int n = static_cast<int>(sizes.size());
-      sizes.push_back(0);
-      stack.assign(1, {i, j});
-      label[at(i, j)] = n;
+  for (int y = 0; y < img.height; y++)
+    for (int x = 0; x < img.width; x++) {
+      if (!in(x, y) || at(x, y) != 0) continue;
+      const int n = static_cast<int>(sizes->size());
+      sizes->push_back(0);
+      stack.assign(1, {x, y});
+      at(x, y) = n;
       while (!stack.empty()) {
         const auto [a, b] = stack.back();
         stack.pop_back();
-        sizes[static_cast<size_t>(n)]++;
-        const int next[4][2] = {{a + 1, b}, {a - 1, b}, {a, b + 1}, {a, b - 1}};
-        for (const auto& [e, f] : next) {
-          if (e < 0 || f < 0 || e >= bw || f >= bh || !solid(e, f)) continue;
-          int& l = label[at(e, f)];
-          if (l != 0) continue;
-          l = n;
+        (*sizes)[static_cast<size_t>(n)]++;
+        for (const auto& [e, f] :
+             {std::pair{a + 1, b}, std::pair{a - 1, b}, std::pair{a, b + 1}, std::pair{a, b - 1}}) {
+          if (e < 0 || f < 0 || e >= img.width || f >= img.height || !in(e, f) || at(e, f) != 0)
+            continue;
+          at(e, f) = n;
           stack.push_back({e, f});
         }
       }
     }
-  for (int j = 0; j < bh; j++)
-    for (int i = 0; i < bw; i++) {
-      const int l = label[at(i, j)];
-      if (l == 0 || sizes[static_cast<size_t>(l)] < kSpeck * d * d) continue;
-      if (const int ci = i / d, cj = j / d; static_cast<float>(ci) < lean * static_cast<float>(cj))
-        continue;
-      const int tx = x + i, ty = y + j;
-      if (tx < 0 || ty < 0 || tx >= dst.width || ty >= dst.height) continue;
-      const size_t from = (static_cast<size_t>(by + j) * static_cast<size_t>(src.width) +
-                           static_cast<size_t>(bx + i)) *
-                          4;
-      const size_t to =
-          (static_cast<size_t>(ty) * static_cast<size_t>(dst.width) + static_cast<size_t>(tx)) * 4;
-      std::copy_n(src.rgba.begin() + static_cast<std::ptrdiff_t>(from), 4,
-                  dst.rgba.begin() + static_cast<std::ptrdiff_t>(to));
+  return label;
+}
+
+// The piece cut out of its picture as a picture of its box; empty when the picture is too small.
+ui::Image piece_of(const ClassicArt& pack, const Piece& p) {
+  const ui::Image* src = pack.find(p.picture);
+  if (src == nullptr || p.x1 >= src->width || p.y1 >= src->height) return {};
+  ui::Image box;
+  box.width = p.x1 - p.x0 + 1;
+  box.height = p.y1 - p.y0 + 1;
+  box.rgba.resize(static_cast<size_t>(box.width) * static_cast<size_t>(box.height) * 4);
+  for (int y = 0; y < box.height; y++)
+    for (int x = 0; x < box.width; x++) copy_px(*src, p.x0 + x, p.y0 + y, box, x, y);
+  const auto drop = [&](const std::vector<int>& label, auto gone) {
+    for (size_t i = 0; i < label.size(); i++)
+      if (label[i] != 0 && gone(label[i])) box.rgba[i * 4 + 3] = 0;
+  };
+  std::vector<int> sizes;
+  if (p.alone) {
+    const auto label = parts(box, [&](int x, int y) { return metal(box, x, y); }, &sizes);
+    const auto most = std::max_element(sizes.begin(), sizes.end()) - sizes.begin();
+    drop(label, [&](int n) { return n != static_cast<int>(most); });
+  }
+  const auto label = parts(box, [&](int x, int y) { return seen(box, x, y); }, &sizes);
+  drop(label, [&](int n) { return sizes[static_cast<size_t>(n)] < kSpeck; });
+  return box;
+}
+
+// The rim made whole: what a cut left of a neighbour's (a rim with none of the letter's metal
+// beside it) goes, and a face that a cut left open to what is behind gets its own.
+void close_rim(ui::Image& img) {
+  const ui::Image was = img;
+  for (int y = 0; y < img.height; y++)
+    for (int x = 0; x < img.width; x++) {
+      if (metal(was, x, y)) continue;
+      bool beside = false, open = false;
+      for (int b = -1; b <= 1; b++)
+        for (int a = -1; a <= 1; a++) {
+          if (!metal(was, x + a, y + b)) continue;
+          beside = true;
+          open = open || ((a == 0 || b == 0) && light(px(was, x + a, y + b)) >= kFaceLight);
+        }
+      if (seen(was, x, y) && !beside) px(img, x, y)[3] = 0;
+      if (!seen(was, x, y) && open) std::copy_n(kRim.begin(), 4, px(img, x, y));
     }
 }
 
-// The letter cut from `art`'s strips and trimmed to its own columns; empty when a piece's
-// picture is missing or too small.
-ui::Image cut(const ClassicArt& art, const Letter& letter) {
-  const int d = std::max(1, static_cast<int>(art.density));
-  int wide = 0;
-  for (const Piece& p : letter.pieces) wide = std::max(wide, p.dx + p.x1 - p.x0 + 1);
-  ui::Image canvas;
-  canvas.width = wide * d;
-  canvas.height = static_cast<int>(kCarvedLine) * d;
-  canvas.rgba.assign(static_cast<size_t>(canvas.width) * static_cast<size_t>(canvas.height) * 4, 0);
-  for (const Piece& p : letter.pieces) {
-    const ui::Image* src = art.find(p.picture);
-    if (src == nullptr || (p.x1 + 1) * d > src->width || (p.y1 + 1) * d > src->height) return {};
-    put_piece(*src, p.x0 * d, p.y0 * d, (p.x1 - p.x0 + 1) * d, (p.y1 - p.y0 + 1) * d, d, p.lean,
-              canvas, p.dx * d, p.top * d);
-  }
-  // Trimmed to the columns the letter fills, in whole classic px.
-  int left = canvas.width, right = -1;
-  for (int y = 0; y < canvas.height; y++)
-    for (int x = 0; x < canvas.width; x++)
-      if (canvas.rgba[(static_cast<size_t>(y) * static_cast<size_t>(canvas.width) +
-                       static_cast<size_t>(x)) *
-                          4 +
-                      3] > 0) {
+// The letter trimmed to the columns it fills; empty when it fills none.
+ui::Image trim(const ui::Image& img) {
+  int left = img.width, right = -1;
+  for (int y = 0; y < img.height; y++)
+    for (int x = 0; x < img.width; x++)
+      if (seen(img, x, y)) {
         left = std::min(left, x);
         right = std::max(right, x);
       }
   if (right < 0) return {};
-  left = left / d * d;
-  right = (right / d + 1) * d;
-  ui::Image out;
-  out.width = right - left;
-  out.height = canvas.height;
-  out.rgba.resize(static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4);
-  for (int y = 0; y < out.height; y++)
-    std::copy_n(
-        canvas.rgba.begin() + static_cast<std::ptrdiff_t>(
-                                  (static_cast<size_t>(y) * static_cast<size_t>(canvas.width) +
-                                   static_cast<size_t>(left)) *
-                                  4),
-        static_cast<size_t>(out.width) * 4,
-        out.rgba.begin() + static_cast<std::ptrdiff_t>(static_cast<size_t>(y) *
-                                                       static_cast<size_t>(out.width) * 4));
+  ui::Image out = blank(right - left + 1);
+  for (int y = 0; y < img.height; y++)
+    for (int x = left; x <= right; x++) copy_px(img, x, y, out, x - left, y);
+  return out;
+}
+
+// The letter cut from the pack's strips; empty when a piece's picture is missing or too small.
+ui::Image cut(const ClassicArt& pack, const Letter& letter) {
+  int wide = 0;
+  for (const Piece& p : letter.pieces) wide = std::max(wide, p.dx + p.x1 - p.x0 + 1);
+  ui::Image canvas = blank(wide + 2);  // a column each side for a rim the cut lost
+  for (const Piece& p : letter.pieces) {
+    const ui::Image box = piece_of(pack, p);
+    if (box.empty()) return {};
+    for (int y = 0; y < box.height; y++)
+      for (int x = 0; x < box.width; x++)
+        if (seen(box, x, y)) copy_px(box, x, y, canvas, 1 + p.dx + x, p.top + y);
+  }
+  close_rim(canvas);
+  return trim(canvas);
+}
+
+// The f: the e down to its middle bar (row 10), the i's stem and foot under it.
+ui::Image make_f(const ui::Image& e, const ui::Image& i) {
+  ui::Image out = e;
+  for (int y = 11; y < out.height; y++)
+    for (int x = 0; x < out.width; x++) {
+      px(out, x, y)[3] = 0;
+      if (x < i.width) copy_px(i, x, y, out, x, y);
+    }
+  close_rim(out);
+  return trim(out);
+}
+
+// --- The metal's colours ---
+
+// Copper is half again as red as it is green; the rest of a letter is the patina on it.
+bool patina(const uint8_t* c) { return 2 * c[0] < 3 * c[1]; }
+
+// A drawn letter in the copper, lit as the strips' letters are: from above, a little from the
+// left; its top and its foot catch the light, the underside of a stroke is dark.
+ui::Image draw_letter(const Drawn& d, const ge::classic::MetalRamp& copper) {
+  constexpr int kTop = 4, kRows = 11;
+  size_t wide = 0;
+  for (const std::string_view row : d.rows) wide = std::max(wide, row.size());
+  const auto in = [&](int x, int y) {
+    return y >= 0 && y < kRows && x >= 0 && x < static_cast<int>(d.rows[size_t(y)].size()) &&
+           d.rows[size_t(y)][size_t(x)] == '#';
+  };
+  ui::Image out = blank(static_cast<int>(wide) + 2);
+  for (int y = 0; y < kRows; y++)
+    for (int x = 0; x < static_cast<int>(wide); x++) {
+      if (!in(x, y)) continue;
+      float up = 0, side = 0;  // which way what is open lies
+      for (int b = -1; b <= 1; b++)
+        for (int a = -1; a <= 1; a++)
+          if (!in(x + a, y + b)) up -= static_cast<float>(b), side += static_cast<float>(a);
+      const float far = std::sqrt(up * up + side * side);
+      float step = 6.5f;
+      if (far > 0) step += (4.5f * up - 1.5f * side) / far;
+      if (y == 0) step = 13;
+      if (y == kRows - 1) step = 11;
+      const std::array<float, 3> c = copper.at(8 * step + 4);
+      uint8_t* to = px(out, x + 1, y + kTop);
+      for (size_t k = 0; k < 3; k++) to[k] = static_cast<uint8_t>(std::lround(c[k]));
+      to[3] = 255;
+    }
+  close_rim(out);
+  return trim(out);
+}
+
+// The letter with its patina rubbed off: each stained pixel the mean of the copper round it. Large,
+// the stains of a pixel each would be blots.
+ui::Image polished(const ui::Image& img) {
+  ui::Image out = img;
+  for (int y = 0; y < img.height; y++)
+    for (int x = 0; x < img.width; x++) {
+      if (!metal(img, x, y) || !patina(px(img, x, y))) continue;
+      std::array<float, 4> sum{};
+      for (int r = 1; r <= 3 && sum[3] <= 0; r++)
+        for (int b = -r; b <= r; b++)
+          for (int a = -r; a <= r; a++) {
+            if (!metal(img, x + a, y + b) || patina(px(img, x + a, y + b))) continue;
+            for (size_t k = 0; k < 3; k++) sum[k] += static_cast<float>(px(img, x + a, y + b)[k]);
+            sum[3] += 1;
+          }
+      if (sum[3] > 0)
+        for (size_t k = 0; k < 3; k++) px(out, x, y)[k] = static_cast<uint8_t>(sum[k] / sum[3]);
+    }
   return out;
 }
 
 // --- The letters made from the other size ---
 
-// The lines (rows, or columns when `cols`) of `ink` (w by h) to double or drop: `k` of the lines lo
-// to hi - 1, each the one most like the line after it, then the nearest the middle, never two
-// side by side.
-std::vector<int> alike_lines(const std::vector<uint8_t>& ink, int w, int h, bool cols, int lo,
-                             int hi, int k) {
+// The lines (rows, or columns when `cols`) of `img` to double or drop: `k` of the lines lo to
+// hi - 1, each the one most like the line after it, then the nearest the middle, never two side by
+// side.
+std::vector<int> alike_lines(const ui::Image& img, bool cols, int lo, int hi, int k) {
   struct Line {
     int cost;
     float off;
     int at;
   };
-  const int len = cols ? h : w;
-  const auto ink_at = [&](int line, int t) {
-    return cols
-               ? ink[(static_cast<size_t>(t) * static_cast<size_t>(w) + static_cast<size_t>(line))]
-               : ink[(static_cast<size_t>(line) * static_cast<size_t>(w) + static_cast<size_t>(t))];
-  };
+  const auto ink = [&](int line, int t) { return cols ? seen(img, line, t) : seen(img, t, line); };
   std::vector<Line> lines;
   for (int i = lo; i < hi; i++) {
     int cost = 0;
-    for (int t = 0; t < len; t++) cost += ink_at(i, t) != ink_at(i + 1, t) ? 1 : 0;
+    for (int t = 0; t < (cols ? img.height : img.width); t++) cost += ink(i, t) != ink(i + 1, t);
     lines.push_back({cost, std::abs(static_cast<float>(i) - static_cast<float>(lo + hi) / 2), i});
   }
   std::sort(lines.begin(), lines.end(), [](const Line& a, const Line& b) {
@@ -253,243 +394,144 @@ std::vector<int> alike_lines(const std::vector<uint8_t>& ink, int w, int h, bool
   return out;
 }
 
-// `img` (density `d`) as its ink at classic px, w by h.
-std::vector<uint8_t> ink_of(const ui::Image& img, int d, int* w, int* h) {
-  *w = img.width / d;
-  *h = img.height / d;
-  std::vector<uint8_t> ink(static_cast<size_t>(*w) * static_cast<size_t>(*h));
-  for (int y = 0; y < *h; y++)
-    for (int x = 0; x < *w; x++)
-      ink[(static_cast<size_t>(y) * static_cast<size_t>(*w) + static_cast<size_t>(x))] =
-          img.rgba[((static_cast<size_t>(y) * static_cast<size_t>(d)) *
-                        static_cast<size_t>(img.width) +
-                    (static_cast<size_t>(x) * static_cast<size_t>(d))) *
-                       4 +
-                   3] != 0
-              ? 1
-              : 0;
-  return ink;
+// The rows 0 .. n - 1 (or columns) with the lines of `lines` doubled, or dropped.
+std::vector<int> relined(int from, int to, const std::vector<int>& lines, bool grow) {
+  std::vector<int> out;
+  for (int i = from; i <= to; i++) {
+    const bool has = std::find(lines.begin(), lines.end(), i) != lines.end();
+    if (grow || !has) out.push_back(i);
+    if (grow && has) out.push_back(i);
+  }
+  return out;
+}
+
+// The rows a letter fills, first and last; {0, -1} when none.
+std::pair<int, int> rows_of(const ui::Image& img) {
+  int first = img.height, last = -1;
+  for (int y = 0; y < img.height; y++)
+    for (int x = 0; x < img.width; x++)
+      if (seen(img, x, y)) {
+        first = std::min(first, y);
+        last = std::max(last, y);
+      }
+  return last < 0 ? std::pair{0, -1} : std::pair{first, last};
 }
 
 // `img` grown into a capital or shrunk into a small capital (`kSized`): its body's rows from its
 // first, set so that its foot lands on the other size's foot line (15 to 16, or 16 to 15).
-ui::Image resize_letter(const ui::Image& img, int d, bool grow) {
-  int w = 0, h = 0;
-  const std::vector<uint8_t> ink = ink_of(img, d, &w, &h);
-  int first = h, last = -1;
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++)
-      if (ink[(static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x))] != 0) {
-        first = std::min(first, y);
-        last = std::max(last, y);
-      }
+ui::Image resize_letter(const ui::Image& img, bool grow) {
+  const auto [first, last] = rows_of(img);
   if (last < 0) return {};
-  const int foot = grow ? 15 : 16;
-  const std::vector<int> rows = alike_lines(ink, w, h, false, first + 3, foot - 3, 3);
+  const int w = img.width, foot = grow ? 15 : 16;
   const int k = grow ? (w * 15 + 50) / 100 : (w * 13 + 50) / 100;
-  const std::vector<int> cols = alike_lines(ink, w, h, true, 3, w - 4, k);
-  const auto has = [](const std::vector<int>& v, int i) {
-    return std::find(v.begin(), v.end(), i) != v.end();
-  };
-  std::vector<int> ys, xs;
-  for (int y = first; y <= last; y++) {
-    if (!grow && has(rows, y)) continue;
-    ys.push_back(y);
-    if (grow && has(rows, y)) ys.push_back(y);
-  }
-  for (int x = 0; x < w; x++) {
-    if (!grow && has(cols, x)) continue;
-    xs.push_back(x);
-    if (grow && has(cols, x)) xs.push_back(x);
-  }
+  const std::vector<int> ys =
+      relined(first, last, alike_lines(img, false, first + 3, foot - 3, 3), grow);
+  const std::vector<int> xs = relined(0, w - 1, alike_lines(img, true, 3, w - 4, k), grow);
   const int top = grow ? first - 2 : first + 2;
-  ui::Image out;
-  out.width = static_cast<int>(xs.size()) * d;
-  out.height = static_cast<int>(kCarvedLine) * d;
-  out.rgba.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4, 0);
-  for (size_t j = 0; j < ys.size(); j++) {
-    const int ty = top + static_cast<int>(j);
-    if (ty < 0 || ty >= static_cast<int>(kCarvedLine)) continue;
+  ui::Image out = blank(static_cast<int>(xs.size()));
+  for (size_t j = 0; j < ys.size(); j++)
     for (size_t i = 0; i < xs.size(); i++)
-      for (int b = 0; b < d; b++)
-        std::copy_n(
-            img.rgba.begin() + static_cast<std::ptrdiff_t>((static_cast<size_t>(ys[j] * d + b) *
-                                                                static_cast<size_t>(img.width) +
-                                                            static_cast<size_t>(xs[i] * d)) *
-                                                           4),
-            static_cast<size_t>(d) * 4,
-            out.rgba.begin() +
-                static_cast<std::ptrdiff_t>(
-                    ((static_cast<size_t>(ty) * static_cast<size_t>(d) + static_cast<size_t>(b)) *
-                         static_cast<size_t>(out.width) +
-                     i * static_cast<size_t>(d)) *
-                    4));
-  }
+      copy_px(img, xs[i], ys[j], out, static_cast<int>(i), top + static_cast<int>(j));
   return out;
 }
 
-// The F: the E down to its middle bar (rows to 12), the I's stem and foot under it (rows 13 on).
-ui::Image make_f(const ui::Image& e, const ui::Image& i, int d) {
-  ui::Image out = e;
-  const size_t row = static_cast<size_t>(out.width) * 4;
-  for (int y = 13 * d; y < out.height; y++) {
-    std::fill_n(out.rgba.begin() + static_cast<std::ptrdiff_t>(static_cast<size_t>(y) * row), row,
-                uint8_t{0});
-    const size_t n = static_cast<size_t>(std::min(out.width, i.width)) * 4;
-    std::copy_n(i.rgba.begin() + static_cast<std::ptrdiff_t>(static_cast<size_t>(y) *
-                                                             static_cast<size_t>(i.width) * 4),
-                n, out.rgba.begin() + static_cast<std::ptrdiff_t>(static_cast<size_t>(y) * row));
-  }
-  return out;
+// --- Drawn large ---
+
+// How light the copper is: its face at the middle, how much lighter at a letter's top than at its
+// foot, its grain (strokes of a brush, longer than wide, and blots), and an edge's light and dark.
+constexpr float kFace = 66, kFall = 22, kGrain = 13, kBlot = 13, kGold = 78, kShaded = 26;
+
+// Even noise in -1 .. 1 off a lattice `w` x `h` texels a cell.
+float grain(int x, int y, float w, float h, uint32_t seed) {
+  const auto at = [seed](int a, int b) {
+    uint32_t n = static_cast<uint32_t>(a) * 0x9e3779b1u ^ static_cast<uint32_t>(b) * 0x85ebca77u;
+    n = (n ^ seed) * 0xc2b2ae3du;
+    n = (n ^ (n >> 15)) * 0x27d4eb2fu;
+    return static_cast<float>((n >> 13) & 1023u) / 511.5f - 1;
+  };
+  const float fx = static_cast<float>(x) / w, fy = static_cast<float>(y) / h;
+  const int cx = static_cast<int>(fx), cy = static_cast<int>(fy);
+  const float u = fx - static_cast<float>(cx), v = fy - static_cast<float>(cy);
+  const float s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v);
+  return (at(cx, cy) * (1 - s) + at(cx + 1, cy) * s) * (1 - t) +
+         (at(cx, cy + 1) * (1 - s) + at(cx + 1, cy + 1) * s) * t;
 }
 
-// --- Letters pieced from others, a pack px at a time ---
-
-// A clear letter `w` px wide on the carved line.
-ui::Image blank(int w, int d) {
-  ui::Image out;
-  out.width = w * d;
-  out.height = static_cast<int>(kCarvedLine) * d;
-  out.rgba.assign(static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4, 0);
-  return out;
-}
-
-size_t offset(const ui::Image& img, int x, int y, int d) {
-  return (static_cast<size_t>(y) * static_cast<size_t>(d) * static_cast<size_t>(img.width) +
-          static_cast<size_t>(x) * static_cast<size_t>(d)) *
-         4;
-}
-
-// Pack px (x, y) of `src` copied to (tx, ty) of `dst`, every row of its d by d block.
-void copy_px(const ui::Image& src, int x, int y, ui::Image& dst, int tx, int ty, int d) {
-  for (int b = 0; b < d; b++)
-    std::copy_n(
-        src.rgba.begin() +
-            static_cast<std::ptrdiff_t>(
-                offset(src, x, y, d) + static_cast<size_t>(b) * static_cast<size_t>(src.width) * 4),
-        static_cast<size_t>(d) * 4,
-        dst.rgba.begin() + static_cast<std::ptrdiff_t>(offset(dst, tx, ty, d) +
-                                                       static_cast<size_t>(b) *
-                                                           static_cast<size_t>(dst.width) * 4));
-}
-
-// `src`'s pack px laid over `dst` at (dx, dy), where `keep` says so; where both have ink the
-// brighter wins, so a face crossing a rim stays face and the crossing reads as one surface.
-template <typename Shift, typename Keep>
-void lay(ui::Image& dst, const ui::Image& src, Shift dx, int dy, int d, Keep keep) {
-  const int w = src.width / d, h = src.height / d, dw = dst.width / d, dh = dst.height / d;
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++) {
-      const size_t from = offset(src, x, y, d);
-      if (src.rgba[from + 3] == 0 || !keep(x, y)) continue;
-      const int tx = x + dx(y), ty = y + dy;
-      if (tx < 0 || ty < 0 || tx >= dw || ty >= dh) continue;
-      const size_t to = offset(dst, tx, ty, d);
-      const int a = src.rgba[from] + src.rgba[from + 1] + src.rgba[from + 2];
-      const int b = dst.rgba[to] + dst.rgba[to + 1] + dst.rgba[to + 2];
-      if (dst.rgba[to + 3] == 0 || a > b) copy_px(src, x, y, dst, tx, ty, d);
+// The copper's own light over a letter: lighter toward the top, with a worn metal's grain.
+void paint(ge::classic::ReliefLetter* letter, uint32_t seed) {
+  letter->light.reserve(letter->in.size());
+  for (int y = 0; y < letter->h; y++)
+    for (int x = 0; x < letter->w; x++) {
+      const float down = static_cast<float>(y) / static_cast<float>(letter->h) - 0.5f;
+      letter->light.push_back(kFace - kFall * down + kGrain * grain(x, y, 5, 18, seed) +
+                              kBlot * grain(x, y, 22, 26, seed + 1));
     }
 }
-void lay_at(ui::Image& dst, const ui::Image& src, int dx, int dy, int d) {
-  lay(dst, src, [dx](int) { return dx; }, dy, d, [](int, int) { return true; });
-}
-
-// A row's shift on a slant of `total` px from row y0 to row y1, rounded half away from zero.
-int slant(int total, int y, int y0, int y1) {
-  const int t = std::clamp(y, y0, y1) - y0, span = y1 - y0;
-  const int s = (std::abs(total) * t * 2 + span) / (2 * span);
-  return total < 0 ? std::abs(total) - s : s;
-}
-
-// The pack px rows `rows` of `src` stacked from row 0.
-ui::Image stack_rows(const ui::Image& src, std::initializer_list<std::pair<int, int>> spans, int x0,
-                     int x1, int d) {
-  ui::Image out = blank(x1 - x0 + 1, d);
-  int j = 0;
-  for (const auto& [a, b] : spans)
-    for (int y = a; y <= b; y++, j++)
-      for (int x = x0; x <= x1; x++) copy_px(src, x, y, out, x - x0, j, d);
-  return out;
-}
-
-// The letter trimmed to the columns it fills.
-ui::Image trim(const ui::Image& img, int d) {
-  const int w = img.width / d, h = img.height / d;
-  int left = w, right = -1;
-  for (int y = 0; y < h; y++)
-    for (int x = 0; x < w; x++)
-      if (img.rgba[offset(img, x, y, d) + 3] != 0) {
-        left = std::min(left, x);
-        right = std::max(right, x);
+// The letter `c` drawn `d` times larger in relief, its outline our own (q1_copper_letters.hpp) and
+// its room that of `made`, the same letter at the pack's pixels.
+ui::Image large(char c, const ui::Image& made, const ge::classic::ReliefLook& look, int d) {
+  const ui::Image clean = polished(made);
+  int left = made.width, right = -1, top = made.height, bottom = -1;  // where its metal lies
+  for (int y = 0; y < clean.height; y++)
+    for (int x = 0; x < clean.width; x++)
+      // The shade a side runs out in is the rim's here: the slope is lit anew.
+      if (metal(clean, x, y) && light(px(clean, x, y)) >= kShade) {
+        left = std::min(left, x), right = std::max(right, x);
+        top = std::min(top, y), bottom = std::max(bottom, y);
       }
-  if (right < 0) return {};
-  ui::Image out = blank(right - left + 1, d);
-  for (int y = 0; y < h; y++)
-    for (int x = left; x <= right; x++) copy_px(img, x, y, out, x - left, y, d);
+  const char capital = c >= 'a' && c <= 'z' ? static_cast<char>(c - 'a' + 'A') : c;
+  ge::classic::ReliefLetter letter = copper_letter(capital);
+  if (right < 0 || letter.in.empty()) return {};
+  paint(&letter, static_cast<uint32_t>(c));
+  // Room for the rim where a cut left the metal at the picture's side.
+  const float from = std::max(static_cast<float>(left), 0.7f);
+  const float to = std::min(static_cast<float>(right + 1), static_cast<float>(made.width) - 0.7f);
+  const float unit = static_cast<float>(d);
+  ge::assets::Image big =
+      ge::classic::draw_relief(letter, look, made.width * d, kLine * d,
+                               {from * unit, static_cast<float>(top) * unit, (to - from) * unit,
+                                static_cast<float>(bottom - top + 1) * unit},
+                               d);
+  ui::Image out;
+  out.width = big.width;
+  out.height = big.height;
+  out.rgba = std::move(big.rgba);
   return out;
-}
-
-// The B: the I's stem, and beside it twice the right half of the O cut down to its curves (its
-// top four rows and its foot five), one bowl on rows 1 to 9 and one on 8 to 16.
-ui::Image make_b(const ui::Image& i, const ui::Image& o, int d) {
-  const ui::Image bowl = stack_rows(o, {{1, 4}, {12, 16}}, 11, o.width / d - 1, d);
-  ui::Image out = blank(i.width / d + bowl.width / d, d);
-  lay_at(out, i, 0, 0, d);
-  lay_at(out, bowl, 6, 1, d);
-  lay_at(out, bowl, 6, 8, d);
-  return trim(out, d);
-}
-
-// The X: two I's leaned 11 px each way between rows 1 and 16, crossed; their feet stay level on the
-// lines.
-ui::Image make_x(const ui::Image& i, int d) {
-  ui::Image out = blank(i.width / d + 11, d);
-  const auto all = [](int, int) { return true; };
-  lay(out, i, [](int y) { return slant(11, y, 1, 16); }, 0, d, all);
-  lay(out, i, [](int y) { return slant(-11, y, 1, 16); }, 0, d, all);
-  return trim(out, d);
-}
-
-// The Z: the I's stem (rows 3 to 14) leaned from the top right to the foot left, under the E's top
-// bar (rows 1 to 3) and its foot (rows 14 to 16).
-ui::Image make_z(const ui::Image& i, const ui::Image& e, int d) {
-  const int lean = e.width / d - i.width / d;
-  ui::Image out = blank(e.width / d, d);
-  lay(
-      out, i, [lean](int y) { return slant(-lean, y, 3, 14); }, 0, d,
-      [](int, int y) { return y >= 3 && y <= 14; });
-  lay(out, e, [](int) { return 0; }, 0, d, [](int, int y) { return y <= 3 || y >= 14; });
-  return trim(out, d);
 }
 
 }  // namespace
 
-void cut_letters(ClassicArt* art) {
+void cut_letters(ClassicArt* art, const ClassicArt& pack) {
   art->letters.clear();
-  if (art->strip_print != kStripPrint) return;
+  if (art->strip_print != kStripPrint || pack.density > 1) return;
+  std::map<char, ui::Image> own;  // at the pack's pixels
   for (const Letter& l : kLetters)
-    if (ui::Image img = cut(*art, l); !img.empty()) art->letters.emplace(l.c, std::move(img));
-  if (art->letters.empty()) return;
-  const int d = std::max(1, static_cast<int>(art->density));
-  const auto make = [&](char c, ui::Image img) {
-    if (!img.empty() && art->letters.count(c) == 0) art->letters.emplace(c, std::move(img));
-  };
-  // The letters held in one size, made in the other; the F from the E and the I, the f from the F.
+    if (ui::Image img = cut(pack, l); !img.empty()) own.emplace(l.c, std::move(img));
+  if (own.empty()) return;
+  ge::classic::ReliefLook look;
+  for (const auto& [c, img] : own)
+    for (int y = 0; y < img.height; y++)
+      for (int x = 0; x < img.width; x++)
+        if (metal(img, x, y) && !patina(px(img, x, y))) look.metal.take(px(img, x, y));
+  look.rim = {kRim[0], kRim[1], kRim[2]};
+  look.painted = 1;
+  look.lit = kGold;
+  look.dark = kShaded;
+  for (const Drawn& d : kDrawn) own.emplace(d.c, draw_letter(d, look.metal));
+  if (own.contains('e') && own.contains('i')) own.emplace('f', make_f(own.at('e'), own.at('i')));
+  const int d = std::max(1, static_cast<int>(art->letter_density()));
+  if (d > 1)
+    for (const auto& [c, img] : own) art->letters.emplace(c, large(c, img, look, d));
   for (const Sized& s : kSized)
-    if (const auto it = art->letters.find(s.from); it != art->letters.end())
-      make(s.c, resize_letter(it->second, d, s.grow));
-  if (art->letters.count('E') != 0 && art->letters.count('I') != 0)
-    make('F', make_f(art->letters.at('E'), art->letters.at('I'), d));
-  if (const auto it = art->letters.find('F'); it != art->letters.end())
-    make('f', resize_letter(it->second, d, false));
-  // The three in neither size, pieced from others, and their small capitals.
-  const auto has = [&](char c) { return art->letters.count(c) != 0; };
-  if (has('I') && has('O')) make('B', make_b(art->letters.at('I'), art->letters.at('O'), d));
-  if (has('I')) make('X', make_x(art->letters.at('I'), d));
-  if (has('I') && has('E')) make('Z', make_z(art->letters.at('I'), art->letters.at('E'), d));
-  for (const char c : {'B', 'X', 'Z'})
-    if (const auto it = art->letters.find(c); it != art->letters.end())
-      make(static_cast<char>(c - 'A' + 'a'), resize_letter(it->second, d, false));
+    if (const auto it = own.find(s.from); it != own.end() && !own.contains(s.c)) {
+      ui::Image made = resize_letter(it->second, s.grow);
+      if (made.empty()) continue;
+      if (d > 1)
+        art->letters.emplace(s.c, large(s.c, made, look, d));
+      else
+        art->letters.emplace(s.c, std::move(made));
+    }
+  if (d == 1) art->letters.merge(own);
 }
 
 float carved_layout(const ClassicArt& art, std::string_view text, std::vector<float>* xs) {
@@ -505,7 +547,7 @@ float carved_layout(const ClassicArt& art, std::string_view text, std::vector<fl
     if (it == art.letters.end()) return 0;
     if (!first) x += space ? (round_left(text[i]) ? kSpaceRound : kSpaceStem) : kLetterGap;
     if (xs != nullptr) (*xs)[i] = x;
-    x += art.width_of(it->second);
+    x += art.letter_width(it->second);
     space = false;
     first = false;
   }

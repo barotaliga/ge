@@ -33,13 +33,17 @@
 // ge:keywords foot stem notch armpit
 // ge:keywords ink shadow corner slope glyph-sheet upscale text charset sharpen soft-edge
 // ge:keywords proportional
-// ge:skill enhance
+// ge:skill classic enhance
 // ge:test tests/shooters_edge_enhance_letters_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <span>
+#include <vector>
+
 #include "assets/image.hpp"
 
-namespace ge::enhance {
+namespace ge::classic {
 
 // A font sheet of 16 x 16 cells drawn `scale` times larger, each cell by itself. `sheet` is sRGB,
 // its alpha what is seen through; so is the result, what is seen through carrying the colour of the
@@ -49,4 +53,9 @@ assets::Image trace_glyph_sheet(const assets::Image& sheet, int scale);
 // One picture of lettering drawn the same way (a digit of the status bar).
 assets::Image trace_glyph(const assets::Image& glyph, int scale);
 
-}  // namespace ge::enhance
+// The outline alone: `in` says, a byte a texel (`w` x `h`), which are the letter's. How much of
+// each pixel it covers, 0..1, drawn over `out_w` x `out_h`, as many times larger each way as they
+// are.
+std::vector<float> trace_shape(std::span<const uint8_t> in, int w, int h, int out_w, int out_h);
+
+}  // namespace ge::classic
