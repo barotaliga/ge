@@ -1,5 +1,6 @@
 ---
 title: Try a death with the first figure of the cast and through nobody's eyes
+date: 2027-01-01
 scope: games/shooters_edge/games/q3/client/q3_things_meshes.cpp games/shooters_edge/client/figures/told_death.hpp
 concepts: [film, dies, limp, entity-zero, own-body, seek]
 ---
