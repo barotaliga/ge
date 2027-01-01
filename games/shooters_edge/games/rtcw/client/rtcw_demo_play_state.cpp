@@ -187,10 +187,27 @@ void print(DemoState& s, Play& p, const Words& w) {
   s.prints.push_back({2, p.files ? hud::rtcw_words_for(p.files->words, text) : text});
 }
 
-// A match's message says how much it matters, and maybe what to put before it.
+// Whether a match's message across the screen is news for everyone, not a word to the one watched
+// (`Arming dynamite...`): an objective's fate ranks highest, the rest is known by its words.
+bool everyones_news(std::string_view text, int32_t rank) {
+  constexpr int32_t kObjective = 2;
+  constexpr std::string_view kNews[] = {"joined the ", "Dynamite planted near ",
+                                        "disarmed the Dynamite"};
+  return rank == kObjective || std::ranges::any_of(kNews, [text](std::string_view news) {
+           return text.find(news) != std::string_view::npos;
+         });
+}
+
+// A match's message says how much it matters, and maybe what to put before it. What is everyone's
+// goes on the match's record of lines too, as the deaths do.
 void centre_told(DemoState& s, Play& p, const Words& w) {
   if (p.release == gc::RtcwRelease::kSingle) return centre(s, p, word(w, 1));
   const std::string text = hud::rtcw_say_told(word(w, 1));
+  if (everyones_news(word(w, 1), g3::read_int(word(w, 2)))) {
+    std::string line = text.substr(0, text.find_last_not_of('\n') + 1);
+    std::ranges::replace(line, '\n', ' ');
+    s.prints.push_back({2, std::move(line += '\n'), true});
+  }
   match_centre(p, word(w, 3) + text, g3::read_int(word(w, 2)), w.size() > 2);
 }
 
