@@ -28,7 +28,7 @@ same filters. It takes up to 10 seconds (`--wait=<s>`).
 
 | They say | Add |
 | --- | --- |
-| a duel; team games; free for all | `duel`, `team`, `ffa` as a word: it is looked for in the name, map, mode and mod. `--mode=duel` holds the mode alone, and servers write modes in their own ways (`1on1`, `2on2`, `4on4`), so start with the word |
+| a duel; team games; free for all | `--mode=duel`, `--mode=team`, `--mode=ffa`. Few or none? Some servers write `1on1` or `4on4`, or give no mode: search the bare word `duel` too, and keep a row only when its `mode`, its `name` or two slots make it one (the word is also found in a map's name) |
 | where are people on right now? | `--not-empty --sort=players` |
 | people, somebody to play | `--people=1`, or as many as they want. Bots never count as people |
 | room for me; for the three of us | `--free=1`; `--free=3` |
@@ -56,9 +56,10 @@ plays. `<game's CLI> masters` names the lists. Evenings have more people on than
 ## Show a few
 
 Three to five rows, one line each, in their words: name, game, map, people of slots, ping, what is going on. In the
-JSON: `people` (not `players`, which has the bots in it), `max_players`, `free`, `ping_ms` (-1: it did not
+JSON: `people` (not `players`, which has the bots in it; `UnnamedPlayer` or a ping of 999 is somebody who may not be playing), `max_players`, `free`, `ping_ms` (-1: it did not
 answer), `phase`, `time_left_s`, `roster`. Say what stands in the way before they choose: `locked` (a password),
-`full`, `map_missing` (the game fetches it when it joins), `needs` (what else they lack).
+`full`, `map_missing` (the game fetches it when it joins), `needs` (what else they lack). `other_ports`
+is the same match at other addresses of one machine, never more servers.
 
 `<game's CLI> server info <address>` and `<game's CLI> players <address>` tell more of one: its rules and who is on.
 
@@ -79,4 +80,7 @@ round, when:
 `--dry-run` says what would be started and starts nothing. A friend's address in a message is joined the same
 way; the game it runs is asked of the server.
 
-When the game opened and did not get in, `<game's CLI> logs` has its reason.
+**Did they get in?** The command answers when the game has started, not when it is in. Ask half a minute later,
+longer on a slow machine or when the map must be fetched: `<game's CLI> players <address>` has their name (with
+`(1)` before it when the name was taken). When it does not, `<game's CLI> logs join` has the reason. The player
+closes the game themselves.
