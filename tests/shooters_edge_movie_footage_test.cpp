@@ -77,6 +77,10 @@ TEST(a_match_gives_its_players_places_and_lives) {
   CHECK_MSG(ok, error);
   if (!ok) return;
   CHECK(f.map == "tower" && f.seconds > 9.5 && f.seconds < 10.5);
+  std::vector<std::string> maps = {"maps/e1m7.bsp"};
+  CHECK_MSG(cl::read_maps(game, file, maps, error), error);
+  CHECK(cl::read_maps(game, file, maps, error));  // each once
+  CHECK(maps == (std::vector<std::string>{"maps/e1m7.bsp", "maps/tower.bsp"}));
   CHECK(f.players.size() == 2 && slots == (std::vector<int>{0, 1}));
   CHECK(f.players[0].name == "ann" && f.players[1].name == "bo");
   const ge::movie::Taken early = ge::movie::taken_at(f.players[0], 2.0);

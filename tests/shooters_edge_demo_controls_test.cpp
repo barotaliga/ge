@@ -200,6 +200,50 @@ TEST(a_served_games_match_settings_are_on_its_host_line) {
   CHECK(s.fact("host") == "hostdedicated");
 }
 
+// A game gives each player his own settings (a side, a class): what is told and cut of a player has
+// his, whoever the recording showed first; one opened without picking a player has the shown one's.
+TEST(the_match_settings_are_the_followed_players_own) {
+  static cl::WatchedRow row;
+  static cl::ClientModule m;
+  m = *cl::client_module("q1");
+  row = *m.watched;
+  row.rules = [](const cl::Demo& d) { return "class " + std::to_string(d.track); };
+  m.watched = &row;
+  const cl::DemoMapOf ours = [](const cl::DemoState& s, std::string&) {
+    const_cast<cl::DemoState&>(s).module = &m;
+    return hall();
+  };
+  const gi::ControlsDemoReader r{
+      ".mvd", [&](const std::string&, gi::ControlsDemo& demo, const gi::ControlsMoment& moment,
+                  std::string& error) {
+        return cl::read_demo_controls(
+            match(), ours, demo,
+            [&](const gi::Watched& w) {
+              CHECK_MSG(demo.start.fact("rules") == "class " + std::to_string(w.player),
+                        w.name + ": " + std::string(demo.start.fact("rules")));
+              return moment(w);
+            },
+            error);
+      }};
+  for (const auto& [name, rules] :
+       {std::pair{"ranger", "class 0"}, std::pair{"grunt", "class 1"}}) {
+    gi::ControlsCutResult cut;
+    std::string error;
+    CHECK_MSG(gi::cut_controls(r, "a.mvd", {name, 0.5, 1.5}, cut, error), error);
+    CHECK_MSG(cut.file.start.fact("rules") == rules, std::string(cut.file.start.fact("rules")));
+  }
+
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(match(), d, error), error);
+  for (int i = 0; i < 10; i++) CHECK(cl::next_frame(d, error) == cl::DemoRead::frame);
+  d.state.module = &m;
+  gi::ControlsStart s;
+  cl::watched_facts(d, "", s);
+  CHECK_MSG(s.fact("rules") == "class " + std::to_string(d.state.player), s.fact("rules").data());
+  CHECK(d.track == -1);  // the view itself still rides nobody in particular
+}
+
 TEST(every_games_recordings_have_a_controls_reader) {
   const std::vector<std::string_view> all = shooters_edge::cli::controls_demo_endings();
   for (const std::string_view e :

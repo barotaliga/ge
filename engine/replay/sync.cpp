@@ -1,7 +1,7 @@
 // The sync's three kinds of evidence and the spans they confirm (sync.hpp).
 //
-// ge:summary Replay sync: offsets from server clocks, event votes and path fits; drift; spans
-// ge:keywords replay-merge sync_views clock median events vote paths slide fit drift spans
+// ge:summary Replay sync: offsets from server clocks, event chains and path fits; bends; spans
+// ge:keywords replay-merge sync_views clock median events chain paths slide fit drift bends spans
 // ge:skill replay
 // ge:test tests/replay_sync_test.cpp
 #include "replay/sync.hpp"
@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <limits>
 #include <utility>
+
+#include "replay/sync_events.hpp"
 
 namespace ge::replay {
 
@@ -121,70 +123,52 @@ bool place_by_clock(const ViewTimeline& v, const SyncOptions& o, ViewSync& s) {
   return true;
 }
 
-// The events of the placed views, on the timeline.
-struct Seen {
-  uint64_t key = 0;
-  int64_t timeline_ms = 0;
-};
-
-// The offset most pairs of equal keys agree on.
-struct Vote {
-  int support = 0;  // the view's events in the winning window
-  int rival = 0;    // the most any other offset gathered
-  int64_t offset_ms = 0;
-  int64_t spread_ms = 0;
-  std::vector<int64_t> at;  // the view's own times of the events that agreed
-};
-
-Vote vote(const ViewTimeline& v, const std::vector<Seen>& seen, const SyncOptions& o) {
-  struct Pair {
-    int64_t offset_ms;
-    int64_t local_ms;
-    size_t event;
-  };
-  std::vector<Pair> pairs;
-  for (size_t e = 0; e < v.events.size(); e++) {
-    const auto range = std::equal_range(seen.begin(), seen.end(), Seen{v.events[e].key, 0},
-                                        [](const Seen& a, const Seen& b) { return a.key < b.key; });
-    for (auto it = range.first; it != range.second; ++it)
-      pairs.push_back({it->timeline_ms - v.events[e].local_ms, v.events[e].local_ms, e});
-  }
-  std::sort(pairs.begin(), pairs.end(),
-            [](const Pair& a, const Pair& b) { return a.offset_ms < b.offset_ms; });
-  // The window of `event_bin_ms` holding the most of the view's events (an event counts once).
-  const auto count = [&](size_t lo, size_t hi) {
-    std::vector<size_t> ev;
-    for (size_t i = lo; i < hi; i++) ev.push_back(pairs[i].event);
-    std::sort(ev.begin(), ev.end());
-    return static_cast<int>(std::unique(ev.begin(), ev.end()) - ev.begin());
-  };
-  Vote best;
-  size_t best_lo = 0, best_hi = 0;
-  for (size_t lo = 0, hi = 0; lo < pairs.size(); lo++) {
-    while (hi < pairs.size() && pairs[hi].offset_ms - pairs[lo].offset_ms <= o.event_bin_ms) hi++;
-    const int n = count(lo, hi);
-    if (n > best.support) {
-      best.support = n;
-      best_lo = lo;
-      best_hi = hi;
-    }
-  }
-  if (best.support == 0) return best;
-  for (size_t lo = 0, hi = 0; lo < pairs.size(); lo++) {
-    while (hi < pairs.size() && pairs[hi].offset_ms - pairs[lo].offset_ms <= o.event_bin_ms) hi++;
-    // A rival is a window clear of the winner's.
-    if (hi <= best_lo || lo >= best_hi) best.rival = std::max(best.rival, count(lo, hi));
-  }
+// The offset the events' fixes give: `settle`'s line, but level when what it climbs over the whole
+// stretch is no more than two views may show one event apart.
+void settle_events(std::vector<Fix>& fixes, const SyncOptions& o, ViewSync& s) {
+  settle(fixes, s);
+  const double climb =
+      s.drift_ppm / 1e6 * static_cast<double>(fixes.back().local_ms - fixes.front().local_ms);
+  if (climb > static_cast<double>(o.event_bin_ms) || climb < -static_cast<double>(o.event_bin_ms))
+    return;
   std::vector<int64_t> offs;
-  for (size_t i = best_lo; i < best_hi; i++) {
-    offs.push_back(pairs[i].offset_ms);
-    best.at.push_back(pairs[i].local_ms);
+  offs.reserve(fixes.size());
+  for (const Fix& f : fixes) offs.push_back(f.offset_ms);
+  s.drift_ppm = 0;
+  s.offset_ms = median(offs);
+  s.error_ms = std::max(offs.back() - s.offset_ms, s.offset_ms - offs.front());
+}
+
+// The fixes as bends, one for each `stretch_ms`; kept only when some lie further
+// than `bend_ms` from the line. `s.error_ms` is then the worst fix's distance from the bends.
+void bend(const std::vector<Fix>& fixes, int64_t stretch_ms, const SyncOptions& o, ViewSync& s) {
+  std::vector<SyncBend> bends;
+  int64_t off_line = 0;
+  for (size_t i = 0; i < fixes.size();) {
+    std::vector<int64_t> offs;
+    int64_t sum = 0;
+    const size_t first = i;
+    do {
+      offs.push_back(fixes[i].offset_ms);
+      sum += fixes[i].local_ms - fixes[first].local_ms;
+      i++;
+    } while (i < fixes.size() && fixes[i].local_ms - fixes[first].local_ms < stretch_ms);
+    const SyncBend b{fixes[first].local_ms + sum / static_cast<int64_t>(offs.size()), median(offs)};
+    const int64_t off = to_timeline(s, b.local_ms) - b.local_ms - b.offset_ms;
+    off_line = std::max(off_line, off < 0 ? -off : off);
+    // Time never stands still or turns round: a bend that would make it is a stray fix.
+    if (bends.empty() ||
+        (b.local_ms > bends.back().local_ms &&
+         b.local_ms + b.offset_ms > bends.back().local_ms + bends.back().offset_ms))
+      bends.push_back(b);
   }
-  best.spread_ms = pairs[best_hi - 1].offset_ms - pairs[best_lo].offset_ms;
-  best.offset_ms = median(offs);
-  std::sort(best.at.begin(), best.at.end());
-  best.at.erase(std::unique(best.at.begin(), best.at.end()), best.at.end());
-  return best;
+  if (off_line <= o.bend_ms) return;
+  s.bends = std::move(bends);
+  s.error_ms = 0;
+  for (const Fix& f : fixes) {
+    const int64_t off = to_timeline(s, f.local_ms) - f.local_ms - f.offset_ms;
+    s.error_ms = std::max(s.error_ms, off < 0 ? -off : off);
+  }
 }
 
 // A path's place at `t`, when the path was seen near enough to that moment to say.
@@ -232,25 +216,36 @@ struct Fit {
   float confidence = 0;
 };
 
-// `mine` (in the view's own time) slid against `theirs` (already on the timeline) round the
-// offset `guess`, a window at a time. A fit counts when the paths lie close at one offset and
+std::vector<SyncPoint> on_timeline(const std::vector<SyncPoint>& p, const ViewSync& s) {
+  std::vector<SyncPoint> o = p;
+  for (SyncPoint& q : o) q.local_ms = to_timeline(s, q.local_ms);
+  return o;
+}
+
+// `mine` (in the view's own time), placed as `s` has it so far, slid against `theirs` (already on
+// the timeline), a window at a time. A fit counts when the paths lie close at one offset and
 // clearly apart a quarter of a second either side of it, which a player standing still never is.
 void fit_paths(const std::vector<SyncPoint>& mine, const std::vector<SyncPoint>& theirs,
-               float grain, int64_t guess, const SyncOptions& o, std::vector<Fit>& out) {
+               float grain, const ViewSync& s, const SyncOptions& o, std::vector<Fit>& out) {
   // Coarse coordinates cannot lie nearer than their own grain allows.
   const double close = std::max(static_cast<double>(o.path_close), 4 * static_cast<double>(grain));
   const double close2 = close * close;
+  const std::vector<SyncPoint> placed = on_timeline(mine, s);
+  // Under an uneven clock a long window holds more than one offset, and the events already say
+  // it to a few tenths of a second.
+  const int64_t window = s.bends.empty() ? o.path_window_ms : o.path_window_ms * 3 / 10;
+  const int64_t widest = s.bends.empty() ? o.path_search_ms : o.path_search_ms * 3 / 10;
   for (size_t lo = 0; lo < mine.size();) {
     size_t hi = lo;
-    while (hi < mine.size() && mine[hi].local_ms - mine[lo].local_ms < o.path_window_ms) hi++;
+    while (hi < mine.size() && mine[hi].local_ms - mine[lo].local_ms < window) hi++;
     if (hi - lo >= 8) {
-      int64_t best = guess;
+      int64_t best = 0;  // from where `s` puts it
       double cost = -1;
       for (const int64_t step : {int64_t{50}, int64_t{5}, int64_t{1}}) {
-        const int64_t centre = cost < 0 ? guess : best;
-        const int64_t reach = step == 50 ? o.path_search_ms : step * 10;
+        const int64_t centre = cost < 0 ? 0 : best;
+        const int64_t reach = step == 50 ? widest : step * 10;
         for (int64_t d = centre - reach; d <= centre + reach; d += step) {
-          const double c = apart(mine, lo, hi, theirs, d);
+          const double c = apart(placed, lo, hi, theirs, d);
           if (c >= 0 && (cost < 0 || c < cost)) {
             cost = c;
             best = d;
@@ -259,13 +254,15 @@ void fit_paths(const std::vector<SyncPoint>& mine, const std::vector<SyncPoint>&
         if (cost < 0) break;
       }
       if (cost >= 0 && cost <= close2) {
-        const double before = apart(mine, lo, hi, theirs, best - 250);
-        const double after = apart(mine, lo, hi, theirs, best + 250);
+        const double before = apart(placed, lo, hi, theirs, best - 250);
+        const double after = apart(placed, lo, hi, theirs, best + 250);
         const double floor = std::max(close2, 4 * cost);
         if (before >= floor && after >= floor) {
           // Half the confidence for a fit at all, the rest for how near the paths lie.
           const float near = 1 - static_cast<float>(cost / close2);
-          out.push_back({mine[lo].local_ms, mine[hi - 1].local_ms, best, 0.5F + 0.5F * near});
+          const int64_t from = mine[lo].local_ms, to = mine[hi - 1].local_ms;
+          const int64_t mid = from + (to - from) / 2;
+          out.push_back({from, to, to_timeline(s, mid) - mid + best, 0.5F + 0.5F * near});
         }
       }
     }
@@ -279,107 +276,225 @@ const SyncPath* path_of(const ViewTimeline& v, int32_t player) {
   return nullptr;
 }
 
-std::vector<SyncPoint> on_timeline(const std::vector<SyncPoint>& p, const ViewSync& s) {
-  std::vector<SyncPoint> o = p;
-  for (SyncPoint& q : o) q.local_ms = to_timeline(s, q.local_ms);
-  return o;
+// How long a stretch of an uneven clock one bend stands for: events show up to a tenth of a second
+// late and want a few together; a fitted path is right by itself.
+constexpr int64_t kHeardMs = 5000;
+constexpr int64_t kFittedMs = 2000;
+
+// One view placed by the chain `c` of events it shares with `views[by]`, then refined by the
+// players both it and a placed view saw.
+void place_by_events(std::span<const ViewTimeline> views, size_t pick, const Chain& c, size_t by,
+                     const SyncOptions& o, std::vector<ViewSync>& out) {
+  const ViewTimeline& v = views[pick];
+  ViewSync& s = out[pick];
+  s = {};
+  s.placed = true;
+  s.method = SyncMethod::events;
+  s.evidence = static_cast<int>(c.events.size());
+  std::vector<Fix> heard;
+  heard.reserve(c.events.size());
+  for (const Shared& e : c.events)
+    heard.push_back({e.mine_ms, to_timeline(out[by], e.theirs_ms) - e.mine_ms});
+  settle_events(heard, o, s);
+  bend(heard, kHeardMs, o, s);
+
+  // Players seen twice: this view's own player in a placed view, and a placed view's own player
+  // in this one.
+  std::vector<Fit> fits;
+  const auto fit = [&](size_t j, int32_t player) {
+    if (player < 0) return;
+    const SyncPath* mine = path_of(v, player);
+    const SyncPath* theirs = path_of(views[j], player);
+    if (mine && theirs)
+      fit_paths(mine->points, on_timeline(theirs->points, out[j]),
+                std::max(mine->step, theirs->step), s, o, fits);
+  };
+  for (size_t j = 0; j < views.size(); j++) {
+    if (j == pick || !out[j].placed) continue;
+    fit(j, v.player);
+    fit(j, views[j].player);
+  }
+  if (!fits.empty()) {
+    std::vector<Fix> fixes;
+    fixes.reserve(fits.size());
+    for (const Fit& f : fits) fixes.push_back({(f.from_ms + f.to_ms) / 2, f.offset_ms});
+    std::sort(fixes.begin(), fixes.end(),
+              [](const Fix& a, const Fix& b) { return a.local_ms < b.local_ms; });
+    if (!s.bends.empty()) {
+      // Where no path was fitted the events alone say how the clock ran.
+      std::vector<Fix> all = fixes;
+      for (const Fix& h : heard) {
+        const auto near = std::lower_bound(fixes.begin(), fixes.end(), h.local_ms - o.confirm_ms,
+                                           [](const Fix& f, int64_t t) { return f.local_ms < t; });
+        if (near == fixes.end() || near->local_ms > h.local_ms + o.confirm_ms) all.push_back(h);
+      }
+      s.bends.clear();
+      settle(all, s);
+      bend(all, kFittedMs, o, s);
+    } else {
+      settle(fixes, s);
+    }
+    s.method = SyncMethod::paths;
+    s.evidence = static_cast<int>(fits.size());
+  }
+
+  // More moments agreeing, more sure: from 0.6 at the least allowed to 0.9.
+  const float extra =
+      static_cast<float>(c.moments - o.min_event_pairs) / static_cast<float>(2 * o.min_event_pairs);
+  const float sure = 0.6F + 0.3F * std::min(1.0F, extra);
+  for (const Fix& h : heard)
+    s.spans.push_back(around(v, s, h.local_ms, h.local_ms, o.confirm_ms, sure, SyncMethod::events));
+  for (const Fit& f : fits)
+    s.spans.push_back(around(v, s, f.from_ms, f.to_ms, 0, f.confidence, SyncMethod::paths));
+  flatten(s.spans);
+}
+
+// Every unplaced view that is of a placed one's match placed, the one with the most evidence
+// first. A view left over gets the reason.
+int place_the_rest(std::span<const ViewTimeline> views, const std::vector<Telling>& told,
+                   const SyncOptions& o, std::vector<ViewSync>& out) {
+  // Each unplaced view's best chain with a placed one; only a newly placed view can better it.
+  std::vector<Chain> best(views.size());
+  std::vector<size_t> with(views.size(), 0);
+  std::vector<bool> tried(views.size(), false);
+  const auto joins = [&](const Chain& c) {
+    return c.moments >= o.min_event_pairs && c.same_match();
+  };
+  int placed = 0;
+  for (;;) {
+    for (size_t j = 0; j < views.size(); j++) {
+      if (!out[j].placed || tried[j]) continue;
+      tried[j] = true;
+      for (size_t i = 0; i < views.size(); i++) {
+        if (out[i].placed) continue;
+        Chain c = follow(views[i], told[i], views[j], told[j], o.event_bin_ms);
+        if (joins(c) != joins(best[i]) ? !joins(c) : c.moments <= best[i].moments) continue;
+        best[i] = std::move(c);
+        with[i] = j;
+      }
+    }
+    size_t pick = views.size();
+    for (size_t i = 0; i < views.size(); i++)
+      if (!out[i].placed && joins(best[i]) &&
+          (pick == views.size() || best[i].moments > best[pick].moments))
+        pick = i;
+    if (pick == views.size()) break;
+    place_by_events(views, pick, best[pick], with[pick], o, out);
+    placed++;
+  }
+  for (size_t i = 0; i < views.size(); i++) {
+    if (out[i].placed) continue;
+    const Chain& c = best[i];
+    out[i].note = c.moments < o.min_event_pairs
+                      ? "it shares " + std::to_string(c.moments) +
+                            " events with the placed views; " + std::to_string(o.min_event_pairs) +
+                            " are needed"
+                      : "it is of another match: of " + std::to_string(c.needed) +
+                            " moments both had to see only " + std::to_string(c.moments) + " agree";
+  }
+  return placed;
+}
+
+// Of the views placed by a server's clock, those of the base's match kept and the rest taken off
+// the timeline: clocks of two servers, or of two matches on one, read alike and say nothing of
+// each other. A view stays when it shares what both it and one that stays had to see; or, with too
+// little to hold it to, when it lies no more than a minute from one that stays (a match recorded by
+// two players in turn). Returns how many stay.
+int part_matches(std::span<const ViewTimeline> views, const std::vector<Telling>& told, size_t base,
+                 std::vector<ViewSync>& out) {
+  constexpr int kEnough = 10;  // moments both had to see, for their absence to tell
+  constexpr int64_t kNearMs = 60000;
+  enum class Tie : uint8_t { none, near, other, same };  // a later one overrules
+  const auto tie = [&](size_t i, size_t j) {
+    const Chain c = hold(views[i], told[i], out[i], views[j], told[j], out[j]);
+    if (c.needed >= kEnough) return c.same_match() ? Tie::same : Tie::other;
+    const int64_t from =
+        std::max(to_timeline(out[i], views[i].start_ms), to_timeline(out[j], views[j].start_ms));
+    const int64_t to =
+        std::min(to_timeline(out[i], views[i].end_ms), to_timeline(out[j], views[j].end_ms));
+    return from - to <= kNearMs ? Tie::near : Tie::none;
+  };
+  std::vector<Tie> best(views.size(), Tie::none);  // each view's tie to those that stay
+  std::vector<bool> stays(views.size(), false);
+  int count = 0;
+  for (size_t next = base; next < views.size();) {
+    stays[next] = true;
+    count++;
+    size_t same = views.size(), near = views.size();
+    for (size_t i = views.size(); i-- > 0;) {
+      if (stays[i] || !out[i].placed) continue;
+      best[i] = std::max(best[i], tie(i, next));
+      if (best[i] == Tie::same) same = i;
+      if (best[i] == Tie::near) near = i;
+    }
+    next = same < views.size() ? same : near;
+  }
+  for (size_t i = 0; i < views.size(); i++)
+    if (!stays[i]) out[i] = {};
+  return count;
 }
 
 }  // namespace
 
 int64_t to_timeline(const ViewSync& s, int64_t local_ms) {
-  return local_ms + s.offset_ms + rounded(s.drift_ppm * static_cast<double>(local_ms) / 1e6);
+  if (s.bends.empty())
+    return local_ms + s.offset_ms + rounded(s.drift_ppm * static_cast<double>(local_ms) / 1e6);
+  const auto hi = std::lower_bound(s.bends.begin(), s.bends.end(), local_ms,
+                                   [](const SyncBend& b, int64_t t) { return b.local_ms < t; });
+  if (hi == s.bends.begin()) return local_ms + hi->offset_ms;
+  const SyncBend& lo = *(hi - 1);
+  if (hi == s.bends.end()) return local_ms + lo.offset_ms;
+  const double u =
+      static_cast<double>(local_ms - lo.local_ms) / static_cast<double>(hi->local_ms - lo.local_ms);
+  return local_ms + lo.offset_ms + rounded(u * static_cast<double>(hi->offset_ms - lo.offset_ms));
+}
+
+int64_t to_local(const ViewSync& s, int64_t timeline_ms) {
+  if (s.bends.empty())
+    return rounded(static_cast<double>(timeline_ms - s.offset_ms) / (1 + s.drift_ppm / 1e6));
+  const auto hi =
+      std::lower_bound(s.bends.begin(), s.bends.end(), timeline_ms,
+                       [](const SyncBend& b, int64_t t) { return b.local_ms + b.offset_ms < t; });
+  if (hi == s.bends.begin()) return timeline_ms - hi->offset_ms;
+  const SyncBend& lo = *(hi - 1);
+  if (hi == s.bends.end()) return timeline_ms - lo.offset_ms;
+  const int64_t from = lo.local_ms + lo.offset_ms, to = hi->local_ms + hi->offset_ms;
+  const double u = static_cast<double>(timeline_ms - from) / static_cast<double>(to - from);
+  return lo.local_ms + rounded(u * static_cast<double>(hi->local_ms - lo.local_ms));
 }
 
 bool sync_views(std::span<const ViewTimeline> views, const SyncOptions& o,
                 std::vector<ViewSync>& out) {
   out.assign(views.size(), {});
   if (views.empty()) return false;
-  bool any = false;
-  for (size_t i = 0; i < views.size(); i++) any = place_by_clock(views[i], o, out[i]) || any;
-  if (!any) {
-    // No view carries the server's clock: the first view's own time is the timeline.
-    out[0].placed = true;
-    out[0].note = "the timeline is this view's own time";
-    out[0].spans.push_back({views[0].start_ms, views[0].end_ms, 1, SyncMethod::none});
-  }
-  for (;;) {
-    std::vector<Seen> seen;
-    for (size_t i = 0; i < views.size(); i++)
-      if (out[i].placed)
-        for (const SyncEvent& e : views[i].events)
-          seen.push_back({e.key, to_timeline(out[i], e.local_ms)});
-    std::sort(seen.begin(), seen.end(), [](const Seen& a, const Seen& b) {
-      return a.key != b.key ? a.key < b.key : a.timeline_ms < b.timeline_ms;
-    });
-    size_t pick = views.size();
-    Vote won;
-    for (size_t i = 0; i < views.size(); i++) {
-      if (out[i].placed) continue;
-      Vote v = vote(views[i], seen, o);
-      const bool clear = v.support >= o.min_event_pairs && v.support >= 2 * v.rival;
-      if (!clear) {
-        out[i].note =
-            v.support < o.min_event_pairs
-                ? "it shares " + std::to_string(v.support) + " events with the placed views; " +
-                      std::to_string(o.min_event_pairs) + " are needed"
-                : "its events fit two offsets about as well (" + std::to_string(v.support) +
-                      " against " + std::to_string(v.rival) + ")";
-        continue;
-      }
-      if (v.support > won.support) {
-        won = std::move(v);
-        pick = i;
-      }
-    }
-    if (pick == views.size()) break;
-    const ViewTimeline& v = views[pick];
-    ViewSync& s = out[pick];
-    s = {};
-    s.placed = true;
-    s.method = SyncMethod::events;
-    s.evidence = won.support;
-    s.offset_ms = won.offset_ms;
-    s.error_ms = (won.spread_ms + 1) / 2;
-    // More agreeing events, more sure: from 0.6 at the least allowed to 0.9.
-    const float extra = static_cast<float>(won.support - o.min_event_pairs) /
-                        static_cast<float>(2 * o.min_event_pairs);
-    const float sure = 0.6F + 0.3F * std::min(1.0F, extra);
-    for (const int64_t t : won.at)
-      s.spans.push_back(around(v, s, t, t, o.confirm_ms, sure, SyncMethod::events));
+  std::vector<Telling> told;
+  told.reserve(views.size());
+  for (const ViewTimeline& v : views) told.push_back(telling(v));
 
-    // Players seen twice: this view's own player in a placed view, and a placed view's own
-    // player in this one.
-    std::vector<Fit> fits;
-    for (size_t j = 0; j < views.size(); j++) {
-      if (j == pick || !out[j].placed) continue;
-      if (v.player >= 0)
-        if (const auto* mine = path_of(v, v.player))
-          if (const auto* theirs = path_of(views[j], v.player))
-            fit_paths(mine->points, on_timeline(theirs->points, out[j]),
-                      std::max(mine->step, theirs->step), s.offset_ms, o, fits);
-      if (views[j].player >= 0)
-        if (const auto* mine = path_of(v, views[j].player))
-          if (const auto* theirs = path_of(views[j], views[j].player))
-            fit_paths(mine->points, on_timeline(theirs->points, out[j]),
-                      std::max(mine->step, theirs->step), s.offset_ms, o, fits);
+  // The view whose match this is: the first, unless no other view is of its match.
+  std::vector<ViewSync> first;
+  for (size_t base = 0; base < views.size(); base++) {
+    std::vector<ViewSync> s(views.size());
+    bool any = false;
+    for (size_t i = 0; i < views.size(); i++) any = place_by_clock(views[i], o, s[i]) || any;
+    int placed = 0;
+    if (any) {
+      if (!s[base].placed) continue;  // the timeline is a clock this view does not have
+      placed = part_matches(views, told, base, s);
+    } else {
+      s[base].placed = true;
+      s[base].note = "the timeline is this view's own time";
+      s[base].spans.push_back({views[base].start_ms, views[base].end_ms, 1, SyncMethod::none});
+      placed = 1;
     }
-    if (!fits.empty()) {
-      std::vector<Fix> fixes;
-      fixes.reserve(fits.size());
-      for (const Fit& f : fits) fixes.push_back({(f.from_ms + f.to_ms) / 2, f.offset_ms});
-      settle(fixes, s);
-      s.method = SyncMethod::paths;
-      s.evidence = static_cast<int>(fits.size());
-      // The event spans again at the refined offset, then the fitted stretches over them.
-      s.spans.clear();
-      for (const int64_t t : won.at)
-        s.spans.push_back(around(v, s, t, t, o.confirm_ms, sure, SyncMethod::events));
-      for (const Fit& f : fits)
-        s.spans.push_back(around(v, s, f.from_ms, f.to_ms, 0, f.confidence, SyncMethod::paths));
+    placed += place_the_rest(views, told, o, s);
+    if (placed > 1) {
+      out = std::move(s);
+      return true;
     }
-    flatten(s.spans);
+    if (first.empty()) first = std::move(s);
   }
+  out = std::move(first);
   return true;
 }
 

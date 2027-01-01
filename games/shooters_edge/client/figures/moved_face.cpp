@@ -1,13 +1,15 @@
 // See moved_face.hpp.
 //
 // ge:summary Cuts a marked face, bends it by a film's expression, bends limbs, follows a hand
-// ge:keywords moved-face cut_face wear_face bend_limbs hand_way mouth_picture film
+// ge:keywords moved-face cut_face wear_face bend_limbs hand_way inside_picture film
 // ge:skill shooter assets movie
 // ge:test tests/shooters_edge_moved_face_test.cpp
 #include "shooters_edge/client/figures/moved_face.hpp"
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <map>
 #include <string>
 
 #include "core/output.hpp"
@@ -26,43 +28,88 @@ namespace {
 
 bool same(const gf::Expression& a, const gf::Expression& b) { return gf::still(gf::add(a, b, -1)); }
 
-// What every opened mouth holds: taken from the engine's own head, as they are all hung alike.
-struct Mouth {
-  MouthMesh mesh;
+// Taken from the engine's own head: every face's is laid alike and in the same colours.
+struct Inside {
+  InsideMesh mesh;
   ge::assets::Image picture;
+  uint32_t corners = 0;  // of `Patch::inside`
 };
-const Mouth& mouth() {
-  static const Mouth made = [] {
-    Mouth m;
-    const gf::SampleHead head = gf::make_sample_head();
-    gf::Face face;
-    std::string error;
-    gf::Patch open;
-    gf::Expression wide;
-    wide.open = 1;
-    if (gf::make_face(head.skin(), head.marks, face, error)) gf::bend(face, wide, open);
-    if (open.inside_indices.size() < 3) return m;
-    // Rows from lip to lip: the first triangle's third corner is the next row's first point.
-    const uint32_t across = open.inside_indices[2];
-    const uint32_t rows = uint32_t(open.inside.size()) / across;
-    m.picture.width = int(across), m.picture.height = int(rows);
-    for (uint32_t i = 0; i < across * rows; i++) {
-      const uint32_t row = i / across;
-      const uint8_t* rgb = &open.inside_rgb[size_t{i} * 3];
-      m.picture.rgba.insert(m.picture.rgba.end(), {rgb[0], rgb[1], rgb[2], 255});
-      m.mesh.uv.push_back((float(i % across) + 0.5f) / float(across));
-      m.mesh.uv.push_back((float(row) + 0.5f) / float(rows));
+
+// A triangle's colours lie in a tile of their own, so that they run evenly from corner to corner,
+// its corners `kEdge` texels in so that a smaller copy of the picture mixes in no neighbour's. The
+// picture's sides are powers of two: a game may scale any other to one, and the tiles with it.
+constexpr uint32_t kTile = 8, kEdge = 2, kRun = kTile - 1 - 2 * kEdge, kTilesAcross = 64;
+
+Inside make_inside() {
+  Inside made;
+  const gf::SampleHead head = gf::make_sample_head();
+  gf::Face face;
+  std::string error;
+  if (!gf::make_face(head.skin(), head.marks, face, error)) return made;
+  const gf::Patch& rest = face.rest;
+  made.corners = uint32_t(rest.inside.size());
+  using Three = std::array<uint32_t, 3>;
+  std::map<Three, Three> points;                     // a triangle either way round: its points
+  std::map<std::array<uint8_t, 9>, uint32_t> tiles;  // three colours: where they lie
+  const auto rgb = [&rest](uint32_t corner) { return &rest.inside_rgb[size_t{corner} * 3]; };
+  for (size_t t = 0; t + 2 < rest.inside_indices.size(); t += 3) {
+    const Three asked = {rest.inside_indices[t], rest.inside_indices[t + 1],
+                         rest.inside_indices[t + 2]};
+    Three key = asked;
+    std::ranges::sort(key);
+    const auto [at, fresh] = points.try_emplace(key);
+    if (fresh) {
+      std::array<uint8_t, 9> colours{};
+      for (size_t c = 0; c < 3; c++) std::copy_n(rgb(key[c]), 3, &colours[c * 3]);
+      tiles.try_emplace(colours, uint32_t(tiles.size()));
+      for (size_t c = 0; c < 3; c++) {
+        at->second[c] = uint32_t(made.mesh.corner.size());
+        made.mesh.corner.push_back(key[c]);
+      }
     }
-    m.mesh.tris = open.inside_indices;
-    return m;
-  }();
+    for (const uint32_t corner : asked)
+      made.mesh.tris.push_back(at->second[size_t(std::ranges::find(key, corner) - key.begin())]);
+  }
+  const uint32_t rows = uint32_t(tiles.size() + kTilesAcross - 1) / kTilesAcross;
+  const uint32_t wide = kTilesAcross * kTile, high = std::bit_ceil(std::max(rows, 1u) * kTile);
+  made.picture.width = int(wide), made.picture.height = int(high);
+  made.picture.rgba.assign(size_t{wide} * high * 4, 255);
+  for (const auto& [colours, tile] : tiles)
+    for (uint32_t y = 0; y < kTile; y++)
+      for (uint32_t x = 0; x < kTile; x++) {
+        const size_t px = size_t{tile % kTilesAcross} * kTile + x;
+        const size_t py = size_t{tile / kTilesAcross} * kTile + y;
+        const int along = int(std::clamp(x, kEdge, kEdge + kRun) - kEdge);
+        const int down = int(std::clamp(y, kEdge, kEdge + kRun) - kEdge);
+        for (size_t a = 0; a < 3; a++) {
+          const int from = colours[a];
+          const int c =
+              from + (along * (colours[3 + a] - from) + down * (colours[6 + a] - from)) / int(kRun);
+          made.picture.rgba[(py * wide + px) * 4 + a] = uint8_t(std::clamp(c, 0, 255));
+        }
+      }
+  for (size_t v = 0; v + 2 < made.mesh.corner.size(); v += 3) {
+    std::array<uint8_t, 9> colours{};
+    for (size_t c = 0; c < 3; c++) std::copy_n(rgb(made.mesh.corner[v + c]), 3, &colours[c * 3]);
+    const uint32_t tile = tiles.at(colours);
+    for (uint32_t c = 0; c < 3; c++) {
+      const uint32_t x = tile % kTilesAcross * kTile + kEdge + (c == 1 ? kRun : 0);
+      const uint32_t y = tile / kTilesAcross * kTile + kEdge + (c == 2 ? kRun : 0);
+      made.mesh.uv.push_back((float(x) + 0.5f) / float(wide));
+      made.mesh.uv.push_back((float(y) + 0.5f) / float(high));
+    }
+  }
+  return made;
+}
+const Inside& inside() {
+  static const Inside made = make_inside();
   return made;
 }
 
 }  // namespace
 
-const MouthMesh& mouth_mesh() { return mouth().mesh; }
-const ge::assets::Image& mouth_picture() { return mouth().picture; }
+const InsideMesh& inside_mesh() { return inside().mesh; }
+const ge::assets::Image& inside_picture() { return inside().picture; }
 
 std::shared_ptr<const gf::Face> cut_face(const FrontFace& mark, const gf::Skin& skin,
                                          const gf::Stance& stance, double unit) {
@@ -90,18 +137,18 @@ void wear_face(WornFace& worn, const gf::Face& face, const gf::Expression& on,
   worn.face = &face, worn.on = on;
   const gf::Turned turned = gf::turned(face, frame);
   gf::pose(turned, worn.patch.at, frame, normals, worn.at, worn.normals);
-  const size_t points = mouth_mesh().uv.size() / 2;
-  // The mouth's inside comes first, before any eye balls.
-  const bool open = face.marks.opens && (on.open > 0 || on.lip > 0);
-  if (open && worn.patch.inside.size() >= points) {
-    gf::pose(turned, std::span(worn.patch.inside).first(points), frame, normals, worn.mouth_at,
-             worn.mouth_normals);
-    return;
-  }
-  worn.mouth_at.assign(points * 3, 0), worn.mouth_normals.assign(points * 3, 0);
-  for (size_t v = 0; v < points; v++) {
-    std::copy_n(worn.at.begin(), 3, &worn.mouth_at[v * 3]);
-    worn.mouth_normals[v * 3 + 1] = 1;
+  gf::pose(turned, worn.patch.inside, frame, normals, worn.hung, worn.hung_normals);
+  // A face whose mouth does not open is short of the mouth's corners, which come first.
+  const std::vector<uint32_t>& corners = inside_mesh().corner;
+  const auto own = uint32_t(worn.patch.inside.size()), all = inside().corners;
+  const uint32_t missing = own < all ? all - own : 0;
+  worn.inside_at.resize(corners.size() * 3), worn.inside_normals.resize(corners.size() * 3);
+  for (size_t v = 0; v < corners.size(); v++) {
+    const uint32_t c = corners[v] < missing ? 0 : corners[v] - missing;
+    const bool has = c < own;
+    std::copy_n(has ? &worn.hung[size_t{c} * 3] : worn.at.data(), 3, &worn.inside_at[v * 3]);
+    std::copy_n(has ? &worn.hung_normals[size_t{c} * 3] : worn.normals.data(), 3,
+                &worn.inside_normals[v * 3]);
   }
 }
 

@@ -401,8 +401,11 @@ words place them on one clock. *n* and *l* are numbers from 0, in decimal:
 | `level.<l>` | the name of the *l*-th map played |
 | `view.<n>` | of the *n*-th demo in the file, eight whole numbers with a space between: its level; its player (the game's number, or -1); 1 when it could be placed, else 0; offset; drift; error; method; evidence |
 | `sync.<n>` | where that is certain: four whole numbers for each stretch: from, to, confidence, method. May be empty |
+| `bend.<n>` | only of a demo whose own clock ran unevenly: two whole numbers for each bend: a moment of the demo, and the offset there, in order of time |
 
-The moment *t* of a demo is, on the common clock, `t + offset + drift * t / 1000000000`, in ms. The error
+The moment *t* of a demo is, on the common clock, `t + offset + drift * t / 1000000000`, in ms. With
+bends it is `t` and the offset there instead: between two bends the offset changes evenly from the one to
+the other, and outside them it is the nearest one's (offset and drift are then only close). The error
 is in ms: how far the evidence disagrees with itself. Methods: 0 none, 1 the server's clock, 2 things that
 all saw happen, 3 the ways the players went. Evidence is how many of them there were. Stretches are on the
 common clock, in order, and do not overlap; confidence is in thousandths. A player SHOULD go from one view

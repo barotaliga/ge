@@ -4,8 +4,10 @@
 //
 // A demo that holds every player is read once for each of them, all in step: a first reader goes
 // ahead and says who is in the game, and each player gets a copy of it that follows him from there
-// (`WatchedMoments` gathers him exactly as it does behind the window). A player's own recording has
-// the one reader and the one player. Who leaves is let go; one back is a new copy.
+// (`WatchedMoments` gathers him exactly as it does behind the window). The head's rules are read
+// from his own copy before each of his moments, so what is cut of him has his side and class. A
+// player's own recording has the one reader and the one player. Who leaves is let go; one back is a
+// new copy.
 //
 // A game hands in its `WatchedRow` (its `item` names the map's things), and nothing else here.
 //
@@ -33,7 +35,8 @@ namespace shooters_edge::client {
 struct LoadedMap;
 
 // What a recording's head says of the match `d` shows, for playing its map oneself: the game, the
-// game folder (`folder`; "": the game's own), the map, the rules or the server, the step.
+// game folder (`folder`; "": the game's own), the map, the rules or the server, the step. The rules
+// are those of the player it follows, or of the one it shows when none was picked.
 void watched_facts(const Demo& d, std::string_view folder, ge::input::ControlsStart& s);
 
 // The items of `map` by name, each where a player stands on it. `match`: as a match lays them.

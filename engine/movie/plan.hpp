@@ -110,6 +110,8 @@ struct Death {
   Vec3 pos{0, 0, 0};   // where it died
   Vec3 push{0, 0, 0};  // what the blow gave it, units a second
   Vec3 vel{0, 0, 0};   // that, and what it went at before
+  int by = -1;         // the actor it dies `from`
+  int line = 0;
 };
 
 // The way of something shot (flights.hpp), by the world's seconds since it left.
@@ -317,5 +319,7 @@ double travelled(double length, double seconds, double t, Ease ease = Ease::gent
 Vec3 moved(const Move& m, double t);
 // The point `s` along a way.
 Vec3 along(const std::vector<Vec3>& way, const std::vector<double>& at, double s);
+// Which way a move is going, `t` into it: over a stretch of it, so corners are leant into.
+double heading_along(const Move& m, double t);
 
 }  // namespace ge::movie

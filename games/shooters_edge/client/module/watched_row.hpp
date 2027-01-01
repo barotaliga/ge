@@ -60,7 +60,7 @@ struct WatchedRow {
   // The console lines for playing the map oneself by the match's rules ("deathmatch 1; ..."). For a
   // game whose matches are its own server's alone (GameProfile's `module_rules`): the settings
   // `hostdedicated <map>` takes after the map, name and value in turn (`g_gametype "5" ...`), on
-  // one line; "" for none.
+  // one line; "" for none. What is each player's own (a side, a class) is that of `Demo::track`.
   std::string (*rules)(const Demo& d);
   // What people call a thing lying on the game's maps ("Red Armor"), by its class and its spawn
   // flags; "" for none worth a name. It is how a way is asked for (client/demos/demo_controls.hpp).

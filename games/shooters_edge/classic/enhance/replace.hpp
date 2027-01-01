@@ -17,13 +17,17 @@
 //   engine does not draw it by default.
 //
 // ge:summary The pack's effects the engine replaces with its own: file, effect id, why
+// ge:keywords flames_replaced player-flame
 // ge:keywords replace effect explosion flare bubbles fire torch flame sprite model glow
 // ge:keywords missile monster-shot acid laser lava-ball monster-gun muzzle
 // ge:skill classic enhance
 // ge:test tests/shooters_edge_enhance_pipeline_test.cpp
 #pragma once
 
+#include <algorithm>
 #include <string_view>
+
+#include "shooters_edge/classic/content/files.hpp"
 
 namespace ge::classic {
 
@@ -89,6 +93,14 @@ inline const Replacement* replacement_of(std::string_view path) {
     if (r.path == path) return &r;
   }
   return nullptr;
+}
+
+// Whether a flame the engine's fire would stand for is a player's or a mod's own model: then every
+// flame is drawn as its model and the engine lights none.
+inline bool flames_replaced(const content::SearchPath& files) {
+  return std::ranges::any_of(kReplacements, [&files](const Replacement& r) {
+    return !r.keep_glowing && content::stands_for_game_file(files, r.path);
+  });
 }
 
 }  // namespace ge::classic

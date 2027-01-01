@@ -730,7 +730,8 @@ if(TARGET ge_gamecli)
   else()
     set(se_bots_train cli/bots_train_none.cpp)
   endif()
-  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/games.cpp cli/scale.cpp cli/host_templates.cpp
+  add_library(shooters_edge_gamecli STATIC cli/spec.cpp cli/files.cpp cli/games.cpp cli/scale.cpp
+                                           cli/host_templates.cpp
                                            cli/controls_ways.cpp cli/side_settings.cpp
                                            cli/mod_run.cpp cli/map_pack.cpp
                                            cli/demo_formats.cpp cli/hotspots.cpp cli/spec_demos.cpp
