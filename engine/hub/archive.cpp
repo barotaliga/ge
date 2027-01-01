@@ -218,7 +218,6 @@ bool demo_row(std::span<const uint8_t> bytes, DemoRow& out, std::string& error) 
   }
   // The hub's own words, which no other program needs.
   for (const auto& [k, v] : r.header.meta) {
-    if (k == "variant") out.variant = v;
     if (k == "format") out.format = v;
   }
   if (const std::optional<gr::Trailer> t = gr::read_trailer(bytes)) {

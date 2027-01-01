@@ -7,12 +7,11 @@
 //
 // THE HUB'S META WORDS: a recorder that wants its demos found writes these keys in the header's
 // meta (a key may repeat): `map`, `mode`, `server` (its name), `start` (Unix seconds), `title`,
-// `team` (a team's name), `player` ("name" or "name<TAB>team"), `tag`, `variant` (which of the
-// game's own games it is of, for a game that plays several: "q2"), `format` (the recording's kind
-// inside, the game's word); and in the trailer's final
-// meta: `duration_ms`, `score` ("name<TAB>score"), `team_score` ("team<TAB>score"), and `report`
-// (the closing summary: the match report's bytes in hex, net/report.hpp), whose id, start and
-// server join the demo to the match the hub keeps. Anything else is the game's and kept unread.
+// `team` (a team's name), `player` ("name" or "name<TAB>team"), `tag`, `format` (the recording's
+// kind inside, the game's word); and in the trailer's final meta: `duration_ms`, `score`
+// ("name<TAB>score"), `team_score` ("team<TAB>score"), and `report` (the closing summary: the match
+// report's bytes in hex, net/report.hpp), whose id, start and server join the demo to the match the
+// hub keeps. Anything else is the game's and kept unread.
 //
 // RUNS. A game whose runs are kept as input logs (engine/play/inputs.hpp's text, `ge-inputs` on its
 // first line: the setup and every step's input, a few kilobytes) has them archived beside the
@@ -74,9 +73,9 @@ struct DemoRow {
   std::string game;
   int32_t game_version = 0;
   std::string map, mode, server, title;
-  std::string variant, format;  // the header's `variant` and `format` ("" none)
-  int64_t start_s = 0;          // the header's `start`; the time it came when the header has none
-  int64_t duration_ms = -1;     // -1: no trailer (a live stream cut short)
+  std::string format;        // the header's `format` ("" none)
+  int64_t start_s = 0;       // the header's `start`; the time it came when the header has none
+  int64_t duration_ms = -1;  // -1: no trailer (a live stream cut short)
   int64_t size = 0;
   int64_t added_s = 0;
   std::vector<DemoPlayer> players;

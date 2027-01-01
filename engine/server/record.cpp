@@ -259,9 +259,6 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
     h.meta.emplace_back("start", std::to_string(start_s));
     src.about.start = replay::metadata::date_text(start_s);
   }
-  if (s.game->variant != nullptr) {
-    if (std::string v = s.game->variant(s.state); !v.empty()) h.meta.emplace_back("variant", v);
-  }
   h.tracks = {
       {kRecordKeyframeTrack, replay::TrackKind::keyframe, replay::TrackCodec::zstd, "state"},
       {kRecordFramesTrack, replay::TrackKind::state, replay::TrackCodec::zstd, "frames"},
