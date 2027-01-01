@@ -444,6 +444,24 @@ The save is refused at once when the disk has no room for it.
 an ordinary zip. It plays by its name like a `.ges`. What the film names that is not in its folder
 is the game's own and is left out: whoever plays it has the game.
 
+The pack begins with `files.sha256`, a list of its files with the SHA-256 of each. `movie_play` and `ge
+movie check` hold the pack to it and name each file that is damaged or missing; the film still plays with what is
+there. The list is plain text in the form every checksum tool knows, so `sha256sum -c files.sha256` (on a
+Mac `shasum -a 256 -c files.sha256`) checks an unpacked film too:
+
+```
+# ge-film 1
+<sha256>  night.ges
+<sha256>  voices/hm.wav
+# own <sha256>  maps/dm3.bsp
+```
+
+An `# own` line is a file of the game's the film was made with and does not bring: what it names and has
+not beside it, and its maps when the game says which they are (`MovieHost::plays_on`). Whoever plays the film
+with another version of one is told so as it starts. Only a pack made in the game has these lines: `ge movie
+pack` has no game to read. A line beginning with `#` that a reader does not know is passed over
+(`pack_list.hpp`). A pack made before there was a list plays as before.
+
 ## Guests from other games
 
 A film made in a classic game can use the people, monsters, weapons and effects of every other game whose files
@@ -538,6 +556,8 @@ One `MovieDeck` (deck.hpp) with a `MovieHost`, asked once a picture:
 9. **`above`** for `movie_map`: the map from above as `overview::Picture` (engine/overview), for the
    part `MapAsk` names or more; floors over its `hi[2]` left out, or a roof hides the scene; `roof` filled, for
    the side view. Asked once `ready` said yes to a moment on that map. Without it: a grid.
-10. **Guests** for other games' films (Shooter's Edge's `client/movie/film_guests.hpp`): nothing where its figures are
+10. **`plays_on`** for `movie_pack`: the names of the game's own files the film plays on (the map it names,
+   the maps of its recordings), which `hooks.read` opens; their checksums go in the pack.
+11. **Guests** for other games' films (Shooter's Edge's `client/movie/film_guests.hpp`): nothing where its figures are
     one model each. A game whose figures are several models hands in `FilmCast::lend`, which says how one is put together
     away from home; a game whose files name a thing another game has too is read by its own search path (`guest_file`).
