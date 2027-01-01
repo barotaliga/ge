@@ -253,6 +253,8 @@ bool Cvars::split_scoped(std::string_view name, std::string& scope, std::string&
   if (colon == std::string_view::npos || colon == 0 || colon + 1 >= name.size()) return false;
   scope = lower(name.substr(0, colon));
   base = lower(name.substr(colon + 1));
+  // The word is the game's as a file's `scope` names it ("q2" for baseq2); one nobody knows stays.
+  if (std::string named = scope_named(scope); !named.empty()) scope = std::move(named);
   if (scope == "game") scope = scope_;
   return !scope.empty() && valid_name(scope) && valid_name(base);
 }

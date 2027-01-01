@@ -627,6 +627,8 @@ void blast(const double p[3], const double* normal, uint32_t seed, double now_s,
 
 // A blast's light at its middle in its first moment, its strongest channel's.
 constexpr double kBlastLevel = 5.6;
+// How far round a dark blast the room darkens, map units.
+constexpr double kDarkBurstU = 150;
 
 bool blast_light(const gr::Blast& b, double now_s, Light* out) {
   const gr::Fireball f = gr::fireball_at(b, now_s);
@@ -635,6 +637,13 @@ bool blast_light(const gr::Blast& b, double now_s, Light* out) {
   // The ball stays yellow to its end, so its light does too: told by the whole ball's mean heat it
   // was a deep red from the first frame, which no wall that is not red shows.
   const gr::BlastLook& look = gr::look_of(b);
+  const double age = now_s - b.born_s;
+  const double tail = age < kExplosionLight ? 1 - age / kExplosionLight : 0;
+  if (&look == &dark_look()) {
+    if (tail <= 0) return false;
+    *out = q2_point_light(f.centre, kDarkBurstU * b.scale, -tail, -tail, -tail);
+    return true;
+  }
   std::array<double, 3> hue{};
   for (size_t i = 0; i < 3; ++i) hue[i] = static_cast<double>(look.fire_rgb[i]);
   double top = std::max({hue[0], hue[1], hue[2]});
@@ -645,8 +654,6 @@ bool blast_light(const gr::Blast& b, double now_s, Light* out) {
   }
   // Brightest at once, down with its fire and faster than it (the fire cools as it burns out); then
   // a glow that falls away after it (the embers and the hot smoke), gone by kExplosionLight.
-  const double age = now_s - b.born_s;
-  const double tail = age < kExplosionLight ? 1 - age / kExplosionLight : 0;
   const double left = look.fire > 0 ? f.fire / look.fire : 0;
   const double k = std::max(f.fire * left, 0.35 * tail);
   if (k <= 0.01) return false;

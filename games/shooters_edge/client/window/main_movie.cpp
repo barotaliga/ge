@@ -102,6 +102,17 @@ struct WindowFilms {
     return out.string();
   }
 
+  // The maps of the film's own scenes and of its recordings, for a pack's checksums.
+  std::vector<std::string> plays_on(const gm::Script& script, const gm::FilmFiles& files) {
+    std::vector<std::string> maps;
+    add_map(script.map, maps);
+    if (stages == nullptr) return maps;
+    std::string error;  // one that cannot be read is for the film's own check to tell
+    for (const gm::DemoLine& d : script.demos)
+      read_maps(reel_now().game(), recording(files, d.file), maps, error);
+    return maps;
+  }
+
   gm::MovieHost::Load stage(const gm::Script& script, const gm::FilmFiles& files, gm::Stage& s,
                             std::string& why) {
     if (stages == nullptr) return gm::MovieHost::Load::loading;
@@ -286,6 +297,9 @@ WindowFilmsPtr window_films(MainEarly& early, MainRun* const& stages) {
   host.drawn = [f](const gm::Moment& m, std::vector<gm::Drawn>& out) { f->things(m, out); };
   host.above = [f](const gm::MapAsk& ask, ge::overview::Picture& out) {
     return f->reel_now().above(ask, out);
+  };
+  host.plays_on = [f](const gm::Script& script, const gm::FilmFiles& files) {
+    return f->plays_on(script, files);
   };
   host.hooks.draw = [f](const gm::Moment& m, ge::lab::Picture& out, std::string& error) {
     return f->draw(m, out, error);

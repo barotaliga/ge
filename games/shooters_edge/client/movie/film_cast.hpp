@@ -162,6 +162,7 @@ struct FilmScene {
 
 // A part of a figure as a game's own scene draws it, told as numbers (movie_trace.hpp).
 struct FilmPart {
+  // A missile begins with its entity ("#12 shot"), by which the trace knows where it trails.
   std::string name{}, model{}, animation{};
   ge::shooter::Vec3f origin{}, angles{};  // units; pitch down, yaw, roll, degrees
   int frame = 0, last_frame = 0;

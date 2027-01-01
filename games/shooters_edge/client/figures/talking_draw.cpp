@@ -60,7 +60,7 @@ int32_t place_of(TalkPool& pool, int entity, const Wears& w) {
 // `k`'s painted face, cut the first time it is asked for.
 const ge::face::Face* front_of(WorldModels& m, const ModelKind& k) {
   TalkPool& pool = m.talking;
-  if (k.front == nullptr || !pool.mouths) return nullptr;
+  if (k.front == nullptr || !pool.insides) return nullptr;
   const auto [at, fresh] = pool.cut.try_emplace(k.first);
   if (fresh) {
     const gr::MorphModel& mesh = m.shapes[k.first];
@@ -86,11 +86,12 @@ void pack(std::span<const float> at, std::span<const float> normal, std::vector<
     gr::pack_morph_vertex(&at[v * 3], &normal[v * 3], &packed[v * 4]);
 }
 
-// `place` counts on into the mouths.
+// `place` counts on into the insides.
 void write(ge::gpu::Device* d, WorldModels& m, size_t place, uint32_t frame) {
   TalkPool& pool = m.talking;
   if (d == nullptr || !m.has_morph || !m.morph.vertices) return;
-  const uint64_t points = place < size_t(kTalkingPlaces) ? pool.points : mouth_mesh().uv.size() / 2;
+  const uint64_t points =
+      place < size_t(kTalkingPlaces) ? pool.points : inside_mesh().uv.size() / 2;
   d->queue.WriteBuffer(m.morph.vertices, (pool.vertex_at[place] + points * frame) * kVertexBytes,
                        pool.packed.data(), pool.packed.size() * sizeof(uint32_t));
 }
@@ -117,7 +118,7 @@ void begin(ge::gpu::Device* d, WorldModels& m, int32_t place) {
   }
   if (model < m.morph.index_counts.size())
     m.morph.index_counts[model] = uint32_t(shape.indices.size());
-  for (const uint32_t to : {model, pool.mouths ? pool.mouth(place) : model})
+  for (const uint32_t to : {model, pool.insides ? pool.inside(place) : model})
     if (size_t(to) * 4 + 3 < m.morph.bounds.size())
       std::copy_n(&m.morph.bounds[size_t{mesh.rest} * 4], 4, &m.morph.bounds[size_t(to) * 4]);
   if (d == nullptr || !m.has_morph || !m.morph.indices) return;
@@ -202,7 +203,7 @@ void list_talk_pool(std::vector<gr::MorphModel>& morphs,
       const gr::MorphModel& own = morphs[k.first];
       const uint32_t fine = k.front != nullptr ? kFineCorners : 0;
       room(own.vertex_count() + fine, own.indices.size() + size_t{fine} * 6);
-      pool.mouths = pool.mouths || k.front != nullptr;
+      pool.insides = pool.insides || k.front != nullptr;
     }
   if (pool.points == 0) return;
   pool.first = uint32_t(morphs.size());
@@ -212,16 +213,16 @@ void list_talk_pool(std::vector<gr::MorphModel>& morphs,
   empty.positions.assign(kTalkFrames, std::vector<float>(size_t{pool.points} * 3, 0.0f));
   empty.normals = empty.positions;
   morphs.insert(morphs.end(), size_t(kTalkingPlaces), empty);
-  if (!pool.mouths) return;
-  gr::MorphModel mouth;
-  mouth.uv = mouth_mesh().uv;
-  mouth.indices = mouth_mesh().tris;
-  mouth.positions.assign(kTalkFrames, std::vector<float>(mouth.uv.size() / 2 * 3, 0.0f));
-  mouth.normals = mouth.positions;
-  const ge::assets::Image& picture = mouth_picture();
-  mouth.skin.width = uint32_t(picture.width), mouth.skin.height = uint32_t(picture.height);
-  mouth.skin.rgba = picture.rgba;
-  morphs.insert(morphs.end(), size_t(kTalkingPlaces), mouth);
+  if (!pool.insides) return;
+  gr::MorphModel inside;
+  inside.uv = inside_mesh().uv;
+  inside.indices = inside_mesh().tris;
+  inside.positions.assign(kTalkFrames, std::vector<float>(inside.uv.size() / 2 * 3, 0.0f));
+  inside.normals = inside.positions;
+  const ge::assets::Image& picture = inside_picture();
+  inside.skin.width = uint32_t(picture.width), inside.skin.height = uint32_t(picture.height);
+  inside.skin.rgba = picture.rgba;
+  morphs.insert(morphs.end(), size_t(kTalkingPlaces), inside);
 }
 
 void place_talk_pool(std::span<const gr::MorphModel> morphs, TalkPool& pool) {
@@ -321,21 +322,21 @@ std::span<const Placed> face_models(ge::gpu::Device* d, WorldModels& m,
     } else {
       shape = pool.at, pool.out_normal = pool.normal;
     }
-    mesh.opened = false;
+    mesh.hung = false;
     if (w.front != nullptr) {
       wear_face(mesh.worn, *w.front, p.face.moved->face, pool.at, pool.normal);
       shape = mesh.worn.at, pool.out_normal = mesh.worn.normals;
-      mesh.opened = !mesh.worn.patch.inside.empty();
+      mesh.hung = true;
     }
     pack(shape, pool.out_normal, pool.packed);
     write(d, m, size_t(place), mesh.now);
     if (w.front != nullptr) {
-      const uint32_t mouth = pool.mouth(place);
-      m.shapes[mouth].positions[mesh.now] = mesh.worn.mouth_at;
-      pack(mesh.worn.mouth_at, mesh.worn.mouth_normals, pool.packed);
+      const uint32_t inside = pool.inside(place);
+      m.shapes[inside].positions[mesh.now] = mesh.worn.inside_at;
+      pack(mesh.worn.inside_at, mesh.worn.inside_normals, pool.packed);
       write(d, m, size_t(kTalkingPlaces) + size_t(place), mesh.now);
-      if (mouth < m.morph.index_counts.size())
-        m.morph.index_counts[mouth] = uint32_t(mouth_mesh().tris.size());
+      if (inside < m.morph.index_counts.size())
+        m.morph.index_counts[inside] = uint32_t(inside_mesh().tris.size());
     }
     p.talks = place;
   }

@@ -22,7 +22,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | Shooter kit | `genres/shooter/map_spec.hpp` | A map as the rules start it: brush models with hulls, entity text |
 | Progs plugin | `kits/quakec/entity_text.hpp` | The entity text: blocks of keys, a block's keys into fields |
 | Classic plugin | `games/shooters_edge/classic/locs.hpp` | Place names: the `.loc` format, macros, the nearest place |
-| Classic plugin | `games/shooters_edge/classic/content/map_versions.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
+| Classic plugin | `games/shooters_edge/classic/content/map_versions.hpp`, `games/shooters_edge/net/map_sites.hpp` | A stock map in several versions (the first release's, a later rerelease's, any other a server plays): another version fetched from a server that refused the player's copy, kept hidden as `maps/versions/<name>.<checksum>.bsp` beside it, read in its place while that server is joined, the version each server took remembered |
 | Engine | `engine/overview/plate.hpp` with `kits/bsp/app/overview_floors.hpp` | The map from above for the live map (`features.md`) |
 | Engine | `engine/texgen/texture_map.hpp` | A map's painted textures replaced by procedural recipes (`.texmap`) |
 | Tools | `tools/mapsdk` | Maps written as Python scripts by agents, saved as `.map` text (`docs/levels.md` § The map SDK) |
@@ -66,7 +66,7 @@ build, check and survey maps. The player meets it as every level they walk; remi
 | Each game's rules only on its own family | one trace: Quake's rules run on Quake II's maps by tracing its models as brushes; how a brush clips a move (the box by its corners or about its middle, the stop short of a plane) is the tracer's `TraceRules`, picked by the physics a match plays, so Quake II's and Quake III's each run on the other's maps, curved patches too |
 | A turned brush model traced in one frame and drawn in another, or not drawn turned | one frame for both (`genres/shooter/turned.hpp`): the server's trace, the client's prediction and the picture (`bsp/app/bsp_draw.hpp`'s `Mover::rotation`), held to the same frame by `tests/shooter_turned_test.cpp` |
 | Map loading stalls the window | read and decoded on a thread, compiled while drawing |
-| A server whose map is another version of the player's refuses him (a later release rebuilt the stock maps) | the client keeps every version it meets by checksum and joins each server with the version it plays (`map_versions.hpp`); a map rebuilt only in its visibility (a water-vis build) has the same checksum and needs no version |
+| A server whose map is another version of the player's refuses him (a later release rebuilt the stock maps) | the client keeps every version it meets by checksum and joins each server with the version it plays (`map_versions.hpp`); a map rebuilt only in its visibility (a water-vis build) has the same checksum and needs no version. Quake II states its checksum before the level, so its client fetches first; Quake III Arena's levels are told apart by their pack's id |
 
 ## Gaps
 
@@ -94,7 +94,6 @@ build, check and survey maps. The player meets it as every level they walk; remi
 - A capsule swept through a 46 map (the family's own games can ask for one; nothing of ours does).
 - A map's versions named by release (original, rerelease) where a list shows both: no list shows
   them yet, and the rerelease's checksums are not measured.
-- Quake II's protocol carries a map checksum too; its client does not keep versions yet.
 
 ## Labs and tests
 

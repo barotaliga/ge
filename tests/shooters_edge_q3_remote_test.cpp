@@ -351,6 +351,16 @@ struct Fired {
 
 }  // namespace
 
+TEST(a_game_the_window_hosts_itself_shows_the_player_s_own_pictures) {
+  Session s;
+  s.remote.hosted_here = [] { return true; };
+  if (!s.open(game_folder("ge_q3_remote_own"), true)) return;
+  CHECK(q3_dedicated_serve(s.server.state).host.end.packs.pure);
+  s.run(3);
+  CHECK(joined_end(s.remote) != nullptr && joined_end(s.remote)->stage == ClientStage::active);
+  CHECK(!s.files.pure);
+}
+
 TEST(the_window_joins_plays_talks_and_leaves) {
   Session s;
   if (!s.open(game_folder("ge_q3_remote"), true)) return;

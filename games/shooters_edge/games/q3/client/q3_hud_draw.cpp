@@ -66,11 +66,13 @@ ge::gen3::FieldSide side_of(hud::Q3Anchor a) {
 const Q3HudPicture* q3_hud_picture(Q3HudArt& art, std::string_view name) {
   auto it = art.pictures.find(name);
   constexpr std::string_view kCrosshair = "gfx/2d/crosshair";
-  if (it == art.pictures.end() && !art.crosshair.empty() && name.size() == kCrosshair.size() + 1 &&
+  const CrosshairMarks& marks =
+      art.players_crosshair.empty() ? art.crosshair : art.players_crosshair;
+  if (it == art.pictures.end() && !marks.empty() && name.size() == kCrosshair.size() + 1 &&
       name.starts_with(kCrosshair)) {
     // The mark this game starts with (cg_drawCrosshair 4, the fifth) is the other game's first.
     const int n = name.back() - 'e' + 1;
-    it = art.pictures.emplace(std::string(name), remixed_mark(art.crosshair, n)).first;
+    it = art.pictures.emplace(std::string(name), remixed_mark(marks, n)).first;
   }
   if (it == art.pictures.end() && art.files != nullptr) {
     art.open = ge::classic::picture_opener(*art.files, art.cache);

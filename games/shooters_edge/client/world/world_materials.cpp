@@ -30,6 +30,7 @@
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/own_pictures.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/module/adapter_parts.hpp"
 #include "shooters_edge/client/module/game_adapter.hpp"
@@ -136,6 +137,7 @@ struct MaterialsRead {
   std::vector<uint32_t> played;  // a texture of the map each, a bit a stage
   bool plays = false;            // something is played, or a fog is laid, over the modern frame
   bool own_sky = false, own_sun = false, has_portal = false;
+  bool players_sky = false;             // one of its pictures is the player's
   std::vector<ba::PlacedModel> models;  // the map's own, at rest
   std::vector<ba::PortalPlace> portals;
   std::unique_ptr<WorldThings> things;  // the game's own, in either look, or none
@@ -168,6 +170,7 @@ struct WorldMaterials {
   const br::LightGrid* over_grid = nullptr;  // the map's own light where they stand
   std::vector<int32_t> over_figures;         // each mesh's number in the living light, -1 none
   std::vector<ba::DynamicLight> over_lit;
+  std::vector<ba::DarkLight> over_dark;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
 
@@ -276,6 +279,21 @@ std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials
   return w.read->brush_fogs;
 }
 
+// Whether a picture of the sky `m` (its box's sides, its clouds) is the player's.
+static bool players_sky(const SearchPath& files, const br::Material& m) {
+  const auto theirs = [&](const std::string& name) {
+    return !name.empty() && !cc::theirs_of(files, name).empty() && cc::own_stands_in(files, name);
+  };
+  for (const std::string& box : {m.sky_outer, m.sky_inner})
+    for (const char* side : {"_rt", "_lf", "_ft", "_bk", "_up", "_dn"})
+      if (!box.empty() && theirs(box + side)) return true;
+  for (const br::Stage& stage : m.stages)
+    for (const br::Layer& layer : stage.layers)
+      for (const br::Picture& p : layer.frames)
+        if (p.kind == br::PictureKind::file && theirs(p.name)) return true;
+  return false;
+}
+
 bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::Map& map,
                           ba::SkyPick& sky, std::string& error, MakeThings make_things,
                           std::span<const std::string> figures, std::span<const std::string> models,
@@ -356,6 +374,7 @@ bool read_materials_scene(MaterialsRead& r, const SearchPath& files, const br::M
     if (i < map.textures.size() && (map.textures[i].portal || map.textures[i].fire))
       r.played[i] = 0;
     r.own_sky = r.own_sky || (r.played[i] != 0 && is_sky);
+    if (r.played[i] != 0 && is_sky && !r.players_sky) r.players_sky = players_sky(files, *m);
     r.has_portal = r.has_portal || (r.played[i] != 0 && m != nullptr && br::looked_through(*m));
   }
   if (const br::Sun* sun = br::map_sun(map, r.set.book)) {
@@ -537,6 +556,7 @@ bool materials_own_sky(const WorldMaterials& w) {
   return !w.engine_sky && materials_read_own_sky(*w.read);
 }
 bool materials_read_own_sky(const MaterialsRead& r) { return !r.classic && r.own_sky; }
+bool materials_read_players_sky(const MaterialsRead& r) { return r.own_sky && r.players_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
 
@@ -774,13 +794,27 @@ ba::DynamicLight things_light(const ba::MovingLight& l) {
   return lit;
 }
 
-void things_lit(std::span<const ba::MovingLight> lights, std::vector<ba::DynamicLight>& out) {
+void things_lit(std::span<const ba::MovingLight> lights, std::vector<ba::DynamicLight>& out,
+                std::vector<ba::DarkLight>& dark) {
   out.clear();
+  dark.clear();
   out.reserve(lights.size());
   for (const ba::MovingLight& l : lights) {
-    if (l.radius > 0 && !l.darkens) out.push_back(things_light(l));
+    if (!(l.radius > 0)) continue;
+    if (!l.darkens) {
+      out.push_back(things_light(l));
+      continue;
+    }
+    ba::DarkLight d;
+    br::to_engine(l.origin, d.pos);
+    d.radius = double(l.radius) * br::kUnitM;
+    for (int k = 0; k < 3; ++k) d.takes[k] = l.colour[k];
+    d.fall = ba::DarkFall::pool;
+    dark.push_back(d);
   }
 }
+
+std::span<const ba::DarkLight> materials_dark(const WorldMaterials& w) { return w.over_dark; }
 
 std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const br::Map& map,
                                                        const ba::MaterialView& eye,
@@ -790,6 +824,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_grid = nullptr;
   w.over_figures.clear();
   w.over_lit.clear();
+  w.over_dark.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
   MaterialsRead& r = *w.read;
@@ -814,7 +849,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.over_grid = &map.light_grid;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
-  things_lit(drawn.lights, w.over_lit);
+  things_lit(drawn.lights, w.over_lit, w.over_dark);
   return w.over_lit;
 }
 

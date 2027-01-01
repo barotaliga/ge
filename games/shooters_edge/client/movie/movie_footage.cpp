@@ -178,6 +178,23 @@ class Flights {
 
 }  // namespace
 
+void add_map(const std::string& map, std::vector<std::string>& maps) {
+  const std::string file = "maps/" + map + ".bsp";
+  if (!map.empty() && std::ranges::find(maps, file) == maps.end()) maps.push_back(file);
+}
+
+bool read_maps(const ReelGame& game, const std::string& file, std::vector<std::string>& maps,
+               std::string& error) {
+  Timedemo t;
+  if (!timedemo_start(*game.files, file, t, error, *game.adapter)) return false;
+  for (;;) {
+    const TimedemoStep st = timedemo_step(t, error);
+    add_map(t.demo.state.map, maps);
+    if (st == TimedemoStep::error) return false;
+    if (st == TimedemoStep::end) return true;
+  }
+}
+
 bool read_footage(const ReelGame& game, const std::string& file, gm::Footage& footage,
                   std::vector<int>& slots, std::string& error) {
   Timedemo t;
