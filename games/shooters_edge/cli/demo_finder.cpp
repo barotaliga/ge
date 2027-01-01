@@ -472,7 +472,10 @@ int cmd_demos_find(gc::Ctx& ctx) {
     if (!g->unplayable.empty()) text += "! " + g->unplayable + "\n";
   std::string next;
   if (!all.empty())
-    next = "secli demos play <number> fetches it if need be and plays it";
+    next = no_source && !ctx.has("here")
+               ? "secli demos play <number> plays it; the same search with --known asks the public "
+                 "archives too"
+               : "secli demos play <number> fetches it if need be and plays it";
   else if (!whole)
     next = "the same again with --wait=300: some sources had not answered";
   else if (!ctx.has("known") && !ctx.has("here") && !ctx.has("source"))
