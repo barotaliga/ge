@@ -84,6 +84,12 @@ std::string data_folder(const gc::Ctx& ctx);
 // The series config's files the window reads, the program's own last (client/window/settings.hpp).
 std::vector<fs::path> series_files(const gc::Ctx& ctx);
 
+// The folders the games and what is written for them are kept in (client/content/data_folders.hpp).
+cl::DataFolders data_folders(const gc::Ctx& ctx);
+
+// Game `content`'s copy in them; "" none.
+std::string taken_copy(const gc::Ctx& ctx, const ge::classic::content::Profile& content);
+
 // The window's game and install (client/content/installs.hpp): its settings as the series config
 // keeps them, each flag named for a setting (`--fs_basegame=q2`, `--fs_basedir_q2=<dir>`) over
 // them.

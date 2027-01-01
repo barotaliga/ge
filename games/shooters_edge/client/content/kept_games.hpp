@@ -16,7 +16,8 @@
 // them.
 //
 // ge:summary Each game's folder kept in a file of its own in the data folder, for every program
-// ge:keywords kept-games games-folder game_files save_game_files fs_basedir installs
+// ge:keywords kept-games games-folder game_files save_game_files set_game_folder fs_basedir
+// ge:keywords installs
 // ge:keywords one-file-per-game selected-games
 // ge:skill shooter console
 // ge:test tests/shooters_edge_kept_games_test.cpp
@@ -24,6 +25,8 @@
 
 #include <filesystem>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -48,5 +51,11 @@ std::vector<std::filesystem::path> with_game_files(std::span<const std::filesyst
 // be written, `*failed` the one.
 bool save_game_files(const ge::console::Cvars& cvars, const std::filesystem::path& series,
                      bool out_of_series, std::filesystem::path* failed);
+
+// Game `id`'s folder alone, for a program with no settings of its own to save (the player's CLI
+// adding a game): `folder` in its file beside `series`, and a line of `series` that names another
+// taken out, since it would win. A window open meanwhile writes its own when it saves.
+bool set_game_folder(const std::filesystem::path& series, std::string_view id,
+                     const std::string& folder, std::filesystem::path* failed);
 
 }  // namespace shooters_edge::client
