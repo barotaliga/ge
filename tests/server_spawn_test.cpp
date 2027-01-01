@@ -79,12 +79,13 @@ TEST(server_spawn_argv_hands_the_cfg_last_and_hides_the_password) {
 
 TEST(server_spawn_records_are_kept_listed_and_forgotten) {
   const fs::path state = fresh("ge_server_spawn_records");
-  gs::Hosted a{11, 27700, "dedicated", "a.log", 100, "gesample --port=27700"};
+  gs::Hosted a{11, 27700, "dedicated", "a.log", 100, "gesample --port=27700", "friday"};
   gs::Hosted b{12, 27600, "listen", "b.log", 200, "game +host"};
   CHECK(gs::hosted_write(state.string(), a) && gs::hosted_write(state.string(), b));
   const std::vector<gs::Hosted> all = gs::hosted_list(state.string());
   CHECK(all.size() == 2 && all[0].port == 27600 && all[1].port == 27700);
   CHECK(all[1].command == a.command && all[1].log == "a.log" && all[1].started == 100);
+  CHECK(all[1].service == "friday" && all[0].service.empty());
   gs::hosted_forget(state.string(), 27600);
   CHECK(gs::hosted_list(state.string()).size() == 1);
   gs::Hosted none;

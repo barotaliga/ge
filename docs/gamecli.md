@@ -318,6 +318,41 @@ what `join --reach` takes, and the answer's next step names the join for the fir
 - `--dry-run` says what would start and starts nothing. A password asked of a host is never
   printed back.
 
+## A service
+
+`service add <name> -- <program> [<its arguments>...]` has the system keep one of the game's programs
+running: started at once, again when it fails, and after a reboot. The program is named without its
+folder and stands beside the CLI: a dedicated server, a TV, a proxy, a forwarder, a hub; never the
+window, never another program (`engine/cli/game/service.cpp`).
+
+```
+<cli> service add friday --dry-run -- <server> --port=27500     # shows all of it, writes nothing
+<cli> service add friday -- <server> --port=27500
+<cli> service list        # and show, start, stop, restart <name>
+<cli> service remove friday
+```
+
+| System | What is written | Starts |
+| --- | --- | --- |
+| Linux | `~/.config/systemd/user/<cli>-<name>.service` | with the machine once `loginctl enable-linger` was run (the answer says when it was not), otherwise at the log in |
+| macOS | `~/Library/LaunchAgents/<cli>-<name>.plist` | at the log in |
+| Windows | a task `<cli>-<name>` of the Task Scheduler, running `<cli> service run <name>`, which keeps the program up | at the log in |
+
+- **As the user, never as an administrator.** Root is refused: the program would run as root.
+  `--system` is for a start before anyone logs in: the CLI writes the file to its state folder and
+  answers with the `sudo` commands (on Windows, those for an administrator's prompt) that put it in
+  place; the program still runs as the user.
+- **No password in it.** A word that sets one is refused, since the file and the list of programs
+  are read by others. A server's goes in its own cfg (`server set`), a hub's in its settings file.
+- **Where it runs.** In a folder of its own, `<state>/services/<name>/`, or `--folder`: a program that
+  reads a cfg from its folder reads it there. Files named in its arguments are made whole paths.
+- **A server** gets what `host --dedicated` gives one, unless the words say otherwise, and
+  `host list` and `host send` know it. `host stop` leaves it to `service stop`.
+- **A failed start leaves nothing:** a program that ends within its first seconds is taken out
+  again, and the answer holds the end of its log. A port another program holds is refused first.
+- **`remove`** takes out the system's file, the record and the empty folder. The log stays, and so
+  does a folder with files in it.
+
 ## A hub's links
 
 A hub's Join, Spectate, Watch and Play buttons are links in the game's scheme (`<scheme>://join/...`, the game's id with `_` as `-`, `link_scheme`,

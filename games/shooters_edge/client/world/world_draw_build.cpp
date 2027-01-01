@@ -165,10 +165,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       GE_ZONE("load.frame.taa");
       gr::create_taa(d, f.pipelines, f.taa, f.layout, gr::TaaSettings{});
     }
-    gr::set_grade(
-        d, f.post[0],
-        look::gamma_grade(f.grade_software ? f.classic_grade : gr::identity_grade(), f.gamma));
-    gr::set_grade(d, f.post[1], look::gamma_grade(gr::identity_grade(), f.gamma));
+    hand_grades(d, f);
   } else if (step == 1 && f.pictured) {
     // The materials' picture: only the 2D layer and the players seen through walls over it.
     if (f.has_map) f.probe = std::move(read.probe);

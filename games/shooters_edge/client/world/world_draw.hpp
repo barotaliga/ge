@@ -200,6 +200,11 @@ bool world_draws_hand(const WorldDraw* w, std::string_view model);
 // The world's things while another game lends them (FxState::lent); null: none.
 const WorldThings* world_lent(const WorldDraw* w);
 
+// One sRGB-encoded colour as the world is shown now with the player's `gamma`, each look its own
+// way
+// (`w` null: none drawn yet): the tone of the menu's brightness test picture.
+void world_tone(const WorldDraw* w, const ge::classic::look::Picture& picture, float rgb[3]);
+
 // One frame of `dt` s from `view` (its eye and look set; the sky is the map's own) with this
 // frame's effects `fx` and its models (`fx.models`) and the weapon in hand `held` (null: none),
 // the overlay over it.
