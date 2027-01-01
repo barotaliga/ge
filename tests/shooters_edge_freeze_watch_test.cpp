@@ -98,3 +98,12 @@ TEST(the_line_tells_a_moving_mouse_from_a_still_one) {
   for (int i = 0; i < 10; ++i) CHECK(w.frame(level()).empty());
   CHECK(has(w.frame(f), "The mouse was still."));  // what waited through it did not begin it
 }
+
+TEST(a_changing_screen_is_no_freeze) {
+  FreezeWatch w;
+  for (int i = 0; i < 5; ++i) w.frame(level());
+  FreezeFacts f = level(1.5);
+  f.screen_changing = true;
+  CHECK(w.frame(f).empty());
+  CHECK(!w.frame(level(1.5)).empty());
+}
