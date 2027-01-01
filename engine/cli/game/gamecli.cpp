@@ -14,6 +14,7 @@
 #include <filesystem>
 
 #include "cli/game/commands.hpp"
+#include "cli/game/sides.hpp"
 #include "core/json_write.hpp"
 #include "core/output.hpp"
 #include "server/process.hpp"
@@ -49,8 +50,8 @@ constexpr Command kEngine[] = {
      "settings list sensitivity --json", "engine", cmd_settings_list},
     {"settings get", "<name>", "one setting: its value, default, range, tier and help",
      "settings get sensitivity", "engine", cmd_settings_get},
-    {"settings set", "<name> <value>",
-     "a player's setting changed in the config the game reads at its next start",
+    {"settings set", "<name> <value>...",
+     "a player's setting, or several, changed in the config the game reads at its next start",
      "settings set sensitivity 4.5", "engine", cmd_settings_set},
     {"settings reset", "<name>", "a player's setting back to its default",
      "settings reset sensitivity", "engine", cmd_settings_reset},
@@ -119,7 +120,8 @@ constexpr Command kEngine[] = {
      "the dedicated server's settings: each value, where it was set (server.cfg's layers) and its "
      "default",
      "server settings sv_", "engine", cmd_server_settings},
-    {"server set", "<name> <value>", "a dedicated server's setting written to its server.cfg",
+    {"server set", "<name> <value>...",
+     "a dedicated server's setting, or several, written to its server.cfg",
      "server set sv_hostname \"Friday frags\"", "engine", cmd_server_set},
     {"servers", "",
      "the servers on the LAN, at the masters, at the rendezvous and those named: name, map, mode, "
@@ -156,6 +158,25 @@ constexpr Command kEngine[] = {
      "a console line sent to a server or a hosting window this CLI started, run as typed on its "
      "console (mod arena switches a server's mods; a window's setting changes live)",
      "host send 27500 mod arena", "engine", cmd_host_send},
+    {"service add", "<name> -- <program> [<its arguments>...]",
+     "one of the game's programs (a server, a TV, a proxy, a forwarder, a hub) kept running by the "
+     "system, started again after a crash and a reboot; --dry-run shows every file and command",
+     "service add friday --dry-run -- <program> --port=27500", "engine", cmd_service_add},
+    {"service list", "", "the services added here, and whether each runs", "service list --json",
+     "engine", cmd_service_list},
+    {"service show", "<name>", "one service: what it runs, its process, its log and its file",
+     "service show friday", "engine", cmd_service_show},
+    {"service start", "<name>", "a stopped service started", "service start friday", "engine",
+     cmd_service_start},
+    {"service stop", "<name>", "a service stopped until it is started, or the machine is",
+     "service stop friday", "engine", cmd_service_stop},
+    {"service restart", "<name>", "a service stopped and started (a changed cfg read again)",
+     "service restart friday", "engine", cmd_service_restart},
+    {"service remove", "<name>", "a service stopped and taken out of the system for good",
+     "service remove friday", "engine", cmd_service_remove},
+    {"service run", "<name>",
+     "a service's program run here and started again when it fails: what the task on Windows runs",
+     "service run friday", "engine", cmd_service_run},
     {"join", "<host[:port]>", "start the game on a server (a friend's game)",
      "join 192.168.1.20:27500", "engine", cmd_join},
     {"link open", "<link>",
@@ -240,6 +261,14 @@ const std::vector<Flag> kChangeFlags = {
     {"file", "<config>",
      "this config instead: a named one, autoexec, or a path (made when it is not there)"},
     {"while-running", "", "also while the game runs, which may write over it when it quits"}};
+const Flag kOneGame = {"one-game", "",
+                       "for the game picked only (every game reads the player's config otherwise)"};
+// Whose settings (sides.hpp): every `settings` and `config` command takes these.
+const std::vector<Flag> kScopeFlags = {
+    {"side", "<client|server|tv|proxy|hub|forward>",
+     "whose settings (default client, the player's own; all: to find one wherever it is)"},
+    {"game", "<name>", "the game meant (all, with settings search: every game)"},
+    {"port", "<n>", "with --side=server: that port's own config, over server.cfg"}};
 // A question the game answers by starting.
 const Flag kArgs = {"args", "<words>",
                     "the command line the player starts the game with (\"+set fov 110\")"};
@@ -247,10 +276,11 @@ const Flag kArgs = {"args", "<words>",
 const std::vector<CommandFlags>& flag_table() {
   static const std::vector<CommandFlags> table = {
       {"settings list",
-       {{"changed", "", "only the settings off their default"},
-        {"tier", "<player|server|all>", "whose settings (default player)"}}},
-      {"settings set", kChangeFlags},
-      {"settings reset", kChangeFlags},
+       {
+           {"changed", "", "only the settings off their default"},
+       }},
+      {"settings set", with(kChangeFlags, {kOneGame})},
+      {"settings reset", with(kChangeFlags, {kOneGame})},
       {"settings search", {{"most", "<n>", "at most this many (default 25)"}}},
       {"settings trace",
        {{"with", "<config>", "as if this config had been loaded after the start"}, kArgs}},
@@ -283,7 +313,9 @@ const std::vector<CommandFlags>& flag_table() {
         {"path", "<dir>", "in this folder (default: the one you are in)"},
         {"force", "", "also over a skill of the same name that is yours, or that you changed"},
         {"dry-run", "", "say what would be written, write nothing"}}},
-      {"masters", {{"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
+      {"masters",
+       {{"game", "<id>", "only this game's, and those of every game"},
+        {"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
       {"masters add",
        {{"name", "<name>", "the file's name (default: the address's host)"},
         {"game", "<id>", "the game it lists (default: any)"},
@@ -291,6 +323,7 @@ const std::vector<CommandFlags>& flag_table() {
          "game: the game's own kind of master (the default); community: one this game's servers "
          "report to; hub: a hub's web address"},
         {"announce", "", "the servers you run are announced to it (default: it is only asked)"},
+        {"dry-run", "", "say what would be kept, write nothing"},
         {"shared-servers", "<dir>", "the servers folder (default: the player's own)"}}},
       {"masters remove",
        {{"game", "<id>", "only as this game's (default: wherever it is named)"},
@@ -331,6 +364,12 @@ const std::vector<CommandFlags>& flag_table() {
         {"listed", "<host:port>", "list the game at this rendezvous, found even behind a router"},
         {"dry-run", "", "say what would be started, start nothing"}}},
       {"host stop", {{"all", "", "every server this CLI started"}}},
+      {"service add",
+       {{"dry-run", "", "show the file, where it goes and the commands; write and run nothing"},
+        {"system", "",
+         "started with the machine, before anyone logs in, for all its users: the commands that "
+         "need an administrator are given to run by hand"},
+        {"folder", "<dir>", "the folder it runs in (default: one of its own in the CLI's state)"}}},
       {"join",
        {{"reach", "<session[/host/tag]>",
          "join a listed game through its rendezvous (the `reach` a servers row gives)"},
@@ -426,6 +465,20 @@ std::string Ctx::flag(std::string_view name, std::string_view fallback) const {
   return it == flags.end() ? std::string(fallback) : it->second;
 }
 
+namespace {
+
+bool of_a_server(std::string_view command) {
+  return command == "server settings" || command == "server set" || command == "server check" ||
+         command == "server format";
+}
+
+// Whether `--side` and `--game` go with a command; the `server` ones are on the server's side.
+bool scoped(std::string_view command) {
+  return command.starts_with("settings ") || command.starts_with("config ") || of_a_server(command);
+}
+
+}  // namespace
+
 std::span<const Command> engine_commands() { return kEngine; }
 std::span<const Flag> common_flags() { return kCommon; }
 std::span<const Flag> command_flags(std::string_view command) {
@@ -436,6 +489,7 @@ std::span<const Flag> command_flags(std::string_view command) {
 std::vector<Flag> flags_of(const Spec& spec, std::string_view command) {
   const std::span<const Flag> own = command_flags(command);
   std::vector<Flag> out(own.begin(), own.end());
+  if (scoped(command)) out.insert(out.end(), kScopeFlags.begin(), kScopeFlags.end());
   for (const CommandFlags& c : spec.command_flags)
     if (command == c.command) out.insert(out.end(), c.flags.begin(), c.flags.end());
   return out;
@@ -616,6 +670,10 @@ std::string skill_text(const Spec& spec) {
       "Tell the person the address friends join: this "
       "machine's LAN address and the port, and that a game over the internet needs the port "
       "forwarded on their router.\n"
+      "- A server that must be there after a reboot is a service: `service add <name> --dry-run "
+      "-- <program> <its arguments>` shows what it puts where; show the person that before you run "
+      "it without `--dry-run`. `service list`, `service stop <name>` and `service remove <name>` "
+      "look after it.\n"
       "- Joining: `servers --has=<friend's server name>` finds it, `players <address>` says "
       "who is on it, `join <address>` starts the game there.\n"
       "- Something went wrong: `logs` lists the logs of what the CLI started; `logs <name>` "
@@ -697,7 +755,9 @@ int run(const Spec& spec, const std::vector<std::string>& args, std::string& out
   } else if (std::string_view(c->name) == "skill") {
     ctx.out += skill_text(spec);
   } else {
-    rc = c->run(ctx);
+    if (of_a_server(c->name)) ctx.side = Side::server;
+    if (scoped(c->name)) rc = take_scope(ctx);
+    if (rc == 0) rc = c->run(ctx);
   }
   out = ctx.out;
   return rc;
