@@ -457,8 +457,12 @@ bool take_turn(Listen& l, sh::Vec3f named) {
 constexpr int kMuzzleFlashBit = 2;  // the entity's muzzle-flash effect bit
 
 void listen_frame(Listen& l, sh::MoveCmd cmd) {
-  GE_ZONE("listen.frame");
   cmd.msec = static_cast<uint8_t>(ge::core::num::round(listen_tic(l) * 1000));
+  listen_move(l, cmd, 1);
+}
+
+void listen_move(Listen& l, sh::MoveCmd cmd, int frames) {
+  GE_ZONE("listen.frame");
   if (l.server != nullptr && l.server->turns_by_offset) take_turn(l, l.view);  // between frames
   hold_pitch(l);
   cmd.angles = l.view;
@@ -542,7 +546,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
   } else {  // the match server's frame: his move first, then the bots' and the network's
     l.host->ctx = &l;
     l.host->move(l.host->game, p);
-    ge::server::server_frame(*l.match);
+    for (int i = 0; i < frames; i++) ge::server::server_frame(*l.match);
     if (l.accounts) {
       ge::server::server_accounts_update(*l.accounts, unix_now(l));
       ge::server::server_accounts_reports(*l.accounts, *l.match, unix_now(l));
@@ -593,6 +597,15 @@ int listen_advance(Listen& l, double wall_s, const sh::MoveCmd& cmd) {
   // goes with the next one that runs.
   sh::MoveCmd c = cmd;
   c.buttons |= std::exchange(l.taps, uint8_t{0});
+  if (l.by_picture && !l.campaign_host && l.server != nullptr && l.pending_map.empty()) {
+    c.msec = static_cast<uint8_t>(std::clamp(ge::core::num::round(wall_s * 1000), 0.0, 250.0));
+    for (; l.owed >= tic && n < kMostFrames; n++) l.owed -= tic;
+    if (l.owed >= tic) l.owed = 0;
+    // The recorded lengths count whole: the speed check would trim those over the server's step.
+    l.server->sv.clients[0].speed_bank_ms = sh::kSpeedBankMaxMs;
+    listen_move(l, c, n);
+    return n;
+  }
   while (l.owed >= tic && n < kMostFrames && l.pending_map.empty() && l.cinematic.empty() &&
          l.server != nullptr) {
     l.owed -= tic;

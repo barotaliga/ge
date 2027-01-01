@@ -8,6 +8,8 @@
 //   page in another tab goes to the running game at once (`page_commands`).
 // - The play buttons under a game played in the page send the game's own console lines
 //   (`HubSpec::page_add_bot`, `page_ready`, `page_break`) the same way.
+// - A row may move another with it (`HubSetting::along`), and a text row takes a pasted line
+//   (page_config.hpp, the script that changes the config).
 //
 //   settings_answer(spec, target, out)  `/settings` answered; false for another path, or a game
 //                                       that names no settings
@@ -30,7 +32,7 @@ namespace ge::hub {
 bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out);
 
 // The script that gives the page's game the visitor's config; it follows `var Module=`.
-std::string page_settings_script();
+std::string page_settings_script(const HubSpec& spec);
 // The glyph buttons for a game played in the page, a script with them; "" when the game names no
 // line for any. `own_match`: the match is the visitor's alone, so bots may be added.
 std::string play_buttons(const HubSpec& spec, bool own_match);

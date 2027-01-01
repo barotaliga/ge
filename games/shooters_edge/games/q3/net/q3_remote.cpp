@@ -6,6 +6,7 @@
 #include "shooters_edge/games/q3/net/q3_remote.hpp"
 
 #include "gen3/text.hpp"
+#include "replay/watched_wire.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +61,8 @@ Q3Command hands_move(const Remote& r, const Q3Remote& q, int32_t now_ms) {
   Q3Command move = {};
   // Never earlier than the last: a snapshot that came late must not turn the clock back.
   move.server_time = std::max(snap.server_time + (now_ms - q.snapshot_ms), q.move_time + 1);
+  // Recorded commands played back keep their own lengths, whenever the snapshots come.
+  if (r.by_picture && q.move_time > 0) move.server_time = q.move_time + std::max(q.move_long_ms, 1);
   move.angles[0] = gc::q3_angle_to_short(r.view.x) & 65535;
   move.angles[1] = gc::q3_angle_to_short(r.view.y) & 65535;
   move.angles[2] = gc::q3_angle_to_short(r.view.z) & 65535;
@@ -97,6 +100,7 @@ std::string q3_user_info(const JoinConfig& cfg) {
   ge::gen3::packet_info_set(info, "name", cfg.name);
   ge::gen3::packet_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
   ge::gen3::packet_info_set(info, "snaps", "40");
+  ge::gen3::packet_info_set(info, ge::replay::kAskCommands, "1");  // for controls_record
   ge::gen3::packet_info_set(info, "model", figure);
   ge::gen3::packet_info_set(info, "headmodel", figure);
   ge::gen3::packet_info_set(info, "team_model", "james");

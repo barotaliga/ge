@@ -30,7 +30,8 @@
 // THE EYE (`follow_seen`): the window draws the followed player's own eyes, his place run forward
 // as every other player's is, not the spectator's body, which the server moves to him a round trip
 // late. A player followed whose records do not come (the server took the `ptrack` before he was in
-// the game, or lost him since) is told to the server again once a second.
+// the game, or lost him since) is told to the server again once a second, and once more when the
+// first comes: standing in the camera's sight he is sent though the server refused to track him.
 //
 // ge:summary A spectator following the play: the top fragger tracked by ptrack, tmove and his view
 // ge:keywords follow spectator ptrack tmove track camera watcher top-fragger dwell deathwait
@@ -56,8 +57,9 @@ struct QwFollow {
   int told = -1;           // the slot the server was last told (-1: none, -2: never told)
   sh::Vec3f moved_to;      // the last teleport sent
   bool moved = false;
-  int switches = 0;    // times the camera moved to another player
-  double told_at = 0;  // when the server was last told, the network's time, s
+  int switches = 0;          // times the camera moved to another player
+  double told_at = 0;        // when the server was last told, the network's time, s
+  bool told_unseen = false;  // told before a record of his came: the server may have refused him
 };
 
 // How long the followed player's records may stay away before the camera is the spectator's own

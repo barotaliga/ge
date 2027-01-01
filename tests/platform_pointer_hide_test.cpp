@@ -1,7 +1,7 @@
 // engine/platform/pointer_hide.hpp: the pointer hidden only while it is the window's, and anew when
 // the system may have brought it back.
 //
-// ge:summary Test: when the system's pointer is hidden, given back and hidden anew
+// ge:summary Test: when the system's pointer is hidden and given back, and where it comes back
 // ge:keywords test pointer cursor hide focus full-screen alt-tab menu
 // ge:skill testing platform
 #include "platform/pointer_hide.hpp"
@@ -11,7 +11,9 @@
 namespace {
 
 using ge::platform::follow_pointer;
+using ge::platform::pointer_home;
 using ge::platform::PointerFacts;
+using ge::platform::PointerPlace;
 using ge::platform::PointerStep;
 
 constexpr PointerFacts kMenu{.unwanted = true, .in_front = true, .over = true};
@@ -47,6 +49,17 @@ TEST(it_is_given_back_off_the_window_and_to_the_look) {
     CHECK(!hidden);
     CHECK(follow_pointer(hidden, kMenu) == PointerStep::hide);
   }
+}
+
+TEST(the_look_gives_it_back_where_it_was_and_never_in_a_corner) {
+  const auto back = [](float x, float y, int w, int h) { return pointer_home({x, y}, w, h); };
+  CHECK(back(200, 90, 640, 400).x == 200 && back(200, 90, 640, 400).y == 90);
+  // At an edge, outside the window (another screen), or never known: the middle.
+  for (const PointerPlace was :
+       {PointerPlace{0, 0}, {639, 399}, {300, 2}, {-900, 100}, {300, 4000}, {}}) {
+    CHECK(back(was.x, was.y, 640, 400).x == 320 && back(was.x, was.y, 640, 400).y == 200);
+  }
+  CHECK(back(600, 90, 320, 200).x == 160);  // the window is smaller than it was
 }
 
 }  // namespace

@@ -145,9 +145,21 @@ struct HubGame {
   std::vector<std::string> own_folders;
 };
 
-// A row of the Settings page (settings_page.hpp): one setting of the game's console.
+// A line a row writes along with its own, so two settings that mean one thing move together: when
+// the row is put to `when` (`other`: to any other value), `name` is put to `value`; with `was`
+// set, only if it stood at that.
+struct HubAlong {
+  std::string when;
+  bool other = false;
+  std::string name, value;
+  std::string was;
+};
+
+// A row of the Settings page (settings_page.hpp): one setting of the game's console. A `text` row
+// is a box to paste a line into (a code); its line goes last in the config, past the lines of the
+// settings the code sets.
 struct HubSetting {
-  enum class Kind : uint8_t { slider, toggle, choice };
+  enum class Kind : uint8_t { slider, toggle, choice, text };
   std::string name;   // the setting as the console knows it ("sensitivity")
   std::string label;  // what the page calls it
   Kind kind = Kind::slider;
@@ -156,6 +168,7 @@ struct HubSetting {
   std::string off = "0", on = "1";                           // toggle: the value each way
   std::vector<std::pair<std::string, std::string>> choices;  // choice: value, label
   std::string about;  // a few words beside the label ("" none)
+  std::vector<HubAlong> along;
 };
 
 struct HubSpec {

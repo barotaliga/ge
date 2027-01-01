@@ -143,6 +143,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->config.host.server.rcon_password = c.rcon_password;
   g->set.timeout_s = static_cast<int32_t>(c.timeout_s);
   g->told = c;
+  g->serve.tell_watched = c.demo_inputs != 0;
   g->config.host.server.max_clients = std::clamp(c.maxclients, 1, int(gc::kQ3MaxClients));
   g->config.host.server.seed = c.seed * 2654435761u + 5;
   g->config.host.node_seed = uint64_t(c.seed) + 1;

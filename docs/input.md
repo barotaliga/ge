@@ -346,6 +346,9 @@ the mouse's settings in the file are its own, so it plays the same under anyone'
 hands in `ControlsHost::watched` (every moment since it was last asked), `hands` and `moves`; a
 server that hides something says so in `Watched::refused`.
 
+The file holds his keys, not the match: a blow he took, a door someone had opened and a monster that
+stood in his way are not in it, so the run leaves his path where one of them mattered.
+
 ### A way cut from a demo
 
 The same recording without watching: a game's own CLI reads the demo and writes the file
@@ -361,6 +364,12 @@ time a player went from the one to the other alive, with his speed as he started
 run is not the same from a standstill. `cut` names his keys his own or worked out as above, and ends
 early, saying why, where he dies. The times are the play bar's. A game hands in one
 `ControlsDemoReader` for each kind of demo and offers "demo-controls".
+
+`secli` reads every demo Shooter's Edge plays (`client/demos/demo_controls`), of any game and packed
+too. The map's items go by the names their players say: `quad`, `"red armor"`, `mega`, `rocket`; a
+part of a name is enough. What was there and is not when it is played stops the way: another player
+he ran into, a door held open, a rocket jump without the launcher. Cut it from where he stands or
+runs on the ground: begun in mid-air it starts late.
 
 ### A way followed
 

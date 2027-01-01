@@ -58,6 +58,10 @@ struct Wanted {
   const char *id, *title, *caption, *look_for;
   st::Shot shot;
   float lamps = 1;  // every lamp's level
+  // The guests' way, m a frame, and the frames they have flown when the picture is taken (0: they
+  // stand where they are). The room is settled without them first.
+  double flight[3] = {0, 0, 0};
+  int flown = 0;
 };
 
 st::Shot look(double x, double y, double z, double heading, double pitch) {
@@ -95,6 +99,28 @@ std::vector<Wanted> built_in_shots() {
        "a shadow at its feet, sharp there and softer farther off; the arm's shadow on the "
        "chest; its dark side lit by the room and not black; the lamps' gleam on the metal",
        figure});
+  // Four frames at 60 a second of a rocket at 25 m/s, past the two of them.
+  st::Shot rocket = figure;
+  ge::bake::Light flame;
+  flame.pos[0] = -3.2;
+  flame.pos[1] = 1.1;
+  flame.pos[2] = 2.9;
+  flame.colour[0] = 12;
+  flame.colour[1] = 7;
+  flame.colour[2] = 3;
+  flame.radius = 0.12;
+  flame.core = 0.4;
+  flame.reach = 9;
+  rocket.guests.push_back(flame);
+  out.push_back({"rocket",
+                 "A ROCKET GOING BY",
+                 "A bright lamp four frames into its flight past the two stand-ins.",
+                 "each stand-in throws a dark shadow away from the rocket, over the floor and up "
+                 "the wall, though the rocket came only four frames ago",
+                 rocket,
+                 1,
+                 {0.42, 0, 0},
+                 4});
   st::Shot door = room;
   door.doors.push_back({{kWay.low[0], 0.8f, kWay.low[2]}, {kWay.high[0], 5, kWay.high[2]}});
   out.push_back(
@@ -287,7 +313,20 @@ void run(gl::Lab& lab) {
     turned = !want.shot.doors.empty();
     // The bounce goes round in two frames, so a change needs a few to come home.
     const int settle = want.shot.guests.empty() && want.shot.doors.empty() && still ? 0 : 32;
-    for (int i = 0; i < settle; i++) st::draw_stage(d, stage, world, field, want.shot, false);
+    st::Shot before = want.shot;
+    if (want.flown > 0) {
+      want.shot.time = 1;
+      before.guests.clear();
+      before.time = 1 - want.flown / 60.0;
+    }
+    for (int i = 0; i < settle; i++) st::draw_stage(d, stage, world, field, before, false);
+    for (int i = want.flown - 1; i > 0; i--) {
+      st::Shot on_its_way = want.shot;
+      for (ge::bake::Light& g : on_its_way.guests)
+        for (int k = 0; k < 3; k++) g.pos[k] -= want.flight[k] * i;
+      on_its_way.time -= i / 60.0;
+      st::draw_stage(d, stage, world, field, on_its_way, false);
+    }
     const gl::Picture p = st::draw_stage(d, stage, world, field, want.shot);
     lab.shot({want.id,
               want.title,

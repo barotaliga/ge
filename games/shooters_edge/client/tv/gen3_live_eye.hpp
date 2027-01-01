@@ -32,6 +32,9 @@ struct Gen3LiveEye final : LiveEye {
   int64_t blocks() const override { return eye.blocks(); }
   void follow(int slot) override { eye.follow(slot); }
   int following() const override { return eye.following(); }
+  int64_t ahead_ms(int64_t stream_ms) const override {
+    return ge::gen3::tv_clock_ahead(eye.clock(), stream_ms);
+  }
 };
 
 // An eye on `stream`, whose header names `game`; null for
@@ -49,7 +52,7 @@ std::unique_ptr<LiveEye> gen3_live_eye(std::span<const uint8_t> stream, std::str
 // `Gen3ReplayEye` answers. A refusal names the players there are.
 template <class C>
 int gen3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
-                    std::string& error) {
+                    std::vector<ge::gen3::TvClockStep>& clock, std::string& error) {
   std::vector<int> players;
   std::string why;
   if (!ge::gen3::tv_demo_players<C>(replay, players, why)) return 0;
@@ -61,10 +64,20 @@ int gen3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uin
     error = "no one plays in the match the replay file holds";
     return -1;
   }
-  if (ge::gen3::tv_to_demo<C>(replay, player, out, notes, error)) return 1;
+  if (ge::gen3::tv_to_demo<C>(replay, player, out, notes, error)) {
+    clock = std::move(notes.clock);
+    return 1;
+  }
   error += "; the match holds players";
   for (const int p : players) error += " " + std::to_string(p);
   return -1;
+}
+
+template <class C>
+int gen3_replay_eye(std::span<const uint8_t> replay, int player, std::vector<uint8_t>& out,
+                    std::string& error) {
+  std::vector<ge::gen3::TvClockStep> clock;
+  return gen3_replay_eye<C>(replay, player, out, clock, error);
 }
 
 }  // namespace shooters_edge::client

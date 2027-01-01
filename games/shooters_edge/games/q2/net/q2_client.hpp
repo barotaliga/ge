@@ -160,6 +160,9 @@ struct Q2ClientConfig {
   // `ask_scores`: asks our server for every player's frags (`*ge_ext` bit 131072, svc 115), so the
   // announcer tells the lead (client/remix/remix_voice.hpp).
   bool ask_scores = false;
+  // `ask_watched`: asks our server for the commands of the player followed while watching
+  // (`*ge_ext` bit 1048576, svc 112), so `controls_record` keeps what he truly did.
+  bool ask_watched = false;
   // `ask_map_pack`: asks our server to name the map pack its map is played out of (`*ge_ext` bit
   // 32768, the stuffed `mappack <path>`): a map the game lacks is then fetched as that one file,
   // over HTTP first, in place of the map and each of its files. A pack that does not come or does

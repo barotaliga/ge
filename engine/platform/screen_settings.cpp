@@ -156,10 +156,16 @@ ScreenWant screen_wanted(WindowCvars& w, uint64_t now_ns) {
 
 bool covers_screen(const WindowCvars& w) { return w.screen.applied.fullscreen > 0; }
 
+bool screen_settling(const WindowCvars& w, uint64_t now_ns) {
+  const uint64_t since = w.screen.changed_ns;
+  return since > 0 && now_ns < since + static_cast<uint64_t>(kSettleSeconds * 1e9);
+}
+
 void follow_screen(Window& window, WindowCvars& w, console::Console* con) {
   ScreenState& s = w.screen;
   bool plugged = false;
   if (const uint32_t moved = displays_moved(window); !s.known || moved != s.moved) {
+    if (s.known) s.changed_ns = now_ns();
     std::vector<ui::ScreenFacts> now = screens();
     plugged = s.known && other_displays(s.screens, now);
     s.screens = std::move(now);
@@ -184,7 +190,8 @@ void follow_screen(Window& window, WindowCvars& w, console::Console* con) {
     }
     bool done = set_fullscreen(window, full, plan.display, plan.own_mode ? nullptr : &plan.mode);
     if (!done && !plan.own_mode) done = set_fullscreen(window, full, plan.display);
-    if (!done) {  // the window stays as it was, and so do the settings
+    s.changed_ns = now_ns();  // after the call, which may itself take the second
+    if (!done) {              // the window stays as it was, and so do the settings
       if (s.on_trial)
         s.on_trial = false;
       else

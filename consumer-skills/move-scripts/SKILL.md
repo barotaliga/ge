@@ -55,7 +55,7 @@ settings for the picture, not the recording's), `quit` (the game closes after it
 3. **Read it through without the game**: `<game's CLI> controls show lava.moves` counts the steps or names
    the line that is wrong.
 4. **Run it**: `<game's program> -hidden -logfile out.log +controls_play lava.moves log fast nolook quit
-   report=out.json`. A file is named by its path, or by its name in the folder `controls_folder` shows. On a
+   report=out.json`, with the game named before `+controls_play` when the program plays several. A file is named by its path, or by its name in the folder `controls_folder` shows. On a
    machine with no screen run it under `xvfb-run -a` with `SDL_AUDIO_DRIVER=dummy` set, and where there is no
    graphics card put `+set r_quality 0` before `+controls_play`: the plain picture is many times quicker.
 5. **Read the log**: the lines that begin with `controls`. The last steps before it failed, and the lines between
