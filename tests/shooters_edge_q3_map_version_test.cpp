@@ -87,6 +87,7 @@ struct Join {
   std::map<std::string, Bytes> site;  // what his map site holds, by path
   Bytes own;                          // his own yard.pk3 (empty: none)
   bool server_sends = false, pure = false;
+  bool opens_late = false;  // the window's files open once the join has begun (`+connect`)
   std::string allow = "1";  // his cl_allowdownload
 
   std::vector<std::string> said;
@@ -148,9 +149,12 @@ struct Join {
     if (s.state == nullptr) return false;
 
     gc::SearchPath files;
-    CHECK_MSG(
-        gc::open_game_dir((root() / "window").string(), "", files, error, *gc::find_profile("q3")),
-        error);
+    const auto open_files = [&] {
+      CHECK_MSG(gc::open_game_dir((root() / "window").string(), "", files, error,
+                                  *gc::find_profile("q3")),
+                error);
+    };
+    if (!opens_late) open_files();
     const auto level_now = [&files] {
       Bytes store;
       const auto got = gc::find_file(files, "maps/yard.bsp", store);
@@ -158,7 +162,7 @@ struct Join {
     };
     Remote remote;
     remote.game = [] { return net_module("q3"); };
-    remote.packs_from = &files.vfs;
+    if (!opens_late) remote.packs_from = &files.vfs;
     remote.pure_files = &files.pure;
     remote.setting = [this](std::string_view name) {
       return name == "cl_allowdownload" ? allow : std::string();
@@ -175,6 +179,10 @@ struct Join {
     cfg.map_sources =
         "http://127.0.0.1:" + std::to_string(web.listener.local.port) + "/download/%m";
     remote_start(remote, mine, gn::sim_address(0, kPortQ3), cfg);
+    if (opens_late) {
+      open_files();
+      remote.packs_from = &files.vfs;
+    }
     playing = false;
     for (int f = 0; f < 8000 && remote.active && !playing; f++) {
       const int64_t before = s.now_us;
@@ -234,6 +242,18 @@ TEST(a_q3_servers_own_version_is_kept_beside_the_players) {
   if (!j.run(theirs)) return;
   CHECK_MSG(j.playing && j.level == floor_of(96), j.all());
   CHECK(j.asked == 0 && read_file(j.here() / "yard.pk3") == mine && j.level_after == floor_of(64));
+  ge::test::clear_dir(j.root());
+}
+
+TEST(a_q3_window_started_onto_a_checking_server_shows_it_the_packs_opened_since) {
+  const Bytes same = yard(64);
+  Join j;
+  j.folder = "ge_q3_map_version_late";
+  j.own = same;
+  j.pure = true;
+  j.opens_late = true;
+  if (!j.run(same)) return;
+  CHECK_MSG(j.playing && j.level == floor_of(64), j.all());
   ge::test::clear_dir(j.root());
 }
 

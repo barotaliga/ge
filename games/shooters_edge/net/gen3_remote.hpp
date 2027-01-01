@@ -500,10 +500,14 @@ void gen3_remote_start(Remote& r, const JoinConfig& cfg) {
   // The ruleset kept, as every game of ours tells its server (classic/rulesets.hpp).
   if (!cfg.ruleset.empty() && cfg.ruleset != "default")
     ge::gen3::packet_info_set(cc.info, ge::classic::ruleset_info_key(true), cfg.ruleset);
-  if (r.packs_from != nullptr) {
-    cc.packs.packs = ge::gen3::packs_mounted(G::kPacks, *r.packs_from);
-    ge::gen3::packs_want(cc.packs.packs, *r.packs_from, "");
-  }
+  // The window's packs as they are when a level is told: a game started straight onto a server
+  // joins before its files are open and handed over, and would prove to a server that checks them
+  // that it has none.
+  cc.packs_for = [&r](std::string_view, ge::gen3::PackList& packs) {
+    if (r.packs_from == nullptr) return;
+    packs.packs = ge::gen3::packs_mounted(G::kPacks, *r.packs_from);
+    ge::gen3::packs_want(packs.packs, *r.packs_from, "");
+  };
   // Through forwarders (`cl_proxyaddr`): the shared connect made the first hop the address and
   // put the rest of the route, the server last, in `prx`.
   std::vector<ge::net::Address> rest;
