@@ -194,6 +194,28 @@ TEST(a_smiles_corner_goes_up_and_the_mouth_opens_on_teeth) {
   CHECK(low < was);
 }
 
+TEST(eyes_opened_wide_show_their_whites) {
+  // The red of what is laid over the paint at a place: its discs come one over the other, in order.
+  const auto spot = [](const Posed& p, double x, double y) {
+    int red = -1;
+    for (size_t c = 0; c < p.inside.size() / 3; c++) {
+      const Vec3 q = at(p.inside, c);
+      if (std::hypot(q.x - x, q.y - y) < 0.05) red = p.patch.inside_rgb[c * 3];
+    }
+    return red;
+  };
+  gf::Expression wide;
+  wide.lid[0] = wide.lid[1] = -1;
+  const Posed p = posed(wide);
+  CHECK(!p.patch.inside.empty());
+  CHECK(spot(p, 1.1 + 0.3, 0.72) > 100 && spot(p, -1.1 - 0.3, 0.72) > 100);
+  CHECK(spot(p, 1.1, 0.72) < 60);
+  wide.look = 1;  // the iris goes to his left
+  CHECK(spot(posed(wide), 1.1 - 0.2, 0.72) > 100);
+  wide.lid[0] = 1, wide.lid[1] = -0.3;
+  CHECK(posed(wide).patch.inside.empty());
+}
+
 TEST(what_is_worn_is_carried_whole) {
   const gf::Face& f = face();
   CHECK(f.pieces.size() == 1);
