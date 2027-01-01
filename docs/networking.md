@@ -759,6 +759,34 @@ two links (talker to host, host to listener), so it meets a preset's loss twice;
 comes in bursts, which FEC (one frame back) mends only at their edges. Mouth to ear is the frame
 (20 ms), the synth's two queued frames, the playout delay and both links' latency.
 
+### The microphone, echo and hearing yourself (M191)
+
+`platform::Microphone` (`engine/platform/microphone.hpp`) is a game's one microphone: chosen by
+`voice_device` (the system's default when empty, or while the chosen one is unplugged), open only
+while voice chat (`talk`) or the test wants it, and read cleaned by `read`. `ui::MicRows`
+(`engine/ui/mic_rows.hpp`) puts Mic Device, Mic Test and the line that says what is wrong on a game's
+audio page, with the live meter on the test and on Mic Sensitivity.
+
+| Piece | What it does | Why |
+| --- | --- | --- |
+| The echo canceller (`engine/audio/echo.hpp`, `voice_echo`, on) | Learns the way from the speakers to the microphone (up to 320 ms, a Kalman filter in the frequency domain) from what the device played, and takes it out; what it may have missed is turned down by up to 30 dB. It acts only while what it expects really comes: with headphones the microphone passes as it is | A player on loudspeakers sends the others their own voices and the game's sound; and hearing yourself beside a speaker is a loop |
+| The test (`engine/net/mic_test.hpp`, `voice_test`) | The microphone through the gate, the codec and the decoder to the player's own speakers; nobody else hears it, and it needs no game joined. Beside speakers it plays 6 dB down, its pitch moved by 5 Hz so that the canceller can tell a voice from its echo | It is what the others hear, after everything that changes it |
+| The howl guard (`engine/audio/howl.hpp`, the test only) | A single pitch that stands out for 0.2 s is cut and listened for: if it dies with the sound it was feedback, and the test comes back 12 dB down, the second time it stops, with a line that says to use headphones. If it goes on it was the player whistling | Whatever the canceller misses (the speakers turned up in the middle of a word) is over before it hurts |
+
+It costs about 0.23 ms for each 10 ms of microphone (2.3% of one core of the cloud container, `-O2`) and
+10 ms of delay. The `mic-test` lab speaks for 12 s in simulated rooms (run 2027-01-01):
+
+| speaker in the microphone | bare loop: loud for | guard alone | as the game does it | the voice's SNR |
+| --- | --- | --- | --- | --- |
+| headphones | 0 s | 0 s | 0 s, no howl | 29 dB |
+| -12 dB | 0 s | 0 s | 0 s, no howl | 19 dB |
+| 0 dB (a laptop) | 10.6 s | 0.13 s, then quieter | 0 s, no howl | 12 dB |
+| +6 dB | 10.9 s | 0.18 s, then stopped | 0 s, no howl | 8.5 dB |
+| +12 dB | 11.4 s | 0.22 s, then stopped | 0.03 s, no howl | 5 dB |
+
+In voice chat, with the game's sound as loud as the voice out of a laptop's speaker, 51 dB of it goes
+while the player is silent, and the voice keeps its level within 0.5 dB.
+
 ## Security (M17i)
 
 An internet game needs three things a LAN game does not: only the players a matchmaker let in may

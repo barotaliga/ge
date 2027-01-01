@@ -122,6 +122,7 @@ and another did not is on in its own game and off in the others
 | What team messages mean, for bots and people | `kits/shooterbots/team_talk.hpp` | its wording (`say_text`, `parse_say`) | its test | on |
 | Chat ignore lists | `engine/console/chat_ignore.hpp`, `client/chat/chat_ignore.hpp` | its chat lines, hooked into its remote path | its test | empty |
 | Voice chat and `say_near` (`sv_voip`) | `engine/net/voice.hpp`, `games/q1/net/qw_talk.hpp` | its protocol ids, what a team is | its test; lab `se-lobby` | off |
+| The microphone: chosen, echo-free, and hearing yourself (`voice_device`, `voice_echo`) | `engine/platform/microphone.hpp`, `engine/ui/mic_rows.hpp` | one `Microphone` followed each frame with the device and the voices' bus, `MicRows` on its audio page, `read` in place of its own capture | `platform_microphone_test`; lab `mic-test` | on; gap: no game connected yet (M191) |
 
 ## Fair play
 

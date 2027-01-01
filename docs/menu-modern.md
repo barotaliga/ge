@@ -213,7 +213,8 @@ edges of a window. Reset leaves the screen as it is.
 | Voice Volume | 0 to 100 | `voice_volume` | S | |
 | Microphone | Hold Key, When Speaking, Always | `voice_mode` | S | |
 | Mic Sensitivity | slider with a live meter | `voice_threshold` | A | |
-| Mic Device, Mic Test | | new | S | |
+| Mic Device | the microphones plugged in | `voice_device` | S | |
+| Mic Test | Off, On, with the meter | `voice_test` (a command) | S | |
 
 ### 3.4 Controls
 
@@ -525,7 +526,7 @@ They leave the modern menu. Those marked * keep working in the console.
 | Pick a resolution, refresh rate and aspect ratio from lists | engine window | M188 |
 | Hold or toggle for crouch, walk and zoom | shooter module | M189 |
 | Crosshair gap, thickness, outline, and a code to share it | engine HUD | M190 |
-| Microphone choice and a test of your own voice | engine sound and voice | M191 |
+| Microphone choice and a test of your own voice | engine sound and voice (`platform/microphone.hpp`, `ui/mic_rows.hpp`) | M191, the games' rows left |
 | Mute everyone, the enemy team, or all but friends | shooter module | M192 |
 | Brightness page with a test picture | engine menu (`ui/brightness.hpp`) | M193, the games' rows left |
 | Connection warning only when it is poor | engine HUD | M194 |
