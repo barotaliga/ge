@@ -8,12 +8,6 @@
       "why": "struct, numbers: ours is the older side (2026-11-15; games/shooters_edge/labs/se_server_record_lab.cpp colour_of, 2026-11-15): MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "engine/ui/paint.cpp",
-      "name": "colour_from_text",
-      "level": "fail",
-      "why": "numbers: the eight ANSI terminal colours (black, red, green, yellow, blue, cyan, magenta, white) as their standard 0x000000..0xffffff RGB values, in the standard's order; any colour table of those names holds them"
-    },
-    {
       "file": "tests/fall_line_hud_test.cpp",
       "name": "TEST",
       "level": "fail",

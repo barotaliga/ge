@@ -87,6 +87,11 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
                         const LoadingLook& look, const std::string& no_viewer,
                         const std::string& content = "", bool play = false,
                         const std::string& last = "");
+// The viewer alone, started with `args` and drawing from the pack at `content`: the Settings page's
+// preview of `game`'s `map` (settings_preview.hpp).
+std::string preview_viewer(const Site& site, const HubSpec& spec, std::vector<std::string> args,
+                           const std::string& game, const std::string& map,
+                           const std::string& content);
 // `/watch/...`, `/demo/...`, `/play...` or `/viewer/...` answered into `out`; false for any other
 // path.
 bool watch_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,

@@ -85,9 +85,11 @@ void content_forget_demo(const Site& site, std::string_view demo_sha);
 // The pack for playing on `map` (a map the packs beside the viewer hold): made the first time,
 // read back after. False with the reason when the game names no map's files, the name is not a
 // map's, no archive keeps packs or no pack holds the map (then `out.missing_maps` names it).
-// `game`: whose map it is, on a hub of several games.
+// `game`: whose map it is, on a hub of several games. `use`: a pack of its own for the settings'
+// preview, when the game names its files (`preview_files`); else the match's.
+enum class PackUse : uint8_t { match, preview };
 bool map_content(const Site& site, const HubSpec& spec, std::string_view map, ContentPack& out,
-                 std::string& error, std::string_view game = "");
+                 std::string& error, std::string_view game = "", PackUse use = PackUse::match);
 // What a film draws from (film_page.hpp): the files of every game in it (`HubSpec::film_files`) as
 // one pack, its first game's under their own names and each other's under web::guest_prefix.
 struct FilmContent {

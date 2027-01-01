@@ -23,6 +23,7 @@
 #include "hub/demo_pictures.hpp"
 #include "hub/files_page.hpp"
 #include "hub/finer.hpp"
+#include "hub/follow.hpp"
 #include "hub/games.hpp"
 #include "hub/link.hpp"
 #include "hub/map_backends.hpp"
@@ -60,17 +61,6 @@ std::string live_words() {
          "Event(\"scores\"));}).catch(function(){});}"
          "document.addEventListener(\"visibilitychange\",live);setInterval(live," +
          std::to_string(kPageRefreshS * 1000) + ");})();</script>";
-}
-
-// The player the picture follows, marked in the scores beside it: the game says who when it changes
-// (web/browser.hpp's `page_following`: his raw name in hex, as the board's rows have it), and the
-// mark is put back on scores that were just taken from a fresh copy of the page.
-std::string follow_script() {
-  return "<script>(function(){var who=document.documentElement.dataset.following||\"\";"
-         "function mark(){document.querySelectorAll(\"#live-score [data-p]\").forEach("
-         "function(e){e.classList.toggle(\"on\",who!=\"\"&&e.dataset.p==who);});}"
-         "addEventListener(\"following\",function(e){who=e.detail;mark();});"
-         "addEventListener(\"scores\",mark);mark();})();</script>";
 }
 
 std::string viewer_name(const HubSpec& spec) {
@@ -291,6 +281,8 @@ FilesGate files_gate(const Site& site, const std::string& game) {
   if (f.state == FilesState::none) g.no_viewer = html_escape(f.why);
   return g;
 }
+// A Watch page whose TV node has not answered yet asks again this often.
+constexpr int kNodeWaitS = 3;
 constexpr const char* kOpening = "Opening the game's files...";
 
 // Why a hub of several games has no picture of `map` when its pack could not be made.
@@ -341,10 +333,13 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const HubNode* tv = poller_find(p, node);
   const std::string web = tv && tv->have ? status_key(tv->status, kWebPortKey) : std::string();
   std::string no_viewer;
+  MapGate gate;
   if (!tv || !tv->have) {
-    no_viewer =
-        "The hub has not heard from this broadcast's node, so it cannot show the "
-        "picture here.";
+    // A page opened as the broadcast starts: it asks again until the node has answered.
+    gate.state = MapWant::fetching;
+    gate.html =
+        "The hub has not heard from this broadcast's node yet. The picture starts when it answers.";
+    gate.refresh_s = kNodeWaitS;
   } else if (web.empty()) {
     no_viewer = "This broadcast takes no viewers in a browser; open it in the game instead.";
   }
@@ -354,10 +349,9 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const std::string title = source ? source->status.name : channel ? tv->status.name : "Broadcast";
   // The match's map: one the packs lack is fetched (map_backends.hpp) while the page waits; one in
   // a folder beside them (a fetched map) is handed on as its own pack after every pack.
-  MapGate gate;
   std::string map_pack, content;
   const std::string game = source && spec.game_of ? spec.game_of(source->status) : std::string();
-  if (source && no_viewer.empty() && (several_games(site) || (site.free() && spec.map_files)) &&
+  if (source && web.size() && (several_games(site) || (site.free() && spec.map_files)) &&
       viewer_built(site, spec)) {
     // Several games, or only free content: the match's map alone, from its own game's files.
     const std::string& map = source->status.map;
@@ -381,7 +375,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
       if (packed) content = content_path(pack.sha);
       if (!packed && gate.state != MapWant::fetching) no_viewer = no_map_words(map, pack);
     }
-  } else if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
+  } else if (source && web.size() && spec.map_files && viewer_built(site, spec) &&
              map_name_ok(source->status.map)) {
     const std::string& map = source->status.map;
     const std::vector<std::string> held = viewer_maps(site);
@@ -414,8 +408,10 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "</p>";
   }
   h += "</div><section class=\"stage\">";
-  const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
-                          source ? &source->status : nullptr, picture_tools(spec, "")};
+  const LoadingLook scene{
+      source ? source->status.map : std::string(), look, site.stills,
+      source ? &source->status : nullptr,
+      picture_tools(spec, "", false, "", look, source ? source->status.map : std::string())};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -511,7 +507,8 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   std::string links;
   if (r->radar) links += "<a class=\"btn open\" href=\"/radar/" + r->sha + "\">Map</a>";
   links += save_glyph("/" + row_path(*r));
-  const LoadingLook scene{r->map, game, site.stills, nullptr, picture_tools(spec, links)};
+  const LoadingLook scene{r->map, game, site.stills, nullptr,
+                          picture_tools(spec, links, false, "", game, r->map)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -686,10 +683,10 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
       content.empty() && several_games(site) && built(site, player_name(spec))
           ? no_map_words(title, pack)
           : "";
-  h += viewer_slot(
-      site, spec, args,
-      {title, look, site.stills, nullptr, picture_tools(spec, "", true, play_buttons(spec, true))},
-      no_viewer, content, true);
+  h += viewer_slot(site, spec, args,
+                   {title, look, site.stills, nullptr,
+                    picture_tools(spec, "", true, play_buttons(spec, true), look, title)},
+                   no_viewer, content, true);
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
        "Escape lets the mouse go. On a phone or a tablet the left thumb walks, the right one "
@@ -770,7 +767,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p></div><section class=\"stage\">";
   const LoadingLook scene{s.map, look, site.stills, &s,
-                          picture_tools(spec, "", true, play_buttons(spec, false))};
+                          picture_tools(spec, "", true, play_buttons(spec, false), look, s.map)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -874,6 +871,13 @@ std::string channels_html(const Poller& p) {
     rows += html_escape(status_key(n.status, "viewers")) + " watching</small></li>";
   }
   return rows.empty() ? rows : "<h3>Channels</h3><ul class=\"also\">" + rows + "</ul>";
+}
+
+std::string preview_viewer(const Site& site, const HubSpec& spec, std::vector<std::string> args,
+                           const std::string& game, const std::string& map,
+                           const std::string& content) {
+  add_game_arg(site, game, args);
+  return viewer_slot(site, spec, args, {map, game, site.stills, nullptr}, "", content);
 }
 
 std::string watch_path(const gn::Address& node, uint32_t stream) {
