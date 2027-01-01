@@ -12,9 +12,9 @@ struct WaterBody {
   box: vec4f,        // x0, z0, x1, z1 (world m)
   grid: vec4f,       // levels, sink (spacings), morph start, the rim's reach (times)
   rough: vec4f,      // the tail's slope variance, the calm surface's, refraction's strength, 0
-  c: vec4f,          // beam attenuation, rgb (1/m)
+  c: vec4f,          // beam attenuation, rgb (1/m); 1: no window seen from under it
   kd: vec4f,         // the daylight's diffuse attenuation, rgb (1/m)
-  deep: vec4f,       // deep water's colour, pi Rrs, rgb
+  deep: vec4f,       // deep water's colour, pi Rrs, rgb; 1: it mirrors nothing off the screen
   emission: vec4f,   // a body's own glow, rgb (white = a white face in daylight)
   wake: vec4f,       // rings, their life (s), the shortest wave kept (m), 0
   air: vec4f,        // the day's share on the water, the stir's slope, the gusts, their drift (m/s)

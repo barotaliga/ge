@@ -538,7 +538,11 @@ With no body shown both rows run empty. What it draws:
   pool with no mirror shows its room's walls and dark corners, never one flat tone. Looking
   down, where the water mirrors a twentieth or less, one look at the picture's top edge stands in for the
   six (`glance_room`). The view up
-  out of the water with no `up` view of its own falls back the same way. The
+  out of the water with no `up` view of its own falls back the same way. NOTHING OFF THE SCREEN
+  (`WaterQuality::screen` off, a competition's rules): the finished screen holds the players, the
+  rockets and the items, so neither the march nor the glance is read for what the water MIRRORS;
+  the room's cube (`set_water_probe`, the level alone) stands in, else the walls and the sky, and
+  from under the water, where the cube is not bound, its own light. What is seen through it stays. The
   water seen into is the scene behind, bent by the normal, dimmed over the view's path and the
   light's way down to the bed by the body's optics, over the light the water itself sends
   back. The sun's glitter is Beckmann over every slope the pixel cannot resolve (the components
@@ -726,6 +730,13 @@ through the water, and the share that finds nothing goes out beside it for `wate
 with its veil looking down. `water.under` lays the underside in where the eye's ray meets it before
 the scene, fogged over the way there; the eye's own three fixed ripples and its flat-window test
 are gone. A look with `window` 0 (the classic tint) sees through the surface as through air.
+
+**The window shut** (`WaterQuality::window` off, a competition's rules): nothing over the water is
+read from under it, no view up, march or sky, so nobody there shows, not as a shade either. The sheet
+mirrors the water below at every angle, unbroken, and the average light over it comes through as a
+soft glow on the waves with no rim (`water_surface.wgsl`'s `shut_light`), so a deep pool's top is lit
+water and not black. A floorless pool's top seen through its underside closes the same way. A game
+draws no view up then (`wants_view_up`).
 
 **Built (the rim, and flooded passages).** The Fresnel terms are taken per colour (n = 1.331,
 1.334 and 1.339 for red, green and blue: blue's window is the narrowest, so the rim is fringed) and

@@ -24,6 +24,11 @@ struct Optics {
   emission: vec3f,  // its own glow
 }
 
+// Whether the water may mirror the finished screen (render/water.hpp's WaterQuality::screen), set by
+// the fragment stage before it shades: off, `reflected_scene` and `glance_room` find nothing there,
+// so what moves through the room is in no reflection. What is seen THROUGH the water is unchanged.
+var<private> screen_mirrors: bool = true;
+
 // The scene behind the surface at a pixel: its camera-relative position (infinitely far where
 // nothing opaque was drawn: the sky).
 fn scene_rel(pixel: vec2i, uv: vec2f) -> vec4f {
@@ -39,7 +44,7 @@ fn scene_rel(pixel: vec2i, uv: vec2f) -> vec4f {
 // The opaque scene along the reflected ray `r` from the surface at `rel` (camera-relative): the
 // march below, for a ray going up (one going down meets the water itself).
 fn reflected_scene(rel: vec3f, r: vec3f, first: f32) -> vec4f {
-  if (r.y <= 0.0) {
+  if (r.y <= 0.0 || !screen_mirrors) {
     return vec4f(0.0);
   }
   var hit = 0.0;
@@ -167,6 +172,9 @@ fn glance_scene(rel: vec3f, r: vec3f) -> vec4f {
 // twentieth, the ray climbs out over the picture's top edge: what stands there is taken as met, in
 // one look instead of six.
 fn glance_room(rel: vec3f, r: vec3f, cos_v: f32, walls: vec3f) -> vec3f {
+  if (!screen_mirrors) {
+    return walls;
+  }
   let shows = smoothstep(0.035, 0.06, fresnel(cos_v));
   var room = vec3f(0.0);
   if (shows < 1.0) {

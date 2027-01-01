@@ -291,7 +291,7 @@ did (`controls_file.hpp`, `controls_tape.hpp`, `platform/controls_deck.hpp`, row
 | --- | --- |
 | `controls_record [name]` | starts, from where the player stands; again, or `controls_stop`, stops and says where the file is |
 | `+controls_record [name]` | on a key (`bind f7 +controls_record`): records while the key is held, each time to a file of its own |
-| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>` |
+| `controls_play <name>` | loads the map, puts the player in the place and plays; ESCAPE gives the controls back. Words after the name: `follow` or `exact` (§ A way followed), `clock`, `fast`, `nolook`, `nosettings`, `quit`, `log`, `report=<file>` |
 | `controls_play_here <name>` | the movement alone, from where the player stands on the map they are on: for a key (`bind f6 "controls_play_here jump"`) |
 | `controls_at <s> <command>` | a command that far into the play-back: a screenshot, a `profile` |
 | `controls_folder` | the folder shown in the file manager |
@@ -341,6 +341,36 @@ The console and the file say which of the two it is, and how far worked-out keys
 the mouse's settings in the file are its own, so it plays the same under anyone's settings. A game
 hands in `ControlsHost::watched` (every moment since it was last asked), `hands` and `moves`; a
 server that hides something says so in `Watched::refused`.
+
+### A way cut from a demo
+
+The same recording without watching: a game's own CLI reads the demo and writes the file
+(`controls_demo.hpp`, `cli/toolkit/controls_demo.cpp`, row M209).
+
+```
+secli controls find match.ged --start=quad --end="red armor"     who went that way, the quickest first
+secli controls cut match.ged way.controls --player=fifi --from=61.5 --to=68
+```
+
+`find` takes a place as `x,y,z` or, where the game knows the map's things, by name. It lists each
+time a player went from the one to the other alive, with his speed as he started: a way begun at a
+run is not the same from a standstill. `cut` names his keys his own or worked out as above, and ends
+early, saying why, where he dies. The times are the play bar's. A game hands in one
+`ControlsDemoReader` for each kind of demo and offers "demo-controls".
+
+### A way followed
+
+A way learnt from someone is to be GONE, not repeated to the last unit, so a file of another
+player's is followed (`controls_follow.hpp`; its head says `play: follow`, and `controls_play way
+follow` follows any recording, `exact` none). Before each picture the player's place is held against
+where the recording was then. Beside the way, his view is turned up to 10 degrees so that the same
+keys bring him back; behind it, the recording waits a picture, so that a jump comes at the edge and
+not at its old time; ahead of it, two pictures go together. More than 64 units off for a quarter of
+a second and it stops and says where: a door was shut, a lift was away, someone stood there.
+`report=` tells it as `followed`, `lost`, `worst` and `last` (how far from the way's end he came to).
+
+`controls_play_here` starts such a way only on its own map and within 48 units of its start, and
+turns the view to it first. A fault that must come back exactly is played `exact`.
 
 ## Movement scripts
 

@@ -420,6 +420,7 @@ void prepare_water_streams(gpu::Device& device, Water& water, const StreamMesh& 
       at[0] = static_cast<float>(rows[r].r);
       at[1] = static_cast<float>(rows[r].g);
       at[2] = static_cast<float>(rows[r].b);
+      if (r == 2) at[3] = water.quality.screen ? 0.0f : 1.0f;
     }
   }
   device.queue.WriteBuffer(s.optics, 0, optics.data(), optics.size() * sizeof(float));

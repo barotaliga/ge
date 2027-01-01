@@ -296,6 +296,10 @@ WaterPicks pick_water_views(gpu::Device& device, Water& water, const FrameView& 
   return picks;
 }
 
+bool wants_view_up(const Water& water, const WaterPick& pick) {
+  return pick.body >= 0 && pick.below && water.quality.window;
+}
+
 int water_view_set(const Water& water, int body, bool up) {
   const float* level = water.bodies[static_cast<size_t>(body)].staged.info;
   for (int k = 0; k < kWaterViewSets; ++k) {

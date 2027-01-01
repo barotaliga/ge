@@ -247,6 +247,18 @@ struct WaterQuality {
   bool shore = true;  // the shore's wet band (render/water_shore.wgsl)
   // The light the water throws on the walls and the ceiling over it (render/water_dapple.wgsl).
   bool dapples = true;
+  // What the water MIRRORS may be read off the finished screen, with whoever and whatever stands
+  // in the room in it. Off (a competition's rules): only the game's planar mirror and the room's
+  // cube (`set_water_probe`), which show what the game drew in them, else the room's light and the
+  // sky; from under the water, where the cube is not bound, the water's own light. What is seen
+  // THROUGH the water stays. A slime's own switch is `Liquids::reflections`.
+  bool screen = true;
+  // SNELL'S WINDOW seen from under the surface. Off (a competition's rules): nothing over the water
+  // is read, no view up, march or sky, so nobody there shows, not as a shade either; the surface is
+  // one unbroken sheet of waves that mirrors the water below at every angle, with the average light
+  // over it coming through (water_surface.wgsl's `shut_light`). The top seen through a pool's floor
+  // closes too. The game's view up is not wanted (`wants_view_up`).
+  bool window = true;
 };
 
 struct Water {

@@ -321,6 +321,8 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
   here_ = here;
   report_.clear();
   log_.reset();
+  follow_.reset();
+  std::optional<bool> follow;  // asked for either way
   const bool operators = console::operators_words(a.source, a.where);
   for (size_t i = 2; i < a.size(); i++) {
     const std::string& w = a[i];
@@ -328,6 +330,8 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
       pace_ = input::ControlsPace::clock;
     else if (w == "fast")
       pace_ = input::ControlsPace::fast;
+    else if (w == "follow" || w == "exact")
+      follow = w == "follow";
     else if (w == "nolook")
       look_ = false;
     else if (w == "nosettings")
@@ -342,7 +346,8 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
       report_ = path_of(w.substr(7));
     else {
       console_.print(a[0] + " does not know \"" + w +
-                     "\". It takes clock, fast, nolook, nosettings, quit, log and report=<file>.");
+                     "\". It takes follow, exact, clock, fast, nolook, nosettings, quit, log and "
+                     "report=<file>.");
       return;
     }
   }
@@ -406,10 +411,33 @@ void ControlsDeck::ask_play(const console::Args& a, bool here) {
     fail("You are not on a map.");
     return;
   }
+  if (!script_ && host_.sense && follow.value_or(tape_.start.fact("play") == "follow")) {
+    if (const std::string why = here_ ? no_way_from_here() : ""; !why.empty()) {
+      fail(why);
+      return;
+    }
+    follow_.emplace();
+  }
   const std::string save = text_of(fs::path(file).replace_extension(kState));
   state_.assign(save.begin(), save.end());
   path_ = file;
   phase_ = Phase::asked;
+}
+
+// A way is only that on its own map and from its start; "" when he stands there.
+std::string ControlsDeck::no_way_from_here() const {
+  input::ControlsStart now;
+  if (host_.describe) host_.describe(now);
+  const std::string_view map = tape_.start.fact("map");
+  if (!map.empty() && !now.fact("map").empty() && map != now.fact("map"))
+    return "This way is on " + std::string(map) + ".";
+  const auto& start = tape_.start.place;
+  const auto is = host_.place();
+  if (!start || !is) return "";
+  const double off = input::apart(*start, *is);
+  if (off <= input::kFollowStart) return "";
+  return words("This way starts at %.0f %.0f %.0f, %.0f units from here.", start->at[0],
+               start->at[1], start->at[2], off);
 }
 
 bool ControlsDeck::borrows(const console::Cvar& v) const {
@@ -473,6 +501,7 @@ void ControlsDeck::begin_play(uint64_t clock) {
     runner_.begin(*script_, pace_, given_, clock, wall);
   else
     player_.begin(tape_, pace_, given_, clock, wall);
+  if (follow_) follow_->begin(tape_, pace_);
   holding_.clear();
   held_names_.clear();
   played_ = 0;
@@ -558,7 +587,10 @@ void ControlsDeck::play_frame(uint64_t now, InputSnapshot& in, input::Queue& q) 
   if (host_.place && !here_) place = host_.place();
   input::WindowMoment window;
   const uint64_t wall = std::max(now, now_ns());
-  clock_ = std::max(clock_, player_.frame(wall, q, window, place ? &*place : nullptr));
+  const auto stands = follow_ ? sense() : std::nullopt;
+  clock_ = std::max(clock_, stands && follow_
+                                ? follow_->frame(player_, wall, q, window, *stands)
+                                : player_.frame(wall, q, window, place ? &*place : nullptr));
   for (; played_ < tape_.frames.size() &&
          static_cast<double>(tape_.frames[played_].t_ns) * 1e-9 <= player_.seconds();
        played_++)
@@ -603,12 +635,23 @@ void ControlsDeck::report(std::string_view how) {
     report_script(how);
     return;
   }
+  if (follow_ && follow_->lost())
+    if (const auto s = sense())
+      console_.print(
+          words("Your player lost the way at %.1f seconds, %.0f units off it at "
+                "%.0f %.0f %.0f. Something may have been in the way.",
+                player_.seconds(), follow_->off(), s->place.at[0], s->place.at[1], s->place.at[2]));
   if (here_ && report_.empty()) return;  // a move on a key says nothing
   const input::ControlsDrift& d = player_.drift();
   const input::ControlsSummary s = input::summarize(tape_);
   console_.print(words("Recorded controls %.*s after %.1f of %.1f seconds.",
                        static_cast<int>(how.size()), how.data(), player_.seconds(), s.seconds));
-  if (d.places > 0)
+  if (d.places > 0 && follow_)
+    console_.print(
+        words("Your player kept within %.0f units of the way, and was %.0f from it at "
+              "the end.",
+              d.worst, d.last));
+  else if (d.places > 0)
     console_.print(
         d.left_at < 0
             ? words("Your player kept to the recorded path (%.2f units off at most).", d.worst)
@@ -633,6 +676,8 @@ void ControlsDeck::report(std::string_view how) {
              ", \"places\": %d, \"worst\": %.6g, \"worst_at\": %.3f, \"last\": %.6g, "
              "\"left_at\": %.3f",
              d.places, d.worst, d.worst_at, d.last, d.left_at)
+      << words(", \"followed\": %s, \"lost\": %s", follow_ ? "true" : "false",
+               follow_ && follow_->lost() ? "true" : "false")
       << words(", \"slowest_ms\": %.2f, \"slowest_at\": %.3f, \"slowest_recorded_ms\": %.2f",
                slowest_.here * 1e3, slowest_.at, slowest_.recorded * 1e3)
       << words(", \"recorded_slowest_ms\": %.2f, \"recorded_slowest_at\": %.3f}\n", s.longest * 1e3,
@@ -741,6 +786,8 @@ uint64_t ControlsDeck::frame(uint64_t now, InputSnapshot& in, input::Queue& q) {
     play_frame(now, in, q);
     if (script_ ? runner_.done() : player_.done())
       stop = script_ && !runner_.failed().empty() ? "failed" : "played";
+    else if (follow_ && follow_->lost())
+      stop = "given up";
   }
   if (!stop.empty()) {
     end_play(stop, &q);
