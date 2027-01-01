@@ -138,7 +138,9 @@ assets::Image enhance_picture(const PackPicture& p, const classic::Palette& pale
 assets::Image enhance_picture(const assets::Image& img, Lettering letters,
                               const EnhanceOptions& o) {
   if (img.width <= 0 || img.height <= 0) return {};
-  const int scale = fitted_scale(img.width, img.height, o.scale);
+  // The letters of a sheet of 8 px cells stand ten and more pixels a texel on a large screen.
+  const int finer = letters == Lettering::sheet && img.width <= 128 ? 2 : 1;
+  const int scale = fitted_scale(img.width, img.height, o.scale * finer);
   if (letters == Lettering::sheet && img.width % 16 == 0 && img.height % 16 == 0)
     return classic::trace_glyph_sheet(img, scale);
   if (letters != Lettering::none) return classic::trace_glyph(img, scale);
