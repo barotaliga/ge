@@ -27,10 +27,8 @@ std::string rows_json(const HubSpec& spec) {
                                 {"name", json_str(a.name)},
                                 {"value", json_str(a.value)},
                                 {"was", json_str(a.was)}}));
-    rows.push_back(json_obj({{"name", json_str(s.name)},
-                             {"def", json_str(s.value)},
-                             {"text", json_bool(s.kind == HubSetting::Kind::text)},
-                             {"along", json_arr(along)}}));
+    rows.push_back(json_obj(
+        {{"name", json_str(s.name)}, {"def", json_str(s.value)}, {"along", json_arr(along)}}));
   }
   std::string out;
   for (const char c : json_arr(rows)) {  // no word of a game's closes the script
@@ -52,11 +50,9 @@ function last(a,n){var at=-1;a.forEach(function(l,i){if(line(n).test(l))at=i;});
 function same(a,b){return a===b||(a!==""&&b!==""&&Number(a)==Number(b));}
 function get(t,n){var a=t.split(/\r?\n/),at=last(a,n),r=row(n),m;
 if(at<0)return r?r.def:"";m=line(n).exec(a[at]);return m[1]!==undefined?m[1]:m[2];}
-function write(t,n,v){var a=t.split(/\r?\n/),r=row(n),text=!!r&&r.text,at=last(a,n),l=n+' "'+v+'"';
-if(text)a=a.filter(function(x){return !line(n).test(x);});
-else if(at>=0){if(!rows.some(function(x){return x.text&&last(a,x.name)>at;})){a[at]=l;return a.join("\n");}
-a.splice(at,1);}
-while(a.length&&!a[a.length-1].trim())a.pop();if(!text||v!=="")a.push(l);a.push("");return a.join("\n");}
+function write(t,n,v){var a=t.split(/\r?\n/),at=last(a,n),l=n+' "'+v+'"';
+if(at>=0){a[at]=l;return a.join("\n");}
+while(a.length&&!a[a.length-1].trim())a.pop();a.push(l);a.push("");return a.join("\n");}
 return{rows:rows,same:same,get:get,read:function(){return kept;},
 keep:function(t){kept=t;try{localStorage.setItem(key,t);return true;}catch(e){return false;}},
 put:function(t,n,v){v=String(v).replace(/["\r\n]/g,"").trim();t=write(t,n,v);var r=row(n);

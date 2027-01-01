@@ -73,10 +73,8 @@ TEST(the_play_buttons_send_the_games_own_lines) {
   CHECK(has(page_settings_script(s), "Module.geConfig=gePrefs.read()"));
 }
 
-TEST(a_row_can_take_a_pasted_line_and_can_move_another) {
+TEST(a_row_can_move_another) {
   HubSpec s = spec();
-  HubSetting code;
-  code.name = "look_code", code.label = "Look code", code.kind = HubSetting::Kind::text;
   HubSetting classic;
   classic.name = "classic", classic.label = "Classic", classic.kind = HubSetting::Kind::toggle;
   classic.value = "0";
@@ -85,13 +83,11 @@ TEST(a_row_can_take_a_pasted_line_and_can_move_another) {
   HubSetting quality;
   quality.name = "quality", quality.label = "Quality </script>", quality.value = "9";
   quality.along = {{.when = "0", .other = true, .name = "classic", .value = "0", .was = ""}};
-  s.page_settings.insert(s.page_settings.end(), {code, classic, quality});
+  s.page_settings.insert(s.page_settings.end(), {classic, quality});
   Answer a;
   CHECK(settings_answer(s, "/settings", a));
-  CHECK(has(a.body, "<input type=\"text\" data-name=\"look_code\" data-def=\"\""));
   const std::string script = config_script(s);
   CHECK(has(a.body, script) && has(page_settings_script(s), script));
-  CHECK(has(script, "\"name\":\"look_code\",\"def\":\"\",\"text\":true"));
   CHECK(has(script,
             "{\"when\":\"0\",\"other\":false,\"name\":\"quality\",\"value\":\"9\",\"was\":\"0\"}"));
   CHECK(has(script,

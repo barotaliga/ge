@@ -7,11 +7,8 @@
 //   get(text, name)        the value the text leaves the setting at: its last line, else the
 //                          game's default (`HubSetting::value`)
 //   put(text, name, value) the text with the setting so. Its last line is changed where it stands,
-//                          or one is added; a text row (a code that sets several settings) goes to
-//                          the end, and so does any setting a text row's line stands after, since a
-//                          later line wins. Then the lines the row names along with it
-//                          (`HubSetting::along`), those that are not so already. An empty text row
-//                          is taken out.
+//                          or one is added at the end. Then the lines the row names along with it
+//                          (`HubSetting::along`), those that are not so already.
 //   same(a, b)             whether two values are one ("1" and "1.0")
 //   send(was, now)         the lines in `now` that are not in `was`, to the running game
 //
