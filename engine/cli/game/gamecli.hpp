@@ -278,6 +278,9 @@ struct Spec {
   // `controls cut` and `controls find`, which are offered when `offers` lists "demo-controls".
   std::vector<input::ControlsDemoReader> controls_readers;
   std::string notes;  // the game's paragraph in `skill`
+  // The game's own topics of the player's agent skill, beside the engine's (skills.cpp): each a
+  // whole markdown file with its front matter, from ge_embed_topics (cmake/EmbedTopics.cmake).
+  std::vector<std::string> topics;
 };
 
 // A command's call.
@@ -334,6 +337,10 @@ std::string help_text(const Spec& spec, std::string_view command = {});
 std::string catalog_json(const Spec& spec);
 // A SKILL.md for an agent driving the game through its CLI.
 std::string skill_text(const Spec& spec);
+// What is wrong with the topics of the skill `install-skills` writes (one missing from the index or
+// never named, no front matter, words only the source tree has); empty when it may ship. A game
+// with topics of its own holds its Spec to this in a test.
+std::vector<std::string> skill_faults(const Spec& spec);
 
 // The platform's per-user folder for `org`/`app`, ending in a separator, as the window's
 // platform layer names it: `~/Library/Application Support/<org>/<app>/` on macOS,
