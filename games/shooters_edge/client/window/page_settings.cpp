@@ -6,10 +6,14 @@
 // ge:test tests/shooters_edge_page_settings_test.cpp
 #include "shooters_edge/client/window/page_settings.hpp"
 
+#include <cstdint>
+#include <span>
 #include <utility>
 
 #include "audio/faders.hpp"
+#include "hud/crosshair_code.hpp"
 #include "shooters_edge/client/demos/demo_sound.hpp"
+#include "shooters_edge/menu/quality.hpp"
 
 namespace shooters_edge::client {
 
@@ -18,7 +22,12 @@ PageSettings::PageSettings(hud::Hud& hud) {
   console.set_unknown([](const ge::console::Args&) { return true; });
   add_cvars(console, controls);
   add_view_camera_cvars(console.cvars(), camera_);
+  hud.crosshair.style = 1;  // a dot, the same in every game on the hub
+  hud.crosshair.colour = "255 255 255";
   hud::add_cvars(console, hud);
+  // A number of the game's palette in a code is read as a grey: the page has no palette by here.
+  ge::hud::add_crosshair_code_command(
+      console, hud.crosshair, [] { return std::span<const uint8_t>(); }, {});
   {  // the status bar until the visitor picks another look, as the game opens
     ge::console::CvarLayer game(console.cvars(), "Quake");
     hud::add_game_look(console.cvars(), "Quake");
@@ -32,6 +41,12 @@ PageSettings::PageSettings(hud::Hud& hud) {
                         .max = 1,
                         .values = "0: silent; 0..1: that loudness (0.7 the default)"},
                        &volume_);
+  menu::add_classic(console);  // last: it holds what is registered above
+}
+
+bool PageSettings::classic() const {
+  const ge::console::Cvar* c = console.cvars().find("vid_classic");
+  return c != nullptr && c->on();
 }
 
 void PageSettings::run(std::string_view text) {

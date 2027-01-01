@@ -9,13 +9,14 @@
 //   hand = p.hand(state, view, t, dt);              // before the world is drawn; null: none
 //   p.scores = tab_held;
 //   bottom = p.bar(overlay, read, state, t, w, h);  // px the bar takes up from the bottom
+//   view.shift_y = p.view_rise();                   // after it: the view stands over the bar
 //
 // A game whose files lack its weapons draws none; one whose recordings are drawn with a bar of its
 // own (GameScreen::draw_recorded) draws that one.
 //
 // ge:summary A hub page's held weapon and status bar: the followed player's, or the joined one's
 // ge:keywords web watch viewer held-weapon status-bar hud demo_status step_demo_held watched-player
-// ge:keywords join play-here switch-player scoreboard tab dead
+// ge:keywords join play-here switch-player scoreboard tab dead crosshair view_rise
 // ge:skill net shooter ui
 // ge:test tests/shooters_edge_watched_player_test.cpp
 #pragma once
@@ -54,13 +55,16 @@ class WatchedPlayer {
   bool scores = false;
   // His bar into `overlay`: `read` the last frame read, `s` the one drawn, then the game's own
   // scoreboard while the scores key is held, he is dead or the match has ended
-  // (scores.hpp's `watched_scores_screen`), and its own screen at a level's end. How far the bar
-  // reaches up from the bottom, px (0 in an intermission, which has no bar).
+  // (scores.hpp's `watched_scores_screen`), and its own screen at a level's end. His crosshair with
+  // them, as the page's settings have it (`hud().crosshair`), on the point his shots fly to. How
+  // far the bar reaches up from the bottom, px (0 in an intermission, which has no bar).
   float bar(ge::ui::DrawList& overlay, const DemoState& read, const DemoState& s, double t,
             int width, int height);
-  // How far the view stands up over that bar (FrameView::shift_y).
-  hud::Hud& hud() { return hud_; }  // the shared bars' settings (page_settings.hpp)
-  double view_rise(int height) { return hud::view_over_bars(hud_, height); }
+  // How far the view stands up over the bar just drawn (FrameView::shift_y): 0 under a game's own
+  // bar, which covers the view, and where no bar is.
+  double view_rise() const { return rise_; }
+  hud::Hud& hud() { return hud_; }               // the shared bars' settings (page_settings.hpp)
+  view::ViewSettings& held() { return settings_; }  // how his weapon moves (page_look.hpp)
 
  private:
   std::string game_;  // the profile's id the rest is of
@@ -70,6 +74,7 @@ class WatchedPlayer {
   view::ViewSettings settings_;
   view::HandFrame hand_;
   hud::Hud hud_ = hud::make_hud();
+  double rise_ = 0;
   hud::HudArt art_;
   menu::ClassicArt menu_art_;  // the pictures its boards and its level screens are drawn in
   menu::BoardView board_;

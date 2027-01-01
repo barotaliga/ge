@@ -40,6 +40,7 @@
 #include "shooters_edge/client/view/present.hpp"
 #include "shooters_edge/client/view/view.hpp"
 #include "shooters_edge/client/window/controls.hpp"
+#include "shooters_edge/client/window/page_look.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/client/window/title.hpp"
 #include "shooters_edge/client/window/touch_play.hpp"
@@ -143,21 +144,35 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   surface.configure(*device, w, h);
 
   const cl::GameAdapter& game = cl::adapter_of(module->id);
-  const look::Picture look = page_look();
   std::vector<ge::viewmodel::HeldModel> weapons;
   // The packs' own held weapons (a classic game is played with its own things alone).
   bool at_eye = game.held_weapons(game, files, weapons, error);
   if (!at_eye)
     std::fprintf(stderr, "shooters_edge_viewer: no weapon is drawn: %s\n", error.c_str());
+  se::Hud hud = se::make_hud();
+  view::ViewSettings view_settings;
+  cl::PageSettings set(hud);
+  set.words({"ready", "break", "toggleready", "team", "start"},
+            [&](const std::string& line) { cl::listen_lobby(l, line); });
+  set.words({"addbot"}, [&](const std::string& line) {
+    add_bot(line.size() > 7 ? line.substr(7) : std::string());
+  });
+  set.run(ge::web::page_config());
+  cl::PageLook look(page_look());  // the page's picture, or classic graphics
+  look.step(set, hud, view_settings);
   FinerLook finer(args, kept);  // what the hub upscaled of these packs
+  finer.plain(look.classic());
   finer.first();
-  cl::ClassicPictures pictures =
-      cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
-  pictures.hud.finish();
+  const auto read_pictures = [&] {
+    cl::ClassicPictures p = cl::load_classic_pictures(
+        files, !look.classic() && cl::page_letters(files, game), {}, &game);
+    p.hud.finish();
+    return p;
+  };
+  cl::ClassicPictures pictures = read_pictures();
   se::HudArt free_art = se::free_art();
   free_art.finish();
   const se::HudArt& art = pictures.hud.bar.empty() ? free_art : pictures.hud;
-  se::Hud hud = se::make_hud();
   menu::BoardView board;
   // A game that draws its own bar and screens (Quake II's).
   const cl::GameScreens screens = cl::make_game_screens({.files = &files});
@@ -175,13 +190,6 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     std::vector<std::string> faults;
     cl::load_effects(files, book, faults);
   }
-  cl::PageSettings set(hud);
-  set.words({"ready", "break", "toggleready", "team", "start"},
-            [&](const std::string& line) { cl::listen_lobby(l, line); });
-  set.words({"addbot"}, [&](const std::string& line) {
-    add_bot(line.size() > 7 ? line.substr(7) : std::string());
-  });
-  set.run(ge::web::page_config());
   set.faders(synth);
   const cl::ControlSettings& controls = set.controls;
   ge::input::InputState in;
@@ -190,7 +198,6 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   cl::ViewState shown;
   cl::HeldState held;
   held.hand.at_eye = at_eye;
-  const view::ViewSettings view_settings;
   cl::FxFrame fx;
   cl::WorldDrawPtr world, night;  // the map's, and the main menu's night behind the lobby
   const cl::LoadedMap* drawn = nullptr;
@@ -267,7 +274,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     if (cl::on_lobby_screen(l)) {
       net::page_bots_advance(bots, l, dt, {});
       if (!night) {
-        night = cl::make_title_world(*device, w, h, surface.format(), look, error);
+        night = cl::make_title_world(*device, w, h, surface.format(), look.picture, error);
         if (!night)
           return fail("This browser cannot draw the game. Play it in the game below.", error);
       }
@@ -305,10 +312,13 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       held.hand.at_eye = at_eye;
     }
 
-    if (finer.step(now_ms / 1000.0)) {
+    const bool restyled = look.step(set, hud, view_settings);
+    board.as_made = look.classic();
+    finer.plain(look.classic());
+    if (finer.step(now_ms / 1000.0) || restyled) {
       pictures = {};  // before the next are read
-      pictures = cl::load_classic_pictures(files, cl::page_letters(files, game), {}, &game);
-      pictures.hud.finish();
+      pictures = read_pictures();
+      for (const auto& screen : screens) screen->pictures(pictures);
       drawn = nullptr;
       fx_state.models = nullptr;
     }
@@ -317,7 +327,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
       // Before the next is made: a page has no room for two.
       fx_state.models = nullptr;
       world.reset();
-      world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look, weapons,
+      world = cl::create_world_draw(*device, files, *l.map, w, h, surface.format(), look.picture, weapons,
                                     error, {l.server->models, {}, {}}, game);
       if (!world)
         return fail(
@@ -335,7 +345,7 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
     view.frame = frame;
     fx_state.models = &cl::world_models(*world);
     fx_state.book = &book;
-    fx_state.on = cl::fx_switches(look);
+    fx_state.on = cl::fx_switches(look.picture);
     cl::step_fx(l, shown, fx_state, t, dt, fx);
     view::HandFrame hand = cl::step_held(l, shown, held, view_settings, weapons, t, dt);
     if (hand.flashing) fx.lights.push_back(effects::muzzle_light(hand.flash.position));

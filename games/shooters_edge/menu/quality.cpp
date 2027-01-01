@@ -218,6 +218,10 @@ void hold_classic(ge::console::Cvars& cvars, bool on) {
   }
 }
 
+}  // namespace
+
+const ge::console::PresetTable& quality_table() { return kTable; }
+
 // The switch is the picture's (classic/app/look_cvars.cpp registers it, bound to Picture::classic,
 // which picks the classic or the modern drawing); added here when a console has no picture, and
 // given its hold. Settings registered below the classic layer are marked here by name: the
@@ -230,7 +234,7 @@ void add_classic(ge::console::Console& con) {
   if (cv.find("vid_classic") == nullptr) cv.add(ge::classic::classic_switch_spec());
   ge::classic::classic_mode("crosshair_color");
   ge::classic::classic_mode("crosshair_alpha");
-  ge::classic::classic_mode("r_crosshair");  // 0: the game's own crosshair
+  ge::classic::classic_mode("r_crosshair", "0");  // the game's own crosshair
   ge::classic::classic_mode("r_viewmodel_idle");
   ge::classic::classic_mode("r_viewmodel_idle_rate");
   ge::classic::classic_mode("r_viewmodel_idle_exertion");
@@ -239,10 +243,6 @@ void add_classic(ge::console::Console& con) {
   cv.on_change("vid_classic",
                [&cv](const ge::console::Cvar& c) { hold_classic(cv, c.number != 0); });
 }
-
-}  // namespace
-
-const ge::console::PresetTable& quality_table() { return kTable; }
 
 void add_quality(ge::console::Console& con, QualityAuto* automatic) {
   add_classic(con);

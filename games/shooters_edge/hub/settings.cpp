@@ -6,8 +6,11 @@
 // ge:test tests/shooters_edge_page_settings_test.cpp
 #include "shooters_edge/hub/settings.hpp"
 
+#include <cstdint>
+#include <string>
 #include <utility>
 
+#include "hud/crosshair.hpp"
 #include "shooters_edge/client/window/page_settings.hpp"
 #include "shooters_edge/hud/layout.hpp"
 
@@ -52,6 +55,30 @@ void fill_page_settings(ge::hub::HubSpec& s) {
                  {"arena", "Arena"},
                  {"tactical", "Tactical"},
                  {"minimal", "Minimal"}};
+  add(row);
+
+  row = {};
+  row.name = "r_crosshair", row.label = "Crosshair", row.kind = Row::Kind::choice;
+  row.about = "The same ten as in the game.";
+  for (int32_t i = 1; i <= ge::hud::kCrosshairStyles; i++)
+    row.choices.emplace_back(std::to_string(i), ge::hud::crosshair_style_name(i));
+  row.choices.emplace_back("0", "The game's own");
+  add(row);
+
+  row = {};
+  row.name = "crosshair_color", row.label = "Crosshair colour", row.kind = Row::Kind::choice;
+  row.choices = {{"255 255 255", "White"}, {"0 255 0", "Green"},  {"0 255 255", "Cyan"},
+                 {"255 255 0", "Yellow"},  {"255 64 64", "Red"},  {"255 0 255", "Magenta"}};
+  add(row);
+
+  row = {};
+  row.name = "crosshair_size", row.label = "Crosshair size";
+  row.min = 0.5, row.max = 3, row.step = 0.1;
+  add(row);
+
+  row = {};
+  row.name = "vid_classic", row.label = "Classic graphics", row.kind = Row::Kind::toggle;
+  row.about = "Each game as it first looked, with its own crosshair.";
   add(row);
 
   s.page_add_bot = "addbot";

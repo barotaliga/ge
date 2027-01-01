@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "hud/crosshair_code.hpp"
 #include "hub/spec.hpp"
 #include "shooters_edge/hub/settings.hpp"
 
@@ -46,15 +47,38 @@ TEST(a_buttons_line_goes_whole_to_the_match) {
 TEST(the_hubs_rows_are_settings_the_page_takes_at_its_own_defaults) {
   ge::hub::HubSpec spec;
   shooters_edge::hub::fill_page_settings(spec);
-  CHECK(spec.page_settings.size() == 5);  // every row's name is known to the page
+  CHECK(spec.page_settings.size() == 9);  // every row's name is known to the page
   hud::Hud h = hud::make_hud();
   cl::PageSettings set(h);
   for (const ge::hub::HubSetting& r : spec.page_settings) {
     CHECK(!r.value.empty());
     for (const auto& [value, label] : r.choices) {
-      set.run(r.name + " " + value);
+      set.run(r.name + " \"" + value + "\"");  // as the page writes it
       CHECK_MSG(set.console.cvars().find(r.name)->value == value, r.name + " " + value);
     }
   }
   CHECK(spec.page_add_bot == "addbot" && spec.page_ready == "ready" && spec.page_break == "break");
+}
+
+TEST(the_hubs_crosshair_is_a_dot_until_he_picks_another_or_pastes_a_code) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(h.crosshair.style == 1 && h.crosshair.mark == 1);
+  set.run("r_crosshair \"5\"\ncrosshair_color \"0 255 0\"");
+  CHECK(h.crosshair.style == 5 && h.crosshair.colour == "0 255 0");
+  ge::hud::CrosshairLook shared;
+  shared.style = 9;
+  shared.size = 2;
+  set.run("crosshair_code " + ge::hud::crosshair_code(shared));
+  CHECK(h.crosshair.style == 9 && h.crosshair.size == 2);
+}
+
+TEST(classic_graphics_hold_the_games_own_crosshair_and_give_his_back) {
+  hud::Hud h = hud::make_hud();
+  cl::PageSettings set(h);
+  CHECK(!set.classic());
+  set.run("vid_classic \"1\"\nr_crosshair \"5\"");  // picked meanwhile: kept for later
+  CHECK(set.classic() && h.crosshair.style == 0);
+  set.run("vid_classic 0");
+  CHECK(!set.classic() && h.crosshair.style == 5);
 }

@@ -9,7 +9,8 @@
 //   if (finer.step(now_s)) world.reset() // once a frame: make the world and the pictures again
 //
 // A visitor's switch (Finer pictures beside Theatre) turns them off and on as the game runs: the
-// world is made again from the packs' own files, or from what has come.
+// world is made again from the packs' own files, or from what has come. Classic graphics
+// (client/window/page_look.hpp) leave them out too, and nothing is downloaded for them.
 //
 // MAKING A WORLD AGAIN HOLDS THE PICTURE for a moment, so it is done at the first whole pack and
 // then no oftener than `kAgainS`, however often the hub has finished some more.
@@ -49,6 +50,9 @@ class FinerLook {
   FinerLook(const ge::web::ViewerArgs& args, ge::web::FileStore& kept);
   void first();
   void map(std::string_view pack_sha);
+  // Classic graphics: the packs' own pictures, and none of the finer ones fetched, whatever the
+  // visitor's switch says. Asked before `first` and whenever it may have changed.
+  void plain(bool on) { plain_ = on; }
   // True when what is drawn is to be made again.
   bool step(double now_s);
 
@@ -60,6 +64,7 @@ class FinerLook {
   ge::web::FileStore& kept_;
   ge::web::Finer fetch_;
   std::string pack_;   // the plain pack drawn
+  bool plain_ = false;  // classic graphics
   bool on_ = false;    // drawn finer, when there is anything to
   bool have_ = false;  // something came
   bool owed_ = false;  // something came that is not drawn yet

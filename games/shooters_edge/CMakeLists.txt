@@ -512,6 +512,7 @@ list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(reloa
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?passing_flames\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?signs_(place|art)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?tv_waiting_screen\\.cpp$")
+list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?page_look\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?map_still_draw\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?world_draw_(glass|powers)\\.cpp$")
 list(FILTER SHOOTERS_EDGE_CLIENT_SOURCES EXCLUDE REGEX "/client/([a-z]+/)?(window_stream|stream_picture|main_stream|main_data)\\.cpp$")
@@ -585,6 +586,7 @@ set(se_client_gpu_files client/world/world_draw.cpp client/world/world_draw_read
       client/world/hung_lamps.cpp
       client/world/passing_flames.cpp
       client/tv/tv_waiting_screen.cpp
+      client/window/page_look.cpp
       client/effects/world_fx.cpp client/effects/world_fx_flights.cpp client/effects/world_fx_effects.cpp
       client/effects/world_fx_fire.cpp
       client/effects/world_fx_lights.cpp client/effects/world_fx_module.cpp client/effects/world_fx_book.cpp

@@ -9,8 +9,9 @@
 //   view = demo_view(s, set.fov_y(), t);  set.faders(synth);
 //
 // WHAT IT HEEDS: the shooter's controls (`sensitivity`, `m_invert`, `m_yaw`, `cl_run`), the camera
-// (`fov`, `v_bob`), the HUD (`hud_style`, `viewsize`, `hud_`, `crosshair`) and `volume`. A whole
-// config is welcome: a name the page has no use for, a bind or an exec is passed over in silence.
+// (`fov`, `v_bob`), the HUD (`hud_style`, `viewsize`, `hud_`), the crosshair (`r_crosshair`, a dot
+// until he picks another; `crosshair_`, and `crosshair_code` for a shared one), classic mode
+// (`vid_classic`; what it draws is page_look.hpp's) and `volume`. A whole config is welcome: a name the page has no use for, a bind or an exec is passed over in silence.
 // The words a page's buttons send (`addbot`, `ready`) are the mode's: `words` gives them.
 //
 // A page's mouse moves in the browser's pixels, about 1.8 of the raw counts `sensitivity` is told
@@ -18,7 +19,8 @@
 //
 // ge:summary A hub page's settings: the player's config text run on a console bound to the page
 // ge:keywords web page settings config page_config sensitivity invert fov hud_style volume
-// ge:keywords page-settings play-in-browser buttons addbot ready
+// ge:keywords page-settings play-in-browser buttons addbot ready r_crosshair crosshair_code
+// ge:keywords vid_classic
 // ge:skill console net shooter
 // ge:test tests/shooters_edge_page_settings_test.cpp
 #pragma once
@@ -53,6 +55,8 @@ class PageSettings {
 
   // The player's lens, rad, vertical.
   double fov_y() const;
+  // Whether he wants each game as it first looked (vid_classic).
+  bool classic() const;
   // The camera's settings on a view played here.
   void apply(ViewState& view) const { apply_view_cvars(camera_, view); }
   // `volume` on the synth's faders.
