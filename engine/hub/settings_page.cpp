@@ -12,6 +12,7 @@
 #include "hub/pages.hpp"
 #include "hub/pick_window.hpp"
 #include "hub/picture_buttons.hpp"
+#include "hub/settings_preview.hpp"
 
 namespace ge::hub {
 namespace {
@@ -60,7 +61,7 @@ std::string row_html(const HubSpec& spec, const HubSetting& s) {
 constexpr std::string_view kSettingsScript = R"js(<script>(function(){
 var box=document.getElementById("config"),said=document.getElementById("said"),
 rows=[].slice.call(document.querySelectorAll("[data-name]"));
-function keep(word){said.textContent=gePrefs.keep(box.value)?word:
+function keep(word){gePreview.show(box.value);said.textContent=gePrefs.keep(box.value)?word:
 "This browser keeps nothing for this page, so the settings are lost when you leave it. Download them instead.";}
 function is(n){return rows.filter(function(r){return r.dataset.name==n;})[0];}
 function show(){rows.forEach(function(r){var v=gePrefs.get(box.value,r.dataset.name);
@@ -86,7 +87,7 @@ a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);};
 document.getElementById("clear").onclick=function(){if(!box.value.trim())return;
 if(this.dataset.sure!="1"){this.dataset.sure="1";this.textContent="Press again to reset";return;}
 this.dataset.sure="";this.textContent="Reset";box.value="";show();keep("Back to the game's own settings.");};
-box.value=gePrefs.read();show();})();</script>)js";
+box.value=gePrefs.read();show();gePreview.show(box.value);})();</script>)js";
 
 std::string glyph(const char* id, const std::string& title, const std::string& command,
                   const char* path, const std::string& back = "") {
@@ -99,16 +100,15 @@ std::string glyph(const char* id, const std::string& title, const std::string& c
 
 }  // namespace
 
-bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out,
-                     const Stills* picks) {
+bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out, const Site& site) {
   std::string_view path = target.substr(0, target.find('?'));
   while (path.size() > 1 && path.back() == '/') path.remove_suffix(1);
   if (path != "/settings" || !has_settings(spec)) return false;
   std::string h = head(spec, "Settings", false, 0) + nav(spec, "Settings") +
                   "<main class=\"acct prefs\"><h2>Settings</h2><p>For the games you watch and play "
-                  "on these pages. They are kept in this browser.</p><form onsubmit=\"return "
-                  "false\">" +
-                  finer_row(spec);
+                  "on these pages. They are kept in this browser.</p>" +
+                  preview_html(spec, site, preview_of(spec, site, target)) +
+                  "<div class=\"rows\"><form onsubmit=\"return false\">" + finer_row(spec);
   for (const HubSetting& s : spec.page_settings) h += row_html(spec, s);
   h += "</form><h3>Your config</h3><p>Upload the config you play with, or download this one to "
        "use in the game.</p><p class=\"act\"><button class=\"btn\" type=\"button\" "
@@ -119,14 +119,16 @@ bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out,
        "<p class=\"small\" id=\"said\" role=\"status\"></p><textarea id=\"config\" rows=\"12\" "
        "spellcheck=\"false\" aria-label=\"Your config\"></textarea>";
   h += config_script(spec);
-  h += kSettingsScript;
-  h += "</main>";
+  h += "</div></main>";
   std::string windows;
   for (const HubSetting& s : spec.page_settings)
-    windows += pick_window(spec, s, query_param(target, "game"), picks);
+    windows += pick_window(spec, s, query_param(target, "game"), site.picks);
   if (!windows.empty()) h += windows + std::string(pick_script());
+  h += preview_script();
+  h += kSettingsScript;
   h += foot();
-  out = html(200, std::move(h), picks ? 30 : 3600);
+  // What is drawn, and whose files are open, changes while the hub runs.
+  out = html(200, std::move(h), site.picks || spec.preview_map ? 30 : 3600);
   return true;
 }
 

@@ -771,6 +771,17 @@ another tab. Where the crosshair stands is the page's to get right: a status bar
 the shots' point with it, so the bar and the crosshair are laid out by the same rise
 (`client/tv/watched_player.hpp`).
 
+**The settings seen as they change** (`engine/hub/settings_preview.hpp`): beside the rows the game itself
+stands on one of its maps, and each change shows in it at once; on a phone it stays over the rows.
+
+| Piece | How |
+| --- | --- |
+| Which game, which map | The ones of the picture the visitor came from (`/settings?game=<id>&map=<map>`), else the first game whose files are open and whose `HubSpec::preview_map` names a map. A game for which it names none has its rows alone |
+| The game | Its viewer told `--preview --map=<map>` (`web/viewer_args.hpp`) with that map's pack, nothing more to download than a match there. It takes no key and no mouse: the page has boxes to write in |
+| When it starts | Once the page is in view, in a browser that can draw it and is not set to save data. Until then, and where it cannot, the picture of the chosen HUD (the first row with `pictures`) stands there |
+| A change | Each row whose value moved is a line on `Module.geCommands` (`page_commands`); the upscaled graphics go by `web::page_finer` |
+| A choice pointed at in a pick window | Shown and not kept; leaving it brings the kept one back. The window opens over the rows and leaves the game in sight |
+
 ## The pages' controls
 
 Every slider, checkbox and dropdown of the hub is drawn in the page's own look
@@ -786,7 +797,7 @@ element and nothing else; `html()` links `/controls.js` on a page that has one t
 
 **Picked by its picture** (`engine/hub/pick_window.hpp`): a choice row with `pictures` shows what each
 choice looks like in the game the visitor came from (the Settings button on a picture links
-`/settings?game=<id>`), else in the first of the row's games this hub has files of. The game gives
+`/settings?game=<id>&map=<map>`), else in the first of the row's games this hub has files of. The game gives
 `HubSpec::setting_pictures`: `key`, a digest of all that draws a picture ("" when there is none), and
 `draw`. The hub asks for each once, on a worker, never beside a map's still, and keeps it as a PNG in
 `<stills>/settings/<game>/`. `/pick/<game>/<setting>/<value>.png` answers 202 until it is made. A

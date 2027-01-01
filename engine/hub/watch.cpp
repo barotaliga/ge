@@ -402,9 +402,10 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "</p>";
   }
   h += "</div><section class=\"stage\">";
-  const LoadingLook scene{source ? source->status.map : std::string(), look, site.stills,
-                          source ? &source->status : nullptr,
-                          picture_tools(spec, "", false, "", look)};
+  const LoadingLook scene{
+      source ? source->status.map : std::string(), look, site.stills,
+      source ? &source->status : nullptr,
+      picture_tools(spec, "", false, "", look, source ? source->status.map : std::string())};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -501,7 +502,7 @@ Answer demo_page(const HubSpec& spec, std::string_view sha, const Site& site) {
   if (r->radar) links += "<a class=\"btn open\" href=\"/radar/" + r->sha + "\">Map</a>";
   links += save_glyph("/" + row_path(*r));
   const LoadingLook scene{r->map, game, site.stills, nullptr,
-                          picture_tools(spec, links, false, "", game)};
+                          picture_tools(spec, links, false, "", game, r->map)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -678,7 +679,7 @@ Answer play_page(const HubSpec& spec, std::string_view map, const Site& site) {
           : "";
   h += viewer_slot(site, spec, args,
                    {title, look, site.stills, nullptr,
-                    picture_tools(spec, "", true, play_buttons(spec, true), look)},
+                    picture_tools(spec, "", true, play_buttons(spec, true), look, title)},
                    no_viewer, content, true);
   h += "<p class=\"small\">Click the picture to play: W A S D move, the mouse looks, the left "
        "button fires, SPACE jumps, 1 to 8 or the wheel pick a weapon, TAB shows the scores, "
@@ -760,7 +761,7 @@ Answer join_page(const Poller& p, const HubSpec& spec, std::string_view rest, co
   h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
        html_escape(s.map) + "</p></div><section class=\"stage\">";
   const LoadingLook scene{s.map, look, site.stills, &s,
-                          picture_tools(spec, "", true, play_buttons(spec, false), look)};
+                          picture_tools(spec, "", true, play_buttons(spec, false), look, s.map)};
   if (gate.state == MapWant::fetching) {
     h += loading_wait(spec, scene, {gate.html, gate.bytes, gate.total});
   } else {
@@ -864,6 +865,13 @@ std::string channels_html(const Poller& p) {
     rows += html_escape(status_key(n.status, "viewers")) + " watching</small></li>";
   }
   return rows.empty() ? rows : "<h3>Channels</h3><ul class=\"also\">" + rows + "</ul>";
+}
+
+std::string preview_viewer(const Site& site, const HubSpec& spec, std::vector<std::string> args,
+                           const std::string& game, const std::string& map,
+                           const std::string& content) {
+  add_game_arg(site, game, args);
+  return viewer_slot(site, spec, args, {map, game, site.stills, nullptr}, "", content);
 }
 
 std::string watch_path(const gn::Address& node, uint32_t stream) {

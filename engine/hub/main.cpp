@@ -634,6 +634,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   HubSpec site_spec = spec;
   site_spec.stats = accounts.open;  // the pages link the Leaders page
   site_spec.results = browsing;     // ... and the classic servers' Results
+  http.content = o.content;
   std::unique_ptr<Stills> stills, picks;
   const auto turn = std::make_shared<std::mutex>();  // the two draw one at a time
   if (!o.content.empty() && spec.stills.render) {

@@ -72,7 +72,8 @@ std::string sound_script() {
 // says where it is and when: the `playbar` event, web/browser.cpp); where a game draws none, for
 // kAwakeMs after the pointer moved; and in a game played here, as long as the mouse is not its.
 std::string picture_tools(const HubSpec& spec, const std::string& links, bool play,
-                          const std::string& play_html, std::string_view game) {
+                          const std::string& play_html, std::string_view game,
+                          std::string_view map) {
   constexpr int kLeastPixels = 1280 * 720, kMostPixels = 2560 * 1440;
   constexpr int kAwakeMs = 3000;
   constexpr int kLowPicture = 380;  // px: a lower one has no room for them in the bar's row
@@ -82,10 +83,12 @@ std::string picture_tools(const HubSpec& spec, const std::string& links, bool pl
            "\" aria-pressed=\"false\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"" +
            path + "\"/></svg></button>";
   };
+  std::string of;  // the picture's own game and map, which the Settings page previews
+  if (!game.empty()) of = "?game=" + std::string(game);
+  if (!map.empty()) of += (of.empty() ? "?map=" : "&map=") + std::string(map);
   const std::string settings =
       has_settings(spec)
-          ? "<a class=\"btn glyph\" href=\"/settings" +
-                (game.empty() ? "" : "?game=" + std::string(html_escape(game))) +
+          ? "<a class=\"btn glyph\" href=\"/settings" + html_escape(of) +
                 "\" target=\"_blank\" title=\"Settings\" "
                 "aria-label=\"Settings\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path "
                 "d=\"M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 "
@@ -185,7 +188,8 @@ std::string finer_row(const HubSpec& spec) {
          "id=\"finer\"></label><script>(function(){var b=document.getElementById(\"finer\");" +
          std::string(kFinerChoice) +
          "b.checked=on==\"1\";b.onchange=function(){try{localStorage.setItem(\"finer\","
-         "b.checked?\"1\":\"0\");}catch(e){}};})();</script>";
+         "b.checked?\"1\":\"0\");}catch(e){}"
+         "if(window.Module)Module.geFiner=b.checked;};})();</script>";
 }
 
 }  // namespace ge::hub

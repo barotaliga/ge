@@ -23,10 +23,11 @@ std::string watch_main();
 // `LoadingLook::tools`): `links` (to the installed game, the recording's file), `play_html`
 // (settings_page.hpp's play_buttons), then the sound (once the viewer has it), the settings, the
 // theatre and the whole screen (once there is a picture). At the picture's foot, in the playback
-// bar's row; `play`: at its top, clear of the status bar of a game played here. `game`: the one on
-// the picture, whose looks its Settings link shows.
+// bar's row; `play`: at its top, clear of the status bar of a game played here. `game`, `map`: what
+// the picture shows, which its Settings link asks for (settings_preview.hpp).
 std::string picture_tools(const HubSpec& spec, const std::string& links, bool play = false,
-                          const std::string& play_html = "", std::string_view game = "");
+                          const std::string& play_html = "", std::string_view game = "",
+                          std::string_view map = "");
 // Whether the hub has a Settings page: a setting the game names, or finer files to turn off.
 bool has_settings(const HubSpec& spec);
 // The viewer told to take the finer files, unless the visitor turned them off; a change on the

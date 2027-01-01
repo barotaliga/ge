@@ -14,7 +14,7 @@
 // - A row may move another with it (`HubSetting::along`), and a text row takes a pasted line
 //   (page_config.hpp, the script that changes the config).
 //
-//   settings_answer(spec, target, out, picks)  `/settings` answered; false for another path, or a
+//   settings_answer(spec, target, out, site)  `/settings` answered; false for another path, or a
 //   game
 //                                              that names no settings
 //
@@ -29,14 +29,13 @@
 #include <string_view>
 
 #include "hub/api.hpp"
+#include "hub/pages.hpp"
 #include "hub/spec.hpp"
 
 namespace ge::hub {
 
-class Stills;
-
 bool settings_answer(const HubSpec& spec, std::string_view target, Answer& out,
-                     const Stills* picks = nullptr);
+                     const Site& site = {});
 
 // The script that gives the page's game the visitor's config; it follows `var Module=`.
 std::string page_settings_script(const HubSpec& spec);

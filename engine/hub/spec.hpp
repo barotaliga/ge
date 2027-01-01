@@ -265,8 +265,12 @@ struct HubSpec {
   // Settings page, no such button.
   std::vector<HubSetting> page_settings;
   HubSettingPictures setting_pictures;  // of the rows with `pictures`
-  std::string page_add_bot;             // adds a bot to the visitor's own match
-  std::string page_ready, page_break;   // the player is ready, is not (both or neither)
+  // THE SETTINGS SEEN AS THEY CHANGE (settings_preview.hpp): the map the page draws beside its rows
+  // for a visitor who comes from none: a name among `game`'s maps ("" on a hub of one game), one
+  // that shows much at a small download. "": that game's viewer draws no preview. Unset: none does.
+  std::function<std::string(std::string_view content, std::string_view game)> preview_map;
+  std::string page_add_bot;            // adds a bot to the visitor's own match
+  std::string page_ready, page_break;  // the player is ready, is not (both or neither)
   // Whether a map the packs hold is one to play (a game keeps some models as maps). Unset: all.
   std::function<bool(std::string_view map)> map_shown;
   // A run's input log read into its archive row (archive.hpp § Runs): the game's map, mode,

@@ -14,6 +14,7 @@
 
 #include "hub/controls.hpp"
 #include "hub/pages.hpp"
+#include "hub/settings_preview.hpp"
 
 namespace ge::hub {
 
@@ -357,7 +358,7 @@ table.players a.open::after{content:"";position:absolute;inset:0}
 @media (max-width:480px){.prefs label{grid-template-columns:1fr 48px}.prefs label>span,.prefs input[type=text],.prefs .pick{grid-column:1/-1}
 .prefs label:has(>[type=checkbox])>span{grid-column:1}.prefs label>[type=checkbox]{justify-self:end}
 main{padding:16px}header{gap:8px 14px}.brand{font-size:18px}
-nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px}
+nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}nav a{padding:5px 9px;white-space:nowrap}
 .cards{grid-template-columns:1fr}.sum b{font-size:24px}
 table.demos th:nth-child(3),table.demos td:nth-child(3),table.demos th:nth-child(5),
 table.demos td:nth-child(5){display:none}table.demos .act{flex-direction:column;align-items:flex-start}
@@ -423,6 +424,7 @@ background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)
   static const std::string all = [] {
     std::string cells = css;
     cells += controls_css();
+    cells += preview_css();
     for (int c = 0; c < 256; c++) {
       char rule[48];
       std::snprintf(rule, sizeof rule, ".g%02x{--gx:%d;--gy:%d}", c, -(c % 16), -(c / 16));

@@ -100,7 +100,9 @@ TEST(the_window_shows_the_game_the_visitor_came_from_or_the_first_that_has_pictu
   CHECK(pick_game(s, s.page_settings[2], "", &picks) == "two");
   CHECK(pick_game(s, s.page_settings[2], "one", &picks) == "two");  // none of that one's
   Answer page;
-  CHECK(settings_answer(s, "/settings?game=two", page, &picks));
+  Site site;
+  site.picks = &picks;
+  CHECK(settings_answer(s, "/settings?game=two", page, site));
   CHECK(has(page.body, "HUD in Game Two"));
   CHECK(has(page.body, "data-ask=\"/pick/two/hud/b.2.png\""));
   CHECK(!has(page.body, "/pick/two/hud/c.png"));

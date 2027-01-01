@@ -710,7 +710,7 @@ Answer one_answer(const Poller& p, const HubSpec& spec, std::string_view target,
   }
   if (Answer a; radar_answer(site.archive, spec, target, a)) return a;
   if (Answer a; watch_answer(p, spec, target, now_us, site, a)) return a;
-  if (Answer a; settings_answer(spec, target, a, site.picks)) return a;
+  if (Answer a; settings_answer(spec, target, a, site)) return a;
   if (Answer a; files_answer(spec, site, target, a)) return a;
   std::string path = target_path(target);
   if (path == "/v1" || path.rfind("/v1/", 0) == 0)
