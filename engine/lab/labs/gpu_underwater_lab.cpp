@@ -5,10 +5,10 @@
 // visibility); the four presets (eyes open, a mask, murky, the classic tint and warp); the surface
 // from below, looking straight up from 5 m down, where Snell's window is measured off the picture
 // (more than 3 degrees from 48.6 fails); the caustics on the bed and the light shafts, each off
-// beside on under a breeze (each must raise the picture's contrast); the pass's cost with each of
-// its dear parts off (`cost.<part>`); and a dive from 1 m over the surface to 3 m under it. It
-// fails on a GPU error or a pipeline made after the load. Without an adapter it notes that, with no
-// pictures.
+// beside on under a breeze (each must lay a pattern on the picture, which an even veil does not);
+// the pass's cost with each of its dear parts off (`cost.<part>`); and a dive from 1 m over the
+// surface to 3 m under it. It fails on a GPU error or a pipeline made after the load. Without an
+// adapter it notes that, with no pictures.
 //
 // ge:summary Lab: under water: every look, the presets, Snell's window, caustics, shafts, a dive
 // ge:keywords lab gpu underwater fog visibility snell window presets mask murky classic dive
@@ -50,6 +50,9 @@ using ge::lab::water_scene::Scene;
 using ge::lab::water_scene::view_at;
 using gl::Det;
 constexpr double kPi = 3.14159265358979323846;
+// The least pattern each must lay, of the picture's brightness. Here the shafts lay 0.22, and the
+// same light spread evenly 0.08 (where the surface and the bed end it); the caustics lay 0.13.
+constexpr double kShaftPattern = 0.14, kCausticPattern = 0.05;
 
 // THE POOL: a bowl 256 m across on 1 m cells, its bed at 91 m out to 90 m from the middle,
 // the shore at 105 m; the markers on the bed ahead of the eye at (128, 60).
@@ -104,21 +107,38 @@ double luma_at(const gl::Picture& p, int x, int y) {
   return 0.2126 * p.rgba[i] + 0.7152 * p.rgba[i + 1] + 0.0722 * p.rgba[i + 2];
 }
 
-// The spread of the luma over a box of the picture against its mean (its standard deviation
-// over the mean): how much a light pattern varies across it.
-double contrast(const gl::Picture& p, int x0, int y0, int x1, int y1) {
-  double sum = 0, sq = 0;
+// THE PATTERN a light lays on the picture: what it adds (`on` less `off`), less its own mean round
+// each pixel, as a share of the picture's brightness (root mean square over the middle half of the
+// picture). An even veil, however bright, lays little. The picture's own spread, which this is not
+// measured by, hangs on how bright the window is: in clear water it hid shafts plain to the eye.
+double pattern(const gl::Picture& on, const gl::Picture& off) {
+  const int w = off.width, h = off.height, reach = std::max(2, h / 12);
+  const auto row = static_cast<size_t>(w) + 1;
+  std::vector<double> sums(row * (static_cast<size_t>(h) + 1), 0.0);  // of what it adds, from 0,0
+  const auto at = [&](int x, int y) -> double& {
+    return sums[static_cast<size_t>(y) * row + static_cast<size_t>(x)];
+  };
+  for (int y = 0; y < h; ++y) {
+    for (int x = 0; x < w; ++x) {
+      at(x + 1, y + 1) =
+          luma_at(on, x, y) - luma_at(off, x, y) + at(x, y + 1) + at(x + 1, y) - at(x, y);
+    }
+  }
+  const auto mean_over = [&](int x0, int y0, int x1, int y1) {
+    return (at(x1, y1) - at(x0, y1) - at(x1, y0) + at(x0, y0)) / ((x1 - x0) * (y1 - y0));
+  };
+  double sq = 0, bright = 0;
   int n = 0;
-  for (int y = y0; y < y1; ++y) {
-    for (int x = x0; x < x1; ++x) {
-      const double l = luma_at(p, x, y);
-      sum += l;
-      sq += l * l;
+  for (int y = h / 4; y < 3 * h / 4; ++y) {
+    for (int x = w / 4; x < 3 * w / 4; ++x) {
+      const double d = mean_over(x, y, x + 1, y + 1) -
+                       mean_over(x - reach, y - reach, x + reach + 1, y + reach + 1);
+      sq += d * d;
+      bright += luma_at(off, x, y);
       ++n;
     }
   }
-  const double mean = sum / std::max(n, 1);
-  return std::sqrt(std::max(sq / std::max(n, 1) - mean * mean, 0.0)) / std::max(mean, 1e-6);
+  return std::sqrt(sq / std::max(n, 1)) / std::max(bright / std::max(n, 1), 1e-6);
 }
 
 void run(gl::Lab& lab) {
@@ -288,30 +308,29 @@ void run(gl::Lab& lab) {
     set_look("tropical-shallows", 6);
     gr::underwater_look("eyes-open", s.under.look);
     gl::Picture sheet = gl::create_picture(2 * tw + 30, th + 24, {250, 250, 248});
-    double c[2] = {0, 0};
+    gl::Picture pics[2];
     for (int i = 0; i < 2; ++i) {
       s.under.look.caustics = shafts_view ? 0 : i;
       s.under.look.shafts = shafts_view ? i : 0;
-      const gl::Picture pic = draw(*device, s, v);
-      c[i] = contrast(pic, static_cast<int>(w / 4), static_cast<int>(h / 4),
-                      static_cast<int>(3 * w / 4), static_cast<int>(3 * h / 4));
+      pics[i] = draw(*device, s, v);
       const int ox = 10 + i * (tw + 10);
       gl::draw_text(sheet, ox, 4, i == 0 ? "OFF" : "ON", {24, 26, 32});
-      paste(sheet, half(pic), ox, 14);
+      paste(sheet, half(pics[i]), ox, 14);
     }
     gr::underwater_look("eyes-open", s.under.look);
-    lab.metric(id + ".contrast_off", c[0], "", Det::measured);
-    lab.metric(id + ".contrast_on", c[1], "", Det::measured);
-    if (!(c[1] > c[0] * 1.15)) {
-      lab.fail("the " + id + " add no pattern: the picture's contrast " + fixed(c[1], 3) +
-                   " with them against " + fixed(c[0], 3) + " without",
+    const double laid = pattern(pics[1], pics[0]);
+    const double least = shafts_view ? kShaftPattern : kCausticPattern;
+    lab.metric(id + ".pattern", laid, "", Det::measured);
+    if (!(laid > least)) {
+      lab.fail("the " + id + " lay no pattern: " + fixed(laid, 3) +
+                   " of the picture's brightness, under " + fixed(least, 3),
                "Check net_under and net_shaft in engine/render/wgsl/water_sheet_read.wgsl and "
                "their callers in "
                "engine/render/underwater.wgsl. Skill: render.");
     }
     lab.shot({id,
               title,
-              caption + " Contrast " + fixed(c[0], 3) + " off, " + fixed(c[1], 3) + " on.",
+              caption + " The pattern it lays: " + fixed(laid, 3) + " of the brightness.",
               look_for,
               {}},
              sheet, Det::measured);
