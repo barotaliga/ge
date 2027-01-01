@@ -458,6 +458,7 @@ const gs::ServerGame& make() {
     s.default_map = kFirstMap;
     s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
+    s.scope_names = "q3";
     s.data_folder = shared_data;
     s.shared_game = "q3";
     s.rules = all_rules().data();

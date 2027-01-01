@@ -30,6 +30,7 @@
 #include "hub/http.hpp"
 #include "hub/lock.hpp"
 #include "hub/map_backends.hpp"
+#include "hub/movies.hpp"
 #include "hub/pick_window.hpp"
 #include "hub/poller.hpp"
 #include "hub/relay_demos.hpp"
@@ -165,6 +166,8 @@ bool hub_options(const std::vector<std::string>& args, HubOptions& out, std::str
       out.demos = value;
     } else if (key == "--demos-every") {
       ok = number(value, out.demos_every) && out.demos_every >= 1;
+    } else if (key == "--movies") {
+      out.movies = value;
     } else if (key == "--games") {
       out.games = value;
     } else if (key == "--relays") {
@@ -261,7 +264,7 @@ bool hub_has_work(const HubOptions& out, std::string& error) {
   if (!out.masters.empty() || out.help || out.serve_master != 0 || !out.browse_masters.empty() ||
       !out.browse_servers.empty() || !out.accounts.empty() || out.rendezvous != 0 ||
       !out.archive.empty() || !out.servers.empty() || !out.demos.empty() ||
-      !out.demo_relays.empty())
+      !out.demo_relays.empty() || (!out.movies.empty() && out.movies != HubOptions{}.movies))
     return true;
   for (const auto& [id, words] : out.browse_games)
     if (!words.masters.empty() || !words.servers.empty()) return true;
@@ -335,6 +338,9 @@ std::string hub_help(const HubSpec& spec) {
          "local: where the game keeps a player's own (default local; \"\" none; with no "
          "--archive they are kept in hub-archive)\n"
          "  --demos-every=<s>         how often those folders are looked through (default 10)\n"
+         "  --movies=<dir>            the one folder whose films (.ges, .gesz, or a video: .mp4, "
+         ".m4v, .mov, .webm) the Movies page shows, of any game; a film's poster and words lie "
+         "beside it (default hub-movies; \"\" none)\n"
          "  --games=<id ...>          the games whose servers and demos are shown" +
          (spec.games.empty() ? std::string(" (this hub has one)")
                              : " (" + join_words(spec.games) + "; default all)") +
@@ -711,12 +717,33 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
   }
   for (const std::string& line : map_backends_start(spec, o.map_backends, o.viewer))
     std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
+  Movies movies;  // the films' one folder (movies.hpp)
+  movies.dir = o.movies;
+  if (!o.archive.empty()) movies.live.packs = o.archive + "/films";
+  http.movies = &movies;
+  const auto look_at_movies = [&](int64_t at_s) {
+    const bool was = movies.there, changed = movies_scan(movies, at_s);
+    site_spec.movies = movies.there;  // the bar links the page while the folder is there
+    for (const std::string& line : movies.said)
+      std::fprintf(stderr, "%s_hub: %s\n", spec.id.c_str(), line.c_str());
+    movies.said.clear();
+    if (movies.there && (changed || !was)) {
+      std::printf("%s_hub: %zu movies in %s\n", spec.id.c_str(), movies.list.size(),
+                  o.movies.c_str());
+      std::fflush(stdout);
+    }
+  };
+  if (!o.movies.empty() && o.movies != HubOptions{}.movies && !std::filesystem::exists(o.movies))
+    std::fprintf(stderr,
+                 "%s_hub: hub_movies: there is no folder %s yet; next: make it, the Movies page "
+                 "shows when it is there\n",
+                 spec.id.c_str(), o.movies.c_str());
   const auto unix_s = [] {
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
                                     std::chrono::system_clock::now().time_since_epoch())
                                     .count());
   };
-  int64_t next_archive = 0, next_folders = 0;
+  int64_t next_archive = 0, next_folders = 0, next_movies = 0;
   Poller p;
   poller_init(p, pc, 0);
   if (browsing) http.results = &browses.results;
@@ -790,6 +817,10 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     if (relay_demos_on) {
       relay_demos_learn(relay_demos, p);
       relay_demos_update(relay_demos, spec, &archive, now, http.unix_s);
+    }
+    if (!o.movies.empty() && now >= next_movies) {
+      look_at_movies(http.unix_s);
+      next_movies = now + 5000000;
     }
     if (!o.archive.empty() && now >= next_archive) {
       std::vector<std::string> refused;
