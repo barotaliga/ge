@@ -181,7 +181,9 @@ These reach a game by themselves once the steps before them are done. Open each 
 
 - The console shows the work going on in the background, and finds a name by any part of it (M180).
 - Theatre and full screen on the hub's pages (M179).
-- Search in the menu's settings (M187): its rows are found by the words the menu already has.
+- Search in the menu's settings (M187): its rows are found by the settings they write and by the
+  console synonyms it registers. A name its players know that is no synonym goes in
+  `menu/modern/old_names.cpp`. To see it: Settings, Search, type `gamma`.
 - The rocket, rail and nail looks (M158) and natural slime, flashlight and lamps (M160): fixes in the
   shared drawing, seen in the rows above.
 - The pointer hides with the play bar (M161).

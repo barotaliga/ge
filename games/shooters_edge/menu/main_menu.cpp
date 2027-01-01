@@ -17,6 +17,7 @@
 #include "shooters_edge/menu/episodes.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "shooters_edge/menu/main_menu_internal.hpp"
+#include "shooters_edge/menu/modern/old_names.hpp"
 #include "shooters_edge/menu/player_view.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
@@ -137,6 +138,25 @@ std::vector<SettingPair> pairs_of(std::string_view value) {
   return out;
 }
 
+std::vector<std::string_view> settings_of(const Entry& e) {
+  std::vector<std::string_view> out;
+  if (e.target == Target::none || cvar_of(e).empty()) return out;
+  out.push_back(cvar_of(e));
+  for (const Choice& c : e.pairs ? e.choices : std::span<const Choice>())
+    for (const SettingPair& p : pairs_of(c.value))
+      if (std::ranges::find(out, p.name) == out.end()) out.push_back(p.name);
+  return out;
+}
+
+void add_word(std::string& words, std::string_view name) {
+  if (name.empty()) return;
+  for (size_t at = words.find(name); at != std::string::npos; at = words.find(name, at + 1)) {
+    const size_t end = at + name.size();
+    if ((at == 0 || words[at - 1] == ' ') && (end == words.size() || words[end] == ' ')) return;
+  }
+  words.append(words.empty() ? "" : " ").append(name);
+}
+
 // The bits from `Entry::bit` a row of a number holds: one for a toggle, as many as a choice's
 // highest value takes (three choices: two bits).
 long bits_of(const Entry& e) {
@@ -219,15 +239,20 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
                         std::span<const std::string> packs) {
   ge::ui::Menu m;
   // A table's row as the page's item.
-  const auto item_of = [](const Entry& e) {
+  const auto item_of = [&table](const Entry& e) {
     ge::ui::Item it{.id = std::string(e.id), .text = std::string(e.text), .kind = e.kind};
     it.hint = std::string(e.hint);
     it.opens = std::string(e.opens);
     it.entry = std::string(e.starts);
     it.advanced = e.advanced;
     it.words = std::string(e.words);
-    if (e.target != Target::none && !cvar_of(e).empty())  // found by its setting's name too
-      it.words += (it.words.empty() ? "" : " ") + std::string(cvar_of(e));
+    // Found by its settings' names too, every one a row over several writes, and in the modern
+    // menu by what the older games call them.
+    for (const std::string_view name : settings_of(e)) {
+      add_word(it.words, name);
+      if (table.modern_tree) add_word(it.words, modern::old_names(name));
+    }
+    if (table.modern_tree && e.target == Target::none) add_word(it.words, modern::old_names(e.id));
     it.prominent = e.page == "host" && e.id == "start";
     for (const Choice& c : e.choices) it.choices.emplace_back(c.text);
     for (size_t i = 0; e.kind == ItemKind::choice && !e.starts.empty() && i < e.choices.size(); i++)
@@ -287,6 +312,9 @@ ge::ui::Menu build_menu(const MenuTable& table, bool select_game,
       it.hint = "ENTER, then the key for it. BACKSPACE clears it; a third key replaces both.";
       it.choices = {"---"};
       it.advanced = c.advanced;
+      it.words = c.command;  // a search finds the key by its command and its heading too
+      add_word(it.words, c.tab);
+      add_word(it.words, modern::old_names(c.command));
       return it;
     };
     if (table.modern_tree) {
