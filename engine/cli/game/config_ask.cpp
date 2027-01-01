@@ -105,8 +105,11 @@ int work_out(Ctx& ctx, const std::vector<std::string>& lines, Asked& out) {
   using Kind = con::StartStep::Kind;
   order.push_back({Kind::file, std::string(con::kDefaultFile), {}});
   order.push_back({Kind::keep_defaults, {}, {}});
+  // The loaded game's own file runs with config.cfg, which it stands beside (`Console::exec_file`).
+  const std::string beside = con::game_file(con::kConfigFile, c.cvars().scope());
   for (const Player::File& f : p.files)
-    if (f.there) order.push_back({Kind::file, f.path.string(), {}});
+    if (f.there && !(p.have_config && f.path == p.dir / beside))
+      order.push_back({Kind::file, f.path.string(), {}});
   order.push_back({Kind::file, std::string(con::kAutoexecFile), {}});
   order.push_back({Kind::command_line, {}, {}});
   con::start(c, order, con::tokenize(ctx.flag("args")));
